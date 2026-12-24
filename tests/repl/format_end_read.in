@@ -1,0 +1,10 @@
+FILE f; STRING t := "7 T8"; INT i := 0, ends := 0
+PROC restarted = (PROC (REF FILE) VOID look) VOID: BEGIN associate (f, t); ends := 0; on_format_end (f, (REF FILE g) BOOL: (ends +:= 1; look (g); FALSE)); getf (f, ($ "" $, i)) END
+restarted ((REF FILE g) VOID: (CHAR c; get (g, c); backspace (g)))
+restarted ((REF FILE g) VOID: (INT n; get (g, n); backspace (g)))
+restarted ((REF FILE g) VOID: (STRING s; get (g, s); set (g, 1, 1, 1)))
+restarted ((REF FILE g) VOID: (BOOL truth; space (g); space (g); get (g, truth); set (g, 1, 1, 1)))
+restarted ((REF FILE g) VOID: (get_bin (g, LOC SHORT SHORT SHORT BITS); backspace (g)))
+whole (ends, 0)
+restarted ((REF FILE g) VOID: (ends = 4 | getf (g, $ d $) | space (g)))
+print ((whole (i, 0), " ", whole (ends, 0), " calls", new_line))

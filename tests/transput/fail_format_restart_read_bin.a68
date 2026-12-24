@@ -1,0 +1,12 @@
+COMMENT fail_format_restart_read_bin - the same where the routine reads in binary, a byte of the line and the one that ends
+  it, and goes back by set.  Its first call leaves the file in the binary mood, which is a change; its second changes
+  nothing, and there is no third COMMENT
+BEGIN
+  STRING t := "7" + REPR 10 + "8"; FILE f; associate (f, t); INT ends := 0, i := 0;
+  on_format_end (f, (REF FILE g) BOOL:
+    BEGIN [1 : 2] SHORT SHORT SHORT BITS b; get_bin (g, b); set (g, 1, 1, 1);
+          print (("end ", whole (ends +:= 1, 0), ", read ", whole (ABS b[1], 0), " ", whole (ABS b[2], 0), new_line)); FALSE
+    END);
+  getf (f, ($ n (0) "x" $, i));
+  print (("not reached", new_line))
+END

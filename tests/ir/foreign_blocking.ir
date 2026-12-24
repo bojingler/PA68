@@ -1,38 +1,38 @@
-routine 2019 program at 7:1: 0 parameters, 5 slots, parent 1
-  41011: enter
-  41012: closure PROC (INT) INT routine 2020 scope primal
-  41013: st [0:1] %41012
-  41014: closure PROC (INT) INT routine 2021 scope primal
-  41015: st [0:2] %41014
-  41016: loc REF PROC (INT) INT
-  41017: st [0:3] %41016
-  41018: ld PROC (INT) INT [0:1]
-  41019: assign REF PROC (INT) INT %41016 %41018
-  41020: const INT 4
-  41021: foreign INT labs (%41020)
-  41022: hole VOID blocking begin ()
-  41023: foreign INT labs (%41021)
-  41024: hole VOID blocking end ()
-  41025: st [0:4] %41023
-  41026: ld REF PROC (INT) INT [0:3]
-  41027: ld PROC (INT) INT [0:2]
-  41028: assign REF PROC (INT) INT %41026 %41027
-  41029: void %41028
-  41030: ld REF PROC (INT) INT [0:3]
-  41031: deref PROC (INT) INT %41030
-  41032: ld INT [0:4]
-  41033: call INT %41031 (%41032)
-  41034: st [0:5] %41033
-  41035: skip VOID
-  41036: leave
-  41037: ret
-routine 2020 routine at 8:28: 1 parameters, 1 slots, parent 2019, PROC (INT) INT
-  41038: ld INT [0:1]
-  41039: hole VOID blocking begin ()
-  41040: foreign INT labs (%41038)
-  41041: hole VOID blocking end ()
-  41042: ret %41040
-routine 2021 routine at 8:60: 1 parameters, 1 slots, parent 2019, PROC (INT) INT
-  41043: ld INT [0:1]
-  41044: foreign INT labs (%41043)
-  41045: ret %41044
+routine 2018 program at 7:1: 0 parameters, 5 slots, parent 1
+  40918: enter
+  40919: closure PROC (INT) INT routine 2019 scope primal
+  40920: st [0:1] %40919
+  40921: closure PROC (INT) INT routine 2020 scope primal
+  40922: st [0:2] %40921
+  40923: loc REF PROC (INT) INT
+  40924: st [0:3] %40923
+  40925: ld PROC (INT) INT [0:1]
+  40926: assign REF PROC (INT) INT %40923 %40925
+  40927: const INT 4
+  40928: foreign INT labs (%40927)
+  40929: hole VOID blocking begin ()
+  40930: foreign INT labs (%40928)
+  40931: hole VOID blocking end ()
+  40932: st [0:4] %40930
+  40933: ld REF PROC (INT) INT [0:3]
+  40934: ld PROC (INT) INT [0:2]
+  40935: assign REF PROC (INT) INT %40933 %40934
+  40936: void %40935
+  40937: ld REF PROC (INT) INT [0:3]
+  40938: deref PROC (INT) INT %40937
+  40939: ld INT [0:4]
+  40940: call INT %40938 (%40939)
+  40941: st [0:5] %40940
+  40942: skip VOID
+  40943: leave
+  40944: ret
+routine 2019 routine at 8:28: 1 parameters, 1 slots, parent 2018, PROC (INT) INT
+  40945: ld INT [0:1]
+  40946: hole VOID blocking begin ()
+  40947: foreign INT labs (%40945)
+  40948: hole VOID blocking end ()
+  40949: ret %40947
+routine 2020 routine at 8:60: 1 parameters, 1 slots, parent 2018, PROC (INT) INT
+  40950: ld INT [0:1]
+  40951: foreign INT labs (%40950)
+  40952: ret %40951

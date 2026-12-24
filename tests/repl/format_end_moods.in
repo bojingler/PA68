@@ -1,0 +1,13 @@
+FILE f; STRING t; INT ends := 0
+PROC look = (PROC (REF FILE) VOID turn, PROC (REF FILE) VOID go) VOID: BEGIN t := "7 T8"; associate (f, t); on_format_end (f, (REF FILE g) BOOL: (ends +:= 1; turn (g); FALSE)); go (f) END
+PROC reads = (REF FILE g) VOID: (CHAR c; get (g, c); backspace (g)), writes = (REF FILE g) VOID: put (g, "")
+look (reads, (REF FILE g) VOID: putf (g, ($ $, 1)))
+look (reads, (REF FILE g) VOID: putf (g, ($ 0 x $, 1)))
+look (reads, (REF FILE g) VOID: putf (g, ($ n (0) (d) $, 1)))
+look (reads, (REF FILE g) VOID: putf (g, ($ 0 "x" $, 1)))
+ends
+look (writes, (REF FILE g) VOID: getf (g, ($ $, LOC INT)))
+look (writes, (REF FILE g) VOID: getf (g, ($ 0 x $, LOC INT)))
+look (writes, (REF FILE g) VOID: getf (g, ($ n (0) (d) $, LOC INT)))
+look (writes, (REF FILE g) VOID: getf (g, ($ 0 "x" $, LOC INT)))
+ends

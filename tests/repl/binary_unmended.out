@@ -24,7 +24,7 @@ asked 2
 > got 10 10
 input 5:1:61: error F-event-not-mended: the routine given to on logical file end yields TRUE and changes nothing of the file (page 1, line 3, character 1) in task main
 > asked 3
-rt/prelude/standard.a68:880:65: error F-transput: a byte 10 or 12 of a value cannot replace a character of an output stream in task main
+rt/prelude/standard.a68:879:65: error F-transput: a byte 10 or 12 of a value cannot replace a character of an output stream in task main
 > got 8 11
 got 10 13
 > 

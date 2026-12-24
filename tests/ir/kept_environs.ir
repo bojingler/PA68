@@ -1,323 +1,323 @@
-routine 2019 program at 7:1: 0 parameters, 35 slots, parent 1
-  41011: enter
-  41012: loc REF FILE
-  41013: st [0:1] %41012
-  41014: loc REF FLEX [] CHAR (%0 %0)
-  41015: st [0:2] %41014
-  41016: const CHAR x
-  41017: rowed FLEX [] CHAR %41016
-  41018: assign REF FLEX [] CHAR %41014 %41017
-  41019: ld REF FILE [0:1]
-  41020: ld REF FLEX [] CHAR [0:2]
-  41021: unite UNION (REF [] CHAR, REF [] [] CHAR, REF [] [] [] CHAR, REF FLEX [] CHAR) %41020
-  41022: ld PROC (REF FILE, UNION (REF [] CHAR, REF [] [] CHAR, REF [] [] [] CHAR, REF FLEX [] CHAR)) VOID [1:1366]
-  41023: hole INT transput origin ()
-  41024: call VOID %41022 (%41019 %41021)
-  41025: hole VOID transput origin back (%41023)
-  41026: loc REF INT
-  41027: st [0:3] %41026
-  41028: const INT 0
-  41029: assign REF INT %41026 %41028
-  41030: loc REF UNION (INT, BOOL)
-  41031: st [0:4] %41030
-  41032: const INT 1
-  41033: unite UNION (INT, BOOL) %41032
-  41034: assign REF UNION (INT, BOOL) %41030 %41033
-  41035: const INT 1
-  41036: const INT 1
-  41037: st [0:5] %41036
-  41038: const INT 1
-  41039: st [0:17] %41038
-  41040: st [0:18] %41035
-  41041: enter age
-  41042: env INT current
-  41043: st [0:19] %41042
-  41044: enter copy
-  41045: label L2242
-  41046: ld INT [0:5]
-  41047: ld INT [0:17]
-  41048: ld INT [0:18]
-  41049: loop-test BOOL %41046 %41047 %41048
-  41050: brfalse %41049 L2243
-  41051: ld REF FILE [0:1]
-  41052: ld INT [0:19]
-  41053: closure PROC (REF FILE) BOOL routine 2020 scope %41052
-  41054: ld PROC (REF FILE, PROC (REF FILE) BOOL) VOID [1:1327]
-  41055: hole INT transput origin ()
-  41056: call VOID %41054 (%41051 %41053)
-  41057: hole VOID transput origin back (%41055)
-  41058: ld INT [0:5]
-  41059: ld INT [0:17]
-  41060: ld INT [0:18]
-  41061: loop-more BOOL %41058 %41059 %41060
-  41062: brfalse %41061 L2243
-  41063: loop-step INT %41058 %41059
-  41064: st [0:5] %41063
-  41065: br L2242
-  41066: label L2243
-  41067: leave keep
-  41068: leave keep
-  41069: const INT 1
-  41070: const INT 1
-  41071: st [0:6] %41070
-  41072: const INT 1
-  41073: st [0:20] %41072
-  41074: st [0:21] %41069
-  41075: enter age
-  41076: env INT current
-  41077: st [0:22] %41076
-  41078: enter copy
-  41079: label L2244
-  41080: ld INT [0:6]
-  41081: ld INT [0:20]
-  41082: ld INT [0:21]
-  41083: loop-test BOOL %41080 %41081 %41082
-  41084: brfalse %41083 L2245
-  41085: const FLEX [] CHAR nd
-  41086: ld INT [0:22]
-  41087: closure PROC INT routine 2021 scope %41086
-  41088: display FLEX [] PROC INT (%41087)
-  41089: display FLEX [] PROC FORMAT ()
-  41090: display FORMAT (%41085 %41088 %41089)
-  41091: unite UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, BOOL, CHAR, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, [] CHAR, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), FORMAT, PROC (REF FILE) VOID) %41090
-  41092: rowed [] UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, BOOL, CHAR, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, [] CHAR, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), FORMAT, PROC (REF FILE) VOID) %41091
-  41093: ld PROC ([] UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, BOOL, CHAR, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, [] CHAR, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), FORMAT, PROC (REF FILE) VOID)) VOID [1:1569]
-  41094: hole INT transput origin ()
-  41095: call VOID %41093 (%41092)
-  41096: hole VOID transput origin back (%41094)
-  41097: ld INT [0:6]
-  41098: ld INT [0:20]
-  41099: ld INT [0:21]
-  41100: loop-more BOOL %41097 %41098 %41099
-  41101: brfalse %41100 L2245
-  41102: loop-step INT %41097 %41098
-  41103: st [0:6] %41102
-  41104: br L2244
-  41105: label L2245
-  41106: leave keep
-  41107: leave keep
-  41108: ld REF UNION (INT, BOOL) [0:4]
-  41109: deref UNION (INT, BOOL) %41108
-  41110: conforms INT %41109
-  41111: brfalse %41110 L2247
-  41112: unwrap INT %41109
-  41113: st [0:7] %41112
-  41114: enter age
-  41115: env INT current
-  41116: st [0:23] %41115
-  41117: enter copy
-  41118: ld REF FILE [0:1]
-  41119: ld INT [0:23]
-  41120: closure PROC (REF FILE, REF CHAR) BOOL routine 2022 scope %41119
-  41121: ld PROC (REF FILE, PROC (REF FILE, REF CHAR) BOOL) VOID [1:1333]
-  41122: hole INT transput origin ()
-  41123: call VOID %41121 (%41118 %41120)
-  41124: hole VOID transput origin back (%41122)
-  41125: leave keep
-  41126: leave keep
-  41127: br L2246
-  41128: label L2247
-  41129: conforms BOOL %41109
-  41130: brfalse %41129 L2248
-  41131: unwrap BOOL %41109
-  41132: st [0:8] %41131
-  41133: ld REF INT [0:3]
-  41134: ld BOOL [0:8]
-  41135: hole INT bool abs (%41134)
-  41136: hole REF INT int plusab (%41133 %41135)
-  41137: void %41136
-  41138: br L2246
+routine 2018 program at 7:1: 0 parameters, 35 slots, parent 1
+  40918: enter
+  40919: loc REF FILE
+  40920: st [0:1] %40919
+  40921: loc REF FLEX [] CHAR (%0 %0)
+  40922: st [0:2] %40921
+  40923: const CHAR x
+  40924: rowed FLEX [] CHAR %40923
+  40925: assign REF FLEX [] CHAR %40921 %40924
+  40926: ld REF FILE [0:1]
+  40927: ld REF FLEX [] CHAR [0:2]
+  40928: unite UNION (REF [] CHAR, REF [] [] CHAR, REF [] [] [] CHAR, REF FLEX [] CHAR) %40927
+  40929: ld PROC (REF FILE, UNION (REF [] CHAR, REF [] [] CHAR, REF [] [] [] CHAR, REF FLEX [] CHAR)) VOID [1:1365]
+  40930: hole INT transput origin ()
+  40931: call VOID %40929 (%40926 %40928)
+  40932: hole VOID transput origin back (%40930)
+  40933: loc REF INT
+  40934: st [0:3] %40933
+  40935: const INT 0
+  40936: assign REF INT %40933 %40935
+  40937: loc REF UNION (INT, BOOL)
+  40938: st [0:4] %40937
+  40939: const INT 1
+  40940: unite UNION (INT, BOOL) %40939
+  40941: assign REF UNION (INT, BOOL) %40937 %40940
+  40942: const INT 1
+  40943: const INT 1
+  40944: st [0:5] %40943
+  40945: const INT 1
+  40946: st [0:17] %40945
+  40947: st [0:18] %40942
+  40948: enter age
+  40949: env INT current
+  40950: st [0:19] %40949
+  40951: enter copy
+  40952: label L2236
+  40953: ld INT [0:5]
+  40954: ld INT [0:17]
+  40955: ld INT [0:18]
+  40956: loop-test BOOL %40953 %40954 %40955
+  40957: brfalse %40956 L2237
+  40958: ld REF FILE [0:1]
+  40959: ld INT [0:19]
+  40960: closure PROC (REF FILE) BOOL routine 2019 scope %40959
+  40961: ld PROC (REF FILE, PROC (REF FILE) BOOL) VOID [1:1326]
+  40962: hole INT transput origin ()
+  40963: call VOID %40961 (%40958 %40960)
+  40964: hole VOID transput origin back (%40962)
+  40965: ld INT [0:5]
+  40966: ld INT [0:17]
+  40967: ld INT [0:18]
+  40968: loop-more BOOL %40965 %40966 %40967
+  40969: brfalse %40968 L2237
+  40970: loop-step INT %40965 %40966
+  40971: st [0:5] %40970
+  40972: br L2236
+  40973: label L2237
+  40974: leave keep
+  40975: leave keep
+  40976: const INT 1
+  40977: const INT 1
+  40978: st [0:6] %40977
+  40979: const INT 1
+  40980: st [0:20] %40979
+  40981: st [0:21] %40976
+  40982: enter age
+  40983: env INT current
+  40984: st [0:22] %40983
+  40985: enter copy
+  40986: label L2238
+  40987: ld INT [0:6]
+  40988: ld INT [0:20]
+  40989: ld INT [0:21]
+  40990: loop-test BOOL %40987 %40988 %40989
+  40991: brfalse %40990 L2239
+  40992: const FLEX [] CHAR nd
+  40993: ld INT [0:22]
+  40994: closure PROC INT routine 2020 scope %40993
+  40995: display FLEX [] PROC INT (%40994)
+  40996: display FLEX [] PROC FORMAT ()
+  40997: display FORMAT (%40992 %40995 %40996)
+  40998: unite UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, BOOL, CHAR, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, [] CHAR, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), FORMAT, PROC (REF FILE) VOID) %40997
+  40999: rowed [] UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, BOOL, CHAR, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, [] CHAR, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), FORMAT, PROC (REF FILE) VOID) %40998
+  41000: ld PROC ([] UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, BOOL, CHAR, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, [] CHAR, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), FORMAT, PROC (REF FILE) VOID)) VOID [1:1568]
+  41001: hole INT transput origin ()
+  41002: call VOID %41000 (%40999)
+  41003: hole VOID transput origin back (%41001)
+  41004: ld INT [0:6]
+  41005: ld INT [0:20]
+  41006: ld INT [0:21]
+  41007: loop-more BOOL %41004 %41005 %41006
+  41008: brfalse %41007 L2239
+  41009: loop-step INT %41004 %41005
+  41010: st [0:6] %41009
+  41011: br L2238
+  41012: label L2239
+  41013: leave keep
+  41014: leave keep
+  41015: ld REF UNION (INT, BOOL) [0:4]
+  41016: deref UNION (INT, BOOL) %41015
+  41017: conforms INT %41016
+  41018: brfalse %41017 L2241
+  41019: unwrap INT %41016
+  41020: st [0:7] %41019
+  41021: enter age
+  41022: env INT current
+  41023: st [0:23] %41022
+  41024: enter copy
+  41025: ld REF FILE [0:1]
+  41026: ld INT [0:23]
+  41027: closure PROC (REF FILE, REF CHAR) BOOL routine 2021 scope %41026
+  41028: ld PROC (REF FILE, PROC (REF FILE, REF CHAR) BOOL) VOID [1:1332]
+  41029: hole INT transput origin ()
+  41030: call VOID %41028 (%41025 %41027)
+  41031: hole VOID transput origin back (%41029)
+  41032: leave keep
+  41033: leave keep
+  41034: br L2240
+  41035: label L2241
+  41036: conforms BOOL %41016
+  41037: brfalse %41036 L2242
+  41038: unwrap BOOL %41016
+  41039: st [0:8] %41038
+  41040: ld REF INT [0:3]
+  41041: ld BOOL [0:8]
+  41042: hole INT bool abs (%41041)
+  41043: hole REF INT int plusab (%41040 %41042)
+  41044: void %41043
+  41045: br L2240
+  41046: label L2242
+  41047: label L2240
+  41048: const INT 9
+  41049: const INT 1
+  41050: st [0:9] %41049
+  41051: const INT 1
+  41052: st [0:24] %41051
+  41053: st [0:25] %41048
+  41054: label L2243
+  41055: ld INT [0:9]
+  41056: ld INT [0:24]
+  41057: ld INT [0:25]
+  41058: loop-test BOOL %41055 %41056 %41057
+  41059: brfalse %41058 L2244
+  41060: ld REF INT [0:3]
+  41061: ld INT [0:9]
+  41062: hole REF INT int plusab (%41060 %41061)
+  41063: void %41062
+  41064: ld INT [0:9]
+  41065: ld INT [0:24]
+  41066: ld INT [0:25]
+  41067: loop-more BOOL %41064 %41065 %41066
+  41068: brfalse %41067 L2244
+  41069: loop-step INT %41064 %41065
+  41070: st [0:9] %41069
+  41071: br L2243
+  41072: label L2244
+  41073: const INT 9
+  41074: const INT 1
+  41075: st [0:10] %41074
+  41076: const INT 1
+  41077: st [0:26] %41076
+  41078: st [0:27] %41073
+  41079: env INT fresh
+  41080: st [0:28] %41079
+  41081: label L2245
+  41082: ld INT [0:10]
+  41083: ld INT [0:26]
+  41084: ld INT [0:27]
+  41085: loop-test BOOL %41082 %41083 %41084
+  41086: brfalse %41085 L2246
+  41087: enter
+  41088: ld INT [0:28]
+  41089: closure PROC (INT) INT routine 2022 scope %41088
+  41090: st [0:11] %41089
+  41091: ld REF INT [0:3]
+  41092: ld INT [0:10]
+  41093: ld PROC (INT) INT [0:11]
+  41094: call INT %41093 (%41092)
+  41095: hole REF INT int plusab (%41091 %41094)
+  41096: void %41095
+  41097: leave
+  41098: ld INT [0:10]
+  41099: ld INT [0:26]
+  41100: ld INT [0:27]
+  41101: loop-more BOOL %41098 %41099 %41100
+  41102: brfalse %41101 L2246
+  41103: loop-step INT %41098 %41099
+  41104: st [0:10] %41103
+  41105: br L2245
+  41106: label L2246
+  41107: const INT 9
+  41108: const INT 1
+  41109: st [0:12] %41108
+  41110: const INT 1
+  41111: st [0:29] %41110
+  41112: st [0:30] %41107
+  41113: label L2247
+  41114: ld INT [0:12]
+  41115: ld INT [0:29]
+  41116: ld INT [0:30]
+  41117: loop-test BOOL %41114 %41115 %41116
+  41118: brfalse %41117 L2248
+  41119: enter
+  41120: const INT 2
+  41121: ld INT [0:12]
+  41122: hole INT int times (%41120 %41121)
+  41123: st [0:13] %41122
+  41124: ld REF FILE [0:1]
+  41125: closure PROC (REF FILE) BOOL routine 2023 scope current
+  41126: ld PROC (REF FILE, PROC (REF FILE) BOOL) VOID [1:1326]
+  41127: hole INT transput origin ()
+  41128: call VOID %41126 (%41124 %41125)
+  41129: hole VOID transput origin back (%41127)
+  41130: leave
+  41131: ld INT [0:12]
+  41132: ld INT [0:29]
+  41133: ld INT [0:30]
+  41134: loop-more BOOL %41131 %41132 %41133
+  41135: brfalse %41134 L2248
+  41136: loop-step INT %41131 %41132
+  41137: st [0:12] %41136
+  41138: br L2247
   41139: label L2248
-  41140: label L2246
-  41141: const INT 9
-  41142: const INT 1
-  41143: st [0:9] %41142
-  41144: const INT 1
-  41145: st [0:24] %41144
-  41146: st [0:25] %41141
-  41147: label L2249
-  41148: ld INT [0:9]
-  41149: ld INT [0:24]
-  41150: ld INT [0:25]
-  41151: loop-test BOOL %41148 %41149 %41150
-  41152: brfalse %41151 L2250
-  41153: ld REF INT [0:3]
-  41154: ld INT [0:9]
-  41155: hole REF INT int plusab (%41153 %41154)
-  41156: void %41155
-  41157: ld INT [0:9]
-  41158: ld INT [0:24]
-  41159: ld INT [0:25]
-  41160: loop-more BOOL %41157 %41158 %41159
-  41161: brfalse %41160 L2250
-  41162: loop-step INT %41157 %41158
-  41163: st [0:9] %41162
-  41164: br L2249
-  41165: label L2250
-  41166: const INT 9
-  41167: const INT 1
-  41168: st [0:10] %41167
-  41169: const INT 1
-  41170: st [0:26] %41169
-  41171: st [0:27] %41166
-  41172: env INT fresh
-  41173: st [0:28] %41172
-  41174: label L2251
-  41175: ld INT [0:10]
-  41176: ld INT [0:26]
-  41177: ld INT [0:27]
-  41178: loop-test BOOL %41175 %41176 %41177
-  41179: brfalse %41178 L2252
-  41180: enter
-  41181: ld INT [0:28]
-  41182: closure PROC (INT) INT routine 2023 scope %41181
-  41183: st [0:11] %41182
-  41184: ld REF INT [0:3]
-  41185: ld INT [0:10]
-  41186: ld PROC (INT) INT [0:11]
-  41187: call INT %41186 (%41185)
-  41188: hole REF INT int plusab (%41184 %41187)
-  41189: void %41188
-  41190: leave
-  41191: ld INT [0:10]
-  41192: ld INT [0:26]
-  41193: ld INT [0:27]
-  41194: loop-more BOOL %41191 %41192 %41193
-  41195: brfalse %41194 L2252
-  41196: loop-step INT %41191 %41192
-  41197: st [0:10] %41196
-  41198: br L2251
-  41199: label L2252
-  41200: const INT 9
+  41140: const INT 9
+  41141: const INT 1
+  41142: st [0:14] %41141
+  41143: const INT 1
+  41144: st [0:31] %41143
+  41145: st [0:32] %41140
+  41146: label L2249
+  41147: ld INT [0:14]
+  41148: ld INT [0:31]
+  41149: ld INT [0:32]
+  41150: loop-test BOOL %41147 %41148 %41149
+  41151: brfalse %41150 L2250
+  41152: ld REF FILE [0:1]
+  41153: closure PROC (REF FILE) BOOL routine 2024 scope primal
+  41154: ld PROC (REF FILE, PROC (REF FILE) BOOL) VOID [1:1326]
+  41155: hole INT transput origin ()
+  41156: call VOID %41154 (%41152 %41153)
+  41157: hole VOID transput origin back (%41155)
+  41158: ld INT [0:14]
+  41159: ld INT [0:31]
+  41160: ld INT [0:32]
+  41161: loop-more BOOL %41158 %41159 %41160
+  41162: brfalse %41161 L2250
+  41163: loop-step INT %41158 %41159
+  41164: st [0:14] %41163
+  41165: br L2249
+  41166: label L2250
+  41167: const INT 9
+  41168: const INT 1
+  41169: st [0:15] %41168
+  41170: const INT 1
+  41171: st [0:33] %41170
+  41172: st [0:34] %41167
+  41173: env INT fresh
+  41174: st [0:35] %41173
+  41175: label L2251
+  41176: ld INT [0:15]
+  41177: ld INT [0:33]
+  41178: ld INT [0:34]
+  41179: loop-test BOOL %41176 %41177 %41178
+  41180: brfalse %41179 L2252
+  41181: enter
+  41182: ld INT [0:35]
+  41183: closure PROC (REF FILE) VOID routine 2025 scope %41182
+  41184: st [0:16] %41183
+  41185: ld REF FILE [0:1]
+  41186: ld PROC (REF FILE) VOID [0:16]
+  41187: call VOID %41186 (%41185)
+  41188: leave
+  41189: ld INT [0:15]
+  41190: ld INT [0:33]
+  41191: ld INT [0:34]
+  41192: loop-more BOOL %41189 %41190 %41191
+  41193: brfalse %41192 L2252
+  41194: loop-step INT %41189 %41190
+  41195: st [0:15] %41194
+  41196: br L2251
+  41197: label L2252
+  41198: leave
+  41199: ret
+routine 2019 routine at 9:41: 1 parameters, 1 slots, parent 2018, PROC (REF FILE) BOOL
+  41200: ld INT [1:5]
   41201: const INT 1
-  41202: st [0:12] %41201
-  41203: const INT 1
-  41204: st [0:29] %41203
-  41205: st [0:30] %41200
-  41206: label L2253
-  41207: ld INT [0:12]
-  41208: ld INT [0:29]
-  41209: ld INT [0:30]
-  41210: loop-test BOOL %41207 %41208 %41209
-  41211: brfalse %41210 L2254
-  41212: enter
-  41213: const INT 2
-  41214: ld INT [0:12]
-  41215: hole INT int times (%41213 %41214)
-  41216: st [0:13] %41215
-  41217: ld REF FILE [0:1]
-  41218: closure PROC (REF FILE) BOOL routine 2024 scope current
-  41219: ld PROC (REF FILE, PROC (REF FILE) BOOL) VOID [1:1327]
-  41220: hole INT transput origin ()
-  41221: call VOID %41219 (%41217 %41218)
-  41222: hole VOID transput origin back (%41220)
-  41223: leave
-  41224: ld INT [0:12]
-  41225: ld INT [0:29]
-  41226: ld INT [0:30]
-  41227: loop-more BOOL %41224 %41225 %41226
-  41228: brfalse %41227 L2254
-  41229: loop-step INT %41224 %41225
-  41230: st [0:12] %41229
-  41231: br L2253
-  41232: label L2254
-  41233: const INT 9
-  41234: const INT 1
-  41235: st [0:14] %41234
-  41236: const INT 1
-  41237: st [0:31] %41236
-  41238: st [0:32] %41233
-  41239: label L2255
-  41240: ld INT [0:14]
-  41241: ld INT [0:31]
-  41242: ld INT [0:32]
-  41243: loop-test BOOL %41240 %41241 %41242
-  41244: brfalse %41243 L2256
-  41245: ld REF FILE [0:1]
-  41246: closure PROC (REF FILE) BOOL routine 2025 scope primal
-  41247: ld PROC (REF FILE, PROC (REF FILE) BOOL) VOID [1:1327]
-  41248: hole INT transput origin ()
-  41249: call VOID %41247 (%41245 %41246)
-  41250: hole VOID transput origin back (%41248)
-  41251: ld INT [0:14]
-  41252: ld INT [0:31]
-  41253: ld INT [0:32]
-  41254: loop-more BOOL %41251 %41252 %41253
-  41255: brfalse %41254 L2256
-  41256: loop-step INT %41251 %41252
-  41257: st [0:14] %41256
-  41258: br L2255
-  41259: label L2256
-  41260: const INT 9
-  41261: const INT 1
-  41262: st [0:15] %41261
-  41263: const INT 1
-  41264: st [0:33] %41263
-  41265: st [0:34] %41260
-  41266: env INT fresh
-  41267: st [0:35] %41266
-  41268: label L2257
-  41269: ld INT [0:15]
-  41270: ld INT [0:33]
-  41271: ld INT [0:34]
-  41272: loop-test BOOL %41269 %41270 %41271
-  41273: brfalse %41272 L2258
-  41274: enter
-  41275: ld INT [0:35]
-  41276: closure PROC (REF FILE) VOID routine 2026 scope %41275
-  41277: st [0:16] %41276
-  41278: ld REF FILE [0:1]
-  41279: ld PROC (REF FILE) VOID [0:16]
-  41280: call VOID %41279 (%41278)
-  41281: leave
-  41282: ld INT [0:15]
-  41283: ld INT [0:33]
-  41284: ld INT [0:34]
-  41285: loop-more BOOL %41282 %41283 %41284
-  41286: brfalse %41285 L2258
-  41287: loop-step INT %41282 %41283
-  41288: st [0:15] %41287
-  41289: br L2257
-  41290: label L2258
-  41291: leave
-  41292: ret
-routine 2020 routine at 9:41: 1 parameters, 1 slots, parent 2019, PROC (REF FILE) BOOL
-  41293: ld INT [1:5]
-  41294: const INT 1
-  41295: hole BOOL int eq (%41293 %41294)
-  41296: ret %41295
-routine 2021 format-unit at 10:30: 0 parameters, 0 slots, parent 2019, PROC INT
-  41297: ld INT [1:6]
-  41298: ret %41297
-routine 2022 routine at 11:40: 2 parameters, 2 slots, parent 2019, PROC (REF FILE, REF CHAR) BOOL
-  41299: ld INT [1:7]
-  41300: const INT 1
-  41301: hole BOOL int eq (%41299 %41300)
-  41302: ret %41301
-routine 2023 routine p at 13:36: 1 parameters, 1 slots, parent 2019, PROC (INT) INT
-  41303: ld INT [0:1]
-  41304: ld INT [1:10]
-  41305: hole INT int plus (%41303 %41304)
-  41306: ret %41305
-routine 2024 routine at 14:60: 1 parameters, 1 slots, parent 2019, PROC (REF FILE) BOOL
-  41307: ld INT [1:13]
-  41308: const INT 1
-  41309: hole BOOL int eq (%41307 %41308)
-  41310: ret %41309
-routine 2025 routine at 15:41: 1 parameters, 1 slots, parent 2019, PROC (REF FILE) BOOL
-  41311: const BOOL FALSE
-  41312: ret %41311
-routine 2026 routine endline at 16:49: 1 parameters, 1 slots, parent 2019, PROC (REF FILE) VOID
-  41313: ld INT [1:15]
-  41314: const INT 1
-  41315: hole BOOL int eq (%41313 %41314)
-  41316: brfalse %41315 L2260
-  41317: ld REF FILE [0:1]
-  41318: ld PROC (REF FILE) VOID [2:1417]
-  41319: hole INT transput origin ()
-  41320: call VOID %41318 (%41317)
-  41321: hole VOID transput origin back (%41319)
-  41322: br L2259
-  41323: label L2260
-  41324: label L2259
-  41325: ret
+  41202: hole BOOL int eq (%41200 %41201)
+  41203: ret %41202
+routine 2020 format-unit at 10:30: 0 parameters, 0 slots, parent 2018, PROC INT
+  41204: ld INT [1:6]
+  41205: ret %41204
+routine 2021 routine at 11:40: 2 parameters, 2 slots, parent 2018, PROC (REF FILE, REF CHAR) BOOL
+  41206: ld INT [1:7]
+  41207: const INT 1
+  41208: hole BOOL int eq (%41206 %41207)
+  41209: ret %41208
+routine 2022 routine p at 13:36: 1 parameters, 1 slots, parent 2018, PROC (INT) INT
+  41210: ld INT [0:1]
+  41211: ld INT [1:10]
+  41212: hole INT int plus (%41210 %41211)
+  41213: ret %41212
+routine 2023 routine at 14:60: 1 parameters, 1 slots, parent 2018, PROC (REF FILE) BOOL
+  41214: ld INT [1:13]
+  41215: const INT 1
+  41216: hole BOOL int eq (%41214 %41215)
+  41217: ret %41216
+routine 2024 routine at 15:41: 1 parameters, 1 slots, parent 2018, PROC (REF FILE) BOOL
+  41218: const BOOL FALSE
+  41219: ret %41218
+routine 2025 routine endline at 16:49: 1 parameters, 1 slots, parent 2018, PROC (REF FILE) VOID
+  41220: ld INT [1:15]
+  41221: const INT 1
+  41222: hole BOOL int eq (%41220 %41221)
+  41223: brfalse %41222 L2254
+  41224: ld REF FILE [0:1]
+  41225: ld PROC (REF FILE) VOID [2:1416]
+  41226: hole INT transput origin ()
+  41227: call VOID %41225 (%41224)
+  41228: hole VOID transput origin back (%41226)
+  41229: br L2253
+  41230: label L2254
+  41231: label L2253
+  41232: ret

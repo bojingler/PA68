@@ -262,8 +262,8 @@
             IF ahead > 0 THEN
               INT n = (ahead < rest | ahead | rest), i = pa68_held (r), c = c OF cpos OF r; pa68_set_bin_mood (r);
               FOR j TO n DO bin[k + j - 1] := (lines OF r)[i][c + j - 1] OD;
-              c OF cpos OF r +:= n; transfers OF r +:= 1; k +:= n
-            ELIF pa68_bin_end (r, bin[k], TRUE) THEN transfers OF r +:= 1; k +:= 1
+              c OF cpos OF r +:= n; k +:= n
+            ELIF pa68_bin_end (r, bin[k], TRUE) THEN k +:= 1
             ELSE pa68_bin_pass (f, r, TRUE)
             FI
           OD

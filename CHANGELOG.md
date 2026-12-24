@@ -7,6 +7,10 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-24
 
+- **X255e**: what the routine for `on format end` has read is no change of the file any more when the format begins
+  again: a routine that reads, goes back and yields `FALSE` was called for ever, and fails with `F-event-not-mended`
+  at the second end. One that reads on moves the position, which is a change. The read and the write mood are no part
+  of the comparison.
 - **X255d**: what is put before the end of a line of an output stream that is out already fails with `F-transput`,
   "writing over what has been written out". It was written behind the line without a word:
   `put (f, "125"); backspace (f); flush (f); put (f, "6")` made 1256. A read of the same file, or a prompt before a

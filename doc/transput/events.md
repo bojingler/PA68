@@ -132,9 +132,10 @@ Where the routine yields `FALSE`, or there is none, the format begins again. The
 `F-event-not-mended` where
 
 - the format comes to its end once more while the same value still waits for a picture, and
-- nothing of the file has changed since the routine was called, and nothing was read.
+- nothing of the file has changed since the routine was called.
 
-The routine is not called for that second end.
+What changes the file is the same as [behind `TRUE`](#what-counts-as-a-change): a routine that reads and goes back has
+changed nothing. The routine is not called for that second end.
 
 ```algol68 fails F-event-not-mended
 printf (($ 0 (d) $, 7))

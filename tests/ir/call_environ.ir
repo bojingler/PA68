@@ -1,183 +1,183 @@
-routine 2019 program at 8:1: 0 parameters, 20 slots, parent 1
-  41011: enter
-  41012: closure PROC (REF INT) INT routine 2020 scope primal
-  41013: st [0:1] %41012
-  41014: closure PROC (PROC INT) INT routine 2021 scope primal
-  41015: st [0:2] %41014
-  41016: ld PROC (REF INT) INT [0:1]
-  41017: enter
-  41018: loc REF INT
-  41019: const INT 1
-  41020: assign REF INT %41018 %41019
-  41021: call INT %41016 (%41020)
-  41022: leave
-  41023: st [0:3] %41021
-  41024: enter
-  41025: loc REF INT
-  41026: const INT 2
-  41027: assign REF INT %41025 %41026
-  41028: deref INT %41027
-  41029: const INT 3
-  41030: hole INT int plus (%41028 %41029)
-  41031: leave
-  41032: st [0:4] %41030
-  41033: closure PROC INT routine 2022 scope current
-  41034: ld PROC (PROC INT) INT [0:2]
-  41035: call INT %41034 (%41033)
-  41036: st [0:5] %41035
-  41037: closure PROC INT routine 2023 scope primal
-  41038: ld PROC (PROC INT) INT [0:2]
-  41039: call INT %41038 (%41037)
-  41040: st [0:6] %41039
-  41041: heap REF INT
-  41042: const INT 7
-  41043: assign REF INT %41041 %41042
-  41044: ld PROC (REF INT) INT [0:1]
-  41045: call INT %41044 (%41043)
-  41046: st [0:7] %41045
-  41047: loc REF INT
-  41048: st [0:8] %41047
-  41049: const INT 8
-  41050: assign REF INT %41047 %41049
-  41051: ld REF INT [0:8]
-  41052: ld PROC (REF INT) INT [0:1]
-  41053: call INT %41052 (%41051)
-  41054: st [0:9] %41053
-  41055: closure PROC (INT) INT routine 2024 scope primal
-  41056: st [0:10] %41055
-  41057: closure PROC INT routine 2025 scope primal
-  41058: ld PROC (PROC INT) INT [0:2]
-  41059: call INT %41058 (%41057)
-  41060: st [0:11] %41059
-  41061: enter
-  41062: loc REF INT
-  41063: const INT 10
-  41064: assign REF INT %41062 %41063
-  41065: deref INT %41064
-  41066: const INT 11
-  41067: hole INT int plus (%41065 %41066)
-  41068: leave
-  41069: ld PROC (INT) INT [0:10]
-  41070: call INT %41069 (%41067)
-  41071: st [0:12] %41070
-  41072: ld PROC (REF INT) INT [0:1]
-  41073: enter
-  41074: loc REF INT
-  41075: const INT 12
-  41076: assign REF INT %41074 %41075
-  41077: call INT %41072 (%41076)
-  41078: leave
-  41079: ld PROC (INT) INT [0:10]
-  41080: call INT %41079 (%41077)
-  41081: st [0:13] %41080
-  41082: enter
-  41083: const INT 13
-  41084: st [0:15] %41083
-  41085: loc REF INT
-  41086: ld INT [0:15]
-  41087: assign REF INT %41085 %41086
-  41088: st [0:16] %41087
-  41089: ld REF INT [0:16]
-  41090: deref INT %41089
-  41091: leave
-  41092: ld PROC (INT) INT [0:10]
-  41093: call INT %41092 (%41090)
-  41094: st [0:14] %41093
-  41095: closure PROC (BOOL, REF INT, REF INT) REF INT routine 2026 scope primal
-  41096: st [0:17] %41095
-  41097: closure PROC (REF INT, REF INT) REF INT routine 2027 scope primal
-  41098: st [0:18] %41097
-  41099: ld PROC (BOOL, REF INT, REF INT) REF INT [0:17]
-  41100: enter
-  41101: const BOOL TRUE
-  41102: ld REF INT [0:8]
-  41103: loc REF INT
-  41104: const INT 14
-  41105: assign REF INT %41103 %41104
-  41106: call REF INT %41099 (%41101 %41102 %41105)
-  41107: leave
-  41108: check-yield %41106
-  41109: deref INT %41106
-  41110: st [0:19] %41109
-  41111: enter
-  41112: ld REF INT [0:8]
-  41113: loc REF INT
-  41114: const INT 0
-  41115: assign REF INT %41113 %41114
-  41116: ld PROC (REF INT, REF INT) REF INT [0:18]
-  41117: call REF INT %41116 (%41112 %41115)
-  41118: leave
-  41119: check-yield %41117
-  41120: deref INT %41117
-  41121: st [0:20] %41120
-  41122: skip VOID
-  41123: leave
-  41124: ret
-routine 2020 routine twice at 9:16: 1 parameters, 1 slots, parent 2019, PROC (REF INT) INT
-  41125: const INT 2
-  41126: ld REF INT [0:1]
-  41127: deref INT %41126
-  41128: hole INT int times (%41125 %41127)
-  41129: ret %41128
-routine 2021 routine apply at 10:16: 1 parameters, 1 slots, parent 2019, PROC (PROC INT) INT
-  41130: ld PROC INT [0:1]
-  41131: deproc INT %41130
-  41132: ret %41131
-routine 2022 routine at 13:18: 0 parameters, 0 slots, parent 2019, PROC INT
-  41133: ld PROC (REF INT) INT [1:1]
-  41134: enter
-  41135: loc REF INT
-  41136: const INT 4
-  41137: assign REF INT %41135 %41136
-  41138: call INT %41133 (%41137)
-  41139: leave
-  41140: ret %41138
-routine 2023 routine at 14:18: 0 parameters, 0 slots, parent 2019, PROC INT
-  41141: enter
-  41142: loc REF INT
-  41143: const INT 5
-  41144: assign REF INT %41142 %41143
-  41145: deref INT %41144
-  41146: const INT 6
-  41147: hole INT int plus (%41145 %41146)
-  41148: leave
-  41149: ret %41147
-routine 2024 routine inc at 18:14: 1 parameters, 1 slots, parent 2019, PROC (INT) INT
-  41150: ld INT [0:1]
-  41151: const INT 1
-  41152: hole INT int plus (%41150 %41151)
-  41153: ret %41152
-routine 2025 routine at 19:18: 0 parameters, 0 slots, parent 2019, PROC INT
-  41154: loc REF INT
-  41155: const INT 9
-  41156: assign REF INT %41154 %41155
-  41157: deref INT %41156
-  41158: ret %41157
-routine 2026 routine oneof at 23:17: 3 parameters, 4 slots, parent 2019, PROC (BOOL, REF INT, REF INT) REF INT
-  41159: ld BOOL [0:1]
-  41160: brfalse %41159 L2243
-  41161: ld REF INT [0:2]
-  41162: st [0:4] %41161
-  41163: br L2242
-  41164: label L2243
-  41165: ld REF INT [0:3]
-  41166: st [0:4] %41165
-  41167: label L2242
-  41168: ld REF INT [0:4]
-  41169: ret %41168
-routine 2027 routine at 25:13: 2 parameters, 3 slots, parent 2019, PROC (REF INT, REF INT) REF INT
-  41170: ld REF INT [0:1]
-  41171: deref INT %41170
-  41172: ld REF INT [0:2]
-  41173: deref INT %41172
-  41174: hole BOOL int gt (%41171 %41173)
-  41175: brfalse %41174 L2245
-  41176: ld REF INT [0:1]
-  41177: st [0:3] %41176
-  41178: br L2244
-  41179: label L2245
-  41180: ld REF INT [0:2]
-  41181: st [0:3] %41180
-  41182: label L2244
-  41183: ld REF INT [0:3]
-  41184: ret %41183
+routine 2018 program at 8:1: 0 parameters, 20 slots, parent 1
+  40918: enter
+  40919: closure PROC (REF INT) INT routine 2019 scope primal
+  40920: st [0:1] %40919
+  40921: closure PROC (PROC INT) INT routine 2020 scope primal
+  40922: st [0:2] %40921
+  40923: ld PROC (REF INT) INT [0:1]
+  40924: enter
+  40925: loc REF INT
+  40926: const INT 1
+  40927: assign REF INT %40925 %40926
+  40928: call INT %40923 (%40927)
+  40929: leave
+  40930: st [0:3] %40928
+  40931: enter
+  40932: loc REF INT
+  40933: const INT 2
+  40934: assign REF INT %40932 %40933
+  40935: deref INT %40934
+  40936: const INT 3
+  40937: hole INT int plus (%40935 %40936)
+  40938: leave
+  40939: st [0:4] %40937
+  40940: closure PROC INT routine 2021 scope current
+  40941: ld PROC (PROC INT) INT [0:2]
+  40942: call INT %40941 (%40940)
+  40943: st [0:5] %40942
+  40944: closure PROC INT routine 2022 scope primal
+  40945: ld PROC (PROC INT) INT [0:2]
+  40946: call INT %40945 (%40944)
+  40947: st [0:6] %40946
+  40948: heap REF INT
+  40949: const INT 7
+  40950: assign REF INT %40948 %40949
+  40951: ld PROC (REF INT) INT [0:1]
+  40952: call INT %40951 (%40950)
+  40953: st [0:7] %40952
+  40954: loc REF INT
+  40955: st [0:8] %40954
+  40956: const INT 8
+  40957: assign REF INT %40954 %40956
+  40958: ld REF INT [0:8]
+  40959: ld PROC (REF INT) INT [0:1]
+  40960: call INT %40959 (%40958)
+  40961: st [0:9] %40960
+  40962: closure PROC (INT) INT routine 2023 scope primal
+  40963: st [0:10] %40962
+  40964: closure PROC INT routine 2024 scope primal
+  40965: ld PROC (PROC INT) INT [0:2]
+  40966: call INT %40965 (%40964)
+  40967: st [0:11] %40966
+  40968: enter
+  40969: loc REF INT
+  40970: const INT 10
+  40971: assign REF INT %40969 %40970
+  40972: deref INT %40971
+  40973: const INT 11
+  40974: hole INT int plus (%40972 %40973)
+  40975: leave
+  40976: ld PROC (INT) INT [0:10]
+  40977: call INT %40976 (%40974)
+  40978: st [0:12] %40977
+  40979: ld PROC (REF INT) INT [0:1]
+  40980: enter
+  40981: loc REF INT
+  40982: const INT 12
+  40983: assign REF INT %40981 %40982
+  40984: call INT %40979 (%40983)
+  40985: leave
+  40986: ld PROC (INT) INT [0:10]
+  40987: call INT %40986 (%40984)
+  40988: st [0:13] %40987
+  40989: enter
+  40990: const INT 13
+  40991: st [0:15] %40990
+  40992: loc REF INT
+  40993: ld INT [0:15]
+  40994: assign REF INT %40992 %40993
+  40995: st [0:16] %40994
+  40996: ld REF INT [0:16]
+  40997: deref INT %40996
+  40998: leave
+  40999: ld PROC (INT) INT [0:10]
+  41000: call INT %40999 (%40997)
+  41001: st [0:14] %41000
+  41002: closure PROC (BOOL, REF INT, REF INT) REF INT routine 2025 scope primal
+  41003: st [0:17] %41002
+  41004: closure PROC (REF INT, REF INT) REF INT routine 2026 scope primal
+  41005: st [0:18] %41004
+  41006: ld PROC (BOOL, REF INT, REF INT) REF INT [0:17]
+  41007: enter
+  41008: const BOOL TRUE
+  41009: ld REF INT [0:8]
+  41010: loc REF INT
+  41011: const INT 14
+  41012: assign REF INT %41010 %41011
+  41013: call REF INT %41006 (%41008 %41009 %41012)
+  41014: leave
+  41015: check-yield %41013
+  41016: deref INT %41013
+  41017: st [0:19] %41016
+  41018: enter
+  41019: ld REF INT [0:8]
+  41020: loc REF INT
+  41021: const INT 0
+  41022: assign REF INT %41020 %41021
+  41023: ld PROC (REF INT, REF INT) REF INT [0:18]
+  41024: call REF INT %41023 (%41019 %41022)
+  41025: leave
+  41026: check-yield %41024
+  41027: deref INT %41024
+  41028: st [0:20] %41027
+  41029: skip VOID
+  41030: leave
+  41031: ret
+routine 2019 routine twice at 9:16: 1 parameters, 1 slots, parent 2018, PROC (REF INT) INT
+  41032: const INT 2
+  41033: ld REF INT [0:1]
+  41034: deref INT %41033
+  41035: hole INT int times (%41032 %41034)
+  41036: ret %41035
+routine 2020 routine apply at 10:16: 1 parameters, 1 slots, parent 2018, PROC (PROC INT) INT
+  41037: ld PROC INT [0:1]
+  41038: deproc INT %41037
+  41039: ret %41038
+routine 2021 routine at 13:18: 0 parameters, 0 slots, parent 2018, PROC INT
+  41040: ld PROC (REF INT) INT [1:1]
+  41041: enter
+  41042: loc REF INT
+  41043: const INT 4
+  41044: assign REF INT %41042 %41043
+  41045: call INT %41040 (%41044)
+  41046: leave
+  41047: ret %41045
+routine 2022 routine at 14:18: 0 parameters, 0 slots, parent 2018, PROC INT
+  41048: enter
+  41049: loc REF INT
+  41050: const INT 5
+  41051: assign REF INT %41049 %41050
+  41052: deref INT %41051
+  41053: const INT 6
+  41054: hole INT int plus (%41052 %41053)
+  41055: leave
+  41056: ret %41054
+routine 2023 routine inc at 18:14: 1 parameters, 1 slots, parent 2018, PROC (INT) INT
+  41057: ld INT [0:1]
+  41058: const INT 1
+  41059: hole INT int plus (%41057 %41058)
+  41060: ret %41059
+routine 2024 routine at 19:18: 0 parameters, 0 slots, parent 2018, PROC INT
+  41061: loc REF INT
+  41062: const INT 9
+  41063: assign REF INT %41061 %41062
+  41064: deref INT %41063
+  41065: ret %41064
+routine 2025 routine oneof at 23:17: 3 parameters, 4 slots, parent 2018, PROC (BOOL, REF INT, REF INT) REF INT
+  41066: ld BOOL [0:1]
+  41067: brfalse %41066 L2237
+  41068: ld REF INT [0:2]
+  41069: st [0:4] %41068
+  41070: br L2236
+  41071: label L2237
+  41072: ld REF INT [0:3]
+  41073: st [0:4] %41072
+  41074: label L2236
+  41075: ld REF INT [0:4]
+  41076: ret %41075
+routine 2026 routine at 25:13: 2 parameters, 3 slots, parent 2018, PROC (REF INT, REF INT) REF INT
+  41077: ld REF INT [0:1]
+  41078: deref INT %41077
+  41079: ld REF INT [0:2]
+  41080: deref INT %41079
+  41081: hole BOOL int gt (%41078 %41080)
+  41082: brfalse %41081 L2239
+  41083: ld REF INT [0:1]
+  41084: st [0:3] %41083
+  41085: br L2238
+  41086: label L2239
+  41087: ld REF INT [0:2]
+  41088: st [0:3] %41087
+  41089: label L2238
+  41090: ld REF INT [0:3]
+  41091: ret %41090

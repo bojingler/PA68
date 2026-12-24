@@ -779,8 +779,7 @@ DEF
                           INT fcap, INT fdepth, INT fgen,   # the current format, nested by format patterns: fcap states are made, fdepth in use #
                           INT npending,   # the pictures taken ahead (in pa68_formattings: X130) #
                           INT formatting,   # (X130) the place of its states and of the picture taken ahead in pa68_formattings #
-                          INT puts,        # what was written through the file: the characters and runs (a run counts once) #
-                          INT transfers);   # (X213) what was read through it, counted so #
+                          INT puts);       # what was written through the file: the characters and runs (a run counts once) #
   COMMENT (X130) The states of the format of a file and the picture taken ahead: a record of their own, at the place of
     the file's record in a table of their own.  The record of a file is a parameter of every transput routine, and the
     native compiler spells the mode of every routine in full for the name of its descriptor (a canonical spelling has
@@ -813,7 +812,7 @@ DEF
           pa68_files[h] := HEAP Pa68File :=
             (TRUE, chan, idf, kind, fd, assoc, NIL, (), 0, (), 1, pa68_no_ends, pa68_no_ends, 1, kind /= pa68_stream_in, FALSE, (1, 1, 1), (1, 1, 1), max_int, max_int, max_int,
              get AND NOT put, put AND NOT get, TRUE, FALSE, get, put, idf /= "" OR kind = pa68_memory, random, random, FALSE, put,
-             0, 0, 0, 0, h, 0, 0);
+             0, 0, 0, 0, h, 0);
           pa68_nfiles := h; h
     END;
   COMMENT (X124, D75) What RR 10.3.1.3.a keeps in a file as plain values, not as names: the string terminator and the
@@ -908,11 +907,14 @@ DEF
     routines and the terminator, the value's own: D75; another book opened or associated gives it a new view too), the
     position, the logical end (the extent of the book: a book written behind its end, a stream that has fetched another
     line), what was written through the file (a count of the characters and runs, by every way they reach it: a routine
-    that wrote and came back to where it was; a value that takes no room writes nothing), the moods, and the format (how
-    many the file was given, and the place reached in the one it has).  What was read is no part of it, nor is a movement
-    that was taken back (Foundation 3.8): the transput finds the file as it was.  It is compared where the Report asks the
-    condition again, behind the set mood of its loops (a routine that only turned the mood has changed nothing there), and
-    the view by what it holds, not by which view it is: a setter gives the file a new view whatever it was given (the
+    that wrote and came back to where it was; a value that takes no room writes nothing), the character and the
+    binary mood, and the format (how many the file was given, and the place reached in the one it has).  What was read is
+    no part of it, nor is a movement that was taken back (Foundation 3.8): the transput finds the file as it was.  (X255,
+    Foundation Amendment 7) So it is also for a format that begins again (pa68_next_picture), for which what was read
+    counted until then: one state and one comparison for every event.  Nor are the read and the write mood: every transput
+    turns them, and what the Report does behind an event sets them before anything asks them (its loops do so before they
+    ask the condition again: RR 10.3.1.6.e to g; putf and getf for the picture they have found, and the insertions).  It is
+    compared where the Report asks the condition again, and the view by what it holds, not by which view it is: a setter gives the file a new view whatever it was given (the
     review of X213: a terminator made again, a routine given again).  Every condition an event is called for is a function
     of that state, but the end of a stream that is read: that is asked of its descriptor again (a routine may have waited
     for more input: a terminal, a pipe, a file that grows).  The value-error routine is not judged: the Report asks nothing
@@ -955,11 +957,9 @@ DEF
          ELSE BOOL same := TRUE; FOR k TO UPB p WHILE same DO same := p[k] = q[k] OD; same
          FI
     FI;
-  MODE Pa68Shot = STRUCT (INT view, Pa68Pos cpos, lpos, INT puts, BOOL read_mood, write_mood, char_mood, bin_mood, INT fgen, Pa68Place place,
-                          INT transfers);   # (no part of the state: the restart of a format asks it, pa68_restarted_alike) #
+  MODE Pa68Shot = STRUCT (INT view, Pa68Pos cpos, lpos, INT puts, BOOL char_mood, bin_mood, INT fgen, Pa68Place place);
   PROC pa68_shot_at = (REF FILE f, REF Pa68File r, Pa68Place place) Pa68Shot:
-    (pa68_file_handle (f), cpos OF r, lpos OF r, puts OF r, read_mood OF r, write_mood OF r, char_mood OF r, bin_mood OF r,
-     fgen OF r, place, transfers OF r);
+    (pa68_file_handle (f), cpos OF r, lpos OF r, puts OF r, char_mood OF r, bin_mood OF r, fgen OF r, place);
   PROC pa68_shot = (REF FILE f, REF Pa68File r) Pa68Shot:
     pa68_shot_at (f, r, pa68_place (r));
   PROC pa68_same_pos = (Pa68Pos a, b) BOOL: p OF a = p OF b AND l OF a = l OF b AND c OF a = c OF b;
@@ -979,10 +979,7 @@ DEF
     END;
   PROC pa68_unchanged = (Pa68Shot a, b) BOOL:
     (view OF a = view OF b | TRUE | pa68_same_view (view OF a, view OF b)) AND pa68_same_pos (cpos OF a, cpos OF b) AND pa68_same_pos (lpos OF a, lpos OF b) AND puts OF a = puts OF b
-    AND (read_mood OF a = read_mood OF b) AND (write_mood OF a = write_mood OF b) AND (char_mood OF a = char_mood OF b)
-    AND (bin_mood OF a = bin_mood OF b) AND fgen OF a = fgen OF b AND pa68_same_place (place OF a, place OF b);
-  # a format that ends again for the value that waited at its last end: nothing of the file has changed, and nothing was read #
-  PROC pa68_restarted_alike = (Pa68Shot a, b) BOOL: (transfers OF a = transfers OF b | pa68_unchanged (a, b) | FALSE);
+    AND (char_mood OF a = char_mood OF b) AND (bin_mood OF a = bin_mood OF b) AND fgen OF a = fgen OF b AND pa68_same_place (place OF a, place OF b);
   # (X241c, Foundation 3.8) the message names the event and the position in the file; the failure is positioned at the
     program's call of the transput (the origin, which the engines keep) #
   PROC pa68_position_text = (REF Pa68File r) STRING:
@@ -1877,7 +1874,7 @@ DEF
   PROC pa68_get_char_of = (REF Pa68File r, REF CHAR k) VOID:
     IF pa68_no_char (r) THEN pa68_undefined ("reading beyond the end of the line")
     ELSE k := (kind OF r = pa68_fixed | pa68_fixed_char (r, cpos OF r) | (lines OF r)[pa68_held (r)][c OF cpos OF r]);
-         c OF cpos OF r +:= 1; transfers OF r +:= 1
+         c OF cpos OF r +:= 1
     FI;
   COMMENT (X125) The record is looked up where get is entered and handed on, as in put (X122): behind a routine of the
     list it is looked up again before the next item, behind an event routine, the routine for character errors and the
@@ -1935,7 +1932,7 @@ DEF
                   IF have > 0 THEN
                     INT i = pa68_held (r), c0 = c OF cpos OF r; INT m := 0;
                     WHILE (m < have | CHAR d = (lines OF r)[i][c0 + m]; d >= "0" AND d <= "9" | FALSE) DO keep ((lines OF r)[i][c0 + m]); m +:= 1 OD;
-                    c OF cpos OF r +:= m; (m > 0 | transfers OF r +:= 1)   # (the review of X213: a run of digits read counts) #
+                    c OF cpos OF r +:= m
                   FI;
                   WHILE peek ("0123456789") DO keep (k); k_empty := TRUE OD
             END;
@@ -1984,7 +1981,7 @@ DEF
           PROC truth_read = BOOL:   # (the next character first: where it is a truth value there is no space to pass) #
             BEGIN CHAR next := " ";
                   IF pa68_ahead (r) > 0 THEN next := (lines OF r)[pa68_held (r)][c OF cpos OF r] FI;   # (none is read ahead here) #
-                  IF next = flip OR next = flop THEN c OF cpos OF r +:= 1; transfers OF r +:= 1; next = flip
+                  IF next = flip OR next = flop THEN c OF cpos OF r +:= 1; next = flip
                   ELSE skip_initial_spaces; expect_char (pa68_truth_set, flop) = flip
                   FI
             END;
@@ -2029,7 +2026,7 @@ DEF
                               WHILE (m < have | (stops | NOT char_in_string ((lines OF r)[i][c0 + m], at, stop) | TRUE) | FALSE) DO
                                 keep ((lines OF r)[i][c0 + m]); m +:= 1
                               OD;
-                              c OF cpos OF r +:= m; (m > 0 | transfers OF r +:= 1);
+                              c OF cpos OF r +:= m;
                               m = have
                             ELIF pa68_line_ended (r) OR pa68_logical_file_ended (r) THEN FALSE
                             ELSE pa68_get_char_of (r, k); INT at; k_empty := NOT char_in_string (k, at, stop); (k_empty | keep (k)); k_empty
@@ -2737,7 +2734,7 @@ DEF
                    ELIF format_ended THEN pa68_undefined ("the format is exhausted"); found := TRUE   # (RR 10.3.5.b: the format a routine gave is exhausted in the same search) #
                    ELSE INT gen = fgen OF r;   # the format ends: the event routine may provide another, else it is repeated #
                         REF Pa68File was = r; Pa68Shot before = pa68_shot_at (f, r, (i, 0, NIL));   # (the place is the end) #
-                        IF (REF Pa68Shot (ended) IS NIL | FALSE | pa68_restarted_alike (ended, before)) THEN   # (the review of X213, D118: no count of restarts) #
+                        IF (REF Pa68Shot (ended) IS NIL | FALSE | pa68_unchanged (ended, before)) THEN   # (the review of X213, D118: no count of restarts) #
                           pa68_restart_unmended (f, r); found := TRUE
                         ELSE BOOL mended = pa68_mended (pa68_format_event, f), open = pa68_opened (f);
                              REF Pa68File now = (open OR NOT mended | pa68_rec (f) | was);
@@ -3783,8 +3780,8 @@ DEF
             IF ahead > 0 THEN
               INT n = (ahead < rest | ahead | rest), i = pa68_held (r), c = c OF cpos OF r; pa68_set_bin_mood (r);
               FOR j TO n DO bin[k + j - 1] := (lines OF r)[i][c + j - 1] OD;
-              c OF cpos OF r +:= n; transfers OF r +:= 1; k +:= n
-            ELIF pa68_bin_end (r, bin[k], TRUE) THEN transfers OF r +:= 1; k +:= 1
+              c OF cpos OF r +:= n; k +:= n
+            ELIF pa68_bin_end (r, bin[k], TRUE) THEN k +:= 1
             ELSE pa68_bin_pass (f, r, TRUE)
             FI
           OD

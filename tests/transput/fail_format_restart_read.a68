@@ -1,0 +1,9 @@
+COMMENT fail_format_restart_read - the routine for on format end reads a character, takes the position back and yields
+  FALSE: what was read is no change of the file (Foundation 3.8), and where the format, which takes no value, ends again
+  for the same value the program fails, without another call COMMENT
+BEGIN
+  STRING t := "7"; FILE f; associate (f, t); INT ends := 0, i := 0;
+  on_format_end (f, (REF FILE g) BOOL: (CHAR c; get (g, c); backspace (g); print (("end ", whole (ends +:= 1, 0), ", read ", c, new_line)); FALSE));
+  getf (f, ($ n (0) "x" $, i));
+  print (("not reached", new_line))
+END

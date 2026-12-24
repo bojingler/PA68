@@ -689,7 +689,7 @@
                    ELIF format_ended THEN pa68_undefined ("the format is exhausted"); found := TRUE   # (RR 10.3.5.b: the format a routine gave is exhausted in the same search) #
                    ELSE INT gen = fgen OF r;   # the format ends: the event routine may provide another, else it is repeated #
                         REF Pa68File was = r; Pa68Shot before = pa68_shot_at (f, r, (i, 0, NIL));   # (the place is the end) #
-                        IF (REF Pa68Shot (ended) IS NIL | FALSE | pa68_restarted_alike (ended, before)) THEN   # (the review of X213, D118: no count of restarts) #
+                        IF (REF Pa68Shot (ended) IS NIL | FALSE | pa68_unchanged (ended, before)) THEN   # (the review of X213, D118: no count of restarts) #
                           pa68_restart_unmended (f, r); found := TRUE
                         ELSE BOOL mended = pa68_mended (pa68_format_event, f), open = pa68_opened (f);
                              REF Pa68File now = (open OR NOT mended | pa68_rec (f) | was);

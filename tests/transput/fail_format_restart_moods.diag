@@ -1,0 +1,1 @@
+fail_format_restart_moods.a68:7:8: error F-event-not-mended: the routine given to on format end restarts a format that takes no value and changes nothing of the file (page 1, line 1, character 1) in task main

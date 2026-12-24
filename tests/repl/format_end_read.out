@@ -1,0 +1,8 @@
+> > > input 2:1:161: error F-event-not-mended: the routine given to on format end restarts a format that takes no value and changes nothing of the file (page 1, line 1, character 1) in task main
+> input 2:1:161: error F-event-not-mended: the routine given to on format end restarts a format that takes no value and changes nothing of the file (page 1, line 1, character 1) in task main
+> input 2:1:161: error F-event-not-mended: the routine given to on format end restarts a format that takes no value and changes nothing of the file (page 1, line 1, character 1) in task main
+> input 2:1:161: error F-event-not-mended: the routine given to on format end restarts a format that takes no value and changes nothing of the file (page 1, line 1, character 1) in task main
+> input 2:1:161: error F-event-not-mended: the routine given to on format end restarts a format that takes no value and changes nothing of the file (page 1, line 1, character 1) in task main
+> 2
+> > 8 4 calls
+> 
