@@ -1,5 +1,5 @@
 > > > > > line/abX
 > input 6:1:65: error F-division-by-zero: integral division by zero in task main
 > > line/abXYe
-> > > > > no line of its own> rt/prelude/standard.a68:879:65: error F-transput: backspace into what has been written out in task main
+> > > > > no line of its own> rt/prelude/standard.a68:880:65: error F-transput: backspace into what has been written out in task main
 > 

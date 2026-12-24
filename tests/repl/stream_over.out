@@ -1,10 +1,10 @@
-> > > > rt/prelude/standard.a68:879:65: error F-transput: writing over what has been written out in task main
-> rt/prelude/standard.a68:879:65: error F-transput: writing over what has been written out in task main
-> rt/prelude/standard.a68:879:65: error F-transput: writing over what has been written out in task main
-> rt/prelude/standard.a68:879:65: error F-transput: writing over what has been written out in task main
-> rt/prelude/standard.a68:879:65: error F-transput: writing over what has been written out in task main
+> > > > rt/prelude/standard.a68:880:65: error F-transput: writing over what has been written out in task main
+> rt/prelude/standard.a68:880:65: error F-transput: writing over what has been written out in task main
+> rt/prelude/standard.a68:880:65: error F-transput: writing over what has been written out in task main
+> rt/prelude/standard.a68:880:65: error F-transput: writing over what has been written out in task main
+> rt/prelude/standard.a68:880:65: error F-transput: writing over what has been written out in task main
 > > 1256
-> rt/prelude/standard.a68:879:65: error F-transput: backspace into what has been written out in task main
+> rt/prelude/standard.a68:880:65: error F-transput: backspace into what has been written out in task main
 > > 125679
 > abc> X> behind the line
 > 

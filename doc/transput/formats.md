@@ -164,6 +164,9 @@ Pages are different: behind the last line of a page a format goes on on the next
 Where a value finds no picture left, the routine given to `on_format_end` is called. Where there is none, or it yields
 `FALSE`, the format begins again.
 
+It is the format that the file has then, from its first picture on. So a routine may give the file a format and yield
+`FALSE`, also where it has written values with it.
+
 A value may wait for a pattern that the format does not have:
 
 - `$ "a" $` is repeated without end, as the Report has it.

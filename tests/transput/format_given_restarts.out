@@ -1,0 +1,10 @@
+two pictures [xa1b2a3] 2 calls
+an insertion [xn1n2n3] 3 calls
+a collection [x<1.2.><3.] 2 calls
+a value in the routine [xa9a1b2c3] 1 calls
+a format pattern [xa9a1,2b3] 1 calls
+inside a collection [x<9><1><2><3>] 1 calls
+inside a format pattern [xa9a1,2;3] 1 calls
+no pattern [xnnnn] 5 calls
+input 123 2 calls
+another book [a9a1b2] 1 calls

@@ -1,0 +1,34 @@
+COMMENT format_given_restarts - what begins again where the routine for on format end yields FALSE is the format that the
+  file has then, from its first picture on (RR 10.3.5.b, spread 096: forp, cp and count of the format of f): also one
+  that the routine has given, whose insertions before the first pattern a flush has performed, or which has taken values
+  in the routine.  The routine gives the format at its first call COMMENT
+BEGIN
+  PROC try = (STRING name, PROC (REF FILE) VOID give) VOID:
+    BEGIN STRING t; FILE f; associate (f, t); INT calls := 0;
+          on_format_end (f, (REF FILE g) BOOL: (((calls +:= 1) = 1 | give (g) |: calls > 4 | GOTO out); FALSE));
+          putf (f, ($ "x" $, 1, 2, 3));
+     out: close (f); print ((name, " [", t, "] ", whole (calls, 0), " calls", new_line))
+    END;
+  try ("two pictures", (REF FILE g) VOID: putf (g, $ "a" d, "b" d $));
+  try ("an insertion", (REF FILE g) VOID: putf (g, $ "n", d $));
+  try ("a collection", (REF FILE g) VOID: putf (g, $ "<" 2 (d ".") ">" $));
+  try ("a value in the routine", (REF FILE g) VOID: putf (g, ($ "a" d, "b" d, "c" d $, 9)));
+  try ("a format pattern", (REF FILE g) VOID: putf (g, ($ "a" f ($ d, "," d $), "b" d $, 9)));
+  try ("inside a collection", (REF FILE g) VOID: putf (g, ($ 3 ("<" d ">") $, 9)));
+  try ("inside a format pattern", (REF FILE g) VOID: putf (g, ($ "a" f ($ d, "," d, ";" d $), "b" d $, 9)));
+  try ("no pattern", (REF FILE g) VOID: putf (g, $ "n" $));
+  # input #
+  BEGIN
+    STRING t := "xa1b2a3"; FILE f; associate (f, t); INT calls := 0, i, j, k;
+    on_format_end (f, (REF FILE g) BOOL: (((calls +:= 1) = 1 | getf (g, $ "a" d, "b" d $)); FALSE));
+    getf (f, ($ "x" $, i, j, k));
+    print (("input ", whole (i, 0), whole (j, 0), whole (k, 0), " ", whole (calls, 0), " calls", new_line))
+  END;
+  # the routine gives the file another book, and there a format that has taken a value #
+  BEGIN
+    STRING t, u; FILE f; associate (f, t); INT calls := 0;
+    on_format_end (f, (REF FILE g) BOOL: (calls +:= 1; associate (g, u); putf (g, ($ "a" d, "b" d $, 9)); FALSE));
+    putf (f, ($ "x" $, 1, 2)); close (f);
+    print (("another book [", u, "] ", whole (calls, 0), " calls", new_line))
+  END
+END

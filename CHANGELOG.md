@@ -7,6 +7,9 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-24
 
+- **X255i**: where the routine for `on format end` gives the file a format and yields `FALSE`, that format is used
+  from its first picture on, as the Report has it. Its first picture came twice: `$ "a" d, "b" d $` wrote `a1a2b3` for
+  `a1b2a3`.
 - **X255h**: the interpreting session keeps the unfinished line of a file from one input to the next, as the compiled
   session does: a `backspace` in the next input failed, or what was put behind it went to the wrong place. Finished
   lines are in the file after every input. A line that the system refuses is given up where it is refused, as in the
