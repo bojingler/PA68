@@ -205,7 +205,7 @@ cl_int clBuildProgram(void *pr, cl_uint n, void *const *ds, const char *opts, vo
   program *p = pr;
   p->approx_div = !(opts && strstr(opts, "-cl-fp32-correctly-rounded-divide-sqrt"));
   if (build_fail) return CL_BUILD_PROGRAM_FAILURE;
-  if (p->text) {   /* (V7c) a body's text: compiled as C (rt/c/pa68vec_oclc.h), every element access held to the launch's buffers; as NVIDIA's
+  if (p->text) {   /* (V7c) a body's text: compiled as C (rt/c/pa68vec_oclc.h), every element access and every read of the record held to the launch's buffers; as NVIDIA's
                       OpenCL was measured, a text without the pragma has its products and sums fused, and one built without the option
                       divides binary32 by a reciprocal; slow_build:MS makes the build take so long more */
     LOCK; int behind = stuck_any; UNLOCK; if (behind) for (;;) pause();   /* (V7d) */
@@ -310,7 +310,7 @@ static void execute(kernel *x) {
       int64_t first = ARG(int64_t, 4), last = ARG(int64_t, 5), c0 = ARG(int64_t, 6), by = ARG(int64_t, 7);
       if (x->prog && x->prog->run)
         x->prog->run(rec->p, rows ? rows->p : NULL, res->p, flag, (long)first, (long)last, (long)c0, (long)by, (unsigned long)x->global,
-                     (unsigned long)(rows ? rows->bytes : 0), (unsigned long)res->bytes);
+                     (unsigned long)(rows ? rows->bytes : 0), (unsigned long)res->bytes, (unsigned long)rec->bytes);
       break;
     }
     case 0: {   /* pa_real_op */

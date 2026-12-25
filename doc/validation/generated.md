@@ -6,6 +6,7 @@ are in [Validation](../validation.md), and every one takes `SEED=n COUNT=n`.
 | Kind | Tool | In the check | More |
 |---|---|---|---|
 | the language | `a68gen.py`, `fuzz-check.py` | `check-fuzz` | `fuzz` |
+| loops whose bodies run on devices | `vecgen.py`, `vecfuzz-check.py` | `check-vecfuzz` | `fuzz PROFILE=vec`; on demand `fuzz-vec-device` |
 | calls of C | `ffi-gen.py` | `check-ffi` | `fuzz-ffi` |
 | modules | `mod-gen.py`, `modpub.py` | `check-modgen` | `fuzz-mod` |
 | lifetimes of what modules declare | `mod-life.py` | `check-modlife` | `fuzz-modlife` |
@@ -54,6 +55,7 @@ gets.
 | `report` | PA/68, Genie | the Report's language alone |
 | `ga68` | PA/68, GNU Algol 68 | output through `puts`, no reals, no routine that yields a routine text |
 | `pa68` | PA/68 | longer integers, bits, functions, deterministic bodies, storage read before it is written, declarations elaborated again |
+| `vec` | PA/68, on devices and without | loops of their own kind: [Loops on devices](#loops-on-devices) |
 
 ### Comparing
 
@@ -68,6 +70,175 @@ With `--reduce`, a program that shows a disagreement is made shorter line by lin
 in `fuzz/` of the build directory, with every engine's output.
 
 `--only K` writes one program again.
+
+## Loops on devices
+
+### What is generated
+
+`make fuzz PROFILE=vec` writes programs whose `DPAR FOR` bodies a device may run (`vecgen.py`). A program ends, or
+fails in its last loop.
+
+- Rows of every plain mode, in `VEC` storage, on the heap and on the stack: whole, trimmed, a column, a field, of a
+  module, or yielded by a loop.
+- Loops from any bound, by any step, up to both ends of the integers, and of no turn.
+- Bodies with variables, choices, inner loops, jumps, and every operation that a device does, in every size. Some
+  variables are read before they are given a value.
+- Loops in routines, futures, parallel clauses, the units of a `DPAR`, and other loops.
+- Operations of the library on whole rows beside them.
+
+### What a launch is given
+
+Some bodies read dozens of rows, so that the record of a launch is long.
+
+A loop that runs again meets another value, on which its result hangs. A routine that is called again is given other
+rows and another value. So a launch that keeps something of the one before yields a wrong result.
+
+### Loops beside each other
+
+The constituents of a parallel clause and the units of a `DPAR` are different loops over different rows. So are a future
+and what the program does before it awaits it.
+
+Where the real check is off, one of the two may make a value that is no number, and the other none. The flag of one
+launch must not become the other's.
+
+### Loops that no device runs
+
+Among the loops stand some with one thing that no device does, each with the reason that the compiler must give.
+
+Behind the head of every loop a comment says what is expected of it: the verdict, how often it runs, and in which
+storage the rows lie that its body reads.
+
+`devtext-check.py` holds the rule to a second form in Python over the programs of the tests.
+
+#### Reasons that no program meets
+
+The compiler names the first such thing of a body. Some are never the first, also in a body written to have them.
+
+What makes the row, the structure or the name comes before
+
+- a bound of a row that is not captured, or a slice of one;
+- a field of a structure;
+- a dereferencing that copies;
+- a local name used otherwise, or an assignation to a name that is no variable.
+
+A program is refused, or a routine or a generator comes before
+
+- a jump out of the body, a store into a frame further out, a scope.
+
+No text is known that makes an element put elsewhere than into the result, or an instruction no device runs.
+
+### Iterations that fail
+
+In the last loop of some programs one iteration fails, or two, by any check, at the beginning, in the middle or at the
+end. Of two, the one with the least index counts.
+
+Subscripts lie outside their row, and dimensions outside those of the row.
+
+### Values that show one wrong bit
+
+A program prints a checksum over the bits of all elements of every result. The rows have the ends and the edges of each
+mode among their elements.
+
+Where the real check is off, infinities and values that are no numbers go through the bodies. Their bits are compared
+too.
+
+A row that holds a value that is no number is printed twice, once with one pattern for all of them. The line with their
+bits begins with `~`, so that a difference in these alone can be told.
+
+### Where a program runs
+
+The reference interpreter is the authority. Against it `vecfuzz-check.py` holds
+
+- the native program without a device, with and without `--opt`;
+- simulated devices, with memory shared and with copies, computing on the host's entry or from the OpenCL C text, and
+  one without `binary64`;
+- [the stand-ins for the drivers](../vec/backends.md#drivers-for-the-tests);
+- few and many workers, the model's own choice, the collector's stress mode, and C.
+
+The seed deals these out, so that a few programs meet them all. `--all-configs` gives every program all of them.
+
+### What a run may say
+
+Every line that a run writes to its standard error is judged. The judge has a list of the forms that the layer's report
+may have, with nought where something was refused or failed.
+
+Every other line must be one that the interpreter writes too. A compiler that says anything beside an executable is a
+disagreement.
+
+### Where a body went
+
+That the values agree does not show that a device computed them. The judge reads the layer's report too.
+
+#### Held to the program
+
+- Each body has the verdict that its loop's comment names, needs every format it computes in, and has the program's
+  checks.
+- Every loop that must ask for a device does.
+- Where the device has memory of its own, every such loop reaches it whose rows are not on the stack. Where it shares
+  the host's, every such loop reaches it whose rows are `VEC` storage.
+- Without a failing iteration, only a loop that may make a value that is no number raises its flag. On the simulated
+  device that enters the host's code, every loop does whose result holds one.
+
+#### Held to the configuration
+
+- Every configuration has a list of what may become of a body there. Under `offload=always` a body stays on the host for
+  a row that the device does not reach, or for more captures than a launch takes.
+- Configurations that offer every body alike and run the same executable count the same outcomes in a run.
+- A driver counts a launch for every body that reached it.
+- Where every operation is offered, those of the library are all done on the device.
+
+#### What the rules find
+
+The report counts bodies and does not name them.
+
+That configurations agree needs no knowledge of the program. It finds a text that raises its flag too often, and a body
+that one backend refuses. The others find what goes wrong on every device alike.
+
+### What a batch must have
+
+Shapes and operations are counted, and so are the outcomes. A batch that lacks one which a batch of its size has with
+certainty fails, as a disagreement does.
+
+The counts are those of programs of size 12 and more. A batch of smaller ones says that its classes are not judged.
+
+### The batch of the check
+
+The first iteration is computed by the host, which measures it. The batch of the check has a failure of every check behind
+it. Nothing else gives a body back in those programs.
+
+One of them names a dimension far outside those of its row, and another a subscript far outside its bounds.
+
+Every program of that batch also runs on the simulated device that enters the host's code while the collector is at
+work. The device's thread runs no collection.
+
+### Making a disagreement smaller
+
+`--reduce` takes units, lines and parts of formulas away while the same configuration differs in the same way. If a body
+had reached the device, one still must. It says when none had.
+
+### The stand-ins are held
+
+No generated program computes on a device of the machine by itself. The files of the stand-ins are looked at and loaded
+before a batch, and every configuration is asked once which device it has.
+
+A run that has another device, or none, stops the batch. If a stand-in's file is lost while the batch runs, programs
+already at work may load the machine's own library. It shows them no device.
+
+### The devices of the machine
+
+No variable of `make` names a device, and `check-vecfuzz` reads what `make` would run for a check and for the nightly
+matrix, whatever the environment holds.
+
+`make fuzz-vec-device` is the exception, made on demand only. It runs a batch on the stand-ins first. If nothing in it
+disagreed, its programs run on the machine's own devices, one at a time.
+
+Only programs that end go there. The kernel's own tests are all that keeps a failing program inside its buffers on a
+device: with a defect in one, the kernel would reach memory that is not its own.
+
+#### What ends it
+
+The first disagreement ends the run, and so does a new line of the graphics driver in the kernel's log. The program is
+kept as it is: a shortened text has been seen by no stand-in.
 
 ## Calls of C functions
 

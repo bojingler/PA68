@@ -7,6 +7,13 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-25
 
+- **V7e**: `make fuzz PROFILE=vec SEED=n COUNT=n` runs generated programs whose `DPAR FOR` bodies devices compute: the
+  simulated device in its forms and the stand-ins for the drivers of CUDA and OpenCL. The interpreter's values are the
+  authority, bit by bit; every line that a run writes and what became of each body are held as well, and a class of loops
+  or an outcome that a batch lacks is a failure. `make check` has a fixed batch (`check-vecfuzz`), the nightly matrix
+  others by its date. `make fuzz-vec-device` runs programs that end on the machine's own graphics processor, on demand
+  only. The stand-in for OpenCL and the strict simulated device now tell a read beyond a launch's arguments. The
+  published skill says what makes a loop eligible, how to see it, and what gives a body back.
 - **X257i**: the owner has decided the twelve points where a companion of `spec/` and the build disagree. The texts say now what is there: a dump tool
   for every stage, the first of two places for a module, six intrinsics, integers that wrap with the check off. Four things are still to be built
   before 1.0 and named so: the record of an artifact, the message at a fault in C, C's `errno`, and debug information for native programs.

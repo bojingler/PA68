@@ -52,7 +52,7 @@ decision D105).
 
 ### Release 0.6.0 (next)
 
-- [0.6.0] `VEC` is completed (decisions D87 to D90): the changes V7e to V10 below. The Beta 1 work below that has
+- [0.6.0] `VEC` is completed (decisions D87 to D90): the changes V8 to V10 below. The Beta 1 work below that has
   landed by then goes with it.
 
 ### The reference interpreter on a page (D128; what is built: `doc/web.md`)
@@ -67,8 +67,18 @@ decision D105).
 
 ### `VEC` towards Beta 1 (`spec/vec.md`; what is built: `doc/vec.md`)
 
-- [0.6.0] V7e: generated programs with bodies on devices (`a68gen.py --profile vec`, `make fuzz PROFILE=vec`), the
-  bodies in the nightly's configurations and in the skill.
+- [later] Bodies that stay on the host though a device could run them: one with a `SKIP` that is voided, without `--opt`;
+  one that reads through a name chosen among several variables; one that takes a field of an element of a row of
+  structures (`f OF s[i]`); one with `LENG` or `SHORTEN` of bits; and one that asks `LWB`, `UPB` or `ELEMS` of a row
+  variable (the variable is copied to the heap for it, beyond the reach of a device that shares memory). And rows that
+  the table of sites lays on the heap as read by no device: where two bodies in routines of their own read the row, or a
+  loop inside another loop's body.
+- [later] Two checks of the runtime: `tests/native/pool_test.c` waits for good now and then on a busy machine
+  (`check_settle`: the main thread begins a collection while the future that holds its look has not been told to poll),
+  and the 64 loops that `vec-check.py` has declined side by side share no home any more under a hash of the low bits,
+  since their entries became smaller.
+- [later] The report of a driver's backend has no count of the device's buffers in use at its end, as the simulated
+  device's has: buffers that are never given back are told by no generated program, nor by the checks of bodies.
 - [0.6.0] V8: the precision of every mode on devices: 128-bit integers and bits, FP8 and FP4, `**` of reals and the
   correctly rounded functions; the failure word with the least failing index, the host's redo of marked elements only.
 - [0.6.0] V9: several devices: division with budgets, joining, read copies, moves and eviction across devices, two
@@ -106,7 +116,7 @@ what it still needs (the items are under their areas below):
 - The foreign interface and modules with visibility through `ACCESS` alone and interface files: there (callbacks:
   X215, D119, D120; the collector's caches of threads that end: X229); the chapter of the foreign interface is still
   to become a revision candidate (below).
-- The third generator `VEC` with its layer and vector instructions: release 0.6.0 (V7e to V10, above).
+- The third generator `VEC` with its layer and vector instructions: release 0.6.0 (V8 to V10, above).
 - No soundness defect of the deterministic extensions known, confirmed by an independent review of the front end's
   rules: the reviews are done (2026-12-11 and 2026-12-12; X204, X209 and X211 repaired their findings). What the
   promise still needs:

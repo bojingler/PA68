@@ -9,6 +9,7 @@ ga68 profile, since it has no Report transput). A program on which the engines d
 engine's output, and --reduce shrinks it first: lines are dropped one at a time while the disagreement persists (every
 generated serial clause ends in SKIP, so dropping a statement line keeps the program well-formed). A program every engine
 rejects or fails is a generator bug and is reported as "invalid".
+The profile vec of a68gen.py (bodies on devices) has a judge of its own, vecfuzz-check.py.
 Usage: fuzz-check.py --seed N --count N [--profile report|ga68|pa68] [--size N] --engine NAME=CMD ... [--a68g PATH]
        [--ga68] [--out DIR] [--reduce] [--timeout S] [--jobs N] [--only K]"""
 import argparse, os, re, shutil, signal, subprocess, sys, tempfile

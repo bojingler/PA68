@@ -671,7 +671,7 @@ static void run_body_text(sim_dev *s, pa_vec_launch *l) {
   char *lo = b->results + (b->first - 1) * b->es; size_t rbytes = (size_t)(n * b->es);
   if (b->copied) {
     run((const unsigned char *)l->b, (unsigned char *)l->a, (unsigned char *)l->r, &flag, (long)b->first, (long)b->last, (long)b->control, (long)b->by,
-        3, (unsigned long)b->rows_bytes, (unsigned long)rbytes);
+        3, (unsigned long)b->rows_bytes, (unsigned long)rbytes, (unsigned long)(dev->record_bytes > 0 ? dev->record_bytes : 0));
     if (!flag && l->out) { memcpy(l->out, l->out_src, l->out_n); atomic_fetch_add(&s->copies, 1); }
   } else {
     int64_t rb = dev->record_bytes > 0 ? dev->record_bytes : 0;
@@ -694,7 +694,7 @@ static void run_body_text(sim_dev *s, pa_vec_launch *l) {
     }
     char *rv = device_view(s, lo, rbytes, 1, &tc);
     run(rec, (unsigned char *)base, (unsigned char *)rv, &flag, (long)b->first, (long)b->last, (long)b->control, (long)b->by, 3,
-        (unsigned long)(end - base), (unsigned long)rbytes);
+        (unsigned long)(end - base), (unsigned long)rbytes, (unsigned long)rb);
     free(rec);
   }
   if (flag) { l->failed = b->first; atomic_fetch_add(&s->declined_launches, 1); }

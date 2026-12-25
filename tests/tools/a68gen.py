@@ -13,7 +13,8 @@ differently). Output goes through one procedure, show, declared per profile:
   report  print and newline (Algol 68 Genie, PA/68)              pa68  report plus LONG INT, BITS, the elementary functions and
   ga68    puts (GNU Algol 68 has no Report transput), no reals         deterministic bodies (DPAR FOR, DPAR, ASYNC) whose free
           (its REAL is binary32)                                       variables, rows and structures are captured by value
-Usage: a68gen.py --seed N [--profile report|ga68|pa68] [--size N] > program.a68
+  vec     programs whose DPAR FOR bodies a graphics processor may run (vecgen.py; the judge is vecfuzz-check.py)
+Usage: a68gen.py --seed N [--profile report|ga68|pa68|vec] [--size N] > program.a68
 One statement per line and SKIP as the last unit of every serial clause, so that a reducer may drop any line."""
 import argparse, random, re, sys
 
@@ -1005,9 +1006,12 @@ def generate(seed, profile="report", size=12):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--seed", type=int, required=True); ap.add_argument("--profile", default="report", choices=["report", "ga68", "pa68"])
+    ap.add_argument("--seed", type=int, required=True); ap.add_argument("--profile", default="report", choices=["report", "ga68", "pa68", "vec"])
     ap.add_argument("--size", type=int, default=12)
     a = ap.parse_args()
+    if a.profile == "vec":   # (V7e) a generator of its own: the other profiles draw nothing for it
+        import vecgen
+        sys.stdout.write(vecgen.generate(a.seed, a.size)); return
     sys.stdout.write(generate(a.seed, a.profile, a.size))
 
 if __name__ == "__main__": main()

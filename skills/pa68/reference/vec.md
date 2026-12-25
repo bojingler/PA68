@@ -68,6 +68,68 @@ END
   without devices. The one exception: a device lost while it held the only copy of values the program still holds
   ends the program with `F-resource-exhaustion` (status 71).
 
+## Loops that a device runs
+
+`pa68ir --vec-bodies` names every `DPAR FOR` body, by the line and the column of its first unit, with the verdict:
+
+```algol68 program bodies.a68
+BEGIN
+  INT n = 500;
+  VEC [1 : n] REAL a;
+  FOR i TO n DO a[i] := i * 0.25 OD;
+  [] REAL r = DPAR FOR i TO n DO
+    REAL x = a[i];
+    (x > 100.0 | sqrt (x) | x * x + 1.0)
+  OD;
+  [] REAL p = DPAR FOR i TO n DO
+    a[i] ** 2
+  OD;
+  print ((fixed (r[500], 0, 4), " ", fixed (p[4], 0, 2), newline))
+END
+```
+
+```output
+11.1803 1.00
+```
+
+```sh run
+"$PA68"/pa68ir --vec-bodies bodies.a68 | sed -n 's/^body routine [0-9]* at \([^(]*[a-z]\).*/\1/p'
+```
+
+```output
+6:5: eligible
+10:5: not eligible: an operation of the standard environment no device does
+```
+
+What a body may contain:
+
+- Constants and variables of plain modes: `INT`, `REAL`, `BITS`, `BOOL`, `CHAR`, integers and bits of any `SHORT` size,
+  and `SHORT REAL`. `LONG` values and shorter reals are no such modes.
+- Arithmetic, comparisons, `ABS`, `SIGN`, `ENTIER`, `ROUND`, `LENG` and `SHORTEN` of numbers, `REPR`, `AND`, `OR`, `NOT`,
+  `sqrt`, choice clauses, inner loops, assignations to the body's own variables.
+- Rows of plain values from outside, by subscripts (`a[i]`, `m[i, j]`).
+
+What keeps it on the processor:
+
+- `f OF s[i]` for a row `s` of structures from outside. Take the row of the field outside the loop, `REF [] REAL x =
+  f OF s`, and write `x[i]`.
+- `**`, shifts, `BIN`, `LENG` and `SHORTEN` of bits, `exp`, `ln` and the other functions, strings, complex numbers,
+  structures and unions as values, a row or a generator inside the body, a C function, another `DPAR FOR`.
+- A variable that some path reads before it is written, without `--opt`: give each its value where it is declared. What is assigned
+  through a choice of two names (`(b | s | t) := 1`) counts as not written.
+- A `SKIP` as a statement, also in `(b | SKIP)`. With `--opt` one that stands between two units is no hindrance.
+- A call of a routine, unless `--opt` puts the routine in place: `pa68ir --vec-bodies --opt` shows it.
+- More than 64 values and rows from outside.
+
+Where the device shares the program's memory (`cuda`), it reaches a row that lies in `VEC` storage and that the body reads
+in place. A row variable is copied to the heap, out of its reach, where the loop stands in an `ASYNC` clause or a unit
+of a `DPAR`, and where the body asks `LWB`, `UPB` or `ELEMS` of it: take the bounds outside.
+
+What gives a loop back to the processor, which then computes it whole: an iteration that fails, one that makes a value
+that is no number, and under the real check one whose real is not finite. The failure is the one without a device. The
+report's line `bodies N:` counts the loops by what became of them (`done on a device`, `given back by the flag`,
+`a row no device reaches`).
+
 ## Keeping a row in `VEC` storage
 
 A row reaches the library as it lies, and so may go to a device, where it is given by its name or by an identity:

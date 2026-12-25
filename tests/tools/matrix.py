@@ -13,14 +13,14 @@ output goes to OUT/<date>/<step>.log; the report
 OUT/<date>.md holds one table (step, status, summary, time), the versions involved and the tail of every failing log,
 and `latest.md` points at the newest report. Exit status 1 when a step failed.
 Usage: matrix.py [--out DIR] [--date YYYY-MM-DD] [--only STEP,...] [--skip STEP,...] [--count N] [--seed N] [--timeout S]
-The steps' names are those of the make targets, plus fuzz-report, fuzz-pa68 and fuzz-ga68 (fuzz-ffi, fuzz-mod and fuzz-modlife are targets
+The steps' names are those of the make targets, plus fuzz-report, fuzz-pa68, fuzz-ga68 and fuzz-vec (fuzz-ffi, fuzz-mod and fuzz-modlife are targets
 themselves)."""
 import argparse, datetime, os, re, shutil, signal, subprocess, sys, time
 # no memory watch: this tool starts whole checks, and the tools of a check watch the programs they start (limited.py)
 
 SUMMARY = [re.compile(p) for p in (r"^run: .*", r"^corpus: .*", r"^fixpoint: .*", r"^fuzz: .*", r"^math: .*", r"^golden.*", r"^opt: .*",
                                     r"^\d+ programs.*", r"^PASS .*fixpoint.*", r"^style: .*", r"^purity: .*", r"^dispatch: .*", r"^gc: .*", r"^dwarf: .*", r"^repl: .*", r"^jit: .*", r"^ffi-gen: .*", r"^ffi: .*",
-                                    r"^mod-gen: .*", r"^mod-life: .*", r"^rerun: .*", r"^septime-check: .*", r"^floor: .*", r"^vecdriver: .*")]   # (V12: the generators of module programs and the rerun check)
+                                    r"^mod-gen: .*", r"^mod-life: .*", r"^rerun: .*", r"^septime-check: .*", r"^floor: .*", r"^vecdriver: .*", r"^vecfuzz: .*")]   # (V12: the generators of module programs and the rerun check)
 EXTRA = ["check-math", "check-workers", "check-diff-engines", "check-diff-native", "check-opt-corpus", "check-native-corpus",
          "check-jit-corpus", "check-fixpoint", "check-fixpoint-c", "check-fp-stage1",
          "check-septime",   # (M3, D99: the timing judge of separate compilation, about an hour)
@@ -138,6 +138,9 @@ def main():
     steps += [("fuzz-mod", make + ["fuzz-mod", "SEED=%d" % (seed + 4), "COUNT=%d" % a.count, "FUZZ_OUT=" + os.path.join(logdir, "fuzz-mod")])]
     # (X252) what modules publicize, whole and apart, against the generator's model (tests/tools/publics-gen.py)
     steps += [("fuzz-publics", make + ["fuzz-publics", "SEED=%d" % (seed + 6), "COUNT=%d" % a.count, "FUZZ_OUT=" + os.path.join(logdir, "fuzz-publics")])]
+    # (V7e) programs whose DPAR FOR bodies run on devices, against the reference interpreter (tests/tools/vecfuzz-check.py): on the
+    # simulated devices and the stand-ins for the drivers alone.  Nothing generated runs on the machine's own devices unattended
+    steps += [("fuzz-vec", make + ["fuzz", "SEED=%d" % (seed + 7), "COUNT=%d" % a.count, "PROFILE=vec", "FUZZ_OUT=" + fuzz_out("vec")])]
     # (V12) every lifetime program of modules (tests/tools/mod-life.py: a set of 1484, not drawn) on six engines
     steps += [("fuzz-modlife", make + ["fuzz-modlife", "SEED=%d" % (seed + 5), "COUNT=0", "FUZZ_OUT=" + os.path.join(logdir, "fuzz-modlife")])]
     # (X170b, D105) the builds for the lower levels, x86-64-v3 and the x86-64 baseline, each in BUILD/<level>: made, scanned
@@ -170,7 +173,7 @@ def main():
         f.write("| Step | Status | Summary | Time |\n|---|---|---|---|\n")
         for name, status, summary, secs in rows: f.write("| %s | %s | %s | %.0f s |\n" % (name, status, summary.replace("|", "/"), secs))
         f.write("\n## Versions\n\n" + "".join("- %s: %s\n" % v for v in versions(repo)))
-        f.write("\nGenerated programs: seed %d (report), %d (pa68), %d (ga68), %d (calls of C functions), %d each; disagreements, if any, under `%s/fuzz-<profile>/`.\n" % (seed, seed + 1, seed + 2, seed + 3, a.count, logdir))
+        f.write("\nGenerated programs: seed %d (report), %d (pa68), %d (ga68), %d (calls of C functions), %d (bodies on devices), %d each; disagreements, if any, under `%s/fuzz-<profile>/`.\n" % (seed, seed + 1, seed + 2, seed + 3, seed + 7, a.count, logdir))
         if untold: f.write("\n## Figures not had\n\n" + "".join("- %s: %s\n" % x for x in untold))
         if failed:
             f.write("\n## Failures\n")

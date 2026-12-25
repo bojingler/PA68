@@ -40,17 +40,19 @@ and `task-index`.
 
 - `const` and `skip` (the zero pattern of the mode, a blank for a character);
 - `widen` of an integer or a real to a real;
-- arithmetic, comparisons and conversions of integers, reals, truth values, characters and bits;
+- arithmetic and comparisons of integers, reals, truth values, characters and bits;
+- conversions between integers and reals and between their sizes, `ABS` and `REPR`;
 - `sqrt` and the constants of the environment.
 
-Left out are `**`, the shifts, operations on single bits, `BIN`, the functions from `exp` to `arctan`, strings, transput
-and complex numbers.
+Left out are `**`, the shifts, operations on single bits, `BIN`, `LENG` and `SHORTEN` of bits, the functions from `exp`
+to `arctan`, strings, transput and complex numbers.
 
 ### Storage
 
 - slots of the body's own frame;
 - a slot further out only where the whole program stores it once, with a constant of the environment;
-- a captured row, by subscripts and for its bounds;
+- a captured row of plain values, by subscripts and for its bounds; a row of structures is none, also where the body
+  takes a field of an element: the row of the field, taken outside the loop, is one;
 - the element of the result.
 
 ### Variables
@@ -113,3 +115,4 @@ Neither module decides what is eligible. That is `DEVSUBSET`'s alone.
 - The same tool reads every PTX text by `tests/tools/ptxbody-check.py`: each form is one that is allowed, each real result
   is judged before it is used, and no element is read or written but behind the tests of its subscripts.
 - `tests/vec/bodies/body_forms.a68` has every operation in every size, computed by each kind of device.
+- [Generated programs](../validation/generated.md#loops-on-devices) hold the verdict of every loop they contain.

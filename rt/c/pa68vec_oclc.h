@@ -5,7 +5,8 @@
    IEEE (SSE) and rounds every conversion to the nearest, so a value that differs from the reference engine's is the
    emitter's.  The text is compiled behind this header (pa_oclc_head) and before the runner (pa_oclc_tail), which calls the
    kernel for every work-item one after the other.  Under PA_OCLC_CHECK (the double's checking configuration) every element
-   access of the text is held to the ranges of the launch's buffers: an access outside them aborts.  The functions of the
+   access of the text is held to the ranges of the launch's buffers, and every read of the argument record to the record
+   (pa_oclc_write_text): an access outside them aborts.  The functions of the
    text (trunc, copysign, floor, sqrt, fabs) are those of <tgmath.h>, as OpenCL C's are overloaded: an argument of binary32
    takes the binary32 form (behind <math.h> C would take the binary64 one, and binary32 ROUND at a half, which adds
    copysign (0x1.fffffep-2f, x) before trunc, rounded towards zero: the review of V7c, F1). */
@@ -35,15 +36,19 @@ static const char pa_oclc_head[] =
   "static void *pa_oclc_in(const uchar *b, ulong o, ulong n, int w) {\n"
   "  if (o > pa_oclc_lim[w] || n > pa_oclc_lim[w] - o) { static const char m[] = \"STRICT: a body's text reached beyond the buffers of its launch\\n\"; (void)!write(2, m, sizeof m - 1); abort(); }\n"
   "  return (void *)(b + o); }\n"
+  "static const uchar *pa_oclc_rec; static ulong pa_oclc_rec_n;\n"
+  "static const void *pa_oclc_at(ulong n, const uchar *p) {\n"
+  "  if (p < pa_oclc_rec || (ulong)(p - pa_oclc_rec) > pa_oclc_rec_n || n > pa_oclc_rec_n - (ulong)(p - pa_oclc_rec)) { static const char m[] = \"STRICT: a body's text read beyond the argument record of its launch\\n\"; (void)!write(2, m, sizeof m - 1); abort(); }\n"
+  "  return p; }\n"
   "#define PA_LOAD(T, b, o) (*(const T *)pa_oclc_in((b), (ulong)(o), sizeof(T), 0))\n"
   "#define PA_STORE(T, b, o) (*(T *)pa_oclc_in((b), (ulong)(o), sizeof(T), 1))\n"
   "#endif\n";
 /* the runner: the kernel for work-items 0 to n - 1 of a grid of n, one after the other */
 static const char pa_oclc_tail[] =
   "void pa_oclc_run(const uchar *rec, uchar *rows, uchar *res, int *flag, long first, long last, long c0, long by, ulong n,\n"
-  "                 ulong rows_bytes, ulong res_bytes) {\n"
+  "                 ulong rows_bytes, ulong res_bytes, ulong rec_bytes) {\n"
   "#ifdef PA_OCLC_CHECK\n"
-  "  pa_oclc_lim[0] = rows_bytes; pa_oclc_lim[1] = res_bytes;\n"
+  "  pa_oclc_lim[0] = rows_bytes; pa_oclc_lim[1] = res_bytes; pa_oclc_rec = rec; pa_oclc_rec_n = rec_bytes;\n"
   "#endif\n"
   "  pa_oclc_gsize = n;\n"
   "  for (pa_oclc_gid = 0; pa_oclc_gid < n; pa_oclc_gid++) pa_vecbody(rec, rows, res, flag, first, last, c0, by);\n"
@@ -70,8 +75,21 @@ static const char pa_oclc_tail[] =
 #include <unistd.h>
 extern char **environ;
 typedef void (*pa_oclc_runner)(const unsigned char *rec, unsigned char *rows, unsigned char *res, int *flag, long first, long last,
-                               long c0, long by, unsigned long n, unsigned long rows_bytes, unsigned long res_bytes);
+                               long c0, long by, unsigned long n, unsigned long rows_bytes, unsigned long res_bytes, unsigned long rec_bytes);
 static int pa_oclc_write_all(int fd, const char *p, size_t n) { while (n > 0) { ssize_t w = write(fd, p, n); if (w <= 0) return 0; p += w; n -= (size_t)w; } return 1; }
+/* the text; in the checking build every read of the argument record, (__constant T *)(PLACE), as pa_oclc_at(sizeof(T), PLACE) */
+static int pa_oclc_write_text(int fd, const char *t, size_t n, int check) {
+  static const char word[] = "(__constant "; const size_t w = sizeof word - 1; size_t from = 0;
+  for (size_t k = 0; check && k + w < n; k++) {
+    if (t[k] != '(' || memcmp(t + k, word, w)) continue;
+    size_t e = k + w; while (e < n && ((t[e] >= 'a' && t[e] <= 'z') || t[e] == '_')) e++;   /* (the type: one word) */
+    if (e + 4 > n || memcmp(t + e, " *)(", 4)) continue;   /* (a parameter) */
+    char b[160]; int m = snprintf(b, sizeof b, "(const %.*s *)pa_oclc_at(sizeof(%.*s), ", (int)(e - k - w), t + k + w, (int)(e - k - w), t + k + w);
+    if (m <= 0 || m >= (int)sizeof b || !pa_oclc_write_all(fd, t + from, k - from) || !pa_oclc_write_all(fd, b, (size_t)m)) return 0;
+    from = e + 4; k = from - 1;
+  }
+  return pa_oclc_write_all(fd, t + from, n - from);
+}
 static pa_oclc_runner pa_oclc_build(const char *dir, unsigned long key, const char *text, size_t len, const char *const *extra,
                                     double limit_s, char *why, size_t whycap) {
   char src[512], obj[512], err[512];
@@ -79,7 +97,8 @@ static pa_oclc_runner pa_oclc_build(const char *dir, unsigned long key, const ch
   why[0] = 0;
   int fd = open(src, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
   if (fd < 0) { snprintf(why, whycap, "cannot write %s", src); return NULL; }
-  int ok = pa_oclc_write_all(fd, pa_oclc_head, strlen(pa_oclc_head)) && pa_oclc_write_all(fd, text, len) && pa_oclc_write_all(fd, "\n", 1)
+  int check = 0; for (int i = 0; extra && extra[i]; i++) check |= !strcmp(extra[i], "-DPA_OCLC_CHECK");
+  int ok = pa_oclc_write_all(fd, pa_oclc_head, strlen(pa_oclc_head)) && pa_oclc_write_text(fd, text, len, check) && pa_oclc_write_all(fd, "\n", 1)
            && pa_oclc_write_all(fd, pa_oclc_tail, strlen(pa_oclc_tail));
   close(fd);
   if (!ok) { unlink(src); snprintf(why, whycap, "cannot write %s", src); return NULL; }

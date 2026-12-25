@@ -19,6 +19,12 @@ For whoever changes the layer of devices. [Validation](../validation.md) has the
 | `tests/tools/schedscale-check.py`, `schedcost-check.py` | the scheduler's own work, and what it gains on the simulated clock |
 | `tests/tools/readycost-check.py` | what an operation pays with nothing attached |
 
+### Generated programs
+
+`make check-vecfuzz` runs programs with loops of every kind on the simulated devices and on the stand-ins, and holds
+where each body went ([Loops on devices](../validation/generated.md#loops-on-devices)). `make fuzz PROFILE=vec` makes
+others.
+
 ### Losses
 
 `vec-check.py` loses the device at every move and every launch of the programs in `tests/vec/plans`, with a backend that
@@ -67,6 +73,9 @@ attaches, it says "not tried".
 - The kernels and programs run under `compute-sanitizer`
   ([The CUDA Toolkit as a judge](backends.md#the-cuda-toolkit-as-a-judge)).
 - `coexec-check.py --cuda` holds that the model's choice is not worse than the faster side.
+
+`make fuzz-vec-device` runs generated programs there, one at a time, and is started by hand only
+([The devices of the machine](../validation/generated.md#the-devices-of-the-machine)).
 
 ### The scheduler on a device
 

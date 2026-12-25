@@ -57,7 +57,7 @@ SEMA_DEPS    := $(S0)/modes.o $(S0)/compilation.o $(S0)/parser.o $(S0)/skeleton.
 
 vpath %.a68 src/sysio src/lex src/boot src/syntax src/sema src/ir src/engine src/backend src/driver rt/core
 
-.PHONY: all stage0 runtime counted check-vec check-vec-device check-cuda-tools check-maps check-level check-baseline check-simd check-operators check-install chartables realconsts version check-version check check-one check-two print-checks check-generated check-dispatch check-limits check-start check-options check-skill check-codes check-docs check-writes check-repl check-sep check-septime check-jit check-jit-corpus check-math check-ffi fuzz-ffi check-workers check-par fuzz-par check-modgen fuzz-mod check-modlife fuzz-modlife fuzz-publics fuzz-trims check-mcts check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf classification check-purity check-fp check-fp-stage1 check-lib web check-web web-toolchain web-package check-examples check-webpage check-interp-c clean
+.PHONY: all stage0 runtime counted check-vec check-vec-device check-vecfuzz check-cuda-tools check-maps check-level check-baseline check-simd check-operators check-install chartables realconsts version check-version check check-one check-two print-checks check-generated check-dispatch check-limits check-start check-options check-skill check-codes check-docs check-writes check-repl check-sep check-septime check-jit check-jit-corpus check-math check-ffi fuzz-ffi fuzz-vec-device check-workers check-par fuzz-par check-modgen fuzz-mod check-modlife fuzz-modlife fuzz-publics fuzz-trims check-mcts check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf classification check-purity check-fp check-fp-stage1 check-lib web check-web web-toolchain web-package check-examples check-webpage check-interp-c clean
 all: stage0 runtime
 stage0: $(addprefix $(S0)/,$(PROGRAMS)) $(O)/share/pa68/level | $(O)/share/pa68/prelude $(O)/share/pa68/lib
 # (X134) the build directory has an installation's layout where its tools look for their standard prelude: from
@@ -1479,7 +1479,7 @@ check-version: stage0 runtime
 # target is placed by what the halves take (V11: in a validation the first took 12 minutes and the second 6 until
 # check-lib went to the second).
 CHECKS_ONE := check-style check-version check-prelude check-generated check-dispatch check-limits check-start check-level check-baseline check-simd check-options check-skill check-codes check-docs check-testlists check-writes check-ffi check-repl check-shipped check-jit check-mcts check-dwarf check-purity check-fuzz
-CHECKS_TWO := check-vec check-cuda-tools check-coexec check-install check-lex check-boot check-syntax check-modes check-ident check-coerce check-operators check-scope check-effects check-ir check-run check-self check-c check-native check-native-run check-maps check-par check-modgen check-modlife check-sep check-gc check-fp check-opt check-lib check-web check-examples check-webpage
+CHECKS_TWO := check-vec check-vecfuzz check-cuda-tools check-coexec check-install check-lex check-boot check-syntax check-modes check-ident check-coerce check-operators check-scope check-effects check-ir check-run check-self check-c check-native check-native-run check-maps check-par check-modgen check-modlife check-sep check-gc check-fp check-opt check-lib check-web check-examples check-webpage
 check: $(CHECKS_ONE) $(CHECKS_TWO)
 check-one: $(CHECKS_ONE)
 check-two: $(CHECKS_TWO)
@@ -2291,11 +2291,24 @@ check-fuzz: runtime $(S0)/pa68run
 >   --out $(O)/fuzz-oracle --reduce --jobs 2 > $(O)/fuzz-oracle.log || true
 > test "$$(grep -c 'not reduced: the engines agree and an oracle alone died by a signal' $(O)/fuzz-oracle.log)" = 2 || \
 >   { echo "FUZZ FAIL an oracle that dies by a signal: the disagreement was reduced (or not seen)"; cat $(O)/fuzz-oracle.log; exit 1; }
+# (V7e) thirty programs with bodies on simulated devices and the drivers' doubles; the seed is one
+# that has a failure of every check behind the first iteration, which the host computes; every program also runs on the
+# device that enters the host's code while the collector is at work (the host's threads collect, its own must not)
+VECFUZZ_NEEDS = runtime $(S0)/pa68run $(S0)/pa68ir $(RT)/fake/opencl/libOpenCL.so.1 $(RT)/fake/cuda/libcuda.so.1
+check-vecfuzz: $(VECFUZZ_NEEDS)
+> python3 tests/tools/vecfuzz-check.py --build $(O) --targets
+> python3 tests/tools/vecfuzz-check.py --build $(O) --seed 359647 --count 30 --every-check --also "sim's host entry collecting" --quiet --out $(O)/fuzz-vec --jobs 8
 SEED ?= 7
 COUNT ?= 200
 PROFILE ?= report
 SIZE ?= 12
 FUZZ_OUT ?= $(O)/fuzz
+# (V7e) the profile vec: programs whose DPAR FOR bodies run on devices, with a judge of its own that also counts where each
+# body went (tests/tools/vecfuzz-check.py; doc/validation/generated.md), on simulated devices and the stand-ins for the drivers
+ifeq ($(PROFILE),vec)
+fuzz: $(VECFUZZ_NEEDS)
+> python3 tests/tools/vecfuzz-check.py --build $(O) --seed "$(SEED)" --count "$(COUNT)" --size "$(SIZE)" --out "$(FUZZ_OUT)" --reduce --jobs 24
+else
 fuzz: runtime $(S0)/pa68run $(S0)/pa68i $(S0)/pa68jrun
 > python3 tests/tools/fuzz-check.py --seed $(SEED) --count $(COUNT) --profile $(PROFILE) --size $(SIZE) \
 >   --engine e1="$(S0)/pa68run $(FUZZ_P)" --engine e2="$(S0)/pa68crun $(FUZZ_P)" --engine e3="$(S0)/pa68nrun $(FUZZ_P)" \
@@ -2303,6 +2316,12 @@ fuzz: runtime $(S0)/pa68run $(S0)/pa68i $(S0)/pa68jrun
 >   --engine e3w4="env PA68_WORKERS=4 $(S0)/pa68nrun $(FUZZ_P)" --engine e3w128="env PA68_WORKERS=128 $(S0)/pa68nrun --opt $(FUZZ_P)" \
 >   $(if $(filter report,$(PROFILE)),$(FUZZ_A68G),) $(if $(filter ga68,$(PROFILE)),--ga68,) \
 >   --out $(FUZZ_OUT) --reduce --reduce-rounds 1 --jobs 24
+endif
+# the same, and behind a batch in which nothing disagreed its programs that end on the machine's own devices: on demand and
+# attended, in no check and in no nightly (doc/validation/generated.md, "The devices of the machine").  No variable of make
+# names a device, so that nothing in the environment can: check-vecfuzz reads what the other targets would run
+fuzz-vec-device: $(VECFUZZ_NEEDS)
+> python3 tests/tools/vecfuzz-check.py --build $(O) --seed "$(SEED)" --count "$(COUNT)" --size "$(SIZE)" --out "$(FUZZ_OUT)" --reduce --jobs 8 --device cuda,cuda:copies,opencl
 # the whole validation matrix with a report (doc/validation.md): the check suites, the long differentials, the worker matrix,
 # MPFR, both fixpoints, the stage-1 determinism suite and the generated programs of the three profiles with the date's seed
 NIGHTLY_FLAGS ?=
