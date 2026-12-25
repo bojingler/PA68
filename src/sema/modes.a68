@@ -430,7 +430,7 @@ DEF
     BEGIN [1 : 0] INT none, nosyms; find_or_add (t, base_kind, size, 0, none, nosyms) END;
   COMMENT L BYTES (RR 10.2.2.h) is a structure with one field, a row of L bytes width characters, whose selector no
     program can write: a negative code per length, as for the fields of FORMAT.  The lengths are those of manifest 2.2:
-    SHORT SHORT to LONG LONG, further SHORTs and LONGs change nothing COMMENT
+    SHORT SHORT to LONG LONG; with --fold-sizes (manifest 2.6) further SHORTs and LONGs change nothing COMMENT
   PUB PROC bytes_level = (INT size) INT: (size = 100 | 0 |: size < -2 | -2 |: size > 2 | 2 | size);
   PUB PROC bytes_sym = (INT size) INT: - (13 + bytes_level (size));   # -11 (SHORT SHORT) to -15 (LONG LONG) #
   PUB PROC intern_bytes = (ModeTable t, INT size) INT:

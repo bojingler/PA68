@@ -18,8 +18,8 @@ Open an issue. A report that can be acted on has:
   the Revised Report or of `spec/` that says so.
 
 `doc/diagnostics.md` explains every diagnostic code and `doc/options.md` every switch. `spec/conformance.md` says what
-is implemented and what is not built yet: a construct that it lists as not built yet is a known gap. Questions that
-are not reports go to the repository's Discussions.
+is implemented and what is not: a construct that it lists as excluded, as optional or as not provided is a known gap.
+Questions that are not reports go to the repository's Discussions.
 
 Problems with the highlighting of ALGOL 68 in editors and on GitHub belong to the editor package,
 [`language-algol-68`](https://github.com/bojingler/language-algol-68).

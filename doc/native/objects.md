@@ -49,7 +49,7 @@ A program with external units
 
 - reaches their slots through the aliases, in one instruction;
 - calls their routines by symbol, with the module's frame as static link;
-- gives each external module the frame that it takes its age from (Companion M, 3.6.2);
+- gives each external module the frame that it takes its age from (Lindsey and Boom, 3.6.2.c);
 - registers every object before anything else;
 - refers to every digest.
 

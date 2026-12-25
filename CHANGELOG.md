@@ -7,6 +7,8 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-25
 
+- **X257h**: the roadmap names what the companions ask for, the build does not have and nobody has decided; `CONTRIBUTING.md` says how the
+  conformance statement marks what is not there.
 - **X257f2**: the conformance statement names what the companions ask for and the build does not have: the record of an artifact, `pa68 --dump`, parts
   of the dumps and of the debug information, the diagnostic of a fault in C. Rows on `errno`, the search path and the first stage's functions.
 - **X257f**: the conformance statement (`spec/conformance.md`) written anew with its contents, its statuses and its numbers unchanged: a table of

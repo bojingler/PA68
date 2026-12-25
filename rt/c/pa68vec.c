@@ -1,4 +1,4 @@
-/* pa68vec.c - the layer of devices (plan/x172_design.md; spec/vec.md 4c, 6).
+/* pa68vec.c - the layer of devices (plan/x172_design.md; spec/vec.md 6.4c, 6).
    X172b: the allocation of a vector generator, with the record of its site.  X172c: attaching, the devices' facts,
    budgets, placement, the report.  No work is offered yet (X172d).
 

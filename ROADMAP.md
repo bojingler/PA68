@@ -100,7 +100,11 @@ what it still needs (the items are under their areas below):
   `spec/conformance.md` (Draft 1) becomes final. Decided (2026-12-21 and 22, D131 to D134):
   - excluded by Foundation Amendment 6: a unit's own profile; renaming in a call goes from Companion M;
   - left out of Beta 1 and said in `doc/differences.md`: the six refusals below that may be lifted later, diagnostics
-    as JSON, `-Werror`, recording and replay, and that programs compiled through C give no memory back.
+    as JSON, `-Werror`, recording and replay, and that programs compiled through C give no memory back;
+  - to be decided by the owner, built or excluded: what `spec/conformance.md` marks “not provided” (section 9: the
+    catalogue of intrinsics, the diagnostic of a fault inside a C function; section 10: the record of an artifact,
+    `pa68 --dump`, the strengths and classes in the dumps, the language code and the entities of the debug information,
+    `#line` directives in the C text).
 - The foreign interface and modules with visibility through `ACCESS` alone and interface files: there (callbacks:
   X215, D119, D120; the collector's caches of threads that end: X229); the chapter of the foreign interface is still
   to become a revision candidate (below).
@@ -178,6 +182,8 @@ One to three lines each, what is open and where its details are. What has been d
   for modes and routine texts that stack modules hand on; `E-MOD-15` for a module declared in a session's input or a
   module compiled for itself, and for a packet publicizing a module in a session; `E-MOD-8` for two packets that refer
   to each other without a cycle of heads.
+- [Beta 2] A format text over what the modules of an access clause declare has the scope of the place it stands in, not
+  that of its necessary environ (`spec/modules.md` 10.4): kept by a module on the stack it is `F-scope`.
 - [Beta 2] Separate compilation: the stack form across objects, a module a module compiled apart publicizes, a carried
   mode with a routine bound (`E-MOD-21`), the library as objects, interfaces inside objects, archives and the module
   map, imposed interfaces, keys that share a number (`E-MOD-20`), a carried text's positions.
@@ -200,6 +206,10 @@ One to three lines each, what is open and where its details are. What has been d
   `src/syntax/compilation.a68`).
 - [Beta 2] A choice clause that is an operand inside a choice clause that is an operand costs the front end about four times
   its time at every level.
+- [Beta 2] The coercer's depths (`spec/manifest.md` 10, "Depths the coercer reaches") are told as a coercion or an operator
+  that does not exist: a message of their own, or no limit.
+- [Beta 2] A value rowed 32 times and more by one coercion loses its value, or the compiler ends: the list of steps
+  (`scratch` in `src/sema/coerce.a68`) holds 64 entries and drops what is beyond, while 40 steps of two entries are let through.
 - [later] `E-MOD-3` is said twice for one clash where a head reveals two clashing modules and an access clause then
   reveals that module; identifiers do the same.
 
@@ -260,8 +270,9 @@ One to three lines each, what is open and where its details are. What has been d
 - [Beta 2] The stacks of X210 (`doc/native/stacks.md`, "The stacks a program asks for"): the reference interpreter's
   depth in a `PAR` constituent, the thread of a started blocking C call, a stage-1 session's workers made before a
   program asks.
-- [Beta 2] Stopping a future nothing can reach (Foundation 8.6 b, D60): such a future takes idle workers before younger
-  children, and a frame slot that holds one keeps it until the routine returns.
+- [Beta 2] A future nothing can reach is stopped natively and on the interactive engine (Foundation 8.6 b); through C,
+  which collects nothing, it runs on. A frame slot that holds one keeps it until the routine returns, and until it is
+  found it takes idle workers before younger children.
 - [Beta 2] A compiled session does not give the data stack back after an input that failed (six inputs with a local
   row of 200 MB exhaust it); a row too large for the data stack or the system is refused without a position.
 - [Beta 2] Rows with elements that end at `max int`: the prelude forms `UPB s + 1` (such a text cannot be written,
