@@ -2,7 +2,6 @@
 #   todo | DOCUMENT | why                              a document that is not yet written by the rules: its references are held, its
 #                                                      text is not; the entry goes with the document's rework
 #   allow | DOCUMENT | RULE | a text of the paragraph | why
-todo | spec/vec.md | to be written anew by the rules
 todo | spec/observability.md | to be written anew by the rules
 todo | spec/modules.md | to be written anew by the rules
 todo | spec/foreign_interface.md | to be written anew by the rules
@@ -31,3 +30,5 @@ allow | doc/glossary.md | slice | what a review found, numbered | the word is ex
 allow | doc/glossary.md | review | what a review found, numbered | the word is explained
 allow | doc/glossary.md | tests | **the whole check** | the word is explained
 allow | doc/glossary.md | tests | the mark of an open defect in the table | the word is explained
+allow | spec/vec.md | measured | of the memory free when the device is attached | an example of an amount, not a figure
+allow | spec/vec.md | paragraph | device memory: not a program resource; its exhaustion | the text agreed for the manifest, whole
