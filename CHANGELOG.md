@@ -7,6 +7,8 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-25
 
+- **X257f**: the conformance statement (`spec/conformance.md`) written anew with its contents, its statuses and its numbers unchanged: a table of
+  contents, small tables by subject, the long cells under headings of their own, no history.
 - **X257e3**: the manifest has the lines on devices that section 8 of `spec/vec.md` had ready for it: arithmetic, memory, and which work goes to a
   device.
 - **X257e2**: the manifest says what the build does where its text had fallen behind: how wide values are stored, where a parallel clause changes,
