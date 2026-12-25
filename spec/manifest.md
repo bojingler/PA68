@@ -161,7 +161,7 @@ bits of the mathematical value modulo 2^width, not promised to Report programs (
 
 `bytes lengths` = 3, `bytes shorths` = 3.
 
-Further `LONG`s name `LONG LONG BYTES`, further `SHORT`s `SHORT SHORT BYTES`.
+With `--fold-sizes` (§2.6) further `LONG`s name `LONG LONG BYTES`, further `SHORT`s `SHORT SHORT BYTES`.
 
 #### What a `BYTES` value is
 
@@ -299,25 +299,33 @@ length.
 An elementary value is wide when its representation exceeds the inseparability width W = 64 (§8): `LONG INT`,
 `LONG LONG INT`, `LONG BITS`, `LONG LONG BITS`, `LONG REAL`, `LONG LONG REAL`.
 
-Every wide value is stored in a name as a single pointer to an immutable record, so that assignment to and dereferencing
-of such a name are inseparable actions.
+Assignment to and dereferencing of a name of a wide value are inseparable actions. I1 of Foundation §4.4.2 therefore
+holds for every size, and no torn wide value is observable.
 
-I1 of Foundation §4.4.2 therefore holds for every size, and no torn wide value is observable.
+#### How the engines store them
 
-#### The records
+- The compiled engines store a wide value in place, in two words.
+- The reference interpreter stores a 128-bit integer or word by a single pointer to an immutable record, which is shared
+  freely because it is never mutated. A `LONG REAL` it stores in place.
 
-Records are shared freely because they are never mutated; copying a value copies the pointer.
+The constituents of a parallel clause are fibers of one thread, which change at the places that `doc/cabi/tasks.md`
+lists. None of them lies within the storing or the fetching of a value, so no torn value shows.
 
-Whether a 16-byte aligned 128-bit store can be used instead is a question of the backend. The semantic requirement is
-only that no torn value is observable.
+In an assignation whose source holds a semaphore operation another constituent goes on at that operation, before the
+value is stored.
+
+#### An engine with several threads
+
+An engine that ran constituents on several threads would have to store a wide value by such a pointer or by one 16-byte
+aligned 128-bit store. The semantic requirement is only that no torn value is observable.
 
 #### `BYTES`
 
 `BYTES` is not elementary in this sense: it is the Report's structure (§2.2), and the assignment of its row follows the
 rule of Foundation §4.4.2 for structured and multiple values.
 
-The present engines elaborate the constituents of a parallel clause as fibers that switch only at the semaphore
-operations and at the clause's boundaries (`doc/cabi.md`). So no partly assigned `BYTES` value is observable in them.
+In the present engines the constituents change as said above, never within the storing or the fetching of a value. So no
+partly assigned `BYTES` value is observable in them.
 
 An engine that ran constituents on several threads would have to keep the row behind one pointer, as this section says
 of the wide numbers.
@@ -793,8 +801,8 @@ The message names where the routine the jump stands in was set:
 
 The result is the two's complement wrap-around of the mathematical result: a defined result.
 
-The `overflow` check (`--check=overflow`, on by default only in the reference engine) reports a wrap as a failure for
-debugging.
+The `overflow` check (`--check=overflow`) reports a wrap as a failure for debugging. It is on by default only in the
+reference interpreter, the interactive engine and the sessions.
 
 #### `SHORTEN` of integers
 
@@ -883,6 +891,7 @@ exact relation:
 | Situation | Detection | Policy | Failure class |
 |---|---|---|---|
 | dereferencing `NIL` | check unless proven unnecessary | failure | `nil dereference` |
+| storage read before the program has written it (see below) | none needed | the zero pattern of its mode | |
 | use of an undefined value where detected (see below) | where the representation allows detection | failure | `undefined value` |
 | an application of a declaration before the declaration is elaborated (see below) | a mark of the declaration, which the application tests | failure at the application, on every engine with and without the optimiser, naming what is applied | `undefined value` |
 
@@ -890,14 +899,29 @@ exact relation:
 
 The use of an undefined value is one of
 
-- `SKIP`-initialised storage;
 - `REPR` out of range;
 - an integer raised to a negative power (RR 10.2.3.3.p);
 - an invalid `CHAR` in transput;
-- the call of a routine nobody assigned;
+- the call of a routine nobody assigned, and such a routine given to a C function;
 - `AWAIT` of a future that nobody gave a computation, which is completed with an undefined value (Foundation §2.13.6).
 
-Storage generated inside deterministic bodies is initialised to all-zero bits (Foundation §5.12.2).
+#### Storage nobody has written
+
+Storage that nobody has written is no undefined value. It starts as the **zero pattern** of its mode, on every engine,
+wherever it is generated, afresh at every elaboration of its generator. `SKIP` yields the same pattern.
+
+| Mode | Its zero pattern |
+|---|---|
+| integers, reals, complex numbers, bits | zero |
+| `BOOL` | `FALSE` |
+| `CHAR`, and the characters of `BYTES` | a blank |
+| names | `NIL` |
+| structures and rows | that of every field and element; a row that is `SKIP` has no elements |
+
+This is the documented pattern that Foundation §5.12.2 asks for storage generated inside deterministic bodies.
+
+Routines, futures and united values have none. The first two are told as above. A conformity clause takes its `OUT` part
+for a united value that nobody gave.
 
 #### An application before its declaration
 
@@ -908,7 +932,10 @@ No value is accessed there (RR 4.8.2.b). It is the application of
 - a module declared in a range;
 - a mode whose bound is a routine of its own.
 
-An application through the declarer of a mode, elaborated where the mode is applied (RR 4.6.2.c), is one too.
+An application is also one there
+
+- through the declarer of a mode, elaborated where the mode is applied (RR 4.6.2.c);
+- in a routine text that is called where it stands: `INT x = (INT: x + 1)` applies `x` before its declaration.
 
 #### How an early application is found
 
@@ -1012,7 +1039,7 @@ newline mends the line, whatever it yields (`doc/transput.md`).
 
 | Situation | Detection | Policy | Failure class |
 |---|---|---|---|
-| stack, heap, task, file or channel exhaustion (§10) | runtime, where practicable | controlled failure: of the task whose stack ended, where the runtime can unwind it, else of the program | `resource exhaustion` |
+| exhaustion of the stack, the heap or the tasks (§10; open files that run out are no failure) | runtime, where practicable | controlled failure: of the task whose stack ended, where the runtime can unwind it, else of the program | `resource exhaustion` |
 | a false `assert` contract (observability companion O-4.3) | runtime, when the `assert` check is enabled | failure | `assertion` |
 | internal inconsistency detected by the runtime | runtime | failure | `implementation` |
 
@@ -1129,7 +1156,13 @@ inseparable.
 
 The default mode is SC-IA (Foundation §4.4.3) for both profiles.
 
-Accesses to potentially shared locations compile to sequentially consistent atomic operations (Foundation §4.4.4).
+#### How the engines keep it
+
+The constituents of a parallel clause are fibers of one thread (§2.5), so every execution is an interleaving of
+inseparable actions, and the accesses are ordinary ones.
+
+An engine that ran constituents on several threads would have to compile accesses to potentially shared locations to
+sequentially consistent atomic operations, or to stronger ones (Foundation §4.4.4).
 
 ### 8.3 Relaxed mode
 
@@ -1330,7 +1363,7 @@ and no failure.
 | depth of the calls in the reference interpreter | 100 000, or `PA68_CALL_DEPTH` (see below) |
 | heap | available virtual memory |
 | simultaneously existing logical tasks | none of its own: the memory |
-| worker threads | 1 to number of processors, default number of processors |
+| worker threads | 1, or as many as `PA68_WORKERS` says: 0 for the number of processors, no more than 4096 |
 
 #### The stack of the user task
 
@@ -1356,7 +1389,7 @@ A recursion with large activations takes more memory before it reaches the limit
 
 | Resource | Limit | Exhaustion behaviour |
 |---|---|---|
-| open files and channels | operating-system limit | transput event, not a failure |
+| open files and channels | operating-system limit | no failure: the routine that opens yields the system's error number |
 
 ### Rows and sources
 
@@ -1367,6 +1400,36 @@ A recursion with large activations takes more memory before it reaches the limit
 | a bound that a trim yields | an integer: `d + (u - l)`, worked out exactly | failure, class `implementation` |
 | the elements of one row | less than 2^47 bytes (the user address space of x86-64 Linux) | failure, class `resource exhaustion` |
 | nesting depth of the source (brackets, clauses) | 1024 | static error (`E-SYN-1`) |
+
+### Depths the coercer reaches
+
+| Resource | Limit | Exhaustion behaviour |
+|---|---|---|
+| the steps of one coercion: dereferencings, calls, rowings, a widening, a uniting (see below) | 40 | static error (`E-MODE-110`) |
+| structures and rows inside one another in a value that is transput | 21 | static error (`E-MODE-110`) |
+| clauses inside one another whose yields are balanced, in a position that is not strong (see below) | 40 | static error (`E-MODE-127` for an operand, else `E-MODE-113`) |
+
+The message is that of a coercion or an operator that does not exist. It does not name the limit.
+
+#### The steps of a coercion
+
+A `REF REF ... INT` with 40 `REF`s becomes an integer in one coercion; with 41 it is refused.
+
+At most 31 of the 40 steps are rowings. More of them are not told: the row has lost its value, or the compiler ends.
+
+#### Balanced clauses inside one another
+
+A choice clause counts one. A part of it that is a serial clause counts one more, and so does `BEGIN ... END` around it.
+
+As an operand `(b | 1 | ...)` therefore stands at most 20 deep in itself.
+
+The compiler's time and storage grow by a factor with every such level. A text far below the limit can already be more
+than the machine has.
+
+An operand always comes under the limit. In a meek, weak or soft position some texts do and others are taken at any
+depth.
+
+In a strong position (the source of an identity declaration, an actual parameter) there is no such limit.
 
 ### An exhausted stack or memory
 
@@ -1525,12 +1588,16 @@ Whether a unit's stack ends, and so whether it fails at all, depends on the stac
 
 #### An example
 
-In `DPAR (depth (1500000), a[9])` the first unit fails or not by the stack it ran on.
+In `DPAR (depth (1500000), a[9])` the first unit fails or not by the stack it ran on. With one worker that is the user
+task's:
 
-| Engine | At one worker | At 128 workers |
-|---|---|---|
-| through C | the first unit fails, and its `F-resource-exhaustion` is selected | it does not, and the second unit's `F-bounds` is selected |
-| the interactive engine | the second unit's `F-bounds` is selected | the first unit's `F-resource-exhaustion` is selected |
+| The user task's stack | Selected with one worker |
+|---|---|
+| 8 MiB, what Linux gives a main thread by default: a program compiled natively or through C | the first unit's `F-resource-exhaustion` |
+| 8 GiB, what the interactive engine gives itself | the second unit's `F-bounds` |
+
+With several workers the unit runs on the user task's stack in one run and on a worker's in another. So the outcome can
+change from run to run.
 
 #### Outside the determinism promise
 
@@ -1609,7 +1676,11 @@ host. For what those do not hold it fails with `implementation`.
 | external devices | standard input, output and error as text channels; files by path; no other devices | fixed |
 | the drivers' libraries of attached devices: `libcuda.so.1`, `libOpenCL.so.1` and the vendors' installable client drivers (companion V, `spec/vec.md` §8) | loaded at run time where a list of devices names them (`--vec`, `PA68_VEC`), never linked | only where devices are named |
 
-A compiled program depends at run time only on `libc` (with `libm`) and the PA/68 runtime.
+A compiled program depends at run time only on
+
+- `libc` (with `libm`) and GCC's `libgcc_s`;
+- the PA/68 runtime, which is linked into it;
+- the libraries that its link pragmats name (`spec/foreign_interface.md` §7.1).
 
 ---
 
@@ -1617,7 +1688,8 @@ A compiled program depends at run time only on `libc` (with `libm`) and the PA/6
 
 ### What is there
 
-- Every diagnostic code of Foundation §10.3.1 but `E-LEX-1` (retired by Amendment 6) has its positive and negative test.
+- Every diagnostic code of Foundation §10.3.1 has its positive and negative test, but for three: `E-LEX-1`, which
+  Amendment 6 retired, and `E-MODE-5` and `E-PURE-4`, which no program is told (`doc/diagnostics.md`).
 - The purity classification is `doc/purity.md`.
 - The floating-point policy is implemented, and `make check-fp` shows the reference, C and native engines agreeing bit
   for bit.
@@ -1625,8 +1697,10 @@ A compiled program depends at run time only on `libc` (with `libm`) and the PA/6
 
 ### How to read the tables
 
-The compiler built by itself through the C backend (`doc/bootstrap.md`, `doc/cabi.md`) and the reference engine
-implement this manifest with the deviations documented here.
+Every engine implements this manifest with the deviations documented here: the reference interpreter, the C path, the
+native path and the interactive engine (`doc/validation.md`).
+
+The *stage-0* engines are built by the bootstrap compiler, the *stage-1* engines by PA/68 itself (`doc/bootstrap.md`).
 
 In the tables "as specified" is said of the column before. "Below" leads to a heading behind the table.
 
@@ -1645,6 +1719,7 @@ for the limits of single engines that `spec/conformance.md` lists in its section
 | §2.1 integral sizes | 8, 16, 32, 64, 128, 128 | as specified (`tests/run/sizes.a68`, `wide.a68`): the reference engine keeps the 128-bit values in a software word of 16-bit limbs (`src/engine/widenum.a68`), the C backend in `__int128` |
 | §2.2 bits, bytes | 8, 16, 32, 64, 128, 128; bytes of 8 to 128 characters | as specified; `L BYTES` is the Report's structure in every engine (`tests/run/bytes.a68`, `tests/transput/bytes.a68`, `tests/modes/bytes.a68`) |
 | §2.3 reals | FP4, FP8, binary32, binary64, FP80, FP80 | as specified in compiled code (`long double`); the reference engine: below |
+| the version of the manifest (head of this document) | recorded by the compilation artifact | not recorded (`spec/conformance.md` section 10) |
 | §2.4 enquiries | derived | as specified; the stage-0 reference engine reports its host's `long max real` and `long small real` |
 | §10 limits | as in §10 | the data stack of a program is 1 GiB (`doc/cabi/storage.md`) |
 
@@ -1835,7 +1910,7 @@ The host file keeps the text, not the bounds: a difference from the Report's boo
 
 #### A file on the stand back channel
 
-The book is read at `open` and written at `close` and `lock`. `scratch` writes nothing.
+The book is read at `open` and written at `flush`, `close` and `lock`. `scratch` writes nothing.
 
 It is also written where the particular program ends with the file open, but not when the program fails, nor at the end
 of a session (`doc/transput/files.md`, "Books on the stand back channel").
@@ -1862,9 +1937,10 @@ of an output stream").
 
 | Item | Specified | Implemented |
 |---|---|---|
-| §7 undefined value | all-zero bits inside deterministic bodies | every storage starts as the zero pattern of its mode, everywhere: `CHAR` blank, rows `[1 : 0]` |
-| §7 real exceptions | `trap` | as specified (`doc/floating.md`): every real result is tested in all three engines; `--check=no-real` or `PR real exceptions ieee PR` selects `ieee` |
-| §7 integral overflow | wrap-around; failure under the `overflow` check | as specified: the reference engine checks by default, `pa68c` wraps unless `--check=overflow` |
+| §7 storage nobody has written | the zero pattern of its mode | as specified on every engine (`tests/run/unwritten.a68`, `afresh.a68`, `fail_unwritten_name.a68`, `tests/ffi/unwritten.a68`) |
+| §7 real exceptions | `trap` | as specified (`doc/floating.md`): every real result is tested in every engine; `--check=no-real` or `PR real exceptions ieee PR` selects `ieee` |
+| §7 integral overflow | wrap-around; failure under the `overflow` check | as specified: the reference interpreter, the interactive engine and the sessions check by default, `pa68c` wraps unless `--check=overflow` |
+| §7 a false `assert` | checked when the `assert` check is enabled | always checked; the check has no name (`spec/observability.md` O-10) |
 | §7 `ROUND`, `ABS` of bits | away from zero; the negative integer | as specified on every engine (`tests/run/round.a68`, `wrap.a68`) |
 | §7 `ENTIER` and `ROUND` beyond the integers, of an infinity or a NaN | as §7 says | as specified (`tests/run/round_ends.a68`, `fail_round_beyond.a68` and the other failures, `tests/fp/round_extended.a68`) |
 
@@ -1921,7 +1997,7 @@ NaN stays one.
 |---|---|---|
 | Foundation §7.1, §7.5 optimisation | semantics-preserving transformations only, selected explicitly | the IR optimiser `OPT` (`--opt`, `doc/ir.md`) |
 
-The IR is the same for all three engines and is verified after the pass. It is checked by the three-engine differential
+The IR is the same for every engine and is verified after the pass. It is checked by the three-engine differential
 with the `--opt` variant and by the native fixpoint.
 
 The native backend's own rewrites change no semantics by construction.
