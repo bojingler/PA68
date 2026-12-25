@@ -129,7 +129,7 @@ stack is in [the pragmats](../options/pragmats.md#stacks).
 
 - `REPR` of an integer that is no character;
 - an integer to a negative power (RR 10.2.3.3.p);
-- a call of an undefined routine;
+- a call of an undefined routine, and an event routine that nobody gave, where it is set;
 - `AWAIT` of a future that nobody gave a computation;
 - an application before its declaration is elaborated, which the message names: "the identifier x is applied before its
   declaration is elaborated". So it does for operators, modules and modes.

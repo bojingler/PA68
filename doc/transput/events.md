@@ -20,6 +20,9 @@ A failure is `F-transput`, status 1. On output, the value that did not fit is fi
 An event routine is set for one `FILE` value: [Copies of a `FILE`](files.md#copies-of-a-file). It stays set until
 another is.
 
+A routine that nobody gave, as a variable declared without one, is `F-undefined-value` where it is set. The file keeps the
+routine it had.
+
 ## What the answer means
 
 A routine yields `TRUE` where it has mended the situation. Then the file looks again, and calls it again while the

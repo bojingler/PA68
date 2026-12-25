@@ -1231,7 +1231,7 @@ DEF
               ("({ pa_int *cell = (pa_int *)pa_heap(sizeof(pa_int)); *cell = " + a1 + "; (pa_ref){ cell, 0 }; })"),
               (a1),
               ("((pa_ref){ " + a1 + ".p, 0 })"),
-              ("((pa_proc){ " + a1 + ".fn, " + a1 + ".env, 0 })"),
+              ("({ if (!" + a1 + ".fn) pa_fail(" + q ("undefined value") + ", " + wn (node) + ", " + q ("an undefined value is used by primal routine") + "); (pa_proc){ " + a1 + ".fn, " + a1 + ".env, 0 }; })"),
               (a1 + ".f1"),
               (a1 + ".f2"),
               (a1 + ".f3"),

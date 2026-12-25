@@ -4806,7 +4806,11 @@ DEF
               END,
               BEGIN IF dst /= "" THEN move (8, at_val (a1), dst) FI END,
               BEGIN IF dst /= "" THEN move (8, at_val (a1), dst); line (("        movq $0, 8", dst)) FI END,
-              BEGIN IF dst /= "" THEN move (16, at_val (a1), dst); line (("        movq $0, 16", dst)) FI END,
+              BEGIN { primal routine: a file keeps it, so one that nobody gave is told here, in the reference engine's words }
+                line (("        cmpq $0, ", val (a1))); STRING ok = const_label; line (("        jne ", ok));
+                fail_call ("undefined value", i, "an undefined value is used by primal routine"); line ((ok, ":"));
+                IF dst /= "" THEN move (16, at_val (a1), dst); line (("        movq $0, 16", dst)) FI
+              END,
               BEGIN IF dst /= "" THEN move (40, at_addr (a1, CASE v IN 0, 40, 80 ESAC), dst) FI END,   { format text, ints, formats: the hidden fields }
               IF (v = 4 | NOT bounds OF checks_here | FALSE) THEN SKIP   { (X251) bounds error #4: nothing where the text has no bounds check }
               ELSE { pa_fail_string (class, node, message): the message row goes on the stack }

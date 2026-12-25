@@ -1,0 +1,12 @@
+FILE f; STRING text := "a7"; associate (f, text); PROC (REF FILE) BOOL p; PROC (REF FILE, REF CHAR) BOOL q; CHAR c
+on_logical_file_end (f, (REF FILE g) BOOL: (print ("ended; "); reset (g); TRUE))
+on_logical_file_end (f, p)
+on_physical_file_end (f, p)
+on_page_end (f, p)
+on_line_end (f, p)
+on_format_end (f, p)
+on_value_error (f, p)
+on_char_error (f, q)
+TO 3 DO get (f, c); print (c) OD
+p := (REF FILE g) BOOL: (print ("given; "); reset (g); TRUE)
+on_logical_file_end (f, p); TO 3 DO get (f, c); print (c) OD

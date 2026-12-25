@@ -7,6 +7,9 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-25
 
+- **X262c**: an event routine that nobody gave (`PROC (REF FILE) BOOL p; on_line_end (f, p)`) is `F-undefined-value` where it is
+  set, on every engine. The compiled engines took it: the file had no routine then, or failed at the event with a message
+  about the position.
 - **X262b**: in an interpreting session an assignation of a structure, or of a row of structures, that was refused at one field
   still assigned the fields behind it. It assigns nothing behind the refusal now, as in a compiled session.
 - **X262a**: natively a name that is `NIL` ended the program with a segmentation fault, and what it had printed was lost, in

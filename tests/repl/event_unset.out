@@ -1,0 +1,8 @@
+> > > rt/prelude/standard.a68:1045:110: error F-undefined-value: an undefined value is used by primal routine in task main
+> rt/prelude/standard.a68:1047:110: error F-undefined-value: an undefined value is used by primal routine in task main
+> rt/prelude/standard.a68:1049:111: error F-undefined-value: an undefined value is used by primal routine in task main
+> rt/prelude/standard.a68:1051:111: error F-undefined-value: an undefined value is used by primal routine in task main
+> rt/prelude/standard.a68:1053:113: error F-undefined-value: an undefined value is used by primal routine in task main
+> rt/prelude/standard.a68:1055:112: error F-undefined-value: an undefined value is used by primal routine in task main
+> rt/prelude/standard.a68:1057:116: error F-undefined-value: an undefined value is used by primal routine in task main
+> a7ended; a> > 7given; a7> 

@@ -1,0 +1,9 @@
+COMMENT An event routine that nobody gave: the file would keep it, so its setter tells it, and not the first event, which may
+  come much later. COMMENT
+BEGIN
+  FILE f; STRING text := "ab"; associate (f, text);
+  PROC (REF FILE) BOOL mend; CHAR c;
+  get (f, c); print ((c, new_line));
+  on_line_end (f, mend);
+  get (f, c); print ((c, new_line))
+END
