@@ -1,7 +1,9 @@
 # The Foundation's test lists
 
-`spec/foundation_specification.md` says in its section 10.3 which tests the rules of its amendments shall have. This
-document names, for every item of those lists, the tests that hold it.
+`spec/foundation_specification.md` says in its section 10.3 which tests the rules of its amendments shall have, and
+`spec/foreign_interface.md`, its companion F, in section 10.2 which tests the callbacks shall have.
+
+This document names, for every item of those lists, the tests that hold it.
 
 ## Where to look
 
@@ -10,6 +12,7 @@ document names, for every item of those lists, the tests that hold it.
 | transput events reported as mended (Amendments 2 and 6, §3.8) | [below](#transput-events-reported-as-mended) |
 | a format that begins again (Amendment 7, §3.8) | [below](#a-format-that-begins-again) |
 | `deadlock` with durable callbacks (Amendment 3, §4.3) | [below](#deadlock-with-durable-callbacks) |
+| the callbacks (Companion F §10.2) | [below](#the-tests-of-the-callbacks) |
 | the reserved words of the extensions (Amendment 6, §1.7) | [below](#the-reserved-words-of-the-extensions) |
 | labels and completers in a module (Amendment 4, §4.10) | [below](#labels-and-completers-in-a-module) |
 | the declarers of the qualified modes (Amendment 4, §2.13.1) | [below](#the-declarers-of-the-qualified-modes) |
@@ -202,6 +205,7 @@ The Foundation names them in its Appendix A, A-48 to A-51.
 | C3 | "the callbacks of that call yield a pending value meanwhile" (A-49): the pending part of the hole, zero without one, and any unit | `tests/ffi/callbacks_pending.a68`, `tests/ffi/callbacks_pending_units.a68`, `tests/ffi/callbacks_durable.a68` | `check-ffi` | ref aot jit opt workers |
 | C4 | "a callback from a thread the runtime does not know is elaborated as a logical task of its own" (A-50) | `tests/ffi/callbacks_threads.a68`, `tests/ffi/callbacks_ticker.a68`, `tests/ffi/callbacks_served_fail.a68`, `tests/ffi/callbacks_served_jump.a68`, `tests/ffi/callbacks_threads_end.a68` | `check-ffi` | ref aot jit workers |
 | C5 | "a program may declare the intrinsics `callback` and `release callback`" (A-51): declared and used, and refused where they do not fit | `tests/ffi/callbacks_durable.a68`, `tests/run/fail_callback_durable.a68`, `tests/run/fail_callback_operator.a68`, `tests/ffi/callbacks_durable_twice.a68`, `tests/ffi/callbacks_durable_bogus.a68`, `tests/ffi/callbacks_durable_called.a68` | `check-ffi`, `check-run`, `check-c`, `check-native-run`, `check-jit` | ref aot jit opt workers |
+| C6 | "Companion F §10 lists the tests for the other rules on callbacks": every item of its lists has a row [below](#the-tests-of-the-callbacks) | `tests/ffi/callbacks*.a68` | `check-ffi`, `check-testlists` | ref aot jit opt workers |
 
 - In C2 the outcome comes from the routine, and from constituents of a parallel clause inside it.
 - In C4 the main thread serves the callback at its polls and waits. Its failure is the program's, its jump is `F-scope`,
@@ -214,9 +218,117 @@ The Foundation names them in its Appendix A, A-48 to A-51.
 | Id | Item | Why no test |
 |---|---|---|
 | U3 | "of several outcomes for one return the first, the others discarded" (A-49) | A held outcome ends the other constituents of the callback at once, and later callbacks of that foreign call run no PA/68 code. So there is no second outcome |
-| U5 | "Companion F §10 lists the tests for the other rules on callbacks" | Companion F's §10 is its table of diagnostics and lists no tests. C1 to C5 hold the rules instead |
 
-U3 was tried on every engine, with a jump from one constituent and a failure in its sibling: the sibling never runs.
+`tests/ffi/callbacks_first_outcome.a68` tries U3 on every engine, with a jump from one constituent and a failure in its
+sibling: the sibling never runs.
+
+## The tests of the callbacks
+
+Companion F lists them in its section 10.2. The headings are those of its lists.
+
+A held outcome is shown by the C function itself: behind the callback it writes a line by a write of its own, and the
+program's outcome comes after it.
+
+### A routine given to a call
+
+| Id | Item | Tests | Run by | §10.7 |
+|---|---|---|---|---|
+| B1 | "a routine that the function calls once and one that it calls many times, whose results the function uses" | `tests/ffi/callbacks.a68`, `tests/ffi/callbacks_more.a68` | `check-ffi` | ref aot jit opt workers |
+| B2 | "parameters and results of every class of the platform's convention" | `tests/ffi/callbacks.a68`, `tests/ffi/callbacks_more.a68` | `check-ffi` | ref aot jit opt workers |
+| B3 | "a name that C gives, read and written by the routine" | `tests/ffi/callbacks.a68`, `tests/ffi/callbacks_more.a68` | `check-ffi` | ref aot jit opt workers |
+| B4 | "such a name kept beyond the callback, which fails with `F-scope`, whether it names C's storage or storage the call was lent": and the program's own name of that storage, which stays | `tests/ffi/callbacks_scope.a68`, `tests/ffi/callbacks_name_kept.a68`, `tests/ffi/callbacks_name_own.a68` | `check-ffi` | ref aot jit opt |
+| B5 | "two names of one storage, which are one name" | `tests/ffi/callbacks_alias.a68` | `check-ffi` | ref aot jit opt |
+| B6 | "a truth value that C passes as another byte than 0 or 1, by itself and as a field of a structure" | `tests/ffi/callbacks_more.a68`, `tests/ffi/callbacks_truths.a68` | `check-ffi` | ref aot jit opt |
+
+### A trampoline called in the wrong place
+
+| Id | Item | Tests | Run by | §10.7 |
+|---|---|---|---|---|
+| B7 | "one that C calls after its call has returned, which ends the process with the diagnostic" | `tests/ffi/callbacks_kept.a68`, `tests/ffi/callbacks_quarantine.a68` | `check-ffi` | ref aot jit opt |
+| B8 | "one that C calls from another constituent, from another task's call or on a worker, which ends the process with the same diagnostic" | `tests/ffi/callbacks_other_fiber.a68`, `tests/ffi/callbacks_other_task.a68`, `tests/ffi/callbacks_other_worker.a68` | `check-ffi` | ref aot jit opt workers |
+
+### Durable trampolines
+
+| Id | Item | Tests | Run by | §10.7 |
+|---|---|---|---|---|
+| B9 | "one that C calls during a later call" | `tests/ffi/callbacks_durable.a68` | `check-ffi` | ref aot jit opt workers |
+| B10 | "one whose routine's environ has ended, which fails with `F-scope` at the call" | `tests/ffi/callbacks_durable_ended.a68` | `check-ffi` | ref aot jit opt |
+| B11 | "one that C calls after its release, which ends the process with the diagnostic" | `tests/ffi/callbacks_durable_called.a68` | `check-ffi` | ref aot jit opt |
+| B12 | "one released while a call of it is on its way, which runs the routine it called" | `tests/ffi/callbacks_on_its_way.a68`, `tests/ffi/callbacks_threads_release.a68`, `tests/ffi/callbacks_retire_queued.a68` | `check-ffi` | ref aot jit opt workers |
+| B13 | "a release of a handle released already, of one made by no `callback` and of the trampoline of a call, each `F-implementation`" | `tests/ffi/callbacks_durable_twice.a68`, `tests/ffi/callbacks_durable_bogus.a68`, `tests/ffi/callbacks_durable_self.a68` | `check-ffi` | ref aot jit opt |
+| B14 | "a handle released already whose release, after more than 1024 other trampolines have ended, still names no other" | `tests/ffi/callbacks_stale_release.a68` | `check-ffi` | ref aot jit opt |
+| B15 | "one that a task calls: with a pure routine, which runs, and with another, which fails with `F-implementation` at that call" | `tests/ffi/callbacks_durable.a68`, `tests/ffi/callbacks_durable_task.a68` | `check-ffi` | ref aot jit opt workers |
+
+### Outcomes held until the foreign call returns
+
+| Id | Item | Tests | Run by | §10.7 |
+|---|---|---|---|---|
+| B16 | "a jump, a failure and a stop out of a callback of the user task" | `tests/ffi/callbacks_pending.a68`, `tests/ffi/callbacks_failure.a68`, `tests/ffi/callbacks_stop.a68` | `check-ffi` | ref aot jit opt workers |
+| B17 | "a failure out of a callback of a task of a deterministic body" | `tests/ffi/callbacks_failure_task.a68` | `check-ffi` | ref aot jit opt |
+| B18 | "a jump, a failure and a stop of a constituent of a parallel clause inside the callback" | `tests/ffi/callbacks_par.a68`, `tests/ffi/callbacks_par_fail.a68`, `tests/ffi/callbacks_par_stop.a68` | `check-ffi` | ref aot jit opt |
+| B19 | "a jump to `fin` and a stop that revokes, whose postludes run behind the call's return" | `tests/ffi/callbacks_fin.a68`, `tests/ffi/callbacks_stop_revoke.a68` | `check-ffi` | ref aot jit opt |
+
+### What else meets a held outcome
+
+| Id | Item | Tests | Run by | §10.7 |
+|---|---|---|---|---|
+| B20 | "a stop that writes the books, which are written behind the call's return": C sees the book's file empty behind the callback | `tests/ffi/callbacks_stop_book.a68` | `check-testlists` | ref aot jit opt workers |
+| B21 | "the callbacks that C calls while the outcome waits, which run no PA/68 code" | `tests/ffi/callbacks_pending.a68`, `tests/ffi/callbacks_pending_each.a68` | `check-testlists`, `check-ffi` | ref aot jit opt workers |
+| B22 | "a jump that leads through two foreign calls and waits at each" | `tests/ffi/callbacks_two_calls.a68` | `check-testlists` | ref aot jit opt workers |
+| B23 | "two constituents that would both leave the callback: the outcome is the first one's, and nothing of the other's shows": a jump before a failure, and two jumps | `tests/ffi/callbacks_first_outcome.a68` | `check-testlists` | ref aot jit opt workers |
+
+### The pending value
+
+| Id | Item | Tests | Run by | §10.7 |
+|---|---|---|---|---|
+| B24 | "zeros where the hole has no pending part, for a routine that yields a scalar and for one that yields a structure" | `tests/ffi/callbacks_pending.a68`, `tests/ffi/callbacks_pending_each.a68` | `check-testlists`, `check-ffi` | ref aot jit opt workers |
+| B25 | "the value of a pending part, for one routine parameter and for each of several" | `tests/ffi/callbacks_pending.a68`, `tests/ffi/callbacks_pending_each.a68` | `check-testlists`, `check-ffi` | ref aot jit opt workers |
+| B26 | "the value of the pending part of `callback`, while an outcome of a durable trampoline's routine is held" | `tests/ffi/callbacks_durable.a68` | `check-ffi` | ref aot jit opt workers |
+| B27 | "a formula, a closed clause and a choice clause as the unit of a pending part" | `tests/ffi/callbacks_pending_units.a68` | `check-ffi` | ref aot jit opt |
+| B28 | "every pending part that does not fit, rejected with `E-FFI-16`" | `tests/run/fail_callback_modes.a68`, `tests/run/fail_callback_durable.a68` | `check-shipped`, `check-jit`, `check-run`, `check-c`, `check-native-run`, `check-opt` | ref aot jit opt |
+
+### Threads of foreign code
+
+| Id | Item | Tests | Run by | §10.7 |
+|---|---|---|---|---|
+| B29 | "a callback that a thread the runtime does not know calls, served at a poll of the program and where the program waits" | `tests/ffi/callbacks_threads.a68`, `tests/ffi/callbacks_ticker.a68`, `tests/ffi/callbacks_read_wait.a68` | `check-ffi` | ref aot jit opt workers |
+| B30 | "a failure in such a callback, which is a program failure" | `tests/ffi/callbacks_served_fail.a68` | `check-ffi` | ref aot jit workers |
+| B31 | "a jump out of such a callback, which fails with `F-scope`" | `tests/ffi/callbacks_served_jump.a68` | `check-ffi` | ref aot jit workers |
+| B32 | "such a callback that halts at a `DOWN`, and one whose own call is marked `BLOCKING`, which go on at the next poll or wait" | `tests/ffi/callbacks_served_down.a68`, `tests/ffi/callbacks_served_blocking.a68`, `tests/ffi/callbacks_served_turns.a68` | `check-ffi` | ref aot jit opt workers |
+| B33 | "a trampoline of a call that has returned while the request waited, which ends the process with the diagnostic" | `tests/ffi/callbacks_on_its_way_call.a68` | `check-ffi` | ref aot jit opt workers |
+
+### Threads of calls marked `BLOCKING`, and output
+
+| Id | Item | Tests | Run by | §10.7 |
+|---|---|---|---|---|
+| B34 | "a callback on the helper thread of a constituent's call marked `BLOCKING`, which runs in that constituent" | `tests/ffi/callbacks_threads_par.a68`, `tests/ffi/callbacks_threads_held.a68` | `check-ffi` | ref aot jit opt workers |
+| B35 | "what a callback has written, which is written out before its thread goes on" | `tests/ffi/callbacks_order_out.a68` | `check-ffi` | ref aot jit opt workers |
+
+### Cancellation
+
+| Id | Item | Tests | Run by | §10.7 |
+|---|---|---|---|---|
+| B36 | "a task cancelled while its routine runs inside the function, which comes to the routine's end and is cancelled at the call's return" | `tests/ffi/callbacks_cancel.a68` | `check-ffi` | aot opt workers |
+| B37 | "the tasks that such a routine creates meanwhile, which come to their ends" | `tests/ffi/callbacks_cancel_values.a68` | `check-ffi` | aot opt workers |
+| B38 | "a group begun inside a callback, one unit of which fails, which its own outcome cancels": on the task of a future | `tests/ffi/callbacks_group_fails.a68` | `check-testlists` | ref aot jit opt workers |
+
+### Sessions
+
+| Id | Item | Tests | Run by | §10.7 |
+|---|---|---|---|---|
+| B39 | "an input that fails while threads of foreign code call back, which answers them with the pending value" | `tests/ffi/sessions/callbacks_fail_served.in`, `tests/ffi/sessions/callbacks_fail_blocking.in` | `check-ffi` | jit |
+| B40 | "a request that comes between two inputs, which a later input's poll or wait serves" | `tests/ffi/sessions/callbacks_between.in` | `check-ffi` | jit |
+| B41 | "an input that fails while a constituent is halted inside a callback, whose function returns before the failure is told" | `tests/ffi/sessions/callbacks_left_inside.in` | `check-ffi` | jit |
+
+### Declarations
+
+| Id | Item | Tests | Run by | §10.7 |
+|---|---|---|---|---|
+| B42 | "`callback` and `release callback` declared for several signatures and used" | `tests/ffi/callbacks_durable.a68`, `tests/ffi/sessions/durable_signatures.in` | `check-ffi` | ref aot jit opt workers |
+| B43 | "each of the two in another shape, an operation declaration among them, rejected with `E-FFI-15`" | `tests/run/fail_callback_durable.a68`, `tests/run/fail_callback_operator.a68` | `check-shipped`, `check-jit`, `check-run`, `check-c`, `check-native-run`, `check-opt` | ref aot jit opt |
+| B44 | "another intrinsic in a program, rejected with `E-FFI-8`" | `tests/run/fail_callback_durable.a68` | `check-shipped`, `check-jit`, `check-run`, `check-c`, `check-native-run`, `check-opt` | ref aot jit opt |
+| B45 | "a routine that takes a row and one that yields a name, given to a C function, rejected with `E-FFI-2`" | `tests/run/fail_callback_modes.a68` | `check-shipped`, `check-jit`, `check-run`, `check-c`, `check-native-run`, `check-opt` | ref aot jit opt |
+| B46 | "a routine that is not pure, given to a hole marked `PURE`, rejected with `E-FFI-14`" | `tests/run/fail_callback_modes.a68` | `check-shipped`, `check-jit`, `check-run`, `check-c`, `check-native-run`, `check-opt` | ref aot jit opt |
 
 ## The reserved words of the extensions
 
@@ -396,10 +508,6 @@ Where PA/68 and the Foundation's text differ, and the tests pin what PA/68 does.
 §3.8 counts a character that cannot be converted on output among the events that the Report tests again. In PA/68 the
 event never arises: U1.
 
-### Companion F
-
-The Foundation refers to Companion F §10 for a list of tests (§10.3). `spec/foreign_interface.md` has no such list.
-
 ### One failure of several
 
 Under PA/68's fibers exactly one constituent ever fails. Two failures at once arise only inside a `DPAR`, which selects
@@ -413,8 +521,9 @@ A-49 speaks of several outcomes for one return. They do not arise: U3.
 
 ### What it holds of the tables
 
-- Every row quotes words that the Foundation has. When a list is revised, the check names the rows whose words are gone.
-- Every part of the lists is quoted by some row.
+- Every row quotes words that the Foundation has, or section 10.2 of Companion F. When a list is revised, the check names
+  the rows whose words are gone.
+- Every part of the lists of both is quoted by some row.
 - Every test is a file of the tree, and a target that the row names runs it.
 - Every target is one of the whole check, and runs a test of the row.
 - Every configuration is that of a command line that runs a test of the row.
@@ -433,6 +542,7 @@ engine.
 | the transput events, the widening operators, the parallel clauses | with four workers, with and without the optimiser |
 | the parallel clauses | also with 128 workers, and on the interactive engine |
 | the durable callbacks | on every engine; compiled with one, four and 128 workers, and with the optimiser with one and four |
+| the callbacks that only Companion F's lists ask for | on every engine; compiled with one worker and four, with and without the optimiser |
 | the forms at `LONG` and `LONG LONG` | on the interactive engine, with the optimiser, and on the interpreter that PA/68 built |
 
 ### What it cannot hold

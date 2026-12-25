@@ -5,3 +5,4 @@ fail_callback_modes.a68:9:63: error E-FFI-16: a pending part has a value for eac
 fail_callback_modes.a68:11:59: error E-FFI-16: a pending value is made of denotations and of the identities and operators of the standard environment: it needs no environ
 fail_callback_modes.a68:12:13: error E-FFI-16: a pending part belongs to a hole onto a C function that is given routines, or to the intrinsic callback
 fail_callback_modes.a68:13:43: error E-FFI-2: parameter 2 of the C routine has the mode PROC (INT) REF INT, which has no C type here (a routine C calls takes values with a C type or names of them and yields VOID or such a value)
+fail_callback_modes.a68:14:61: error E-FFI-16: parameter 2 of the C routine yields STRUCT (REAL re, REAL im): a pending value is that of a scalar (a structure yields its zeros, VOID nothing)

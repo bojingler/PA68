@@ -1953,6 +1953,11 @@ TESTLISTS_PAR := tests/run/fail_par_two_fail.a68 tests/run/fail_par_two_clauses.
                  tests/run/fail_await_in_par.a68 tests/run/par_l4.a68 tests/run/fail_par_nested.a68 tests/run/fail_down_alone.a68 tests/run/fail_deadlock_none.a68
 TESTLISTS_DURABLE := tests/ffi/deadlock_durable_waits.a68 tests/ffi/fail_deadlock_released.a68 tests/ffi/fail_deadlock_released_waiting.a68
 TESTLISTS_LONG := tests/fp/mixed_forms_long.a68 tests/fp/mixed_long_ints.a68
+# (X257) what Companion F's lists of callback tests (its section 10.2) ask for and no other target runs: a jump through two
+# foreign calls, the first of two outcomes, a book that a stop writes, the pending values of several routines, a group that
+# fails inside a callback; on every engine, the compiled ones at 1 and 4 workers with and without the optimiser
+TESTLISTS_CALLBACKS := tests/ffi/callbacks_two_calls.a68 tests/ffi/callbacks_first_outcome.a68 tests/ffi/callbacks_stop_book.a68 \
+                       tests/ffi/callbacks_pending_each.a68 tests/ffi/callbacks_group_fails.a68
 check-testlists: runtime $(S0)/pa68run $(S0)/pa68i $(S0)/pa68jrun $(S1)/pa68run $(RT)/libpa68ffitest.so
 > python3 tests/tools/testlists-check.py --self-test --doc doc/testlists.md --spec spec/foundation_specification.md
 > for e in pa68crun pa68nrun; do for o in "" "--opt"; do PA68_WORKERS=4 python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus \
@@ -1965,6 +1970,10 @@ check-testlists: runtime $(S0)/pa68run $(S0)/pa68i $(S0)/pa68jrun $(S1)/pa68run 
 >   --flags "$(FFI_FLAGS)" --own $(TESTLISTS_DURABLE) --jobs 2 --timeout 600 || exit 1; done; done
 > for e in pa68crun pa68nrun; do for w in 1 4; do PA68_WORKERS=$$w python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus \
 >   --flags "$(FFI_FLAGS) --opt" --own $(TESTLISTS_DURABLE) --jobs 2 --timeout 600 || exit 1; done; done
+> for e in pa68run pa68i pa68jrun; do python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" \
+>   --own $(TESTLISTS_CALLBACKS) --jobs 5 --timeout 600 || exit 1; done
+> for e in pa68crun pa68nrun; do for w in 1 4; do for o in "" "--opt"; do PA68_WORKERS=$$w python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus \
+>   --flags "$(FFI_FLAGS) $$o" --own $(TESTLISTS_CALLBACKS) --jobs 5 --timeout 600 || exit 1; done; done; done
 > python3 tests/tools/run-check.py --engine $(S0)/pa68jrun --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --own $(TESTLISTS_LONG) --jobs 2 --timeout 900
 > for e in pa68crun pa68nrun; do PA68_WORKERS=4 python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus \

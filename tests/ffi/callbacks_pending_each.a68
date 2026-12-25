@@ -1,0 +1,28 @@
+COMMENT The pending values of a C function that is given three routines (spec/foreign_interface.md 4.4, 5.6): a pending part has a
+  unit for each routine parameter in their order, and zeros are the value where it has none, which is so for a routine
+  that yields a structure.  C says what it received: the values of the routines where none leaves; from the routine that
+  jumps out on, the pending values, of that call and of every later one, whose routines are not elaborated COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Point = STRUCT (REAL x, y);
+  MODE Three = PROC (PROC (INT) INT, PROC (INT) INT, PROC (INT) Point, INT) INT;
+  Three zeros = NEST C "ffitest_three_say";
+  Three first = NEST C "ffitest_three_say" PENDING 7;
+  Three both = NEST C "ffitest_three_say" PENDING (7, 8);
+  INT elaborated := 0;
+  PROC try = (Three three, INT leaves) VOID:
+    BEGIN
+      PROC f = (INT k) INT: BEGIN elaborated +:= 1; IF leaves = 1 THEN GOTO out FI; 100 + k END;
+      PROC g = (INT k) INT: BEGIN elaborated +:= 1; IF leaves = 2 THEN GOTO out FI; 200 + k END;
+      PROC h = (INT k) Point: BEGIN elaborated +:= 1; IF leaves = 3 THEN GOTO out FI; (1.5, 2.5) END;
+      elaborated := 0;
+      print (("returned ", whole (three (f, g, h, 5), 0)))
+    EXIT
+    out: print ("left")
+    END;
+  FOR leaves FROM 0 TO 3 DO
+    try (zeros, leaves); print ((" after ", whole (elaborated, 0), newline));
+    try (first, leaves); print ((" after ", whole (elaborated, 0), newline));
+    try (both, leaves); print ((" after ", whole (elaborated, 0), newline))
+  OD
+END

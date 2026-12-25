@@ -1,0 +1,14 @@
+COMMENT A group begun inside a routine that C calls is cancelled by its own outcomes (spec/foreign_interface.md 4.4): the first
+  unit of a DPAR inside the callback fails, the second would never end, and the clause ends with the first one's failure
+  (at one worker the second does not begin).  The failure would leave the callback, so it waits for the call's return:
+  the C loop gets the pending value 1, says that it stopped, and then the task of the future fails, and its AWAIT COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PURE PROC (INT, PURE PROC (INT) INT32) INT stop_on_say = NEST PURE C "ffitest_stop_on_say" PENDING SHORTEN 1;
+  MODE Two = STRUCT (INT a, b);
+  PURE PROC endless = (INT k) INT: BEGIN INT n := k; WHILE n > 0 DO n := (n = 1 | 2 | 1) OD; n END;
+  PURE PROC fails = (INT k) INT: k OVER (k - k);
+  PURE PROC group = (INT k) INT32: BEGIN IF k = 2 THEN Two t = DPAR (fails (k), endless (k)); VOID (a OF t) FI; SHORTEN 0 END;
+  FUT INT f = ASYNC (stop_on_say (5, group));
+  print (("the task: ", whole (AWAIT f, 0), newline))
+END

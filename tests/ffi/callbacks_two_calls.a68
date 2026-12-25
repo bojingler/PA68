@@ -1,0 +1,22 @@
+COMMENT A jump that leads out of two foreign calls (spec/foreign_interface.md 5.6): the inner callback's jump goes to a label
+  outside both.  It waits for the inner call's return, goes on there as a jump out of the outer callback, and waits
+  for the outer call's return.  Each C loop gets the pending value 1, stops at the turn at which it got it and says so
+  by a write of its own; no text of either callback is elaborated in between COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PROC (INT, PROC (INT) INT32) INT stop_on_say = NEST C "ffitest_stop_on_say" PENDING SHORTEN 1;
+  INT inner_calls := 0, outer_calls := 0;
+  BEGIN
+    PROC inner = (INT k) INT32: BEGIN inner_calls +:= 1; IF k = 2 THEN GOTO out FI; SHORTEN 0 END;
+    PROC outer = (INT k) INT32:
+      BEGIN outer_calls +:= 1;
+            IF k = 3 THEN VOID (stop_on_say (9, inner)); print (("not here: in the outer callback", newline)) FI;
+            SHORTEN 0
+      END;
+    print (("before", newline));
+    VOID (stop_on_say (7, outer));
+    print (("not here: behind the outer call", newline))
+  EXIT
+  out: print (("landed after ", whole (outer_calls, 0), " outer and ", whole (inner_calls, 0), " inner calls", newline))
+  END
+END

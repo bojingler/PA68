@@ -35,7 +35,7 @@ Section 12 says what of this document is implemented.
 | [7](#7-linking-and-libraries) | libraries, what is linked, what is refused | [7.1](#71-the-link-pragmat), [7.2](#72-where-the-libraries-lie), [7.3](#73-the-systems-linker-decides), [7.4](#74-which-libraries-are-part-of-the-program), [7.5](#75-unresolved-symbols), [7.6](#76-archives), [7.7](#77-names-that-are-pa68s), [7.8](#78-an-object-given-to-the-link) |
 | [8](#8-determinism-hazards) | elementary functions of the C library | [8.1](#81-no-builtin-folding), [8.2](#82-pa68s-own-elementary-functions) |
 | [9](#9-worked-examples) | four examples | [9.1](#91-a-system-call-through-the-c-library), [9.2](#92-a-function-meant-to-write-into-a-text), [9.3](#93-a-callback), [9.4](#94-an-intrinsic) |
-| [10](#10-diagnostics) | the diagnostic codes | [10.1](#101-the-codes) |
+| [10](#10-diagnostics) | the diagnostic codes, and the tests of the callbacks | [10.1](#101-the-codes), [10.2](#102-the-tests-of-the-callbacks) |
 | [11](#11-bootstrap-subset) | what GNU Algol 68 implements | [11.1](#111-what-gnu-algol-68-implements), [11.2](#112-what-stage-0-sources-do) |
 | [12](#12-implementation-status) | what PA/68 provides, and how | [12.1](#121-intrinsics), [12.2](#122-calls-of-c-functions), [12.3](#123-the-bytes-that-are-no-value), [12.4](#124-the-mark-pure), [12.5](#125-the-mark-blocking), [12.6](#126-a-constituent-inside-a-call-marked-blocking), [12.7](#127-the-wait-for-the-standard-input), [12.8](#128-output-and-c-functions), [12.9](#129-libraries-the-link-of-a-compiled-program), [12.10](#1210-libraries-an-engine-that-loads), [12.11](#1211-libraries-data-and-the-allocator), [12.12](#1212-libraries-what-stays-different-under-an-engine-that-loads), [12.13](#1213-libraries-what-they-see-of-pa68), [12.14](#1214-libraries-the-interactive-engine-and-its-sessions), [12.15](#1215-libraries-their-own-dependencies), [12.16](#1216-libraries-the-names-of-the-runtime), [12.17](#1217-libraries-the-lines-of-a-refused-link), [12.18](#1218-the-compiler-as-a-client), [12.19](#1219-texts), [12.20](#1220-c-objects), [12.21](#1221-routines-as-parameters), [12.22](#1222-not-provided) |
 
@@ -1120,6 +1120,120 @@ The shape is the body of a routine text of one parameter that an identity declar
 
 - for `callback`, the parameter is a routine whose signature maps as a callback, and the routine text yields `FOREIGN`;
 - for `release callback`, the parameter is `FOREIGN`, and the routine text yields `VOID`.
+
+### 10.2 The tests of the callbacks
+
+Foundation §10.3 lists the tests for `deadlock` with durable callbacks. The lists here are those for the other rules on
+callbacks.
+
+#### A routine given to a call
+
+The tests for a routine given to a call shall include
+
+- a routine that the function calls once and one that it calls many times, whose results the function uses;
+- parameters and results of every class of the platform's convention;
+- a name that C gives, read and written by the routine;
+- such a name kept beyond the callback, which fails with `F-scope`, whether it names C's storage or storage the call was
+  lent;
+- two names of one storage, which are one name;
+- a truth value that C passes as another byte than 0 or 1, by itself and as a field of a structure.
+
+#### A trampoline called in the wrong place
+
+The tests for the trampoline of a call shall include
+
+- one that C calls after its call has returned, which ends the process with the diagnostic;
+- one that C calls from another constituent, from another task's call or on a worker, which ends the process with the
+  same diagnostic.
+
+#### Durable trampolines
+
+The tests for durable trampolines shall include
+
+- one that C calls during a later call;
+- one whose routine's environ has ended, which fails with `F-scope` at the call;
+- one that C calls after its release, which ends the process with the diagnostic;
+- one released while a call of it is on its way, which runs the routine it called;
+- a release of a handle released already, of one made by no `callback` and of the trampoline of a call, each
+  `F-implementation`;
+- a handle released already whose release, after more than 1024 other trampolines have ended, still names no other;
+- one that a task calls: with a pure routine, which runs, and with another, which fails with `F-implementation` at that
+  call.
+
+#### Outcomes held until the foreign call returns
+
+Every test of an outcome that is held has a function that goes on behind the callback and shows that it did, before the
+outcome takes effect. The tests for the outcomes held until the foreign call returns shall include
+
+- a jump, a failure and a stop out of a callback of the user task;
+- a failure out of a callback of a task of a deterministic body;
+- a jump, a failure and a stop of a constituent of a parallel clause inside the callback;
+- a jump to `fin` and a stop that revokes, whose postludes run behind the call's return.
+
+#### What else meets a held outcome
+
+The tests for the outcomes held until the foreign call returns shall also include
+
+- a stop that writes the books, which are written behind the call's return;
+- the callbacks that C calls while the outcome waits, which run no PA/68 code;
+- a jump that leads through two foreign calls and waits at each;
+- two constituents that would both leave the callback: the outcome is the first one's, and nothing of the other's shows.
+
+#### The pending value
+
+The tests for the pending value shall include
+
+- zeros where the hole has no pending part, for a routine that yields a scalar and for one that yields a structure;
+- the value of a pending part, for one routine parameter and for each of several;
+- the value of the pending part of `callback`, while an outcome of a durable trampoline's routine is held;
+- a formula, a closed clause and a choice clause as the unit of a pending part;
+- every pending part that does not fit, rejected with `E-FFI-16`.
+
+#### Threads of foreign code
+
+The tests for callbacks on threads of foreign code shall include
+
+- a callback that a thread the runtime does not know calls, served at a poll of the program and where the program waits;
+- a failure in such a callback, which is a program failure;
+- a jump out of such a callback, which fails with `F-scope`;
+- such a callback that halts at a `DOWN`, and one whose own call is marked `BLOCKING`, which go on at the next poll or
+  wait;
+- a trampoline of a call that has returned while the request waited, which ends the process with the diagnostic.
+
+#### Threads of calls marked `BLOCKING`, and output
+
+The tests for callbacks on other threads shall also include
+
+- a callback on the helper thread of a constituent's call marked `BLOCKING`, which runs in that constituent;
+- what a callback has written, which is written out before its thread goes on.
+
+#### Cancellation
+
+The tests for cancellation inside a callback shall include
+
+- a task cancelled while its routine runs inside the function, which comes to the routine's end and is cancelled at the
+  call's return;
+- the tasks that such a routine creates meanwhile, which come to their ends;
+- a group begun inside a callback, one unit of which fails, which its own outcome cancels.
+
+#### Sessions
+
+The tests for callbacks in a session shall include
+
+- an input that fails while threads of foreign code call back, which answers them with the pending value;
+- a request that comes between two inputs, which a later input's poll or wait serves;
+- an input that fails while a constituent is halted inside a callback, whose function returns before the failure is
+  told.
+
+#### Declarations
+
+The tests for the routines and intrinsics that a program declares for callbacks shall include
+
+- `callback` and `release callback` declared for several signatures and used;
+- each of the two in another shape, an operation declaration among them, rejected with `E-FFI-15`;
+- another intrinsic in a program, rejected with `E-FFI-8`;
+- a routine that takes a row and one that yields a name, given to a C function, rejected with `E-FFI-2`;
+- a routine that is not pure, given to a hole marked `PURE`, rejected with `E-FFI-14`.
 
 ---
 

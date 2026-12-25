@@ -1079,3 +1079,20 @@ int64_t ffitest_thread_allocates(int64_t n) {
   pthread_join(t, NULL);
   return n;
 }
+/* (X257) what C receives of three routines, one of which yields a structure: said on the standard output by a write of its
+   own (the pending values of a hole, one unit a routine, and zeros where none is given) */
+int64_t ffitest_three_say(int64_t (*f)(int64_t), int64_t (*g)(int64_t), struct ffitest_pt (*h)(int64_t), int64_t x) {
+  int64_t a = f(x), b = g(x); struct ffitest_pt p = h(x);
+  char text[96]; int l = snprintf(text, sizeof text, "C received %lld, %lld and (%.1f, %.1f)\n", (long long)a, (long long)b, p.x, p.y);
+  if (write(1, text, (size_t)l) < 0) { }
+  return a + b;
+}
+/* (X257) stop_on for a program with an open book: what the file NAME holds when the loop has ended, behind the callback */
+int64_t ffitest_stop_on_file(const char *name, int64_t n, int32_t (*f)(int64_t)) {
+  int64_t k = 0; while (k < n) { k++; if (f(k)) break; }
+  FILE *file = fopen(name, "r"); long size = -1;
+  if (file) { if (fseek(file, 0, SEEK_END) == 0) size = ftell(file); fclose(file); }
+  char text[96]; int l = snprintf(text, sizeof text, "stop_on_file came to its end at %lld, the file has %ld bytes\n", (long long)k, size);
+  if (write(1, text, (size_t)l) < 0) { }
+  return k;
+}

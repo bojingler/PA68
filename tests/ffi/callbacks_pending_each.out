@@ -1,0 +1,24 @@
+C received 105, 205 and (1.5, 2.5)
+returned 310 after 3
+C received 105, 205 and (1.5, 2.5)
+returned 310 after 3
+C received 105, 205 and (1.5, 2.5)
+returned 310 after 3
+C received 0, 0 and (0.0, 0.0)
+left after 1
+C received 7, 0 and (0.0, 0.0)
+left after 1
+C received 7, 8 and (0.0, 0.0)
+left after 1
+C received 105, 0 and (0.0, 0.0)
+left after 2
+C received 105, 0 and (0.0, 0.0)
+left after 2
+C received 105, 8 and (0.0, 0.0)
+left after 2
+C received 105, 205 and (0.0, 0.0)
+left after 3
+C received 105, 205 and (0.0, 0.0)
+left after 3
+C received 105, 205 and (0.0, 0.0)
+left after 3

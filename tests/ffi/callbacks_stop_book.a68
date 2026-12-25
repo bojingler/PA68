@@ -1,0 +1,15 @@
+COMMENT A stop inside a routine a C function calls while a book on the stand back channel is open
+  (spec/foreign_interface.md 5.6): the book is written where the program ends, behind the call's return.  The C function goes on
+  behind the callback and says that the file is still empty; what the program leaves is the book COMMENT
+PR link "pa68ffitest" PR
+ACCESS CTEXTS
+BEGIN
+  PROC (REF BITS8, INT, PROC (INT) INT32) INT stop_on_file = NEST C "ffitest_stop_on_file" PENDING SHORTEN 1;
+  PROC (REF BITS8) FOREIGN c_getenv = NEST C "getenv";
+  STRING name = text_at (c_getenv (c_string ("TMPDIR")[1])) + "/pa68-callback-book.txt";
+  FILE book;
+  IF establish (book, name, stand_back_channel, 1, 10, 40) /= 0 THEN print (("no book", newline)) FI;
+  put (book, ("the book, written at the stop", newline));
+  VOID (stop_on_file (c_string (name)[1], 5, (INT k) INT32: BEGIN IF k = 2 THEN GOTO stop FI; SHORTEN 0 END));
+  print (("not here", newline))
+END

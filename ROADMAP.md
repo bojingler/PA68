@@ -364,7 +364,7 @@ One to three lines each, what is open and where its details are. What has been d
   module it reads the operator as a cast's declarer (`E-SYN-29`); a compilation, which has the module, takes it (X239's
   review, O4).
 - [Beta 1] The owner's answers to the findings of `doc/testlists.md`: the output character error that cannot arise,
-  the tests of the callbacks missing in Companion F's §10, the outcome sets of Amendment 1.
+  the outcome sets of Amendment 1.
 - [Beta 2] The users' documentation held to the engines: the checks run the command lines of the README,
   `doc/options.md` and the skill (`make check-skill`) and the examples of `doc/` (`make check-docs`), not what they say
   in prose; the skill

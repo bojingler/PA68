@@ -24,7 +24,9 @@ list:
      with its quotation (rule 1) and a reason;
   6. every part of the lists (the paragraphs of 10.3 that begin "The tests for", cut at their semicolons, colons, commas
      and full stops; the opening up to "shall include" and a part a colon closes excepted) is quoted by some row of
-     either table: a dropped row whose words were the only quotation of a part, and an item the owner adds, are told.
+     either table: a dropped row whose words were the only quotation of a part, and an item the owner adds, are told;
+  7. (X257) the same for the lists of the callbacks' tests in Companion F (spec/foreign_interface.md section 10.2): a row
+     may quote an item of theirs instead of the Foundation, and every part of every item is quoted by some row.
 
 "Runs" is read from the Makefile as make would expand it: the target's own recipe lines, with every variable defined
 there expanded; a path is run by a line where the line names it, names a glob that matches it (a star does not cross a
@@ -36,8 +38,8 @@ none of the row's tests, one that reads tests and runs none, a configuration no 
 worker would give, a test below the directory of a glob, a quotation the Foundation lacks and none at all, a doubled
 id, a row of the second table without a reason or with a quotation the Foundation lacks, rows run by targets that only
 compile or dump their tests (the listing, the levels of the native text, the devices' texts: the review's F2), a row
-dropped whose words were the only quotation of a part of a list, an item added to a list), each of which must be told
-and named; then on the texts as they stand.
+dropped whose words were the only quotation of a part of a list, an item added to a list, both for Companion F's lists too,
+and that companion without its section 10.2), each of which must be told and named; then on the texts as they stand.
 
 What it does not hold (the record says so): how many rows an item needs where a list says "for each event" or "at every
 size" (rows that repeat one quotation divide it by event or size; one of them dropped is not told), and whether a test
@@ -46,6 +48,7 @@ import argparse, fnmatch, os, re, sys
 
 NOT_RUNNERS = {"check-style", "check-codes"}
 CONFIGS = ("ref", "aot", "jit", "opt", "workers")
+COMPANION = "spec/foreign_interface.md"   # its section 10.2 lists the tests of the callbacks
 
 class Tree:
     """the texts of the tree, with the edits of a self-test laid over them (a path to a text, or to None: gone)"""
@@ -210,9 +213,27 @@ def tables(text):
 def fold(s):
     return re.sub(r"\s+", " ", s.replace("`", "").replace("\u2019", "'").replace("\u2018", "'")).strip()
 
+def companion_items(tree):
+    """the items of the lists of Companion F's section 10.2, folded; none where the section is not there"""
+    t = tree.read(COMPANION); a, b = t.find("### 10.2 "), t.find("\n## 11. ")
+    return [fold(x).rstrip(";.") for x in re.findall(r"(?m)^- (.*(?:\n  .*)*)", t[a:b])] if 0 <= a < b else []
+
+def unquoted(f, quotes, opened):
+    """the parts of a list's text, cut at its semicolons, colons, commas and full stops, that no quotation touches (before
+    `shall include` where the text opens with that, and what a colon closes in such a text, excepted)"""
+    spans = [(i, i + len(q)) for q in quotes for i in [m.start() for m in re.finditer(re.escape(q), f)]]
+    start = 0; parts = []; out = []; whole = opened
+    for m in re.finditer(r"; |: |, |\. ", f): parts.append((start, m.start(), m.group(0))); start = m.end()
+    parts.append((start, len(f) - (1 if f.endswith(".") else 0), "."))
+    for s_, e_, sep in parts:
+        if not opened: opened = "shall include" in f[s_:e_]; continue
+        if (sep == ": " and not whole) or not f[s_:e_].strip(" ."): continue
+        if not any(x < e_ and y > s_ for x, y in spans): out.append(f[s_:e_])
+    return out
+
 def check(tree, doc, spec):
     bad = []; facts = {"rows": 0, "paths": 0, "untestable": 0}
-    text = tree.read(doc); spec_text = fold(tree.read(spec))
+    text = tree.read(doc); spec_text = fold(tree.read(spec)); items = companion_items(tree)
     runs = Runs(tree)
     seen_ids = set()
     quotes = []
@@ -220,8 +241,8 @@ def check(tree, doc, spec):
         m = re.search(r'"([^"]+)"', cell)
         if not m: bad.append("the row %s quotes none of the list's words" % rid); return
         quotes.append(fold(m.group(1)))
-        if fold(m.group(1)) not in spec_text:
-            bad.append("the row %s quotes words that %s does not have: \"%s\"" % (rid, spec, m.group(1)))
+        if fold(m.group(1)) not in spec_text and not any(fold(m.group(1)) in x for x in items):
+            bad.append("the row %s quotes words that %s does not have, nor section 10.2 of %s: \"%s\"" % (rid, spec, COMPANION, m.group(1)))
     for t in tables(text):
         head = t[0]
         if head[:4] == ["Id", "Item", "Tests", "Run by"] and len(head) == 5 and head[4] in ("§10.7", "10.7"):
@@ -282,17 +303,11 @@ def check(tree, doc, spec):
         paras = [fold(x) for x in raw[a:b].split("\n\n") if x.startswith("The tests for")]
         if not paras: bad.append("%s's section 10.3 has no paragraph \"The tests for ...\": this tool reads it the wrong way" % spec)
         for f in paras:
-            spans = [(i, i + len(q)) for q in quotes for i in [m.start() for m in re.finditer(re.escape(q), f)]]
-            start = 0; parts = []
-            for m in re.finditer(r"; |: |, |\. ", f): parts.append((start, m.start(), m.group(0))); start = m.end()
-            parts.append((start, len(f) - (1 if f.endswith(".") else 0), "."))
-            opened = False
-            for s_, e_, sep in parts:
-                if not opened: opened = "shall include" in f[s_:e_]; continue
-                if sep == ": " or not f[s_:e_].strip(" ."): continue
-                if not any(x < e_ and y > s_ for x, y in spans):
-                    bad.append("a list of 10.3 has words that no row quotes: \"%s\" (in \"%s ...\")" % (f[s_:e_], f[:60]))
-                    facts["unquoted"] = facts.get("unquoted", 0) + 1
+            for x in unquoted(f, quotes, False): bad.append("a list of 10.3 has words that no row quotes: \"%s\" (in \"%s ...\")" % (x, f[:60]))
+    # (X257) the lists of Companion F's section 10.2, item by item
+    if not items: bad.append("%s has no section 10.2 with lists: this tool reads it the wrong way" % COMPANION)
+    for f in items:
+        for x in unquoted(f, quotes, True): bad.append("a list of 10.2 of %s has words that no row quotes: \"%s\" (in \"%s ...\")" % (COMPANION, x, f[:60]))
     return bad, facts
 
 def self_test(tree, doc, spec):
@@ -381,6 +396,15 @@ def self_test(tree, doc, spec):
     assert sp.count(old) == 1, "the transput list's last item is not where the self-test looks"
     cases.append(("an item added to a list", tree.derived(**{spec: sp.replace(old, "each event that the Report does not test again, and a routine that hums.", 1)}),
                   "words that no row quotes: \"and a routine that hums\""))
+    # (X257) the lists of Companion F: a row dropped, an item added, the section gone, words that only another section has
+    comp = tree.read(COMPANION); rc = [l for l in rows if '"two names of one storage' in l]; item = "- two names of one storage, which are one name;\n"
+    assert len(rc) == 1 and comp.count(item) == 1, "the two names of one storage are not where the self-test looks"
+    cases.append(("a row of the companion's lists dropped", tree.derived(**{doc: text.replace(rc[0] + "\n", "", 1)}), "words that no row quotes: \"two names of one storage\""))
+    cases.append(("an item added to a list of the companion", tree.derived(**{COMPANION: comp.replace(item, item + "- a routine that\n  hums;\n", 1)}),
+                  "words that no row quotes: \"a routine that hums\""))
+    cases.append(("the companion without its lists", tree.derived(**{COMPANION: comp.replace("### 10.2 ", "### 10.9 ", 1)}), "has no section 10.2 with lists"))
+    cases.append(("a quotation from another section of the companion", tree.derived(**{doc: text.replace(rc[0], re.sub(r'"[^"]*"', '"Foreign code is outside the language"', rc[0], count=1), 1)}),
+                  "quotes words that"))
     # an id twice
     rid0 = rows[0].split("|")[1].strip(); rid1 = rows[1].split("|")[1].strip()
     cases.append(("an id twice", tree.derived(**{doc: text.replace(rows[1], rows[1].replace("| " + rid1 + " |", "| " + rid0 + " |", 1), 1)}),
