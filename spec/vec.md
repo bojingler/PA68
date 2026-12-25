@@ -471,13 +471,13 @@ What `spec/manifest.md` is to say of devices, by its sections:
 | Section | Text |
 |---|---|
 | manifest §9 Floating-point policy | "work on devices follows this section (companion V §7)"; and the NaN rule of §4.1 |
-| manifest §10 Resource limits | "device memory: not a program resource; its exhaustion is handled by the implementation (§4 item 4 of companion V), whose collector reclaims vector storage as it reclaims the heap, with an allowance per device's memory; a device lost while it holds the only copy of values the program still holds: failure, class `resource exhaustion`, 'the device that held these values was lost'" |
+| manifest §10 Resource limits | "device memory: not a program resource; its exhaustion is handled by the implementation (§4.4 of companion V), whose collector reclaims vector storage as it reclaims the heap, with an allowance per device's memory; a device lost while it holds the only copy of values the program still holds: failure, class `resource exhaustion`, 'the device that held these values was lost'" |
 | manifest §11 Dependencies | "the drivers' libraries of attached devices (`libcuda.so.1`, `libOpenCL.so.1` and the vendors' installable client drivers): loaded at run time when attached, never linked" |
 | manifest §12 Implementation status | which libraries, which device kinds, which work is offloaded |
 
 ### What the manifest has of section 8
 
-The manifest has the line of its §11, for OpenCL and CUDA. It does not have the lines for its §9 and §10.
+The manifest has a text for each of the four, for OpenCL and CUDA.
 
 ## 9. Diagnostics
 

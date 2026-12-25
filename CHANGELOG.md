@@ -7,6 +7,8 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-25
 
+- **X257e3**: the manifest has the lines on devices that section 8 of `spec/vec.md` had ready for it: arithmetic, memory, and which work goes to a
+  device.
 - **X257e2**: the manifest says what the build does where its text had fallen behind: how wide values are stored, where a parallel clause changes,
   how many workers a program has, which engines check overflow, what a compiled program needs, which codes have no test. New are the zero
   pattern of storage that nobody has written, mode by mode, and three depths at which the coercer refuses a program.

@@ -33,3 +33,4 @@ allow | spec/observability.md | measured | forced suspension probability in perc
 allow | spec/modules.md | version | (RR 0.1.4.3) | the number of a section of the Report
 allow | spec/modules.md | paragraph | C. H. Lindsey and H. J. Boom | initials of names, taken for ends of sentences
 allow | spec/foreign_interface.md | measured | `clock monotonic`, `clock real` | the unit of a clock, not a figure
+allow | spec/manifest.md | paragraph | Device memory: not a program resource; its exhaustion | the text agreed for the manifest, whole

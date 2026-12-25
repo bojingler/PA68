@@ -1345,6 +1345,11 @@ An assigning form whose result fails leaves the name as it was.
 The formula's steps are not checked one by one, so `(1 I 0) / (1e200 I 1e200)` is (0, -0). That is the rule of §7, the
 way `REAL ** INT` is checked.
 
+### Work on devices
+
+Work on devices follows this section (companion V §7). That includes the bits of a NaN under `ieee`: a device's NaNs are
+given the host's bits (companion V §4.1).
+
 ---
 
 ## 10. Resource limits (Foundation §8.7)
@@ -1430,6 +1435,13 @@ An operand always comes under the limit. In a meek, weak or soft position some t
 depth.
 
 In a strong position (the source of an identity declaration, an actual parameter) there is no such limit.
+
+### Device memory
+
+Device memory: not a program resource; its exhaustion is handled by the implementation (§4.4 of companion V), whose
+collector reclaims vector storage as it reclaims the heap, with an allowance per device's memory; a device lost while it
+holds the only copy of values the program still holds: failure, class `resource exhaustion`, "the device that held these
+values was lost".
 
 ### An exhausted stack or memory
 
@@ -1990,6 +2002,16 @@ NaN stays one.
 - In `tests/run`: `nan_rule.a68`, `compl_rule.a68`, `compl_short.a68`, `compl_nan_ieee.a68`, `compl_ieee.a68`,
   `compl_nan_equal.a68`.
 - In `tests/fp`: `long_nan.a68`, `compl_long_ieee.a68`, `nan_signalling.a68`, `compl_signalling.a68`.
+
+### Devices
+
+| Item | Implemented |
+|---|---|
+| libraries of devices (companion V §6) | OpenCL and CUDA |
+| kinds of devices | those of every OpenCL platform, and CUDA's; simulated ones for the tests |
+| work done on a device (companion V §5.1) | the operations of `ROWS` on `REAL` and `INT` rows, the sums of `PARALLEL`, bodies of `DPAR FOR` |
+
+Companion V says behind its sections 5, 6 and 7 what of each is provided.
 
 ### Optimisation
 
