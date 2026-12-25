@@ -7,6 +7,8 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-25
 
+- **X257b**: the companion on observability (`spec/observability.md`) written anew with its contents and its numbers unchanged: a table of
+  contents, a heading for every topic, tables where a sentence listed what each part is; dates, stages and decisions are gone.
 - **X257a2**: Companion V said four things of the build that did not hold: where the items of `PA68_VEC_TUNE` are listed, that whole-row work
   is always done on one side, that `:hmm` reaches the host's pages, and how the files of facts are kept.
 - **X257a**: Companion V (`spec/vec.md`) written anew with its contents and its numbers unchanged: an item of a section is a subsection of its
