@@ -74,7 +74,7 @@ SAID = {"beyond": "error F-resource-exhaustion: a row beyond the address space i
         "packed": "error F-bounds: more truth values than the width in bits pack in task main",
         "host": "error F-implementation: a bound, a subscript or a count beyond the integers of the host of the reference engine in task main"}
 NIL = {"nil-bounds": "bounds of NIL", "nil-sliced": "slicing NIL", "nil-selected": "selection from NIL", "nil-dereferenced": "dereferencing NIL",
-       "nil-assigned": "assignment to NIL", "nil-operated": "assignation to NIL", "nil-file": "a file that is NIL"}
+       "nil-assigned": "assignment to NIL", "nil-operated": "assignation to NIL", "nil-straightened": "straightening NIL", "nil-file": "a file that is NIL"}
 SAID.update((k, f"error F-nil-dereference: {w} in task main") for k, w in NIL.items())
 STATUS = {"beyond": 71, "apart": 70, "index": 1, "differ": 1, "bits": 1, "bytes": 1, "longer": 1, "packed": 1, "host": 70}
 STATUS.update((k, 1) for k in NIL)

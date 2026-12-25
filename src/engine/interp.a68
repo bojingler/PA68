@@ -2135,7 +2135,7 @@ DEF
       END;
     PROC op_straighten = (REF Task task, REF Act act, INT pc) VOID:
       BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
-            set_reg (act, pc, straightened (act, reg (act, a), mode OF instrs[a], m, b = 1))
+            set_reg (act, pc, straightened (task, act, reg (act, a), mode OF instrs[a], m, node OF in))
       END;
     PROC op_splice = (REF Task task, REF Act act, INT pc) VOID:
       BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
@@ -2171,9 +2171,10 @@ DEF
             IF bounds_far OR row_refused OR index_lost THEN refused_behind (task, node OF instrs[pc]) FI
       END;
     COMMENT straightening (RR 10.3.2.3): the leaves of a stowed value, or the subnames of a name of one, each
-      united into the transput union that is the element mode of m; the traversal follows the static mode COMMENT
-    PROC straightened = (REF Act act, Value v, INT am, INT m, BOOL names) Value:
-      BEGIN INT u = child (t, canonical_of (m), 1); INT env = current_env (act);
+      united into the transput union that is the element mode of m; the traversal follows the static mode.  A name whose
+      referent is to be traversed is required to be not nil (c); one that is a leaf goes to the transput as it is COMMENT
+    PROC straightened = (REF Task task, REF Act act, Value v, INT am, INT m, node) Value:
+      BEGIN INT u = child (t, canonical_of (m), 1); INT env = current_env (act); BOOL nil_met := FALSE;
             REF [] Value items := HEAP [1 : 16] Value; INT n := 0;
             PROC add = (Value x, INT xm) VOID:
               BEGIN IF n = UPB items THEN REF [] Value bigger = HEAP [1 : 2 * n] Value; FOR i TO n DO bigger[i] := items[i] OD; items := bigger FI;
@@ -2190,7 +2191,7 @@ DEF
                      IF st ISNT REF StructVal (NIL) THEN FOR i TO UPB fields OF st DO walk (v OF (fields OF st)[i], child (t, cxm, i)) OD FI
                    ELIF k = mk_ref THEN
                      REF Cell c = cell_of (x); INT rm = referent (xm); INT rk = kind (rm); INT crm = canonical_of (rm);
-                     IF c IS nil_cell THEN SKIP
+                     IF c IS nil_cell THEN nil_met := TRUE
                      ELIF rk = mk_row THEN
                        REF RowVal r = row_of (v OF c); INT re = intern_ref (t, child (t, crm, 1));
                        IF r ISNT REF RowVal (NIL) THEN FOR q TO row_elements (r) DO walk (nth_cell (r, q), re) OD FI
@@ -2200,7 +2201,7 @@ DEF
                      FI
                    FI
               FI;
-            walk (v, am);
+            walk (v, am); (nil_met | fail (task, "nil dereference", node, "straightening NIL"));
             [1 : 2] INT bounds; bounds[1] := 1; bounds[2] := n; REF RowVal r = new_row (1, bounds, u, env);
             FOR i TO n DO v OF (cells OF r)[i] := items[i] OD;
             r

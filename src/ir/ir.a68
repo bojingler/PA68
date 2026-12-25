@@ -81,7 +81,7 @@ DEF
           io_conforms = 49,    # BOOL; a: united value; mode: the alternative's mode #
           io_unwrap = 50,      # mode; a: united value, the constituent of that mode #
           io_loop_more = 51,   # BOOL; a: control value, b: by, c: to (0 when absent): another iteration follows (no overflow, within to) #
-          io_straighten = 52,  # mode (a row of a transput union); a: a stowed value (b = 0) or name (b = 1), straightened per RR 10.3.2.3 #
+          io_straighten = 52,  # mode (a row of a transput union); a: a stowed value (b = 0) or name (b = 1), straightened per RR 10.3.2.3; a name that is NIL fails #
           io_splice = 53,      # mode; a: extra first, b: count: as display, but an element of the row's own mode is spliced in #
           io_task_index = 54,  # a: INT value: the iteration a DPAR FOR chunk is at (the logical path and the failure selection read it) #
           io_elem_put = 55,    # mode (the element's); a: the storage of the result's elements (an address as INT), b: index from 1, c: value; no check #

@@ -478,7 +478,7 @@ it guards instead.
 | `F-integral-overflow` | **an integral result its size cannot hold**, under the `overflow` check; without it the result wraps | 1 | `tests/run/wrapcheck.a68` |
 | `F-isolation` | **a condition that a recorded mode of dynamic isolation checks at run time** (Foundation §5.14). The mode is optional and not built | never issued | — |
 | `F-loop-step` | **a `DPAR FOR` whose step is zero** (Foundation §5.6) | 1 | `tests/run/fail_loop_step.a68` |
-| `F-nil-dereference` | **`NIL` where the value it would refer to is needed**: it is dereferenced, assigned to, sliced or selected from, its bounds are asked, or it is given to an operation that needs the name's referent (`LEVEL`, a file) | 1 | `tests/run/fail_nil_slice.a68` |
+| `F-nil-dereference` | **`NIL` where the value it would refer to is needed**: it is dereferenced, assigned to, sliced, selected from or taken apart for reading, its bounds are asked, or an operation needs its referent (`LEVEL`, a file) | 1 | `tests/run/fail_nil_slice.a68` |
 | `F-real-exception` | **a real overflow or an invalid operation**, also in a part of a complex result, under the `real` check: a square root or a logarithm that does not exist. Without the check [the IEEE 754 values go on](floating.md) | 1 | `tests/run/realexc.a68` |
 | `F-resource-exhaustion` | **the stack, the memory or another resource of the machine is exhausted or lost, or a row is asked for beyond the address space** (spec/manifest.md section 10): [which](diagnostics/runs.md#f-resource-exhaustion) | 71 | `tests/limits/recursion.a68` |
 | `F-scope` | **a scope condition broken at run time**: [cases](diagnostics/runs.md#f-scope) | 1 | `tests/run/fail_event_value.a68` |

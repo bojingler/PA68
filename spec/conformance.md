@@ -272,6 +272,7 @@ Such an operator of an inner range hides the outer one (`tests/run/fail_firm_uni
 |---|---|---|
 | `whole`, `fixed`, `float`, `char in string`; conversions correctly rounded (manifest 9) | yes | below |
 | formatless, formatted and binary transput; `print`, `read`, `put`, `get`, `printf`, `readf`, `putf`, `getf`, `putbin`, `getbin` | yes | `tests/transput`; the syntax of a format text is checked (`E-SYN-46` to `E-SYN-50`) |
+| when the list given to `put`, `get` and their like is taken apart (RR 10.3.3.1.a, 10.3.3.2.a) | otherwise | the whole list before the call, so that a routine is given plain items; in the Report each item when its turn comes. A `NIL` name of a row or a structure fails before anything is read (`doc/transput/values.md`) |
 | conversion keys (RR 10.3.1.2.d, 10.3.1.3.dd) | chosen | one key, which every channel has: a character is its own external character, the external text is UTF-8. A key that `standconv` has not yielded is undefined (`F-transput`) |
 | a write the system refuses | chosen | `F-transput` with the system's text, status 1 |
 

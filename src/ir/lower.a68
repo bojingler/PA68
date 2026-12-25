@@ -968,7 +968,7 @@ DEF
               INT cj = child (t, cm, j); INT lnext = new_label;
               INT cv = emit (io_conforms, cj, uv, 0, 0, n); VOID (emit (io_brfalse, 0, cv, lnext, 0, n));
               INT part = emit (io_unwrap, cj, uv, 0, 0, n);
-              INT row = (in_union (elem, deflex (t, cj)) | emit (io_rowed, target, emit (io_unite, elem, part, 0, 0, n), 0, 0, n) | emit (io_straighten, target, part, 0, 0, n));
+              INT row = (in_union (elem, deflex (t, cj)) | emit (io_rowed, target, emit (io_unite, elem, part, 0, 0, n), 0, 0, n) | emit (io_straighten, target, part, (kind (cj) = mk_ref | 1 | 0), 0, n));
               VOID (emit (io_st, 0, 0, tmp, row, n)); VOID (emit (io_br, 0, lend, 0, 0, n));
               VOID (emit (io_label, 0, lnext, env_depth, 0, n))
             OD;

@@ -1,0 +1,6 @@
+> > input 2:1:13: error F-nil-dereference: straightening NIL in task main
+>                   +0
+> input 3:1:9: error F-nil-dereference: straightening NIL in task main
+> 1234> input 4:1:23: error F-nil-dereference: straightening NIL in task main
+> > input 5:1:10: error F-nil-dereference: straightening NIL in task main
+> 567> 

@@ -218,16 +218,18 @@ static int pa_leaf_of(const pa_desc *u, const pa_desc *d) {   /* the 1-based con
 static void pa_unite_into(const pa_desc *u, int tag, const void *v, size_t vsize, void *out) {
   memset(out, 0, (size_t)u->size); *(int32_t *)out = tag; memcpy((char *)out + u->payload, v, vsize);
 }
-int64_t pa_straighten_count_d(const pa_desc *d, const pa_desc *u, const void *v, int names) {
+/* What is counted is what is filled in.  A name whose referent is to be taken apart must not be NIL (RR 10.3.2.3.c): the count, which comes
+   first, fails at the node.  A name that is a leaf goes as it is; one that a value holds is taken apart as the name given is. */
+int64_t pa_straighten_count_d(const pa_desc *d, const pa_desc *u, const void *v, int names, int64_t node) {
   const pa_desc *vd = d;                 /* names: d is the mode of the name, its referent is straightened */
   const void *val = v;
   pa_ref ref;
+  if (pa_leaf_of(u, d)) return 1;
   if (names) {
-    ref = *(const pa_ref *)v; if (ref.p == NULL) return 0;
+    ref = *(const pa_ref *)v; if (ref.p == NULL) pa_fail("nil dereference", node, "straightening NIL");
     vd = d->elem;   /* a REF descriptor keeps its referent in elem */
     val = ref.p;
   }
-  if (pa_leaf_of(u, names ? d : vd)) return 1;
   switch (vd->kind) {
   case PA_K_ROW: {
     int64_t n = pa_elements_d(vd, val); const pa_desc *e = vd->elem;
@@ -237,20 +239,20 @@ int64_t pa_straighten_count_d(const pa_desc *d, const pa_desc *u, const void *v,
       if (re && pa_leaf_of(u, re)) return n;
       int64_t total = 0; const int64_t *lw = pa_rd_lw((void *)val, vd->n), *up = pa_rd_up((void *)val, vd->n), *st = pa_rd_st((void *)val, vd->n);
       const char *data = *pa_rd_data((void *)val) + *pa_rd_off((void *)val);
-      for (int64_t k = 0; k < n; k++) { pa_ref x = { (void *)(data + pa_row_offset(k, vd->n, lw, up, st)), ref.env }; total += pa_straighten_count_d(re, u, &x, 1); }
+      for (int64_t k = 0; k < n; k++) { pa_ref x = { (void *)(data + pa_row_offset(k, vd->n, lw, up, st)), ref.env }; total += pa_straighten_count_d(re, u, &x, 1, node); }
       return total;
     } else {
       if (pa_leaf_of(u, e)) return n;
       int64_t total = 0; const int64_t *lw = pa_rd_lw((void *)val, vd->n), *up = pa_rd_up((void *)val, vd->n), *st = pa_rd_st((void *)val, vd->n);
       const char *data = *pa_rd_data((void *)val) + *pa_rd_off((void *)val);
-      for (int64_t k = 0; k < n; k++) total += pa_straighten_count_d(e, u, data + pa_row_offset(k, vd->n, lw, up, st), 0);
+      for (int64_t k = 0; k < n; k++) total += pa_straighten_count_d(e, u, data + pa_row_offset(k, vd->n, lw, up, st), e->kind == PA_K_REF, node);
       return total;
     } }
   case PA_K_STRUCT: {
     int64_t total = 0;
     for (int i = 0; i < vd->n; i++) {
-      if (names) { const pa_desc *rf = d->fields ? d->fields[i] : NULL; pa_ref x = { (char *)val + vd->offsets[i], ref.env }; total += pa_straighten_count_d(rf, u, &x, 1); }
-      else total += pa_straighten_count_d(vd->fields[i], u, (const char *)val + vd->offsets[i], 0);
+      if (names) { const pa_desc *rf = d->fields ? d->fields[i] : NULL; pa_ref x = { (char *)val + vd->offsets[i], ref.env }; total += pa_straighten_count_d(rf, u, &x, 1, node); }
+      else total += pa_straighten_count_d(vd->fields[i], u, (const char *)val + vd->offsets[i], vd->fields[i]->kind == PA_K_REF, node);
     }
     return total; }
   default: return 0;
@@ -258,9 +260,9 @@ int64_t pa_straighten_count_d(const pa_desc *d, const pa_desc *u, const void *v,
 }
 void pa_straighten_fill_d(const pa_desc *d, const pa_desc *u, const void *v, int names, void *out, int64_t *k) {
   const pa_desc *vd = d; const void *val = v; pa_ref ref;
-  if (names) { ref = *(const pa_ref *)v; if (ref.p == NULL) return; vd = d->elem; val = ref.p; }
-  int tag = pa_leaf_of(u, names ? d : vd);
-  if (tag) { pa_unite_into(u, tag, v, names ? sizeof(pa_ref) : (size_t)vd->size, (char *)out + (size_t)(*k)++ * (size_t)u->size); return; }
+  int tag = pa_leaf_of(u, d);
+  if (tag) { pa_unite_into(u, tag, v, (size_t)d->size, (char *)out + (size_t)(*k)++ * (size_t)u->size); return; }
+  if (names) { ref = *(const pa_ref *)v; vd = d->elem; val = ref.p; }   /* (no name is NIL here: the count has failed) */
   switch (vd->kind) {
   case PA_K_ROW: {
     int64_t n = pa_elements_d(vd, val); const pa_desc *e = vd->elem;
@@ -269,13 +271,13 @@ void pa_straighten_fill_d(const pa_desc *d, const pa_desc *u, const void *v, int
     for (int64_t q = 0; q < n; q++) {
       const char *x = data + pa_row_offset(q, vd->n, lw, up, st);
       if (names) { const pa_desc *re = d->fields ? d->fields[0] : NULL; pa_ref r = { (void *)x, ref.env }; pa_straighten_fill_d(re, u, &r, 1, out, k); }
-      else pa_straighten_fill_d(e, u, x, 0, out, k);
+      else pa_straighten_fill_d(e, u, x, e->kind == PA_K_REF, out, k);
     }
     break; }
   case PA_K_STRUCT:
     for (int i = 0; i < vd->n; i++) {
       if (names) { const pa_desc *rf = d->fields ? d->fields[i] : NULL; pa_ref r = { (char *)val + vd->offsets[i], ref.env }; pa_straighten_fill_d(rf, u, &r, 1, out, k); }
-      else pa_straighten_fill_d(vd->fields[i], u, (const char *)val + vd->offsets[i], 0, out, k);
+      else pa_straighten_fill_d(vd->fields[i], u, (const char *)val + vd->offsets[i], vd->fields[i]->kind == PA_K_REF, out, k);
     }
     break;
   default: break;

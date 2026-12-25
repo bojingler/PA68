@@ -220,7 +220,7 @@ Site k is the k-th vector generator or sample generator in the order of the unit
 | `slice` | an element or a part, or its name | `a` row or name; `b`, `c` list of indexers: `1 value` for a subscript, `2 lower upper at` for a trimmer, 0 where a part is left out |
 | `display` | a row or a structure | `a`, `b` list |
 | `splice` | a row | as `display`, but an element that is itself such a row is put in piece by piece |
-| `straighten` | a row of a transput union | `a` a row or structure, `b` = 1 where it is a name (RR 10.3.2.3) |
+| `straighten` | a row of a transput union | `a` a row or structure, `b` = 1 where it is a name (RR 10.3.2.3); one that is `NIL` fails |
 | `lwb`, `upb`, `elems` | an integer | `a` row or name, `b` the dimension or 0 |
 
 ### Unions

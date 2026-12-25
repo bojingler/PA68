@@ -7,6 +7,10 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-25
 
+- **X262d**: reading into a name of a row or a structure that is `NIL` went on without a word on every engine, and the items
+  behind it got its values: `get (f, (nowhere, n))`. It is `F-nil-dereference` now, before anything of the list is read.
+  And the compiled engines passed over names of rows and structures that a row, a structure or a united value holds
+  (`[] REF Point corners = (a, b); get (f, corners)` read nothing); they read into them as the reference interpreter does.
 - **X262c**: an event routine that nobody gave (`PROC (REF FILE) BOOL p; on_line_end (f, p)`) is `F-undefined-value` where it is
   set, on every engine. The compiled engines took it: the file had no routine then, or failed at the event with a message
   about the position.

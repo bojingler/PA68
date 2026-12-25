@@ -1926,8 +1926,9 @@ DEF
             helpers[nh +:= 1] := (name, text)
       END;
     FLEX [1 : 0] INT helper_key, helper_uni; INT nhelpers := 0;
-    PROC straighten_helper = (INT am, INT um, BOOL names) STRING:
-      BEGIN INT cam = cm (am), cum = cm (um); INT key = 2 * cam + (names | 1 | 0);
+    { (nd: the node a name that is NIL is told at, by the count, which comes first; a name that a value holds is taken apart as one given) }
+    PROC straighten_helper = (INT am, INT um) STRING:
+      BEGIN BOOL names = kd (am) = mk_ref; INT cam = cm (am), cum = cm (um); INT key = 2 * cam + (names | 1 | 0);
             STRING name = "str_" + w (cam) + "_" + w (cum) + (names | "n" | "v");
             BOOL known := FALSE; FOR i TO nhelpers DO IF helper_key[i] = key AND helper_uni[i] = cum THEN known := TRUE FI OD;
             IF NOT known THEN
@@ -1939,7 +1940,7 @@ DEF
               PROC leaf = (INT lm) BOOL: constituent (um, lm) > 0;
               PROC united = (STRING e, INT lm) STRING:
                 "((" + ut + "){ .tag = " + w (constituent (um, lm)) + ", .u = { .a" + w (constituent (um, lm)) + " = " + boxed (lm, e) + " } })";
-              STRING cnt := "", fil := "";
+              STRING cnt := "", fil := ""; STRING nil_test = "  pa_check_nil(v, nd, " + q ("straightening NIL") + ");";
               IF NOT names THEN
                 INT k = kd (am);
                 IF k = mk_row THEN
@@ -1949,8 +1950,8 @@ DEF
                   IF leaf (e) THEN
                     cnt := n + " return n;";
                     fil := n + " for (int64_t q = 0; q < n; q++) out[(*k)++] = " + united (x, e) + ";"
-                  ELSE STRING sub = straighten_helper (e, um, FALSE);
-                       cnt := n + " int64_t total = 0; for (int64_t q = 0; q < n; q++) total += " + sub + "_n(" + x + "); return total;";
+                  ELSE STRING sub = straighten_helper (e, um);
+                       cnt := n + " int64_t total = 0; for (int64_t q = 0; q < n; q++) total += " + sub + "_n(" + x + ", nd); return total;";
                        fil := n + " for (int64_t q = 0; q < n; q++) " + sub + "_f(" + x + ", out, k);"
                   FI
                 ELIF k = mk_struct THEN
@@ -1958,7 +1959,7 @@ DEF
                   FOR i TO nkids (am) DO
                     INT f = kid (am, i);
                     IF leaf (f) THEN cnt +:= " total += 1;"; fil +:= " out[(*k)++] = " + united ("v.f" + w (i), f) + ";"
-                    ELSE STRING sub = straighten_helper (f, um, FALSE); cnt +:= " total += " + sub + "_n(v.f" + w (i) + ");"; fil +:= " " + sub + "_f(v.f" + w (i) + ", out, k);"
+                    ELSE STRING sub = straighten_helper (f, um); cnt +:= " total += " + sub + "_n(v.f" + w (i) + ", nd);"; fil +:= " " + sub + "_f(v.f" + w (i) + ", out, k);"
                     FI
                   OD;
                   cnt +:= " return total;"
@@ -1967,30 +1968,30 @@ DEF
                 INT rm = referent (am); INT rk = kd (rm); STRING rt = ctype (rm);
                 IF rk = mk_row THEN
                   INT nd = dims (rm); INT e = kid (rm, 1); INT re = ref_mode_of (e); STRING et = ctype (e);
-                  STRING n := " " + rt + " d = *(" + rt + " *)v.p; int64_t n = 1;";   # (each helper adds its own NIL guard) #
+                  STRING n := " " + rt + " d = *(" + rt + " *)v.p; int64_t n = 1;";
                   FOR d TO nd DO n +:= " n *= pa_elems(d.lw[" + w (d - 1) + "], d.up[" + w (d - 1) + "]);" OD;
                   STRING x = "{ d.data + d.off + pa_row_offset(q, " + w (nd) + ", d.lw, d.up, d.st), v.env }";
                   IF leaf (re) THEN
                     cnt := n + " return n;";
                     fil := n + " for (int64_t q = 0; q < n; q++) { pa_ref x = " + x + "; out[(*k)++] = " + united ("x", re) + "; }"
-                  ELSE STRING sub = straighten_helper (re, um, TRUE);
-                       cnt := n + " int64_t total = 0; for (int64_t q = 0; q < n; q++) { pa_ref x = " + x + "; total += " + sub + "_n(x); } return total;";
+                  ELSE STRING sub = straighten_helper (re, um);
+                       cnt := n + " int64_t total = 0; for (int64_t q = 0; q < n; q++) { pa_ref x = " + x + "; total += " + sub + "_n(x, nd); } return total;";
                        fil := n + " for (int64_t q = 0; q < n; q++) { pa_ref x = " + x + "; " + sub + "_f(x, out, k); }"
                   FI;
-                  cnt := "  if (v.p == NULL) return 0;" + cnt; fil := "  if (v.p == NULL) return;" + fil
+                  cnt := nil_test + cnt
                 ELIF rk = mk_struct THEN
-                  cnt := "  if (v.p == NULL) return 0; int64_t total = 0;"; fil := "  if (v.p == NULL) return;";
+                  cnt := nil_test + " int64_t total = 0;";
                   FOR i TO nkids (rm) DO
                     INT f = kid (rm, i); INT rf = ref_mode_of (f);
                     STRING x = "{ &((" + rt + " *)v.p)->f" + w (i) + ", v.env }";
                     IF leaf (rf) THEN cnt +:= " total += 1;"; fil +:= " { pa_ref x = " + x + "; out[(*k)++] = " + united ("x", rf) + "; }"
-                    ELSE STRING sub = straighten_helper (rf, um, TRUE); cnt +:= " { pa_ref x = " + x + "; total += " + sub + "_n(x); }"; fil +:= " { pa_ref x = " + x + "; " + sub + "_f(x, out, k); }"
+                    ELSE STRING sub = straighten_helper (rf, um); cnt +:= " { pa_ref x = " + x + "; total += " + sub + "_n(x, nd); }"; fil +:= " { pa_ref x = " + x + "; " + sub + "_f(x, out, k); }"
                     FI
                   OD;
                   cnt +:= " return total;"
                 FI
               FI;
-              add_helper (name, "static int64_t " + name + "_n(" + vt + " v) {" + nl + cnt + nl + "}" + nl +
+              add_helper (name, "static int64_t " + name + "_n(" + vt + " v, int64_t nd) {" + nl + cnt + nl + "}" + nl +
                                 "static void " + name + "_f(" + vt + " v, " + ut + " *out, int64_t *k) {" + nl + fil + nl + "}" + nl)
             FI;
             name
@@ -2381,8 +2382,8 @@ DEF
         END;
       PROC op_straighten = (INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
-          INT u = kid (m, 1); STRING h = straighten_helper (mode OF instrs[a], u, b = 1);
-          line (("  ", held (i), "pa_row1 ", reg (i), " = pa_new_row1(", h, "_n(", reg (a), "), sizeof(", ctype (u), ")); { int64_t k = 0; ", h, "_f(", reg (a), ", (", ctype (u), " *)", reg (i), ".data, &k); }"))
+          INT u = kid (m, 1); STRING h = straighten_helper (mode OF instrs[a], u);
+          line (("  ", held (i), "pa_row1 ", reg (i), " = pa_new_row1(", h, "_n(", reg (a), ", ", wn (node OF in), "), sizeof(", ctype (u), ")); { int64_t k = 0; ", h, "_f(", reg (a), ", (", ctype (u), " *)", reg (i), ".data, &k); }"))
         END;
       PROC op_splice = (INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;

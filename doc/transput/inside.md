@@ -295,7 +295,8 @@ in a compiled program. In the bootstrap stage a pipe is read a byte at a time.
 Straightening is a coercion to a row of a transput union (`straighten` in the coercer, `splice` for an element of a
 display). `BYTES` is straightened too and never widened first.
 
-The C backend writes a helper for each mode and union that counts and fills.
+The C backend writes a helper for each mode and union that counts and fills. The count, which comes first, fails at a name
+that is `NIL`. The natively compiled engines do the same through mode descriptors (`pa_straighten_count_d`).
 
 ## What holds it
 

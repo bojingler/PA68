@@ -1,0 +1,9 @@
+MODE P = STRUCT (INT a, b); P p := (0, 0); REF P none = NIL; INT n := 0, m := 0; FILE f; STRING s := "1 2 3 4 5 6 7 8"; associate (f, s)
+get (f, (n, none, m))
+n
+get (f, none)
+get (f, (n, p, m)); print ((whole (n, 0), whole (a OF p, 0), whole (b OF p, 0), whole (m, 0)))
+REF [] INT r; get (f, REF [] INT (r))
+[] REF P held = (p, NIL)
+get (f, (held, m))
+get (f, (held[1], m)); print ((whole (a OF p, 0), whole (b OF p, 0), whole (m, 0)))

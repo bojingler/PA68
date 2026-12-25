@@ -194,6 +194,11 @@ These formats have numbers behind every exponent and no infinity. So every byte 
 A value of these sizes that is not finite exists only without the check of real results. It is written as the pattern
 that the larger of the two formats has for no number, and read as no number.
 
+## Searching a text
+
+`char_in_string (c, i, s)` and `string_in_string (t, i, s)` yield `TRUE` where they find it, and put its place into `i`. A
+`NIL` for `i` is allowed: then the place is not kept.
+
 ## What a list is taken apart into
 
 A row, a structure, or a name of one in the list of `print` or `read` is taken as its elements or fields, in their order
@@ -209,6 +214,41 @@ END
 ```output
 1,2,3,7=seven
 ```
+
+### Names that are read into
+
+A name of a row or a structure becomes the names of its elements or fields. So does each such name that a row, a structure
+or a united value in the list holds:
+
+```algol68 program
+BEGIN
+  MODE Point = STRUCT (INT x, y);
+  Point a, b; INT n;
+  STRING text := "1 2 3 4 5"; FILE f; associate (f, text);
+  [] REF Point corners = (a, b);
+  get (f, (corners, n));
+  print ((whole (x OF a, 0), whole (y OF b, 0), whole (n, 0), newline))
+END
+```
+```output
+145
+```
+
+PA/68 takes the whole list apart before the routine is called. A name of a row or a structure must not be `NIL` there (RR
+10.3.2.3.c).
+
+One that is `NIL` fails with `F-nil-dereference` at its place in the program. Nothing of the list has been read:
+
+```algol68 fails F-nil-dereference
+BEGIN
+  MODE Point = STRUCT (INT x, y);
+  REF Point nowhere = NIL; INT n;
+  read ((n, nowhere))
+END
+```
+
+A `NIL` name of a number, a character, a truth value or a string fails when its turn comes, behind what was read before
+it.
 
 ### `BYTES`
 

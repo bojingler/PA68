@@ -88,6 +88,37 @@ BEGIN
   PROC file_get = VOID: get (nowhere, one);
   PROC file_close = VOID: close (nowhere);
   PROC file_line = VOID: say (line_number (nowhere));
+  { reading into a name of a row or a structure takes it apart first: it is required to be not NIL (RR 10.3.2.3.c).  So is each such name that a row, a
+    structure or a united value holds; those that are not are read into }
+  MODE Pair = STRUCT (INT a, b), Item = UNION (REF INT, PROC (REF FILE) VOID), Held = UNION (REF INT, REF Pair);
+  FILE book; STRING figures := "1 2 3 4 5 6 7 8 9"; associate (book, figures); INT u := 0, v := 0; Pair p := (0, 0), q := (0, 0); REF Pair nobody = NIL;
+  REF [] STRING lines = NIL; REF [] Pair pairs_none = NIL; PROC show = (INT a, b, c, d) VOID: print ((whole (a, 0), whole (b, 0), whole (c, 0), whole (d, 0)));
+  PROC read_struct = VOID: get (book, (u, nobody, v));
+  PROC read_alone = VOID: get (book, nobody);
+  PROC read_row = VOID: get (book, (row, v));
+  PROC read_square = VOID: get (book, (square, v));
+  PROC read_strings = VOID: get (book, lines);
+  PROC read_pairs = VOID: get (book, (u, pairs_none));
+  PROC read_flexible = VOID: get (book, flex);
+  PROC read_formatted = VOID: getf (book, ($ 3 (d, x) $, row));
+  PROC read_binary = VOID: get_bin (book, row);
+  PROC read_standard = VOID: read ((u, nobody));
+  PROC read_held = VOID: BEGIN [] REF Pair held = (p, NIL); get (book, (held, v)) END;
+  PROC read_field = VOID: BEGIN STRUCT (REF INT i, REF [] INT r) held = (u, NIL); get (book, (held, v)) END;
+  PROC read_united = VOID: BEGIN Held held = REF Pair (NIL); get (book, (held, v)) END;
+  PROC read_leaf = VOID: BEGIN STRUCT (REF INT i, REF Pair p) held = (NIL, p); get (book, (held, v)) END;
+  PROC read_unused = VOID: BEGIN [] Item list = nobody; print ("on") END;
+  PROC taken_struct = VOID: BEGIN get (book, (u, p, v)); show (u, a OF p, b OF p, v) END;
+  PROC taken_flat = VOID: BEGIN REF [] INT flat = HEAP [1 : 0] INT; get (book, (flat, p, u)); show (a OF p, b OF p, u, UPB flat) END;
+  PROC taken_held = VOID: BEGIN [] REF Pair held = (q, p); get (book, held); show (a OF p, b OF p, a OF q, b OF q) END;
+  PROC taken_rows = VOID: BEGIN [] REF [] INT held = (ints, ints[@ 1]); get (book, (held, u)); show (ints[1], ints[2], u, 0) END;
+  PROC taken_field = VOID: BEGIN STRUCT (REF INT i, REF Pair p) held = (v, q); get (book, (held, u)); show (v, a OF q, b OF q, u) END;
+  PROC taken_united = VOID: BEGIN Held held = p; get (book, (held, u, v)); show (a OF p, b OF p, u, v) END;
+  PROC taken_deep = VOID: BEGIN [] STRUCT (REF INT i, [] REF Pair p) held = ((u, (p, q)), (v, ())); get (book, held); show (u, a OF p, b OF q, v) END;
+  PROC taken_inner = VOID: BEGIN STRUCT (INT a, STRUCT (CHAR blank, INT k) in) o; [] REF STRUCT (INT a, STRUCT (CHAR blank, INT k) in) held = o; get (book, (held, u)); show (a OF o, k OF in OF o, u, 0) END;
+  { a place that is not wanted }
+  PROC place_char = VOID: print ((char_in_string ("b", NIL, text) | "found" | "none"));
+  PROC place_string = VOID: print ((string_in_string ("bc", NIL, text) | "found" | "none"));
   print (("begun", newline));
   CASE which IN upb, lwb, elems, upb_one, upb_flex, upb_two, lwb_two, elems_two, upb_string, upb_recs, upb_forgotten, upb_field, upb_text, upb_loop, upb_dpar,
        upb_rowed, upb_given, sum_given, upb_after, upb_before, upb_or_made, upb_made_or, bounds_variable, bounds_given, bounds_heap, not_asked,
@@ -95,7 +126,9 @@ BEGIN
        elem_row_assigned, elem_selected, elem_selected_to, elem_subname, elem_row_field, elem_record, elem_append, elem_called, elem_conformed, elem_put,
        elem_body, elem_turn, elem_is,
        field_value, field_assigned, field_plusab, field_element, field_of_element, field_selected, field_next, field_node, field_walk, field_is,
-       file_put, file_get, file_close, file_line
+       file_put, file_get, file_close, file_line,
+       read_struct, read_alone, read_row, read_square, read_strings, read_pairs, read_flexible, read_formatted, read_binary, read_standard, read_held, read_field, read_united, read_leaf, read_unused,
+       taken_struct, taken_flat, taken_held, taken_rows, taken_field, taken_united, taken_deep, taken_inner, place_char, place_string
   OUT print ("no such case") ESAC;
   print (newline)
 END

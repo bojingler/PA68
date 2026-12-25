@@ -52,6 +52,6 @@ int64_t pa_elements_d(const pa_desc *d, const void *row);                /* the 
 const pa_desc *pa_deflex_d(const pa_desc *d);
 /* straightening (RR 10.3.2.3): the number of leaves of the value (or of the name) for the transput union u,
    and filling out[] with united values of u (names: out holds pa_ref unions) */
-int64_t pa_straighten_count_d(const pa_desc *d, const pa_desc *u, const void *v, int names);
+int64_t pa_straighten_count_d(const pa_desc *d, const pa_desc *u, const void *v, int names, int64_t node);
 void pa_straighten_fill_d(const pa_desc *d, const pa_desc *u, const void *v, int names, void *out, int64_t *k);
 #endif

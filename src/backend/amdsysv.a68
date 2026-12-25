@@ -3422,10 +3422,10 @@ DEF
     PROC op_straighten = (INT r, INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT m = mode OF in; INT a = a OF in, b = b OF in, c = c OF in;
             STRING t1 = temp (r, 0), t2 = temp (r, 48);
-            { RR 10.3.2.3 through the descriptor routines: count, allocate, fill }
+            { RR 10.3.2.3 through the descriptor routines: count (which fails at a name that is NIL), allocate, fill }
               INT u = kid_of (cm (m), 1); INT am = mode OF instrs[a]; INT es = csize (u); STRING names = (b = 1 | "1" | "0");
               STRING rd = (value_off[i] > 0 | at_val (i) | t2);
-              line (("        leaq ", desc (am), "(%rip), %rdi")); line (("        leaq ", desc (u), "(%rip), %rsi")); lea_val (a, "%rdx"); line (("        movl $", names, ", %ecx")); line ("        call pa_straighten_count_d");
+              line (("        leaq ", desc (am), "(%rip), %rdi")); line (("        leaq ", desc (u), "(%rip), %rsi")); lea_val (a, "%rdx"); line (("        movl $", names, ", %ecx")); line (("        movq ", nd_of (i), ", %r8")); line ("        call pa_straighten_count_d");
               line (("        movq %rax, 0", t1));
               line (("        leaq 0", rd, ", %rdi")); line (("        movq 0", t1, ", %rsi")); line (("        leaq ", desc (u), "(%rip), %rdx")); line (("        movq $", w (es), ", %rcx")); line ("        call pa_x_new_row_d");
               line (("        movq $0, 0", t1));

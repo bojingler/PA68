@@ -45,18 +45,24 @@ int main(void) {
   struct { int32_t tag; int32_t pad; union { pa_int a1; pa_real a2; pa_char a3; } u; } uv = { 2, 0, { .a2 = 2.5 } }, uc;
   pa_copy_d(&d_union, &uv, &uc); CHECK(uc.tag == 2 && uc.u.a2 == 2.5);
   /* straightening a [] INT into UNION (INT, REAL, CHAR): four leaves, each united with tag 1 */
-  CHECK(pa_straighten_count_d(&d_rowint, &d_union, &v, 0) == 4);
+  CHECK(pa_straighten_count_d(&d_rowint, &d_union, &v, 0, 0) == 4);
   char out[4 * 16]; int64_t k = 0; pa_straighten_fill_d(&d_rowint, &d_union, &v, 0, out, &k);
   CHECK(k == 4 && *(int32_t *)(out + 16) == 1 && *(pa_int *)(out + 16 + 8) == 20);
   /* a structure: INT leaf plus the elements of its [] REAL */
   pa_real reals[2] = { 1.5, 2.5 }; struct { pa_int i; pa_row1 r; } sv2 = { 3, { (char *)reals, 0, { 1 }, { 2 }, { 8 } } };
-  CHECK(pa_straighten_count_d(&d_struct, &d_union, &sv2, 0) == 3);
+  CHECK(pa_straighten_count_d(&d_struct, &d_union, &sv2, 0, 0) == 3);
   k = 0; pa_straighten_fill_d(&d_struct, &d_union, &sv2, 0, out, &k); CHECK(k == 3 && *(int32_t *)(out + 32) == 2 && *(pa_real *)(out + 40) == 2.5);
   /* straightening a name of a row into UNION (REF INT, REAL): one REF INT per element */
   int64_t ibuf[3] = { 1, 2, 3 }; pa_row1 irow = { (char *)ibuf, 0, { 1 }, { 3 }, { 8 } }; pa_ref rr = { &irow, 4 };
-  CHECK(pa_straighten_count_d(&d_refrowint, &d_unames, &rr, 1) == 3);
+  CHECK(pa_straighten_count_d(&d_refrowint, &d_unames, &rr, 1, 0) == 3);
   char out2[3 * 24]; k = 0; pa_straighten_fill_d(&d_refrowint, &d_unames, &rr, 1, out2, &k);
   CHECK(k == 3 && *(int32_t *)(out2 + 24) == 1 && ((pa_ref *)(out2 + 24 + 8))->p == &ibuf[1] && ((pa_ref *)(out2 + 24 + 8))->env == 4);
+  /* a row value of names of rows: the names it holds are taken apart as one given is, REF INT for each of their elements */
+  static const pa_desc d_rowrefrow = { PA_K_ROW, 40, 8, 1, PA_F_SCOPE, 0, &d_refrowint, NULL, NULL, NULL, "[] REF [] INT" };
+  pa_ref held[2] = { { &irow, 4 }, { &irow, 6 } }; pa_row1 rh = { (char *)held, 0, { 1 }, { 2 }, { 16 } };
+  CHECK(pa_straighten_count_d(&d_rowrefrow, &d_unames, &rh, 0, 0) == 6);
+  char out3[6 * 24]; k = 0; pa_straighten_fill_d(&d_rowrefrow, &d_unames, &rh, 0, out3, &k);
+  CHECK(k == 6 && ((pa_ref *)(out3 + 4 * 24 + 8))->p == &ibuf[1] && ((pa_ref *)(out3 + 4 * 24 + 8))->env == 6);
   printf(fails ? "desc: %d failures\n" : "desc: all checks pass\n", fails);
   return fails ? 1 : 0;
 }
