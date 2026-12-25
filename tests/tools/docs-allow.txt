@@ -2,7 +2,6 @@
 #   todo | DOCUMENT | why                              a document that is not yet written by the rules: its references are held, its
 #                                                      text is not; the entry goes with the document's rework
 #   allow | DOCUMENT | RULE | a text of the paragraph | why
-todo | spec/manifest.md | to be written anew by the rules
 todo | spec/conformance.md | to be written anew by the rules
 allow | doc/libraries/inside.md | slice | under the Unicode License V3 | the name of a licence
 allow | doc/vec.md | measured | a share of the memory free when the device was attached | an example of an amount, not a figure

@@ -7,6 +7,8 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-25
 
+- **X257e**: the baseline manifest (`spec/manifest.md`) written anew with its contents and its numbers unchanged: a table of contents, the long
+  cells of its tables under headings of their own, no history and no measurement.
 - **X257d4**: the companion on the foreign interface says in 5.4 what the Foundation's 4.3 has: a constituent inside a call of foreign code is
   terminated when that call returns, one marked `BLOCKING` included.
 - **X257d3**: in the companion on the foreign interface two references lead to the bootstrap subset again, the examples run as they
