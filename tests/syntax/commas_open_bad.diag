@@ -1,0 +1,23 @@
+commas_open_bad.a68:5:18: error E-SYN-3: bracket ) does not match the IF at line 5
+commas_open_bad.a68:6:23: error E-SYN-3: bracket ) does not match the WHILE at line 6
+commas_open_bad.a68:7:32: error E-SYN-3: bracket ) does not match the IF at line 7
+commas_open_bad.a68:8:25: error E-SYN-3: bracket ) does not match the IF at line 8
+commas_open_bad.a68:9:26: error E-SYN-3: bracket ) does not match the DO at line 9
+commas_open_bad.a68:10:34: error E-SYN-3: bracket ) does not match the CASE at line 10
+commas_open_bad.a68:11:1: error E-SYN-3: bracket END does not match the ( at line 10
+commas_open_bad.a68:3:1: error E-SYN-4: bracket BEGIN is not closed
+commas_open_bad.a68:5:10: error E-SYN-4: bracket ( is not closed
+commas_open_bad.a68:6:3: error E-SYN-4: bracket ( is not closed
+commas_open_bad.a68:7:10: error E-SYN-4: bracket ( is not closed
+commas_open_bad.a68:8:10: error E-SYN-4: bracket ( is not closed
+commas_open_bad.a68:9:3: error E-SYN-4: bracket ( is not closed
+commas_open_bad.a68:5:18: error E-SYN-10: expected THEN but found )
+commas_open_bad.a68:5:18: error E-SYN-41: a unit is expected before ): a clause is not empty (SKIP is the unit that does nothing)
+commas_open_bad.a68:5:18: error E-SYN-10: expected FI but found )
+commas_open_bad.a68:6:23: error E-SYN-10: expected DO but found )
+commas_open_bad.a68:6:23: error E-SYN-41: a unit is expected before ): a clause is not empty (SKIP is the unit that does nothing)
+commas_open_bad.a68:6:23: error E-SYN-10: expected OD but found )
+commas_open_bad.a68:7:32: error E-SYN-10: expected FI but found )
+commas_open_bad.a68:8:25: error E-SYN-10: expected FI but found )
+commas_open_bad.a68:9:26: error E-SYN-10: expected OD but found )
+commas_open_bad.a68:10:34: error E-SYN-10: expected ESAC but found )

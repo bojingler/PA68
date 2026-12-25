@@ -1774,13 +1774,34 @@ DEF
     [1 : nn] INT continues; FOR q TO nn DO continues[q] := 0 OD;
     PROC brief_style = (INT n) BOOL:   # (written with strokes: the parser has decided the kind of some such clauses by their parts) #
       BEGIN INT tk = kind OF toks[tok OF nodes[n]]; NOT (tk = tk_if OR tk = tk_case OR tk = tk_elif OR tk = tk_ouse) END;
+    # whether an alternative of b comes to the mode m by meek coercions #
+    PROC yields_a = (Balance b, INT m) BOOL:
+      BEGIN BOOL found := FALSE;
+            FOR q FROM first OF b TO first OF b + count OF b - 1 WHILE NOT found DO
+              Apriori am = apriori[bal_alts[q]]; found := (is_error (am) OR is_tentative (am) | FALSE | coercible (am, m, meek))
+            OD;
+            found
+      END;
     PROC choice = (INT n, INT s, INT m) Yield:
       BEGIN Node nd = nodes[n]; INT which := aux OF nd; BOOL brief = brief_style (n);
             INT enquiry = first OF nd;
             # the enquiry: meek BOOL for conditionals, meek INT for case clauses, meek union for conformity #
             INT em := 0;
             IF which = choice_conditional THEN em := settle (enquiry, serial (enquiry, meek, bool_mode), meek)
-            ELIF which = choice_case THEN em := settle (enquiry, serial (enquiry, meek, int_mode), meek)
+            ELIF which = choice_case AND NOT brief THEN em := settle (enquiry, serial (enquiry, meek, int_mode), meek)
+            ELIF which = choice_case THEN
+              COMMENT (X261b) the parser took the units behind the first stroke for those of a case clause by their commas.
+                Over a truth value that part is a series (RR 3.4.1.f), and a comma has no place in it.  Behind the |: of a
+                case or a conformity clause the truth value is what is wrong, and E-MODE-142 below says so COMMENT
+              CASE serial (enquiry, meek, 0) IN
+                (INT nothing): em := nothing,
+                (Balance b):
+                  IF yields_a (b, bool_mode) THEN
+                    IF continues[n] = 0 OR continues[n] = choice_conditional THEN error (next OF nodes[enquiry], "E-SYN-100", comma_message (due_brief_then)) FI;
+                    which := choice_conditional; em := coerce_balance (enquiry, b, bool_mode, meek, meek)
+                  ELSE em := coerce_balance (enquiry, b, int_mode, meek, meek)
+                  FI
+              ESAC
             ELSE em := settle (enquiry, serial (enquiry, meek, 0), meek);
                  # a brief clause is decided by the enquiry's mode #
                  IF which = choice_brief THEN

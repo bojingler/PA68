@@ -1,0 +1,42 @@
+COMMENT commas_bad - (X261b) units with commas between them where a series is due and nothing else: the enquiries and the parts
+  of the choice clauses, bold and brief, and the parts of a loop (RR 3.2.1.b, 3.4.1.c, f, l, 3.5.1.g, h).  Each such part
+  is told once, at its last comma; the part beside it is told by itself.  What an older rule tells is told by that alone:
+  commas mixed with semicolons, declarations or labels (E-SYN-34), a comma without its unit (E-SYN-41) COMMENT
+BEGIN
+  BOOL b = TRUE; INT k := 2, r; UNION (INT, REAL) u = 1;
+  # conditional clauses: the enquiry, THEN, ELIF, ELSE; the comma before the second, the middle, the last unit #
+  r := IF b, NOT b THEN 1 ELSE 2 FI;
+  r := IF b THEN 6, 5 ELSE 7 FI;
+  r := IF b THEN 6, 5, 4 ELSE 7, 8 FI;
+  IF b THEN r := 1, r := 2, SKIP FI;
+  r := IF b THEN 1, 2 ELIF NOT b, b THEN 2, 3 ELSE 4, 5 FI;
+  # case and conformity clauses: the enquiry and OUT, also behind OUSE #
+  r := CASE k, 1 IN 1, 2 OUT 3, 4 ESAC;
+  r := CASE k IN 1, 2 OUSE 1, k IN 3, 4 OUT 5, 6 ESAC;
+  r := CASE k, u IN (INT i): i, (REAL x): 0 OUT 5, 6 ESAC;
+  # brief clauses #
+  r := (b, NOT b | 1 | 2);
+  r := (b | 1 | 2, 3);
+  r := (k, 1 | 1, 2 | 3, 4);
+  r := (b | 1 |: b, b | 2 | 3, 4);
+  r := (1, u | (INT i): i | 0, 1);
+  # loops #
+  WHILE k < 2, k < 3 DO k +:= 1, r := k OD;
+  TO 2 DO k +:= 1, r := k, SKIP OD;
+  [] INT row = DPAR FOR i TO 2 DO 5, i OD;
+  # as the text of a routine, in a bound, as the first, the middle and the last unit of another clause #
+  PROC p = INT: IF b THEN 6, 5 ELSE 7 FI;
+  [1 : (b | 2 | 3, 4)] INT bounds;
+  [] INT three = (IF b THEN 1, 2 ELSE 3 FI, (b, b | 1 | 2), CASE k IN 1, 2 OUT 3, 4 ESAC);
+  BEGIN IF b THEN r := 1, r := 2 FI; WHILE b, NOT b DO SKIP OD; (b | SKIP | r := 3, r := 4) END;
+  # in a format #
+  FORMAT f = $ n (b | 5 | 6, 2) d, g (b | 5 | 6, 2), f (b, b | $ d $ | $ 2d $), n IF b THEN 5, 6 ELSE 6 FI d, g (9, b | 5 | 6) $;
+  # told by an older rule alone, or behind the parser (specified units in a conditional clause) #
+  r := IF b THEN (INT i): 5, (REAL x): 6 ELSE 7 FI;
+  r := IF b THEN 6; 5, 4 ELSE 7 FI;
+  r := (b | 1 | INT i = 1; i, 4);
+  WHILE k := 1; b, NOT b DO SKIP OD;
+  r := IF b THEN l: 5, 4 ELSE 7 FI;
+  r := IF b THEN 6, ELSE 7 FI;
+  r := (b | 1 | 6,, 5)
+END

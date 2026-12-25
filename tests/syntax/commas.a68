@@ -1,0 +1,21 @@
+COMMENT commas - (X261b) where a comma between units has a meaning, beside the parts in which it has none (commas_bad): collateral
+  clauses and displays, closed or in a part of a choice clause or of a loop; the units of PAR and DPAR; the in part of a
+  case clause and of a conformity clause, bold and brief; actual parameters, subscripts and trims; joined definitions;
+  the module calls of an access clause; the widths of a general pattern COMMENT
+BEGIN
+  MODULE One = DEF PUB INT one = 1 FED, Two = DEF PUB INT two = 2 FED;
+  BOOL b = TRUE; INT k := 2, r; UNION (INT, REAL) u = 1; PROC less = (INT x, y) BOOL: x < y;
+  (r := 1, k := 2); BEGIN r := 1, k := 2 END;
+  [] INT row = IF b THEN (1, 2) ELSE (3, 4) FI, other = (NOT b | (1, 2) | (3, 4));
+  IF b THEN (r := 1, k := 2) ELSE BEGIN r := 3, k := 4 END FI;
+  TO 2 DO (r := 1, k := 2) OD;
+  PAR (r := 1, k := 2); PAR BEGIN r := 1, k := 2 END; [] INT pair = DPAR (1, 2);
+  r := CASE k IN 1, 2, 3 OUT 4 ESAC; r := (k | 1, 2, 3 | 4); r := (k | 1, 2 |: k - 1 | 3, 4 | 5);
+  r := CASE u IN (INT i): i, (REAL x): 0 OUT 4 ESAC; r := (u | (INT i): i, (REAL x): 0 | 4);
+  [1 : 2, 1 : 2] INT m; m[1, 1] := m[1, 2] := 1;
+  WHILE less (k, 3) DO k +:= 1 OD; r := (m[1, 2] < 2 | m[1, 1] | m[1, 2]);
+  r := IF INT i = 1, j = 2; i < j THEN INT p, q := 5; q ELSE REAL x = 1.0, INT y = 2; y FI;
+  WHILE INT i = 1, j = 4; k < i + j DO k +:= 1 OD;
+  r := IF ACCESS One, Two (one < two) THEN ACCESS One, Two (one + two) ELSE 0 FI;
+  printf (($ g (6, 2) l, n (2 | 1, 2, 3) d $, 1.25, 7))
+END

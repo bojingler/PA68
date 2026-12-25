@@ -216,7 +216,7 @@ Such an operator of an inner range hides the outer one (`tests/run/fail_firm_uni
 
 | Construct | Status | Where a program meets it |
 |---|---|---|
-| serial clauses with labels and completers (`EXIT`) | yes | a declaration behind a label of the same clause is `E-SYN-35` (RR 3.2.1.b) |
+| serial clauses with labels and completers (`EXIT`) | yes | a declaration behind a label of the same clause is `E-SYN-35` (RR 3.2.1.b); a comma between the units of a series, in an enquiry, a part of a choice clause or of a loop, `E-SYN-100` |
 | a semicolon before the closing symbol of a clause (not produced by RR 3.2.1.b) | otherwise | taken as if it were not there and told (`W-separator`); an empty clause and a comma, a label or `EXIT` with no unit behind are `E-SYN-41`, such a comma in a call `E-MODE-123` |
 | collateral clauses; parallel clauses (`PAR`) | yes | section 6 |
 | conditional, case and conformity clauses, with `ELIF`, `OUSE`, `OUT` and their brief forms | yes | a conformity clause without `OUT` that names no alternative for a constituent is told (`W-conformity`) |

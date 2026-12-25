@@ -7,6 +7,10 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-25
 
+- **X261b**: a comma between units where a series is due is refused, `E-SYN-100`: in an enquiry, in a `THEN`, `ELSE`, `OUT`,
+  `WHILE` or `DO` part, and in the brief forms. Every engine took it for a semicolon, in the releases too, so that
+  `IF b THEN 6, 5 ELSE 7 FI` yielded 5; the Report has no such text. In a program that has one, write a semicolon, which
+  does what the comma did, or parentheses where a display was meant: `THEN (6, 5)`.
 - **X261**: a clause that stands alone in the parentheses of a general pattern is one width whatever commas it has:
   `$ g (INT a = 1, b = 5; a + b) $`, `$ g (k | 5, 7) $`, `$ g (ACCESS A, B (five)) $`. The text of the format counted
   every comma of the outermost level as one between two widths. The widths that were not there were taken from the

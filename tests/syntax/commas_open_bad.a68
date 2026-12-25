@@ -1,0 +1,11 @@
+COMMENT commas_open_bad - (X261b) a part that does not end at its own symbol: the symbol was forgotten, and the comma behind it was
+  meant between the parameters of a call or the units of a display.  The missing symbol is told, and nothing of the comma COMMENT
+BEGIN
+  BOOL b = TRUE; PROC f = (INT x, y) INT: x + y; INT k := 0;
+  k := f (IF b, 3);
+  (WHILE k < 2, k := 3);
+  k := f (IF b THEN 1 ELSE 2, 3);
+  k := f (IF b THEN 1, 3);
+  (TO 2 DO k := 1, k := 2);
+  k := f (CASE k IN 1, 2 OUT 3, 4)
+END

@@ -1,0 +1,9 @@
+INT k := 0; BOOL b = TRUE
+IF b THEN 6, 5 ELSE 7 FI
+IF b THEN (6; 5) ELSE 7 FI
+(b | k := 1, k := 2)
+k
+PROC twice = VOID: TO 2 DO k +:= 1, k +:= 2 OD
+PROC twice = VOID: TO 2 DO k +:= 1; k +:= 2 OD
+twice
+k

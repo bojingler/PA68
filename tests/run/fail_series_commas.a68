@@ -1,0 +1,23 @@
+COMMENT units separated by commas where a series is due (RR 3.2.1.b, 3.4.1, 3.5.1): the enquiry and the parts of a choice clause,
+  the parts of a loop.  Every engine took the commas for semicolons.  The first part of a brief clause over a truth value
+  is found by its mode: the units there are those of a case clause where the enquiry is an integer COMMENT
+BEGIN
+  BOOL b = TRUE; REF BOOL rb = HEAP BOOL := b; PROC pb = BOOL: b; INT k := 1;
+  print (IF b THEN 6, 5 ELSE 7 FI);
+  print ((b, NOT b | 1 | 2));
+  print (CASE 3 IN 1, 2 OUT 4, 5 ESAC);
+  WHILE k < 2, k < 3 DO k +:= 1, print (k) OD;
+  # the first part of a brief clause #
+  (b | print (1), print (2));
+  print ((rb | 1, 2 | 3));
+  print ((NOT b | 1 |: pb | 2, 4 | 3));
+  print ((INT i = 1; i < k | 1, 2, 3));
+  # over an integer or a united value it is what it was #
+  print ((k | 1, 2 | 3));
+  print (((b | k | SKIP) | 1, 2 | 3));
+  # behind the |: of a case clause the truth value is told, not the commas #
+  print ((k | 1, 2 |: b | 3, 4 | 5));
+  # nor is it told of an enquiry that has no mode of its own, or whose mode is not known #
+  print ((SKIP | 1, 2));
+  print ((nowhere | 1, 2))
+END

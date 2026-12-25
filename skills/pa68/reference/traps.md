@@ -417,6 +417,13 @@ goes behind a comma or behind `|:` and an enquiry.
 BEGIN INT k = 1; CASE k IN print ("one"); print (newline) ESAC END
 ```
 
+An enquiry, both parts of a conditional clause, an out part and the `WHILE` and `DO` parts of a loop are series: semicolons
+stand between their units, and a display there has its parentheses (`THEN (6, 5)`).
+
+```algol68 refused E-SYN-100
+BEGIN BOOL b = TRUE; print ((IF b THEN 6, 5 ELSE 7 FI, newline)) END
+```
+
 ## Rows
 
 A row may have no elements, with any bounds; the number of elements is `ELEMS a`, never `UPB a - LWB a + 1`

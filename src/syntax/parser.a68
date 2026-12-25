@@ -40,6 +40,16 @@ DEF
   PUB INT coll_plain = 0, coll_par = 1, coll_dpar = 2;
   PUB INT loop_plain = 0, loop_dpar = 1;   # aux of nk loop: a DPAR FOR loop #
   PUB INT serial_commas = 1, serial_semicolons = 2;   # bits in aux of nk serial #
+  COMMENT (X261b) where a series is due and nothing else, for E-SYN-100: in the parser (series_due), and the first part of
+    a clause written with strokes over a truth value, which the coercer finds.  Such a clause stands beside other units
+    in parentheses of its own, and commas were often meant so: g (b | 5 | 6, 2) COMMENT
+  PUB INT due_enquiry = 1, due_brief_enquiry = 2, due_while = 3, due_then = 4, due_else = 5, due_out = 6, due_brief_out = 7, due_do = 8, due_brief_then = 9;
+  PUB PURE PROC comma_message = (INT part) STRING:
+    "units separated by commas in " + CASE part IN "an enquiry", "an enquiry", "a WHILE part", "a THEN part", "an ELSE part", "an OUT part", "the part behind the second |", "a DO part"
+                                      OUT "the part behind the first |, over a truth value" ESAC
+    + ": it is a series (RR 3.2.1.b, " + CASE part IN "3.4.1.c", "3.4.1.c", "3.5.1.g", "3.4.1.f", "3.4.1.l", "3.4.1.l", "3.4.1.l", "3.5.1.h" OUT "3.4.1.f" ESAC
+    + "); write semicolons between them, or enclose units that belong together, as in (a, b)"
+    + (part = due_brief_enquiry OR part = due_brief_out OR part = due_brief_then | "; a choice clause beside another unit is enclosed too, as in ((b | 5 | 6), 2)" | "");
   PUB PURE PROC has_bit = (INT flags, INT bit) BOOL: flags MOD (2 * bit) >= bit;
   PURE PROC set_bit = (REF INT flags, INT bit) VOID: IF NOT has_bit (flags, bit) THEN flags +:= bit FI;
 
@@ -660,6 +670,7 @@ DEF
       ELIF s[LWB s : LWB s + 6] /= "SESSION" THEN FALSE
       ELSE BOOL digits := TRUE; FOR i FROM LWB s + 7 TO UPB s DO (s[i] < "0" OR s[i] > "9" | digits := FALSE) OD; digits
       FI;
+    INT series_comma := 0;   # (X261b) the last comma of the series read last, for series_due, which is asked at once #
     PROC parse_serial = INT: parse_series (FALSE);
     PROC parse_series = (BOOL packet) INT:
       BEGIN INT s = new_node (nk_serial, tok, 0, 0); INT last := 0; INT flags := 0; INT comma_pos := -1;
@@ -740,9 +751,23 @@ DEF
             IF has_bit (flags, 1) AND has_bit (flags, 2) THEN   # found by the generated programs of WP V: Genie rejects the text #
               error (comma_pos, "E-SYN-34", "units separated by commas form a collateral clause or case alternatives (RR 3.1.1, 9.4.1): no semicolon, declaration, label or completer among them")
             FI;
-            aux OF nodes[s] := flags;
+            aux OF nodes[s] := flags; series_comma := comma_pos;
             s
       END;
+
+    COMMENT (X261b) a clause s that parse_serial has just read, where the syntax has a series and nothing else: an enquiry (RR
+      3.4.1.c, 3.5.1.g), the part of a conditional clause (3.4.1.f), an out part (3.4.1.l), a DO part (3.5.1.h).  Units
+      with commas between them are no series (3.2.1.b); they were taken as one, and its value was that of the last.  Where
+      they mean something nobody asks: a collateral clause and a display (a closed clause's parentheses or BEGIN and END;
+      a packet's text without them), the units of PAR and DPAR, the in part of a case clause, the widths of a general
+      pattern; the prelude and the postlude of a module the identification judges (E-MOD-6).  Commas mixed with
+      semicolons, declarations, labels or completers are E-SYN-34.  Asked where the series ended at its own closer and
+      nothing was refused in it (errors_at, as judge_enquiry has it).  Specified units behind THEN are the coercer's affair.
+      What the clause is behind the message is what it was COMMENT
+    PROC series_due = (INT s, INT errors_at, INT part) VOID:
+      IF (enquiry_count = errors_at | aux OF nodes[s] = serial_commas | FALSE) THEN
+        IF kind OF nodes[first OF nodes[s]] /= nk_conf_alt THEN error (series_comma, "E-SYN-100", comma_message (part)) FI
+      FI;
 
     # a parenthesised or BEGIN..END clause: closed, collateral or vacuum #
     PROC wrap_closed = (INT s, INT t, INT coll) INT:
@@ -788,12 +813,14 @@ DEF
     PROC parse_part = INT: (starts_conformity_alternative | parse_conformity_alternatives | parse_serial);
     COMMENT (X188) the out part of a choice clause is a serial clause (RR 3.4.1.l): a specified unit there is told, and the
       part is read as specified units all the same, so that the clause ends where it ends COMMENT
-    PROC parse_out_part = INT:
-      IF starts_conformity_alternative THEN
-        error (pos, "E-SYN-56", "a specified unit stands in the in part of a conformity clause, not in its out part (RR 3.4.1.h, l): put it behind a comma in the in part, or behind |: and an enquiry");
-        parse_conformity_alternatives
-      ELSE parse_serial
-      FI;
+    PROC parse_out_part = (INT closer) INT:   # at ELSE, OUT or the second bar; closer: the symbol that ends the clause #
+      BEGIN INT part = (kind = tk_else | due_else |: kind = tk_out | due_out | due_brief_out); advance;
+            IF starts_conformity_alternative THEN
+              error (pos, "E-SYN-56", "a specified unit stands in the in part of a conformity clause, not in its out part (RR 3.4.1.h, l): put it behind a comma in the in part, or behind |: and an enquiry");
+              parse_conformity_alternatives
+            ELSE INT errors_at = enquiry_count; INT s = parse_serial; (kind = closer | series_due (s, errors_at, part)); s
+            FI
+      END;
 
     COMMENT (X239) an enquiry clause is a series of declarations and units (RR 3.4.1.c, spread 031: a series with DECSETY), so
       it has no label and no completer (a completer stands with the label definition behind it, RR 3.2.1.b): the enquiry of
@@ -806,6 +833,7 @@ DEF
       label is the mistake there, and both are told) COMMENT
     PROC judge_enquiry = (INT s, INT errors_at, INT closer) VOID:
       IF (kind = closer | enquiry_count = errors_at | FALSE) THEN   # (s is parse_serial's node: a series) #
+        series_due (s, errors_at, (closer = tk_do | due_while |: closer = tk_bar | due_brief_enquiry | due_enquiry));
         INT c := first OF nodes[s]; BOOL told := FALSE;
         WHILE (told | FALSE | c /= 0) DO
           INT k = kind OF nodes[c];
@@ -828,8 +856,9 @@ DEF
             judge_enquiry (enquiry, enquiry_at, (kind_of_clause = choice_conditional | tk_then | tk_in));
             add_child (c, last, enquiry);
             IF kind_of_clause = choice_conditional THEN VOID (expect (tk_then, "THEN")) ELSE VOID (expect (tk_in, "IN")) FI;
-            INT part_at = pos, errors_before = nerrors;
+            INT part_at = pos, errors_before = nerrors, part_errors = enquiry_count;
             INT part = parse_part;
+            IF kind_of_clause = choice_conditional AND (kind = tk_elif OR kind = tk_else OR kind = tk_fi) THEN series_due (part, part_errors, due_then) FI;
             IF kind OF nodes[part] = nk_serial AND first OF nodes[part] /= 0 THEN
               IF kind OF nodes[first OF nodes[part]] = nk_conf_alt THEN aux OF nodes[c] := choice_conformity
               ELIF kind_of_clause = choice_case AND nerrors = errors_before THEN
@@ -845,7 +874,7 @@ DEF
             add_child (c, last, part);
             IF kind = tk_elif OR kind = tk_ouse THEN add_child (c, last, parse_bold_choice (kind_of_clause))   # the nested clause consumes the FI/ESAC #
             ELSE
-              IF kind = tk_else OR kind = tk_out THEN advance; add_child (c, last, parse_out_part) FI;
+              IF kind = tk_else OR kind = tk_out THEN add_child (c, last, parse_out_part ((kind_of_clause = choice_conditional | tk_fi | tk_esac))) FI;
               IF kind_of_clause = choice_conditional THEN VOID (expect (tk_fi, "FI")) ELSE VOID (expect (tk_esac, "ESAC")) FI
             FI;
             c
@@ -871,7 +900,7 @@ DEF
               advance; INT e2_at = enquiry_count; INT e2 = parse_serial;
               add_child (c, last, parse_brief_choice_to (tok, e2, e2_at, close))   # nested clause consumes the ) #
             ELSE
-              IF kind = tk_bar THEN advance; add_child (c, last, parse_out_part) FI;
+              IF kind = tk_bar THEN add_child (c, last, parse_out_part (close)) FI;
               VOID (expect (close, ")"))
             FI;
             c
@@ -905,7 +934,8 @@ DEF
             ELSE add_child (l, last, omitted)
             FI;
             VOID (expect (tk_do, "DO"));
-            add_child (l, last, parse_serial);
+            INT body_at = enquiry_count; INT body = parse_serial; (kind = tk_od | series_due (body, body_at, due_do));
+            add_child (l, last, body);
             VOID (expect (tk_od, "OD"));
             l
       END;
@@ -1195,16 +1225,6 @@ DEF
             FOR k TO m DO IF what (k) = "?" THEN bad := TRUE FI OD;   # (the lexer has said what is wrong with it) #
             (NOT bad | list)
       END;
-    COMMENT (X261) whether a comma stands in the enquiry or in an out part of a brief choice clause, which are series (RR
-      3.4.1.c, l): parse_series takes units with commas between them there, and the clause ends in the last one COMMENT
-    PROC comma_in_a_series = (INT choice) BOOL:
-      BEGIN INT enquiry = first OF nodes[choice]; INT out = next OF nodes[next OF nodes[enquiry]];
-            IF has_bit (aux OF nodes[enquiry], serial_commas) THEN TRUE
-            ELIF out = 0 THEN FALSE
-            ELIF kind OF nodes[out] = nk_choice THEN comma_in_a_series (out)   # (the clause behind |:) #
-            ELSE has_bit (aux OF nodes[out], serial_commas)
-            FI
-      END;
     PROC parse_format = INT:   # at $ #
       BEGIN INT f = new_node (nk_format, tok, 0, 0); INT last := 0; INT errors_before = nerrors; advance;
             WHILE kind /= tk_fmt_close AND kind /= tk_eof DO
@@ -1218,14 +1238,7 @@ DEF
                 INT s_at = enquiry_count; INT s = parse_serial;
                 INT one = first OF nodes[s]; BOOL closed := FALSE;
                 IF kind = tk_bar THEN   # the enclosed clause is a brief choice: n (k > 1 | k | 1); it takes the closing parenthesis #
-                  INT choice = parse_brief_choice_to (at, s, s_at, tk_fmt_unit_close);
-                  add_child (u, ul, choice); closed := TRUE;
-                  COMMENT (X261) g (b | 5 | 6, 2): the comma was meant between two widths, and the text of the format, which asked
-                    for two, failed at run time.  (In n and f, which have one clause, such a comma is taken as in any
-                    choice clause.)  The first mistake of a text is said COMMENT
-                  IF (aux OF nodes[u] = 2 AND nerrors = errors_before | comma_in_a_series (choice) | FALSE) THEN
-                    error (pos_of[at], "E-SYN-50", "a choice clause beside another width is enclosed in parentheses of its own, as in g ((b | 5 | 6), 2) (RR 10.3.4.10.1.b to d)")
-                  FI
+                  add_child (u, ul, parse_brief_choice_to (at, s, s_at, tk_fmt_unit_close)); closed := TRUE
                 ELIF has_bit (aux OF nodes[s], 1) AND NOT has_bit (aux OF nodes[s], 2) THEN   # commas alone: its units #
                   INT c := one; WHILE c /= 0 DO INT after = next OF nodes[c]; next OF nodes[c] := 0; add_child (u, ul, c); c := after OD
                 ELIF one = 0 THEN SKIP

@@ -176,7 +176,7 @@ END
 ```
 
 Beside another width such a clause has its own parentheses, as in the last line. Without them `$ g (b | 5 | 6, 2) $`
-is `E-SYN-50`, and `$ g (INT a = 1; a, 2) $` is `E-SYN-34`.
+is `E-SYN-100`, and `$ g (INT a = 1; a, 2) $` is `E-SYN-34`.
 
 ### Format patterns
 

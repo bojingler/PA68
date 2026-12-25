@@ -218,6 +218,7 @@ are often consequences of the first.
 | `E-SYN-61` | **a declarer or a denotation with a size beyond those PA/68 provides** (spec/manifest.md 2.6): [which there are, and `--fold-sizes`](diagnostics/syntax.md#e-syn-61) | parser | `tests/run/fail_sizes_beyond.a68` |
 | `E-SYN-62` | **the in part of a `CASE` clause that is a single unit or a series, or of a conformity clause that is no list of specified units** (RR 3.4.1.g, h, i; 3.3.1.b): [what to write](diagnostics/syntax.md#e-syn-62) | parser | `tests/run/fail_case_series.a68` |
 | `E-SYN-63` | **a label definition or a completer directly in an enquiry clause** (RR 3.4.1.c, 3.5.1.g): [where](diagnostics/syntax.md#e-syn-63) | parser | `tests/run/fail_enquiry_label.a68` |
+| `E-SYN-100` | **units separated by commas where a series is due** (RR 3.2.1.b, 3.4.1.c, f, l, 3.5.1.g, h): [where, and what to write](diagnostics/syntax.md#e-syn-100) | parser, coercion | `tests/run/fail_series_commas.a68` |
 
 ## Identification (`E-ID`)
 

@@ -1,0 +1,8 @@
+> > input 2:1:12: error E-SYN-100: units separated by commas in a THEN part: it is a series (RR 3.2.1.b, 3.4.1.f); write semicolons between them, or enclose units that belong together, as in (a, b)
+>                   +5
+> input 3:1:6: error E-SYN-100: units separated by commas in the part behind the first |, over a truth value: it is a series (RR 3.2.1.b, 3.4.1.f); write semicolons between them, or enclose units that belong together, as in (a, b); a choice clause beside another unit is enclosed too, as in ((b | 5 | 6), 2)
+>                   +0
+> input 4:1:35: error E-SYN-100: units separated by commas in a DO part: it is a series (RR 3.2.1.b, 3.5.1.h); write semicolons between them, or enclose units that belong together, as in (a, b)
+> > : PROC VOID
+>                   +6
+> 

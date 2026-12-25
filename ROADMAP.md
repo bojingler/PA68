@@ -198,9 +198,6 @@ One to three lines each, what is open and where its details are. What has been d
 - [Beta 2] The library's hints for undeclared names: none for operators, modules in Markdown form, a directory without
   an index, a module found as an interface; the generators of module programs do not make some shapes yet
   (`doc/validation/generated.md`, "Generated programs with modules").
-- [Beta 1] A comma between the units of an enquiry, or of a THEN, ELSE, OUT, WHILE or DO part, is taken for a semicolon:
-  `IF b THEN 6, 5 ELSE 7 FI` yields 5. The Report has no such text (RR 3.4.1, 3.5.1), and Algol 68 Genie refuses it. In the
-  parentheses of a general pattern alone it is refused (`E-SYN-50`).
 - [Beta 2] Behind a comma that follows a mode, a priority or an operator, a declaration that begins with a mode
   indication (`MODE A = INT, A k = 3`, `OP QQ = (INT a) INT: a, FORMAT f = $ d $`) or `OP = =` is refused, `E-SYN-10` or
   `E-SYN-14`; behind a semicolon it is taken.

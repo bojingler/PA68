@@ -1,0 +1,96 @@
+packet @3:1
+  serial @3:1
+    closed @3:1
+      serial #2 @4:3
+        declarations @4:3
+          identity-decl b @4:8
+            TRUE @4:12
+            BOOL @4:3
+        declarations @4:18
+          identity-decl f @4:23
+            routine #2 @4:27
+              param x @4:32
+                INT @4:28
+              param y @4:35
+                INT @4:28
+              INT @4:38
+              dyadic + #6 @4:45
+                id x @4:43
+                id y @4:47
+            - @4:48
+        declarations @4:50
+          variable-decl k @4:54
+            int 0 @4:59
+            INT @4:50
+        assign @5:5
+          id k @5:3
+          apply #1 @5:10
+            id f @5:8
+            choice #1 @5:11
+              serial #1 @5:14
+                id b @5:14
+                int 3 @5:17
+              serial @5:18
+        closed @6:3
+          serial @6:4
+            loop @6:4
+              - @6:4
+              - @6:4
+              - @6:4
+              serial #1 @6:10
+                dyadic < #5 @6:12
+                  id k @6:10
+                  int 2 @6:14
+                assign @6:19
+                  id k @6:17
+                  int 3 @6:22
+              serial @6:23
+        assign @7:5
+          id k @7:3
+          apply #1 @7:10
+            id f @7:8
+            choice #1 @7:11
+              serial @7:14
+                id b @7:14
+              serial @7:21
+                int 1 @7:21
+              serial #1 @7:28
+                int 2 @7:28
+                int 3 @7:31
+        assign @8:5
+          id k @8:3
+          apply #1 @8:10
+            id f @8:8
+            choice #1 @8:11
+              serial @8:14
+                id b @8:14
+              serial #1 @8:21
+                int 1 @8:21
+                int 3 @8:24
+        closed @9:3
+          serial @9:4
+            loop @9:4
+              - @9:4
+              - @9:4
+              int 2 @9:7
+              - @9:9
+              serial #1 @9:12
+                assign @9:14
+                  id k @9:12
+                  int 1 @9:17
+                assign @9:22
+                  id k @9:20
+                  int 2 @9:25
+        assign @10:5
+          id k @10:3
+          apply #1 @10:10
+            id f @10:8
+            choice #2 @10:11
+              serial @10:16
+                id k @10:16
+              serial #1 @10:21
+                int 1 @10:21
+                int 2 @10:24
+              serial #1 @10:30
+                int 3 @10:30
+                int 4 @10:33

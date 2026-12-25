@@ -132,6 +132,31 @@ END
 - Where the enquiry did not end at its own `THEN`, `IN`, `DO` or bar, the missing symbol is told instead (`E-SYN-10`).
   Nor is it told where the parser refused something else in the enquiry, other than `E-SYN-35`.
 
+### `E-SYN-100`
+
+The units of a series have semicolons between them (RR 3.2.1.b). A series is every enquiry, both parts of a conditional
+clause, every out part, and the `WHILE` and the `DO` part of a loop.
+
+```algol68 refused E-SYN-100
+BEGIN
+  INT k := 3;
+  IF k > 1, k < 9 THEN print ("in"), print (newline) FI
+END
+```
+
+| What was meant | What to write |
+|---|---|
+| one after the other | a semicolon: `print ("in"); print (newline)` |
+| both conditions | an operator: `k > 1 AND k < 9` |
+| a display | parentheses: `IF b THEN (6, 5) ELSE (7, 8) FI` |
+| a choice clause beside another unit | parentheses: `((b \| 5 \| 6), 2)` |
+
+- It is told once a part, at its last comma, where the part ended at its own symbol.
+- In a brief clause over a truth value it is told of the part behind the first bar too. Over an integer that is the in
+  part of a case clause, which has commas.
+- Commas together with a semicolon, a declaration or a label are `E-SYN-34`. In the prelude or the postlude of a module
+  commas are `E-MOD-6`.
+
 ## Declarations
 
 ### `E-SYN-53`
