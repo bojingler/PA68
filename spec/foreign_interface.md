@@ -808,8 +808,8 @@ safety.
 A foreign call is a **cancellation-free region**: a logical task inside one is not cancelled (Foundation §8.6) until the
 call returns. The cancellation point is the return.
 
-Termination by jump of a parallel-clause constituent blocked in a `BLOCKING` call (Foundation §4.3) interrupts the call
-where the operating system permits (the runtime documents the mechanism). Otherwise it waits for its return.
+A constituent of a parallel clause that a jump terminates inside a foreign call is terminated when that call returns, a
+`BLOCKING` call included (Foundation §4.3). The jump does not interrupt the call.
 
 ### 5.5 Failures inside foreign code
 

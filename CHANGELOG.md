@@ -7,6 +7,8 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-25
 
+- **X257d4**: the companion on the foreign interface says in 5.4 what the Foundation's 4.3 has: a constituent inside a call of foreign code is
+  terminated when that call returns, one marked `BLOCKING` included.
 - **X257d3**: in the companion on the foreign interface two references lead to the bootstrap subset again, the examples run as they
   stand, `E-FFI-17` has its row, and what an interface records of `PURE` and of libraries is said as it is. A C function sees the zero
   pattern of what the program has not written, a blank for a character.
