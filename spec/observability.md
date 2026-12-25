@@ -209,6 +209,7 @@ The code of a failure is `F-` followed by the failure class of the manifest (Fou
 - `bounds`, `scope`, `nil dereference`, `undefined value`;
 - `integral overflow`, `real exception`, `division by zero`;
 - `loop step`, `deadlock`, `resource exhaustion`, `implementation`;
+- `transput`, `event not mended`;
 - `isolation` (§5.14) and `assertion` (O-4.3).
 
 Blanks in a class name become hyphens in the code: `integral overflow` is written `F-integral-overflow`.
@@ -318,6 +319,9 @@ Dynamic checks are optional and explicit (§0.6). The check set is a subset of:
 PA/68 switches `bounds`, `overflow` and `real` (the real exceptions under the `trap` policy). The other checks of the
 set are made always and are no names of `--check`: a tool refuses them as any name it does not know.
 
+`undefined` tells what the manifest lists in its section 7: a routine or a future that nobody gave is among it. Storage
+that nobody has written holds the zero pattern of its mode. Reading it is no failure.
+
 #### How checks are selected
 
 Checks are selected per compilation unit
@@ -327,7 +331,8 @@ Checks are selected per compilation unit
 
 The pragmat, wherever it stands in a compilation's texts, is read after the option and holds for the whole compilation.
 
-`bounds` covers subscripts, trims and the bounds comparison of a row assignation.
+`bounds` covers subscripts, trims and the bounds comparison of a row assignation. It also covers the place in `ELEM`,
+and the length of the row in `L bits pack` and of the string in `L bytes pack` (manifest §7).
 
 #### Defaults, and what a disabled check means
 
@@ -424,7 +429,8 @@ The field `kind` is the token class name:
 | a tag, a bold word that is not reserved | `tag`, `boldtag` |
 | a denotation | `int`, `real`, `bits`, `char`, `string` |
 | an operator, a pragmat, a bad token, the end | `operator`, `pragmat`, `bad`, `eof` |
-| a special symbol | itself: `(`, `)`, `[`, `]`, `,`, `;`, `:`, `:=`, `=`, `:=:`, `:/=:`, `@`, `\|`, `\|:` |
+| a special symbol | itself: `(`, `)`, `[`, `]`, `,`, `;`, `:`, `:=`, `=`, `\|`, `\|:` |
+| `:=:`, `:/=:`, `@` | that of the bold word they stand for: `IS`, `ISNT`, `AT` |
 | a format item | `$open`, `$close`, `$letter`, `$digits`, `$string`, `$sign`, `$point`, `$comma`, `$(`, `$)`, `$unit(`, `$unit)` |
 | a reserved bold word | its upper-case spelling |
 
@@ -651,21 +657,29 @@ ignores.
 |---|---|
 | O-2.1, O-2.3 | the diagnostic text format and positions |
 | O-2.2, O-3.4 | the severities, and the exit statuses 0 to 3 and 70 to 72 |
-| O-2.4 | the families `E-SYN`, `E-LEX`, `E-ID`, `E-MODE`, `E-CAP`, `E-EFF`, `E-PURE`, `E-IR`, `W-scope`, `W-conformity`, and the failure classes of the manifest §7 |
+| O-2.4 | every family but `E-SCOPE`, of which no code is given, and `E-RT`, whose code is never issued; the failure classes of O-3.1 but `isolation` |
 | O-3.1 to O-3.3 | the failure outcome report with the logical task path and the `AWAIT` propagation notes |
-| O-4.1 | the check set with every check enabled: `bounds`, `nil`, `scope`, `overflow` for integers, `assert`; `undefined` where the representation shows it |
-| O-5.1 to O-5.3 | the canonical dumps of every stage: `pa68lex`, `pa68skel`, `pa68parse`, `pa68modes`, `pa68ident`, `pa68coerce`, `pa68scope`, `pa68effects`, `pa68ir` |
-| O-5.4 | the stage ladder fixpoint: `make check-fixpoint`, for every driver of the toolchain |
-
-`isolation` is not applicable.
+| O-4.1 | the check set but `isolation`; `undefined` where the representation shows it; the names `bounds`, `overflow` and `real` by the option and by the pragmat |
+| O-4.2 | in an object and in an executable, in the section `.pa68`: the kind, the engine, the libraries and the C functions taken for pure; in an interface, in its header: the engine, the profile and the checks |
+| O-4.3 | `assert`; its check has no name and is always made |
+| O-5.1 to O-5.3 | a dump a stage, each by a tool of its own: `pa68lex`, `pa68skel`, `pa68parse`, `pa68modes`, `pa68ident`, `pa68coerce`, `pa68scope`, `pa68effects`, `pa68ir`; the C text by `pa68c` |
+| O-5.4 | the stage ladder fixpoint, of the native text too: `make check-fixpoint`, `make check-fixpoint-c`, for every driver of the toolchain |
+| O-6.1 | `PA68_WORKERS` |
+| O-7.1 | in the native text a line table and call frame information; in the C text the positions |
 
 ### What is not provided
 
-- the machine-readable form (O-2.5);
-- check selection by pragmat or option, and the artifact record (O-4.2);
-- contract syntax beyond `assert` (O-4.3);
-- the listing of abandoned failures (O-3.5);
-- scheduler controls, recording and exploration (O-6): one logical task runs, and deterministic bodies are elaborated
-  inline;
-- debug information beyond C `-g` through the C backend (O-7);
-- tracing (O-8).
+`spec/conformance.md`, section 10, says of most of it where a program meets it.
+
+| Item | What is missing |
+|---|---|
+| O-2.2, O-2.5 | `-Werror` and `--diagnostics=json`: unknown switches |
+| O-3.5 | the listing of abandoned failures; `PA68_DIAGNOSTICS` is not read |
+| O-4.1 | the check `isolation` |
+| O-4.2 | the section `.pa68.record`, and most of what it is to hold: the manifest version, the memory-model mode, the selection of dynamic isolation, the optimisation level; in an object also the profile and the checks |
+| O-4.2 | `--pa68-record`, and the error for records that disagree |
+| O-5.1 | the tool name `pa68` and its switch `--dump` |
+| O-5.3 | in the `coerced` dump the strengths and the balancing productions; in the `ir` dump the sharing classification and the effect class |
+| O-6 | every variable but `PA68_WORKERS`: none of them is read; `--explore` |
+| O-7 | the language code, the entities of O-7.2, `#line` directives, the package for gdb |
+| O-8 | `--explain-parallelization`, and traces |

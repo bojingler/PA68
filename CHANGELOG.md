@@ -7,6 +7,8 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-25
 
+- **X257b2**: the companion on observability says what PA/68 provides of it today: its last section stood as at the first stage (no check
+  selection, one task, no debug information). Two failure classes, what `bounds` and `undefined` cover and three kinds of the token dump are named.
 - **X257b**: the companion on observability (`spec/observability.md`) written anew with its contents and its numbers unchanged: a table of
   contents, a heading for every topic, tables where a sentence listed what each part is; dates, stages and decisions are gone.
 - **X257a2**: Companion V said four things of the build that did not hold: where the items of `PA68_VEC_TUNE` are listed, that whole-row work
