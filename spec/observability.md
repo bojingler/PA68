@@ -353,7 +353,7 @@ Every artifact shall record, in a form the toolchain can read back,
 Object files and interfaces carry the record in a named section (`.pa68.record`, analogous to the module exports
 section). Executables answer `--pa68-record` on the command line by printing it.
 
-Linking units whose records disagree on manifest version or memory-model mode is an error `E-MOD-10`. Disagreement on
+Linking units whose records disagree on manifest version or memory-model mode is an error `E-MOD-23`. Disagreement on
 check sets is permitted and reported by `--pa68-record`.
 
 ### O-4.3 Assertions

@@ -385,7 +385,7 @@ def self_test(tree, doc, options, frozen):
         return froz.replace(old, new)
     def versioned(v): return re.sub(r'pa68_version = "[^"]*"', 'pa68_version = "%s"' % v, sysio)
     def open_block(lines): return froz.rstrip("\n")[:-len("end")] + lines + "end\n"
-    last = [l.split()[0] for l in frozen_blocks(froz)[0][-1][1] if not l.startswith("change ")][-1]   # (a code of the open block) #
+    last = [l.split()[0] for l in frozen_blocks(froz)[0][-1][1] if not l.startswith("change ") and l.split()[1] != "reserved"][-1]   # (a code of the open block that a source writes) #
     renumbered = text.replace("| `E-EFF-3` |", "| `E-EFF-103` |")
     cases = [
         ("a row taken out of the catalogue", {doc: without_row("E-MOD-2")}, "E-MOD-2 is written by"),

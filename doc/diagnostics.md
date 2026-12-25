@@ -374,6 +374,7 @@ The module facility is Lindsey and Boom's (Companion M, spec/modules.md). Sectio
 | `E-MOD-20` | **an interface that this compilation cannot use**: [reasons, and what to do](diagnostics/modules.md#e-mod-20) | link | `tests/sep/linkage/run.sh` |
 | `E-MOD-21` | **a packet that cannot be compiled apart: no module text, several modules, too many nodes, or a declaration that an interface cannot describe**: [which](diagnostics/modules.md#e-mod-21) | interfaces | `tests/sep/refusals/run.sh` |
 | `E-MOD-22` | **a `POSTLUDE` in an input of a session**: an input is a declaration or a unit, and the clause behind the word would be the postlude of the module that the session makes of it | identification | `tests/repl/input_postlude.in` |
+| `E-MOD-23` | **linked units whose records disagree on the manifest version or the memory-model mode** (spec/observability.md O-4.2). No record of PA/68 holds either | never issued | — |
 
 ## The foreign interface (`E-FFI`)
 

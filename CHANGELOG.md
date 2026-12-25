@@ -7,6 +7,9 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-25
 
+- **X257b3**: units whose records disagree on the manifest version or the memory-model mode have a code of their own, `E-MOD-23` (reserved). The
+  companion on observability gave them `E-MOD-10`, which Companion M has for a trust status that is not permitted; that companion's table names
+  the new code too.
 - **X257b2**: the companion on observability says what PA/68 provides of it today: its last section stood as at the first stage (no check
   selection, one task, no debug information). Two failure classes, what `bounds` and `undefined` cover and three kinds of the token dump are named.
 - **X257b**: the companion on observability (`spec/observability.md`) written anew with its contents and its numbers unchanged: a table of

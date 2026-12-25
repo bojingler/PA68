@@ -251,6 +251,7 @@ LB defines the facility for the Report's language. These are the rules the exten
 | `E-MOD-13` | the pragmat `PR stop: revoke PR` in a packet that is not the particular program (§3.4 (8)) |
 | `E-MOD-14` | an access clause that invokes a module where the implementation cannot yet let it (§10); no rule of the facility |
 | `E-MOD-15` | a module declaration where the implementation cannot yet take it (§10): declared in a range where no access clause invokes (a session, a module compiled for itself); no rule of the facility |
+| `E-MOD-23` | units whose records disagree on the manifest version or the memory-model mode; `spec/observability.md` O-4.2 defines it |
 | `E-LEX-1` | retired by Foundation Amendment 6 |
 | `E-EFF-9` | an access clause that invokes a module inside a deterministic body or a pure routine text |
 | `F-scope` | the yield of an access clause is newer in scope than the clause's environ (§3.4 (5)) |
