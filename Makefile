@@ -2194,6 +2194,7 @@ check-sep: runtime $(S0)/pa68run $(S0)/pa68i $(S0)/pa68jrun
 > python3 tests/tools/sep-check.py --jobs 12 $(O) tests/sep
 > PA68_GC=stress python3 tests/tools/sep-check.py --jobs 12 --engines native,c $(O) tests/sep   # (the frames and maps an object registers)
 > python3 tests/tools/interface-check.py --jobs 12 $(O) tests/sep tests/septime
+> python3 tests/tools/septime-check.py --show-flags $(O) tests/septime   # (the timing check runs on demand: that it still finds the C path's switches)
 # (X252) generated programs whose modules publicize values that are or hold routines, compiled whole and apart, with and
 # without the optimiser on either side, against the generator's model.  make fuzz-publics SEED=n COUNT=n for more
 > python3 tests/tools/publics-gen.py --build $(S0) --seed 1 --count 40 --jobs 24

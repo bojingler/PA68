@@ -33,8 +33,8 @@ def sh(cmd, cwd, limit=900):
     return r.returncode, r.stdout, r.stderr
 
 def c_flags(s0):
-    """the C compiler's switches of the build's wrapper pa68cc (its program's line)"""
-    m = re.search(r'^\s*cc (.*?) -c "\$out\.c" -o "\$out\.o"', open(os.path.join(s0, "pa68cc")).read(), re.M)
+    """the C compiler's switches of the build's wrapper pa68cc (the line of its routine `compiled` that names the text)"""
+    m = re.search(r'^\s*\*\) cc (.*?) -c "\$1" -o "\$2";;', open(os.path.join(s0, "pa68cc")).read(), re.M)
     if not m: raise SystemExit("septime-check: the C compiler's switches are not found in pa68cc")
     return m.group(1)
 
@@ -198,8 +198,10 @@ def main():
     ap.add_argument("--switches", default="--opt"); ap.add_argument("--only", default="")
     ap.add_argument("--cells", action="store_true", help="print every placement's least time, both programs")
     ap.add_argument("--lto", action="store_true", help="(X178, a measurement) through C, the separate program's objects linked with a link-time optimisation")
+    ap.add_argument("--show-flags", action="store_true", help="only read the C compiler's switches from the wrapper and print them (in check-sep: this tool runs on demand)")
     a = ap.parse_args()
     s0 = os.path.join(os.path.abspath(a.build), "stage0"); rt = os.path.join(os.path.abspath(a.build), "rt")
+    if a.show_flags: print("septime-check: the C compiler's switches:", c_flags(s0)); return
     native = a.engine == "native"; cflags = "" if native else c_flags(s0)
     dirs = sorted(d for d in glob.glob(os.path.join(a.workloads, "*")) if os.path.isfile(os.path.join(d, "main.a68")))
     if a.only: dirs = [d for d in dirs if os.path.basename(d) in a.only.split(",")]

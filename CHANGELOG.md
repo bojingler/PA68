@@ -7,6 +7,9 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-25
 
+- **X263**: `make check-septime` finds the C compiler's switches in `pa68cc` again and times the programs through C. Since
+  X256c the wrapper calls the compiler in a routine of its own, and the tool stopped before its first program there; the
+  quick checks ask for the switches now (`--show-flags`).
 - **X259b**: with `--opt` a variable declared without a value starts afresh at every elaboration of its declaration. It kept
   what the last turn of a loop, a jump back, or another iteration of a parallel loop had left there, on every engine: the
   optimiser replaces the variable by a place in the frame, which is cleared once a call. A flexible row with bounds of its
