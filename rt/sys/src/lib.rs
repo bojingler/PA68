@@ -21,11 +21,17 @@ pub mod gc;
 // without this the language's own handler aborts the program (status 134).
 struct Checked;
 fn checked(p: *mut u8) -> *mut u8 {
-    if p.is_null() {
-        let _ = std::io::stderr().write_all(b"pa68: error F-resource-exhaustion: out of memory\n");
-        std::process::exit(71);
-    }
+    if p.is_null() { refused(); }
     p
+}
+/// Storage refused, here or to the collector: the program's end, on whose way nothing is allocated. So it goes to std's exit at
+/// once (which gives std's standard output a buffer of no size where it has none yet), and the held lines go out in the handler.
+#[cold]
+pub(crate) fn refused() -> ! {
+    ENDING.store(true, Ordering::Relaxed);   // (X260) this thread may hold the readers' lock: the end's writes do not ask for it
+    claim(process());
+    let _ = std::io::stderr().write_all(b"pa68: error F-resource-exhaustion: out of memory\n");
+    std::process::exit(71)
 }
 unsafe impl std::alloc::GlobalAlloc for Checked {
     unsafe fn alloc(&self, l: std::alloc::Layout) -> *mut u8 { checked(std::alloc::System.alloc(l)) }
@@ -121,7 +127,7 @@ pub extern "C" fn pa68_sys_alloc_zeroed(size: usize) -> *mut u8 {
 //   it may be the same file, made again): the lines of a file stay in the order of the program.
 // What moves is when another process sees the lines (PA68_OUT_LINES=1 in the environment: as they end), and
 // where the system's refusal of a write to a descriptor that is open for writing shows (a full device): at the
-// write that fills the block, or at the close; at the end of the program nobody is told, as before.
+// write that fills the block, at the close, or behind the program (`pa68_sys_flush_end`).
 struct Line { fd: i32, id: (u64, u64), same: (u64, u64), buf: Vec<u8>, pos: usize, done: Vec<u8>, hold: bool, refused: i32, writable: bool }
 const LINE_LIMIT: usize = 1 << 16;
 /// How many descriptors hold finished lines back: compiled code looks at it before a call of a C function.
@@ -131,7 +137,64 @@ static LINES: std::sync::Mutex<Vec<Line>> = std::sync::Mutex::new(Vec::new());
 static PENDING: AtomicI32 = AtomicI32::new(0);      // lines that hold something: a reader looks only when there are any
 static AT_EXIT: std::sync::Once = std::sync::Once::new();
 
-fn lines() -> std::sync::MutexGuard<'static, Vec<Line>> { LINES.lock().unwrap_or_else(|e| e.into_inner()) }
+// (X260) Every thread takes LINES: a worker that is about to call a C function writes out what the program has printed. So a
+// program may come to its end while another thread is in the system's write with the lock held, a write that would
+// end with the process. The end does what it does in a program with one thread: it waits until the write returns,
+// however long that is, and writes the rest behind it.
+/// The process of which a thread is in a write under LINES, 0 where none is (the child of a fork has another number).
+static WRITER: AtomicI32 = AtomicI32::new(0);
+thread_local!(static HOLDS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });   // whether this thread has LINES
+struct Held(std::sync::MutexGuard<'static, Vec<Line>>);
+impl std::ops::Deref for Held { type Target = Vec<Line>; fn deref(&self) -> &Vec<Line> { &self.0 } }
+impl std::ops::DerefMut for Held { fn deref_mut(&mut self) -> &mut Vec<Line> { &mut self.0 } }
+impl Drop for Held { fn drop(&mut self) { holds_lines(false); } }
+fn held(g: std::sync::MutexGuard<'static, Vec<Line>>) -> Held { holds_lines(true); Held(g) }
+/// Never in place, and `not_grown` always: so the frames of `pa68_sys_write` and `put` are no larger than they must be. Where a
+/// stack ends inside them the held lines are lost, so their size decides how often (tests/tools/ends-check.py reads it).
+#[inline(never)]
+fn holds_lines(on: bool) { HOLDS.with(|h| h.set(on)); }
+fn lines() -> Held { held(LINES.lock().unwrap_or_else(|e| e.into_inner())) }
+
+/// The end that comes first decides the status and the message, however long it waits for the lines: a later one, of another
+/// thread, sleeps here until the process is gone. Not where this thread has the lock, for its write or otherwise: the first end
+/// may be waiting for just that. The later one may have been interrupted with any other lock, and the first may need it behind
+/// its lines (the C library's exit): so the sleep ends three seconds behind the last write, and the later end goes on.
+/// ENDER: the process of which a thread has come to its end, below zero where that end does not leave through the C library's.
+static ENDER: AtomicI32 = AtomicI32::new(0);
+thread_local!(static ENDS_IT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
+fn claim(end: i32) {
+    if ENDS_IT.with(|e| e.get()) || HOLDS.with(|h| h.get()) { return; }
+    for _ in 0..3000 {
+        loop {
+            let e = ENDER.load(Ordering::Relaxed);
+            if e.abs() != end.abs() && ENDER.compare_exchange(e, end, Ordering::Relaxed, Ordering::Relaxed).is_ok() { ENDS_IT.with(|e| e.set(true)); return; }
+            std::thread::sleep(std::time::Duration::from_millis(1));
+            if WRITER.load(Ordering::Relaxed) != end.abs() { break; }
+        }
+    }
+}
+/// The handler of the C library's exit, which one thread alone gets into: it claims the end where nobody has, and sleeps for
+/// the one end that does not come through there as well.
+extern "C" fn at_exit() { if ENDER.load(Ordering::Relaxed) != process() { claim(process()); } pa68_sys_flush_all(); }
+
+/// LINES for an end of the program. None where nobody will give it back: this thread has it (a signal's handler, or storage
+/// refused under the lock), or a thread that the child of a fork does not have. A holder that is in no write is through
+/// at once, unless it waits for a lock that this thread was inside of when its signal came (the allocator's): three
+/// seconds, for all ends together.
+fn lines_at_end() -> Option<Held> {
+    static LEFT: AtomicI32 = AtomicI32::new(3000);
+    if HOLDS.with(|h| h.get()) { return None; }
+    loop {
+        if let Ok(g) = LINES.try_lock() { return Some(held(g)); }
+        let w = WRITER.load(Ordering::Relaxed);
+        if w != process() && (w != 0 || LEFT.fetch_sub(1, Ordering::Relaxed) <= 0) { return None; }
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
+}
+#[cfg(unix)]
+fn process() -> i32 { std::process::id() as i32 }
+#[cfg(target_os = "wasi")]
+fn process() -> i32 { 1 }   // (one process, with one thread)
 
 /// (W1) A descriptor's device and inode on WebAssembly, from wasi-libc's fstat: its struct stat begins with st_dev and st_ino
 /// (two words of 64 bits, of 144 bytes in all; std's MetadataExt of WASI is not stable)
@@ -179,6 +242,7 @@ fn size_limited() -> bool {
 /// limit refused has been answered by that write's error and is taken away, unless the thread held the signal back
 /// itself before (then what is pending stays for it).
 #[cfg(unix)]
+#[inline(always)]   // (the frame of `put`: see `holds_lines`)
 fn not_grown<T>(write: impl FnOnce() -> T) -> T {
     if !size_limited() { return write(); }
     #[repr(C)] struct SigSet { bits: [u64; 16] }
@@ -205,6 +269,8 @@ fn not_grown<T>(write: impl FnOnce() -> T) -> T {
 fn put(fd: i32, id: (u64, u64), s: &[u8]) -> std::io::Result<()> {
     if s.is_empty() { return Ok(()); }
     mark_put(fd, id, s.len());
+    let under = HOLDS.with(|h| h.get());   // (X260: what goes to the standard error is not)
+    if under { WRITER.store(process(), Ordering::Relaxed); }
     IN_OUTPUT.with(|f| f.set(true));
     let r = not_grown(|| match fd {
         1 => { let mut o = std::io::stdout(); o.write_all(s).and_then(|_| o.flush()) }   // (X121) its own buffer's error too
@@ -212,6 +278,7 @@ fn put(fd: i32, id: (u64, u64), s: &[u8]) -> std::io::Result<()> {
         _ => { let mut f = unsafe { File::from_raw_fd(fd) }; let r = f.write_all(s); let _ = f.into_raw_fd(); r }
     });
     IN_OUTPUT.with(|f| f.set(false));
+    if under { WRITER.store(0, Ordering::Relaxed); }
     r
 }
 
@@ -258,7 +325,7 @@ fn write_out(l: &mut Line) -> std::io::Result<()> {
 
 fn line_of(ls: &mut Vec<Line>, fd: i32) -> usize {
     if let Some(k) = ls.iter().position(|l| l.fd == fd) { return k; }
-    AT_EXIT.call_once(|| { extern "C" { fn atexit(f: extern "C" fn()) -> i32; } unsafe { atexit(pa68_sys_flush_all); } });
+    AT_EXIT.call_once(|| { extern "C" { fn atexit(f: extern "C" fn()) -> i32; } unsafe { atexit(at_exit); } });
     // (X76) finished lines wait where the descriptor is one that can be written and is no terminal, unless the environment
     // asks for every line as it ends. A descriptor that is not open, or not for writing, holds nothing back: a write
     // to it fails at the write, as it did
@@ -368,7 +435,7 @@ pub extern "C" fn pa68_sys_forward(fd: i32, n: i64) -> i64 {
 #[no_mangle]
 pub extern "C" fn pa68_sys_flush_all() {
     if IN_OUTPUT.with(|f| f.get()) { return; }
-    let Ok(mut ls) = LINES.try_lock() else { return };
+    let Some(mut ls) = lines_at_end() else { return };
     for l in ls.iter_mut() { if holds(l) { let r = write_out(l); note(l, r); } }
     count_pending(&ls);
     drop(ls);
@@ -382,7 +449,8 @@ pub extern "C" fn pa68_sys_flush_all() {
 #[no_mangle]
 pub extern "C" fn pa68_sys_flush_end(code: *mut i32) -> i32 {
     if IN_OUTPUT.with(|f| f.get()) { return -1; }
-    let Ok(mut ls) = LINES.try_lock() else { return -1 };
+    claim(process());
+    let Some(mut ls) = lines_at_end() else { return -1 };
     for l in ls.iter_mut() { if holds(l) { let r = write_out(l); note(l, r); } }
     let mut fd = -1;
     for l in ls.iter_mut() {
@@ -485,8 +553,9 @@ pub extern "C" fn pa68_sys_flush_fd(fd: i32) -> i32 {
 
 /// Ends the program from a signal handler (the machine stack is exhausted: rt/c/pa68par.c) with a message and a
 /// status. What the descriptors still hold is written first, unless this thread was inside an output call when the
-/// signal came or another thread holds the lines. Nothing else of an orderly end is done: the thread may hold any lock
-/// of the runtime or of the C library. (X203b, F6) So nothing here allocates or waits: the held text is written by the
+/// signal came; (X260) behind what another thread is writing, and no other thread writes or ends the program from
+/// then on: the lock is kept. Nothing else of an orderly end is done: the thread may hold any lock
+/// of the runtime or of the C library. (X203b, F6) So nothing here allocates or waits for such a lock: the held text is written by the
 /// system's write itself, and std's standard output is not asked (the layer flushes it behind every write it makes, so
 /// it holds nothing; its first use allocates its buffer, and the thread may have been inside the allocator: the end
 /// waited there for the allocator's lock). A file-size limit's signal is held back as at every write of the layer.
@@ -505,10 +574,12 @@ pub extern "C" fn pa68_sys_exit_now(code: i32, p: *const u8, n: usize) -> ! {
     let mut set = [0u64; 16];
     #[cfg(unix)]
     unsafe { sigemptyset(&mut set); sigaddset(&mut set, 25); pthread_sigmask(0, &set, std::ptr::null_mut()); }   // SIGXFSZ, SIG_BLOCK
-    let all = |fd: i32, b: &[u8]| { let mut k = 0; while k < b.len() { let r = unsafe { write(fd, b[k..].as_ptr() as *const std::ffi::c_void, b.len() - k) }; if r <= 0 { break; } k += r as usize; } };
-    if !IN_OUTPUT.with(|f| f.get()) {
-        if let Ok(ls) = LINES.try_lock() { for l in ls.iter() { all(l.fd, &l.done); all(l.fd, &l.buf); } }
-    }
+    let all = |fd: i32, b: &[u8]| { let mut k = 0; while k < b.len() { let r = unsafe { write(fd, b[k..].as_ptr() as *const std::ffi::c_void, b.len() - k) };
+        if r > 0 { k += r as usize; } else if r == 0 || std::io::Error::last_os_error().raw_os_error() != Some(4) { break; } } };   // (EINTR)
+    claim(-process());
+    let ls = if IN_OUTPUT.with(|f| f.get()) { None } else { lines_at_end() };   // (X260: not given back)
+    WRITER.store(process(), Ordering::Relaxed);
+    if let Some(ls) = &ls { for l in ls.iter() { all(l.fd, &l.done); all(l.fd, &l.buf); } }
     unsafe { let _ = write(2, p as *const std::ffi::c_void, n); _exit(code) }
 }
 
@@ -974,6 +1045,7 @@ pub extern "C" fn pa68_sys_error_text(code: i32, buf: *mut u8, cap: usize) -> i6
 
 #[no_mangle]
 pub extern "C" fn pa68_sys_exit(code: i32) -> ! {
+    claim(process());
     gc::pa68_gc_report();
     pa68_sys_flush_all();
     std::process::exit(code)

@@ -255,6 +255,33 @@ The compiled engines hold lines in the system layer (`rt/sys/src/lib.rs`), for e
 - A new way for a program to wait writes the finished lines out before.
 - A new way out of a program goes through the layer's exit.
 
+### The lock
+
+The lines of all descriptors lie under one lock (`lines`). A worker that is about to call a C function takes it too, and
+writes out what the program has printed.
+
+### The lock at an end
+
+An end of the program takes the lock with `lines_at_end`:
+
+- It waits for as long as another thread is in the system's write (`WRITER`), as a program with one thread does.
+- It never waits for its own thread (`HOLDS`), nor for the write of a thread that the child of a `fork` does not have.
+- A thread that has the lock and is in no write is through at once. Where it hangs, the end goes on after a while.
+- A `fork` or a signal may come while the lock is held without a write: then the end goes on after a while, too.
+
+A new way out of a program uses it, because "held" is not "nothing to do".
+
+### Which end decides
+
+While an end waits another one may come. The first claims (`claim`).
+
+- A later end sleeps until the process is gone, but no longer than a while behind the last write: it may hold a lock that
+  the first one needs.
+- It does not sleep where its thread has the lines: the first end waits for that.
+- The handler of the C library's `exit` claims where nobody has. It sleeps for a signal handler's end alone: every other
+  leaves through the same `exit`.
+- Refused storage claims, and goes to the `exit` at once: nothing is allocated on its way.
+
 ### Refusals
 
 The prelude looks at the answer of every write. Where held text is refused on another occasion, that is noted with the
@@ -308,4 +335,5 @@ that is `NIL`. The natively compiled engines do the same through mode descriptor
 | bounds of lines and pages | `tests/transput/compressed_lines.a68`, `line_room.a68`, `newpage_read_in.a68` |
 | a stream asked again at its end | `tests/tools/mended-check.py` |
 | when lines are written, from outside | `tests/tools/writes-check.py`, `pipes-check.py` |
+| the end of a program beside a thread that writes | `tests/native/ends_test.c`, `tests/tools/ends-check.py` |
 | the texts of numbers | `tests/tools/realwrite-check.py`, `realread-check.py` |

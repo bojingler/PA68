@@ -181,6 +181,8 @@ It cannot judge a trim whose bounds are expressions. The programs above are for 
 
 - `tests/tools/writes-check.py` counts the writes into a pipe and onto a terminal, holds the order of several
   descriptors of one file, and sees that a line is there before the program waits for an answer.
+- `tests/tools/ends-check.py` ends programs while a worker writes their lines out, and `tests/native/ends_test.c` does so
+  with the system layer alone.
 - `tests/tools/mended-check.py` asks for the end of a stream again, behind a routine that says it has mended the
   condition.
 

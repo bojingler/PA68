@@ -279,6 +279,11 @@ One to three lines each, what is open and where its details are. What has been d
   found it takes idle workers before younger children.
 - [Beta 2] A compiled session does not give the data stack back after an input that failed (six inputs with a local
   row of 200 MB exhaust it); a row too large for the data stack or the system is refused without a position.
+- [later] Held lines that are lost loudly, with status 71: through C where the stack ends inside the output (a recursion that
+  prints at every level: 18 of 64 sizes of the stack), and where storage is refused while a line is taken in. A look for
+  eight kilobytes before the lock cures the first and is no remedy: the least stack on which a callback can print goes
+  from 12 to 18 KiB (`makecontext`), from 14 to 22 (`sigaltstack`).
+- [later] A standard output that a C function closes (`close (1)`) loses the lines printed later, with status 0.
 - [Beta 2] Rows with elements that end at `max int`: the prelude forms `UPB s + 1` (such a text cannot be written,
   read or associated), `KERNELS`'s `first_where` and `last_where` form `hi + 1` and `lo - 1`.
 - [later] Foreign code that names the runtime's internal entries is not supported (`doc/foreign.md`): a

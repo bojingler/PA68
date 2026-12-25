@@ -1655,9 +1655,14 @@ $(O)/counted/blocks.o: tests/native/blocks.c
 # workers, no data limit, on every engine (tests/tools/limited.py); it comes before every check that compiles the
 # run tests
 # (X76) how often a program asks the system to write: the finished lines of an output that is no terminal wait for a block
-check-writes: runtime $(S0)/pa68run
+check-writes: runtime $(S0)/pa68run $(S0)/pa68i $(S0)/pa68jrun
 > $(CC) -std=gnu11 -O1 $(PA68_ARCH) -shared -fPIC tests/native/countwrites.c -o $(RT)/libcountwrites.so
 > for c in pa68nc pa68cc; do python3 tests/tools/writes-check.py --compiler "$(S0)/$$c --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" --shim $(RT)/libcountwrites.so || exit 1; done
+# (X260) the end of a program while another thread writes its lines out: every end of the system layer alone, beside a thread
+# that a full pipe keeps in its write; and programs on every engine whose workers' writes are made slow
+> $(CC) $(PA68_CFLAGS) tests/native/ends_test.c $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/ends_test && $(RT)/ends_test
+> $(CC) -std=gnu11 -O1 $(PA68_ARCH) -shared -fPIC tests/native/slowwrites.c -o $(RT)/libslowwrites.so
+> python3 tests/tools/ends-check.py --build $(O) --shim $(RT)/libslowwrites.so
 # (X151) and when it reads: a named pipe and the standard input by its name read line by line on every engine, a constituent beside a read that waits, a long file read in a window
 > python3 tests/tools/pipes-check.py --build $(O)
 # (X213, D118) a routine for the end of a stream that yields TRUE: the end is asked of the descriptor again, a pipe and a

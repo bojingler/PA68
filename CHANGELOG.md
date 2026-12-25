@@ -7,6 +7,10 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-25
 
+- **X260a**: the end of a program waits for a write of its output that another thread is in. A worker with a future that
+  nobody awaits writes the program's lines out before it calls a C function; where the program ended meanwhile, by its
+  last unit, a jump to `stop` or an exhausted stack, those lines were lost, with status 0, and a refusal of that
+  write was not told. The end now takes as long as that write, as in a program with one thread, and of two ends the first decides.
 - **X262d**: reading into a name of a row or a structure that is `NIL` went on without a word on every engine, and the items
   behind it got its values: `get (f, (nowhere, n))`. It is `F-nil-dereference` now, before anything of the list is read.
   And the compiled engines passed over names of rows and structures that a row, a structure or a united value holds

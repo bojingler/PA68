@@ -94,7 +94,8 @@ stack back to the system.
 
 The whole program ends (`pa68_sys_exit_now`):
 
-- The standard output is written out, unless the thread was inside an output call.
+- What the descriptors hold is written out, behind what another thread is writing. Not where the thread itself was inside
+  an output call.
 - Nothing else of an orderly end is done and nothing is allocated, because the thread may hold any lock.
 - The line names a path only for the program's own task and a constituent of a parallel clause.
 

@@ -476,8 +476,8 @@ fn thread_known() {
         }
     })
 }
-/// (X229) A thread that does not take part in the collections asks for a block: the program ends (no lock is taken and
-/// nothing waits: `pa68_sys_exit_now`).
+/// (X229) A thread that does not take part in the collections asks for a block: the program ends (no lock of the
+/// collector or the pool is taken: `pa68_sys_exit_now`, which waits for the lines alone).
 #[cold]
 #[inline(never)]
 fn not_taking_part() -> ! {
@@ -606,10 +606,7 @@ fn gc_make() {
     }
 }
 
-fn out_of_memory() -> ! {
-    let _ = std::io::stderr().write_all(b"pa68: error F-resource-exhaustion: out of memory\n");
-    std::process::exit(71);
-}
+fn out_of_memory() -> ! { crate::refused() }
 
 fn class_of(total: usize) -> usize {
     // the smallest class holding `total` bytes (header included); callers keep total <= 32768

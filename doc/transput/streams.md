@@ -78,6 +78,21 @@ So a program never waits while it holds a finished line that somebody else is wa
 
 What changes is when another process sees the lines. A program that is killed loses what it holds, up to 64 KiB.
 
+### At the end of the program
+
+The end waits until the lines are out, also where another thread is writing them. That may be a worker with a future that
+nobody awaits: it writes them before it calls a C function.
+
+So a slow reader delays the end, and nothing is lost. A reader that has stopped keeps the program, as it does without a
+worker: a stopped process, a halted terminal, a full pipe that only the program itself reads.
+
+### When two ends meet
+
+Of two ends the first decides the status, also while it waits. A failure counts as an end once its message is out.
+
+An `exit` that a C function calls in another thread decides even as the second, because the C library lets one thread
+through its `exit`.
+
 ### Every line at once
 
 `PA68_OUT_LINES=1` in the environment makes a program write every line when it ends, whatever the output is.
@@ -213,6 +228,7 @@ a file until a read yields nothing.
 
 - `make check-writes` is the other end of pipes and terminals: which lines have come when the program waits, how many
   writes there were, answers line by line, ill-formed bytes against Python's decoder.
+- `tests/tools/ends-check.py`, in the same target, ends programs on every engine while a worker writes.
 - `tests/tools/fullout-check.py` runs programs on a full device and with a limit on the size of files.
 - `tests/run`: `outline*`, `flush_book`, `files_held`, `foreign_order`, `files_anew`, `files_flags`, `files_devices` and
   `device_full`. `tests/transput`: `stream_space`, `stream_line_ends`, `stream_over` and `fail_stream_over_*` have the
