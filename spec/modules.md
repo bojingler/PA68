@@ -675,10 +675,15 @@ The packets of the standard environment are the standard prelude; no module call
 
 Exactly one packet of a program is a particular program (`E-MOD-11` otherwise).
 
-The module indications of a packet shall be absent from the nest they go into (LB 10.6.1.c to e). It is `E-MOD-12` when
+The module indications of a packet shall be absent from the nest they go into (LB 10.6.1.c to e). Two packets of a
+program that declare one module indication are `E-MOD-12`.
 
-- two packets of a program declare one module indication;
-- the indication is found for a module call in two places of the search path that both declare it.
+#### A module in two places of the search path
+
+Where two places of the search path declare the module of a module call, the first is taken, and nothing is told. So a
+program's own copy of a library's module stands before the library's.
+
+An interface is taken before a source, wherever the two lie (§10.1).
 
 #### Compatible packets
 

@@ -116,7 +116,7 @@ The programmer is responsible for the correspondence between the required mode a
 compiler checks only that the required mode is mappable (§3).
 
 A mismatch is undefined behaviour outside the language, and the manifest records that such programs have no
-compatibility guarantee.
+compatibility guarantee (manifest §7).
 
 ```algol68 program holes.a68
 BEGIN
@@ -143,8 +143,7 @@ A hole in a routine text is elaborated at every call of the routine.
 
 An object is one the linker knows by its symbol. Two things are none:
 
-- an object that every thread has for itself: `errno` is not even a symbol in the C library, and the intrinsic of §6
-  yields it;
+- an object that every thread has for itself: `errno` is not even a symbol in the C library (§5.5 says how it is read);
 - a C array: its name would need bounds, which C does not say. A pointer to its first element with a number beside it is
   §3.1's way.
 
@@ -413,7 +412,7 @@ the address of the element storage or location.
 - The PA/68 program observes the writes after the call returns (the call is a sequence point; §5.1).
 
 No mapping yields a PA/68 row or name created by foreign code. Foreign memory enters the language only as a `FOREIGN`
-handle or by copying through intrinsics.
+handle, or where a C function copies it into storage that the program lends.
 
 ### 3.3 Platform modes
 
@@ -448,7 +447,8 @@ The standard prelude declares them (`rt/prelude/gen_standard.py`), since it is t
 ### 4.1 Borrowing
 
 The storage behind a borrowed parameter is valid from the moment the call begins to the moment it returns. The foreign
-code shall not retain its address (`E-FFI-3` cannot be checked; the manifest classifies retention as undefined).
+code shall not retain its address (`E-FFI-3` cannot be checked; the manifest classifies retention as undefined, manifest
+§7).
 
 #### The collector does not move it
 
@@ -471,7 +471,7 @@ An element of a flexible row is given to a C function as a value, or from a fixe
 
 Memory allocated by foreign code is never managed by the collector and is never a PA/68 name.
 
-It is referred to through `FOREIGN` handles and released by the foreign code (or by an intrinsic that frees it, §6).
+It is referred to through `FOREIGN` handles and released by the foreign code.
 
 ### 4.3 The `FOREIGN` mode
 
@@ -486,8 +486,8 @@ A `FOREIGN` value is an opaque handle: a C pointer or token as a bit pattern.
 `FOREIGN` is a structure, not a plain `BITS`. So it is a distinct mode for identification and overloading, and cannot be
 confused with, added to or shifted like a bit pattern.
 
-`FOREIGN` is **shareable** (Foundation §5.2) because it contains no name. That is harmless: nothing in the deterministic
-subset can follow a handle, since every foreign call is ineligible there (§5).
+`FOREIGN` is **shareable** (Foundation §5.2) because it contains no name. That is harmless: in the deterministic subset
+only a C function marked `PURE` can follow a handle (§5.2), and for the mark the programmer answers.
 
 #### The null handle, and a handle made of an address
 
@@ -822,8 +822,8 @@ diagnostic. No postlude runs (companion document M §3.4).
 
 Error reporting by convention (return values, `errno`) is the program's business.
 
-`errno` is available as the intrinsic `errno`, read on the calling logical task immediately after the call, before any
-scheduling point.
+C's `errno` is available through a routine of the library, read on the calling logical task immediately after the call,
+before any scheduling point.
 
 ### 5.6 Outcomes held until the foreign call returns
 
@@ -856,7 +856,10 @@ Where several outcomes would wait, the first one does and the others are discard
 ## 6. Runtime intrinsics (`NEST PA68 "…"`)
 
 Intrinsics are the fixed-name, fixed-semantics operations through which the standard prelude and the runtime core, which
-are PA/68 text, reach the hardware layer. They are eligible primitives only where this table says so.
+are PA/68 text, reach the runtime. They are eligible primitives only where the table of 6.1 says so.
+
+The table has the names that are promised. The texts of the standard environment use others, which are PA/68's own
+(§12.1).
 
 Names are case-insensitive bold-free strings. The catalogue is versioned with the runtime ABI.
 
@@ -864,31 +867,10 @@ Names are case-insensitive bold-free strings. The catalogue is versioned with th
 
 | Intrinsic | Mode | Semantics | Eligible |
 |---|---|---|---|
-| `atomic load int`, `atomic load bits` | `PROC (REF INT) INT`, `PROC (REF BITS) BITS` | sequentially consistent load | no |
-| `atomic store int`, `atomic store bits` | `PROC (REF INT, INT) VOID` … | sequentially consistent store | no |
-| `atomic cas int`, `atomic cas bits` | `PROC (REF INT, INT, INT) BOOL` | compare-and-swap, yields success | no |
-| `atomic add int` | `PROC (REF INT, INT) INT` | fetch-and-add | no |
-| `fence` | `PROC VOID` | full memory fence | no |
-| `thread start` | `PROC (PROC VOID) FOREIGN` | start an operating-system worker thread running the routine (a durable trampoline); runtime use only | no |
-| `thread park`, `thread unpark` | `PROC VOID`, `PROC (FOREIGN) VOID` | futex-style wait and wake | no |
-| `fiber new` | `PROC (PROC VOID, INT) FOREIGN` | allocate a stack of the given size and a context for a logical task | no |
-| `fiber switch` | `PROC (FOREIGN) VOID` | transfer control to the fiber; returns when switched back | no |
-| `fiber free` | `PROC (FOREIGN) VOID` | release a finished fiber | no |
-| `raw alloc`, `raw free` | `PROC (INT) FOREIGN`, `PROC (FOREIGN) VOID` | unmanaged memory for the hardware layer; never a PA/68 name | no |
-| `gc alloc` | `PROC (INT, INT) FOREIGN` | managed allocation of size and layout descriptor (runtime ABI); used by generated code only | no |
-| `clock monotonic`, `clock real` | `PROC LONG INT` | nanoseconds | no |
 | `stdin`, `stdout`, `stderr` | `INT` | descriptors | — |
-| `read bytes`, `write bytes` | `PROC (INT, REF [] SHORT SHORT BITS) INT` | descriptor transfer of bytes, `BLOCKING` | no |
-| `open file`, `close file`, `seek file` | per the runtime ABI | `BLOCKING` | no |
-| `environment` | `PROC (STRING) STRING` | variable lookup | no |
-| `arguments` | `PROC [] STRING` | command line, element 1 the program | no |
-| `spawn` | `PROC ([] STRING, INT, INT, INT) INT` | start a process with descriptors; yields a handle | no |
-| `wait process` | `PROC (INT) INT` | exit status, `BLOCKING` | no |
-| `errno` | `PROC INT` | last error of the calling task | no |
-| `exit` | `PROC (INT) VOID` | terminate the program after Foundation §8.9 shutdown | no |
+| `errno` | `PROC INT` | the last error of the runtime's own calls of the system; C's `errno` is another thing (§5.5) | no |
 | `callback` | `PROC (P) FOREIGN` with `P` a routine mode that maps as a callback (§3.1) | makes a durable trampoline (§4.4) | no |
 | `release callback` | `PROC (FOREIGN) VOID` | ends one (§4.4) | no |
-| `utf8 of`, `string of utf8` | `PROC (STRING) [] SHORT SHORT BITS`, `PROC ([] SHORT SHORT BITS) STRING` | conversions between the UCS-4 internal representation and UTF-8 bytes; pure functions | yes |
 
 ### 6.2 The two that a program may name
 
@@ -899,8 +881,8 @@ They are the two intrinsics a program may name: `E-FFI-8` does not apply to them
 
 ### 6.3 Who reaches the others
 
-No intrinsic is in the Report's standard environment. They are reached through the library prelude (Foundation §9.4) by
-the runtime and by the `SYSIO` module.
+No intrinsic is in the Report's standard environment. `stdin`, `stdout`, `stderr` and `errno` are identifiers of the GNU
+compatibility prelude (`--gnu`), which the `SYSIO` module uses.
 
 User programs use the standard environment instead, except `callback` and `release callback`. Those a program declares
 for every signature it hands to C for longer than a call (§4.4).
@@ -1099,13 +1081,20 @@ END
 
 ### 9.4 An intrinsic
 
-The intrinsic of this example is one of the catalogue's that a runtime's scheduler uses. PA/68 does not provide it under
-this name (§12.1).
+`callback` makes of a comparison a function that C can keep. Here it serves one call of `qsort`, and `release callback`
+ends it.
 
 ```algol68 fragment
-PROC (REF INT, INT, INT) BOOL cas = NEST PA68 "atomic cas int";
-INT level := 0;
-WHILE NOT cas (level, 0, 1) DO SKIP OD    # acquire #
+BEGIN
+  MODE Order = PROC (REF INT, REF INT) INT32;
+  PROC durable = (Order o) FOREIGN: NEST PA68 "callback";
+  PROC let_go = (FOREIGN stub) VOID: NEST PA68 "release callback";
+  PROC (REF INT, INT, INT, FOREIGN) VOID c_qsort = NEST C "qsort";
+  [1 : 4] INT data := (3, 1, 4, 2);
+  FOREIGN falling = durable ((REF INT a, REF INT b) INT32: SHORTEN SIGN (b - a));
+  c_qsort (data[1], UPB data, 8, falling);    # 4, 3, 2, 1 #
+  let_go (falling)
+END
 ```
 
 ---
@@ -1321,13 +1310,12 @@ arguments and environment, clock.
 The ALGOL 68 side reaches it through the GNU POSIX names of `ga68compat` (`fopen`, `fgets`, `fputs`, `argv`, …). So the
 ga68-built stage 0 and the stage 1 built by PA/68 share one `SYSIO` module.
 
-#### The catalogue of §6
+#### The names that are not promised
 
-Of the names given in §6 `callback`, `release callback`, `stdin`, `stdout`, `stderr` and `errno` are provided. The rest of
-the catalogue is not.
+Every name of §6.1 is provided. The other named operations are PA/68's own: no release promises them, and a program
+cannot name them (`E-FFI-8`).
 
-It is meant for a runtime whose scheduler, fibers and collector are PA/68 text. Those of this runtime are C and Rust
-(`rt/c`, `rt/sys`).
+The scheduler, the fibers and the collector of the runtime are C and Rust (`rt/c`, `rt/sys`).
 
 ### 12.2 Calls of C functions
 

@@ -7,6 +7,9 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-25
 
+- **X257i**: the owner has decided the twelve points where a companion of `spec/` and the build disagree. The texts say now what is there: a dump tool
+  for every stage, the first of two places for a module, six intrinsics, integers that wrap with the check off. Four things are still to be built
+  before 1.0 and named so: the record of an artifact, the message at a fault in C, C's `errno`, and debug information for native programs.
 - **X261c**: a bold choice clause has the words of its own kind: `ELSE` and `ELIF` in a case or a conformity clause, `OUT`
   and `OUSE` in a conditional clause are refused, `E-SYN-10`, with the word that is due. They were taken for one another.
   A program that has one writes the other word: `CASE k IN a, b OUT c ESAC`.

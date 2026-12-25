@@ -1043,6 +1043,13 @@ newline mends the line, whatever it yields (`doc/transput.md`).
 | a false `assert` contract (observability companion O-4.3) | runtime, when the `assert` check is enabled | failure | `assertion` |
 | internal inconsistency detected by the runtime | runtime | failure | `implementation` |
 
+### Foreign code
+
+| Situation | Detection | Policy | Failure class |
+|---|---|---|---|
+| a hole onto C whose required mode does not agree with the type of the C function or object (`spec/foreign_interface.md` §2.1) | none but whether the mode has a C type (`E-FFI-2`) | undefined behaviour outside the language | none |
+| C code that keeps the address of storage lent to it beyond the call (`spec/foreign_interface.md` §4.1) | none: it cannot be checked (`E-FFI-3` is never issued) | undefined behaviour outside the language | none |
+
 ### The scope of a heap name
 
 A name made by a heap generator has the scope of the environ of the particular program's label layer (RR 5.2.3.2.a, Case

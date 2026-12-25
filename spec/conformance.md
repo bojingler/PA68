@@ -13,8 +13,8 @@ This statement says, construct by construct, what the implementation does of
 
 A construct is implemented, or excluded by name with the reason and the place where a program meets the exclusion.
 
-Two more kinds are named, each with what there is instead: an optional construct that is not there, and a rule that the
-build does not keep.
+Two more kinds are named, each with what there is instead: an optional construct that is not there, and a rule that
+stands and that release 1.0 is still to keep.
 
 ### What stands elsewhere
 
@@ -49,7 +49,7 @@ change.
 | **otherwise** | implemented, and not as the specification says; the row says how, and why |
 | **excluded** | left out by a decision of PA/68's owner or of a companion; the row says what a program meets instead, and “not in 1.0” where release 1.0 is without it |
 | **optional** | the Foundation leaves the construct to the implementation, and it is not there; the row says what a program meets instead |
-| **not provided** | there is a rule for it that the build does not keep, and no decision about it; the row says what there is instead |
+| **not provided** | the rule stands, and release 1.0 is to keep it; the row says what there is instead |
 
 ### What “not in 1.0” means
 
@@ -667,7 +667,7 @@ puts it and the modules invoked with it on the stack.
 |---|---|---|
 | `PUB`, revelations, `PUB MODULE`, `ACCESS PUB` (M §3.2, §3.5, §4.1, §4.2) | yes | `PUB` where nothing can be publicized is `E-MOD-7`; two revealed declarations that are not independent `E-MOD-3` |
 | modules found by their names (M §6; spec/modules.md 10) | chosen | `name.a68` beside the program, in a directory of `-I`, in the installation's library, and in the other directories `doc/options.md` names; none found is `E-MOD-2` |
-| a module indication that two places of the search path declare (M §6.3) | otherwise | the first file on the search path that declares the module is taken, so a program's own copy stands before the library's; `E-MOD-12` is told for two packets of one program and twice in one range |
+| a module indication that two places of the search path declare (M §6.3) | yes | the first file on the search path that declares the module, an interface before a source (M 10.1); so a program's copy stands before the library's; `E-MOD-12` is told for two packets of a program and twice in a range |
 | selective import (M §4.3) | excluded | not in 1.0: `ACCESS M [x]` is a syntax error (`E-SYN-23`); `E-MOD-4` is never issued |
 | an access clause naming the standard environment | otherwise | `ACCESS STANDARD` is `E-MOD-18`: its declarations are seen everywhere |
 | a module hidden by a mode, an operator or a priority of a range around the access clause | yes | `E-MOD-19` |
@@ -704,14 +704,14 @@ Interfaces, their digests and the mark of trust are there (section 7, and separa
 | the padding a C function sees is zero; what it writes into a value it was given is lost | chosen | `tests/ffi/padding.a68`, `tests/ffi/written.a68` |
 | intrinsics (`NEST PA68`) outside the units of the standard environment | yes | `E-FFI-8`, but for `callback` and `release callback`, which a program declares for itself (F §4.4) |
 | an unknown intrinsic name inside those units (`E-FFI-7` by F §10) | otherwise | a failure where it is reached, not a refusal (F §12) |
-| the catalogue of intrinsics (F §6), but for `callback`, `release callback`, `stdin`, `stdout`, `stderr` and `errno` | not provided | a call of such an intrinsic is the failure `F-implementation`; what the catalogue is for is C and Rust in this runtime, and the standard environment has intrinsics of other names (F §12.1) |
+| the intrinsics `callback`, `release callback`, `stdin`, `stdout`, `stderr` and `errno` (F §6.1) | yes | a program declares the first two (F §6.2); the others are identifiers under `--gnu` |
 | the diagnostic of a fault inside a C function, with the position of the hole (F §5.5) | not provided | the program ends by the system's signal, without a line of PA/68's |
-| `errno` as an intrinsic, read behind a C call (F §5.5, §6.1) | otherwise | the last error of the runtime's own calls of the system (below) |
+| C's `errno` read behind a call, by a routine of the library (F §5.5) | not provided | the library has no such routine (below) |
 
 #### `errno`
 
-The intrinsic serves the GNU compatibility prelude, whose identifier `errno` it is under `--gnu`. It yields the last
-error of the runtime's own calls of the system. In PA/68's dialect no program names it (`E-FFI-8`).
+The intrinsic `errno` serves the GNU compatibility prelude, whose identifier `errno` it is under `--gnu`. It yields the
+last error of the runtime's own calls of the system, not C's. In PA/68's dialect no program names it (`E-FFI-8`).
 
 What was tried for the C library's own: a hole onto `__errno_location` that yields `FOREIGN`, read with `memmove`. PA/68
 does not promise that this holds, because its own work between the two calls can change C's `errno`.
@@ -758,9 +758,10 @@ There is no isolation check (section 7).
 | Construct | Status | Where a program meets it |
 |---|---|---|
 | a record in every artifact, asked with `--pa68-record`, and compared (O-4.2) | not provided | a part of it is there under another name (below); `E-MOD-23` is never issued |
-| the tool `pa68` and its switch `--dump` (O-5.1) | not provided | a dump a stage by a tool of its own, `pa68lex` to `pa68ir`, and the C text by `pa68c`; `--dump` is an unknown switch (status 2) |
-| what the `coerced` and the `ir` dump show (O-5.3) | not provided | the coercions without their strengths and the balancing productions; an instruction a line without its sharing classification and effect class |
-| the language code and the entities of the debug information, `#line` directives in the C text (O-7.1, O-7.2) | not provided | the native text has a line table and call frame information, the C text the positions in tables of its own |
+| a dump of every stage, by a tool of its own (O-5.1 to O-5.3) | yes | `pa68lex`, `pa68skel`, `pa68parse`, `pa68modes`, `pa68ident`, `pa68coerce`, `pa68scope`, `pa68effects`, `pa68ir`; the C text by `pa68c` |
+| in the `coerced` dump the strengths and the balancing productions, in the `ir` dump the sharing classification and the effect class (O-5.3) | excluded | not in 1.0: the dumps show the coercions and the instructions without them |
+| the language code of the debug information, `#line` directives in the C text; for native programs the entities of the constructs, and the package for gdb (O-7) | not provided | the native text has a line table and call frame information, the C text the positions in tables of its own |
+| the variables of a program compiled through C and of a session in the debug information, ALGOL 68 expressions in gdb (O-7.2, O-7.3) | excluded | not in 1.0: through C a debugger shows the names of the C text, and gdb takes expressions in C syntax |
 
 #### What an artifact records
 
@@ -792,7 +793,7 @@ Neither is lifted in 1.0. A module compiled for linking
 | Construct | Status | Where a program meets it |
 |---|---|---|
 | diagnostics as JSON (`--diagnostics=json`), `-Werror`, `PA68_DIAGNOSTICS`, recording and replay (`PA68_REPLAY`; O-2.5, O-6) | excluded | not in 1.0: the switches are unknown (status 2), the variables are not read (a failure is a line of text under `PA68_DIAGNOSTICS=json`); `E-RT-1` is never issued |
-| the scheduler's seed and forced suspension, exploration, the debugger's package, explained parallelization, traces (O-6 to O-8) | excluded | not in 1.0: no construct of the language; the positions and names a debugger reads are there (`doc/native.md`) |
+| the scheduler's seed and forced suspension, exploration, explained parallelization, traces (O-6, O-8) | excluded | not in 1.0: no construct of the language; the switches are unknown (status 2), the variables are not read |
 
 ---
 

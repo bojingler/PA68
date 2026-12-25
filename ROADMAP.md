@@ -2,7 +2,7 @@
 
 *ALGOL 68 is dead. And we have killed it, with our compilers that were never finished.*
 
-What comes next, and by what the releases are reached (last update 2026-12-22). What has landed is in
+What comes next, and by what the releases are reached (last update 2026-12-25). What has landed is in
 `CHANGELOG.md`, the long account of each change in its commit message. The normative basis is the Foundation
 Specification in `spec/`; the implementation documents are in `doc/`; the checks that gate every commit are in
 `doc/validation.md`. Every open item begins with the release it belongs to.
@@ -97,14 +97,12 @@ Beta 1 promises that a program that is accepted keeps its meaning from here on. 
 what it still needs (the items are under their areas below):
 
 - Every construct of the Foundation Specification implemented or excluded by name in a conformance statement:
-  `spec/conformance.md` (Draft 1) becomes final. Decided (2026-12-21 and 22, D131 to D134):
+  `spec/conformance.md` (Draft 1) becomes final. Decided (2026-12-21, 22 and 25, D131 to D134, D140, D141):
   - excluded by Foundation Amendment 6: a unit's own profile; renaming in a call goes from Companion M;
   - left out of Beta 1 and said in `doc/differences.md`: the six refusals below that may be lifted later, diagnostics
-    as JSON, `-Werror`, recording and replay, and that programs compiled through C give no memory back;
-  - to be decided by the owner, built or excluded: what `spec/conformance.md` marks “not provided” (section 9: the
-    catalogue of intrinsics, the diagnostic of a fault inside a C function; section 10: the record of an artifact,
-    `pa68 --dump`, the strengths and classes in the dumps, the language code and the entities of the debug information,
-    `#line` directives in the C text).
+    as JSON, `-Werror`, recording and replay, the strengths and classes in the dumps, variables in a debugger through C
+    and in sessions, and that programs compiled through C give no memory back;
+  - built behind it, before 1.0: what `spec/conformance.md` marks “not provided”, the items marked [1.0] below.
 - The foreign interface and modules with visibility through `ACCESS` alone and interface files: there (callbacks:
   X215, D119, D120; the collector's caches of threads that end: X229); the chapter of the foreign interface is still
   to become a revision candidate (below).
@@ -238,6 +236,9 @@ One to three lines each, what is open and where its details are. What has been d
 
 ### Native emitter and optimiser
 
+- [1.0] Debug information (`spec/observability.md` O-7, D141; X266): the language code, `#line` directives in the C text,
+  for native programs the entities of O-7.2 and the package for gdb, with tests that compare what gdb shows with what the
+  program prints.
 - [later] A copied united value copies the rows it holds. A constituent of a union cannot be changed in place, so the
   copy could be left out: the run tests pass through C without it; natively it was not tried.
 - [later] `putf` with a dynamic replicator, natively with `--opt`, is some per cent slower since X242: two holes without
@@ -319,6 +320,10 @@ One to three lines each, what is open and where its details are. What has been d
 ### Foreign interface (`spec/foreign_interface.md` section 12)
 
 - [Beta 1] The chapter as a revision candidate (callbacks are built: X215, D119, D120).
+- [1.0] A fault inside a C function ends the program with a message that names the place of the hole (5.5, D140). The
+  handler that catches the end of a stack is where it belongs.
+- [1.0] C's `errno` behind a call, as a routine of the library (5.5, D140): kept for the calling task before the
+  runtime's own work can change it, also where the call ran on a helper thread.
 - [later] A hole onto a thread-local object of a C library is refused; lifting the refusal keeps the promise of Beta 1.
 - [Beta 2] What the engines that load a program's libraries cannot do as a linked program does (`doc/foreign.md`, "Where the
   engines differ"): a library's `write` or `strlen` does not serve the runtime, what it loads itself (`dlopen`) finds the
@@ -378,6 +383,9 @@ One to three lines each, what is open and where its details are. What has been d
 
 ### Checks, tools, documents
 
+- [1.0] The record of an artifact (`spec/observability.md` O-4.2, D140): the manifest version, the memory model, the
+  profile, the checks and the optimisation level in every object, interface and program, `--pa68-record` to print it, and
+  `E-MOD-23` where units disagree.
 - [later] Measurements a platform: one tool, one file a platform, the same tables, so that platforms can be compared.
   Behind the first round of optimisations; `doc/` itself states no figure.
 - [later] `pa68parse` alone refuses a program that applies a monadic operator an access clause reveals: without the

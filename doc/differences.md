@@ -170,6 +170,8 @@ No program needs them, and none depends on them. A switch that a tool does not k
 | a switch that makes warnings errors | look for `: warning W-` on the standard error |
 | recording a run, and replaying it | write with `DPAR` and `ASYNC`: their results are the same in every run |
 | a list of the failures of futures that nobody awaited | `AWAIT` the future: its failure is told there |
+| ALGOL 68 expressions in `gdb`, and the variables of a program compiled through C or of a session | print the values in the program |
+| the strength of a coercion, and the classes of an instruction, in a dump | `pa68coerce` shows every coercion, `pa68ir` every instruction |
 
 The code of a diagnostic keeps its meaning; the wording of the message may change. A message that belongs to no place in
 a text begins with the name of the tool: `pa68nc: error E-MOD-9: ...`.

@@ -339,7 +339,8 @@ and the length of the row in `L bits pack` and of the string in `L bytes pack` (
 The reference implementation enables everything. The compilers enable everything but `overflow`: integral overflow is a
 defined wrap-around in PA/68 (manifest §7), and the check exists for debugging.
 
-Disabling a check never makes a Report-undefined situation defined: the program remains category 4 (§10.4).
+Disabling a check never makes a Report-undefined situation defined, but for integral overflow, which the manifest
+defines. The program remains category 4 (§10.4).
 
 ### O-4.2 Recording in artifacts
 
@@ -391,7 +392,7 @@ A bold `ASSERT` unit is not introduced. Should one be wanted for the extended pr
 
 ### O-5.1 Principle
 
-`pa68 --dump=STAGE` writes the result of a stage as deterministic, diffable text:
+Every stage of the compiler has a tool that writes its result, a **dump**. A dump is deterministic, diffable text:
 
 - stable ordering: source order, then declaration order;
 - indices instead of addresses;
@@ -401,15 +402,18 @@ A bold `ASSERT` unit is not introduced. Should one be wanted for the extended pr
 
 Two runs of any engine on the same input with the same options produce identical dumps.
 
-| Stage | What is written |
-|---|---|
-| `tokens` | the tokens (O-5.2) |
-| `skeleton` | the bracket structure, and the indicants per range |
-| `ast` | the tree |
-| `modes` | the modes |
-| `coerced` | the annotated tree, with inserted coercions and balancing derivations |
-| `ir` | the intermediate representation |
-| `c` | for the C backend, its text |
+| Dump | Tool | What is written |
+|---|---|---|
+| `tokens` | `pa68lex` | the tokens (O-5.2) |
+| `skeleton` | `pa68skel` | the bracket structure, and the indicants per range |
+| `ast` | `pa68parse` | the tree |
+| `modes` | `pa68modes` | the modes |
+| `identified` | `pa68ident` | what every applied identifier, jump and operator identifies |
+| `coerced` | `pa68coerce` | the annotated tree, with inserted coercions |
+| `scopes` | `pa68scope` | the static scopes, and the checks that the program needs when it runs |
+| `effects` | `pa68effects` | the deterministic bodies and the pure routine texts, with what they capture |
+| `ir` | `pa68ir` | the intermediate representation |
+| `c` | `pa68c` | for the C backend, its text |
 
 ### O-5.2 The token dump
 
@@ -461,10 +465,15 @@ Later dumps shall reference
 - modes by their canonical spelling (§2.3) or table index;
 - positions by `line:column`.
 
-The `coerced` dump shows every inserted coercion with its strength and the balancing production that justified it
-(§2.6–2.7), so that coercion tests can be written against the dump.
+The `coerced` dump shows every inserted coercion, so that coercion tests can be written against the dump. The `ir` dump
+shows one instruction per line.
 
-The `ir` dump shows one instruction per line with its sharing classification (§4.4.4) and effect class (§6.1).
+#### What the later dumps leave out
+
+Not in release 1.0 are
+
+- in the `coerced` dump the strength of a coercion and the balancing production that justified it (§2.6–2.7);
+- in the `ir` dump the sharing classification (§4.4.4) and the effect class (§6.1) of an instruction.
 
 ### O-5.4 The stage ladder fixpoint
 
@@ -557,6 +566,9 @@ Otherwise the generated C carries the PA/68 positions, and the language is recor
 
 Mode names in debug information are the canonical spellings of the dumps (O-5.3).
 
+The mapping is that of native programs. The variables of a program compiled through C and of a session are not in
+release 1.0.
+
 ### O-7.3 Debugger support
 
 gdb 17 has no Algol 68 language mode (it reports the language code as unknown), but reads the line tables and types.
@@ -572,8 +584,8 @@ The repository shall provide `tools/pa68-gdb.py`, a gdb Python package that pret
 
 It offers the commands `pa68 tasks`, `pa68 task path` and `pa68 futures`.
 
-Expressions are typed in C syntax until a language mode exists. The package documents the mapping of O-7.2 for that
-purpose.
+Expressions are typed in C syntax until a language mode exists: ALGOL 68 expressions in gdb are not in release 1.0. The
+package documents the mapping of O-7.2 for that purpose.
 
 ---
 
@@ -669,7 +681,8 @@ ignores.
 
 ### What is not provided
 
-`spec/conformance.md` says of each where a program meets it (sections 7 and 10).
+`spec/conformance.md` says of each where a program meets it, and which of them release 1.0 is to have (sections 7 and
+10).
 
 | Item | What is missing |
 |---|---|
@@ -678,8 +691,8 @@ ignores.
 | O-4.1 | the check `isolation` |
 | O-4.2 | the section `.pa68.record`, and most of what it is to hold: the manifest version, the memory-model mode, the selection of dynamic isolation, the optimisation level; in an object also the profile and the checks |
 | O-4.2 | `--pa68-record`, and the error for records that disagree |
-| O-5.1 | the tool name `pa68` and its switch `--dump` |
 | O-5.3 | in the `coerced` dump the strengths and the balancing productions; in the `ir` dump the sharing classification and the effect class |
 | O-6 | every variable but `PA68_WORKERS`: none of them is read; `--explore` |
 | O-7 | the language code, the entities of O-7.2, `#line` directives, the package for gdb |
+| O-7.2, O-7.3 | the variables of a program compiled through C and of a session; ALGOL 68 expressions in gdb |
 | O-8 | `--explain-parallelization`, and traces |
