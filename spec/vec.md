@@ -253,8 +253,8 @@ published.
 
 ### What PA/68 provides of section 5
 
-- §5.1 (a), for the operations of `ROWS` and the sums of `PARALLEL`, each done whole on one side (`doc/vec/offer.md`,
-  "The offer of whole-row work").
+- §5.1 (a), for the operations of `ROWS` and the sums of `PARALLEL` (`doc/vec/offer.md`, "The offer of whole-row work"):
+  each done whole on one side, in pieces, or divided between a device and the host as section 6 says.
 - §5.1 (b), on simulated devices, on OpenCL's by a text in OpenCL C, and on CUDA's by one in PTX (`doc/vec/bodies.md`).
 - §5.2 to §5.5.
 
@@ -313,16 +313,19 @@ The capabilities of each device are discovered at attachment and verified before
 
 A device that fails a verification is not used. A capability that fails one is not used.
 
-The measured facts of a device are kept in a file per device, driver and implementation version. `PA68_VEC_CACHE=off`
-keeps none.
+The measured facts of a device are kept in a file, one for each library that reaches it. `PA68_VEC_CACHE=off` keeps
+none.
+
+They hold for the versions of the driver and of the implementation that the file names. For others they are measured
+again.
 
 ### 6.4a The costs that steer placement
 
 The costs that steer placement and offloading are facts of each device, measured and kept as in §6.4. They change time
 only.
 
-They may be set for a run by `PA68_VEC_TUNE=ITEM=VALUE,...`. The list of the items is `pa68devices --help`'s. Among them
-are
+They may be set for a run by `PA68_VEC_TUNE=ITEM=VALUE,...`. The items are listed in `doc/vec.md`, "PA68_VEC_TUNE". Among
+them are
 
 - the margin by which a device must beat the host;
 - the size below which results are returned to the host at once;
@@ -389,7 +392,7 @@ The simulated devices have the following too:
   `split` of `PA68_VEC_TUNE`;
 - `PA68_VEC_SITES`, and the table of §6.4c.
 
-The words `any` and `verify` are recognised and do nothing.
+The words `any` and `verify` and the selector `:hmm` are recognised and do nothing.
 
 #### The scheduler of shared memory, for one device
 
