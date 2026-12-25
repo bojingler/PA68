@@ -7,6 +7,9 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-25
 
+- **X257d3**: in the companion on the foreign interface two references lead to the bootstrap subset again, the examples run as they
+  stand, `E-FFI-17` has its row, and what an interface records of `PURE` and of libraries is said as it is. A C function sees the zero
+  pattern of what the program has not written, a blank for a character.
 - **X257d2**: the companion on the foreign interface lists the tests of the callbacks (its section 10.2, which the Foundation cites);
   `doc/testlists.md` answers every item, `make check-testlists` holds the two together, and five tests that the list asks for are new.
 - **X257d**: the companion on the foreign interface (`spec/foreign_interface.md`) written anew with its contents and its numbers unchanged; the rule

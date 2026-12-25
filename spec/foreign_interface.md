@@ -3,7 +3,10 @@
 ## Companion document F, Draft 1 — candidate chapter for Foundation Release 1.4
 
 **Status:** Draft. Specifies how PA/68 programs call, and are called by, code outside the language, and how the runtime
-reaches the operating system. The runtime written in PA/68 is its first client.
+reaches the operating system.
+
+Its first clients are the standard prelude and the part of the runtime that is written in PA/68, the runtime core
+(`rt/core`).
 
 ### Reading conventions
 
@@ -64,7 +67,7 @@ declaration says otherwise (§5).
 ### 1.4 Bootstrap neutrality
 
 The surface syntax is that of the formal hole of the Lindsey–Boom modules proposal as GNU Algol 68 implements it. So
-stage-0 sources use the final syntax (§9).
+stage-0 sources use the final syntax (§11).
 
 ---
 
@@ -115,16 +118,24 @@ compiler checks only that the required mode is mappable (§3).
 A mismatch is undefined behaviour outside the language, and the manifest records that such programs have no
 compatibility guarantee.
 
-```algol68 fragment
-PROC (INT, REF [] CHAR, INT) INT c_write = NEST C "write";    # the required mode is the hole's mode #
-REF INT c_errno = NEST C "&errno";                              # a name onto a C object #
-INT c_stdin_fileno = NEST C "stdin_fileno";                      # the value of a C object #
+```algol68 program holes.a68
+BEGIN
+  PROC (INT) INT c_labs = NEST C "labs";       # the required mode is the hole's mode #
+  REF INT32 c_optind = NEST C "&optind";       # a name onto a C object #
+  INT32 first_optind = NEST C "optind";        # the value of a C object #
+  c_optind := SHORTEN c_labs (-7);
+  print ((whole (first_optind, 0), " ", whole (c_optind, 0), newline))
+END
+```
+
+```output
+1 7
 ```
 
 #### When a hole is elaborated
 
-A hole in an identity declaration is elaborated **once**, when the declaration is: `c_stdin_fileno` above is the value
-of the C object at that moment.
+A hole in an identity declaration is elaborated **once**, when the declaration is: `first_optind` above is the value of
+the C object at that moment.
 
 A hole in a routine text is elaborated at every call of the routine.
 
@@ -407,7 +418,7 @@ handle or by copying through intrinsics.
 ### 3.3 Platform modes
 
 Programs that must compile for more than one mapping use **platform modes** declared in one place, as in the bootstrap
-sources. Two mappings are there: the ga68 bootstrap of §9 and PA/68 itself.
+sources. Two mappings are there: the ga68 bootstrap of §11 and PA/68 itself.
 
 An example is `MODE TINT = INT` where the C `int64_t` is wanted, with a per-host definition of `TINT`. The manifest
 lists the platform modes.
@@ -844,8 +855,8 @@ Where several outcomes would wait, the first one does and the others are discard
 
 ## 6. Runtime intrinsics (`NEST PA68 "…"`)
 
-Intrinsics are the fixed-name, fixed-semantics operations through which the PA/68-written runtime reaches the hardware
-layer. They are eligible primitives only where this table says so.
+Intrinsics are the fixed-name, fixed-semantics operations through which the standard prelude and the runtime core, which
+are PA/68 text, reach the hardware layer. They are eligible primitives only where this table says so.
 
 Names are case-insensitive bold-free strings. The catalogue is versioned with the runtime ABI.
 
@@ -992,7 +1003,7 @@ A library that needs one (a plug-in that calls `pa68_sys_flush_fd`) is refused o
 the name. The engines cannot meet such a need alike.
 
 A hole cannot name a symbol of the forms the compilers give a program's own routines, frames and tables: `pa_r1`,
-`pa_a1_r2`, `r1`, `pa68m_...` (`E-FFI-17`). The program's own definition would answer it.
+`pa_a1_r2`, `r1`, `pa68m_...`. Nor can it name `main`. Both are `E-FFI-17`: the program's own definition would answer.
 
 ### 7.8 An object given to the link
 
@@ -1021,10 +1032,10 @@ is not correctly rounded.
 
 ### 8.2 PA/68's own elementary functions
 
-The roadmap replaces the C library's elementary functions by PA/68 implementations with documented, correctly rounded
-results.
+The elementary functions of the standard environment are PA/68's own and not the C library's. `doc/floating.md` documents
+their results: which are correctly rounded, and which are not.
 
-Without them, the manifest lists the library and version whose results define `sin`, `exp` and the others.
+The reference interpreter of the first stage alone takes the C library's, but `sqrt` (manifest §12).
 
 ---
 
@@ -1035,11 +1046,20 @@ Without them, the manifest lists the library and version whose results define `s
 The buffer is passed as a name onto its first element. `write` expects a plain pointer, not the (pointer, length,
 stride) triple a row parameter would produce.
 
-```algol68 fragment
-PROC (INT32, REF BITS8, INT) INT c_write = NEST BLOCKING C "write";
-[] BITS8 bytes = utf8_of ("hello" + REPR 10);
-REF [] BITS8 buffer = HEAP [1 : UPB bytes] BITS8 := bytes;
-INT written = c_write (1, buffer[1], UPB bytes)
+```algol68 program hello.a68
+ACCESS ENCODINGS
+BEGIN
+  PROC (INT32, REF BITS8, INT) INT c_write = NEST BLOCKING C "write";
+  [] BITS8 bytes = utf8_of ("hello" + REPR 10);
+  REF [] BITS8 buffer = HEAP [1 : UPB bytes] BITS8 := bytes;
+  INT written = c_write (SHORTEN 1, buffer[1], UPB bytes);
+  print ((whole (written, 0), newline))
+END
+```
+
+```output
+hello
+6
 ```
 
 The foreign code reads past the first element: that is the programmer's responsibility.
@@ -1061,17 +1081,26 @@ Given a value, as `fill ("abc")`, the writes would be lost (§3.2).
 
 The example wraps `qsort`. The comparison routine is a trampoline for the call.
 
-```algol68 fragment
-MODE CMP = PROC (REF INT, REF INT) INT;
-PROC (REF INT, INT, INT, CMP) VOID c_qsort = NEST C "qsort";
-PROC ascending = (REF INT a, REF INT b) INT: SIGN (a - b);
-REF [] INT data = HEAP [1 : 1000] INT;  # ... fill data ... #
-c_qsort (data[1], UPB data, 8, ascending)
+```algol68 program sorted.a68
+BEGIN
+  MODE Comparison = PROC (REF INT, REF INT) INT32;
+  PROC (REF INT, INT, INT, Comparison) VOID c_qsort = NEST C "qsort";
+  PROC ascending = (REF INT a, REF INT b) INT32: SHORTEN SIGN (a - b);
+  [1 : 5] INT data := (5, 3, 1, 4, 2);
+  c_qsort (data[1], UPB data, 8, ascending);
+  FOR i TO UPB data DO print (whole (data[i], 0)) OD;
+  print (newline)
+END
+```
+
+```output
+12345
 ```
 
 ### 9.4 An intrinsic
 
-The runtime's scheduler uses the intrinsic of this example.
+The intrinsic of this example is one of the catalogue's that a runtime's scheduler uses. PA/68 does not provide it under
+this name (§12.1).
 
 ```algol68 fragment
 PROC (REF INT, INT, INT) BOOL cas = NEST PA68 "atomic cas int";
@@ -1103,6 +1132,7 @@ WHILE NOT cas (level, 0, 1) DO SKIP OD    # acquire #
 | `E-FFI-14` | a routine parameter of a hole marked `PURE` that is no pure routine (`PURE PROC`): a pure C function calls back on the task that calls it (§4.4) |
 | `E-FFI-15` | an intrinsic `callback` or `release callback` of another shape than that of §6 (below) |
 | `E-FFI-16` | a pending part that does not fit: on a hole that is no C function given routines, more units than routine parameters, a unit that needs an environ, a routine that yields `VOID` or a structure (§4.4) |
+| `E-FFI-17` | the symbol of a hole onto C is `main`, or of a form the compilers give a program's own routines, frames and tables (§7.7; `doc/diagnostics/modules.md` lists the forms) |
 | `E-SYN-51` | a hole mark given twice (`NEST BLOCKING BLOCKING C`): a formal hole has one mark (§2.1) |
 
 #### `E-FFI-13`
@@ -1293,8 +1323,11 @@ ga68-built stage 0 and the stage 1 built by PA/68 share one `SYSIO` module.
 
 #### The catalogue of §6
 
-Under the names given in §6 the catalogue is not provided, `callback` and `release callback` excepted. It is meant for a
-runtime core that ga68 no longer compiles.
+Of the names given in §6 `callback`, `release callback`, `stdin`, `stdout`, `stderr` and `errno` are provided. The rest of
+the catalogue is not.
+
+It is meant for a runtime whose scheduler, fibers and collector are PA/68 text. Those of this runtime are C and Rust
+(`rt/c`, `rt/sys`).
 
 ### 12.2 Calls of C functions
 
@@ -1406,13 +1439,14 @@ For that the reference engine lends the whole row when the actual parameter is w
 
 It lends one element when the name reaches the call any other way (through a routine value, or held in an identity).
 
-#### Undefined values
+#### What the program has not written
 
-| Undefined | What happens |
-|---|---|
-| a value behind a name or in a row | it is lent as zeros (the function may be about to write it) and is defined after the call |
-| a value passed as a value | a failure, as everywhere |
-| a field of a structure given by value, in the reference engine | zero for the function |
+On every engine the function sees the zero pattern of the mode (manifest §7): zeros, and a blank for a character. That
+holds for a value, a field, an element of a row, and what lies behind a lent name.
+
+What the function writes behind a lent name is the program's after the call.
+
+A routine that nobody assigned has no such pattern: a call that gives it to a C function is `F-undefined-value`.
 
 #### A row given by value
 
@@ -1465,7 +1499,7 @@ An intrinsic (`NEST PA68`) outside the units of the standard environment is `E-F
 them is a failure when it is reached, not `E-FFI-7`.
 
 - `E-FFI-1`, `E-FFI-2`, `E-FFI-4`, `E-FFI-5`, `E-FFI-6`, `E-FFI-7` (the language indicant), `E-FFI-8`, `E-FFI-9`,
-  `E-FFI-10`, `E-FFI-11`, `E-FFI-12`;
+  `E-FFI-10`, `E-FFI-11`, `E-FFI-12`, `E-FFI-13`, `E-FFI-14`, `E-FFI-15`, `E-FFI-16`, `E-FFI-17`;
 - of the syntax `E-SYN-51` (a mark given twice: §2.1 has one).
 
 ### 12.3 The bytes that are no value
@@ -1587,7 +1621,11 @@ makes one call of two with equal arguments.
 
 #### In an interface
 
-The contract is not recorded in a module's interface (§5.2; a module's interface description is no file).
+The interface of a module compiled by itself has a line for every pure routine that it describes: `trusted` for the hole
+itself, `verified-over-trusted` for a routine whose text applies one (§5.2; `doc/foreign.md`).
+
+A program compiled with the units it accesses reads no interface. Its section `.pa68` names the C functions taken for pure
+(§5.2).
 
 ### 12.5 The mark `BLOCKING`
 
@@ -1706,15 +1744,16 @@ needs does not wait for the input, and the other constituents of a parallel clau
 
 A jump that leaves a constituent which waits for input is done when the input has come or has ended.
 
-On the compiled engines a read of any descriptor that would wait is such a wait.
+On the compiled engines a read of any descriptor that would wait is such a wait, and so is the opening of a named pipe.
+
+In the compiled session a collection does not wait for the next input either (`doc/repl/inside.md`). The interpreting
+session has one thread.
 
 #### What is not provided
 
-The runtime's other waits are as an unmarked call.
-
-- While a session waits for its next input, a collection that another worker needs waits with the read, and so do the
-  other constituents of a parallel clause.
-- On the reference engine that is so at every read.
+- A write that waits (into a pipe that is full) is as an unmarked call on every engine: a collection that another worker
+  needs waits with it, and so do the other constituents of a parallel clause.
+- On the reference engine every read, and every opening that waits, holds the other constituents.
 - While a jump waits for the functions it leaves, the constituents that it does not leave do not run.
 - A jump waits also where nothing of what it leaves was lent.
 
@@ -2037,8 +2076,8 @@ names no library.
 
 #### In an interface
 
-The interface description of a module is not a file (a program is compiled with the units it accesses). So nothing is
-recorded there.
+The interface of a module compiled by itself names the libraries of its link pragmats, and a program that accesses the
+module is linked with them. A unit that is compiled with the program has no interface.
 
 #### When the link is made, and the helper's end
 
