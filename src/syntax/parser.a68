@@ -1195,6 +1195,16 @@ DEF
             FOR k TO m DO IF what (k) = "?" THEN bad := TRUE FI OD;   # (the lexer has said what is wrong with it) #
             (NOT bad | list)
       END;
+    COMMENT (X261) whether a comma stands in the enquiry or in an out part of a brief choice clause, which are series (RR
+      3.4.1.c, l): parse_series takes units with commas between them there, and the clause ends in the last one COMMENT
+    PROC comma_in_a_series = (INT choice) BOOL:
+      BEGIN INT enquiry = first OF nodes[choice]; INT out = next OF nodes[next OF nodes[enquiry]];
+            IF has_bit (aux OF nodes[enquiry], serial_commas) THEN TRUE
+            ELIF out = 0 THEN FALSE
+            ELIF kind OF nodes[out] = nk_choice THEN comma_in_a_series (out)   # (the clause behind |:) #
+            ELSE has_bit (aux OF nodes[out], serial_commas)
+            FI
+      END;
     PROC parse_format = INT:   # at $ #
       BEGIN INT f = new_node (nk_format, tok, 0, 0); INT last := 0; INT errors_before = nerrors; advance;
             WHILE kind /= tk_fmt_close AND kind /= tk_eof DO
@@ -1208,7 +1218,14 @@ DEF
                 INT s_at = enquiry_count; INT s = parse_serial;
                 INT one = first OF nodes[s]; BOOL closed := FALSE;
                 IF kind = tk_bar THEN   # the enclosed clause is a brief choice: n (k > 1 | k | 1); it takes the closing parenthesis #
-                  add_child (u, ul, parse_brief_choice_to (at, s, s_at, tk_fmt_unit_close)); closed := TRUE
+                  INT choice = parse_brief_choice_to (at, s, s_at, tk_fmt_unit_close);
+                  add_child (u, ul, choice); closed := TRUE;
+                  COMMENT (X261) g (b | 5 | 6, 2): the comma was meant between two widths, and the text of the format, which asked
+                    for two, failed at run time.  (In n and f, which have one clause, such a comma is taken as in any
+                    choice clause.)  The first mistake of a text is said COMMENT
+                  IF (aux OF nodes[u] = 2 AND nerrors = errors_before | comma_in_a_series (choice) | FALSE) THEN
+                    error (pos_of[at], "E-SYN-50", "a choice clause beside another width is enclosed in parentheses of its own, as in g ((b | 5 | 6), 2) (RR 10.3.4.10.1.b to d)")
+                  FI
                 ELIF has_bit (aux OF nodes[s], 1) AND NOT has_bit (aux OF nodes[s], 2) THEN   # commas alone: its units #
                   INT c := one; WHILE c /= 0 DO INT after = next OF nodes[c]; next OF nodes[c] := 0; add_child (u, ul, c); c := after OD
                 ELIF one = 0 THEN SKIP

@@ -1,0 +1,23 @@
+format_widths_bad.a68:6:19: error E-SYN-50: a choice clause beside another width is enclosed in parentheses of its own, as in g ((b | 5 | 6), 2) (RR 10.3.4.10.1.b to d)
+format_widths_bad.a68:6:46: error E-SYN-50: a choice clause beside another width is enclosed in parentheses of its own, as in g ((b | 5 | 6), 2) (RR 10.3.4.10.1.b to d)
+format_widths_bad.a68:6:73: error E-SYN-50: a choice clause beside another width is enclosed in parentheses of its own, as in g ((b | 5 | 6), 2) (RR 10.3.4.10.1.b to d)
+format_widths_bad.a68:6:104: error E-SYN-50: a choice clause beside another width is enclosed in parentheses of its own, as in g ((b | 5 | 6), 2) (RR 10.3.4.10.1.b to d)
+format_widths_bad.a68:7:19: error E-SYN-50: a choice clause beside another width is enclosed in parentheses of its own, as in g ((b | 5 | 6), 2) (RR 10.3.4.10.1.b to d)
+format_widths_bad.a68:7:49: error E-SYN-50: a choice clause beside another width is enclosed in parentheses of its own, as in g ((b | 5 | 6), 2) (RR 10.3.4.10.1.b to d)
+format_widths_bad.a68:7:85: error E-SYN-50: a choice clause beside another width is enclosed in parentheses of its own, as in g ((b | 5 | 6), 2) (RR 10.3.4.10.1.b to d)
+format_widths_bad.a68:8:19: error E-SYN-50: a choice clause beside another width is enclosed in parentheses of its own, as in g ((b | 5 | 6), 2) (RR 10.3.4.10.1.b to d)
+format_widths_bad.a68:10:43: error E-SYN-34: units separated by commas form a collateral clause or case alternatives (RR 3.1.1, 9.4.1): no semicolon, declaration, label or completer among them
+format_widths_bad.a68:10:62: error E-SYN-34: units separated by commas form a collateral clause or case alternatives (RR 3.1.1, 9.4.1): no semicolon, declaration, label or completer among them
+format_widths_bad.a68:10:129: error E-SYN-34: units separated by commas form a collateral clause or case alternatives (RR 3.1.1, 9.4.1): no semicolon, declaration, label or completer among them
+format_widths_bad.a68:11:25: error E-SYN-34: units separated by commas form a collateral clause or case alternatives (RR 3.1.1, 9.4.1): no semicolon, declaration, label or completer among them
+format_widths_bad.a68:11:59: error E-SYN-34: units separated by commas form a collateral clause or case alternatives (RR 3.1.1, 9.4.1): no semicolon, declaration, label or completer among them
+format_widths_bad.a68:11:82: error E-SYN-34: units separated by commas form a collateral clause or case alternatives (RR 3.1.1, 9.4.1): no semicolon, declaration, label or completer among them
+format_widths_bad.a68:13:20: error E-SYN-41: a unit is expected before $unit): a clause is not empty (SKIP is the unit that does nothing)
+format_widths_bad.a68:13:36: error E-SYN-41: a unit is expected behind this comma
+format_widths_bad.a68:13:52: error E-SYN-28: unit expected but found ,
+format_widths_bad.a68:13:52: error E-SYN-19: cannot parse ,
+format_widths_bad.a68:13:54: error E-SYN-20: unexpected int after a unit
+format_widths_bad.a68:13:71: error E-SYN-41: a unit is expected behind this comma
+format_widths_bad.a68:13:90: error E-SYN-42: a clause ends with a unit, not with a declaration (RR 3.2.1.b)
+format_widths_bad.a68:13:120: error E-SYN-50: a width specification has one, two or three units (RR 10.3.4.10.1.b to d)
+format_widths_bad.a68:14:19: error E-SYN-50: a width specification has one, two or three units (RR 10.3.4.10.1.b to d)

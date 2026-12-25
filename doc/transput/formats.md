@@ -50,7 +50,7 @@ Brackets that do not pair are `E-SYN-3`, and a character that no format has is `
 
 - The alternatives of `c` and `b` are literals; `b` has two, `c` at least one.
 - `f` has its clause.
-- `g` has at most three widths.
+- `g` has one, two or three [widths](#widths), with commas between them.
 - A dynamic replicator has one clause.
 
 ### What is taken
@@ -152,6 +152,31 @@ FOR n FROM -1 TO 2 DO printf ($ "<" n (n) ("-") ">" l $) OD
 On output only the replicators of the chosen literal are called, then those of the insertion behind the choice.
 
 On input the literals are tried in turn, until one is found. The replicators of every literal that is tried are called.
+
+### Widths
+
+A general pattern `g` with one, two or three widths writes a number as `whole`, `fixed` or `float` does. Each width is a
+unit (RR 10.3.4.10.1.b to d).
+
+One clause alone in the parentheses may also declare, have several units or be a brief choice, as in those of `n` and
+`f`. That is an addition of PA/68. It is one width, whatever commas it has:
+
+```algol68 program
+BEGIN
+  INT k = 2;
+  printf (($ g (INT a = 1, b = 5; a + b) l $, 7));
+  printf (($ g (k | 5, 7) l $, 7));
+  printf (($ g ((INT a = 1, b = 7; a + b), 2) l $, 1.25))
+END
+```
+```output
+    +7
+     +7
+   +1.25
+```
+
+Beside another width such a clause has its own parentheses, as in the last line. Without them `$ g (b | 5 | 6, 2) $`
+is `E-SYN-50`, and `$ g (INT a = 1; a, 2) $` is `E-SYN-34`.
 
 ### Format patterns
 

@@ -1,0 +1,50 @@
+COMMENT format_widths - the widths of a general pattern (RR 10.3.4.10.1.b to d) and the commas that stand between its
+  parentheses.  A comma of the pack separates two widths; one that joins two definitions, stands between the parts of a
+  brief choice clause, in a comment, a string or a bracket does not.  A clause that stands there alone is one width, also
+  when it declares, holds several units or is a brief choice clause; beside another width it is enclosed.  Every value
+  written shows which width it was given, and what follows in the format shows that every routine was taken in its turn COMMENT
+BEGIN
+  PROC sum = (INT a, b) INT: a + b; [, ] INT table = ((1, 2), (3, 7));
+  # joined definitions of every kind #
+  printf (($ g (INT a = 1, b = 5; a + b) ";" l $, 7));
+  printf (($ g (INT a, b; a := 1; b := 6; a + b) ";" l $, 7));
+  printf (($ g (INT a := 2, b := 6; a + b) ";" l $, 7));
+  printf (($ g (INT a, b := 2, c; a := 3; c := 4; a + b + c) ";" l $, 7));
+  printf (($ g (INT a = 1, REAL r = 2.5, INT c = 2; a + ENTIER r + c) ";" l $, 7));
+  printf (($ g (PROC p = INT: 2, q = INT: 4; p + q) ";" l $, 7));
+  printf (($ g (PROC p = (INT a, b) INT: a + b, q = (INT a) INT: 2 * a; p (1, 2) + q (2)) ";" l $, 7));
+  printf (($ g (PRIO MAXIM = 9, MINIM = 9; OP MAXIM = (INT a, b) INT: (a > b | a | b), MINIM = (INT a, b) INT: (a < b | a | b); 8 MAXIM 2 MINIM 10) ";" l $, 7));
+  printf (($ g (MODE Whole = INT, Pair = STRUCT (INT x, y); Pair z = (3, 6); Whole k = x OF z; k + y OF z) ";" l $, 7));
+  printf (($ g (INT a = 1, b = 2, c = 3, d = 4; a + b + c + d) ";" l $, 7));
+  # labels, a completer, comments, strings and brackets #
+  printf (($ g (BOOL a = TRUE, b = FALSE; (a OR b | out); 6 EXIT out: 3) ";" l $, 7));
+  printf (($ g (INT a = 1 # one, two (three # , b = 5 CO ), ( CO; STRING s = "a,b)(", t = ",("; a + b + UPB s - UPB t) ";" l $, 7));
+  printf (($ g ([] INT r = (1, 2, 3), [, ] INT s = ((1, 2), (3, 4)); r[2] + s[2, 1] + 2) ";" l $, 7));
+  # a brief choice clause that stands alone #
+  printf (($ g (2 | 5, 6, 7) ";", g (9 | 5, 7 |: 2 | 1, 8 | 3) ";", g (sum (1, 1) | 5, 9) ";" l $, 7, 8, 9));
+  printf (($ g (INT i = 2, j = 1; i > j | 6 | 7) ";", g (INT i = 2, j = 1; i < j | 6 | INT k = 3, m = 4; k + m) ";" l $, 7, 8));
+  printf (($ g (UNION (INT, REAL) (3) | (INT i): i + 3, (REAL r): 1) ";" l $, 7));
+  # a format text in the clause has patterns of its own #
+  printf (($ g (FORMAT q = $ "a," g (1, 2), d $, r = $ g (INT a = 1, b = 5; a + b) $; 6) ";" l $, 7));
+  printf (($ f (FORMAT q = $ g (INT a = 1, b = 5; a + b) ";" $, r = $ d $; q) l $, 7));
+  printf (($ f ($ g (INT a = 1, b = 5; a + b) ";", g (7, 2) ";" $) l $, 7, 1.25));
+  # two and three widths, one of them a clause in the first, the middle and the last place #
+  printf (($ g ((INT a = 1, b = 6; a + b), 2) ";", g (7, BEGIN INT a = 1, b = 1; a + b END) ";" l $, 1.25, 1.25));
+  printf (($ g ((INT a = 5, b = 7; a + b), 2, 2) ";", g (12, (INT a = 1, b = 1; a + b), 2) ";", g (12, 2, (INT a = 1, b = 1; a + b)) ";" l $, 3.14159, 3.14159, 3.14159));
+  printf (($ g ((2 | 5, 7), sum (1, 1)) ";", g (12, (TRUE | 2 | 1), IF TRUE THEN 2 ELSE 1 FI) ";", g (CASE 2 IN 1, 12 ESAC, 2, INT: 2) ";" l $, 1.25, 3.14159, 3.14159));
+  printf (($ g (IF INT a = 1, b = 2; a < b THEN 7 ELSE 3 FI, 2) ";", g (table[2, 2], table[1, 2]) ";" l $, 1.25, 1.25));
+  # a format text as an operand: its widths are its own #
+  PRIO LATTER = 1; OP LATTER = (FORMAT f, INT i) INT: i;
+  printf (($ g ($ g (1, 2), n (3) (d, x) $ LATTER 7, 2) ";" l $, 1.25));
+  # the bold styles #
+  printf (($ g BEGIN INT a = 1, b = 5; a + b END ";", g CASE 2 IN 5, 7 ESAC ";", g IF INT a = 1, b = 2; a < b THEN 8 ELSE 3 FI ";" l $, 7, 8, 9));
+  # what follows a general pattern takes its own routines: a replicator, a suppressed frame, another width #
+  printf (($ g (INT a = 1, b = 5; a + b) x, n (INT c = 1, e = 2; c + e) d x, 2sd d x, g (2 | 1, 7, 2) x, g (7, 2) ";" l $, 7, 42, 123, 8, 1.25));
+  # in collections, also in one that is passed over #
+  printf (($ 2 (g (INT a = 1, b = 5; a + b) ","), n (INT a = 1, b = 1; a + b) (g (2 | 5, 7) ",") ";" l $, 7, 8, 9, 10));
+  printf (($ "<" n (0) (g (INT a = 1, b = 5; a + b), n (2 | 1, 2) d) ">", g (INT c = 3, e = 4; c + e) ";" l $, 7));
+  # on input the widths are of no account, and the replicator behind them is called #
+  STRING text := "42 7 123"; FILE f; INT i, j, k; associate (f, text);
+  getf (f, ($ g (INT a = 1, b = 5; a + b) x, d x, n (INT a = 1, b = 2; a + b) d $, i, j, k));
+  printf (($ 2 (g (INT a = 1, b = 5; a + b) ","), g (3 | 5, 6, 7) ";" l $, i, j, k))
+END

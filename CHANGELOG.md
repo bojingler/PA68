@@ -7,6 +7,11 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-25
 
+- **X261**: a clause that stands alone in the parentheses of a general pattern is one width whatever commas it has:
+  `$ g (INT a = 1, b = 5; a + b) $`, `$ g (k | 5, 7) $`, `$ g (ACCESS A, B (five)) $`. The text of the format counted
+  every comma of the outermost level as one between two widths. The widths that were not there were taken from the
+  replicators that follow, a wrong output without a word, or the value failed with "a format lacks the routine of a
+  replicator". A choice clause beside another width, `$ g (b | 5 | 6, 2) $`, did so too and is refused now.
 - **X260b**: whoever prints lets an end that waits go first. Without that an `exit` called by another thread took effect,
   in a program that prints on and on, only when it happened to find the lines' lock free.
 - **X260a**: the end of a program waits for a write of its output that another thread is in. A worker with a future that

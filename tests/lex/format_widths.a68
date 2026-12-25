@@ -1,0 +1,8 @@
+COMMENT format_widths - the canonical text of a format says how many widths the parentheses of a general pattern hold: g(k).  A
+  comma that joins definitions or stands between the parts of a brief choice clause, in the head of an access clause, in
+  a bracket or in a format text inside separates no widths COMMENT
+BEGIN
+  FORMAT one = $ g (INT i, j; k), g (k | 5, 6), g (ACCESS Two, Four (k)), g (f (1, 2)) $;
+  FORMAT more = $ g (ACCESS Two, Four (k), 2), g (9, (INT i, j; k), k), g ($ g (1, 2) $, r[1, 2]) $;
+  SKIP
+END

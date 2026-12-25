@@ -1,0 +1,16 @@
+COMMENT format_widths_bad - what the parentheses of a general pattern do not hold (RR 10.3.4.10.1.b to d).  Beside another width
+  a choice clause and a series stand in parentheses of their own.  The first mistake of a text is told COMMENT
+BEGIN
+  INT k = 2; BOOL b = k > 1;
+  # a brief choice clause beside another width, before it, behind it, between two; a comma in its out part or its enquiry #
+  FORMAT a1 = $ g (b | 5 | 6, 2) $, a2 = $ g (9, b | 5 | 6) $, a3 = $ g (12, b | 2 | 3, 1) $, a4 = $ g (12, 2, k | 1, 2) $,
+         a5 = $ g (k | 5, 6 | 7, 2) $, a6 = $ g (b | 5 |: 9, b | 6 | 7) $, a7 = $ g (b | 5 |: b | 6 | 7, 2) $,
+         a8 = $ g (b | 5 | 6, 2), g (9, b | 5 | 6) $;
+  # a series beside another width #
+  FORMAT b1 = $ g (INT i = 1, j = 5; i + j, 2) $, b2 = $ g (9, INT i = 1, j = 1; i + j) $, b3 = $ g (12, INT i = 1, j = 1; i + j, 2) $,
+         b4 = $ g (12, 2, k; 1) $, b5 = $ g (k EXIT out: 5, 2) $, b6 = $ g (in: 5, 2) $;
+  # no unit where one is due, and one too many #
+  FORMAT c1 = $ g () $, c2 = $ g (5,) $, c3 = $ g (, 5) $, c4 = $ g (5,, 2) $, c5 = $ g (INT i = 1, j = 5) $, c6 = $ g (1, 2, 3, k) $,
+         c7 = $ g (1, (INT i = 1, j = 5; i + j), (k | 1, 2), 2) $;
+  SKIP
+END

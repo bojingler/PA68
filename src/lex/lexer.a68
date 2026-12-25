@@ -259,12 +259,14 @@ DEF
 
     # bracket depth and the depth of the last OP or PRIO keyword, for the equals split below #
     INT depth := 0, kw_depth := -1;
+    PROC opens_bracket = (INT kind) BOOL:
+      kind = tk_open OR kind = tk_sub OR kind = tk_begin OR kind = tk_if OR kind = tk_case OR kind = tk_do OR kind = tk_def;
+    PROC closes_bracket = (INT kind) BOOL:
+      kind = tk_close OR kind = tk_bus OR kind = tk_end OR kind = tk_fi OR kind = tk_esac OR kind = tk_od OR kind = tk_fed;
     PROC emit = (INT kind, INT sym, INT start, INT stop) VOID:   # stop = one past the last char #
       BEGIN push_token ((kind, sym, start, stop - start, line, start - line_start + 1));
-            IF kind = tk_open OR kind = tk_sub OR kind = tk_begin OR kind = tk_if OR kind = tk_case OR kind = tk_do OR kind = tk_def
-            THEN depth +:= 1
-            ELIF kind = tk_close OR kind = tk_bus OR kind = tk_end OR kind = tk_fi OR kind = tk_esac OR kind = tk_od OR kind = tk_fed
-            THEN depth -:= 1; IF kw_depth > depth THEN kw_depth := -1 FI
+            IF opens_bracket (kind) THEN depth +:= 1
+            ELIF closes_bracket (kind) THEN depth -:= 1; IF kw_depth > depth THEN kw_depth := -1 FI
             ELIF kind = tk_op OR kind = tk_prio THEN kw_depth := depth
             ELIF kind = tk_semicolon OR kind = tk_exit THEN IF kw_depth = depth THEN kw_depth := -1 FI
             FI;
@@ -279,20 +281,20 @@ DEF
     # ---- format text state ---- #
     # 0 = normal text, 1 = inside a format text, 2 = inside a unit embedded in a format #
     INT state_cap := 64; REF [] INT state_stack := HEAP [1 : state_cap] INT, depth_stack := HEAP [1 : state_cap] INT; INT sp := 0;
-    REF [] CHAR unit_letter := HEAP [1 : state_cap] CHAR; REF [] INT unit_count := HEAP [1 : state_cap] INT, unit_base := HEAP [1 : state_cap] INT;
+    REF [] CHAR unit_letter := HEAP [1 : state_cap] CHAR; REF [] INT unit_first := HEAP [1 : state_cap] INT, unit_base := HEAP [1 : state_cap] INT;   # the first token behind its parenthesis, the bracket depth it stands at #
     REF [] BOOL unit_bold := HEAP [1 : state_cap] BOOL;   # the unit is an enclosed clause without parentheses around it (BEGIN, IF, CASE, ACCESS): its own closing symbol ends it #
     PROC grow_states = VOID:   # the rows indexed by sp grow together: nesting is never dropped #
-      BEGIN INT c = 2 * state_cap; REF [] INT s2 = HEAP [1 : c] INT, d2 = HEAP [1 : c] INT, uc2 = HEAP [1 : c] INT, ub2 = HEAP [1 : c] INT; REF [] CHAR ul2 = HEAP [1 : c] CHAR;
+      BEGIN INT c = 2 * state_cap; REF [] INT s2 = HEAP [1 : c] INT, d2 = HEAP [1 : c] INT, uf2 = HEAP [1 : c] INT, ub2 = HEAP [1 : c] INT; REF [] CHAR ul2 = HEAP [1 : c] CHAR;
             REF [] BOOL bo2 = HEAP [1 : c] BOOL;
-            FOR q TO sp DO s2[q] := state_stack[q]; d2[q] := depth_stack[q]; uc2[q] := unit_count[q]; ub2[q] := unit_base[q]; ul2[q] := unit_letter[q]; bo2[q] := unit_bold[q] OD;
-            state_stack := s2; depth_stack := d2; unit_count := uc2; unit_base := ub2; unit_letter := ul2; unit_bold := bo2; state_cap := c
+            FOR q TO sp DO s2[q] := state_stack[q]; d2[q] := depth_stack[q]; uf2[q] := unit_first[q]; ub2[q] := unit_base[q]; ul2[q] := unit_letter[q]; bo2[q] := unit_bold[q] OD;
+            state_stack := s2; depth_stack := d2; unit_first := uf2; unit_base := ub2; unit_letter := ul2; unit_bold := bo2; state_cap := c
       END;
     PROC state = INT: (sp = 0 | 0 | state_stack[sp]);
     PROC push_state = (INT s) VOID: BEGIN IF sp = state_cap THEN grow_states FI; state_stack[sp +:= 1] := s; depth_stack[sp] := 0; unit_bold[sp] := FALSE END;
     PROC pop_state = VOID: (sp > 0 | sp -:= 1);
     CHAR prev_fmt_letter := " ";
     COMMENT the canonical text of each open format text (nested through units): blanks and comments gone, a
-      dynamic replicator n, a width specification g(k) with the number k of its units, a format pattern f COMMENT
+      dynamic replicator n, a width specification g(k) with the number k of its widths, a format pattern f COMMENT
     INT fmt_cap := 16; REF [] STRING fmt_texts := HEAP [1 : fmt_cap] STRING; INT fmt_depth := 0;
     PROC note_fmt = (STRING s) VOID: IF fmt_depth >= 1 THEN fmt_texts[fmt_depth] +:= s FI;
     PROC quoted = (STRING s) STRING:
@@ -781,10 +783,34 @@ DEF
             ELIF kind = kw_pr OR kind = kw_pragmat THEN scan_pragmat (kind, start, to)
             ELIF (kind = tk_begin OR kind = tk_if OR kind = tk_case OR kind = tk_access) AND (prev_fmt_letter = "n" OR prev_fmt_letter = "g" OR prev_fmt_letter = "f") THEN
               emit (tk_fmt_unit_open, 0, start, start); push_state (2);
-              unit_letter[sp] := prev_fmt_letter; unit_count[sp] := 1; unit_base[sp] := depth; unit_bold[sp] := TRUE;
+              unit_letter[sp] := prev_fmt_letter; unit_base[sp] := depth; unit_bold[sp] := TRUE;
               prev_fmt_letter := " "   # (the word itself is scanned as the first symbol of the unit) #
             ELSE error_at (i, "E-LEX-107", "character not allowed in a format text"); emit (tk_bad, 0, start, to)
             FI
+      END;
+    COMMENT (X261) how many widths stand between the parentheses of a general pattern, whose symbols begin at the token
+      `first` and end with the last one read.  They are units with commas between them (RR 10.3.4.10.1.b to d).  What the
+      parser reads as one clause (parse_format) is one width: a series with a semicolon in it, which may declare, and a
+      brief choice clause, which has a bar; its commas join definitions or stand between the parts of the choice.  (A
+      series with EXIT or a label and no semicolon has no comma, or is refused.)  Nor does a comma in the head of an
+      access clause, from ACCESS to the first bracket behind it, stand between two widths.  What stands inside a bracket
+      is no matter here.  Every comma of the outermost level was counted: the text of the format asked for more widths
+      than the parser had found, and the first value under it failed at run time.  In a text that is refused the number
+      is of no account; one is refused behind the parser, a loop beside another width, whose WHILE part may have a
+      semicolon and which yields nothing COMMENT
+    PROC widths_from = (INT first) INT:
+      BEGIN INT level := 0, commas := 0; BOOL one := FALSE, head := FALSE;
+            FOR q FROM first TO ntok WHILE NOT one DO
+              INT k = kind OF tokens[q];
+              IF opens_bracket (k) OR k = tk_fmt_unit_open THEN level +:= 1; head := FALSE   # (a format text in it has units of its own) #
+              ELIF closes_bracket (k) OR k = tk_fmt_unit_close THEN level -:= 1
+              ELIF level > 0 THEN SKIP
+              ELIF k = tk_semicolon OR k = tk_bar THEN one := TRUE
+              ELIF k = tk_access THEN head := TRUE
+              ELIF k = tk_comma AND NOT head THEN commas +:= 1
+              FI
+            OD;
+            (one | 1 | commas + 1)
       END;
     # ---- format text items ---- #
     PROC scan_format_item = VOID:
@@ -806,7 +832,7 @@ DEF
               # the units of dynamic replicators, width specifications and format patterns; the literals of a choice stay text #
               IF prev_fmt_letter = "n" OR prev_fmt_letter = "g" OR prev_fmt_letter = "f"
               THEN emit (tk_fmt_unit_open, 0, start, i + 1); push_state (2);
-                   unit_letter[sp] := prev_fmt_letter; unit_count[sp] := 1; unit_base[sp] := depth
+                   unit_letter[sp] := prev_fmt_letter; unit_first[sp] := ntok + 1; unit_base[sp] := depth
               ELSE emit (tk_fmt_paren_open, 0, start, i + 1); note_fmt ("(")
               FI;
               prev_fmt_letter := " "
@@ -849,16 +875,15 @@ DEF
           ELIF unit_bold[sp] THEN (depth_stack[sp] > 0 | depth_stack[sp] -:= 1); emit (tk_close, 0, i, i + 1); end_bold_unit
           ELIF depth_stack[sp] = 0 THEN
             IF unit_letter[sp] = "g" THEN
-              STRING spec := "("; spec +:= REPR (ABS "0" + (unit_count[sp] > 9 | 9 | unit_count[sp])); spec +:= ")"; note_fmt (spec)
+              INT k = widths_from (unit_first[sp]);
+              STRING spec := "("; spec +:= REPR (ABS "0" + (k > 9 | 9 | k)); spec +:= ")"; note_fmt (spec)
             FI;
             pop_state; emit (tk_fmt_unit_close, 0, i, i + 1)
           ELSE depth_stack[sp] -:= 1; emit (tk_close, 0, i, i + 1)
           FI
         ELIF c = "[" THEN emit (tk_sub, 0, i, i + 1)
         ELIF c = "]" THEN emit (tk_bus, 0, i, i + 1)
-        ELIF c = "," THEN
-          IF state = 2 THEN IF depth = unit_base[sp] THEN unit_count[sp] +:= 1 FI FI;
-          emit (tk_comma, 0, i, i + 1)
+        ELIF c = "," THEN emit (tk_comma, 0, i, i + 1)
         ELIF c = ";" THEN emit (tk_semicolon, 0, i, i + 1)
         ELIF c = "@" THEN emit (tk_at, 0, i, i + 1)
         ELIF c = ":" THEN scan_colon

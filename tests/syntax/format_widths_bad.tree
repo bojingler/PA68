@@ -1,0 +1,305 @@
+packet @3:1
+  serial @3:1
+    closed @3:1
+      serial #2 @4:3
+        declarations @4:3
+          identity-decl k @4:7
+            int 2 @4:11
+            INT @4:3
+        declarations @4:14
+          identity-decl b @4:19
+            dyadic > #5 @4:25
+              id k @4:23
+              int 1 @4:27
+            BOOL @4:14
+        declarations @6:3
+          identity-decl a1 @6:10
+            format @6:15
+              fmt-item g #27 @6:17
+              fmt-unit #2 @6:19
+                choice @6:19
+                  serial @6:20
+                    id b @6:20
+                  serial @6:24
+                    int 5 @6:24
+                  serial #1 @6:28
+                    int 6 @6:28
+                    int 2 @6:31
+            indicant FORMAT @6:3
+          identity-decl a2 @6:37
+            format @6:42
+              fmt-item g #27 @6:44
+              fmt-unit #2 @6:46
+                choice @6:46
+                  serial #1 @6:47
+                    int 9 @6:47
+                    id b @6:50
+                  serial @6:54
+                    int 5 @6:54
+                  serial @6:58
+                    int 6 @6:58
+            indicant FORMAT @6:3
+          identity-decl a3 @6:64
+            format @6:69
+              fmt-item g #27 @6:71
+              fmt-unit #2 @6:73
+                choice @6:73
+                  serial #1 @6:74
+                    int 12 @6:74
+                    id b @6:78
+                  serial @6:82
+                    int 2 @6:82
+                  serial #1 @6:86
+                    int 3 @6:86
+                    int 1 @6:89
+            indicant FORMAT @6:3
+          identity-decl a4 @6:95
+            format @6:100
+              fmt-item g #27 @6:102
+              fmt-unit #2 @6:104
+                choice #2 @6:104
+                  serial #1 @6:105
+                    int 12 @6:105
+                    int 2 @6:109
+                    id k @6:112
+                  serial #1 @6:116
+                    int 1 @6:116
+                    int 2 @6:119
+            indicant FORMAT @6:3
+          identity-decl a5 @7:10
+            format @7:15
+              fmt-item g #27 @7:17
+              fmt-unit #2 @7:19
+                choice #2 @7:19
+                  serial @7:20
+                    id k @7:20
+                  serial #1 @7:24
+                    int 5 @7:24
+                    int 6 @7:27
+                  serial #1 @7:31
+                    int 7 @7:31
+                    int 2 @7:34
+            indicant FORMAT @6:3
+          identity-decl a6 @7:40
+            format @7:45
+              fmt-item g #27 @7:47
+              fmt-unit #2 @7:49
+                choice @7:49
+                  serial @7:50
+                    id b @7:50
+                  serial @7:54
+                    int 5 @7:54
+                  choice @7:64
+                    serial #1 @7:59
+                      int 9 @7:59
+                      id b @7:62
+                    serial @7:66
+                      int 6 @7:66
+                    serial @7:70
+                      int 7 @7:70
+            indicant FORMAT @6:3
+          identity-decl a7 @7:76
+            format @7:81
+              fmt-item g #27 @7:83
+              fmt-unit #2 @7:85
+                choice @7:85
+                  serial @7:86
+                    id b @7:86
+                  serial @7:90
+                    int 5 @7:90
+                  choice @7:97
+                    serial @7:95
+                      id b @7:95
+                    serial @7:99
+                      int 6 @7:99
+                    serial #1 @7:103
+                      int 7 @7:103
+                      int 2 @7:106
+            indicant FORMAT @6:3
+          identity-decl a8 @8:10
+            format @8:15
+              fmt-item g #27 @8:17
+              fmt-unit #2 @8:19
+                choice @8:19
+                  serial @8:20
+                    id b @8:20
+                  serial @8:24
+                    int 5 @8:24
+                  serial #1 @8:28
+                    int 6 @8:28
+                    int 2 @8:31
+              fmt-item #32 @8:33
+              fmt-item g #27 @8:35
+              fmt-unit #2 @8:37
+                choice @8:37
+                  serial #1 @8:38
+                    int 9 @8:38
+                    id b @8:41
+                  serial @8:45
+                    int 5 @8:45
+                  serial @8:49
+                    int 6 @8:49
+            indicant FORMAT @6:3
+        declarations @10:3
+          identity-decl b1 @10:10
+            format @10:15
+              fmt-item g #27 @10:17
+              fmt-unit #2 @10:19
+                closed @10:19
+                  serial #3 @10:20
+                    declarations @10:20
+                      identity-decl i @10:24
+                        int 1 @10:28
+                        INT @10:20
+                      identity-decl j @10:31
+                        int 5 @10:35
+                        INT @10:20
+                    dyadic + #6 @10:40
+                      id i @10:38
+                      id j @10:42
+                    int 2 @10:45
+            indicant FORMAT @10:3
+          identity-decl b2 @10:51
+            format @10:56
+              fmt-item g #27 @10:58
+              fmt-unit #2 @10:60
+                closed @10:60
+                  serial #3 @10:61
+                    int 9 @10:61
+                    declarations @10:64
+                      identity-decl i @10:68
+                        int 1 @10:72
+                        INT @10:64
+                      identity-decl j @10:75
+                        int 1 @10:79
+                        INT @10:64
+                    dyadic + #6 @10:84
+                      id i @10:82
+                      id j @10:86
+            indicant FORMAT @10:3
+          identity-decl b3 @10:92
+            format @10:97
+              fmt-item g #27 @10:99
+              fmt-unit #2 @10:101
+                closed @10:101
+                  serial #3 @10:102
+                    int 12 @10:102
+                    declarations @10:106
+                      identity-decl i @10:110
+                        int 1 @10:114
+                        INT @10:106
+                      identity-decl j @10:117
+                        int 1 @10:121
+                        INT @10:106
+                    dyadic + #6 @10:126
+                      id i @10:124
+                      id j @10:128
+                    int 2 @10:131
+            indicant FORMAT @10:3
+          identity-decl b4 @11:10
+            format @11:15
+              fmt-item g #27 @11:17
+              fmt-unit #2 @11:19
+                closed @11:19
+                  serial #3 @11:20
+                    int 12 @11:20
+                    int 2 @11:24
+                    id k @11:27
+                    int 1 @11:30
+            indicant FORMAT @10:3
+          identity-decl b5 @11:36
+            format @11:41
+              fmt-item g #27 @11:43
+              fmt-unit #2 @11:45
+                closed @11:45
+                  serial #3 @11:46
+                    id k @11:46
+                    EXIT @11:48
+                    label out @11:53
+                    int 5 @11:58
+                    int 2 @11:61
+            indicant FORMAT @10:3
+          identity-decl b6 @11:67
+            format @11:72
+              fmt-item g #27 @11:74
+              fmt-unit #2 @11:76
+                closed @11:76
+                  serial #3 @11:77
+                    label in @11:77
+                    int 5 @11:81
+                    int 2 @11:84
+            indicant FORMAT @10:3
+        declarations @13:3
+          identity-decl c1 @13:10
+            format @13:15
+              fmt-item g #27 @13:17
+              fmt-unit #2 @13:19
+            indicant FORMAT @13:3
+          identity-decl c2 @13:25
+            format @13:30
+              fmt-item g #27 @13:32
+              fmt-unit #2 @13:34
+                int 5 @13:35
+            indicant FORMAT @13:3
+          identity-decl c3 @13:42
+            format @13:47
+              fmt-item g #27 @13:49
+              fmt-unit #2 @13:51
+                - @13:52
+            indicant FORMAT @13:3
+          identity-decl c4 @13:60
+            format @13:65
+              fmt-item g #27 @13:67
+              fmt-unit #2 @13:69
+                int 5 @13:70
+                int 2 @13:74
+            indicant FORMAT @13:3
+          identity-decl c5 @13:80
+            format @13:85
+              fmt-item g #27 @13:87
+              fmt-unit #2 @13:89
+                closed @13:89
+                  serial #2 @13:90
+                    declarations @13:90
+                      identity-decl i @13:94
+                        int 1 @13:98
+                        INT @13:90
+                      identity-decl j @13:101
+                        int 5 @13:105
+                        INT @13:90
+            indicant FORMAT @13:3
+          identity-decl c6 @13:111
+            format @13:116
+              fmt-item g #27 @13:118
+              fmt-unit #2 @13:120
+                int 1 @13:121
+                int 2 @13:124
+                int 3 @13:127
+                id k @13:130
+            indicant FORMAT @13:3
+          identity-decl c7 @14:10
+            format @14:15
+              fmt-item g #27 @14:17
+              fmt-unit #2 @14:19
+                int 1 @14:20
+                closed @14:23
+                  serial #2 @14:24
+                    declarations @14:24
+                      identity-decl i @14:28
+                        int 1 @14:32
+                        INT @14:24
+                      identity-decl j @14:35
+                        int 5 @14:39
+                        INT @14:24
+                    dyadic + #6 @14:44
+                      id i @14:42
+                      id j @14:46
+                choice #2 @14:50
+                  serial @14:51
+                    id k @14:51
+                  serial #1 @14:55
+                    int 1 @14:55
+                    int 2 @14:58
+                int 2 @14:62
+            indicant FORMAT @13:3
+        SKIP @15:3

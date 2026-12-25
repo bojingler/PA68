@@ -172,6 +172,9 @@ PA/68 checks the text of a format when it compiles the program (`E-SYN-46` to `E
 - A real picture without a sign frame cannot hold a negative number, and an exponent frame without one no negative
   exponent: both are value errors (`on_value_error`), as is an exponent with more digits than its frame.
 - A zero frame behind a digit frame suppresses again: `zd"-"zd"-19"2d` writes ` 1-1-1968` for 1, 1 and 68.
+- `g` has one to three widths, each a unit, with commas between them. A clause that declares or a brief choice is one
+  width where it stands alone (`$ g (INT a = 1, b = 5; a + b) $`) and has its own parentheses beside another
+  (`$ g ((b | 5 | 6), 2) $`).
 - A dynamic replicator (`n (k + 1)`) is called when its picture or collection is staticized, before its insertions
   are performed: output written inside its clause comes first. A format text whose replicators are dynamic has the
   scope of what they apply: a routine cannot yield one made of its own parameters. Write the picture where it is

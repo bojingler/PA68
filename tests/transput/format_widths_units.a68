@@ -1,0 +1,33 @@
+COMMENT format_widths_units - an access clause and a loop between the parentheses of a general pattern (RR 10.3.4.10.1.b to d;
+  Lindsey and Boom 3.6.1.a: an access clause is an enclosed clause, so it is a unit).  The commas in the head of an access
+  clause name modules, and those in the enquiry of a loop join definitions: neither separates two widths.  The modules
+  are invoked around the formats; the clauses inside reveal what they publicize COMMENT
+BEGIN
+  MODULE Two = DEF PUB INT two = 2 FED, Four = DEF PUB INT four = 4 FED;
+  ACCESS Two, Four
+  BEGIN
+    printf (($ g (ACCESS Two, Four (two + four)) ";", g (ACCESS Four, Two BEGIN four + two END) ";", g (ACCESS Two ACCESS Four, Two (two * four - two)) ";" l $, 7, 8, 9));
+    printf (($ g (INT z = ACCESS Two, Four (two + four), y = 0; z + y) ";" l $, 7));
+    printf (($ g (ACCESS Two, Four (INT a = two, b = four; a + b)) ";" l $, 7));
+    printf (($ g (ACCESS Two, Four (two | 5, four, 7)) ";" l $, 7));
+    printf (($ g (ACCESS Two, Four IF two < four THEN two + four ELSE 0 FI) ";" l $, 7));
+    # beside other widths: the comma behind the clause separates, those in its head do not #
+    printf (($ g (ACCESS Two, Four (two + four), 2) ";", g (9, ACCESS Four, Two CASE two IN four, two ESAC) ";" l $, 1.25, 1.25));
+    printf (($ g (ACCESS Two, Four (3 * four), ACCESS Four, Two (two), 2) ";", g (12, ACCESS Two, Four (two), ACCESS Two (two)) ";", g (ACCESS Four (3 * four), 2, ACCESS Two, Four (four - two)) ";" l $, 3.14159, 3.14159, 3.14159));
+    # a replicator has one clause, with the same commas #
+    printf (($ g (ACCESS Two, Four (two + four)) ";", n (ACCESS Two, Four (two + four)) d ";" l $, 7, 42));
+    # formats inside formats, deeper than the lexer's first room for them, each with its two widths #
+    PRIO LATTER = 1; OP LATTER = (FORMAT f, INT i) INT: i;
+    printf (($ g ($ g ($ g ($ g ($ g ($ g ($ g ($ g ($ g ($ g ($ g ($ g ($ g ($ g ($ g ($ g ($ g ($ g ($ g ($
+      g ($ g ($ g ($ g ($ g ($ g ($ g ($ g ($ g ($ g ($ g ($ g ($ g ($ g ($ g ($ g ($ g ($ g (1, 2, 3)
+      $ LATTER 7, 2) $ LATTER 7, 2) $ LATTER 7, 2) $ LATTER 7, 2) $ LATTER 7, 2) $ LATTER 7, 2)
+      $ LATTER 7, 2) $ LATTER 7, 2) $ LATTER 7, 2) $ LATTER 7, 2) $ LATTER 7, 2) $ LATTER 7, 2)
+      $ LATTER 7, 2) $ LATTER 7, 2) $ LATTER 7, 2) $ LATTER 7, 2) $ LATTER 7, 2) $ LATTER 7, 2)
+      $ LATTER 7, 2) $ LATTER 7, 2) $ LATTER 7, 2) $ LATTER 7, 2) $ LATTER 7, 2) $ LATTER 7, 2)
+      $ LATTER 7, 2) $ LATTER 7, 2) $ LATTER 7, 2) $ LATTER 7, 2) $ LATTER 7, 2) $ LATTER 7, 2)
+      $ LATTER 7, 2) $ LATTER 7, 2) $ LATTER 7, 2) $ LATTER 7, 2) $ LATTER 7, 2) $ LATTER 7, 2) ";" l $, 1.25));
+    # a loop whose enquiry declares #
+    printf (($ g (INT k := 1; WHILE INT x = 1, y = 5; k < x + y DO k +:= 1 OD; k) ";", g (INT k := 5, m := 0; TO 2 DO k +:= 1; m +:= 1 OD; k) ";" l $, 7, 8));
+    printf (($ g (PROC (INT, INT) INT p = (INT a, b) INT: a + b, q = (INT a, b) INT: a * b; p (2, q (1, 4))) ";", g (7, ACCESS Two, Four (two)) ";" l $, 7, 1.25))
+  END
+END

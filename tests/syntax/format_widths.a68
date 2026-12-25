@@ -1,0 +1,10 @@
+COMMENT format_widths - what the parentheses of a general pattern hold (RR 10.3.4.10.1.b to d): one, two or three units.  A
+  clause that stands there alone may be a series or a brief choice clause, as in the parentheses of a replicator and of a
+  format pattern (RR 10.3.4.1.1.h, 10.3.4.9.1.a: an enclosed clause); it is one width whatever commas it has COMMENT
+BEGIN
+  INT k = 2; BOOL b = k > 1;
+  FORMAT alone = $ g (INT i = 1, j = 5; i + j), g (INT i, j; k), g (k | 5, 6, 7), g (b | 5 | 6), g (k | 1, 2 |: k | 3, 4 | 5), g (b | 5 | INT i, j; k), g (k EXIT out: 5) $;
+  FORMAT several = $ g ((INT i = 1, j = 5; i + j), 2), g (9, (b | 5 | 6)), g (12, IF b THEN 2 ELSE 1 FI, CASE k IN 1, 2 ESAC), g (INT: 9, (k | 1, 2)), g (IF INT i, j; b THEN 5 ELSE 6 FI, 1) $;
+  FORMAT others = $ n (INT i = 1, j = 1; i + j) d, f (FORMAT p = $ g (k, 1) $, q = $ d $; (b | p | q)), g BEGIN INT i = 1, j = 5; i + j END, g CASE k IN 5, 6 ESAC $;
+  SKIP
+END
