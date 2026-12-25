@@ -1,0 +1,24 @@
+COMMENT access_display - an access clause around a display, an empty display or a DPAR FOR has no mode of its own, as that
+  clause has none (RR 3.3.1, 3.2.1.e; Companion M 2): it takes the mode its position requires, as an alternative of a choice
+  clause and as the last unit of a serial clause too COMMENT
+ACCESS Caster
+BEGIN
+  PROC show = (INT n) VOID: print ((whole (n, 0), new_line));
+  BOOL yes = one = 1;
+  # an alternative, beside a display, beside a row, beside a skip #
+  [] INT r = (yes | ACCESS Caster (five, one) | (3, 4)); show (r[1]);
+  [] INT s = IF yes THEN ACCESS Caster (five, one) ELSE row FI; show (s[2]);
+  [] INT t = CASE one IN ACCESS Caster DPAR FOR i TO 3 DO i * five OD, (1, 2) ESAC; show (t[3]);
+  [] INT e = (yes | ACCESS Caster () | (3, 4)); show (UPB e);
+  Thing p = (yes | ACCESS Caster (one, five) | SKIP); show (b OF p);
+  # the last unit of a range, of a routine, of the body of a loop of tasks #
+  [] INT u = BEGIN INT k = five; ACCESS Caster (k, one + k) END; show (u[2]);
+  PROC f = (INT n) [] INT: (INT m = n + one; ACCESS Caster (m, n)); show (f (7)[1]);
+  [] [] INT q = DPAR FOR i TO 2 DO ACCESS Caster DPAR FOR j TO 2 DO i * 10 + j OD OD; show (q[2][1]);
+  # behind two revelations, a display of displays, its units widened each by itself #
+  show ([] INT (yes | ACCESS Caster ACCESS Caster (five, 2) | (3, 4))[2]);
+  [] [] INT d = (yes | ACCESS Caster ((1, 2), (3, 4)) | SKIP); show (d[2][1]);
+  [] REAL w = (yes | ACCESS Caster (one, five) | (0.5, 1.5)); print ((fixed (w[2], 0, 1), new_line));
+  # the operand of UPB takes rows of any mode, and no display: a cast makes it one #
+  show (UPB (yes | [] INT ACCESS Caster (one, five) | w))
+END

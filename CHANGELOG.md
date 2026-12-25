@@ -7,6 +7,10 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-25
 
+- **X258b**: an access clause around a display, an empty display or a `DPAR FOR` takes the mode of its position also as an
+  alternative of a choice clause and as the last unit of a range (`(b | ACCESS M (1, 2) | (3, 4))`,
+  `BEGIN INT k = 5; ACCESS M (k, 2) END`), as that clause does. It was refused with `E-MODE-128`, `E-MODE-118` or
+  `E-EFF-7`.
 - **X258e**: a routine text that is called where it stands may apply what the routine around it declares
   (`PROC p = (INT d) INT: (INT y = (INT: d + 1); y)` was `E-IR-4`) and what a module invoked on the stack publicizes
   (`E-IR-7`): the scope of its yield was read for the environ of the text. `E-IR-4` is left for one known shape, a unit of a

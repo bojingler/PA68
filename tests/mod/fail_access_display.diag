@@ -1,0 +1,8 @@
+fail_access_display.a68:5:30: error E-MODE-128: a collateral clause needs a strong position with a required mode
+fail_access_display.a68:6:11: error E-MODE-112: the alternatives cannot be balanced: a display or hip, a display or hip
+fail_access_display.a68:7:11: error E-MODE-112: the alternatives cannot be balanced: a display or hip, a display or hip
+fail_access_display.a68:8:37: error E-MODE-130: a collateral clause cannot yield INT
+fail_access_display.a68:9:47: error E-MODE-130: a collateral clause cannot yield the united mode of the operand of UPB (ROWS, RR 10.2.3.1.a): a cast makes it a row
+fail_access_display.a68:10:60: error E-MODE-130: a collateral clause cannot yield the united mode of the operand of LWB (ROWS, RR 10.2.3.1.a): a cast makes it a row
+fail_access_display.a68:11:22: error E-MODE-110: VOID cannot be coerced to INT in a strong position
+fail_access_display.a68:12:60: error E-MODE-125: VOID can be neither called nor sliced

@@ -788,6 +788,9 @@ MOD_TESTS += tests/mod/fail_fin_par_hook.a68 tests/mod/fail_fin_event.a68 tests/
 MOD_TESTS += tests/mod/access_cast.a68 tests/mod/access_cast_words.a68 tests/mod/access_cast_stack.a68 tests/mod/access_format_units.a68 tests/mod/fail_access_cast.a68 tests/mod/fail_access_cast_mode.a68 tests/mod/fail_access_cast_place.a68 tests/mod/fail_access_cast_yield.a68
 # (X258) a routine text that is called where it stands applies what an invocation on the stack hands on
 MOD_TESTS += tests/mod/called_text_stack.a68
+# (X258) an access clause around a display or a DPAR FOR takes the mode of its position as an alternative and as the last unit
+# of a range too
+MOD_TESTS += tests/mod/access_display.a68 tests/mod/fail_access_display.a68
 # the tables of the characters (rt/lib/chartables.a68, the module CHARTABLES) are generated from the Unicode Character
 # Database of the version UCD_VERSION in the prerequisite cache (contrib/download_prerequisites --only ucd);
 # check-lib verifies the text is the generated one and compares what the modules say of every code point with the

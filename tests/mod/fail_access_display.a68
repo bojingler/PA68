@@ -1,0 +1,14 @@
+COMMENT fail_access_display - an access clause around a display or a DPAR FOR, where no position gives a mode: refused as the
+  display itself would be; around a parallel clause it is void, as that is COMMENT
+ACCESS Caster
+BEGIN
+  INT k = UPB ACCESS Caster (1, 2);
+  INT m = (one = 1 | ACCESS Caster (1, 2) | ACCESS Caster (3, 4))[1];
+  INT n = (one = 1 | ACCESS Caster DPAR FOR i TO 2 DO i OD | (3, 4))[1];
+  INT p = (one = 1 | ACCESS Caster (1, 2) | 3);
+  INT q = UPB (one = 1 | row | ACCESS Caster (1, 2));
+  INT r = LWB (one = 1 | row | ACCESS Caster ACCESS Caster ());
+  INT s = (one = 1 | ACCESS Caster PAR (SKIP, SKIP) | 1);
+  INT t = (one = 1 | ACCESS Caster PAR (SKIP, SKIP) | SKIP)[1];
+  SKIP
+END

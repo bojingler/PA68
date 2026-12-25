@@ -690,11 +690,24 @@ DEF
       END;
 
     # ---- balancing (RR 3.2.1.e, Foundation 2.6) ---- #
+    # the enclosed clause of an access clause, behind its module calls; 0 for none (a text the parser could not read whole) #
+    PROC clause_of_access = (INT n) INT:
+      BEGIN INT c := first OF nodes[n]; INT last := 0;
+            WHILE c /= 0 DO IF kind OF nodes[c] /= nk_module_name THEN last := c FI; c := next OF nodes[c] OD;
+            last
+      END;
+    COMMENT (X258) the clause a clause comes to when the access clauses around it are taken off, itself for any other clause: an access
+      clause stands in its position as its enclosed clause would, a display as a display COMMENT
+    PROC behind_access = (INT n) INT:
+      BEGIN INT x := n; BOOL more := TRUE;
+            WHILE more DO INT c = (kind OF nodes[x] = nk_access | clause_of_access (x) | 0); IF c = 0 THEN more := FALSE ELSE x := c FI OD;
+            x
+      END;
     # a hip, a display, ASYNC, DPAR FOR or a formal hole: it has no mode of its own and takes the one its position requires #
     PROC takes_required_mode = (INT n) BOOL:
-      BEGIN INT k = kind OF nodes[n];
-            is_hip (n) OR k = nk_vacuum OR k = nk_async OR k = nk_hole OR (k = nk_collateral | aux OF nodes[n] /= coll_par | FALSE)
-            OR (k = nk_loop | aux OF nodes[n] = loop_dpar | FALSE)
+      BEGIN INT x = behind_access (n); INT k = kind OF nodes[x];
+            is_hip (x) OR k = nk_vacuum OR k = nk_async OR k = nk_hole OR (k = nk_collateral | aux OF nodes[x] /= coll_par | FALSE)
+            OR (k = nk_loop | aux OF nodes[x] = loop_dpar | FALSE)
       END;
     # records the a priori mode of an alternative: what takes the required mode is tentative until the balance is settled #
     PROC alternative = (INT n, INT s) VOID:
@@ -1370,8 +1383,7 @@ DEF
       to take its mode from), and one ending in an assignation yielded the name, of a scope local to the clause,
       where the name is voided COMMENT
     PROC apriori_access = (INT n, INT s, INT m) Yield:
-      BEGIN INT c := first OF nodes[n]; INT last := 0;
-            WHILE c /= 0 DO IF kind OF nodes[c] /= nk_module_name THEN last := c FI; c := next OF nodes[c] OD;
+      BEGIN INT last = clause_of_access (n);
             IF last = 0 THEN void_mode
             ELSE Yield a = apriori_of (last, s, m);
                  CASE a IN (INT am): result_mode[last] := am, (Balance): result_mode[last] := error_mode ESAC;   { (a balance: the clause is one of its carriers) }
@@ -1635,7 +1647,9 @@ DEF
                             FI
                       END,
                     (Tentative):
-                      IF kind OF nodes[leaves[i]] = nk_collateral OR kind OF nodes[leaves[i]] = nk_vacuum THEN (display = 0 | display := leaves[i]) ELSE all_rows := FALSE FI,
+                      BEGIN INT d = behind_access (leaves[i]);
+                            IF kind OF nodes[d] = nk_collateral OR kind OF nodes[d] = nk_vacuum THEN (display = 0 | display := d) ELSE all_rows := FALSE FI
+                      END,
                     (Balance): SKIP
                   ESAC
                 OD;
@@ -1644,8 +1658,9 @@ DEF
                   error (display, "E-MODE-130", "a collateral clause cannot yield the united mode of the operand of " + op + " (ROWS, RR 10.2.3.1.a): a cast makes it a row");
                   FOR i TO nl DO
                     IF is_tentative (apriori[leaves[i]]) THEN   # (the units of the display get their own modes: nothing is left without one) #
-                      INT c := first OF nodes[leaves[i]]; WHILE c /= 0 DO VOID (unit (c, strong, 0)); c := next OF nodes[c] OD;
-                      result_mode[leaves[i]] := error_mode
+                      INT d = behind_access (leaves[i]);
+                      INT c := first OF nodes[d]; WHILE c /= 0 DO VOID (unit (c, strong, 0)); c := next OF nodes[c] OD;
+                      result_mode[leaves[i]] := result_mode[d] := error_mode
                     FI
                   OD;
                   settle_carriers (b, error_mode); result_mode[operand] := error_mode; apriori[operand] := error_mode; 2
