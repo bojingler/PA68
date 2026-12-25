@@ -280,7 +280,7 @@ DEF
     # 0 = normal text, 1 = inside a format text, 2 = inside a unit embedded in a format #
     INT state_cap := 64; REF [] INT state_stack := HEAP [1 : state_cap] INT, depth_stack := HEAP [1 : state_cap] INT; INT sp := 0;
     REF [] CHAR unit_letter := HEAP [1 : state_cap] CHAR; REF [] INT unit_count := HEAP [1 : state_cap] INT, unit_base := HEAP [1 : state_cap] INT;
-    REF [] BOOL unit_bold := HEAP [1 : state_cap] BOOL;   # the unit is a bold enclosed clause (BEGIN, IF, CASE): its own closing symbol ends it #
+    REF [] BOOL unit_bold := HEAP [1 : state_cap] BOOL;   # the unit is an enclosed clause without parentheses around it (BEGIN, IF, CASE, ACCESS): its own closing symbol ends it #
     PROC grow_states = VOID:   # the rows indexed by sp grow together: nesting is never dropped #
       BEGIN INT c = 2 * state_cap; REF [] INT s2 = HEAP [1 : c] INT, d2 = HEAP [1 : c] INT, uc2 = HEAP [1 : c] INT, ub2 = HEAP [1 : c] INT; REF [] CHAR ul2 = HEAP [1 : c] CHAR;
             REF [] BOOL bo2 = HEAP [1 : c] BOOL;
@@ -516,6 +516,15 @@ DEF
 
     PROC scan_bold = (INT from) VOID: scan_bold_word (from, bold_run (from), i, bold_run (from));
 
+    # behind a closing symbol: a unit of a format in the bold style ends where that symbol closed the last bracket of it #
+    PROC end_bold_unit = VOID:
+      IF state = 2 THEN
+        IF unit_bold[sp] AND depth = unit_base[sp] THEN
+          IF unit_letter[sp] = "g" THEN note_fmt ("(1)") FI;
+          pop_state; emit (tk_fmt_unit_close, 0, i, i)
+        FI
+      FI;
+
     # the bold word src[from : to - 1] spelled as the token src[start : stop - 1] (stop = one past) #
     PROC scan_bold_word = (INT from, INT to, INT start, INT stop) VOID:
       BEGIN # in SUPPER stropping reserved words are lower case; a capitalised word is always an indicant #
@@ -529,13 +538,8 @@ DEF
                 declared in the standard prelude beside the symbols; they are not spellings of symbols #
               emit (tk_bold_tag, intern (canonical (from, to, TRUE)), start, stop)
             ELSE emit (kind, 0, start, stop);
-                 # the closing symbol of a bold enclosed clause that is a unit of a format: the unit ends behind it #
-                 IF (kind = tk_end OR kind = tk_fi OR kind = tk_esac) AND state = 2 THEN
-                   IF unit_bold[sp] AND depth = unit_base[sp] THEN
-                     IF unit_letter[sp] = "g" THEN note_fmt ("(1)") FI;
-                     pop_state; emit (tk_fmt_unit_close, 0, i, i)
-                   FI
-                 FI
+                 # (OD: the clause of an access clause may be a loop) #
+                 IF kind = tk_end OR kind = tk_fi OR kind = tk_esac OR kind = tk_od THEN end_bold_unit FI
             FI
       END;
 
@@ -767,13 +771,15 @@ DEF
       symbols (RR 9.2.1.d).  BEGIN, IF and CASE behind n, f or g begin the enclosed clause of a dynamic replicator, a
       format pattern or the width of a general pattern (RR 10.3.4.1.1.h, 10.3.4.9.1.a, 10.3.4.10.1.b: an ENCLOSED
       clause, of which the one in parentheses is only the brief style); the clause goes on to its own END, FI or
-      ESAC, and the parser gets it between the two marks that a clause in parentheses has COMMENT
+      ESAC, and the parser gets it between the two marks that a clause in parentheses has.  (X258) So does ACCESS (an
+      access clause is an ENCLOSED clause: Lindsey and Boom 1.2.2.A, 3.6.1.a), which goes on to the closing symbol of the
+      clause behind its module calls, a parenthesis or an OD as well COMMENT
     PROC scan_format_bold = VOID:
       BEGIN INT start = i; INT to = bold_run (i); INT kind = classify_range (i, to);
             IF kind = kw_co OR kind = kw_comment THEN scan_bold_comment (kind, start, to)
             ELIF kind = kw_note THEN scan_note_comment (start, to)
             ELIF kind = kw_pr OR kind = kw_pragmat THEN scan_pragmat (kind, start, to)
-            ELIF (kind = tk_begin OR kind = tk_if OR kind = tk_case) AND (prev_fmt_letter = "n" OR prev_fmt_letter = "g" OR prev_fmt_letter = "f") THEN
+            ELIF (kind = tk_begin OR kind = tk_if OR kind = tk_case OR kind = tk_access) AND (prev_fmt_letter = "n" OR prev_fmt_letter = "g" OR prev_fmt_letter = "f") THEN
               emit (tk_fmt_unit_open, 0, start, start); push_state (2);
               unit_letter[sp] := prev_fmt_letter; unit_count[sp] := 1; unit_base[sp] := depth; unit_bold[sp] := TRUE;
               prev_fmt_letter := " "   # (the word itself is scanned as the first symbol of the unit) #
@@ -840,7 +846,7 @@ DEF
           emit (tk_open, 0, i, i + 1)
         ELIF c = ")" THEN
           IF state /= 2 THEN emit (tk_close, 0, i, i + 1)
-          ELIF unit_bold[sp] THEN (depth_stack[sp] > 0 | depth_stack[sp] -:= 1); emit (tk_close, 0, i, i + 1)
+          ELIF unit_bold[sp] THEN (depth_stack[sp] > 0 | depth_stack[sp] -:= 1); emit (tk_close, 0, i, i + 1); end_bold_unit
           ELIF depth_stack[sp] = 0 THEN
             IF unit_letter[sp] = "g" THEN
               STRING spec := "("; spec +:= REPR (ABS "0" + (unit_count[sp] > 9 | 9 | unit_count[sp])); spec +:= ")"; note_fmt (spec)

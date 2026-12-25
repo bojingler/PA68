@@ -1,0 +1,2 @@
+access_cast_report.a68:2:15: error E-SYN-29: enclosed clause expected after the declarer of a cast
+access_cast_report.a68:2:15: error E-SYN-20: unexpected boldtag after a unit

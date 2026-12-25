@@ -1,0 +1,16 @@
+BEGIN
+  MODULE Aa = DEF PUB INT one = 1; SKIP FED, Bb = DEF PUB INT two = 2; SKIP FED;
+  INT x := 0; [] INT ri = (1, 2);
+  # an access clause as the clause of a cast: one call, two calls, a chain; every kind of enclosed clause behind the calls #
+  INT a = INT ACCESS Aa (one), b = INT ACCESS Aa, Bb (one + two), c = INT ACCESS Aa ACCESS Bb (one + two);
+  x := INT ACCESS Aa BEGIN one END; x := INT ACCESS Aa IF TRUE THEN one ELSE 2 FI; x := INT ACCESS Aa CASE one IN 2, 3 ESAC;
+  VOID ACCESS Aa TO one DO SKIP OD; VOID ACCESS Aa FOR i TO one DO SKIP OD; VOID ACCESS Aa WHILE FALSE DO SKIP OD; VOID ACCESS Aa PAR (SKIP, SKIP);
+  [] INT d = [] INT ACCESS Aa (one, 2), e = [] INT ACCESS Aa DPAR (one, 2), f = [] INT ACCESS Aa DPAR FOR i TO 2 DO i OD;
+  # the cast as a primary, a secondary, an operand, a destination and a side of a relation #
+  x := [] INT ACCESS Aa (ri)[1] + INT ACCESS Aa (one) * 2 - ABS INT ACCESS Aa (one);
+  REF INT ACCESS Aa (x) := 3; REF INT ACCESS Aa (x) +:= 3; (REF INT ACCESS Aa (x) IS x | SKIP);
+  # in a format: a unit in the bold style and one in parentheses #
+  FORMAT g = $ n ACCESS Aa (one) d, n ACCESS Aa, Bb ((one) + two) d, f ACCESS Aa ($ d $), g ACCESS Aa BEGIN one END, n ACCESS Aa ACCESS Bb IF TRUE THEN (one) ELSE two FI d, n (INT ACCESS Aa (one)) x $;
+  # what is no cast: an operator before an access clause, a mode between two #
+  x := ABS ACCESS Aa (one) + ACCESS Aa (one)
+END

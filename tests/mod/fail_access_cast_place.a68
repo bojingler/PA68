@@ -1,0 +1,11 @@
+COMMENT fail_access_cast_place - the cast does not take away what the rules of invocation refuse: a clause that would invoke
+  a module in a bound, in a constituent of a parallel clause, in a format, in a body or a pure routine text COMMENT
+BEGIN
+  [1 : INT ACCESS Caster (five)] INT r;
+  PAR (VOID ACCESS Caster (SKIP), SKIP);
+  printf (($ n (INT ACCESS Caster (five)) d, n ACCESS Caster (five) d l $, 1, 2));
+  FUT INT f = ASYNC (INT ACCESS Caster (five));
+  [] INT d = DPAR (INT ACCESS Caster (five), 1);
+  PURE PROC p = (INT n) INT: INT ACCESS Caster (n);
+  SKIP
+END

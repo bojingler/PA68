@@ -1,0 +1,17 @@
+INT x := 5
+INT ACCESS Caster (one)
+REF INT ACCESS Caster (x) := 7
+whole (x, 0)
+fixed (REAL ACCESS Caster (one), 0, 1)
+INT ACCESS Caster
+INT ACCESS Caster (
+one + x)
+Thing ACCESS Caster (1, 2)
+INT ACCESS Caster one
+PROC f = INT: INT ACCESS Caster (one + x)
+whole (f + 1, 0)
+[] INT r = [] INT ACCESS Caster (x, one); INT u = UPB r
+whole (u * 10 + r[2], 0)
+VOID ACCESS Caster (x := five; count +:= x)
+whole (x * 10 + INT ACCESS Caster (count), 0)
+INT ACCESS Caster ACCESS Caster (five + count)

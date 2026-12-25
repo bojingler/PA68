@@ -1,0 +1,16 @@
+COMMENT access_format_units - the enclosed clause of a dynamic replicator, of a format pattern and of the width of a general
+  pattern (RR 10.3.4.1.1.h, 10.3.4.9.1.a, 10.3.4.10.1.b) may be an access clause, in the bold style without parentheses
+  around it: it goes on to the end of the clause behind its module calls, parentheses and loops inside included COMMENT
+ACCESS Caster BEGIN
+  printf (($ n ACCESS Caster (five) d l $, 42));
+  printf (($ n ACCESS Caster ((one + 1) * (one + 1)) d, n (one) d l $, 42, 7));
+  printf (($ n ACCESS Caster BEGIN INT k = one; (k + 1) END d "x" l $, 42));
+  printf (($ n ACCESS Caster IF one = 1 THEN 3 ELSE 1 FI d, n ACCESS Caster CASE one IN 1, 2 ESAC d l $, 42, 6));
+  printf (($ n ACCESS Caster ACCESS Caster (five - 1) d l $, 42));
+  printf (($ n ACCESS CO a comment CO Caster (five) d l $, 42));
+  printf (($ f ACCESS Caster (three) l $, 5));
+  printf (($ f ACCESS Caster (one = 2 | $ 2d $ | $ n ACCESS Caster (five) d $) "!" l $, 5));
+  printf (($ g ACCESS Caster (five + 1) l $, 5));
+  printf (($ n (INT ACCESS Caster (five)) d, n (ACCESS Caster (one)) d l $, 42, 3));
+  printf (($ n (ACCESS Caster BEGIN one END + one) d, n (IF one = 1 THEN 3 ELSE 1 FI) d "." l $, 42, 7))
+END

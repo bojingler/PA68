@@ -1,0 +1,14 @@
+> >                   +1
+> > 7
+> 1.0
+> input 6:2:1: error E-SYN-23: enclosed clause expected but found ;
+> .                   +8
+> input 7:1:1: error E-ID-1: mode indication THING is not declared
+input 7:1:22: error E-MODE-130: a collateral clause cannot yield ?
+> input 7:1:19: error E-SYN-23: enclosed clause expected but found tag
+input 7:1:19: error E-SYN-20: unexpected tag after a unit
+> > 9
+> > 21
+> > 55
+>                  +10
+> 

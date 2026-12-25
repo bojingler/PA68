@@ -1,0 +1,167 @@
+1:1 BEGIN |BEGIN|
+2:3 boldtag |FORMAT| =FORMAT
+2:10 tag |f| =f
+2:12 = |=| ==
+2:14 $open |$|
+2:16 $letter |n| =n
+2:18 $unit(
+2:18 ACCESS |ACCESS|
+2:25 boldtag |Aa| =AA
+2:28 ( |(|
+2:29 tag |k| =k
+2:30 ) |)|
+2:31 $unit)
+2:32 $letter |d| =d
+2:33 $comma |,|
+2:35 $letter |n| =n
+2:37 $unit(
+2:37 ACCESS |ACCESS|
+2:44 boldtag |Aa| =AA
+2:46 , |,|
+2:48 boldtag |Bb| =BB
+2:51 ( |(|
+2:52 ( |(|
+2:53 tag |k| =k
+2:54 ) |)|
+2:56 operator |+| =+
+2:58 ( |(|
+2:59 int |1| =1
+2:60 ) |)|
+2:61 ) |)|
+2:62 $unit)
+2:63 $letter |d| =d
+2:64 $comma |,|
+2:66 $letter |f| =f
+2:68 $unit(
+2:68 ACCESS |ACCESS|
+2:75 boldtag |Aa| =AA
+2:78 ( |(|
+2:79 $open |$|
+2:81 $letter |n| =n
+2:83 $unit(
+2:83 ACCESS |ACCESS|
+2:90 boldtag |Bb| =BB
+2:93 ( |(|
+2:94 tag |k| =k
+2:95 ) |)|
+2:96 $unit)
+2:97 $letter |d| =d
+2:99 $close |$| =nd
+2:100 ) |)|
+2:101 $unit)
+2:101 $comma |,|
+2:103 $letter |g| =g
+2:105 $unit(
+2:105 ACCESS |ACCESS|
+2:112 boldtag |Aa| =AA
+2:115 ( |(|
+2:116 ( |(|
+2:117 tag |k| =k
+2:118 ) |)|
+2:119 ) |)|
+2:120 $unit)
+2:121 $letter |l| =l
+2:122 $comma |,|
+3:16 $letter |n| =n
+3:18 $unit(
+3:18 ACCESS |ACCESS|
+3:36 boldtag |Aa| =AA
+3:39 BEGIN |BEGIN|
+3:45 ( |(|
+3:46 tag |k| =k
+3:47 ) |)|
+3:49 END |END|
+3:52 $unit)
+3:53 $letter |d| =d
+3:54 $comma |,|
+3:56 $letter |n| =n
+3:58 $unit(
+3:58 ACCESS |ACCESS|
+3:65 boldtag |Aa| =AA
+3:68 IF |IF|
+3:71 ( |(|
+3:72 tag |b| =b
+3:73 ) |)|
+3:75 THEN |THEN|
+3:80 ( |(|
+3:81 int |1| =1
+3:82 ) |)|
+3:84 ELSE |ELSE|
+3:89 ( |(|
+3:90 int |2| =2
+3:91 ) |)|
+3:93 FI |FI|
+3:95 $unit)
+3:96 $letter |d| =d
+3:97 $comma |,|
+3:99 $letter |n| =n
+3:101 $unit(
+3:101 ACCESS |ACCESS|
+3:108 boldtag |Aa| =AA
+3:111 CASE |CASE|
+3:116 ( |(|
+3:117 tag |k| =k
+3:118 ) |)|
+3:120 IN |IN|
+3:123 ( |(|
+3:124 int |1| =1
+3:125 ) |)|
+3:126 , |,|
+3:128 int |2| =2
+3:130 ESAC |ESAC|
+3:134 $unit)
+3:135 $letter |d| =d
+3:136 $comma |,|
+4:16 $letter |g| =g
+4:18 $unit(
+4:18 ACCESS |ACCESS|
+4:25 boldtag |Aa| =AA
+4:28 DO |DO|
+4:31 ( |(|
+4:32 SKIP |SKIP|
+4:36 ) |)|
+4:38 OD |OD|
+4:40 $unit)
+4:40 $comma |,|
+4:42 $letter |n| =n
+4:44 $unit( |(|
+4:45 ACCESS |ACCESS|
+4:52 boldtag |Aa| =AA
+4:55 ( |(|
+4:56 tag |k| =k
+4:57 ) |)|
+4:58 $unit) |)|
+4:60 $letter |d| =d
+4:61 $comma |,|
+4:63 $letter |n| =n
+4:65 $unit(
+4:65 BEGIN |BEGIN|
+4:71 DO |DO|
+4:74 SKIP |SKIP|
+4:79 OD |OD|
+4:81 ; |;|
+4:83 ( |(|
+4:84 tag |k| =k
+4:85 ) |)|
+4:87 END |END|
+4:90 $unit)
+4:91 $letter |d| =d
+4:92 $comma |,|
+4:94 $letter |n| =n
+4:96 $unit( |(|
+4:97 ACCESS |ACCESS|
+4:104 boldtag |Aa| =AA
+4:107 BEGIN |BEGIN|
+4:113 ( |(|
+4:114 tag |k| =k
+4:115 ) |)|
+4:117 END |END|
+4:121 operator |+| =+
+4:123 int |1| =1
+4:124 $unit) |)|
+4:126 $letter |d| =d
+4:128 $close |$| =nd,nd,f,g(1)l,nd,nd,nd,g(1),nd,nd,nd
+4:129 ; |;|
+5:3 SKIP |SKIP|
+6:1 END |END|
+7:1 eof

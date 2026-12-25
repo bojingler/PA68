@@ -36,6 +36,9 @@ random stream, so a program without it keeps its text.  `mutants (g, p, seed)` g
 refused with their codes: clashes in one revelation (E-MOD-3), an operator whose priority is not publicized (E-SYN-30),
 a cycle of heads (E-MOD-8).
 
+(X258) Every third access clause of a program is the clause of a cast, INT for a value and VOID for a statement;
+nothing is drawn for it, and the model needs nothing.
+
 Options (mod-gen.py --opts): nopk (no packet modules), noearly (no access before the declaration), nohide (every
 indication of its own), nohead (no heads), noop (no operators)."""
 import random, sys
@@ -438,7 +441,9 @@ class Gen:
         elif k < 0.8 and not value: enc = ("loop", s.r.randint(1, 3), s.block(c1, d - 1, False)); s.note("enc.loop")
         elif k < 0.8: enc = ("blk", s.block(c1, d - 1, value)); s.note("enc.closed")
         else: enc = ("cond", s.expr(c1, 1), s.block(c1, d - 1, value), s.block(c1, d - 1, value)); s.note("enc.choice")
-        acc = ("acc", revs, enc)
+        cast = "" if s.acc_budget % 3 else "INT " if value else "VOID "   # (X258)
+        if cast: s.note("cast." + cast.strip())
+        acc = ("acc", revs, enc, cast)
         # (V12) an access clause of one revelation whose module publicizes an operator that is not seen around the clause: a
         #  text that hides the module (hidden.a68) and applies the operator in the enclosed clause finds the formula no formula
         if len(revs) == 1 and enc[0] == "blk":
@@ -506,7 +511,7 @@ class Render:
         raise ValueError(k)
     def acc(s, e):
         if id(e) in s.wrap: w = s.wrap.pop(id(e)); text = s.acc(e); s.wrap[id(e)] = w; return f"BEGIN {w}; {text} END"   # (V12: hidden.a68)
-        t = " ".join("ACCESS " + ", ".join(r) for r in e[1]); enc = e[2]
+        t = (e[3] if len(e) > 3 else "") + " ".join("ACCESS " + ", ".join(r) for r in e[1]); enc = e[2]
         if enc[0] == "blk": return f"{t} {s.block(enc[1])}"
         if enc[0] == "loop": return f"{t} TO {enc[1]} DO {s.block(enc[2], False)} OD"
         return f"{t} IF {s.expr(enc[1])} > 0 THEN {s.block(enc[2], False)} ELSE {s.block(enc[3], False)} FI"

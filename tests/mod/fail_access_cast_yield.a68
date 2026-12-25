@@ -1,0 +1,8 @@
+COMMENT fail_access_cast_yield - a cast is no way around the scope of an invocation: a name of the module that the clause
+  invokes is newer than what stands around the cast (Companion M 3.4), its value may leave COMMENT
+BEGIN
+  INT k = INT ACCESS Caster (count +:= 2); print ((whole (k, 0), new_line));
+  ACCESS Caster (REF INT r = REF INT ACCESS Caster (count); r +:= 3; print ((whole (count, 0), new_line)));
+  REF INT s = REF INT ACCESS Caster (count);
+  print (("not here", new_line))
+END

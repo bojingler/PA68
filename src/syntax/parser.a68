@@ -260,6 +260,12 @@ DEF
       k = tk_bar OR k = tk_bar_colon OR k = tk_postlude OR k = tk_eof OR k = tk_fmt_unit_close OR
       k = tk_fmt_close;
     PROC is_separator_kind = (INT k) BOOL: k = tk_semicolon OR k = tk_comma OR k = tk_exit;
+    COMMENT (X258) an enclosed clause begins with a symbol of this kind (RR 1.2.2.A; an access clause is one: Lindsey and Boom 1.2.2.A).
+      Asked wherever an enclosed clause may stand beside something else, a primary and the clause of a cast; parse_enclosed reads
+      each of them.  The two places had a list each, and the cast's lacked ACCESS COMMENT
+    PROC begins_enclosed = (INT k) BOOL:
+      k = tk_open OR k = tk_begin OR k = tk_if OR k = tk_case OR k = tk_par OR k = tk_dpar OR k = tk_for OR
+      k = tk_from OR k = tk_by OR k = tk_to OR k = tk_while OR k = tk_do OR k = tk_access;
     PROC is_operator_token_at = (INT p) BOOL:
       BEGIN INT k = kind_at (p); k = tk_operator OR k = tk_equals OR k = tk_bold_tag END;
     COMMENT (X156; spec/vec.md 9) a word that the extended profile reserves, where a mode indication, an operator or a
@@ -1317,8 +1323,7 @@ DEF
               ELSE result := parse_cast
               FI
             ELIF starts_declarer (pos) THEN result := parse_cast
-            ELIF k = tk_open OR k = tk_begin OR k = tk_if OR k = tk_case OR k = tk_par OR k = tk_dpar OR k = tk_for OR
-                 k = tk_from OR k = tk_by OR k = tk_to OR k = tk_while OR k = tk_do OR k = tk_access THEN result := parse_enclosed
+            ELIF begins_enclosed (k) THEN result := parse_enclosed
             ELIF k = tk_bold_tag THEN
               error (pos, "E-SYN-27", (is_bold_operator (pos)
                                        | "the operator " + symbols[sym] + " stands where a primary is expected: an operator stands before its operand or between its two operands"
@@ -1334,10 +1339,8 @@ DEF
     PROC parse_cast = INT:
       BEGIN INT t = tok; INT c = new_node (nk_cast, t, 0, 0); INT cl := 0;
             add_child (c, cl, parse_declarer);
-            # (any enclosed clause: RR 5.5.1.1.a; VOID TO 2 DO ... OD and VOID PAR (...) are casts too) #
-            IF kind = tk_open OR kind = tk_begin OR kind = tk_if OR kind = tk_case OR kind = tk_par OR kind = tk_dpar OR kind = tk_for OR kind = tk_from
-               OR kind = tk_by OR kind = tk_to OR kind = tk_while OR kind = tk_do
-            THEN add_child (c, cl, parse_enclosed)
+            # (any enclosed clause: RR 5.5.1.1.a; VOID TO 2 DO ... OD, VOID PAR (...) and INT ACCESS M (...) are casts too) #
+            IF begins_enclosed (kind) THEN add_child (c, cl, parse_enclosed)
             ELSE error (pos, "E-SYN-29", "enclosed clause expected after the declarer of a cast"); add_child (c, cl, omitted)
             FI;
             c

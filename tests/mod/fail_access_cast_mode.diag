@@ -1,0 +1,3 @@
+fail_access_cast_mode.a68:4:30: error E-MODE-110: CHAR cannot be coerced to INT in a strong position
+fail_access_cast_mode.a68:5:49: error E-MODE-110: INT cannot be coerced to BOOL in a strong position
+fail_access_cast_mode.a68:6:26: error E-MODE-110: INT cannot be coerced to REF INT in a strong position

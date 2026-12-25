@@ -1,0 +1,4 @@
+BEGIN
+  FORMAT f = $ n ACCESS Aa (k) d $;
+  SKIP
+END

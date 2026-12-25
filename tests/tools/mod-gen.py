@@ -10,7 +10,9 @@ programs in five also declare modules in the enquiry clauses of conditional, bri
 parts of loops, whose parts (the DO part) access them and whose FROM part accesses a module of the indication that the
 WHILE part hides; and call routines of the packets whose texts access the packet itself.  These shapes are made with a
 second random stream in place of a statement or an expression the first stream made, with names and numbers of their
-own: a program without them keeps the text it had before them.
+own: a program without them keeps the text it had before them.  (X258) Every third access clause of a program is the
+clause of a cast, INT where it yields a value and VOID where it yields none; nothing is drawn for it, and the model
+needs nothing: the cast's value is the clause's.
 
 Every program is a tree, and what it prints is worked out here, by an interpreter of that tree that follows Companion
 M (spec/modules.md), never by an engine:
@@ -129,6 +131,7 @@ class Gen:
         #  (aside); so a program in which nothing was replaced keeps its text, and the main stream's draws never move
         self.r2 = random.Random(seed * 7919 + 17); self.aside_at = [100000, 100000, 1000]; self.replaced = 0
         self.v12 = self.r2.random() < 0.4   # (two programs in five have such shapes: the others keep their text)
+        self.accesses = 0   # (X258: the access clauses made so far, of which every third stands in a cast)
         self.decl = dict(packet_modules()) if "nopacket" not in self.opts else {}
         self.nmods = 0; self.genpk = []
         if "genpk" in self.opts: self.gen_packets(seed)
@@ -306,7 +309,10 @@ class Gen:
             enc = ("accessenc", inner) if inner[0] == "access" else ("closed", self.block(c2, d - 1, value, "enclosed clause of an access clause"))
         else: enc = ("loopb", self.name("ix"), self.expr(c2.but(in_loop=True), 1), self.block(c2.but(in_loop=True), d - 1, False, "loop body"))
         # (the fifth field: what is seen inside, by this generator's rules)
-        return ("access", mods, chosen, enc, dict(mvis=sorted(mvis, key=str), own=sorted(c.own, key=str)))
+        #  (cast: X258, the declarer of the cast around it; the clause that another access clause encloses has none)
+        self.accesses += 1; cast = "" if self.accesses % 3 or place == "enclosed clause of an access clause" else "INT " if value else "VOID "
+        if cast: self.note("access clause in a cast to " + cast.strip())
+        return ("access", mods, chosen, enc, dict(mvis=sorted(mvis, key=str), own=sorted(c.own, key=str), cast=cast))
 
     def with_publicized(self, scope, mods, own):
         """the modules in scope where these modules are accessed: with those that they, and what they pass on with PUB,
@@ -621,7 +627,7 @@ class Render:
         if k == "mvar": return e[2]
         if k == "bin": return f"({self.expr(e[2])} {e[1]} {self.expr(e[3])})"
         if k == "inc": return f"({self.expr(e[1])} +:= {self.expr(e[2])}; {self.expr(e[1])})"
-        if k == "access": return f"ACCESS {', '.join(e[2])} {self.enc(e[3])}"
+        if k == "access": return f"{e[4].get('cast', '')}ACCESS {', '.join(e[2])} {self.enc(e[3])}"
         if k == "cond": return f"({self.cmp(e[1])} | {self.expr(e[2])} | {self.expr(e[3])})"
         if k == "case": return f"CASE 1 + ABS ({self.expr(e[1])}) MOD 3 IN {', '.join(self.expr(x) for x in e[2])} OUT {self.expr(e[3])} ESAC"
         if k == "condq": return f"({self.block(e[1])} | {self.expr(e[1]['parts']['then'])} | {self.expr(e[1]['parts']['else'])})"
@@ -1291,13 +1297,14 @@ def main():
               f"({stats.get('access of a module of a range before its definition is elaborated (fails)', 0)} programs end where one is accessed before it is made) and "
               f"{stats.get('invocation of a module of a packet', 0)} of packet modules in the model, "
               f"{stats.get('invocation of a publicized module outside the text of the module that declares it', 0)} of publicized modules from outside, {count(stats, 'jump left')} jumps out of invocations, "
-              f"{count(stats, 'fin taken')} fin, {shapes.get('parallel clause', 0)} parallel clauses, {sum(v for key, v in shapes.items() if key.startswith('enquiry clause of') and key.endswith('declares modules'))} enquiry clauses and {shapes.get('WHILE part that declares modules', 0)} WHILE parts that declare modules); "
+              f"{count(stats, 'fin taken')} fin, {shapes.get('parallel clause', 0)} parallel clauses, {sum(v for key, v in shapes.items() if key.startswith('enquiry clause of') and key.endswith('declares modules'))} enquiry clauses and {shapes.get('WHILE part that declares modules', 0)} WHILE parts that declare modules, "
+              f"{count(shapes, 'access clause in a cast')} access clauses in casts); "
               f"{sum(mores.values())} texts that must be refused ({', '.join(f'{v} {c}' for c, v in sorted(mores.items()))}), {untold} not refused")
     else:
         print(f"mod-gen: {a.count} programs with publicized modules from seed {a.seed} on {', '.join(['e1'] + engines)}: {bad} with a disagreement "
               f"({stats.get('invoked publicized', 0)} invocations of publicized modules in the model, {stats.get('access before the definition (fails)', 0)} programs that end where a module is accessed before it is made, {shapes.get('call.publicized', 0)} calls of them through revelations, "
               f"{shapes.get('call.publicized.chained', 0)} in a chain, {count(shapes, 'call.hides')} calls of an indication that hides another, {count(shapes, 'head.publicized')} heads that call them, "
-              f"{shapes.get('enc.loop', 0)} loops and {shapes.get('enc.choice', 0)} choices as enclosed clauses, {shapes.get('call.head-taken.in-routine', 0)} routines whose clause invokes a module their module takes through a head (X208; {shapes.get('call.head-taken.run', 0)} programs invoke one), {shapes.get('op.applied', 0)} formulas of publicized operators); {texts + misplaced + sum(mores.values())} texts that must be refused ({misplaced} with PUB where nothing is publicized{''.join(f', {v} {c}' for c, v in sorted(mores.items()))}), {unrefused + untold} not refused")
+              f"{shapes.get('enc.loop', 0)} loops and {shapes.get('enc.choice', 0)} choices as enclosed clauses, {count(shapes, 'cast.')} access clauses in casts, {shapes.get('call.head-taken.in-routine', 0)} routines whose clause invokes a module their module takes through a head (X208; {shapes.get('call.head-taken.run', 0)} programs invoke one), {shapes.get('op.applied', 0)} formulas of publicized operators); {texts + misplaced + sum(mores.values())} texts that must be refused ({misplaced} with PUB where nothing is publicized{''.join(f', {v} {c}' for c, v in sorted(mores.items()))}), {unrefused + untold} not refused")
     if a.sep:   # (M3) #
         print(f"mod-gen: --sep: {a.count - unseparable[0]} of {a.count} programs compiled against the interfaces of the packets, {unseparable[0]} not separable (E-MOD-14)")
         if unseparable[0] * 10 > a.count: print("MOD FAIL --sep: more than a tenth of the programs are not separable"); bad += 1

@@ -1,0 +1,4 @@
+BEGIN
+  INT a = INT ACCESS Aa (1);
+  INT b = 2
+END

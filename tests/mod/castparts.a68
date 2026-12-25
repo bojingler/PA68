@@ -1,0 +1,5 @@
+COMMENT castparts - a module that publicizes a module, and passes on what Caster publicizes COMMENT
+MODULE Castparts = ACCESS PUB Caster DEF
+  PUB MODULE Part = DEF PUB INT inner = 42; PUB MODE Item = STRUCT (INT first, second); SKIP FED;
+  SKIP
+FED

@@ -1,0 +1,22 @@
+COMMENT access_cast_words - the declarer of a cast stands outside the revelation of the access clause behind it (Companion
+  M 4.2: a revelation reveals into its enclosed clause): the bold words in front are those of the ranges around, the
+  words inside are the revealed ones, a mode, an operator, its priority and a module COMMENT
+BEGIN
+  MODE Thing = STRUCT (INT b, a), Word = INT;
+  OP TWICE = (INT k) INT: 2 * k;
+  PROC show = (INT n) VOID: print ((whole (n, 0), new_line));
+  # Thing in front is the one of this range, whose first field is b; inside it is the module's, whose first is a #
+  show (a OF Thing ACCESS Caster (one, five));
+  show (INT ACCESS Caster (a OF Thing (one, five)));
+  Thing mine = Thing ACCESS Caster (Thing theirs = (7, 8); (a OF theirs, b OF theirs)); show (a OF mine * 10 + b OF mine);
+  # a mode in front, an operator of the same word inside; an operator in front, a mode of the same word inside #
+  show (Word ACCESS Caster (WORD 4));
+  show (TWICE ACCESS Caster (r OF Twice (1, 6)));
+  # the priority of the module: 1 + (2 MAXI 3) * 2 #
+  show (INT ACCESS Caster (1 + 2 MAXI 3 * 2));
+  # a module that the module publicizes, its mode and its value #
+  show (INT ACCESS Castparts (ACCESS Part (second OF Item (inner, 6))));
+  show (INT ACCESS Castparts ACCESS Part (first OF Item (inner, 6)));
+  # behind the cast the words are those of this range again #
+  Thing again = Thing (1, 2); show (a OF again + TWICE 4)
+END

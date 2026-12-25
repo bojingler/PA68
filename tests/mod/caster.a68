@@ -1,0 +1,15 @@
+COMMENT caster - the module that the tests of access clauses in casts and formats invoke COMMENT
+MODULE Caster = DEF
+  PUB INT one = 1, five = 5;
+  PUB INT count := 0;
+  PUB [] INT row = (10, 20, 30);
+  PUB MODE Thing = STRUCT (INT a, b);
+  PUB Thing pair = (3, 4);
+  PUB PRIO MAXI = 8;
+  PUB OP MAXI = (INT a, b) INT: (a > b | a | b);
+  PUB OP WORD = (INT k) INT: k * 10;
+  PUB MODE Twice = STRUCT (INT q, r);
+  PUB PURE PROC next = (INT k) INT: k + 1;
+  PUB FORMAT three = $ 3d $;
+  SKIP
+FED

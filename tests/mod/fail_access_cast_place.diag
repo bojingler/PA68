@@ -1,0 +1,7 @@
+fail_access_cast_place.a68:4:12: error E-MOD-14: the access clause would invoke module CASTER inside a bound of a declarer: not implemented; access the module around that
+fail_access_cast_place.a68:5:13: error E-MOD-14: the access clause would invoke module CASTER inside a task or a constituent of a parallel clause: not implemented; access the module around that
+fail_access_cast_place.a68:6:21: error E-MOD-14: the access clause would invoke module CASTER inside a format text: not implemented; access the module around that
+fail_access_cast_place.a68:6:48: error E-MOD-14: the access clause would invoke module CASTER inside a format text: not implemented; access the module around that
+fail_access_cast_place.a68:7:26: error E-EFF-9: the access clause invokes module CASTER inside ASYNC: access the module outside it
+fail_access_cast_place.a68:8:24: error E-EFF-9: the access clause invokes module CASTER inside DPAR: access the module outside it
+fail_access_cast_place.a68:9:34: error E-EFF-9: the access clause invokes module CASTER inside a pure routine text: access the module outside it

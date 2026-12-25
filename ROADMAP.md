@@ -180,6 +180,11 @@ One to three lines each, what is open and where its details are. What has been d
 - [Beta 2] Behind a comma that follows a mode, a priority or an operator, a declaration that begins with a mode
   indication (`MODE A = INT, A k = 3`, `OP QQ = (INT a) INT: a, FORMAT f = $ d $`) or `OP = =` is refused, `E-SYN-10` or
   `E-SYN-14`; behind a semicolon it is taken.
+- [Beta 2] The front end's time doubles with every access clause inside another: 22 of them take four seconds. The token
+  form of the module rule asks every revelation around again (`module_named`, `call_named`, `revealed_by` in
+  `src/syntax/compilation.a68`).
+- [Beta 2] A choice clause that is an operand inside a choice clause that is an operand costs the front end about four times
+  its time at every level.
 - [later] `E-MOD-3` is said twice for one clash where a head reveals two clashing modules and an access clause then
   reveals that module; identifiers do the same.
 

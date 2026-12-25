@@ -1,0 +1,14 @@
+packet @1:1
+  serial @1:1
+    closed @1:1
+      serial #2 @2:3
+        declarations @2:3
+          identity-decl a @2:7
+            cast @2:11
+              INT @2:11
+              - @2:15
+            INT @2:3
+        declarations @3:3
+          identity-decl b @3:7
+            int 2 @3:11
+            INT @3:3

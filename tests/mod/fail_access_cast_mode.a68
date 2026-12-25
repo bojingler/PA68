@@ -1,0 +1,8 @@
+COMMENT fail_access_cast_mode - the units of the access clause of a cast are coerced to the mode of the cast and to no other,
+  each alternative by itself COMMENT
+BEGIN
+  INT k = INT ACCESS Caster ("x");
+  BOOL b = BOOL ACCESS Caster (one = 1 | TRUE | five);
+  REF INT ACCESS Caster (one) := 3;
+  SKIP
+END

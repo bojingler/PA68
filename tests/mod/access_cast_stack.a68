@@ -1,0 +1,21 @@
+COMMENT access_cast_stack - a cast whose access clause invokes a module of a range: every elaboration of the cast is an
+  invocation of its own, revoked when the clause has yielded and before the value is used (Companion M 3.4) COMMENT
+BEGIN
+  INT turns := 0;
+  MODULE Meter = DEF
+    INT mine = (turns +:= 1); PUB INT reading := mine * 100;
+    PUB PROC tick = INT: reading +:= 1;
+    print (("in ", whole (mine, 0), new_line))
+    POSTLUDE print (("out ", whole (mine, 0), " at ", whole (reading, 0), new_line))
+  FED;
+  FOR i TO 2 DO INT k = INT ACCESS Meter (tick; tick + i); print (("got ", whole (k, 0), new_line)) OD;
+  PROC twice = INT: INT ACCESS Meter (tick) + INT ACCESS Meter (tick; tick);
+  print (("twice ", whole (twice, 0), new_line));
+  VOID ACCESS Meter (reading := 7);
+  INT v := 0;
+  REF INT ACCESS Meter (reading := 9; v) := 5; print (("v ", whole (v, 0), new_line));
+  # a jump out of the clause of a cast: no postlude #
+  BEGIN VOID ACCESS Meter (GOTO past); print (("not here", new_line)); past: SKIP END;
+  # a constituent of a parallel clause with the module invoked around it #
+  ACCESS Meter PAR (VOID ACCESS Meter (tick), VOID ACCESS Meter (tick))
+END

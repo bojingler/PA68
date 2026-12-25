@@ -1,0 +1,22 @@
+access_cast_bad.a68:3:21: error E-SYN-21: module indication expected
+access_cast_bad.a68:3:21: error E-SYN-23: enclosed clause expected but found ;
+access_cast_bad.a68:4:24: error E-SYN-23: enclosed clause expected but found ;
+access_cast_bad.a68:5:25: error E-SYN-23: enclosed clause expected but found tag
+access_cast_bad.a68:5:25: error E-SYN-20: unexpected tag after a unit
+access_cast_bad.a68:6:22: error E-SYN-21: module indication expected
+access_cast_bad.a68:7:26: error E-SYN-21: module indication expected
+access_cast_bad.a68:8:25: error E-SYN-23: enclosed clause expected but found INT
+access_cast_bad.a68:8:25: error E-SYN-20: unexpected INT after a unit
+access_cast_bad.a68:9:15: error E-SYN-29: enclosed clause expected after the declarer of a cast
+access_cast_bad.a68:9:15: error E-SYN-20: unexpected INT after a unit
+access_cast_bad.a68:11:29: error E-SYN-21: module indication expected
+access_cast_bad.a68:11:29: error E-SYN-23: enclosed clause expected but found $unit)
+access_cast_bad.a68:11:50: error E-SYN-23: enclosed clause expected but found $unit)
+access_cast_bad.a68:11:64: error E-SYN-21: module indication expected
+access_cast_bad.a68:11:92: error E-SYN-21: module indication expected
+access_cast_bad.a68:11:92: error E-SYN-23: enclosed clause expected but found )
+access_cast_bad.a68:12:19: error E-SYN-21: module indication expected
+access_cast_bad.a68:12:19: error E-SYN-23: enclosed clause expected but found )
+access_cast_bad.a68:12:41: error E-SYN-23: enclosed clause expected but found )
+access_cast_bad.a68:13:17: error E-SYN-23: enclosed clause expected but found :=
+access_cast_bad.a68:15:1: error E-SYN-23: enclosed clause expected but found END

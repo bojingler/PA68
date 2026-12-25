@@ -22,6 +22,8 @@ END
 
 - What a module marks `PUB` is seen in the clause behind `ACCESS` and nowhere else.
 - What the module itself accesses is its own affair, unless its head says `ACCESS PUB`.
+- An access clause stands wherever `BEGIN ... END` may, also in a cast: `INT ACCESS Counter (bump)`.
+- The mode in front of such a cast is looked up around the access clause, not in the module.
 
 ### Pure routines and deterministic bodies
 

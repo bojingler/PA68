@@ -1,0 +1,15 @@
+BEGIN
+  MODULE Aa = DEF PUB INT one = 1; SKIP FED;
+  INT a = INT ACCESS;
+  INT b = INT ACCESS Aa;
+  INT c = INT ACCESS Aa one;
+  INT d = INT ACCESS (one);
+  INT e = INT ACCESS Aa, (one);
+  INT f = INT ACCESS Aa INT (one);
+  INT g = INT INT ACCESS Aa (one);
+  INT h = INT ACCESS PUB Aa (one);
+  FORMAT i = $ n (INT ACCESS) d, n (INT ACCESS Aa) d, n ACCESS (one) d, n ACCESS Aa (ACCESS) d $;
+  VOID (INT ACCESS); VOID (INT ACCESS Aa);
+  INT ACCESS Aa := 3;
+  INT z = INT ACCESS Aa
+END

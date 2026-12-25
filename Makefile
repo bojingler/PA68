@@ -782,6 +782,10 @@ MOD_TESTS += tests/mod/gnu_word_module.a68 tests/mod/fail_gnu_word_module.a68
 MOD_TESTS += tests/mod/fail_reserved_applied.a68 tests/mod/fail_reserved_unapplied.a68
 # (X242) the revocation by a jump to fin or a stop that revokes: what has ended, what lives on, the constituents
 MOD_TESTS += tests/mod/fail_fin_par_hook.a68 tests/mod/fail_fin_event.a68 tests/mod/fail_fin_event_block.a68 tests/mod/fail_stop_revokes_event.a68 tests/mod/fail_fin_from_event.a68 tests/mod/fail_fin_range_event.a68 tests/mod/fail_fin_range_hook.a68 tests/mod/fail_fin_siblings.a68 tests/mod/fail_fin_siblings_halted.a68 tests/mod/fail_fin_revoked_module.a68 tests/mod/fail_revoked_module_end.a68 tests/mod/fin_kept.a68 tests/mod/fin_par_postlude.a68
+# (X258) an access clause as the clause of a cast, wherever a cast may stand, and in the bold style as the clause of a
+# format's replicator, format pattern or width (tests/mod/caster.a68 and castparts.a68 are the modules): what the declarer in front sees, what
+# the revelation brings, what the rules of invocation refuse there as anywhere
+MOD_TESTS += tests/mod/access_cast.a68 tests/mod/access_cast_words.a68 tests/mod/access_cast_stack.a68 tests/mod/access_format_units.a68 tests/mod/fail_access_cast.a68 tests/mod/fail_access_cast_mode.a68 tests/mod/fail_access_cast_place.a68 tests/mod/fail_access_cast_yield.a68
 # the tables of the characters (rt/lib/chartables.a68, the module CHARTABLES) are generated from the Unicode Character
 # Database of the version UCD_VERSION in the prerequisite cache (contrib/download_prerequisites --only ucd);
 # check-lib verifies the text is the generated one and compares what the modules say of every code point with the

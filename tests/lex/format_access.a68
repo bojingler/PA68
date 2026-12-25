@@ -1,0 +1,6 @@
+BEGIN
+  FORMAT f = $ n ACCESS Aa (k) d, n ACCESS Aa, Bb ((k) + (1)) d, f ACCESS Aa ($ n ACCESS Bb (k) d $), g ACCESS Aa ((k)) l,
+               n ACCESS CO here CO Aa BEGIN (k) END d, n ACCESS Aa IF (b) THEN (1) ELSE (2) FI d, n ACCESS Aa CASE (k) IN (1), 2 ESAC d,
+               g ACCESS Aa DO (SKIP) OD, n (ACCESS Aa (k)) d, n BEGIN DO SKIP OD; (k) END d, n (ACCESS Aa BEGIN (k) END + 1) d $;
+  SKIP
+END

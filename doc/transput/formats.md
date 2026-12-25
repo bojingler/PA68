@@ -112,6 +112,26 @@ END
 A replicator that applies what an inner range declares gives its format the scope of that range:
 [Routines of a format](events.md#routines-of-a-format).
 
+### Clauses without parentheses
+
+In a text in upper stropping `BEGIN ... END`, `IF ... FI`, `CASE ... ESAC` and an access clause may stand behind `n`, `f`
+and `g` without parentheses:
+
+```algol68 program
+BEGIN
+  BOOL wide = TRUE;
+  printf (($ n IF wide THEN 5 ELSE 3 FI d l $, 42))
+END
+```
+```output
+00042
+```
+
+An access clause goes on to the end of the clause that stands in it: `$ n ACCESS Sizes (width) d $`.
+
+In every other stropping (`--supper`, `--point`, a Markdown source) such a clause is written in parentheses, as it may be
+in upper stropping too.
+
 ### Collections of no times
 
 A collection whose replicator is 0 or below is passed over: its pictures take no value and write nothing. The insertions

@@ -1,0 +1,150 @@
+packet @1:1
+  serial @1:1
+    closed @1:1
+      serial #2 @2:3
+        declarations @2:3
+          module AA @2:3
+            - @2:15
+            serial #2 @2:19
+              declarations #1 @2:19
+                identity-decl one @2:27
+                  int 1 @2:33
+                  INT @2:23
+              SKIP @2:36
+            - @2:41
+        declarations @3:3
+          identity-decl a @3:7
+            cast @3:11
+              INT @3:11
+              access @3:15
+                - @3:21
+            INT @3:3
+        declarations @4:3
+          identity-decl b @4:7
+            cast @4:11
+              INT @4:11
+              access @4:15
+                module-name AA @4:22
+                - @4:24
+            INT @4:3
+        declarations @5:3
+          identity-decl c @5:7
+            cast @5:11
+              INT @5:11
+              access @5:15
+                module-name AA @5:22
+                - @5:25
+            INT @5:3
+        declarations @6:3
+          identity-decl d @6:7
+            cast @6:11
+              INT @6:11
+              access @6:15
+                closed @6:22
+                  serial @6:23
+                    id one @6:23
+            INT @6:3
+        declarations @7:3
+          identity-decl e @7:7
+            cast @7:11
+              INT @7:11
+              access @7:15
+                module-name AA @7:22
+                closed @7:26
+                  serial @7:27
+                    id one @7:27
+            INT @7:3
+        declarations @8:3
+          identity-decl f @8:7
+            cast @8:11
+              INT @8:11
+              access @8:15
+                module-name AA @8:22
+                - @8:25
+            INT @8:3
+        declarations @9:3
+          identity-decl g @9:7
+            cast @9:11
+              INT @9:11
+              - @9:15
+            INT @9:3
+        declarations @10:3
+          identity-decl h @10:7
+            cast @10:11
+              INT @10:11
+              access @10:15
+                module-name AA #1 @10:26
+                closed @10:29
+                  serial @10:30
+                    id one @10:30
+            INT @10:3
+        declarations @11:3
+          identity-decl i @11:10
+            format @11:14
+              fmt-item n #27 @11:16
+              fmt-unit #1 @11:18
+                cast @11:19
+                  INT @11:19
+                  access @11:23
+                    - @11:29
+              fmt-item d #27 @11:31
+              fmt-item #32 @11:32
+              fmt-item n #27 @11:34
+              fmt-unit #1 @11:36
+                cast @11:37
+                  INT @11:37
+                  access @11:41
+                    module-name AA @11:48
+                    - @11:50
+              fmt-item d #27 @11:52
+              fmt-item #32 @11:53
+              fmt-item n #27 @11:55
+              fmt-unit #1 @11:57
+                access @11:57
+                  closed @11:64
+                    serial @11:65
+                      id one @11:65
+              fmt-item d #27 @11:70
+              fmt-item #32 @11:71
+              fmt-item n #27 @11:73
+              fmt-unit #1 @11:75
+                access @11:75
+                  module-name AA @11:82
+                  closed @11:85
+                    serial @11:86
+                      access @11:86
+                        - @11:92
+              fmt-item d #27 @11:94
+            indicant FORMAT @11:3
+        cast @12:3
+          VOID @12:3
+          closed @12:8
+            serial @12:9
+              cast @12:9
+                INT @12:9
+                access @12:13
+                  - @12:19
+        cast @12:22
+          VOID @12:22
+          closed @12:27
+            serial @12:28
+              cast @12:28
+                INT @12:28
+                access @12:32
+                  module-name AA @12:39
+                  - @12:41
+        assign @13:17
+          cast @13:3
+            INT @13:3
+            access @13:7
+              module-name AA @13:14
+              - @13:17
+          int 3 @13:20
+        declarations @14:3
+          identity-decl z @14:7
+            cast @14:11
+              INT @14:11
+              access @14:15
+                module-name AA @14:22
+                - @15:1
+            INT @14:3

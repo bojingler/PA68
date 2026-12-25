@@ -1,0 +1,2 @@
+fail_access_cast_yield.a68:6:23: warning W-scope: the access clause yields a value of scope = access@6:23, local to it (Companion M 3.4 (5))
+fail_access_cast_yield.a68:6:23: error F-scope: a yield is newer than the environ it leaves in task main

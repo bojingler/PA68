@@ -1,0 +1,2 @@
+format_access_report.a68:2:18: error E-LEX-107: character not allowed in a format text
+format_access_report.a68:2:25: error E-LEX-107: character not allowed in a format text

@@ -7,6 +7,11 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-25
 
+- **X258a**: an access clause may be the clause of a cast (`INT ACCESS M (one)`, `REF INT ACCESS M (x) := 3`,
+  `VOID ACCESS M (...)`), which was `E-SYN-29`, and stand without parentheses as the clause of a format's replicator,
+  format pattern or width (`$ n ACCESS M (one) d $`), which was `E-LEX-107`: it is an enclosed clause (Lindsey and Boom
+  1.2.2.A). The mode in front of it is looked up around the clause, not in the module. The parser asks one question
+  now where it had two lists of the symbols that begin an enclosed clause.
 - **X263**: `make check-septime` finds the C compiler's switches in `pa68cc` again and times the programs through C. Since
   X256c the wrapper calls the compiler in a routine of its own, and the tool stopped before its first program there; the
   quick checks ask for the switches now (`--show-flags`).

@@ -1,0 +1,50 @@
+COMMENT access_cast - an access clause is an enclosed clause (Companion M 2; RR 1.2.2.A), so it is the clause of a cast as
+  any other is (RR 5.5.1.1.a), and that cast stands wherever a cast may; the position of the cast is handed on into the
+  clause, whose units are strong COMMENT
+BEGIN
+  PROC show = (INT n) VOID: print ((whole (n, 0), new_line));
+  # a source, the operands of formulas, an actual parameter, a subscript #
+  INT k = INT ACCESS Caster (five); show (k);
+  INT v := INT ACCESS Caster (one) + 1; show (v);
+  v := INT ACCESS Caster (five); show (v - INT ACCESS Caster (one));
+  show (- INT ACCESS Caster (five));
+  [] INT primes = (2, 3, 5, 7, 11); show (primes[INT ACCESS Caster (five)]);
+  # the primary of a slice and of a call, the secondary of a selection #
+  show ([] INT ACCESS Caster (row)[2]);
+  show (PROC (INT) INT ACCESS Caster ((INT n) INT: n * n) (9));
+  show (b OF STRUCT (INT a, b) ACCESS Caster (pair));
+  # the coercions of a strong position: widened, rowed, united, voided, each alternative by itself #
+  print ((fixed (REAL ACCESS Caster (one), 0, 1), new_line));
+  print ((fixed (REAL ACCESS Caster (one = 1 | five | 0.25), 0, 1), new_line));
+  show (UPB [] INT ACCESS Caster (five));
+  show ((UNION (INT, BOOL) ACCESS Caster (five) | (INT i): i, (BOOL b): 0));
+  VOID ACCESS Caster (v := one); show (v);
+  # a destination, an operand by its name, the sides of an identity relation #
+  REF INT ACCESS Caster (v) := 3; show (v);
+  REF INT ACCESS Caster (v) +:= 4; show (v);
+  show ((REF INT ACCESS Caster (v) IS v | 1 | 2));
+  show ((v IS REF INT ACCESS Caster (NIL) | 1 | 2));
+  # the other enclosed clauses behind the module calls #
+  show (INT ACCESS Caster BEGIN INT n = five; n + one END);
+  show (INT ACCESS Caster IF one = 1 THEN five ELSE 0 FI);
+  show (INT ACCESS Caster CASE one IN five, 0 ESAC);
+  VOID ACCESS Caster FOR i TO five DO v +:= i OD; show (v);
+  VOID ACCESS Caster PAR (v +:= five, v +:= one); show (v);
+  show ([] INT ACCESS Caster DPAR FOR i TO 3 DO i * five OD[3]);
+  show (INT ACCESS Castparts ACCESS Part (inner + one));
+  show (INT ACCESS Castparts (one + INT ACCESS Part (inner)));
+  # the parts of a loop, and a loop around #
+  INT s := 0;
+  FOR i FROM INT ACCESS Caster (one) TO INT ACCESS Caster (five) WHILE BOOL ACCESS Caster (i < five) DO s +:= INT ACCESS Caster (i * 10) OD;
+  show (s);
+  # where the module is invoked around: a bound, a routine text, the bodies of tasks, the constituents of a parallel clause #
+  ACCESS Caster
+  BEGIN
+    [1 : INT ACCESS Caster (five)] INT r; show (UPB r);
+    PURE PROC after = (INT n) INT: INT ACCESS Caster (next (n)); show (after (2));
+    FUT INT f = ASYNC (INT ACCESS Caster (next (five))); show (AWAIT f);
+    [] INT d = DPAR (INT ACCESS Caster (next (7)), 1); show (d[1]);
+    PAR (VOID ACCESS Caster (count +:= five), VOID ACCESS Caster (count +:= one)); show (count);
+    REF INT ACCESS Caster (count) := 8; show (count)
+  END
+END

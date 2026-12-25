@@ -1,0 +1,356 @@
+packet @1:1
+  serial @1:1
+    closed @1:1
+      serial #2 @2:3
+        declarations @2:3
+          module AA @2:3
+            - @2:15
+            serial #2 @2:19
+              declarations #1 @2:19
+                identity-decl one @2:27
+                  int 1 @2:33
+                  INT @2:23
+              SKIP @2:36
+            - @2:41
+          module BB @2:46
+            - @2:51
+            serial #2 @2:55
+              declarations #1 @2:55
+                identity-decl two @2:63
+                  int 2 @2:69
+                  INT @2:59
+              SKIP @2:72
+            - @2:77
+        declarations @3:3
+          variable-decl x @3:7
+            int 0 @3:12
+            INT @3:3
+        declarations @3:15
+          identity-decl ri @3:22
+            collateral @3:28
+              int 1 @3:28
+              int 2 @3:31
+            ROW #1 @3:15
+              bound @3:16
+                - @3:16
+                - @3:16
+              INT @3:18
+        declarations @5:3
+          identity-decl a @5:7
+            cast @5:11
+              INT @5:11
+              access @5:15
+                module-name AA @5:22
+                closed @5:25
+                  serial @5:26
+                    id one @5:26
+            INT @5:3
+          identity-decl b @5:32
+            cast @5:36
+              INT @5:36
+              access @5:40
+                module-name AA @5:47
+                module-name BB @5:51
+                closed @5:54
+                  serial @5:55
+                    dyadic + #6 @5:59
+                      id one @5:55
+                      id two @5:61
+            INT @5:3
+          identity-decl c @5:67
+            cast @5:71
+              INT @5:71
+              access @5:75
+                module-name AA @5:82
+                access @5:85
+                  module-name BB @5:92
+                  closed @5:95
+                    serial @5:96
+                      dyadic + #6 @5:100
+                        id one @5:96
+                        id two @5:102
+            INT @5:3
+        assign @6:5
+          id x @6:3
+          cast @6:8
+            INT @6:8
+            access @6:12
+              module-name AA @6:19
+              closed @6:22
+                serial @6:28
+                  id one @6:28
+        assign @6:39
+          id x @6:37
+          cast @6:42
+            INT @6:42
+            access @6:46
+              module-name AA @6:53
+              choice #1 @6:56
+                serial @6:59
+                  TRUE @6:59
+                serial @6:69
+                  id one @6:69
+                serial @6:78
+                  int 2 @6:78
+        assign @6:86
+          id x @6:84
+          cast @6:89
+            INT @6:89
+            access @6:93
+              module-name AA @6:100
+              choice #2 @6:103
+                serial @6:108
+                  id one @6:108
+                serial #1 @6:115
+                  int 2 @6:115
+                  int 3 @6:118
+        cast @7:3
+          VOID @7:3
+          access @7:8
+            module-name AA @7:15
+            loop @7:18
+              - @7:18
+              - @7:18
+              id one @7:21
+              - @7:25
+              serial @7:28
+                SKIP @7:28
+        cast @7:37
+          VOID @7:37
+          access @7:42
+            module-name AA @7:49
+            loop i @7:52
+              - @7:58
+              - @7:58
+              id one @7:61
+              - @7:65
+              serial @7:68
+                SKIP @7:68
+        cast @7:77
+          VOID @7:77
+          access @7:82
+            module-name AA @7:89
+            loop @7:92
+              - @7:92
+              - @7:92
+              - @7:92
+              serial @7:98
+                FALSE @7:98
+              serial @7:107
+                SKIP @7:107
+        cast @7:116
+          VOID @7:116
+          access @7:121
+            module-name AA @7:128
+            collateral #1 @7:136
+              SKIP @7:136
+              SKIP @7:142
+        declarations @8:3
+          identity-decl d @8:10
+            cast @8:14
+              ROW #1 @8:14
+                bound @8:15
+                  - @8:15
+                  - @8:15
+                INT @8:17
+              access @8:21
+                module-name AA @8:28
+                collateral @8:32
+                  id one @8:32
+                  int 2 @8:37
+            ROW #1 @8:3
+              bound @8:4
+                - @8:4
+                - @8:4
+              INT @8:6
+          identity-decl e @8:41
+            cast @8:45
+              ROW #1 @8:45
+                bound @8:46
+                  - @8:46
+                  - @8:46
+                INT @8:48
+              access @8:52
+                module-name AA @8:59
+                collateral #2 @8:68
+                  id one @8:68
+                  int 2 @8:73
+            ROW #1 @8:3
+              bound @8:4
+                - @8:4
+                - @8:4
+              INT @8:6
+          identity-decl f @8:77
+            cast @8:81
+              ROW #1 @8:81
+                bound @8:82
+                  - @8:82
+                  - @8:82
+                INT @8:84
+              access @8:88
+                module-name AA @8:95
+                loop i #1 @8:103
+                  - @8:109
+                  - @8:109
+                  int 2 @8:112
+                  - @8:114
+                  serial @8:117
+                    id i @8:117
+            ROW #1 @8:3
+              bound @8:4
+                - @8:4
+                - @8:4
+              INT @8:6
+        assign @10:5
+          id x @10:3
+          dyadic - #6 @10:59
+            dyadic + #6 @10:33
+              apply #1 @10:29
+                cast @10:8
+                  ROW #1 @10:8
+                    bound @10:9
+                      - @10:9
+                      - @10:9
+                    INT @10:11
+                  access @10:15
+                    module-name AA @10:22
+                    closed @10:25
+                      serial @10:26
+                        id ri @10:26
+                int 1 @10:30
+              dyadic * #7 @10:55
+                cast @10:35
+                  INT @10:35
+                  access @10:39
+                    module-name AA @10:46
+                    closed @10:49
+                      serial @10:50
+                        id one @10:50
+                int 2 @10:57
+            monadic ABS @10:61
+              cast @10:65
+                INT @10:65
+                access @10:69
+                  module-name AA @10:76
+                  closed @10:79
+                    serial @10:80
+                      id one @10:80
+        assign @11:25
+          cast @11:3
+            REF @11:3
+              INT @11:7
+            access @11:11
+              module-name AA @11:18
+              closed @11:21
+                serial @11:22
+                  id x @11:22
+          int 3 @11:28
+        dyadic +:= #1 @11:53
+          cast @11:31
+            REF @11:31
+              INT @11:35
+            access @11:39
+              module-name AA @11:46
+              closed @11:49
+                serial @11:50
+                  id x @11:50
+          int 3 @11:57
+        choice @11:60
+          serial @11:61
+            identity-relation #1 @11:83
+              cast @11:61
+                REF @11:61
+                  INT @11:65
+                access @11:69
+                  module-name AA @11:76
+                  closed @11:79
+                    serial @11:80
+                      id x @11:80
+              id x @11:86
+          serial @11:90
+            SKIP @11:90
+        declarations @13:3
+          identity-decl g @13:10
+            format @13:14
+              fmt-item n #27 @13:16
+              fmt-unit #1 @13:18
+                access @13:18
+                  module-name AA @13:25
+                  closed @13:28
+                    serial @13:29
+                      id one @13:29
+              fmt-item d #27 @13:34
+              fmt-item #32 @13:35
+              fmt-item n #27 @13:37
+              fmt-unit #1 @13:39
+                access @13:39
+                  module-name AA @13:46
+                  module-name BB @13:50
+                  closed @13:53
+                    serial @13:54
+                      dyadic + #6 @13:60
+                        closed @13:54
+                          serial @13:55
+                            id one @13:55
+                        id two @13:62
+              fmt-item d #27 @13:67
+              fmt-item #32 @13:68
+              fmt-item f #27 @13:70
+              fmt-unit #3 @13:72
+                access @13:72
+                  module-name AA @13:79
+                  closed @13:82
+                    serial @13:83
+                      format @13:83
+                        fmt-item d #27 @13:85
+              fmt-item #32 @13:89
+              fmt-item g #27 @13:91
+              fmt-unit #2 @13:93
+                access @13:93
+                  module-name AA @13:100
+                  closed @13:103
+                    serial @13:109
+                      id one @13:109
+              fmt-item #32 @13:116
+              fmt-item n #27 @13:118
+              fmt-unit #1 @13:120
+                access @13:120
+                  module-name AA @13:127
+                  access @13:130
+                    module-name BB @13:137
+                    choice #1 @13:140
+                      serial @13:143
+                        TRUE @13:143
+                      serial @13:153
+                        closed @13:153
+                          serial @13:154
+                            id one @13:154
+                      serial @13:164
+                        id two @13:164
+              fmt-item d #27 @13:171
+              fmt-item #32 @13:172
+              fmt-item n #27 @13:174
+              fmt-unit #1 @13:176
+                cast @13:177
+                  INT @13:177
+                  access @13:181
+                    module-name AA @13:188
+                    closed @13:191
+                      serial @13:192
+                        id one @13:192
+              fmt-item x #27 @13:198
+            indicant FORMAT @13:3
+        assign @15:5
+          id x @15:3
+          dyadic + #6 @15:28
+            monadic ABS @15:8
+              access @15:12
+                module-name AA @15:19
+                closed @15:22
+                  serial @15:23
+                    id one @15:23
+            access @15:30
+              module-name AA @15:37
+              closed @15:40
+                serial @15:41
+                  id one @15:41

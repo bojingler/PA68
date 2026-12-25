@@ -1,0 +1,7 @@
+COMMENT fail_access_cast - a mode that the module of the access clause alone publicizes is not seen by the declarer of the
+  cast in front of it, and neither is the module its module publicizes (Companion M 4.2) COMMENT
+BEGIN
+  INT k = a OF Thing ACCESS Caster (pair);
+  [1 : 3] INT r; r[1] := INT ACCESS Part (inner);
+  ACCESS Castparts (print ((whole (a OF Thing ACCESS Caster (one, five), 0), new_line)))
+END
