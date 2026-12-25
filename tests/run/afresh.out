@@ -1,0 +1,44 @@
+1 2 3 4 | INT updated
+9 0 0 0 | INT assigned once
+1-1 2-2 3-3 4-4 | LONG INT, SHORT INT
+-.5 -1.0 -1.5 -2.0 | REAL updated
++1.5 +2.5 +3.5 +0.0 +0.0 +0.0 +0.0 +0.0 +0.0 +0.0 +0.0 +0.0 | REAL, LONG REAL, SHORT REAL assigned once
+F T F F | BOOL assigned once
+< > <x> < > < > | CHAR assigned once
+0 1 255 0 0 0 0 0 | BITS, LONG BITS assigned once
+<one> <> <> | STRING assigned once
+<1> <two2> <3> | STRING assigned once, lengthened
+1 2 1 0 1 0 | a flexible row without elements
+3 nil 0 nil 0 nil | COMPL, a name
+3 | bounds, no assignation
+<four> <   > <   > | bounds, assigned once
+1 4 1 2 3 4 | bounds of the turn
+2 2 2 | bounds, assigned at once
+1 2 2 1 2 1 | bounds of no element
+1 2 3 0 3 0 | a lower bound alone
+1 2 1 0 1 0 | an upper bound of 0
+1 3 2 5 2 5 | two dimensions
+1 -2 3 -4 | both parts assign
+10 20 0 0 | a case clause
+0 20 30 30 | its first part does not
+10 0 30 30 | its last part does not
+1 0 3 0 | a conformity clause
+10 0 30 40 | a jump over it
+2 4 | a jump out of the source
+0 1 2 | a loop that may have no turn
+1 2 3 | read by an enquiry
+0 0 0 | read before it is assigned
+1 2 3 | assigned another one that is not
+1 2 3 4 | a jump back
+1 2 3 4 | both parts of a loop
+11 12 21 22 | a loop in a loop
+1 3 6 10 12 | a routine called in a loop
+1 0 3 0 | a pure routine
+1 3 3 5 | a routine in a routine
+1 3 -1 -2 | a routine given to one
+4 1 | a routine that calls itself
+1 2 64 | a parallel loop
+232 | a parallel loop, assigned in one part
+1024 | a parallel loop that calls a routine
+first. . . . . | a parallel loop of strings
+1 2 3 | a future a turn

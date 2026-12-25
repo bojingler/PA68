@@ -1,0 +1,11 @@
+COMMENT fail_flex_room.a68 (X259b): a generator is elaborated also where its variable is assigned to at once and nothing reads what it made.
+  The bounds of its declarer have an effect at every elaboration, and a row that cannot be had is a failure, with the optimiser as without COMMENT
+BEGIN
+  INT k := 0, t := 0; INT big = max_int;
+  FOR i TO 3 DO FLEX [1 : (k +:= 1; 0)] INT a; a := (i, i); [] INT v = a; t +:= UPB v + v[1] OD;
+  print ((whole (k, 0), " ", whole (t, 0), new_line));
+  FOR i TO 2 DO FLEX [1 : 3] INT b; b := (i, i, i, i); [] INT v = b; t +:= UPB v OD;
+  print ((whole (t, 0), new_line));
+  FLEX [1 : big] INT z; z := (1, 2); [] INT v = z;                     { a row beyond the address space }
+  print ((whole (UPB v, 0), new_line))
+END

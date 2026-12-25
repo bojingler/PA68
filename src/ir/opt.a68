@@ -1169,7 +1169,11 @@ DEF
          routine becomes a frame slot: the dereference a load, the assignation a store, "x +:= v" a load, the plain
          operation and a store.  No data-stack allocation, no copy on dereferencing, and the slot is a candidate for the
          forwarding and the register homes.  Runs between the two rewrites, when the identities of such names have been
-         promoted to the generator's value, and rebuilds the unit with the instructions it adds. ---- COMMENT
+         promoted to the generator's value, and rebuilds the unit with the instructions it adds.
+         (X259b) A generator makes its variable afresh at every elaboration; a slot is cleared where the routine is entered,
+         and there only.  So the zero pattern is stored where the generator stood, unless every way from there assigns to the
+         variable before it reads it.  What is decided here holds wherever the text is put afterwards (in a loop, in a copy, in
+         the body of a DPAR FOR): it is about the ways inside the text alone. ---- COMMENT
   PROC replace_locals = (IrUnit u, ModeTable t, [] STRING symbols, REF Notes notes) IrUnit:
     BEGIN [] Routine routines = routines OF u; INT nr = UPB routines;
           INT ni = UPB instrs OF u; INT nx0 = UPB extra OF u;
@@ -1225,6 +1229,11 @@ DEF
           PROC same = (INT v) INT: v;
           REF [] INT nmap = HEAP [1 : ni + 1] INT; FOR q TO ni + 1 DO nmap[q] := 0 OD;
           REF [] Routine rout = HEAP [1 : nr] Routine;
+          # where every label of the unit stands, and the generator whose walk came to it last (read_before_given) #
+          INT nlab = BEGIN INT most := 0; FOR i TO ni DO IF op OF old[i] = io_label THEN IF a OF old[i] > most THEN most := a OF old[i] FI FI OD; most END;
+          REF [] INT lab_pos = HEAP [0 : nlab] INT, walked = HEAP [0 : nlab] INT, to_walk = HEAP [0 : nlab + 1] INT;
+          FOR q FROM 0 TO nlab DO lab_pos[q] := walked[q] := 0 OD;
+          FOR i TO ni DO IF op OF old[i] = io_label THEN lab_pos[a OF old[i]] := i FI OD;
           FOR r TO nr DO
             Routine rt = routines[r]; INT f = first OF rt; INT l = f + count OF rt - 1; INT ns := nslots OF rt;
             REF [] INT uses = HEAP [f : l + 1] INT, slot_of = HEAP [f : l + 1] INT;
@@ -1246,25 +1255,64 @@ DEF
                     ELSE assigning_on (k, g)
                     FI
               END;
-            PROC stays_private = (INT g, BOOL needs_init) BOOL:   # every user accepts; with needs_init the first user is an assignation #
-              BEGIN BOOL ok := TRUE; BOOL first := TRUE;
+            INT first_use := 0, last_use := 0;   # the instructions that name the generator asked last (stays_private) #
+            PROC stays_private = (INT g) BOOL:   # every user accepts #
+              BEGIN BOOL ok := TRUE; first_use := last_use := 0;
                     FOR k FROM g + 1 TO l WHILE ok DO
                       BOOL names := FALSE; Instr cp := old[k];
                       remap_operands (cp, ext, (INT v) INT: BEGIN (v = g | names := TRUE); v END);
-                      IF names THEN
-                        ok := user_ok (k, g);
-                        IF first AND needs_init THEN ok := ok AND op OF old[k] = io_assign FI;
-                        first := FALSE
-                      FI
+                      IF names THEN ok := user_ok (k, g); (first_use = 0 | first_use := k); last_use := k FI
                     OD;
                     ok
               END;
+            COMMENT (X259b) some way leads from the generator g, whose name stays private, to an instruction that reads the variable, with no
+              assignation to it before.  The ways are the branches of this routine, every stretch between labels walked once.  A
+              jump leaves the routine (one to a label of its own is a branch); one that comes in from another arrives at a label, and
+              where that can happen a name is kept in its slot across labels (`promoted`), so that its generator is not private.
+              A walk that has looked at most_looked instructions ends with "some way": the store it asks for is right for every
+              variable, it is only not needed for every one COMMENT
+            INT most_looked = 10000;
+            PROC read_before_given = (INT g) BOOL:
+              BEGIN BOOL found := FALSE; INT waiting := 0, looked := 0;
+                    PROC later = (INT lab) VOID: IF walked[lab] /= g THEN walked[lab] := g; to_walk[waiting +:= 1] := lab_pos[lab] + 1 FI;
+                    PROC walk = (INT start) VOID:
+                      BEGIN INT k := start; BOOL on := TRUE;
+                            WHILE (on AND k <= l | NOT found | FALSE) DO
+                              Instr ck = old[k]; INT op = op OF ck; BOOL names := FALSE;
+                              IF k >= first_use AND k <= last_use THEN Instr cp := ck; remap_operands (cp, ext, (INT v) INT: BEGIN (v = g | names := TRUE); v END) FI;
+                              IF names THEN on := FALSE; found := op /= io_assign   # (to the variable: `user_ok`) #
+                              ELIF op = io_br THEN later (a OF ck); on := FALSE
+                              ELIF op = io_brfalse THEN later (b OF ck)
+                              ELIF op = io_brcase THEN FOR q FROM b OF ck TO b OF ck + c OF ck - 1 DO later (ext[q]) OD
+                              ELIF op = io_label THEN on := walked[a OF ck] /= g; walked[a OF ck] := g
+                              FI;   # (behind a jump, a return or a stop stands a label that other ways come to) #
+                              k +:= 1; found := found OR (looked +:= 1) > most_looked
+                            OD
+                      END;
+                    walk (g + 1);
+                    WHILE (waiting > 0 | NOT found | FALSE) DO INT next = to_walk[waiting]; waiting -:= 1; walk (next) OD;
+                    found
+              END;
+            COMMENT (X259b) the declarer of generator g writes no bounds for its variable, or for its flexible row no bounds but 1 : 0, which are
+              those of the zero pattern (two entries a dimension, 0: none written; the entries behind them are the elements', of which
+              there are none).  Any other generator stays: it gives its row bounds that no pattern has, and it may fail COMMENT
+            PROC starts_empty = (INT g) BOOL:
+              BEGIN Instr in = old[g]; INT rm = referent (mode OF in); BOOL empty := TRUE;
+                    PROC bound_is = (INT q, STRING wanted) BOOL:   # not written, or this denotation #
+                      BEGIN INT v = ext[q]; (v = 0 | TRUE |: op OF old[v] /= io_const | FALSE |: a OF old[v] = 0 | FALSE | symbols[a OF old[v]] = wanted) END;
+                    IF b OF in > 0 THEN FOR d TO count OF (modes OF t)[canonical (t, rm)] WHILE empty DO
+                      INT q = a OF in + 2 * d - 2; empty := bound_is (q, "1") AND bound_is (q + 1, "0") OD FI;
+                    empty
+              END;
+            REF [] BOOL afresh = HEAP [f : l + 1] BOOL; FOR i FROM f TO l + 1 DO afresh[i] := FALSE OD;   # the slot starts with the pattern there #
             FOR g FROM f TO l DO
               Instr in = old[g];
               IF op OF in = io_loc THEN
                 INT rm = referent (mode OF in);
                 IF (rm > 0 | replaceable (rm) | FALSE) THEN
-                  IF stays_private (g, b OF in > 0) THEN ns +:= 1; slot_of[g] := ns; note (notes, r, node OF in, on_replaced, 0, 0) FI
+                  IF (starts_empty (g) | stays_private (g) | FALSE) THEN
+                    ns +:= 1; slot_of[g] := ns; afresh[g] := read_before_given (g); note (notes, r, node OF in, on_replaced, 0, 0)
+                  FI
                 FI
               FI
             OD;
@@ -1276,7 +1324,8 @@ DEF
             INT base = no;
             FOR i FROM f TO l DO
               Instr in = old[i]; INT op = op OF in; INT a = a OF in;
-              IF op = io_loc AND slot_of[i] > 0 THEN SKIP
+              IF op = io_loc AND slot_of[i] > 0 THEN
+                IF afresh[i] THEN INT zero = append ((io_skip, referent (mode OF in), 0, 0, 0, node OF in)); nmap[i] := append ((io_st, 0, 0, slot_of[i], ni + zero, node OF in)) FI
               ELIF op = io_deref AND slot_for (a) > 0 THEN nmap[i] := append ((io_ld, mode OF in, 0, slot_for (a), 0, node OF in))
               ELIF op = io_assign AND slot_for (a) > 0 THEN nmap[i] := append ((io_st, 0, 0, slot_for (a), b OF in, node OF in))
               ELIF op = io_void AND (slot_for (a) > 0 OR voids_replaced (a)) THEN SKIP

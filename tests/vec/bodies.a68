@@ -49,11 +49,11 @@ BEGIN
 
   # ---- what a body reads of its own storage is written before on every path (the review of V7a, finding 1): no path is
     told apart by its condition, so u1, u4 and u5 are refused although no iteration of theirs takes the path ---- #
-  [] INT u1 = DPAR FOR i TO n DO INT s; (i <= 32 | s := i); s OD;   # V7: no, a variable or a slot of the body read where a path has not written it #
+  [] INT u1 = DPAR FOR i TO n DO INT s; (i <= 32 | s := i); s OD;   # V7: plain no, a variable or a slot of the body read where a path has not written it; opt eligible #
   [] INT u2 = DPAR FOR i TO n DO INT s; (i <= 4 | s := i | s := -i); s OD;   # V7: eligible #
   [] INT u3 = DPAR FOR i TO n DO INT t := 0; FOR j TO 3 DO INT s; s := j * i; t +:= s OD; t OD;   # V7: eligible #
-  [] INT u4 = DPAR FOR i TO n DO INT s; FOR j TO i DO s := j OD; s OD;   # V7: no, a variable or a slot of the body read where a path has not written it #
-  [] INT u5 = DPAR FOR i TO n DO INT s; CASE i MOD 2 + 1 IN s := 1, s := 2 ESAC; s OD;   # V7: no, a variable or a slot of the body read where a path has not written it #
+  [] INT u4 = DPAR FOR i TO n DO INT s; FOR j TO i DO s := j OD; s OD;   # V7: plain no, a variable or a slot of the body read where a path has not written it; opt eligible #
+  [] INT u5 = DPAR FOR i TO n DO INT s; CASE i MOD 2 + 1 IN s := 1, s := 2 ESAC; s OD;   # V7: plain no, a variable or a slot of the body read where a path has not written it; opt eligible #
   [] INT u6 = DPAR FOR i TO n DO INT s; CASE i MOD 2 + 1 IN s := 1 OUT s := 2 ESAC; s OD;   # V7: eligible #
   # a name that is one of two variables: written through, it writes neither for the rule; read through, it counts as unwritten #
   [] INT u9 = DPAR FOR i TO n DO INT s := 0, t := 0; REF INT r = (i > 4 | s | t); r := i; s + t OD;   # V7: eligible #

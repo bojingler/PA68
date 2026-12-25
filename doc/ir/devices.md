@@ -65,6 +65,9 @@ by its condition. A name that may be one of several variables counts as unwritte
 
 Otherwise the host would read what an earlier turn left there, and a device something else.
 
+A variable declared without a value is written by its first assignation. With `--opt` the zero pattern is stored where the
+declaration stands, if a path needs it, so more bodies are eligible.
+
 ### Modes
 
 | In a body | Modes |

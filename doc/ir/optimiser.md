@@ -9,6 +9,7 @@ engine sees the IR. It adds no operation, so every engine takes the result.
 
 - It puts short known routines in the place of their calls.
 - It splits branches on conjunctions without effects.
+- It gives local variables whose names stay private a frame slot in place of their generators.
 - It forwards and promotes frame slots to the values stored in them.
 - It deletes values nobody uses, and stores no load reaches.
 - It removes environ brackets that nothing observes.
@@ -36,6 +37,43 @@ a `DPAR FOR`, and the unit is put together in their order.
 
 `routine_code` is pure, so it calls no routine it is given. It takes operands by `operand_places` and
 `operand_values_by`, and does the work in a loop of its own.
+
+## Local generators
+
+### Which become a slot
+
+The generator of a plain variable, or of a flexible row that starts without elements, whose name is only assigned to,
+dereferenced or voided. A name that is sliced, captured, passed on or yielded keeps its generator (`replace_locals`).
+
+The slot holds the variable's value: an assignation is a store, and a dereferencing is a load.
+
+### What the slot starts with
+
+A generator makes its variable afresh at every elaboration. A slot is cleared where the routine is entered, and there
+only. So the zero pattern of the mode is stored where the generator stood (`skip`, then `st`).
+
+Without it a variable would keep, in the next turn of a loop, what the turn before gave it.
+
+### When the store is left out
+
+When every way from the generator assigns to the variable before it reads it. `read_before_given` walks the branches of
+the routine to find out, and a way that comes to a reader first settles it.
+
+The walk looks at a bounded number of instructions (`most_looked`) and is given up behind them. The pattern is stored
+then, which is right for every variable; it is only not needed for every one.
+
+### Why this holds in a copy
+
+The walk asks about the ways inside the routine's own text. They are the same wherever that text is put afterwards: in a
+loop, in the body of a `DPAR FOR`, in a copy.
+
+### Bounds of the declarer's own
+
+A flexible row whose declarer writes bounds other than `1 : 0` keeps its generator (`starts_empty`). It starts with those
+bounds, which no pattern has.
+
+The generator is also elaborated where nothing reads what it made. Its bounds may have effects, and a row that cannot be
+had is a failure, with the optimiser as without it.
 
 ## Putting a routine in place
 
@@ -222,6 +260,7 @@ The last line counts the notes.
 | Check | What it holds |
 |---|---|
 | `make check-opt` | the dumps of `tests/opt`, and all own tests, with the modules and the library, on three engines |
+| `tests/tools/slots-check.py` | no load of a dump reads a slot that some way reaches with nothing stored |
 | `tests/tools/given-check.py` | the copies of the library's reductions, and the calls of routine values left |
 | `tests/tools/inbody-check.py` | the calls of routine values left in bodies of the native text |
 | `tests/tools/treecost-check.py` | the prologues of the copies of the library's tree |
@@ -232,6 +271,7 @@ The last line counts the notes.
 
 | Golden in `tests/opt` | The decision |
 |---|---|
+| `afresh.a68` | what stands where a generator without a value stood |
 | `known.a68` | routines known inside bodies |
 | `copied.a68` | copies |
 | `placed.a68` | what stands in place in a copy |

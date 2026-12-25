@@ -1,0 +1,20 @@
+COMMENT body_afresh.a68 (X259b): variables declared without a value in the bodies of parallel loops: each iteration has them afresh, with
+  the zero pattern of their modes, on a device as on the host.  With the optimiser (its flags) the pattern is stored where the
+  declaration stood, so that every path of a body has written what it reads, and a device takes these loops COMMENT
+BEGIN
+  INT n = 100000; [1 : n] INT a; [1 : n] REAL x; FOR i TO n DO a[i] := i MOD 7; x[i] := i MOD 5 OD;
+  REF [] INT va = VEC [1 : n] INT; va := a; REF [] REAL vx = VEC [1 : n] REAL; vx := x;
+  REF [] INT r1 = VEC [1 : n] INT, r2 = VEC [1 : n] INT, r3 = VEC [1 : n] INT, r5 = VEC [1 : n] INT, r6 = VEC [1 : n] INT, r7 = VEC [1 : n] INT, r8 = VEC [1 : n] INT;
+  REF [] REAL r4 = VEC [1 : n] REAL;
+  r1 := DPAR FOR i TO n DO BEGIN INT t; t +:= va[i]; t END OD;                                  { updated }
+  r2 := DPAR FOR i TO n DO BEGIN INT t; IF va[i] > 3 THEN t := va[i] FI; t END OD;              { assigned in one part }
+  r3 := DPAR FOR i TO n DO BEGIN INT t; FOR k TO 3 DO INT u; u +:= va[i]; t +:= u * k OD; t END OD;  { and in a loop of the body }
+  r4 := DPAR FOR i TO n DO BEGIN REAL t; IF va[i] = 2 THEN t := vx[i] FI; t + 0.5 END OD;
+  r5 := DPAR FOR i TO n DO BEGIN INT t; (va[i] > 3 | t := 1 | t := 2); t END OD;                { in both parts }
+  r6 := DPAR FOR i TO n DO BEGIN INT t; BOOL b; SHORT SHORT INT h; (va[i] = 1 | b := TRUE; h := SHORTEN SHORTEN 3); t +:= (b | 10 | 1) + LENG LENG h; t END OD;
+  r7 := DPAR FOR i TO n DO BEGIN CHAR c; IF va[i] = 1 THEN c := "a" FI; ABS c END OD;           { a character: a blank }
+  r8 := DPAR FOR i TO n DO BEGIN INT t; FOR k TO 3 DO CHAR c; IF k = va[i] THEN c := "0" FI; t +:= (c = "0" | 100 |: c = " " | 1 | 0) OD; t END OD;
+  PROC add = (REF [] INT r) INT: BEGIN INT s := 0; FOR i TO n DO s +:= r[i] OD; s END;
+  REAL f := 0; FOR i TO n DO f +:= r4[i] OD;
+  print ((whole (add (r1), 0), " ", whole (add (r2), 0), " ", whole (add (r3), 0), " ", whole (add (r5), 0), " ", whole (add (r6), 0), " ", whole (add (r7), 0), " ", whole (add (r8), 0), " ", fixed (f, 0, 1), new_line))
+END

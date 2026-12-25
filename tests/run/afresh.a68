@@ -1,0 +1,71 @@
+COMMENT afresh.a68 (X259b): the declarations of a clause start afresh at every entry (decision D16): a variable declared without a
+  value holds the zero pattern of its mode each time its declaration is elaborated, not what the elaboration before has left there.
+  In every way a declaration is elaborated again, read, updated, or assigned in one branch only.  The expected text is worked out
+  from the rule.  With the optimiser such a variable is a place of the routine's frame, which is cleared where the routine is
+  entered (make check-opt) COMMENT
+BEGIN
+  PROC say = (STRING s) VOID: print ((s, " "));
+  PROC num = (INT k) VOID: say (whole (k, 0));
+  PROC line = (STRING s) VOID: print (("| ", s, new_line));
+
+  # ---- a turn of a loop, mode by mode: updated, then assigned in the first turn alone ---- #
+  FOR i TO 4 DO INT x; x +:= i; num (x) OD; line ("INT updated");
+  FOR i TO 4 DO INT x; IF i = 1 THEN x := 9 FI; num (x) OD; line ("INT assigned once");
+  FOR i TO 4 DO LONG INT x; SHORT INT y; x +:= LENG i; y -:= SHORTEN i; say (whole (x, 0) + whole (y, 0)) OD; line ("LONG INT, SHORT INT");
+  FOR i TO 4 DO REAL x; x -:= i / 2; say (fixed (x, 0, 1)) OD; line ("REAL updated");
+  FOR i TO 4 DO REAL x; LONG REAL y; SHORT REAL z; IF i = 1 THEN x := 1.5; y := LONG 2.5; z := SHORT 3.5 FI; say (fixed (x, 4, 1) + fixed (y, 5, 1) + fixed (z, 5, 1)) OD; line ("REAL, LONG REAL, SHORT REAL assigned once");
+  FOR i TO 4 DO BOOL x; IF i = 2 THEN x := TRUE FI; say ((x | "T" | "F")) OD; line ("BOOL assigned once");
+  FOR i TO 4 DO CHAR x; IF i = 2 THEN x := "x" FI; say ("<" + x + ">") OD; line ("CHAR assigned once");
+  FOR i TO 4 DO BITS x; IF i = 2 THEN x := 16rff FI; LONG BITS y; IF i = 1 THEN y := LONG 2r1 FI; num (ABS x); num (ABS SHORTEN y) OD; line ("BITS, LONG BITS assigned once");
+  FOR i TO 3 DO STRING x; IF i = 1 THEN x := "one" FI; say ("<" + x + ">") OD; line ("STRING assigned once");
+  FOR i TO 3 DO STRING x; IF i = 2 THEN x := "two" FI; x +:= whole (i, 0); say ("<" + x + ">") OD; line ("STRING assigned once, lengthened");
+  FOR i TO 3 DO FLEX [1 : 0] INT x; IF i = 1 THEN x := (7, 8) FI; [] INT y = x; num (LWB y); num (UPB y) OD; line ("a flexible row without elements");
+  FOR i TO 3 DO COMPL x; IF i = 1 THEN x := 2 I 3 FI; num (ROUND IM x); REF INT p; say ((REF INT (p) IS NIL | "nil" | "set")); p := LOC INT OD; line ("COMPL, a name");
+
+  # ---- bounds of the declarer's own: they are there again at every entry, and at the first ---- #
+  PROC never = BOOL: char_number (stand_out) < 0;
+  BEGIN FLEX [1 : 3] INT x; IF never THEN x := (1, 2) FI; [] INT y = x; num (UPB y) END; line ("bounds, no assignation");
+  FOR i TO 3 DO FLEX [1 : 3] CHAR x; IF i = 1 THEN x := "four" FI; [] CHAR y = x; say ("<" + y + ">") OD; line ("bounds, assigned once");
+  FOR i TO 3 DO FLEX [i : 4] INT x; IF i = 2 THEN x := (1, 2) FI; [] INT y = x; num (LWB y); num (UPB y) OD; line ("bounds of the turn");
+  FOR i TO 3 DO FLEX [1 : 3] INT x; x := (i, i); [] INT y = x; num (UPB y) OD; line ("bounds, assigned at once");
+  FOR i TO 3 DO FLEX [2 : 1] INT x; IF i = 1 THEN x := (7, 8) FI; [] INT y = x; num (LWB y); num (UPB y) OD; line ("bounds of no element");
+  FOR i TO 3 DO FLEX [3 : 0] INT x; IF i = 1 THEN x := (7, 8) FI; [] INT y = x; num (LWB y); num (UPB y) OD; line ("a lower bound alone");
+  FOR i TO 3 DO FLEX [0] INT x; IF i = 1 THEN x := (7, 8) FI; [] INT y = x; num (LWB y); num (UPB y) OD; line ("an upper bound of 0");
+  FOR i TO 3 DO FLEX [1 : 0, 2 : 5] INT x; IF i = 1 THEN x := ((1, 2, 3), (4, 5, 6)) FI; [, ] INT y = x; num (2 LWB y); num (2 UPB y) OD; line ("two dimensions");
+
+  # ---- the ways to an assignation ---- #
+  FOR i TO 4 DO INT x; (ODD i | x := i | x := -i); num (x) OD; line ("both parts assign");
+  FOR i TO 4 DO INT x; CASE i IN x := 10, x := 20 OUT SKIP ESAC; num (x) OD; line ("a case clause");
+  FOR i TO 4 DO INT x; CASE i IN SKIP, x := 20 OUT x := 30 ESAC; num (x) OD; line ("its first part does not");
+  FOR i TO 4 DO INT x; CASE i IN x := 10, SKIP OUT x := 30 ESAC; num (x) OD; line ("its last part does not");
+  FOR i TO 4 DO INT x; UNION (INT, BOOL) u := (ODD i | i | TRUE); CASE u IN (INT k): x := k, (BOOL b): SKIP ESAC; num (x) OD; line ("a conformity clause");
+  FOR i TO 4 DO INT x; (i = 2 | GOTO on); x := 10 * i; on: num (x) OD; line ("a jump over it");
+  FOR i TO 4 DO INT x := (ODD i | GOTO past | i); num (x); past: SKIP OD; line ("a jump out of the source");
+  FOR i TO 3 DO INT x; FOR k TO i - 1 DO x := k OD; num (x) OD; line ("a loop that may have no turn");
+  FOR i TO 3 DO INT x; WHILE x < i DO x +:= 1 OD; num (x) OD; line ("read by an enquiry");
+  FOR i TO 3 DO INT x; INT y = x; x := i; num (y) OD; line ("read before it is assigned");
+  FOR i TO 3 DO INT x, y; x := y; y := i; num (x + y) OD; line ("assigned another one that is not");
+
+  # ---- entered again otherwise ---- #
+  BEGIN INT n := 0; again: BEGIN INT x; x +:= n + 1; num (x) END; n +:= 1; IF n < 4 THEN GOTO again FI END; line ("a jump back");
+  BEGIN INT n := 0; WHILE INT x; x +:= 1; n +:= x; n < 5 DO INT y; y +:= n; num (y) OD END; line ("both parts of a loop");
+  FOR i TO 2 DO FOR k TO 2 DO INT x; x +:= 10 * i + k; num (x) OD OD; line ("a loop in a loop");
+  PROC sum_to = (INT n) INT: BEGIN INT s; FOR k TO n DO s +:= k OD; s END;
+  FOR i TO 4 DO num (sum_to (i)) OD; num (sum_to (3) + sum_to (3)); line ("a routine called in a loop");
+  PURE PROC odd_only = (INT i) INT: BEGIN INT x; IF ODD i THEN x := i FI; x END;
+  FOR i TO 4 DO num (odd_only (i)) OD; line ("a pure routine");
+  PURE PROC outer = (INT i) INT: BEGIN INT x; x +:= odd_only (i) + odd_only (i + 1); x END;
+  FOR i TO 4 DO num (outer (i)) OD; line ("a routine in a routine");
+  PROC twice = (PROC (INT) INT f) VOID: FOR i TO 2 DO num (f (i)) OD;
+  twice (sum_to); twice ((INT i) INT: BEGIN INT x; x -:= i; x END); line ("a routine given to one");
+  PROC down = (INT n) INT: BEGIN INT x; IF n > 0 THEN x := down (n - 1) FI; x +:= 1; x END;
+  num (down (3)); num (down (0)); line ("a routine that calls itself");
+
+  # ---- the bodies of parallel loops, units and futures ---- #
+  [] INT a = DPAR FOR i TO 64 DO BEGIN INT x; x +:= i; x END OD; num (a[1]); num (a[2]); num (a[64]); line ("a parallel loop");
+  [] INT b = DPAR FOR i TO 64 DO BEGIN INT x; IF i MOD 8 = 1 THEN x := i FI; x END OD;
+  BEGIN INT s := 0; FOR i TO 64 DO s +:= b[i] OD; num (s) END; line ("a parallel loop, assigned in one part");
+  [] INT c = DPAR FOR i TO 64 DO odd_only (i) OD; BEGIN INT s := 0; FOR i TO 64 DO s +:= c[i] OD; num (s) END; line ("a parallel loop that calls a routine");
+  [] STRING d = DPAR FOR i TO 5 DO BEGIN STRING x; IF i = 1 THEN x := "first" FI; x + "." END OD; FOR i TO 5 DO say (d[i]) OD; line ("a parallel loop of strings");
+  FOR i TO 3 DO FUT INT f = ASYNC (INT x; x +:= i; x); num (AWAIT f) OD; line ("a future a turn")
+END

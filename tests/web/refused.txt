@@ -6,6 +6,7 @@
 # long-real: LONG REAL (or LONG LONG REAL, LONG COMPL; GNU's word real): refused where the host's long double is not the x87 format
 abs-real-1.a68                       long-real
 affirm-real-1.a68                    long-real
+afresh.a68                           long-real
 atan-1.a68                           long-real
 binary_every_byte.a68                long-real
 binsizes.a68                         long-real

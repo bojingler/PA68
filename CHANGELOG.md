@@ -7,6 +7,11 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-25
 
+- **X259b**: with `--opt` a variable declared without a value starts afresh at every elaboration of its declaration. It kept
+  what the last turn of a loop, a jump back, or another iteration of a parallel loop had left there, on every engine: the
+  optimiser replaces the variable by a place in the frame, which is cleared once a call. A flexible row with bounds of its
+  own keeps its generator, and with it its bounds and the failure of a row that cannot be had. Such bodies may run on a
+  device now.
 - **X259d**: a character that nobody gave a value is a blank in the body of a parallel loop on a device too, as on the host: a
   `SKIP`, or a choice clause without the part that would yield. It was the character with the code 0.
 - **X259a**: storage that nobody has written holds the zero pattern of its mode under the reference interpreter too, wherever

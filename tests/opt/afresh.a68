@@ -1,0 +1,27 @@
+COMMENT afresh.a68 (X259b): what stands where the generator of a private variable without a value stood.  The variable is a slot of the frame,
+  and the pattern of its mode is stored there (skip, st) unless every way from the declaration assigns before it reads; a flexible
+  row with bounds of its own keeps its generator (loc), whatever the ways do.  The .ir golden shows which is which, the
+  output is that of the program without the optimiser COMMENT
+BEGIN
+  INT t := 0;
+  FOR i TO 3 DO INT a; a +:= i; t +:= a OD;                                  { updated: stored }
+  FOR i TO 3 DO INT b; b := i; t +:= b OD;                                   { assigned at once: not }
+  FOR i TO 3 DO INT c; (i = 1 | c := 5); t +:= c OD;                         { assigned in one part: stored }
+  FOR i TO 3 DO INT d; (i = 1 | d := 5 | d := 6); t +:= d OD;                { in both parts: not }
+  FOR i TO 3 DO INT e; CASE i IN e := 1, e := 2 ESAC; t +:= e OD;            { a case clause without an out part: stored }
+  FOR i TO 3 DO INT f; CASE i IN f := 1, f := 2 OUT f := 3 ESAC; t +:= f OD; { with one: not }
+  FOR i TO 3 DO INT u; CASE i IN SKIP, u := 1 OUT u := 2 ESAC; t +:= u OD;    { where the first part does not: stored }
+  FOR i TO 3 DO INT u; CASE i IN u := 1, SKIP OUT u := 2 ESAC; t +:= u OD;    { where the last does not: stored }
+  FOR i TO 3 DO INT g := (i = 2 | 7 | i); t +:= g OD;                        { a choice as the source: not }
+  FOR i TO 3 DO INT h; FOR k TO i DO h := k OD; t +:= h OD;                  { a loop that may have no turn: stored }
+  FOR i TO 3 DO INT j; (i = 2 | GOTO over); j := i; over: t +:= j OD;        { a jump over the assignation: stored }
+  FOR i TO 3 DO INT k; t +:= i OD;                                           { never read: not }
+  FOR i TO 3 DO STRING s; (i = 1 | s := "xyz"); [] CHAR v = s; t +:= UPB v OD;   { a string: stored }
+  FOR i TO 3 DO FLEX [1 : 2] INT p; (i = 1 | p := (1, 2, 3)); [] INT v = p; t +:= UPB v OD;   { bounds of its own: a generator }
+  FOR i TO 3 DO FLEX [1 : 2] INT q; q := (1, 2, 3); [] INT v = q; t +:= UPB v OD;   { and assigned at once: a generator, too }
+  FOR i TO 3 DO FLEX [1 : 0] INT w; (i = 1 | w := (1, 2, 3)); [] INT v = w; t +:= UPB v OD;   { the bounds of the pattern: stored }
+  FOR i TO 3 DO FLEX [2 : 0] INT x; (i = 1 | x := (1, 2, 3)); [] INT v = x; t +:= LWB v OD;   { a lower bound of its own: a generator }
+  FOR i TO 3 DO FLEX [1 : 0, 1 : 4] INT y; (i = 1 | y := ((1, 2), (3, 4))); [, ] INT v = y; t +:= 2 UPB v OD;   { of the second dimension: a generator }
+  FOR i TO 3 DO INT z; z; z := i; t +:= z OD;                                { voided, then assigned: not }
+  print ((whole (t, 0), new_line))
+END

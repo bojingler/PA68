@@ -986,6 +986,8 @@ DEF
               REF Frame f = (a = 0 | frame OF act | frame_up (act, a));   # (X179b: the frame of the routine itself without a walk) #
               Value v = (f ISNT REF Frame (NIL) | (slots OF f)[b] | Value (undefined));
               set_reg (act, pc, (is_undefined (v) | skip_value (m) | v))   # (X259) a slot nobody wrote: it gets its mode, and so its zero pattern, here #
+              # (X259b: no load comes to such a slot any more.  An application before its declaration is stopped by its test (D80), and
+                the optimiser stores the pattern where a way needs it: slots-check.py holds the dumps to that) #
       END;
     PROC op_st = (REF Task task, REF Act act, INT pc) VOID:
       BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;

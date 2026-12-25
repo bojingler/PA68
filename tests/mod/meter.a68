@@ -1,0 +1,10 @@
+COMMENT meter.a68 (X259b): the module of afresh_module.a68 COMMENT
+MODULE Meter = DEF
+  PUB PROC total_to = (INT n) INT: BEGIN INT s; FOR k TO n DO s +:= k OD; s END;
+  PUB PURE PROC odd_part = (INT i) INT: BEGIN INT x; IF ODD i THEN x := i FI; x END;
+  PUB PROC joined = (INT i) STRING: BEGIN STRING s; IF i = 1 THEN s := "one" FI; s + "." END;
+  FOR i TO 3 DO INT x; x +:= i; print (whole (x, 0)) OD;
+  SKIP
+POSTLUDE
+  FOR i TO 3 DO INT x; x +:= i; print (whole (x, 0)) OD; print (new_line)
+FED

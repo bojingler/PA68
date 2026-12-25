@@ -1,0 +1,7 @@
+COMMENT fail_flex_far.a68 (X259b): the number of elements of a flexible row's own bounds is no integer: a failure where the generator is elaborated,
+  though an assignation follows at once, with the optimiser as without COMMENT
+BEGIN
+  print (("before", new_line));
+  FLEX [- max_int : max_int] INT a; a := (1, 2); [] INT v = a;
+  print ((whole (UPB v, 0), new_line))
+END

@@ -732,6 +732,8 @@ MOD_TESTS += tests/mod/scope_three_others.a68 tests/mod/fail_scope_three_others.
 MOD_TESTS += tests/mod/yield_in_access.a68 tests/mod/clause_yield_in_access.a68 tests/mod/fail_yield_in_access.a68
 # (X171c) a module's variable its elaboration works on in a loop and a routine of the module reads later: no home
 MOD_TESTS += tests/mod/homes_module.a68
+# (X259b) variables declared without a value in a module's prelude, postlude and routines (tests/mod/meter.a68), with --opt
+MOD_TESTS += tests/mod/afresh_module.a68
 # (X186, the review of X186c) a mode of a packet's module on the stack, which its own text may apply early, applied
 # behind the module's prelude
 MOD_TESTS += tests/mod/before_bound_packet.a68
@@ -1123,6 +1125,11 @@ check-diff-native: runtime
 check-opt: runtime $(S0)/pa68run $(S0)/pa68ir
 > python3 tests/tools/golden-check.py --tool $(S0)/pa68ir --ext .ir --flags "--standard rt/prelude/standard.a68 --opt" tests/opt
 > $(S0)/pa68c --standard rt/prelude/standard.a68 --explain-opt -o /dev/null tests/opt/inline.a68 2>&1 | grep -q "call of halve inlined" && echo "explain-opt: the account names the inlined call"
+# (X259b) a variable that takes a slot starts afresh at every elaboration of its declaration: no load of the optimised dumps reads
+# a slot that some way reaches with nothing stored (the dumps' own walk, apart from the optimiser's)
+> python3 tests/tools/slots-check.py --self-test
+> python3 tests/tools/slots-check.py --tool $(S0)/pa68ir --flags "--standard rt/prelude/standard.a68 --opt" --long-way
+> python3 tests/tools/slots-check.py --tool $(S0)/pa68ir --flags "--standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68 --opt" --jobs $(CHECK_JOBS) tests/run/*.a68 tests/opt/*.a68 tests/vec/bodies/*.a68 $(MOD_TESTS)
 # (X84) a routine known where a deterministic body takes it: the calls of routine values left in the bodies of the native
 # text (no more: the cost is back; no less: a routine variable, a long routine, a frozen one were resolved), the copy of a
 # routine for the routine a call gives it in the account, and a module's routines copied for routines of the program
@@ -1969,7 +1976,7 @@ check-vec: runtime $(S0)/pa68run $(S0)/pa68i $(S0)/pa68ir $(RT)/fake/opencl/libO
 # tests/vec/bodies.a68 and to devtext-check.py's own predicate, without the optimiser and with it; the predicate alone over
 # every body of the tests with such loops or access clauses (the library's bodies with them)
 > python3 tests/tools/devtext-check.py --self-test --jobs $(CHECK_JOBS) --pa68ir "$(S0)/pa68ir --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" \
->   $$(grep -l -E 'DPAR FOR|ACCESS' tests/vec/*.a68 tests/run/*.a68 tests/lib/*.a68 tests/gc/*.a68) tests/vec/bodies/body_forms.a68 tests/vec/bodies/body_forms_checked.a68 tests/vec/bodies/body_names.a68 tests/vec/bodies/body_blank.a68
+>   $$(grep -l -E 'DPAR FOR|ACCESS' tests/vec/*.a68 tests/run/*.a68 tests/lib/*.a68 tests/gc/*.a68) tests/vec/bodies/body_forms.a68 tests/vec/bodies/body_forms_checked.a68 tests/vec/bodies/body_names.a68 tests/vec/bodies/body_blank.a68 tests/vec/bodies/body_afresh.a68
 # (the review of X177a, F8) a module compiled for linking against the interfaces of PARALLEL that each engine made: the
 # consumer the optimiser puts in place from the interface stands where the library's text has it, and the object holds it;
 # (F6) what the pass costs a compilation, against the same program without sites

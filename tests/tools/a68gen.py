@@ -347,6 +347,25 @@ class Gen:
             'BEGIN [1 : %d] CHAR ux; PROC (REF CHAR, INT) INT uc = NEST C "wcsnlen"; show (whole (uc (ux[1], %d), 0)) END;' % (n, n),
             'BEGIN [] STRING us = DPAR FOR uq TO 3 DO ([1 : %d] CHAR ux; ux + whole (uq, 0)) OD; show (us[2] + ";") END;' % n][turn]
 
+    def afresh(self):
+        """(X259) a variable declared without a value whose declaration is elaborated several times: it starts afresh each time (the
+        profiles pa68 and ga68: GNU Algol 68 clears it too; Algol 68 Genie refuses to read it).  Read, updated or assigned in one
+        branch only, in loops, in a routine called in a loop, behind a jump back; in the enquiry of a loop and in the body of a
+        parallel loop (pa68).  The shapes in turn, no draw, no line of its own"""
+        if self.profile == "report" or len(self.lines) % 5 != 4: return ""
+        n = 2 + self.counter % 3; forms = [
+            'BEGIN INT ut := 0; FOR ui TO %d DO INT us; FOR uk TO ui DO us +:= uk OD; ut := ut * 10 + us OD; show (whole (ut, 0)) END;' % n,
+            'BEGIN INT ut := 0; FOR ui TO 4 DO BOOL ub; IF ui = %d THEN ub := TRUE FI; IF ub THEN ut +:= 1 FI OD; show (whole (ut, 0)) END;' % n,
+            'BEGIN STRING ut := ""; FOR ui TO 3 DO STRING us; IF ui = %d THEN us := "a" + whole (ui, 0) FI; ut := ut + "[" + us + "]" OD; show (ut) END;' % (n - 1),
+            'BEGIN PROC uf = (INT ua) INT: BEGIN INT ur; ur +:= ua; ur END; INT ut := 0; FOR ui TO %d DO ut := ut * 10 + uf (ui) OD; show (whole (ut, 0)) END;' % n,
+            'BEGIN INT ut := 0; FOR ui TO 3 DO FLEX [1 : 3] INT uq; IF ui = %d THEN uq := (ui, 7) FI; [] INT uv = uq; ut := ut * 10 + UPB uv OD; show (whole (ut, 0)) END;' % (n - 1),
+            'BEGIN INT ut := 0, ui := 0; ul: BEGIN INT uw; uw +:= ui + 1; ut := ut * 10 + uw END; ui +:= 1; IF ui < %d THEN GOTO ul FI; show (whole (ut, 0)) END;' % n]
+        if self.profile == "pa68": forms += [   # (GNU Algol 68 clears no variable of a WHILE part a second time)
+            'BEGIN INT ut := 0, ui := 0; WHILE INT uw; uw +:= 1; ui +:= uw; ui < %d DO ut +:= ui OD; show (whole (ut, 0)) END;' % (n + 2),
+            'BEGIN [] INT ur = DPAR FOR ui TO 9 DO BEGIN INT us; us +:= ui; us END OD; INT ut := 0; FOR ui TO 9 DO ut := ut * 10 + ur[ui] OD; show (whole (ut, 0)) END;',
+            'BEGIN [] INT ur = DPAR FOR ui TO 9 DO BEGIN INT us; IF ui MOD %d = 1 THEN us := ui FI; us END OD; INT ut := 0; FOR ui TO 9 DO ut := ut * 10 + ur[ui] OD; show (whole (ut, 0)) END;' % n]
+        return " " + forms[(len(self.lines) + self.counter) % len(forms)]
+
     # ---- declarations ----
     def declaration(self):
         k = self.r.randint(0, 22)
@@ -685,7 +704,7 @@ class Gen:
                 v = self.pick(vs); self.emit("%s := %s;" % (v.name, self.bounded(v.mode, self.expr(v.mode, 1)))); return
         if k == 4:
             mode = self.pick(SCALARS + ([LONGINT, BITS] if self.wide else [])) if self.reals else self.pick([INT, BOOL, CHAR, STRING])
-            self.emit(self.show(mode, self.expr(mode, 1)) + ";" + self.unwritten()); return
+            self.emit(self.show(mode, self.expr(mode, 1)) + ";" + self.unwritten() + self.afresh()); return
         if k == 5 and depth < 3:
             # what an enquiry declares is seen by every part after it, a later enquiry included (RR 3.4.2.a)
             opened = self.enquiry(); self.emit("IF %s%s THEN" % (opened, self.bool_expr(1))); self.block(d, declarations=bool(opened))
@@ -873,7 +892,7 @@ class Gen:
             self.emit("show (fixed (%s, %s, 3));" % (self.real_expr(1), self.pick(["12", "-12", "0"]))); return
         # the default: show something
         mode = self.pick([INT, BOOL, STRING])
-        self.emit(self.show(mode, self.expr(mode, 1)) + ";" + self.unwritten())
+        self.emit(self.show(mode, self.expr(mode, 1)) + ";" + self.unwritten() + self.afresh())
 
     def cargo(self):
         """(X244) united values with a long real among their constituents beside a name, a LONG INT and a COMPL, whose

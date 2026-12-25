@@ -54,9 +54,13 @@ TEXT_BODIES = dict({p: "1: 1 done on a device;" for p in ["body_map", "body_shor
                    # (V7d) every operation, size and mode a body may have, a loop each (gen_forms.py's; the second program with every check on)
                    body_forms="39: 39 done on a device;", body_forms_checked="8: 8 done on a device;",
                    body_names="7: 7 done on a device;", body_cancel=None,
-                   body_blank="6: 6 done on a device;")   # (X259d) values nobody gave: the zero pattern, a blank for a character
+                   body_blank="6: 6 done on a device;",   # (X259d) values nobody gave: the zero pattern, a blank for a character
+                   # (X259b) without the optimiser and with it: a variable declared without a value has its pattern stored by the
+                   # optimiser alone, and a device takes a body only where every path writes what it reads
+                   body_afresh=("1: 1 done on a device;", "8: 8 done on a device;"))
 TEXT_BODIES_M0 = dict(TEXT_BODIES, body_rows2d="3: 3 done on a device;", body_rows3d="3: 3 done on a device;")
-FORMS = ["body_forms", "body_forms_checked", "body_names", "body_blank"]
+def line_of_bodies(entry, opt): return entry[bool(opt)] if isinstance(entry, tuple) else entry   # (a pair: without the optimiser, with it)
+FORMS = ["body_forms", "body_forms_checked", "body_names", "body_blank", "body_afresh"]
 def configs():   # ((V7c, the review's F3) the configurations of the text forms count every loop of their programs)
     cs = configs_listed()
     for c in cs:
@@ -656,7 +660,9 @@ def main():
         if c.counts is not None and path == "native":   # ((V7c, the review's F3) every loop's outcome)
             got = [l[len("pa68 vec: bodies "):] for l in report.split("\n") if l.startswith("pa68 vec: bodies ")]
             if n not in c.counts: fail(f"{where}: no line of bodies is expected for {n} (TEXT_BODIES)")
-            elif c.counts[n] is not None and got != [c.counts[n]]: fail(f"{where}: the report's line of bodies is {got!r}, not {c.counts[n]!r}")
+            else:
+                line = line_of_bodies(c.counts[n], opt)
+                if line is not None and got != [line]: fail(f"{where}: the report's line of bodies is {got!r}, not {line!r}")
         for m in re.findall(r"modelled time ([0-9.e+-]+) s", report):   # (a launch run from a record that is no launch: F1)
             if float(m) > 100: fail(f"{where}: the device's modelled time is {m} s")
         on = [int(x) for x in re.findall(r"granules on the device (\d+)", report)]

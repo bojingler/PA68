@@ -53,7 +53,7 @@ gets.
 |---|---|---|
 | `report` | PA/68, Genie | the Report's language alone |
 | `ga68` | PA/68, GNU Algol 68 | output through `puts`, no reals, no routine that yields a routine text |
-| `pa68` | PA/68 | longer integers, bits, functions, deterministic bodies, storage read before it is written |
+| `pa68` | PA/68 | longer integers, bits, functions, deterministic bodies, storage read before it is written, declarations elaborated again |
 
 ### Comparing
 

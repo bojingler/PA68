@@ -501,7 +501,9 @@ def main():
         if c.counts is not None and path == "native":   # ((V7c, the review's F3) every loop's outcome)
             b = os.path.basename(n); got = [l[len("pa68 vec: bodies "):] for l in report.split("\n") if l.startswith("pa68 vec: bodies ")]
             if b not in c.counts: fail(f"{where}: no line of bodies is expected for {b} (vec-check's TEXT_BODIES_M0)")
-            elif c.counts[b] is not None and got != [c.counts[b]]: fail(f"{where}: the report's line of bodies is {got!r}, not {c.counts[b]!r}")
+            else:
+                line = vec_check.line_of_bodies(c.counts[b], opt)
+                if line is not None and got != [line]: fail(f"{where}: the report's line of bodies is {got!r}, not {line!r}")
         if c.sched:   # (X176e) the scheduler's log made again by sched-check's rules
             log = os.path.join(run_dir, "sched.log"); text = open(log, errors="replace").read() if os.path.exists(log) else ""
             if not text: fail(f"{where}: the scheduler wrote no log")

@@ -1,0 +1,11 @@
+COMMENT afresh_module.a68 (X259b): variables declared without a value in the text of a module: in its prelude and postlude, and in its routines,
+  called in loops of the program, where the optimiser puts them in place.  The module is elaborated once, then on the stack, then
+  declared in a range COMMENT
+ACCESS Meter BEGIN
+  FOR i TO 3 DO print ((whole (total_to (i), 0), whole (odd_part (i), 0), joined (i))) OD; print (new_line);
+  [] INT r = DPAR FOR i TO 9 DO odd_part (i) OD; FOR i TO 9 DO print (whole (r[i], 0)) OD; print (new_line);
+  FOR i TO 2 DO
+    MODULE Inner = DEF INT k; k +:= i; PUB PROC up = INT: BEGIN INT m; m +:= k; m END FED;
+    ACCESS Inner BEGIN FOR j TO 2 DO INT x; x +:= up + j; print (whole (x, 0)) OD END
+  OD; print (new_line)
+END
