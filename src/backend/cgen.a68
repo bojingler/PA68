@@ -2052,10 +2052,10 @@ DEF
       INT ntemp := 0;
       PROC temp = STRING: "t" + w (ntemp +:= 1);
       [1 : 0] INT no_args;
-      # the descriptor of a row operand: by value, or through the name #
-      PROC row_operand = (INT i, STRING nd) STRING:
+      # the descriptor of a row operand: by value, or through the name; what: the words of the failure where that is NIL #
+      PROC row_operand = (INT i, STRING nd, what) STRING:
         BEGIN INT am = mode OF instrs[i];
-              IF kd (am) = mk_ref THEN STRING tn = temp; line (("  pa_check_nil(", reg (i), ", ", nd, ", ", q ("slicing NIL"), "); ", ctype (referent (am)), " ", tn, " = *(", ctype (referent (am)), " *)", reg (i), ".p;")); tn
+              IF kd (am) = mk_ref THEN STRING tn = temp; line (("  pa_check_nil(", reg (i), ", ", nd, ", ", q (what), "); ", ctype (referent (am)), " ", tn, " = *(", ctype (referent (am)), " *)", reg (i), ".p;")); tn
               ELSE reg (i)
               FI
         END;
@@ -2284,7 +2284,7 @@ DEF
       PROC op_slice = (INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in; STRING nd = wn (node OF in);
           INT am = mode OF instrs[a]; BOOL named = kd (am) = mk_ref; INT rm = (named | referent (am) | am);
-          INT nds = dims (rm); INT em = kid (rm, 1); STRING d = row_operand (a, nd);
+          INT nds = dims (rm); INT em = kid (rm, 1); STRING d = row_operand (a, nd, "slicing NIL");
           # the indexers #
           INT nix = (nds > 0 | nds | 1);   # (heap rows: LOC rows inside this loop would stay on the stack until the end) #
           REF [] INT kindof = HEAP [1 : nix] INT; REF [] STRING sub = HEAP [1 : nix] STRING, lo = HEAP [1 : nix] STRING, hi = HEAP [1 : nix] STRING, at = HEAP [1 : nix] STRING;
@@ -2701,7 +2701,7 @@ DEF
         END;
       PROC op_lwb_upb_elems = (INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in; STRING nd = wn (node OF in);
-          STRING d = row_operand (a, nd); STRING dim = (b = 0 | "1" | reg (b)); INT am = mode OF instrs[a]; INT rm = (kd (am) = mk_ref | referent (am) | am);
+          STRING d = row_operand (a, nd, "bounds of NIL"); STRING dim = (b = 0 | "1" | reg (b)); INT am = mode OF instrs[a]; INT rm = (kd (am) = mk_ref | referent (am) | am);
           line (("  if (", dim, " < 1 || ", dim, " > ", w (dims (rm)), ") pa_fail_dimension(", nd, ", ", dim, ", ", w (dims (rm)), ");"));   # (X212) the message every engine gives #
           def (i, (op = io_lwb | d + ".lw[" + dim + " - 1]" |: op = io_upb | d + ".up[" + dim + " - 1]" | "pa_elems(" + d + ".lw[" + dim + " - 1], " + d + ".up[" + dim + " - 1])"))
         END;

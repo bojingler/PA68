@@ -27,7 +27,12 @@ directly behind `.pushsection .text.unlikely`, the low bits (`btsq $52`) and the
 the cold part, and a place that is a constant within the width needs no test.  A program with both is compiled with CMD
 and with CMD --check=no-bounds, and the instructions of every ELEM are read: a constant place has a bit test, no comparison
 and no jump; a computed one has one jump forward; the failure is called in the cold part alone, once for a computed place and
-for a constant one outside the width, and nowhere without the check."""
+for a constant one outside the width, and nowhere without the check.
+
+(X262) The bounds of a row that is reached through a name are tested for NIL, but not where the name is a variable's: it
+never is NIL, and most loops ask it at their head.  A routine that asks the bounds of variables, its own and one of the
+routine around it, holds no such test, a routine that asks them of a name it is given holds one for each.  Nor is the name of an element of a variable tested where
+it is dereferenced or assigned to.  No output shows a test that never fails."""
 import argparse, os, re, sys, tempfile
 from limited import run_limited
 
@@ -55,6 +60,23 @@ ELEMS = ('BEGIN BITS b := 16r5; LONG BITS w := LONG 16r5; INT i := 3; PROC touch
          '              1 ELEM b, 64 ELEM b, 1 ELEM w, 64 ELEM w, 65 ELEM w, 128 ELEM w,\n'
          '              65 ELEM b, 0 ELEM w, new_line)) END\n')
 OUTSIDE = "index outside the width of the bits"
+
+BOUNDS = ('BEGIN INT n := 3; PROC touch = VOID: n := n; touch; [1 : n] INT outer;\n'
+          '  PROC variables = INT: BEGIN [1 : n] INT a; FLEX [1 : n] INT f; [1 : n, 1 : n] INT m; HEAP [1 : n] INT h; INT s := 0;\n'
+          '    FOR i TO UPB a DO s +:= i OD; s + LWB f + (2 UPB m) + ELEMS h + UPB outer END;\n'
+          '  PROC subnames = INT: BEGIN [1 : 2] INT a; a[1] := 1; a[2] := 2; a[1] + a[2] END;\n'
+          '  PROC given = (REF [] INT a, REF FLEX [] INT f) INT: BEGIN INT s := 0; FOR i TO UPB a DO s +:= i OD; s + LWB f END;\n'
+          '  PROC INT v := variables, w := subnames; PROC (REF [] INT, REF FLEX [] INT) INT g := given; v := v; w := w; g := g;\n'
+          '  print ((v, w, g (HEAP [1 : n] INT, HEAP FLEX [1 : n] INT), new_line)) END\n')
+
+def bounds(text):
+    """the offences in a native text of BOUNDS: how many tests of a name whose bounds are asked, or that is used, its routines hold"""
+    bad = []; numbers = {m.group(2): m.group(1) for m in re.finditer(r"^pa_r(\d+)_(variables|subnames|given):", text, re.M)}
+    for name, words, want in (("variables", "bounds of", 0), ("subnames", "(?:dereferencing|assignment to)", 0), ("given", "bounds of", 2)):
+        if name not in numbers: bad.append("the routine %s is not in the text" % name); continue
+        n = len(re.findall(r'^\.LC%s_\d+:\n\s+\.string "%s NIL"' % (numbers[name], words), text, re.M))
+        if n != want: bad.append("the routine %s holds %d tests of the name (%s NIL), %d wanted" % (name, n, words, want))
+    return bad
 
 def elems(text, checked):
     """the offences in a native text of ELEMS: its second line has the computed places, the third the constant ones within the
@@ -131,6 +153,14 @@ def main():
             if p.returncode != 0 or not os.path.exists(out):
                 print("COLD FAIL the compiler failed on ELEM (status %s): %s" % (p.returncode, p.stderr[-300:])); sys.exit(1)
             elem_bad.extend(elems(open(out).read(), not extra))
+        bounds_bad = []
+        for extra in ([], ["--check=no-bounds"]):
+            src = os.path.join(d, "bounds.a68"); out = os.path.join(d, "bounds%d.s" % len(extra))
+            with open(src, "w") as f: f.write(BOUNDS)
+            p = run_limited(a.compiler.split() + extra + ["-o", out, src], 600)
+            if p.returncode != 0 or not os.path.exists(out):
+                print("COLD FAIL the compiler failed on the bounds of names (status %s): %s" % (p.returncode, p.stderr[-300:])); sys.exit(1)
+            bounds_bad.extend(bounds(open(out).read()))
     def holds_hole(name, hole): return any(re.search(r'# %\d+ hole [0-9 ]*' + hole + r' at ', l) for l in rs.get(name, []))
     def calls(name, callee): return any(re.match(r'\s+call pa_r\d+_' + callee + r'\s*$', l) for l in rs.get(name, []))
     for name in ("pa68unwritten", "pa68undefined"):
@@ -142,11 +172,12 @@ def main():
         for hole in ("strerror", "transput error"):
             if holds_hole(name, hole): bad.append("%s holds the hole %s: the routine that fails was copied into it" % (name, hole))
     if "pa68newlineof" in rs and not calls("pa68newlineof", "pa68undefined"): bad.append("pa68_newline_of does not call pa68undefined")
-    for b in bad + whole_bad + elem_bad: print("COLD FAIL " + b)
-    print("cold: a routine that fails on its only path is %s; ENTIER and ROUND beyond the integers are %s; ELEM is %s" % (
+    for b in bad + whole_bad + elem_bad + bounds_bad: print("COLD FAIL " + b)
+    print("cold: a routine that fails on its only path is %s; ENTIER and ROUND beyond the integers are %s; ELEM is %s; the bounds of a variable are %s" % (
           "copied somewhere: FAILED" if bad else "called where the optimiser copies the routines around it, never copied",
           "in line: FAILED" if whole_bad else "in the routines' cold parts in .text.unlikely",
-          "written otherwise: FAILED" if elem_bad else "in place, a constant place without a test"))
-    sys.exit(1 if bad or whole_bad or elem_bad else 0)
+          "written otherwise: FAILED" if elem_bad else "in place, a constant place without a test",
+          "tested otherwise: FAILED" if bounds_bad else "asked without a test for NIL, those of a name with one"))
+    sys.exit(1 if bad or whole_bad or elem_bad or bounds_bad else 0)
 
 main()

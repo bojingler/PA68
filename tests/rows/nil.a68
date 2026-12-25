@@ -1,0 +1,101 @@
+COMMENT Names that are NIL, wherever the value they would refer to is needed: the bounds of a row asked through such a name,
+  and such a name taken out of a value (an element of a row, a field of a structure), which is no subname of anything and
+  may be NIL as any other.  Each fails with F-nil-dereference where it is used, behind the output of the program so far, on
+  every engine.  The standard input names the case; tests/tools/rows-check.py runs the cases of nil.cases, whose results
+  are worked out from the rules, not taken from an engine. COMMENT
+BEGIN
+  INT which; read (which);
+  MODE Node = STRUCT (INT value, REF Node next), Rec = STRUCT (INT v, [1 : 2] INT t, STRING s, REF Rec up);
+  INT one := 1, two := 2, other := 7; [1 : 2] INT ints := (5, 6); STRING text := "abc"; Rec rec := (1, (2, 3), "ab", NIL);
+  PROC say = (INT n) VOID: print (whole (n, 0));
+  REF [] INT row = NIL; REF FLEX [] INT flex = NIL; REF [,] INT square = NIL; REF STRING string = NIL; REF [] Rec recs = NIL;
+  STRUCT (INT k, REF [] INT row) holder = (1, NIL); REF [] INT forgotten;
+  { the bounds of a row through a name that is NIL }
+  PROC upb = VOID: say (UPB row);
+  PROC lwb = VOID: say (LWB row);
+  PROC elems = VOID: say (ELEMS row);
+  PROC upb_one = VOID: say (one UPB row);
+  PROC upb_flex = VOID: say (UPB flex);
+  PROC upb_two = VOID: say (2 UPB square);
+  PROC lwb_two = VOID: say (two LWB square);
+  PROC elems_two = VOID: say (2 ELEMS square);
+  PROC upb_string = VOID: say (UPB string);
+  PROC upb_recs = VOID: say (UPB recs);
+  PROC upb_forgotten = VOID: say (UPB REF [] INT (forgotten));
+  PROC upb_field = VOID: say (UPB row OF holder);
+  PROC upb_text = VOID: say (UPB s OF up OF rec);
+  PROC upb_loop = VOID: FOR i TO UPB row DO say (i) OD;
+  PROC upb_dpar = VOID: BEGIN [] INT q = DPAR FOR i TO UPB row DO i OD; say (UPB q) END;
+  PROC upb_rowed = VOID: BEGIN REF INT nothing = NIL; REF [] INT q = nothing; say (UPB q) END;
+  PROC last = (REF [] INT a) INT: UPB a;
+  PROC upb_given = VOID: say (last (NIL));
+  PROC sum = (REF [] INT a) INT: BEGIN INT s := 0; FOR i FROM LWB a TO UPB a DO s +:= a[i] OD; s END;
+  PROC sum_given = VOID: say (sum (row));
+  { a name that is NIL beside variables of the same identifier and a generator in the other alternative of a choice }
+  PROC upb_after = VOID: BEGIN BEGIN [1 : 3] INT v; print (whole (UPB v, 0)) END; BEGIN REF [] INT v = row; say (UPB v) END END;
+  PROC upb_before = VOID: FOR t TO 2 DO BEGIN REF [] INT v = (t = 1 | ints | row); print (whole (UPB v, 0)) END; BEGIN [1 : 3] INT v; print (whole (UPB v, 0)) END OD;
+  PROC upb_or_made = VOID: FOR t TO 2 DO REF [] INT v = (t = 2 | row | HEAP [1 : 3] INT); print (whole (UPB v, 0)) OD;
+  PROC upb_made_or = VOID: FOR t TO 2 DO REF [] INT v = (t = 1 | HEAP [1 : 3] INT | row); print (whole (UPB v, 0)) OD;
+  { those that are not NIL, and one that is not asked }
+  PROC bounds_variable = VOID: BEGIN [3 : 9] INT a; say (LWB a * 100 + UPB a * 10 + ELEMS a) END;
+  PROC bounds_given = VOID: say (last (ints) + sum (ints));
+  PROC bounds_heap = VOID: BEGIN REF [] INT a := HEAP [1 : 4] INT; say (UPB REF [] INT (a)); a := NIL; print ((a IS REF [] INT (NIL) | " nil" | " not")) END;
+  PROC not_asked = VOID: say ((row IS NIL | 0 | UPB row));
+  { a name out of a row value }
+  [] REF INT names = (other, NIL); [] REF [] INT rows = (ints, NIL); [] REF Rec records = (rec, NIL); [,] REF INT table = ((other, NIL), (NIL, other));
+  [] REF STRING strings = (text, NIL); [] REF PROC INT routines = (HEAP PROC INT := INT: 3, NIL); [] REF UNION (INT, CHAR) unions = (HEAP UNION (INT, CHAR) := 3, NIL);
+  [] REF FILE files = (stand_out, NIL);
+  PROC elem_value = VOID: BEGIN INT k = names[two]; say (k) END;
+  PROC elem_formula = VOID: say (names[1] + names[two]);
+  PROC elem_assigned = VOID: names[two] := 5;
+  PROC elem_plusab = VOID: names[two] +:= 5;
+  PROC elem_table = VOID: say (table[one, two]);
+  PROC elem_printed = VOID: print (names[two]);
+  PROC elem_whole = VOID: BEGIN [1 : 2] INT k := rows[two]; say (k[1]) END;
+  PROC elem_sliced = VOID: say (rows[two][1]);
+  PROC elem_trimmed = VOID: say (UPB rows[two][1 : 1]);
+  PROC elem_sliced_to = VOID: rows[two][one] := 5;
+  PROC elem_upb = VOID: say (UPB rows[two]);
+  PROC elem_row_assigned = VOID: rows[two] := (1, 2);
+  PROC elem_selected = VOID: say (v OF records[two]);
+  PROC elem_selected_to = VOID: v OF records[two] := 5;
+  PROC elem_subname = VOID: BEGIN REF INT k = v OF records[two]; print ((k IS NIL | "nil" | "not")) END;
+  PROC elem_row_field = VOID: say ((t OF records[two])[1]);
+  PROC elem_record = VOID: BEGIN Rec k = records[two]; say (v OF k) END;
+  PROC elem_append = VOID: strings[two] +:= "d";
+  PROC elem_called = VOID: say (routines[two]);
+  PROC elem_conformed = VOID: CASE unions[two] IN (INT i): say (i), (CHAR c): print (c) ESAC;
+  PROC elem_put = VOID: put (files[two], "x");
+  PROC elem_body = VOID: BEGIN REF INT k = names[two]; [] INT q = DPAR FOR i TO 3 DO k + i OD; say (q[1]) END;
+  PROC elem_turn = VOID: FOR i TO 2 DO say (names[i]) OD;
+  PROC elem_is = VOID: print ((names[two] IS NIL | "nil" | "not"));
+  { a name out of a structure value }
+  Node third = (3, NIL); Node second = (2, HEAP Node := third); Node first = (1, HEAP Node := second);
+  STRUCT (REF INT i, [] REF INT r) parts = (NIL, (other, NIL)); [] STRUCT (INT k, REF INT i) pairs = ((1, other), (2, NIL));
+  PROC field_value = VOID: BEGIN INT k = i OF parts; say (k) END;
+  PROC field_assigned = VOID: i OF parts := 5;
+  PROC field_plusab = VOID: i OF parts +:= 5;
+  PROC field_element = VOID: say ((r OF parts)[two]);
+  PROC field_of_element = VOID: say (i OF pairs[two]);
+  PROC field_selected = VOID: say (value OF next OF third);
+  PROC field_next = VOID: BEGIN REF Node k = next OF next OF third; print ((k IS NIL | "nil" | "not")) END;
+  PROC field_node = VOID: BEGIN Node k = next OF third; say (value OF k) END;
+  PROC field_walk = VOID: BEGIN Node k := first; DO say (value OF k); k := next OF k OD END;
+  PROC field_is = VOID: print ((next OF third IS NIL | "nil" | "not"));
+  { a file that is NIL }
+  REF FILE nowhere = NIL;
+  PROC file_put = VOID: put (nowhere, "x");
+  PROC file_get = VOID: get (nowhere, one);
+  PROC file_close = VOID: close (nowhere);
+  PROC file_line = VOID: say (line_number (nowhere));
+  print (("begun", newline));
+  CASE which IN upb, lwb, elems, upb_one, upb_flex, upb_two, lwb_two, elems_two, upb_string, upb_recs, upb_forgotten, upb_field, upb_text, upb_loop, upb_dpar,
+       upb_rowed, upb_given, sum_given, upb_after, upb_before, upb_or_made, upb_made_or, bounds_variable, bounds_given, bounds_heap, not_asked,
+       elem_value, elem_formula, elem_assigned, elem_plusab, elem_table, elem_printed, elem_whole, elem_sliced, elem_trimmed, elem_sliced_to, elem_upb,
+       elem_row_assigned, elem_selected, elem_selected_to, elem_subname, elem_row_field, elem_record, elem_append, elem_called, elem_conformed, elem_put,
+       elem_body, elem_turn, elem_is,
+       field_value, field_assigned, field_plusab, field_element, field_of_element, field_selected, field_next, field_node, field_walk, field_is,
+       file_put, file_get, file_close, file_line
+  OUT print ("no such case") ESAC;
+  print (newline)
+END

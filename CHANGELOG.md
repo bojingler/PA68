@@ -7,6 +7,11 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-25
 
+- **X262a**: natively a name that is `NIL` ended the program with a segmentation fault, and what it had printed was lost, in
+  two cases: where the bounds of its row were asked (`UPB a`, also at the head of a loop), and wherever a name taken out
+  of a row or structure value was used, such as the end of a list walked by its values. Both are `F-nil-dereference`
+  now, behind the output. A variable's bounds are asked without a test. Through C the message is "bounds of NIL", as on
+  the other engines; a file that is `NIL` is told as such by the reference interpreter too.
 - **X257g2**: `make check-docs` follows the sections that the documents of `doc/` and `spec/` name by a number without a file's name (“manifest §7”,
   “§3.4”), asks the contents of `spec/` for their numbered sections of the second level too, holds a row's “below” to a heading behind it, and tells
   a word of history or measurement at the head of a sentence.
@@ -80,7 +85,7 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   format pattern or width (`$ n ACCESS M (one) d $`), which was `E-LEX-107`: it is an enclosed clause (Lindsey and Boom
   1.2.2.A). The mode in front of it is looked up around the clause, not in the module. The parser asks one question
   now where it had two lists of the symbols that begin an enclosed clause.
-- **X263**: `make check-septime` finds the C compiler's switches in `pa68cc` again and times the programs through C. Since
+- **X263** `b80678c`: `make check-septime` finds the C compiler's switches in `pa68cc` again and times the programs through C. Since
   X256c the wrapper calls the compiler in a routine of its own, and the tool stopped before its first program there; the
   quick checks ask for the switches now (`--show-flags`).
 - **X259b**: with `--opt` a variable declared without a value starts afresh at every elaboration of its declaration. It kept

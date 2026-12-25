@@ -155,6 +155,20 @@ A count or a length that no row can have is refused by a routine of the runtime:
 | `pa_n_times_room` | a text taken n times |
 | `pa_x_width_room` | a number laid out in a width |
 
+### Names that are NIL
+
+A name is tested where its referent is used, and `NIL` there is `F-nil-dereference`. No test is written for a name that
+cannot be `NIL`:
+
+- what a generator yields;
+- a subname, the name of an element or a field. The name it was taken from has been tested;
+- the name of a variable whose bounds are asked, as at the head of most loops.
+
+An element or a field of a row or structure *value* is no subname. It is a value of the program's and may be `NIL`.
+
+`tests/rows/nil.a68` has the uses of a name by where the name comes from. `tests/tools/cold-check.py` reads from the native
+text that a variable's bounds are not tested.
+
 ### Deterministic constructs
 
 Each unit of a `DPAR`, body of a `DPAR FOR` and clause of an `ASYNC` has a record of its captures on the heap, and a

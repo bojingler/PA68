@@ -1,0 +1,20 @@
+REF [] INT a; [1 : 3] INT b := (1, 2, 3)
+UPB a
+FOR i FROM LWB a TO UPB a DO print (i) OD
+print ((whole (LWB b, 0), whole (UPB b, 0), whole (ELEMS b, 0)))
+a := b
+UPB a
+MODE Node = STRUCT (INT value, REF Node next); Node last = (3, NIL); Node first = (1, HEAP Node := last)
+value OF next OF first
+value OF next OF last
+BEGIN Node k = next OF last; print (value OF k) END
+[] REF INT names = (b[1], NIL)
+names[2] := 5
+names[1] := 5
+INT k = names[2]
+names[1] + names[2]
+[] REF [] INT rows = (b, NIL)
+rows[1][1]
+rows[2][1]
+UPB rows[2]
+b

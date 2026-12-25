@@ -1,0 +1,8 @@
+COMMENT A list walked by its values: the field next of a structure value is no subname, and at the end of the list it is
+  NIL.  The walk does not ask for the end: what was printed stands, and the dereferencing of the name fails. COMMENT
+BEGIN
+  MODE Node = STRUCT (INT value, REF Node next);
+  PROC list = (INT n, m) REF Node: (n > m | NIL | HEAP Node := (n, list (n + 1, m)));
+  PROC walk = (Node node) VOID: BEGIN print ((whole (value OF node, 0), new_line)); walk (next OF node) END;
+  walk (list (1, 3))
+END

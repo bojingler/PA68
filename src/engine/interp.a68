@@ -3688,7 +3688,9 @@ DEF
       END;
     PROC hole_file_handle = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN
-        IF variant = 1 THEN REF Cell cell = cell_of (a1); r := (cell IS nil_cell | Value (LENG 0) | v OF cell)   # file handle #
+        IF variant = 1 THEN   # file handle #
+          REF Cell cell = cell_of (a1);
+          IF cell IS nil_cell THEN fail (task, "nil dereference", node, "a file that is NIL"); set := FALSE ELSE r := v OF cell FI
         ELSE r := a1 FI
       END;
     PROC hole_set_file_handle = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:

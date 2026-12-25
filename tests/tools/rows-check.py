@@ -30,6 +30,8 @@ flat.a68 with flat.cases: rows without elements whose bounds lie far apart, used
   bytes    the failure `bounds: index outside the width of the bytes` in the standard prelude (bytes.a68), status 1
   longer   the failure `bounds: a text longer than the width in bytes pack` there, status 1
   packed   the failure `bounds: more truth values than the width in bits pack` at the position (bits.a68), status 1
+  nil-...  the failure `nil dereference` in the words for the use the name was put to (NIL below), at the position or in the
+           standard prelude, status 1 (nil.a68: names that are NIL, among them those taken out of rows and structures)
   far      fine on the compiled engines; the first-stage reference engine keeps bounds in the integers of its host
            (32 bits) and fails with `implementation` at the position, status 70
   stack    the row passes the rules (it is the last that does) and is refused by the data stack: `resource
@@ -71,9 +73,13 @@ SAID = {"beyond": "error F-resource-exhaustion: a row beyond the address space i
         "longer": "error F-bounds: a text longer than the width in bytes pack in task main",
         "packed": "error F-bounds: more truth values than the width in bits pack in task main",
         "host": "error F-implementation: a bound, a subscript or a count beyond the integers of the host of the reference engine in task main"}
+NIL = {"nil-bounds": "bounds of NIL", "nil-sliced": "slicing NIL", "nil-selected": "selection from NIL", "nil-dereferenced": "dereferencing NIL",
+       "nil-assigned": "assignment to NIL", "nil-operated": "assignation to NIL", "nil-file": "a file that is NIL"}
+SAID.update((k, f"error F-nil-dereference: {w} in task main") for k, w in NIL.items())
 STATUS = {"beyond": 71, "apart": 70, "index": 1, "differ": 1, "bits": 1, "bytes": 1, "longer": 1, "packed": 1, "host": 70}
+STATUS.update((k, 1) for k in NIL)
 REFUSED = {"stack": "pa68: error F-resource-exhaustion: the data stack is exhausted\n", "memory": "pa68: error F-resource-exhaustion: out of memory\n"}
-KINDS = ("fine", "apart", "beyond", "index", "differ", "bits", "bytes", "longer", "packed", "far", "stack", "memory")
+KINDS = ("fine", "apart", "beyond", "index", "differ", "bits", "bytes", "longer", "packed", "far", "stack", "memory", *NIL)
 
 def alternatives(source):
     """the units of the program's case clause, in their order"""
@@ -120,6 +126,7 @@ def expected(case, name, how):
     call, numbers, kind, pos, text, first = case
     if how == "first" and (first or kind in ("far", "stack", "memory")): return 70, "begun\n", f"{name}:{first or pos}: {SAID['host']}\n"
     if kind in ("fine", "far"): return 0, f"begun\n{text}\n", ""
+    if kind in NIL: return 1, "begun\n" + (text if text != "-" else ""), f"{'standard.a68' if pos == 'prelude' else name + ':' + pos}: {SAID[kind]}\n"
     if kind in REFUSED: return 71, "begun\n", REFUSED[kind]
     if pos == "prelude": return STATUS[kind], "begun\n", f"standard.a68: {SAID[kind]}\n"   # (the place in the prelude moves with its text)
     return STATUS[kind], "begun\n", f"{name}:{pos}: {SAID[kind]}\n"
@@ -191,7 +198,7 @@ def main():
     for l in lines: print(l)
     limited.report_flakes()
     print(f"rows: {sum(total.values())} cases ({total['fine'] + total['far']} that can be had, {total['apart']} with a bound or a dimension beyond the integers, {total['beyond']} beyond the address space, "
-          f"{total['index']} outside the row, {total['bits'] + total['bytes']} outside the width of the bits or the bytes, {total['longer'] + total['packed']} texts or rows too long for the bytes or the bits, {total['differ']} assigned to other bounds, {total['stack'] + total['memory']} the last that pass the rules; {own} that the first-stage engine's host ends elsewhere) "
+          f"{total['index']} outside the row, {total['bits'] + total['bytes']} outside the width of the bits or the bytes, {total['longer'] + total['packed']} texts or rows too long for the bytes or the bits, {sum(total[k] for k in NIL)} through a name that is NIL, {total['differ']} assigned to other bounds, {total['stack'] + total['memory']} the last that pass the rules; {own} that the first-stage engine's host ends elsewhere) "
           f"on {len(names)} engines; {bad} failures")
     sys.exit(1 if bad else 0)
 

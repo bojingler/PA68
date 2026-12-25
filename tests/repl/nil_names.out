@@ -1,0 +1,14 @@
+> > input 2:1:1: error F-nil-dereference: bounds of NIL in task main
+> input 2:1:12: error F-nil-dereference: bounds of NIL in task main
+> 133> >                    +3
+> >                   +3
+> input 7:1:1: error F-nil-dereference: selection from NIL in task main
+> input 7:1:16: error F-nil-dereference: dereferencing NIL in task main
+> > input 8:1:10: error F-nil-dereference: assignment to NIL in task main
+> > input 9:1:14: error F-nil-dereference: dereferencing NIL in task main
+> input 9:1:17: error F-nil-dereference: dereferencing NIL in task main
+> >                   +5
+> input 11:1:8: error F-nil-dereference: slicing NIL in task main
+> input 11:1:1: error F-nil-dereference: bounds of NIL in task main
+>                   +5                   +2                   +3
+> 

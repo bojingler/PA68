@@ -153,6 +153,7 @@ the rules allow.
 | `elem.a68` | `ELEM` of bits of every size, inside and outside the width |
 | `bytes.a68` | `ELEM` of bytes, and `bytes pack` of texts that are too long |
 | `bits.a68` | `bits pack` of every size: how many truth values, and where their row lies |
+| `nil.a68` | names that are `NIL`, by what is done with them and by where they come from |
 
 The table of `trims.a68` comes from [the generator](generated.md#trims-and-bounds-of-rows), which also verifies it.
 

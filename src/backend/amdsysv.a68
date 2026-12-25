@@ -1290,7 +1290,8 @@ DEF
     [] BOOL place_head = place_head_n;   { (X129) the first value of its place: the frame map and the prologue name each place once }
     { the slot stored exactly once, with a closure of a known routine: a call through it goes straight to the routine (X8 second part, step 3) }
     REF [] INT slot_closure_n = HEAP [1 : total_slots + 1] INT, slot_stores_n = HEAP [1 : total_slots + 1] INT;
-    FOR q TO total_slots + 1 DO slot_closure_n[q] := slot_stores_n[q] := 0 OD;
+    REF [] BOOL slot_generated_n = HEAP [1 : total_slots + 1] BOOL;   { what the last store of the slot stores is what a generator yields }
+    FOR q TO total_slots + 1 DO slot_closure_n[q] := slot_stores_n[q] := 0; slot_generated_n[q] := FALSE OD;
     FOR r TO nr DO
       FOR i FROM first OF routines[r] TO first OF routines[r] + count OF routines[r] - 1 DO
         Instr in = instrs[i];
@@ -1298,13 +1299,14 @@ DEF
           INT o = up_routine (r, a OF in);
           IF (o > 0 | b OF in >= 1 AND b OF in <= nslots OF routines[o] | FALSE) THEN
             INT s = slot_base_n[o] + b OF in; slot_stores_n[s] +:= 1;
-            slot_closure_n[s] := (c OF in >= 1 AND c OF in <= ni | (op OF instrs[c OF in] = io_closure | a OF instrs[c OF in] | 0) | 0)
+            slot_closure_n[s] := (c OF in >= 1 AND c OF in <= ni | (op OF instrs[c OF in] = io_closure | a OF instrs[c OF in] | 0) | 0);
+            slot_generated_n[s] := (c OF in >= 1 AND c OF in <= ni | op OF instrs[c OF in] = io_loc OR op OF instrs[c OF in] = io_heap | FALSE)
           FI
         FI
       OD
     OD;
     [] INT block_id = block_id_n; [] BOOL uses_in_block = uses_in_block_n; [] BOOL outside_slot = outside_slot_n;
-    [] INT slot_closure = slot_closure_n, slot_stores = slot_stores_n; [] INT lab_max_depth = lab_max_depth_n; [] BOOL lab_jumped = lab_nonlocal;
+    [] INT slot_closure = slot_closure_n, slot_stores = slot_stores_n; [] BOOL slot_generated = slot_generated_n; [] INT lab_max_depth = lab_max_depth_n; [] BOOL lab_jumped = lab_nonlocal;
     PURE PROC slot_type = (INT r, INT k) INT: (k >= 1 AND k <= nslots OF routines[r] | slot_mode[slot_base[r] + k] | 0);
     PURE PROC slot = (INT r, INT k) STRING: w (slot_off[slot_base[r] + k]) + "(%r12)";
     PURE PROC label = (INT r, INT l) STRING: ".L" + w (r) + "_" + w (l);
@@ -2169,12 +2171,22 @@ DEF
             STRING m = const_label; ro ((m, ":")); ro (("        .string ", REPR 34, quoted (msg), REPR 34));
             line (("        leaq ", l, "(%rip), %rdi")); line (("        movq ", nd_of (i), ", %rsi")); line (("        leaq ", m, "(%rip), %rdx")); line ("        call pa_x_fail")
       END;
-    PROC check_nil = (INT ref_i, INT i, STRING msg) VOID:   { the name in instruction ref_i may not be NIL; subnames and generators never are }
+    { the name in instruction ref_i may not be NIL.  What a generator yields never is, nor a subname: the name of an element or a field, taken
+      from a name that was itself tested.  An element or a field of a row or structure value is no subname: it is a value, which may be NIL }
+    PROC check_nil = (INT ref_i, INT i, STRING msg) VOID:
       BEGIN INT ro = op OF instrs[ref_i];
-            IF ro /= io_slice AND ro /= io_select AND ro /= io_loc AND ro /= io_heap THEN
+            IF (ro = io_slice OR ro = io_select | kd (mode OF instrs[a OF instrs[ref_i]]) /= mk_ref | ro /= io_loc AND ro /= io_heap) THEN
               line (("        cmpq $0, ", val (ref_i))); STRING ok = const_label; line (("        jne ", ok)); fail_call ("nil dereference", i, msg); line ((ok, ":"))
             FI
       END;
+    { whether instruction i of routine r loads the name that a generator gave to a slot stored nowhere else: a variable (a load that could come before
+      the store is tested by the lowering, D80) }
+    PROC a_variable = (INT r, INT i) BOOL:
+      IF Instr in = instrs[i]; op OF in /= io_ld THEN FALSE
+      ELIF INT o = up_routine (r, a OF in); o <= 0 THEN FALSE
+      ELIF b OF in < 1 OR b OF in > nslots OF routines[o] THEN FALSE
+      ELSE INT s = slot_base[o] + b OF in; slot_stores[s] = 1 AND slot_generated[s]
+      FI;
     PROC row_desc_of = (INT i, STRING reg) VOID:   { the address of the row descriptor of instruction i (a value: its slot; a name: the pointer) into reg }
       IF kd (mode OF instrs[i]) = mk_ref THEN line (("        movq ", val (i), ", ", reg)) ELSE lea_val (i, reg) FI;
     PROC dims_of = (INT m) INT: (kd (m) = mk_ref | count OF modes[cm (kid_of (cm (m), 1))] | count OF modes[cm (m)]);
@@ -2399,6 +2411,8 @@ DEF
     PROC op_lwb_upb_elems = (INT r, INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT m = mode OF in; INT a = a OF in, b = b OF in, c = c OF in;
               INT am = mode OF instrs[a]; INT nd = dims_of (am);
+              { (a variable is never NIL, and the bounds of one are asked at the head of most loops: no test for it) }
+              IF (kd (am) = mk_ref | NOT a_variable (r, a) | FALSE) THEN check_nil (a, i, "bounds of NIL") FI;
               row_desc_of (a, "%rsi");
               IF b = 0 THEN line ("        movq $1, %rcx") ELSE line (("        movq ", val (b), ", %rcx")) FI;
               STRING ok = const_label; line ("        cmpq $1, %rcx"); line ("        jl 1f"); line (("        cmpq $", w (nd), ", %rcx")); line (("        jle ", ok));

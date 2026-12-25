@@ -1,0 +1,1 @@
+fail_nil_in_value.a68:6:91: error F-nil-dereference: dereferencing NIL in task main
