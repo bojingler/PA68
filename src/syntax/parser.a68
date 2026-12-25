@@ -848,17 +848,35 @@ DEF
         OD
       FI;
 
-    # IF .. THEN .. [ELIF ..] [ELSE ..] FI and CASE .. IN .. [OUSE ..] [OUT ..] ESAC #
-    PROC parse_bold_choice = (INT kind_of_clause) INT:   # at IF / CASE / ELIF / OUSE #
+    COMMENT IF .. THEN .. [ELIF ..] [ELSE ..] FI and CASE .. IN .. [OUSE ..] [OUT ..] ESAC.  head: the token IF or CASE that the
+      chain of clauses began with; its FI or ESAC, the closer, ends all of them.
+      (X261c) The words of a clause are those of its kind (RR 9.1.1.a to e): the ELSE of a case clause and the OUT of a
+      conditional one were taken, ELIF and OUSE likewise.  word_due tells one, and the clause is read on as meant.  A
+      clause behind the wrong ELIF or OUSE is read by the word behind its enquiry, THEN or IN (own_words), so that its
+      words are not told as well.  Where the chain does not end in its closer the skeleton has told the brackets, and
+      the word may belong to a clause around this one, which was not closed: IF b THEN CASE k IN 1, 2 ELSE 3 FI.  Where
+      THEN or IN is missing (entered), the word has been told as what stands in its place COMMENT
+    PROC parse_bold_choice = (INT kind_of_first, head, BOOL own_words) INT:   # at IF / CASE / ELIF / OUSE #
       BEGIN INT t = tok; advance;
-            INT c = new_node (nk_choice, t, 0, kind_of_clause); INT last := 0;
+            INT closer = (kind OF toks[head] = tk_if | tk_fi | tk_esac); BOOL closed = (match[head] = 0 | FALSE | kind OF toks[match[head]] = closer);
+            INT c = new_node (nk_choice, t, 0, kind_of_first); INT last := 0;
+            INT kind_of_clause := kind_of_first; BOOL entered := FALSE;
             INT enquiry_at = enquiry_count; INT enquiry = parse_serial;
+            IF own_words THEN aux OF nodes[c] := kind_of_clause := (kind = tk_then | choice_conditional |: kind = tk_in | choice_case | kind_of_first) FI;
+            PROC word_due = (INT of_conditional, of_case) BOOL:   # at one of the two; whether it is the wrong one #
+              BEGIN INT due = (kind_of_clause = choice_conditional | of_conditional | of_case); BOOL wrong = kind /= due;
+                    IF wrong AND closed AND entered THEN
+                      error (pos, "E-SYN-10", "expected " + kind_name[due] + " but found " + kind_name[kind]
+                                              + ": the words of a conditional clause are IF, THEN, ELIF, ELSE, FI, those of a case or a conformity clause CASE, IN, OUSE, OUT, ESAC (RR 9.1.1.a to e)")
+                    FI;
+                    wrong
+              END;
             judge_enquiry (enquiry, enquiry_at, (kind_of_clause = choice_conditional | tk_then | tk_in));
             add_child (c, last, enquiry);
-            IF kind_of_clause = choice_conditional THEN VOID (expect (tk_then, "THEN")) ELSE VOID (expect (tk_in, "IN")) FI;
+            entered := (kind_of_clause = choice_conditional | expect (tk_then, "THEN") | expect (tk_in, "IN"));
             INT part_at = pos, errors_before = nerrors, part_errors = enquiry_count;
             INT part = parse_part;
-            IF kind_of_clause = choice_conditional AND (kind = tk_elif OR kind = tk_else OR kind = tk_fi) THEN series_due (part, part_errors, due_then) FI;
+            IF kind_of_clause = choice_conditional AND (kind = tk_elif OR kind = tk_else OR kind = closer OR closed AND (kind = tk_ouse OR kind = tk_out)) THEN series_due (part, part_errors, due_then) FI;
             IF kind OF nodes[part] = nk_serial AND first OF nodes[part] /= 0 THEN
               IF kind OF nodes[first OF nodes[part]] = nk_conf_alt THEN aux OF nodes[c] := choice_conformity
               ELIF kind_of_clause = choice_case AND nerrors = errors_before THEN
@@ -872,10 +890,10 @@ DEF
               FI
             FI;
             add_child (c, last, part);
-            IF kind = tk_elif OR kind = tk_ouse THEN add_child (c, last, parse_bold_choice (kind_of_clause))   # the nested clause consumes the FI/ESAC #
+            IF kind = tk_elif OR kind = tk_ouse THEN BOOL wrong = word_due (tk_elif, tk_ouse); add_child (c, last, parse_bold_choice (kind_of_clause, head, wrong))   # the nested clause consumes the closer #
             ELSE
-              IF kind = tk_else OR kind = tk_out THEN add_child (c, last, parse_out_part ((kind_of_clause = choice_conditional | tk_fi | tk_esac))) FI;
-              IF kind_of_clause = choice_conditional THEN VOID (expect (tk_fi, "FI")) ELSE VOID (expect (tk_esac, "ESAC")) FI
+              IF kind = tk_else OR kind = tk_out THEN VOID (word_due (tk_else, tk_out)); add_child (c, last, parse_out_part (closer)) FI;
+              VOID (expect (closer, kind_name[closer]))
             FI;
             c
       END;
@@ -962,8 +980,8 @@ DEF
               IF kind = tk_end THEN advance; new_node (nk_vacuum, t, 0, 0)   # (EMPTY PACK in the bold style, RR 3.3.1.d) #
               ELSE INT s = parse_serial; VOID (expect (tk_end, "END")); wrap_closed (s, t, coll_plain)
               FI
-            ELIF k = tk_if THEN parse_bold_choice (choice_conditional)
-            ELIF k = tk_case THEN parse_bold_choice (choice_case)
+            ELIF k = tk_if THEN parse_bold_choice (choice_conditional, t, FALSE)
+            ELIF k = tk_case THEN parse_bold_choice (choice_case, t, FALSE)
             ELIF k = tk_par OR k = tk_dpar THEN
               INT at = pos, errors_before = nerrors; INT coll = (k = tk_par | coll_par | coll_dpar);
               COMMENT (X204) a DPAR has two units or more, separated by commas (Foundation 5.5, annex A-37): one unit or a series

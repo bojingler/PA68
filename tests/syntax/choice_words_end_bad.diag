@@ -1,0 +1,2 @@
+choice_words_end_bad.a68:2:1: error E-SYN-4: bracket IF is not closed
+choice_words_end_bad.a68:3:1: error E-SYN-10: expected FI but found eof

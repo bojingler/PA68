@@ -1,0 +1,9 @@
+packet @2:1
+  serial @2:1
+    choice #1 @2:1
+      serial @2:4
+        TRUE @2:4
+      serial @2:14
+        SKIP @2:14
+      serial @2:23
+        SKIP @2:23

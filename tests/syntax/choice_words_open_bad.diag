@@ -1,0 +1,25 @@
+choice_words_open_bad.a68:5:41: error E-SYN-3: bracket FI does not match the CASE at line 5
+choice_words_open_bad.a68:5:43: error E-SYN-3: bracket ) does not match the IF at line 5
+choice_words_open_bad.a68:6:40: error E-SYN-3: bracket ESAC does not match the IF at line 6
+choice_words_open_bad.a68:6:44: error E-SYN-3: bracket ) does not match the CASE at line 6
+choice_words_open_bad.a68:7:43: error E-SYN-3: bracket ESAC does not match the IF at line 7
+choice_words_open_bad.a68:7:47: error E-SYN-3: bracket ) does not match the CASE at line 7
+choice_words_open_bad.a68:8:59: error E-SYN-3: bracket FI does not match the CASE at line 8
+choice_words_open_bad.a68:8:61: error E-SYN-3: bracket ) does not match the IF at line 8
+choice_words_open_bad.a68:9:26: error E-SYN-3: bracket ) does not match the IF at line 9
+choice_words_open_bad.a68:10:31: error E-SYN-3: bracket FI does not match the CASE at line 10
+choice_words_open_bad.a68:11:1: error E-SYN-3: bracket END does not match the ( at line 9
+choice_words_open_bad.a68:3:1: error E-SYN-4: bracket BEGIN is not closed
+choice_words_open_bad.a68:5:3: error E-SYN-4: bracket ( is not closed
+choice_words_open_bad.a68:6:3: error E-SYN-4: bracket ( is not closed
+choice_words_open_bad.a68:7:3: error E-SYN-4: bracket ( is not closed
+choice_words_open_bad.a68:8:3: error E-SYN-4: bracket ( is not closed
+choice_words_open_bad.a68:5:41: error E-SYN-10: expected ESAC but found FI
+choice_words_open_bad.a68:6:40: error E-SYN-10: expected FI but found ESAC
+choice_words_open_bad.a68:7:43: error E-SYN-10: expected FI but found ESAC
+choice_words_open_bad.a68:8:59: error E-SYN-10: expected ESAC but found FI
+choice_words_open_bad.a68:9:26: error E-SYN-10: expected FI but found )
+choice_words_open_bad.a68:10:31: error E-SYN-10: expected ESAC but found FI
+choice_words_open_bad.a68:10:31: error E-SYN-10: expected ) but found FI
+choice_words_open_bad.a68:10:31: error E-SYN-10: expected END but found FI
+choice_words_open_bad.a68:10:31: error E-SYN-33: text after the end of the program: FI

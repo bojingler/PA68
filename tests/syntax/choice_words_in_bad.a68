@@ -1,0 +1,3 @@
+COMMENT choice_words_in_bad - (X261c) only behind a wrong ELIF or OUSE is a clause read by the word behind its enquiry: behind the
+  right one THEN is no IN, and the clause is refused there as it was COMMENT
+BEGIN INT r := CASE 3 IN 1, 2 OUSE TRUE THEN 7 ELSE 3 ESAC; SKIP END

@@ -1,0 +1,2 @@
+COMMENT choice_words_then_bad - (X261c) the other way round than choice_words_in_bad: behind the right ELIF, IN is no THEN COMMENT
+BEGIN INT r := IF FALSE THEN 1 ELIF 1 IN 2, 3 OUT 4 FI; SKIP END

@@ -1,0 +1,312 @@
+packet @3:1
+  serial @3:1
+    closed @3:1
+      serial #2 @4:3
+        declarations @4:3
+          identity-decl b @4:8
+            FALSE @4:12
+            BOOL @4:3
+        declarations @4:19
+          identity-decl k @4:23
+            int 3 @4:27
+            INT @4:19
+        declarations @4:30
+          identity-decl u @4:54
+            int 1 @4:58
+            UNION @4:30
+              INT @4:37
+              REAL @4:42
+              BOOL @4:48
+        declarations @5:3
+          identity-decl all @5:10
+            collateral @6:6
+              choice #1 @6:6
+                serial @6:9
+                  id b @6:9
+                serial @6:16
+                  int 1 @6:16
+                serial @6:23
+                  int 2 @6:23
+              choice #1 @6:29
+                serial @6:32
+                  id b @6:32
+                serial @6:39
+                  int 1 @6:39
+                choice #1 @6:41
+                  serial @6:46
+                    monadic NOT @6:46
+                      id b @6:50
+                  serial @6:57
+                    int 3 @6:57
+                  serial @6:64
+                    int 2 @6:64
+              choice #1 @6:70
+                serial @6:73
+                  id b @6:73
+                serial @6:80
+                  int 1 @6:80
+                choice #1 @6:82
+                  serial @6:87
+                    id b @6:87
+                  serial @6:94
+                    int 2 @6:94
+                  choice #1 @6:96
+                    serial @6:101
+                      id b @6:101
+                    serial @6:108
+                      int 3 @6:108
+                    serial @6:115
+                      int 4 @6:115
+              choice #2 @7:6
+                serial @7:11
+                  id k @7:11
+                serial #1 @7:16
+                  int 1 @7:16
+                  int 2 @7:19
+                serial @7:25
+                  int 5 @7:25
+              choice #2 @7:33
+                serial @7:38
+                  id k @7:38
+                serial #1 @7:43
+                  int 1 @7:43
+                  int 2 @7:46
+                choice #2 @7:48
+                  serial @7:53
+                    int 2 @7:53
+                  serial #1 @7:58
+                    int 5 @7:58
+                    int 6 @7:61
+                  serial @7:67
+                    int 7 @7:67
+              choice #2 @7:75
+                serial @7:80
+                  id k @7:80
+                serial #1 @7:85
+                  int 1 @7:85
+                  int 2 @7:88
+                choice #2 @7:90
+                  serial @7:95
+                    id k @7:95
+                  serial #1 @7:100
+                    int 3 @7:100
+                    int 4 @7:103
+                  choice #2 @7:105
+                    serial @7:110
+                      id k @7:110
+                    serial #1 @7:115
+                      int 5 @7:115
+                      int 6 @7:118
+                    serial @7:124
+                      int 7 @7:124
+              choice #3 @8:6
+                serial @8:11
+                  id u @8:11
+                serial #1 @8:16
+                  conformity-alt x @8:16
+                    REAL @8:17
+                    int 1 @8:26
+                serial @8:32
+                  int 8 @8:32
+              choice #3 @8:40
+                serial @8:45
+                  id u @8:45
+                serial #1 @8:50
+                  conformity-alt x @8:50
+                    REAL @8:51
+                    int 1 @8:60
+                choice #3 @8:62
+                  serial @8:67
+                    id u @8:67
+                  serial #1 @8:72
+                    conformity-alt c @8:72
+                      BOOL @8:73
+                      int 2 @8:82
+                    conformity-alt i @8:85
+                      INT @8:86
+                      dyadic + #6 @8:96
+                        int 8 @8:94
+                        id i @8:98
+                  serial @8:104
+                    int 3 @8:104
+              choice #1 @9:6
+                serial @9:9
+                  choice #2 @9:9
+                    serial @9:14
+                      id k @9:14
+                    serial #1 @9:19
+                      id b @9:19
+                      id b @9:22
+                    serial @9:28
+                      monadic NOT @9:28
+                        id b @9:32
+                serial @9:44
+                  choice #2 @9:44
+                    serial @9:49
+                      id k @9:49
+                    serial #1 @9:54
+                      int 1 @9:54
+                      int 2 @9:57
+                    serial @9:63
+                      int 10 @9:63
+                serial @9:76
+                  choice #2 @9:76
+                    serial @9:81
+                      id k @9:81
+                    serial #1 @9:86
+                      int 1 @9:86
+                      int 2 @9:89
+                    serial @9:95
+                      int 3 @9:95
+              choice #2 @10:6
+                serial @10:11
+                  choice #1 @10:11
+                    serial @10:14
+                      id b @10:14
+                    serial @10:21
+                      int 1 @10:21
+                    serial @10:28
+                      int 2 @10:28
+                serial #1 @10:36
+                  int 1 @10:36
+                  choice #1 @10:39
+                    serial @10:42
+                      id b @10:42
+                    serial @10:49
+                      int 1 @10:49
+                    choice #1 @10:51
+                      serial @10:56
+                        monadic NOT @10:56
+                          id b @10:60
+                      serial @10:67
+                        int 11 @10:67
+                      serial @10:75
+                        int 2 @10:75
+                serial @10:84
+                  choice #1 @10:84
+                    serial @10:87
+                      id b @10:87
+                    serial @10:94
+                      int 1 @10:94
+                    serial @10:101
+                      int 2 @10:101
+              choice #2 @11:6
+                serial @11:11
+                  id k @11:11
+                serial #1 @11:16
+                  int 1 @11:16
+                  int 2 @11:19
+                serial @11:25
+                  choice #1 @11:25
+                    serial @11:28
+                      id b @11:28
+                    serial @11:35
+                      int 1 @11:35
+                    serial @11:42
+                      choice #2 @11:42
+                        serial @11:47
+                          id k @11:47
+                        serial #1 @11:52
+                          int 1 @11:52
+                          int 2 @11:55
+                        choice #2 @11:57
+                          serial @11:62
+                            id k @11:62
+                          serial #1 @11:67
+                            int 3 @11:67
+                            int 4 @11:70
+                          serial @11:76
+                            int 12 @11:76
+              choice @12:6
+                serial @12:7
+                  id b @12:7
+                serial @12:11
+                  int 1 @12:11
+                serial @12:15
+                  int 13 @12:15
+              choice @12:20
+                serial @12:21
+                  id b @12:21
+                serial @12:25
+                  int 1 @12:25
+                choice @12:36
+                  serial @12:30
+                    monadic NOT @12:30
+                      id b @12:34
+                  serial @12:38
+                    int 14 @12:38
+                  serial @12:43
+                    int 2 @12:43
+              choice #2 @12:47
+                serial @12:48
+                  id k @12:48
+                serial #1 @12:52
+                  int 1 @12:52
+                  int 2 @12:55
+                serial @12:59
+                  int 15 @12:59
+              choice #2 @12:64
+                serial @12:65
+                  id k @12:65
+                serial #1 @12:69
+                  int 1 @12:69
+                  int 2 @12:72
+                choice #2 @12:79
+                  serial @12:77
+                    int 2 @12:77
+                  serial #1 @12:81
+                    int 3 @12:81
+                    int 16 @12:84
+                  serial @12:89
+                    int 4 @12:89
+              choice #3 @12:93
+                serial @12:94
+                  id u @12:94
+                serial #1 @12:98
+                  conformity-alt x @12:98
+                    REAL @12:99
+                    int 1 @12:108
+                serial @12:112
+                  int 17 @12:112
+              choice #3 @12:117
+                serial @12:118
+                  id u @12:118
+                serial #1 @12:122
+                  conformity-alt x @12:122
+                    REAL @12:123
+                    int 1 @12:132
+                choice #3 @12:139
+                  serial @12:137
+                    id u @12:137
+                  serial #1 @12:141
+                    conformity-alt i @12:141
+                      INT @12:142
+                      dyadic + #6 @12:153
+                        int 17 @12:150
+                        id i @12:155
+                  serial @12:159
+                    int 2 @12:159
+            ROW #1 @5:3
+              bound @5:4
+                - @5:4
+                - @5:4
+              INT @5:6
+        loop i @13:3
+          - @13:9
+          - @13:9
+          monadic UPB @13:12
+            id all @13:16
+          - @13:20
+          serial @13:23
+            apply #1 @13:29
+              id print @13:23
+              apply #2 @13:36
+                id whole @13:30
+                apply #1 @13:40
+                  id all @13:37
+                  id i @13:41
+                monadic - @13:45
+                  int 3 @13:47
+        apply #1 @13:61
+          id print @13:55
+          id newline @13:62

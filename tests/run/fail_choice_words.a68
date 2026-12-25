@@ -1,0 +1,12 @@
+COMMENT the words of the one bold choice clause in the other (RR 9.1.1.a to e): every engine took them.  A clause of the other
+  kind is a unit of the out part, in its own words, as the last line has it COMMENT
+BEGIN
+  INT k = 3; BOOL b = FALSE; UNION (INT, REAL) u = 1;
+  print (CASE k IN 1, 2 ELSE 5 ESAC);
+  print (CASE u IN (REAL x): 1 ELSE 0 ESAC);
+  print (IF b THEN 1 OUT 3 FI);
+  print (CASE k IN 1, 2 ELIF 1 IN 7, 8 OUT 3 ESAC);
+  print (CASE k IN 1, 2 ELIF b THEN 7 ELSE 3 ESAC);
+  print (IF b THEN 1 OUSE NOT b THEN 2 ELSE 4 FI);
+  print (CASE k IN 1, 2 OUT IF b THEN 7 ELSE 3 FI ESAC)
+END

@@ -1,0 +1,40 @@
+COMMENT choice_words_bad - (X261c) the words of the one bold choice clause in the other: ELSE and ELIF in a case or a conformity
+  clause, OUT and OUSE in a conditional clause (RR 9.1.1.a to e).  Each such word is told, once, and the clause is read on
+  as it was meant: what is wrong beside it is told too, and nothing else is COMMENT
+BEGIN
+  BOOL b = TRUE; INT k := 3, r; UNION (INT, REAL) u = 1;
+  # the out part #
+  r := CASE k IN 1, 2 ELSE 5 ESAC;
+  r := CASE u IN (REAL x): 1 ELSE 0 ESAC;
+  r := IF b THEN 1 OUT 3 FI;
+  IF b THEN r := 1 OUT r := 3; r := 4 FI;
+  # the clause that goes on, read by its own words; behind the right word too, and in the second link #
+  r := CASE k IN 1, 2 ELIF 1 IN 7, 8 OUT 3 ESAC;
+  r := CASE k IN 1, 2 ELIF b THEN 7 ELSE 3 ESAC;
+  r := CASE u IN (REAL x): 1 ELIF u IN (INT i): i OUT 0 ESAC;
+  r := IF b THEN 1 OUSE b THEN 2 ELSE 4 FI;
+  r := IF b THEN 1 OUSE k IN 2, 3 OUT 4 FI;
+  r := CASE k IN 1, 2 OUSE k IN 3, 4 ELSE 5 ESAC;
+  r := IF b THEN 1 ELIF b THEN 2 OUT 4 FI;
+  r := IF b THEN 1 ELIF b THEN 2 OUSE b THEN 3 ELSE 4 FI;
+  r := CASE k IN 1, 2 ELIF b THEN 7 ELIF NOT b THEN 8 ELSE 3 ESAC;
+  # two wrong words of one chain #
+  r := CASE k IN 1, 2 ELIF 1 IN 7, 8 ELSE 3 ESAC;
+  r := IF b THEN 1 OUSE b THEN 2 OUT 4 FI;
+  r := CASE k IN 1, 2 OUSE k IN CASE k IN 3, 4 ELSE 5 ESAC, 6 ELSE 7 ESAC;
+  # another mistake beside the word #
+  r := CASE k IN 1, 2 ELSE 5, 6 ESAC;
+  r := CASE k IN 1, 2 ELIF b THEN 7 ELSE 3, 4 ESAC;
+  CASE k IN SKIP, SKIP ELIF b THEN r := 7, r := 8 ESAC;
+  r := IF b THEN 1, 2 OUT 3 FI;
+  r := CASE k IN 1 ELSE 5 ESAC;
+  r := CASE u IN (REAL x): 1 ELSE (INT i): i ESAC;
+  # THEN or IN is missing: that is told, and the word in its place not as well #
+  r := CASE k ELSE 3 ESAC;
+  IF b OUSE b THEN r := 1 FI;
+  # as a unit of another clause, in a bound, in a routine text, in a format #
+  [] INT two = (CASE k IN 1, 2 ELSE 3 ESAC, IF b THEN 1 OUT 2 FI);
+  [1 : IF b THEN 2 OUT 3 FI] INT bounds;
+  PROC p = INT: CASE k IN 1, 2 ELSE 5 ESAC;
+  FORMAT f = $ n CASE k IN 5, 6 ELSE 4 ESAC d, g (IF b THEN 6 OUT 7 FI, 2) $
+END

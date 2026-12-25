@@ -1,0 +1,16 @@
+packet @2:1
+  serial @2:1
+    closed @2:1
+      serial #2 @2:7
+        declarations @2:7
+          variable-decl r @2:11
+            choice #1 @2:16
+              serial @2:19
+                FALSE @2:19
+              serial @2:30
+                int 1 @2:30
+              choice #1 @2:32
+                serial @2:37
+                  int 1 @2:37
+                serial @2:39
+            INT @2:7

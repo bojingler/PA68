@@ -17,6 +17,27 @@ A run of malformed sequences is told once.
 
 ## Clauses
 
+### `E-SYN-10`
+
+A choice clause written in words has the words of its own kind (RR 9.1.1.a to e).
+
+| Clause | Its words |
+|---|---|
+| conditional | `IF`, `THEN`, `ELIF`, `ELSE`, `FI` |
+| case, conformity | `CASE`, `IN`, `OUSE`, `OUT`, `ESAC` |
+
+```algol68 refused E-SYN-10
+BEGIN
+  INT k = 3;
+  print ((CASE k IN "one", "two" ELSE "many" ESAC, newline))
+END
+```
+
+- A wrong `ELIF`, `ELSE`, `OUSE` or `OUT` is told with the word that is due, and the clause is read on as meant.
+- A clause of the other kind stands in the out part with its own words: `CASE k IN a, b OUT IF c THEN d ELSE e FI ESAC`.
+- Where a clause does not end in its own `FI` or `ESAC`, the brackets are told instead (`E-SYN-3`).
+- The brief forms have the same signs for every kind: `(k | a, b | c)`, `(c | a |: d | b | e)`.
+
 ### `E-SYN-41`
 
 A clause has a unit where one belongs, and a completer (`EXIT`) stands between a unit and a label (RR 3.2.1.b).

@@ -7,6 +7,9 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-25
 
+- **X261c**: a bold choice clause has the words of its own kind: `ELSE` and `ELIF` in a case or a conformity clause, `OUT`
+  and `OUSE` in a conditional clause are refused, `E-SYN-10`, with the word that is due. They were taken for one another.
+  A program that has one writes the other word: `CASE k IN a, b OUT c ESAC`.
 - **X261b**: a comma between units where a series is due is refused, `E-SYN-100`: in an enquiry, in a `THEN`, `ELSE`, `OUT`,
   `WHILE` or `DO` part, and in the brief forms. Every engine took it for a semicolon, in the releases too, so that
   `IF b THEN 6, 5 ELSE 7 FI` yielded 5; the Report has no such text. In a program that has one, write a semicolon, which

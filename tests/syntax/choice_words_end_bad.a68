@@ -1,0 +1,2 @@
+COMMENT choice_words_end_bad - (X261c) a wrong word in a clause that no bracket closes, not even one of another kind COMMENT
+IF TRUE THEN SKIP OUT SKIP

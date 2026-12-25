@@ -1,0 +1,6 @@
+fail_choice_words.a68:5:25: error E-SYN-10: expected OUT but found ELSE: the words of a conditional clause are IF, THEN, ELIF, ELSE, FI, those of a case or a conformity clause CASE, IN, OUSE, OUT, ESAC (RR 9.1.1.a to e)
+fail_choice_words.a68:6:32: error E-SYN-10: expected OUT but found ELSE: the words of a conditional clause are IF, THEN, ELIF, ELSE, FI, those of a case or a conformity clause CASE, IN, OUSE, OUT, ESAC (RR 9.1.1.a to e)
+fail_choice_words.a68:7:22: error E-SYN-10: expected ELSE but found OUT: the words of a conditional clause are IF, THEN, ELIF, ELSE, FI, those of a case or a conformity clause CASE, IN, OUSE, OUT, ESAC (RR 9.1.1.a to e)
+fail_choice_words.a68:8:25: error E-SYN-10: expected OUSE but found ELIF: the words of a conditional clause are IF, THEN, ELIF, ELSE, FI, those of a case or a conformity clause CASE, IN, OUSE, OUT, ESAC (RR 9.1.1.a to e)
+fail_choice_words.a68:9:25: error E-SYN-10: expected OUSE but found ELIF: the words of a conditional clause are IF, THEN, ELIF, ELSE, FI, those of a case or a conformity clause CASE, IN, OUSE, OUT, ESAC (RR 9.1.1.a to e)
+fail_choice_words.a68:10:22: error E-SYN-10: expected ELIF but found OUSE: the words of a conditional clause are IF, THEN, ELIF, ELSE, FI, those of a case or a conformity clause CASE, IN, OUSE, OUT, ESAC (RR 9.1.1.a to e)

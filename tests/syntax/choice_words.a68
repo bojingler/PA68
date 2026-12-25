@@ -1,0 +1,14 @@
+COMMENT choice_words - (X261c) every word of the choice clauses in its own clause, one clause inside the other in every part, and
+  the brief forms, whose | and |: are the same for all three kinds COMMENT
+BEGIN
+  BOOL b = FALSE; INT k = 3; UNION (INT, REAL, BOOL) u = 1;
+  [] INT all =
+    (IF b THEN 1 ELSE 2 FI, IF b THEN 1 ELIF NOT b THEN 3 ELSE 2 FI, IF b THEN 1 ELIF b THEN 2 ELIF b THEN 3 ELSE 4 FI,
+     CASE k IN 1, 2 OUT 5 ESAC, CASE k IN 1, 2 OUSE 2 IN 5, 6 OUT 7 ESAC, CASE k IN 1, 2 OUSE k IN 3, 4 OUSE k IN 5, 6 OUT 7 ESAC,
+     CASE u IN (REAL x): 1 OUT 8 ESAC, CASE u IN (REAL x): 1 OUSE u IN (BOOL c): 2, (INT i): 8 + i OUT 3 ESAC,
+     IF CASE k IN b, b OUT NOT b ESAC THEN CASE k IN 1, 2 OUT 10 ESAC ELSE CASE k IN 1, 2 OUT 3 ESAC FI,
+     CASE IF b THEN 1 ELSE 2 FI IN 1, IF b THEN 1 ELIF NOT b THEN 11 ELSE 2 FI OUT IF b THEN 1 ELSE 2 FI ESAC,
+     CASE k IN 1, 2 OUT IF b THEN 1 ELSE CASE k IN 1, 2 OUSE k IN 3, 4 OUT 12 ESAC FI ESAC,
+     (b | 1 | 13), (b | 1 |: NOT b | 14 | 2), (k | 1, 2 | 15), (k | 1, 2 |: 2 | 3, 16 | 4), (u | (REAL x): 1 | 17), (u | (REAL x): 1 |: u | (INT i): 17 + i | 2));
+  FOR i TO UPB all DO print (whole (all[i], - 3)) OD; print (new_line)
+END

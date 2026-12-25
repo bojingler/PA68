@@ -1,0 +1,5 @@
+choice_words_in_bad.a68:3:41: error E-SYN-10: expected IN but found THEN
+choice_words_in_bad.a68:3:41: error E-SYN-41: a unit is expected before THEN: a clause is not empty (SKIP is the unit that does nothing)
+choice_words_in_bad.a68:3:41: error E-SYN-10: expected ESAC but found THEN
+choice_words_in_bad.a68:3:41: error E-SYN-10: expected END but found THEN
+choice_words_in_bad.a68:3:41: error E-SYN-33: text after the end of the program: THEN

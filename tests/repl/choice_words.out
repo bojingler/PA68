@@ -1,0 +1,7 @@
+> > input 2:1:16: error E-SYN-10: expected OUT but found ELSE: the words of a conditional clause are IF, THEN, ELIF, ELSE, FI, those of a case or a conformity clause CASE, IN, OUSE, OUT, ESAC (RR 9.1.1.a to e)
+>                   +5
+> input 3:1:13: error E-SYN-10: expected ELSE but found OUT: the words of a conditional clause are IF, THEN, ELIF, ELSE, FI, those of a case or a conformity clause CASE, IN, OUSE, OUT, ESAC (RR 9.1.1.a to e)
+>                   +3
+> input 4:1:30: error E-SYN-10: expected OUSE but found ELIF: the words of a conditional clause are IF, THEN, ELIF, ELSE, FI, those of a case or a conformity clause CASE, IN, OUSE, OUT, ESAC (RR 9.1.1.a to e)
+> >                   +3
+> 

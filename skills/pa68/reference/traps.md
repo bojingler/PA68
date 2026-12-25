@@ -424,6 +424,12 @@ stand between their units, and a display there has its parentheses (`THEN (6, 5)
 BEGIN BOOL b = TRUE; print ((IF b THEN 6, 5 ELSE 7 FI, newline)) END
 ```
 
+A case or a conformity clause goes on with `OUSE` and `OUT`, a conditional clause with `ELIF` and `ELSE`.
+
+```algol68 refused E-SYN-10
+BEGIN INT k = 3; print ((CASE k IN "one", "two" ELSE "many" ESAC, newline)) END
+```
+
 ## Rows
 
 A row may have no elements, with any bounds; the number of elements is `ELEMS a`, never `UPB a - LWB a + 1`

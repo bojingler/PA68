@@ -149,7 +149,7 @@ are often consequences of the first.
 
 | Code | Meaning | Said by | Shown by |
 |---|---|---|---|
-| `E-SYN-10` | **one symbol was expected and another found**; the message names both. `:=` where `=` defines a mode, a priority or an operation is passed over, with the reason | parser | `tests/run/fail_loop_headless.a68` |
+| `E-SYN-10` | **one symbol was expected and another found**; the message names both. `:=` where `=` defines a mode, a priority or an operation is passed over, with the reason; so is [a word of the other choice clause](diagnostics/syntax.md#e-syn-10) | parser | `tests/run/fail_loop_headless.a68` |
 | `E-SYN-11` | **`PURE` before a declarer that is no `PROC`** | parser | `tests/run/fail_mode_reserved.a68` |
 | `E-SYN-12` | **a declarer is expected** | parser | `tests/syntax/declarer_expected.a68` |
 | `E-SYN-13` | **a field selector is expected in a structure declarer** | parser | `tests/run/fail_union_broken.a68` |
