@@ -669,7 +669,7 @@ ignores.
 
 ### What is not provided
 
-`spec/conformance.md`, section 10, says of most of it where a program meets it.
+`spec/conformance.md` says of each where a program meets it (sections 7 and 10).
 
 | Item | What is missing |
 |---|---|
