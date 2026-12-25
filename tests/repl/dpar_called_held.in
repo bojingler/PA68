@@ -1,0 +1,12 @@
+PURE PROC seven = INT: 7, nine = INT: 9
+MODE Both = STRUCT (PURE PROC INT a, INT b)
+PURE PROC sum = (Both s) INT: (INT x = a OF s; x + b OF s)
+INT v := 1
+[] INT r = DPAR FOR k TO 3 DO Both s = DPAR (PURE PROC INT: (INT w = v + k; (w > 3 | seven | nine)), k); sum (s) OD
+r[1] * 10000 + r[2] * 100 + r[3]
+v := 3
+[] INT q = DPAR FOR k TO 2 DO Both s = DPAR (PURE PROC INT: (INT w = v + k; (w > 3 | seven | nine)), k); sum (s) OD
+q[1] * 100 + q[2]
+FUT INT f = ASYNC (INT k = 0; Both s = DPAR (PURE PROC INT: (INT w = v + k; (w > 3 | seven | nine)), k); sum (s))
+v := 9
+AWAIT f

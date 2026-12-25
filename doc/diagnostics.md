@@ -408,33 +408,21 @@ A symbol or a library's name has fewer than 4096 characters.
 These are faults of the compiler, but for `E-IR-6`, which refuses what the prelude given cannot do. If a program draws
 one and the compiler said nothing else, please report the line.
 
-They are guards: no program is known to reach one, but for [one shape of `E-IR-4`](#e-ir-4). Behind an error of the front
-end nothing is lowered, so none is said there, and the dump of a refused program's IR is empty.
+They are guards: no program is known to reach one. Behind an error of the front end nothing is lowered, so none is said
+there, and the dump of a refused program's IR is empty.
 
 | Code | Meaning | Said by | Shown by |
 |---|---|---|---|
 | `E-IR-1` | **the verifier found the intermediate representation inconsistent**: `TOOL: error E-IR-1: IR fault at instruction N: MESSAGE`. The tool ends with 70 | verifier | unreachable |
 | `E-IR-2` | **an identifier whose declaration has no place yet where the lowering applies it** | lowering | unreachable |
 | `E-IR-3` | **a node the lowering cannot lower** | lowering | unreachable |
-| `E-IR-4` | **a routine reaches a declaration outside its necessary environ**: a dependency that the scope pass missed. One known shape [reaches it](#e-ir-4) | lowering | `tests/run/fail_dpar_called_environ.a68` |
+| `E-IR-4` | **a routine reaches a declaration outside its necessary environ**: a dependency that the scope pass missed | lowering | unreachable |
 | `E-IR-5` | **a unit of a `DPAR` that is itself a routine text**. Retired: such a unit yields the routine that its text makes, as any other unit | retired | — |
 | `E-IR-6` | **the standard prelude given lacks a routine that the revocation of modules needs**: those for the postludes pending and for a stop that revokes (`rt/prelude/modules.a68`) | lowering | `tests/ir/standard/postlude.a68` |
 | `E-IR-7` | **an invocation of a module, or a declaration or a routine of a module on the stack, that is not at hand where it is needed**: [which](#e-ir-7) | lowering | unreachable |
 | `E-IR-8` | **an identifier or a mode whose mark of elaboration is tested before its clause is lowered**: an application before its declaration | lowering | unreachable |
 | `E-IR-9` | **a routine of a bound that is not at hand where a body applies its mode**: the effects pass and the lowering disagree on what applying the mode brings | lowering | unreachable |
 | `E-IR-100` | **a value of a module compiled apart whose place in the interface is not the place the lowering gives it**, or another number of values: the program would read another value of the module | lowering | unreachable |
-
-### `E-IR-4`
-
-One right text draws it: inside a routine, a unit of a `DPAR` that is itself a routine text called there, whose call yields a
-pure routine over what the routine around declares.
-
-```algol68
-PROC sum = (INT v) INT:
-  (STRUCT (PURE PROC (INT) INT a, INT b) s = DPAR (PURE PROC (INT) INT: (INT k) INT: k + v, 2); (a OF s) (1) + b OF s)
-```
-
-Give the inner text as the unit, `DPAR ((INT k) INT: k + v, 2)`.
 
 ### `E-IR-7`
 
@@ -530,4 +518,5 @@ A new code is a row here and a line of the frozen list, in the change that makes
 | the hint that names a module of the library | `tests/run/fail_library_hint.a68`, `tests/run/fail_library_hint_mode.a68` |
 | a stop inside a body | `tests/run/fail_stop_in_body.a68` |
 | a routine text as a unit of a `DPAR` | `tests/run/dpar_text_units.a68` |
+| a routine text that is called as a unit of a `DPAR` | `tests/run/dpar_called_held.a68` |
 | the empty dump behind a refusal | `tests/ir/refused.a68` |

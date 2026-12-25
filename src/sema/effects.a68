@@ -419,15 +419,17 @@ DEF
            IF kind (m) /= mk_void AND NOT shareable_mode (m) THEN error (n, "E-EFF-6", "the result of DPAR, " + sp (m) + ", is not shareable") FI;
            COMMENT (M2e) a unit that is itself a routine text and yields the routine is walked as the text it is: its task
              only makes the routine value (lower.a68, `text_unit_of`), and the node is the text's body, not a DPAR body as
-             well (as both it lay in itself).  A routine text that is deprocedured where it stands is called in the task:
-             what runs there is a body and is held to a body's rules, the call included: E-EFF-4 where the text is not
-             pure.  (X258) It is pure where the unit's place requires a PURE PROC, which the call yields: the node is then
-             the body of the DPAR and a pure text as well, and what it applies is the text's.  A text in parentheses, a
-             cast or a choice of texts is a clause, and the unit a body anyway COMMENT
-           PROC yields_text = (INT u) BOOL: kind OF nodes[u] = nk_routine_text AND calls_at (u) = 0;
+             well (as both it lay in itself).  (X258) So is a text that is called there where the unit's place requires a
+             PURE PROC, which the call yields: it is a pure text and held to purity, which asks no less than a body does; its
+             task makes the routine and calls it, and what a body around holds reaches it as any pure text in that body.
+             Any other text that is deprocedured where it stands is called in the task: what runs there is a body and is
+             held to a body's rules, the call included (E-EFF-4: the routine is not pure).  A text in parentheses, a cast
+             or a choice of texts is a clause, and the unit a body anyway COMMENT
+           PROC alone = (INT u) BOOL:
+             (kind OF nodes[u] = nk_routine_text | (calls_at (u) = 0 | TRUE | is_pure (mode_of_unit[u])) | FALSE);
            INT ch := first OF nodes[n];
            WHILE ch /= 0 DO
-             IF yields_text (ch) THEN walk (ch) ELSE enter_body (ch, body_dpar); walk (ch); leave_body FI;
+             IF alone (ch) THEN walk (ch) ELSE enter_body (ch, body_dpar); walk (ch); leave_body FI;
              ch := next OF nodes[ch]
            OD
       FI;

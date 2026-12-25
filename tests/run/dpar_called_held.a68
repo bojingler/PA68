@@ -1,0 +1,33 @@
+COMMENT dpar_called_held - (X258) a routine text that is called as a unit of a DPAR, where the place wants a PURE PROC (the call
+  yields it), applying a variable that a DPAR FOR, a DPAR or an ASYNC around holds as a value: the text saw the variable itself for
+  the value, a result of its own on each engine and a refusal by the C compiler; the same two levels deep, a string, a row COMMENT
+BEGIN
+  PURE PROC seven = INT: 7, nine = INT: 9;
+  MODE Both = STRUCT (PURE PROC INT a, INT b);
+  PURE PROC sum = (Both s) INT: (INT x = a OF s; x + b OF s);
+  PROC in_loop = (INT v0) INT:
+    BEGIN INT v := v0;
+          [] INT f = DPAR FOR k TO 2 DO Both s = DPAR (PURE PROC INT: (INT w = v + k; (w > 3 | seven | nine)), k); sum (s) OD;
+          f[1] * 100 + f[2]
+    END;
+  print ((whole (in_loop (3), 0), " ", whole (in_loop (2), 0), " ", whole (in_loop (1), 0), new_line));
+  INT v := 1;
+  [] INT r = DPAR FOR k TO 3 DO Both s = DPAR (PURE PROC INT: (INT w = v + k; (w > 3 | seven | nine)), k); sum (s) OD;
+  print ((whole (r[1], 0), " ", whole (r[2], 0), " ", whole (r[3], 0), new_line));
+  STRUCT (INT one, two) u = DPAR ((INT k = 2; Both s = DPAR (PURE PROC INT: (INT w = v + k; (w > 3 | seven | nine)), k); sum (s)), 3);
+  FUT INT later = ASYNC (INT k = 2; Both s = DPAR (PURE PROC INT: (INT w = v + k; (w > 3 | seven | nine)), k); sum (s));
+  FUT INT plain = ASYNC (Both s = DPAR (PURE PROC INT: INT: v + 1, 2); sum (s));
+  v := 9;
+  print ((whole (one OF u, 0), " ", whole (AWAIT later, 0), " ", whole (AWAIT plain, 0), new_line));
+  v := 1; STRING t := "ab"; [1 : 3] INT a := (4, 5, 6);
+  { two levels: the called text holds a DPAR of its own, whose unit is a called text again }
+  [] INT deep =
+    DPAR FOR k TO 2 DO
+      Both s = DPAR (PURE PROC INT: (Both i = DPAR (PURE PROC INT: (INT w = v + k; (w > 3 | seven | nine)), k); (sum (i) > 10 | seven | nine)), k);
+      sum (s)
+    OD;
+  print ((whole (deep[1], 0), " ", whole (deep[2], 0), new_line));
+  { a string and a row, held the same way }
+  [] INT rows = DPAR FOR k TO 2 DO Both s = DPAR (PURE PROC INT: (INT w = UPB t + a[k]; (w > 6 | seven | nine)), k); sum (s) OD;
+  print ((whole (rows[1], 0), " ", whole (rows[2], 0), new_line))
+END

@@ -7,6 +7,10 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-25
 
+- **X258f**: a routine text called as a unit of a `DPAR` where a pure routine is wanted, `DPAR (PURE PROC INT: (INT w = v; ...), 2)`,
+  applies the value that a `DPAR FOR`, `DPAR` or `ASYNC` around it holds of a variable `v`. Since 0.2.0 it took the variable
+  itself: another result on each engine without a word, and through C the C compiler refused the text. Such a unit may
+  also yield a routine over what the routine around declares, which was `E-IR-4`.
 - **X258c**: the rules of pure routine texts and deterministic bodies look through an access clause as through
   parentheses: a routine of the text's own may be called behind one (`ACCESS M (f) (x)` was `E-EFF-4`). A routine that calls
   itself out of an access clause is no longer tested for its declaration, and an interface marks what stands in one as it
@@ -17,8 +21,7 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   `E-EFF-7`.
 - **X258e**: a routine text that is called where it stands may apply what the routine around it declares
   (`PROC p = (INT d) INT: (INT y = (INT: d + 1); y)` was `E-IR-4`) and what a module invoked on the stack publicizes
-  (`E-IR-7`): the scope of its yield was read for the environ of the text. `E-IR-4` is left for one known shape, a unit of a
-  `DPAR` (`ROADMAP.md`).
+  (`E-IR-7`): the scope of its yield was read for the environ of the text.
 - **X258d**: a routine text without parameters that is called where it stands (`INT x = (INT: x + 1)`) is no longer taken for
   the routine of the declaration it stands in: such an application of `x` is warned and fails (it printed 1), what the
   declared routine yields is checked for its scope (a name outlived its range), and a module compiled apart may declare one

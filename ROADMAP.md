@@ -133,12 +133,11 @@ One to three lines each, what is open and where its details are. What has been d
   by accepting. And a routine text in parentheses or in a display where a `PURE PROC` is required is `E-MODE-3`.
 - [Beta 2] A routine text called where it stands whose call yields a pure routine (`PURE PROC INT: INT: v + 1` where a
   `PURE PROC INT` is required) is held to purity itself, in the coercer and the effects pass alike. Refused too much:
-  such a text as a unit of a `DPAR`, over what the routine around declares, is `E-IR-4`, an internal code for a right text
-  (`tests/run/fail_dpar_called_environ.a68`); `PURE PROC INT f = PURE PROC INT: (n +:= 1; g)` is `E-PURE-1`. And a
-  unit `INT: v + 1` where an integer is required is `E-EFF-4`, and runs in parentheses. To do: an ordinary mode for a
-  called text, and a node of its own for a unit of a `DPAR` that is one. What runs today must keep its result
-  (`tests/run/dpar_called_pure.a68`): the rule that a routine over what a body holds is not the body's result (D69) is
-  not to come with it.
+  `PURE PROC INT f = PURE PROC INT: (n +:= 1; g)` is `E-PURE-1`, and a unit `INT: v + 1` of a `DPAR` where an integer or
+  a union is required is `E-EFF-4`, and runs in parentheses. To do: an ordinary mode for a called text, and a node of
+  its own for such a unit. What runs today must keep its result (`tests/run/dpar_called_pure.a68`,
+  `dpar_called_over.a68`): the rule that a routine over what a body holds is not the body's result (D69) is not to come
+  with it.
 - [Beta 2] A pure routine or operator that calls only itself is refused (`E-PURE-3`) where a neighbour of its joined
   declaration is no pure routine text (`g = sq`, or a text that is called there), although Foundation 6.2.3 lets it form a
   group of its own, a `PURE OP` above all.

@@ -1,0 +1,22 @@
+COMMENT dpar_called_over - (X258) a routine text that is called as a unit of a DPAR, where the place wants a PURE PROC (the call
+  yields it), over what its creator has: in a pure routine that is a value itself and has an environment of its own, in an ASYNC
+  too; and a unit that yields a routine over what the creator declares or holds.  E-IR-4 before.  In parentheses the last would be a
+  body, whose result may not be a routine over what the routine or the body around has (F-scope); as it stands it is the text alone COMMENT
+BEGIN
+  PURE PROC seven = INT: 7, nine = INT: 9;
+  MODE Both = STRUCT (PURE PROC INT a, INT b);
+  PURE PROC sum = (Both s) INT: (INT x = a OF s; x + b OF s);
+  INT v := 1;
+  PURE PROC twice = (PURE PROC (INT) INT g) INT: g (1) * 100 + g (2);
+  PROC frozen = (INT c) INT:
+    BEGIN PURE PROC f = (INT k) INT: (Both s = DPAR (PURE PROC INT: (INT w = c + k; (w > 3 | seven | nine)), k); sum (s)); twice (f) END;
+  FUT INT held =
+    ASYNC (PURE PROC f = (INT k) INT: (Both s = DPAR (PURE PROC INT: (INT w = v + k; (w > 2 | seven | nine)), k); sum (s)); twice (f));
+  print ((whole (frozen (3), 0), " ", whole (frozen (2), 0), " ", whole (AWAIT held, 0), new_line));
+  { the unit is the text alone, no body that holds something: what it yields is a routine over what the creator has, who waits }
+  MODE Fun = STRUCT (PURE PROC (INT) INT a, INT b);
+  PROC over_parameter = (INT c) INT: (Fun s = DPAR (PURE PROC (INT) INT: (INT k) INT: k + c, 2); (a OF s) (1) + b OF s);
+  PURE PROC over_pure = (INT n) INT: (Fun s = DPAR (PURE PROC (INT) INT: (INT k) INT: k + n, n); (a OF s) (n) + b OF s);
+  [] INT over_body = DPAR FOR k TO 2 DO Fun s = DPAR (PURE PROC (INT) INT: (INT j) INT: j + v + k, k); (a OF s) (10) + b OF s OD;
+  print ((whole (over_parameter (3), 0), " ", whole (over_pure (3), 0), " ", whole (over_body[1], 0), " ", whole (over_body[2], 0), new_line))
+END

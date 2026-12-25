@@ -1000,6 +1000,8 @@ WORKER_TESTS := tests/run/ext1.a68 tests/run/compl_fp8.a68 tests/run/capture.a68
                 tests/gc/cancel_outstanding.a68 tests/gc/given_back.a68 tests/gc/reached.a68 tests/gc/unreached.a68 tests/gc/dropped_storage.a68 tests/gc/chain_inplace.a68 \
                 tests/gc/loops_split.a68 tests/gc/loops_even.a68 tests/run/bounds_generated.a68 tests/run/bounds_nested.a68 tests/run/bounds_handed_nested.a68 \
                 tests/run/fail_split.a68 tests/run/unawaited_failure.a68
+# (X258f) a routine text that is called as a unit of a DPAR takes what the body around holds, on whatever worker
+WORKER_TESTS += tests/run/dpar_called_held.a68
 # parallel clauses, generated (tests/tools/par-gen.py): the reference interpreter and the runtime of the compiled engines have
 # the same discipline for the constituents of every nesting level, each written once; what a program prints, its deadlock
 # failure and its status must agree.  make fuzz-par SEED=n COUNT=n for more

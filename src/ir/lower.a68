@@ -1684,11 +1684,7 @@ DEF
             BOOL settled = sk = sc_primal OR sk = sc_exact OR among /= 0;   # (anything else: as it stands here) #
             INT e = (sk = sc_exact OR among /= 0 | scope_env_of[n] | 0);
             INT known = routine_of_node[n];
-            COMMENT (X258) a pure text that is a value and froze nothing applies what is permanent.  But not a unit of a DPAR that is
-              itself a text called there: it lies in itself (the unit's body and the text are one node), its task freezes
-              nothing and makes the routine over the creator's frame COMMENT
-            BOOL permanent = (body_kind[n] = body_pure | escapes[n] AND body_of_node[n] /= n | FALSE);
-            INT home = (known /= 0 | parent OF routines[known] |: NOT settled | cur |: permanent | unit_routine | home_of_text (e));
+            INT home = (known /= 0 | parent OF routines[known] |: NOT settled | cur |: (body_kind[n] = body_pure | escapes[n] | FALSE) | unit_routine | home_of_text (e));
             INT r = (known /= 0 | known | define_routine_in (home, rk_routine, 0, n, own_routine_mode (n)));
             INT up = depth_to (home);   # (a text lowered a second time, in a place its home does not enclose, is reported there) #
             BOOL owned = (e = 0 | FALSE | owner_of_env (e) = home);
