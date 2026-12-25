@@ -398,8 +398,7 @@ event never arises: U1.
 
 ### Companion F
 
-The Foundation refers to Companion F §5.6 for the hold of a jump or a failure (§4.3, §8.8, A-49), and to its §10 for a
-list of tests (§10.3). `spec/foreign_interface.md` has the rule in §4.4, and no such list.
+The Foundation refers to Companion F §10 for a list of tests (§10.3). `spec/foreign_interface.md` has no such list.
 
 ### One failure of several
 

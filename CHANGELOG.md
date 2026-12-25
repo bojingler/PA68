@@ -7,6 +7,8 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-25
 
+- **X257d**: the companion on the foreign interface (`spec/foreign_interface.md`) written anew with its contents and its numbers unchanged; the rule
+  that a jump, a failure or a stop out of a callback waits for the call's return has the section 5.6 that the Foundation cites.
 - **X257c2**: the companion on modules: a session elaborates the postludes at its end, the example of a module runs, and where the bootstrap
   compiler looks for a module is said as it does.
 - **X257c**: the companion on modules (`spec/modules.md`) written anew with its contents and its numbers unchanged: a table of contents, the
