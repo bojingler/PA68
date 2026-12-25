@@ -7,6 +7,9 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-25
 
+- **X257g2**: `make check-docs` follows the sections that the documents of `doc/` and `spec/` name by a number without a file's name (“manifest §7”,
+  “§3.4”), asks the contents of `spec/` for their numbered sections of the second level too, holds a row's “below” to a heading behind it, and tells
+  a word of history or measurement at the head of a sentence.
 - **X257h**: the roadmap names what the companions ask for, the build does not have and nobody has decided; `CONTRIBUTING.md` says how the
   conformance statement marks what is not there.
 - **X257f2**: the conformance statement names what the companions ask for and the build does not have: the record of an artifact, `pa68 --dump`, parts

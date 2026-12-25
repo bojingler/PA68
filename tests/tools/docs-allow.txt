@@ -34,3 +34,6 @@ allow | spec/modules.md | paragraph | C. H. Lindsey and H. J. Boom | initials of
 allow | spec/foreign_interface.md | measured | `clock monotonic`, `clock real` | the unit of a clock, not a figure
 allow | spec/manifest.md | paragraph | Device memory: not a program resource; its exhaustion | the text agreed for the manifest, whole
 allow | spec/conformance.md | slice | litmus L2 prints 42 | the Foundation's name of a litmus test (its section 4.4)
+allow | doc/vec.md | history | Until then `VEC` storage is ordinary | a point of the program's run, no history
+allow | doc/native/frames.md | history | Until then its place holds | a point of the routine's run, no history
+allow | doc/transput/inside.md | history | The build before the change can | how a change is judged: the engines of one build run one text

@@ -12,7 +12,10 @@ skill, the sources, the tests, the tools, the Makefile; not the change log, whic
              heading may go on behind the title in parentheses, behind a colon or a comma.  A paragraph that begins with
              **Title.** counts.  A title that a document marked `todo` does not have is counted as waiting: whoever writes
              that document anew settles it;
-  number     a section of spec/ that is named by its number is there;
+  number     a section of spec/ that is named by its number is there: behind the file's name, and in the documents of doc/ and spec/ also behind
+             "Foundation", "manifest", "companion M" or, with the mark, "M §"; "§2.1" alone in a document of spec/ is a section of that document
+             (of the Foundation in spec/observability.md, which says so), "O-2.4" one of that companion.  What goes on behind a comma, "and" or
+             "to" is of the same document;
   link       a link of a Markdown text leads to a file, and its anchor to a heading.
 
   spec/foundation_specification.md is maintained by the owner alone: a reference there that leads nowhere is printed as
@@ -35,12 +38,14 @@ RULES of a document, held for every one that the allow-list does not mark `todo`
   length     a document has at most 600 lines;
   path       a path of the repository in backquotes is there (a `*` and a {brace, list} are expanded; NAME, FILE and DIR
              stand for anything);
-  inner      a section named "above" or "below", or as `section "Title"`, is a heading of the document;
+  inner      a section named "above" or "below", or as `section "Title"`, is a heading of the document; and every row of a section that says
+             "(below)" has a heading of its own behind it, before the next section, with a word of the row (a title that is changed is told
+             where the others cannot serve every row);
   tests      a document for users names tests and check targets in its last section alone, "How this is checked": a rule is
              said in words;
   index      a document is linked from doc/README.md, and one in a directory doc/X/ from doc/X.md too;
   quote      the mark of a quotation (>) stands at the beginning of each of its lines and nowhere inside one;
-  contents   (spec/ alone) every section with a number is linked from the document's table of contents;
+  contents   (spec/ alone) every section with a number, `##` or `###`, is linked from the document's table of contents;
   subject    (spec/ alone) a paragraph that follows a heading does not begin with It, They, Its, Their or Such, nor with That, This, These, Those,
              Each or Both without a noun behind it: a rule is quoted and cited without its heading, so it names what it is about.
 
@@ -72,7 +77,7 @@ FIGURE = r"(?:2\^\d+|\d[\d.,]*(?: \d{3})*|%s)" % NUMBER_WORD
 PART = r"(?:half|third|quarter|fifth|sixth|seventh|eighth|tenth|twelfth|fifteenth|twentieth|fiftieth|hundredth)"
 TIMED = (   # what is a measurement in every document
     r"\b\d[\d.,  ]*\s?(?:ns|µs|us|ms|s|seconds?|minutes?|hours?|cycles|page faults|instructions)(?!\w)",      # a time, a count of a run
-    r"\b(?:nano|micro|milli)seconds?\b", r"\b%s (?:seconds|minutes|hours|cycles|page faults)\b" % NUMBER_WORD,
+    r"(?-i:\b(?:[Nn]ano|[Mm]icro|[Mm]illi)seconds?\b)", r"\b%s (?:seconds|minutes|hours|cycles|page faults)\b" % NUMBER_WORD,
     r"\d ?%(?!\w)", r"\bper ?cent(?:age)?s?\b",
     r"\b%s times (?:as|the|its|that|more|less|faster|slower|longer|larger|smaller|main)\b" % FIGURE, r"\btwice (?:as|the (?:time|cost|storage|memory))\b",
     r"\b(?:a|one|by a|two|three) %ss? (?:faster|slower|more|less|of (?:the|its|a) (?:time|cost|storage|memory|run))\b|\bby a %s\b" % (PART, PART),
@@ -91,18 +96,23 @@ RULES = [
     ("decision", re.compile(r"\bD\d{1,3}\b")),
     ("date", re.compile(r"\b20\d\d-\d\d(?:-\d\d)?\b|\b(?:January|February|March|April|May|June|July|August|September|October|November|December) 20\d\d\b")),
     ("version", re.compile(r"(?<![\d.])0\.\d{1,2}\.\d{1,2}\b|\brelease 0\.\d")),
-    ("review", re.compile(r"\b(?:the|a|first|second|third|whose) review(?:'s| of| found| measured| had| showed)|\breviewer(?:'s)?\b")),
+    ("review", re.compile(r"\b(?:the|a|first|second|third|whose) review(?:'s| of| found| measured| had| showed)|\breviewer(?:'s)?\b", re.I)),
     ("plan", re.compile(r"\bplan/|\bbuild/(?:validation|nightly)\b")),
-    ("measured", re.compile("|".join(TIMED + SIZED))),
+    ("measured", re.compile("|".join(TIMED + SIZED), re.I)),
     ("history", re.compile(r"\b(?:until now|until then|since then|formerly|previously|used to be|as first built|at the time|these days|was built and|(?:the|a) (?:former|earlier) (?:version|form|release|build)|"
-                           r"the build before|as it was before|before this (?:slice|change)|now (?:takes?|costs?))\b")),
+                           r"the build before|as it was before|before this (?:slice|change)|now (?:takes?|costs?))\b", re.I)),
 ]
 MANIFEST = r"|S\d{1,2}"   # in spec/ no name of a slice: S1 to S10 are the selected alternatives of the manifest's section 6
-SPEC_RULES = [(rule, re.compile("|".join(TIMED)) if rule == "measured" else re.compile(pattern.pattern.replace(MANIFEST, "")) if rule == "slice" else pattern)
+SPEC_RULES = [(rule, re.compile("|".join(TIMED), re.I) if rule == "measured" else re.compile(pattern.pattern.replace(MANIFEST, "")) if rule == "slice" else pattern)
               for rule, pattern in RULES]
 REF = re.compile(r"(?<![\w/.-])(doc|spec)/([A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*\.md)")
 TITLE = re.compile(r"`?(?:,| under| and)?\s*(?:the )?(?:sections? )?\"([A-Za-z`][^\"]{1,119})\"")
 NUMBER = re.compile(r"`?,?\s*(?:sections? |§§? ?)((?:[AO]-)?\d+(?:\.\d+)*(?:[a-z]\b)?)|`?,?\s+(\d+(?:\.\d+)+(?:[a-z]\b)?)(?![\w.]*\d* ?(?:KiB|MiB|GiB))")
+CITED = re.compile(r"\b(Foundation(?: Specification)?|[Mm]anifest|[Cc]ompanion (?:document )?([MFVO])|([MFV])(?= §))(?:'s)?,? (?:(?:sections? |(§§?) ?)?)(?=(?:O-)?\d)")
+OF = {"F": "spec/foreign_interface.md", "M": "spec/modules.md", "V": "spec/vec.md", "O": "spec/observability.md"}
+ONE = re.compile(r"((?:O-)?\d+(?:\.\d+)*(?:[a-z]\b)?)(?![\w]|[.,]\d)")
+MORE = re.compile(r"(?: \(\d+[a-z]?\))?(?:,| and| or| to|, and|, or) (?:(§§?) ?)?(?=(?:O-)?\d)")
+BARE = re.compile(r"(?<![\w])(§§?) ?(?=\d)|\b(?=O-\d)")
 LINK = re.compile(r"\[([^\]\n]*(?:\n[^\]\n]*)?)\]\(([^)\s]+)\)")
 END = re.compile(r"[.!?][\")*`]*(?=\s+[\"(*`]*[A-Z]|\s+`|\s*$)")   # the end of a sentence
 MARKER = re.compile(r"^ ?(?:[-*]|\d+[.)])\s+")   # what a list item begins with
@@ -234,6 +244,14 @@ def references(tree, todo):
                 if k:
                     count["number"] += 1; number = k.group(1) or k.group(2)
                     if number not in tree.docs[name].numbers(): bad.append((n, line, "names section %s of %s, which has none" % (number, name)))
+    for n in list(tree.docs):
+        if n == APART[1]: continue
+        lines = tree.docs[n].unfenced()
+        for at, name, number in cited(tree, n):
+            if name not in tree.docs: continue
+            count["number"] += 1
+            if number not in tree.docs[name].numbers():
+                (waiting if n in todo else bad).append((n, lines.count("\n", 0, at) + 1, "names section %s of %s, which has none" % (number, name)))
     for n in list(tree.docs) + ["README.md", "CONTRIBUTING.md", "ROADMAP.md"]:
         d = tree.doc(n)
         if not d: continue
@@ -244,6 +262,29 @@ def references(tree, todo):
             if not os.path.exists(os.path.join(tree.root, path)): bad.append((n, line, "links to %s, which is not there" % target)); continue
             if anchor and path.endswith(".md") and anchor not in tree.doc(path).anchors: bad.append((n, line, "links to %s, which has no such heading" % target))
     return bad, waiting, count
+
+def cited(tree, name):
+    """the sections that a document of doc/ or spec/ names by their numbers without a file's name: (offset, the document named, the number)"""
+    text = re.sub(r"\s", " ", tree.docs[name].unfenced()); out = []; taken = -1
+    def numbers(at, to, plural):
+        """from the first number on, what the list goes on with"""
+        while True:
+            k = ONE.match(text, at)
+            if not k: return at
+            out.append((at, OF["O"] if k.group(1).startswith("O-") else to, k.group(1))); at = k.end(); m = MORE.match(text, at)
+            if not m or not (m.group(1) or plural or text.startswith("O-", m.end())): return at
+            at = m.end()
+    marks = sorted([(m.start(), m) for m in CITED.finditer(text)] + [(m.start(), m) for m in BARE.finditer(text)], key=lambda x: x[0])
+    for start, m in marks:
+        if start < taken: continue
+        if m.re is CITED:
+            letter = m.group(2) or m.group(3); to = OF[letter] if letter else FOUNDATION if m.group(1).startswith("Foundation") else "spec/manifest.md"; plural = m.group(4) == "§§" or "sections" in m.group(0)
+        else:
+            if re.search(r"(?:LB|IEEE|RR|C99|Report|\.md`?),?(?: sections?)? $", text[max(0, start - 24):start]): continue   # (another text's, or a file's: seen above)
+            if m.group(1) and not name.startswith("spec/"): continue
+            to = FOUNDATION if name == OF["O"] else name; plural = m.group(1) == "§§"
+        taken = numbers(m.end(), to, plural)
+    return out
 
 def expanded(pattern):
     m = re.search(r"\{([^{}]*)\}", pattern)
@@ -268,6 +309,16 @@ def users(tree):
                 if to: out.add(to[0])
     return out
 
+COMMON = set("with that this from what where which there their them these those have into over under each every other same when then than only more most such between behind "
+             "before after both many much very well does done made make take given give used uses name names call called said says below above line number rule part text program engine".split())
+def stems(t):
+    """the words of a title or a row by their first letters, without the common ones"""
+    out = set()
+    for w in re.findall(r"\w[\w-]*\w|[*+]+", t):
+        k = w.lower(); s = re.sub(r"(?:ing|ed|es|er|s|e)$", "", k) if len(k) > 5 else k
+        if (len(k) > 2 or w.isupper()) and k not in COMMON and s not in COMMON: out.add(s[:6])
+    return out
+
 # an opening that leans on its heading: a pronoun, or a word that may stand before a noun and has a verb behind it, or nothing it could belong to
 LEANS = re.compile(r"(?:It|They|Its|Their|Such)\b|(?:That|This|Each)\s+[a-z]*[^su\W]s\b|(?:That|This|These|Those|Each|Both)\s+(?:of|in|one|are|were|have|had|may|"
                    r"shall|must|can|cannot|do|did|hold|stand|go|come|take|give|make|keep|mean|say|lead)\b")
@@ -280,6 +331,7 @@ def faults(tree, name, for_users):
     def bounded():
         if stretch[0] > STRETCH: out.append(("stretch", stretch[1], stretch[2], "%d words under \"%s\" without a further heading, more than %d" % (stretch[0], stretch[2], STRETCH)))
     behind = False   # (the block before was a heading)
+    levels = [(n, len(m.group(1)), m.group(2)) for n, l in enumerate(d.unfenced().split("\n"), 1) for m in [re.match(r"(#{1,6}) +(.*)", l)] if m]; leads = {}
     for line, section, block in d.blocks:
         flat = re.sub(r"\s+", " ", block); row = block.lstrip().startswith("|")
         if re.match(r"#{1,6} ", block): bounded(); stretch[:] = [0, line, section]
@@ -308,13 +360,31 @@ def faults(tree, name, for_users):
         if for_users and not (section == last == CHECKED):
             m = re.search(r"\btests/[\w./*{},-]*|\bmake check\b[\w-]*", flat)
             if m: out.append(("tests", line, flat, "names %s outside the last section, \"%s\"" % (m.group(0), CHECKED)))
-        for m in re.finditer(r"(?<!\.md`, )(?<!\.md, )(?<!\.md` )\bsection \"([^\"]+)\"|\"([A-Z][^\"]{3,80})\",? (?:above|below)\b", flat):
-            t = m.group(1) or m.group(2)
+        for m in re.finditer(r"(?<!\.md`, )(?<!\.md, )(?<!\.md` )\bsection \"([^\"]+)\"|\"([A-Z][^\"]{3,80})\",? (?:above|below)\b|\b(?:above|below),? \(?\"([^\"]{3,80})\"", flat):
+            t = m.group(1) or m.group(2) or m.group(3)
             if not tree.has_title(name, t): out.append(("inner", line, flat, "there is no section \"%s\"" % t))
+        if row and re.search(r"\((?:see )?below\b|[^|\s] *\| below \|", block):
+            over = [h for h in levels if h[0] <= line]; at, deep = over[-1][:2] if over else (0, 1); behind_it = []
+            if deep > 3: at, deep = [h[:2] for h in over if h[1] <= 3][-1]
+            for h in levels:
+                if h[0] <= line: continue
+                if h[1] <= deep: break
+                behind_it.append(h[2])
+            leads.setdefault(at, []).append((line, flat, [t for t in behind_it if stems(t) & stems(block)]))
+    for rows in leads.values():
+        served = {}   # (a heading: the row it serves)
+        def serve(r, seen):
+            for t in rows[r][2]:
+                if t in seen: continue
+                seen.add(t)
+                if t not in served or serve(served[t], seen): served[t] = r; return True
+            return False
+        for r, (line, flat, _) in enumerate(rows):
+            if not serve(r, set()): out.append(("inner", line, flat, "a row says \"below\", and no heading of its own behind it has a word of the row"))
     bounded()
     if spec:
         linked = {target[1:] for _, _, target in d.links if target.startswith("#")}
-        for m in re.finditer(r"(?m)^## +((?:[AO]-)?\d.*?) *#*$", d.unfenced()):
+        for m in re.finditer(r"(?m)^##[#]? +((?:[AO]-)?\d.*?) *#*$", d.unfenced()):
             if slug(m.group(1)) not in linked: out.append(("contents", d.unfenced().count("\n", 0, m.start()) + 1, "", "the table of contents does not link to \"%s\"" % plain(m.group(1))))
     elif name != "doc/README.md":
         for over in ["doc/README.md"] + (["doc/%s.md" % name.split("/")[1]] if name.count("/") > 1 else []):
@@ -368,9 +438,11 @@ GOOD = {
     "doc/guide/part.md": "# A part\n\n## The tables of names (with a remark)\n\nA stack holds as much as the L2 cache.\n",
     "doc/inside.md": "# Inside\n\n`tests/run/one.a68` shows it; `doc/guide/part.md`, \"The tables of names\".\n",
     "doc/old.md": "# Old\n\nX12 (D7) took 3 ms.\n",
-    "spec/rules.md": "# Rules\n\n| 2 | [Two](#2-two) |\n\n## 2. Two\n\n### 2.1 Two one\n\n3.1 A paragraph with a number.\n\n1. An item of 2.\n\n`doc/guide.md`, \"How to begin\".\n\n"
+    "spec/rules.md": "# Rules\n\n| 2 | [Two](#2-two), [2.1](#21-two-one), [2.1a](#21a-a-letter) |\n\n## 2. Two\n\n### 2.1 Two one\n\n3.1 A paragraph with a number.\n\n1. An item of 2.\n\n`doc/guide.md`, \"How to begin\".\n\n"
                      "### 2.1a A letter\n\nAt most 2^47 bytes, 8 MiB, 100 000 calls (S10): limits, as `tests/run/one.a68` has them.\n\n> Case D: `a > b`\n> is one.\n\n| a | 8 | 16 | 32 |\n|---|---|---|---|\n",
-    "spec/assessments.md": "# A record of 2026-01-01\n\nX12 took 3 ms.\n", "spec/foundation_specification.md": "# F\n\nDecision D87.\n",
+    "spec/modules.md": "# M\n\n| 3 | [Three](#3-three), [3.1](#31-one-thing) |\n\n## 3. Three\n\n### 3.1 One thing\n\nAs Foundation §1.2 and §1.3 have it, §3.1 (LB 3.9) and §§3, 3.1; manifest 2 is of no file here. The rule is below (\"Lost books\").\n\n"
+                       "| Thing | What |\n|---|---|\n| the lost book | kept (below) |\n\n#### Lost books\n\nA book is.\n",
+    "spec/assessments.md": "# A record of 2026-01-01\n\nX12 took 3 ms, see §9.\n", "spec/foundation_specification.md": "# F\n\n## 1. One\n\n### 1.2 Two\n\n### 1.3 Three\n\nDecision D87.\n",
     "README.md": "# It\n\n`doc/guide.md` and [the rules](spec/rules.md#2-two).\n",
     "src/a.a68": "COMMENT the text of doc/guide.md, \"Short leads\", and of doc/guide/part.md, \"The\n  tables of names\"; spec/rules.md 2.1; spec/rules.md 3.1; doc/old.md, \"A title that waits\" COMMENT\n",
     "src/b.c": "/* doc/guide.md,\n * \"How to\n * begin\" */\n",
@@ -433,7 +505,19 @@ FAULTS = {   # (name -> file, what is replaced, by what, a text the message must
     "a test in a user's text": ("doc/guide.md", "Begin.", "Begin, as `tests/run/one.a68` has it.", "outside the last section"),
     "a check target in a user's text": ("doc/guide.md", "Begin.", "Begin with make check-run.", "outside the last section"),
     "a section behind the last one": ("doc/guide.md", "NAME.a68`.\n", "NAME.a68`.\n\n## More\n\nMore.\n", "outside the last section"),
-    "a section missing in the table of contents": ("spec/rules.md", "| 2 | [Two](#2-two) |", "| 2 | Two |", "spec/rules.md:5: contents"),
+    "a section missing in the table of contents": ("spec/rules.md", "[Two](#2-two)", "Two", "spec/rules.md:5: contents"),
+    "a section of the second level missing there": ("spec/rules.md", ", [2.1a](#21a-a-letter)", "", "spec/rules.md:15: contents"),
+    "a word of history at the head of a sentence": ("doc/guide.md", "Begin.", "Begin. Previously the rule was another.", "history"),
+    "a review at the head of a sentence": ("doc/guide.md", "Begin.", "The review found it. Begin.", "review"),
+    "a ratio at the head of a sentence": ("spec/rules.md", "At most", "Twice as fast. At most", "measured"),
+    "a section of the Foundation that is not there": ("spec/modules.md", "Foundation §1.2", "Foundation §1.7", "spec/modules.md:9: names section 1.7 of spec/foundation"),
+    "one behind `and`": ("spec/modules.md", "and §1.3", "and §1.8", "names section 1.8 of spec/foundation"),
+    "a section of the document itself": ("spec/modules.md", "it, §3.1", "it, §3.4", "names section 3.4 of spec/modules.md"),
+    "one of several": ("spec/modules.md", "§§3, 3.1", "§§3, 3.5", "names section 3.5 of spec/modules.md"),
+    "a companion's section in doc/": ("doc/guide.md", "Begin.", "Begin (Companion M, 3.9).", "names section 3.9 of spec/modules.md"),
+    "a section behind `below`": ("spec/modules.md", "(\"Lost books\")", "(\"No such thing\")", "there is no section \"No such thing\""),
+    "a heading that a row leads to": ("spec/modules.md", "#### Lost books", "#### Something else", "a row says"),
+    "two rows that lead to one heading": ("spec/modules.md", "| the lost book | kept (below) |", "| the lost book | kept (below) |\n| the lost page | kept (below) |", "no heading of its own"),
     "a quotation's mark inside a line": ("spec/rules.md", "At most", "> Case D: > one.\n\nAt most", "spec/rules.md:17: quote"),
     "a quotation's line without the mark": ("doc/guide.md", "Begin. The", "> Case D:\none.\n\nBegin. The", "a line of a quotation without its mark"),
     "the name of a slice in spec/": ("spec/rules.md", "limits, as", "limits (X12a), as", "spec/rules.md:17: slice"),
@@ -467,17 +551,18 @@ def self_test():
                 with open(os.path.join(d, n), "w", encoding="utf-8") as f: f.write(t)
             return check(d, os.path.join(d, "allow.txt"))
     bad, owner, _, held, _ = run(GOOD)
-    if bad or owner or len(held) != 5: wrong.append("the tree without a fault: %s %s, held %s" % (bad, owner, held))
+    if bad or owner or len(held) != 6: wrong.append("the tree without a fault: %s %s, held %s" % (bad, owner, held))
     for what, (name, old, new, told) in FAULTS.items():
         if what == "a chapter missing in its overview": told = "doc/guide.md does not link"
         assert GOOD[name].count(old) == 1, (what, GOOD[name].count(old))
         bad, _, _, _, _ = run(dict(GOOD, **{name: GOOD[name].replace(old, new)}))
         if not any(told in b for b in bad): wrong.append("%s is not told: %s" % (what, bad))
-    long = GOOD["spec/rules.md"] + "".join("\n### 2.%d More\n\n%s line. It is one.\n" % (k, ("This", "Each", "These `line`")[k % 3]) for k in range(2, 160))
+    more = "".join("| 2.%d | [More](#2%d-more) |\n" % (k, k) for k in range(2, 160))
+    long = GOOD["spec/rules.md"].replace("| 2 | [Two]", more + "| 2 | [Two]") + "".join("\n### 2.%d More\n\n%s line. It is one.\n" % (k, ("This", "Each", "These `line`")[k % 3]) for k in range(2, 160))
     bad, _, _, _, _ = run(dict(GOOD, **{"spec/rules.md": long}))
     if bad: wrong.append("a long document of spec/ is refused: %s" % bad[:3])
     astray = GOOD["spec/rules.md"].replace("How to begin", "How to end")
-    bad, owner, _, _, _ = run(dict(GOOD, **{FOUNDATION: astray}))
+    bad, owner, _, _, _ = run(dict(GOOD, **{FOUNDATION: GOOD[FOUNDATION] + astray}))
     if bad or not any("How to end" in o for o in owner): wrong.append("a reference of the Foundation is not told as the owner's: %s %s" % (bad, owner))
     bad, owner, _, _, _ = run(dict(GOOD, **{"spec/rules.md": astray}))
     if owner or not any("How to end" in b for b in bad): wrong.append("a reference of a companion fails nothing: %s %s" % (bad, owner))
