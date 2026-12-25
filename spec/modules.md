@@ -205,15 +205,26 @@ text and the environ necessary for it. Nothing of the text is elaborated (LB 4.9
 
 A module may apply what the ranges around its declaration declare.
 
-```algol68 fragment
+```algol68 module logger.a68
 MODULE LOGGER =
-DEF INT fd = 2;
+DEF STRING mark = ": ";
     PUB STRING originator;
-    PUB PROC log = (STRING msg) VOID: write stderr ((originator /= "" | originator + ": " | "") + msg + REPR 10);
+    PUB PROC log = (STRING msg) VOID: print (((originator /= "" | originator + mark | "") + msg, newline));
     log ("beginning of log")
 POSTLUDE
     log ("end of log")
 FED
+```
+
+A program that accesses it:
+
+```algol68 program
+ACCESS LOGGER (originator := "reader"; log ("one line read"))
+```
+```output
+beginning of log
+reader: one line read
+reader: end of log
 ```
 
 ### 3.2 The prelude
@@ -837,8 +848,10 @@ interface mode access that module explicitly: for example a `DIAGNOSTIC` from mo
 
 Exports live in an object-file section named `.a68_exports`.
 
-An accessed module is found by its lowercase base name as `base.m68`, `base.so`, `base.a` or `base.o` in the current
-directory and the `-I`/`-L` directories, in that order. ga68 offers `-fmodules-map` and `-fmodules-map-file`.
+An accessed module is found by its lowercase base name as `base.m68`, `libbase.so`, `libbase.a` or `base.o`, in that order
+in each directory. The directories are those of `-I` and `-L`, then ga68's own and the system's, the current one last.
+
+ga68 offers `-fmodules-map` and `-fmodules-map-file`.
 
 ### 9.3 What bootstrap sources do not use
 
@@ -994,8 +1007,8 @@ The foreign functions an object takes for pure are lines `pa68 trusts NAME` of i
 
 ### 10.2 Programs as wholes
 
-PA/68 compiles programs as wholes. Every accessed module is given to the compiler as a prelude packet or found by its
-name (§10.11).
+PA/68 compiles a program as a whole. Every accessed module is given to the compiler as a prelude packet or found by its
+name (§10.11), as a source or as an interface (§10.1).
 
 1. The units stand in dependency order, the standard prelude first.
 2. They are lexed with one symbol table, and skeletoned and parsed in parallel (`DPAR FOR`).
@@ -1192,9 +1205,12 @@ newest invocation first. The constituents of a parallel clause of the Report are
 ### 10.6 Sessions and modules compiled for themselves
 
 The interactive engine elaborates every module when it first appears, before the input that brought it, and keeps it for
-the session. Access clauses invoke nothing there and no postlude is elaborated.
+the session. Access clauses invoke nothing there.
 
-The same holds where the last packet given is itself a module (a module compiled for itself; the runtime core).
+The postludes are elaborated at the end of the session, the newest module first.
+
+Where the last packet given is itself a module (a module compiled for itself; the runtime core), every module is elaborated
+once too and access clauses invoke nothing. No postlude is elaborated there.
 
 #### Inputs, and the modules they access
 

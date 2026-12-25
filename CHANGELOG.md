@@ -7,6 +7,8 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-25
 
+- **X257c2**: the companion on modules: a session elaborates the postludes at its end, the example of a module runs, and where the bootstrap
+  compiler looks for a module is said as it does.
 - **X257c**: the companion on modules (`spec/modules.md`) written anew with its contents and its numbers unchanged: a table of contents, the
   rules of the extensions and the implementation status under numbers of their own (7.1 to 7.9, 10.1 to 10.12).
 - **X257b3**: units whose records disagree on the manifest version or the memory-model mode have a code of their own, `E-MOD-23` (reserved). The
