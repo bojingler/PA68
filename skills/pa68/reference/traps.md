@@ -513,8 +513,11 @@ END
 
 ## Undefined values and the layout of numbers
 
-- The elements of a new row and a new variable are undefined until written (the engines happen to hand out zeros,
-  but characters differ between them): write what is read before it is read.
+- A new variable and the elements of a new row hold the *zero pattern* of their mode until they are written: zeros,
+  `FALSE`, blanks for characters, `NIL` for names. The Report leaves them undefined, and other implementations hand
+  out something else: write what is read before it is read where the program is to run there too.
+- A routine, a future and a united value that nobody gave have no such pattern. A call of the routine and `AWAIT` of
+  the future fail (`F-undefined-value`).
 - `print (i)` writes an integer in `int_width + 1` positions with its sign (`+42` behind 17 blanks), a real in
   floating form: print through `whole (i, 0)`, `fixed (x, 0, 2)` and `float` when the layout matters.
 - `fixed (x, 0, n)` and `whole (i, 0)` write the shortest text: `fixed (0.5, 0, 2)` is `.50`, with no zero before
@@ -528,4 +531,14 @@ END
 ```
 ```output
 42    +42 3.14 .50 +12.345e+2 3 -3
+```
+
+```algol68 program
+BEGIN
+  [1 : 3] CHAR name; [1 : 2] INT count; REF INT link; [1 : 2] BOOL done;
+  print (("<", name, ">", whole (count[2], 0), (REF INT (link) IS NIL | " nil " | " set "), done, newline))
+END
+```
+```output
+<   >0 nil FF
 ```

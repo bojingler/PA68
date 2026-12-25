@@ -1,0 +1,12 @@
+> >    
+> <   >
+> T
+> input 5:1:18: error F-bounds: index outside the bounds of the row in task main
+>                  +34
+> <  >
+>  F
+> T
+>              +128000
+> > <  ><  >
+> > < x >
+> 

@@ -1,0 +1,43 @@
+variable [   ] 32 32 32 blank before first 1 ...|...
+heap [   ] 32 32 32 blank before first 1 ...|...
+line of a page [   ] 32 32 32 blank before first 1 ...|...
+column [  ] 32 32 blank before first 1 ..|..
+row of rows [  ] 32 32 blank before first 1 ..|..
+trim [  ] 32 32 blank before first 1 ..|..
+flexible [] blank before none |
+flexible, copied [   ] 32 32 32 blank before first 1 ...|...
+vector [  ] 32 32 blank before first 1 ..|..
+module [  ] 32 32 blank before first 1 ..|..
+field [  ] 32 32 blank before first 1 ..|..
+field of an element [  ] 32 32 blank before first 1 ..|..
+a character of each [  ] 32 32 blank before first 1 ..|..
+string [] blank before none |
+bytes [                                ] 32 32 32 32 32 32 32 32 32 32 32 32 32 32 32 32 32 32 32 32 32 32 32 32 32 32 32 32 32 32 32 32 blank before first 1 ................................|................................
+bytes of an element [                                ] 32 32 32 32 32 32 32 32 32 32 32 32 32 32 32 32 32 32 32 32 32 32 32 32 32 32 32 32 32 32 32 32 blank before first 1 ................................|................................
+short bytes [        ] 32 32 32 32 32 32 32 32 blank before first 1 ........|........
+short bytes in a row [        ] 32 32 32 32 32 32 32 32 blank before first 1 ........|........
+copied [  ] 32 32 blank before first 1 ..|..
+blank zero nil
+turn 1 [   ] 32 32 32 blank before first 1 ...|...
+equal
+turn 2 [   ] 32 32 32 blank before first 1 ...|...
+equal
+loop [  ] 32 32 blank before first 1 ..|..
+loop [  ] 32 32 blank before first 1 ..|..
+united [   ] 32 32 32 blank before first 1 ...|...
+display [  ] 32 32 blank before first 1 ..|..
+loop yields [  +] 32 32 43 other before first 1 ..+|..+
+future [   ] 32 32 32 blank before first 1 ...|...
+wide 128 0
+wide in a row 128 0
+wide in a field 128 0
+word 64 0
+byte 8 0
+FFFFFFFF
+0-1 equal
+TTF no
+FFF
+<      >
+<   >
+<   >
+book [<   >] 60 32 32 32 62 other behind first 2 <...>|<...>

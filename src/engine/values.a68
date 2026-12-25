@@ -58,7 +58,8 @@ DEF
     amount (the difference of two bounds need not be an integer of the host: a row from max int down to -max int is
     empty, and its difference plus one wrapped to three) COMMENT
   PUB PROC extent = (INT lw, INT up) INT: (up < lw | 0 | up - lw + 1);
-  # a fresh row with the given bounds (lwb, upb pairs), cells undefined #
+  # a fresh row with the given bounds (lwb, upb pairs), cells undefined: its maker fills them (`initial_value` in INTERP with the zero
+    pattern of the mode, every other with the values the row is made of) #
   PUB PROC new_row = (INT dims, [] INT bounds, INT elem, INT env) REF RowVal:
     BEGIN REF [] INT lw = HEAP [1 : dims] INT, up = HEAP [1 : dims] INT, st = HEAP [1 : dims] INT;
           INT n := 1;

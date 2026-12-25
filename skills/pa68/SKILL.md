@@ -388,8 +388,9 @@ Each of these has its example, with what PA/68 says, in `reference/traps.md`.
   a mode declaration is elaborated at every application of the mode; a name made by a heap generator is older than
   every range of the program, so a routine that applies a declaration of the program cannot be assigned to it
   (`F-scope`).
-- The elements of a new row and a new variable are undefined until written (the engines differ in the characters
-  they hand out). `print (i)` writes an integer in `int_width + 1` positions with its sign: lay out through
+- A new variable and the elements of a new row hold zeros, `FALSE`, blanks or `NIL` until they are written; the
+  Report leaves them undefined, and other implementations differ.
+- `print (i)` writes an integer in `int_width + 1` positions with its sign: lay out through
   `whole (i, 0)`, `fixed (x, 0, 2)` and `float`. `fixed (0.5, 0, 2)` is `.50`, with no zero before the point.
 
 ## What costs time and storage on PA/68's engines

@@ -985,7 +985,7 @@ DEF
       BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
               REF Frame f = (a = 0 | frame OF act | frame_up (act, a));   # (X179b: the frame of the routine itself without a walk) #
               Value v = (f ISNT REF Frame (NIL) | (slots OF f)[b] | Value (undefined));
-              set_reg (act, pc, (is_undefined (v) | skip_value (m) | v))   # storage starts as the zero pattern of its mode #
+              set_reg (act, pc, (is_undefined (v) | skip_value (m) | v))   # (X259) a slot nobody wrote: it gets its mode, and so its zero pattern, here #
       END;
     PROC op_st = (REF Task task, REF Act act, INT pc) VOID:
       BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
@@ -1001,7 +1001,6 @@ DEF
               Value v = plain_name (reg (act, a));
               CASE v IN
                 (REF Cell cell): IF cell IS nil_cell THEN fail (task, "nil dereference", node OF in, "dereferencing NIL")
-                                 ELIF is_undefined (v OF cell) THEN set_reg (act, pc, skip_value (m))
                                  ELSE set_reg (act, pc, copy_value (v OF cell, current_env (act))) FI
               OUT fail (task, "implementation", node OF in, "dereferencing a value that is not a name")
               ESAC
@@ -1043,7 +1042,7 @@ DEF
       BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
               Value v = reg (act, a);
               CASE plain_name (v) IN
-                (REF StructVal s): BEGIN Value fv = v OF (fields OF s)[b]; set_reg (act, pc, (is_undefined (fv) | skip_value (m) | fv)) END,
+                (REF StructVal s): set_reg (act, pc, v OF (fields OF s)[b]),
                 (REF Cell cell): IF cell IS nil_cell THEN fail (task, "nil dereference", node OF in, "selection from NIL")
                                  ELSE CASE v OF cell IN
                                         (REF StructVal s): set_reg (act, pc, (fields OF s)[b]),
@@ -1123,22 +1122,20 @@ DEF
     COMMENT what a name refers to and the elements of a row are borrowed by the C function for the call (spec
       4.1).  The engine's names and rows are cells of its own, so the values are laid out in lent storage as C
       has them, the function gets the address, and what it may have written (the referent of a name, the
-      elements of a row behind a name) is taken back after the call: the call is a sequence point (3.2).
-      An undefined value lies there as zeros COMMENT
+      elements of a row behind a name) is taken back after the call: the call is a sequence point (3.2) COMMENT
     # (a scalar by its kind and size, not by a mode: the table of C objects outlives a compilation's modes) #
     PROC scalar_bytes = (INT k, INT sz) INT: (k = mk_bool | 1 |: k = mk_char | 4 |: k = mk_real | (sz = -1 | 4 |: sz > 0 | 16 | 8) | width_of_size (sz) OVER 8);
     PROC step_of_size = (INT sz) INT: BEGIN INT width = width_of_size (sz); (width = 8 | 0 |: width = 16 | 1 |: width = 32 | 2 | 3) END;
     PROC to_c_as = (TINT at, INT k, INT sz, Value v) VOID:
-      IF NOT is_undefined (v) THEN
-        PROC put_wide = VOID: BEGIN foreign_put_int (at, 8, low_word (v)); foreign_put_int (foreign_offset (at, 8), 8, high_word (v)) END;
-        CASE k IN
-          (sz > 0 | put_wide | foreign_put_int (at, scalar_bytes (k, sz), tint_of (int_of (v)))),
-          (sz > 0 | foreign_put_long_real (at, real_of (v)) | foreign_put_real (at, sz = -1, treal_of (real_of (v)))),
-          foreign_put_int (at, 1, tint_of (int_of (v))), foreign_put_int (at, 4, tint_of (int_of (v))),
-          (sz > 0 | put_wide | foreign_put_int (at, scalar_bytes (k, sz), tint_of (int_of_bits (bits_of (v)))))
-        OUT SKIP
-        ESAC
-      FI;
+      BEGIN PROC put_wide = VOID: BEGIN foreign_put_int (at, 8, low_word (v)); foreign_put_int (foreign_offset (at, 8), 8, high_word (v)) END;
+            CASE k IN
+              (sz > 0 | put_wide | foreign_put_int (at, scalar_bytes (k, sz), tint_of (int_of (v)))),
+              (sz > 0 | foreign_put_long_real (at, real_of (v)) | foreign_put_real (at, sz = -1, treal_of (real_of (v)))),
+              foreign_put_int (at, 1, tint_of (int_of (v))), foreign_put_int (at, 4, tint_of (int_of (v))),
+              (sz > 0 | put_wide | foreign_put_int (at, scalar_bytes (k, sz), tint_of (int_of_bits (bits_of (v)))))
+            OUT SKIP
+            ESAC
+      END;
     PROC from_c_as = (TINT at, INT k, INT sz) Value:
       BEGIN PROC wide_at = Value: wide_from (foreign_get_int (at, foreign_int64), foreign_get_int (foreign_offset (at, 8), foreign_int64));
             CASE k IN
@@ -1258,8 +1255,6 @@ DEF
       decides wrongly.  (Reading a character may note a code that is none: the note is the call's.) COMMENT
     PROC differ = (INT kd, INT sz, INT bytes, Value a, Value b, TINT was, TINT now) BOOL:
       IF was = tint_zero THEN TRUE   # (no storage to compare in: as changed, which is what was done before X75) #
-      ELIF is_undefined (a) THEN NOT is_undefined (b)
-      ELIF is_undefined (b) THEN TRUE
       ELSE to_c_as (was, kd, sz, a); to_c_as (now, kd, sz, b);
            BOOL differs := FALSE;
            FOR i FROM 0 TO bytes - 1 WHILE NOT differs DO
@@ -1273,14 +1268,14 @@ DEF
         FOR k TO nparts DO
           IF part_kind[k] /= mk_struct THEN
             Value mine = v OF part_cell[k];
-            IF (is_undefined (mine) | FALSE | differ (part_kind[k], part_size[k], part_bytes[k], mine, part_seen[k], was, now)) THEN
+            IF differ (part_kind[k], part_size[k], part_bytes[k], mine, part_seen[k], was, now) THEN
               to_c_as (part_at[k], part_kind[k], part_size[k], mine); part_seen[k] := mine
             FI
           FI
         OD;
         FOR k TO naway DO
           Value mine = v OF away_cell[k];
-          IF (is_undefined (mine) | FALSE | differ (away_kind[k], away_size[k], away_bytes[k], mine, away_seen[k], was, now)) THEN
+          IF differ (away_kind[k], away_size[k], away_bytes[k], mine, away_seen[k], was, now) THEN
             to_c_as (away_at[k], away_kind[k], away_size[k], mine); away_seen[k] := mine
           FI
         OD
@@ -2235,6 +2230,11 @@ DEF
     PROC arguments = (REF Act act, INT f, INT n) REF [] Value:
       BEGIN REF [] Value args = HEAP [1 : n] Value; FOR i TO n DO args[i] := reg (act, extra[f + i - 1]) OD; args END;
     PROC char_of_text = (STRING s) CHAR: (UPB s >= LWB s | s[LWB s] | REPR 0);
+    COMMENT (X259) the zero pattern of a mode: what storage starts with, and the value a SKIP yields.  A routine, a united value and a
+      future have none (D16; spec/manifest.md 12): `undefined`, which their use reports.  An integer of 128 bits is two words here as
+      in every result (`fit_as`); its readers take one word for zero as well, so no program tells that from its text.  The bits of
+      128 bits need the two: their widening to a row of truth values counts them COMMENT
+    Value zero_wide = boxed_wide (wide_zero);
     PROC skip_value = (INT m) Value:
       BEGIN INT k = kind (m);
             IF k = mk_struct THEN
@@ -2243,12 +2243,13 @@ DEF
             ELIF k = mk_row THEN
               INT cm = canonical_of (m); INT dims = count OF modes[cm]; [1 : 2 * dims] INT b;
               FOR d TO dims DO b[2 * d - 1] := 1; b[2 * d] := 0 OD; new_row (dims, b, child (t, cm, 1), 0)
-            ELSE (k = mk_int | Value (LENG 0) |: k = mk_real | Value (LONG 0.0) |: k = mk_bool | Value (FALSE) |: k = mk_char | Value (" ")
-                  |: k = mk_bits | Value (LENG 2r0) |: k = mk_ref | Value (nil_cell) |: k = mk_void | Value (EMPTY)
+            ELSE (k = mk_int | (size_of (m) > 0 | zero_wide | Value (LENG 0)) |: k = mk_real | Value (LONG 0.0) |: k = mk_bool | Value (FALSE) |: k = mk_char | Value (" ")
+                  |: k = mk_bits | (size_of (m) > 0 | zero_wide | Value (LENG 2r0)) |: k = mk_ref | Value (nil_cell) |: k = mk_void | Value (EMPTY)
                   |: k = mk_file OR k = mk_channel OR k = mk_format | Value (LENG 0) | Value (undefined))
             FI
       END;
-    # the value a generator's new location starts with: rows get their bounds, structures their fields #
+    # the value a generator's new location starts with: rows get their bounds, structures their fields, everything plain in them the
+      zero pattern of its mode (X259: put here, where the storage is made, so that no reader has to know that it was never written) #
     PROC initial_value = (REF Act act, INT m, INT f, INT n, INT env) Value:
       BEGIN INT k = kind (m);
             IF k = mk_row THEN
@@ -2280,6 +2281,7 @@ DEF
                 FOR q TO ne DO v OF nth_cell (r, q) := initial_value (act, elem, f + used, n - used, env) OD;
                 # a flexible row without elements: its ghost has the bounds the declarer gives the elements (RR 2.1.3.4.c) #
                 IF ne = 0 AND is_flex (m) THEN put_ghost (r, initial_value (act, elem, f + used, n - used, env), env) FI
+              ELSE Value first = skip_value (elem); REF [] REF Cell cs = cells OF r; FOR q TO UPB cs DO v OF cs[q] := first OD
               FI;
               r
             ELIF k = mk_struct THEN
@@ -2290,7 +2292,7 @@ DEF
                 INT used = slots_of_mode (fm); pos +:= used; left -:= used
               OD;
               HEAP StructVal := (fs, cm)
-            ELSE undefined
+            ELSE skip_value (m)
             FI
       END;
     PROC widened = (REF Act act, Value v, INT m, INT sm) Value:   # sm: the mode widened from #
@@ -2392,7 +2394,7 @@ DEF
               LONG INT sub = int_of (reg (act, extra[b OF in + 1])); INT lw = (lwb OF r)[1];
               IF sub < LENG lw OR sub > LENG (upb OF r)[1] THEN fail (task, "bounds", node OF in, "index outside the bounds of the row")
               ELSE REF Cell cell = (cells OF r)[offset OF r + (SHORTEN sub - lw) * (stride OF r)[1] + 1];
-                   set_reg (act, pc, (named | Value (cell) |: is_undefined (v OF cell) | skip_value (mode OF in) | v OF cell))
+                   set_reg (act, pc, (named | Value (cell) | v OF cell))
               FI
             ELSE # read the indexers #
                  # (in the language's integers, X86: what lies outside the row is said by the row's bounds.  An index beyond the host's
@@ -2420,7 +2422,7 @@ DEF
                  ELIF NOT trims THEN
                    [1 : d] INT index; FOR i TO d DO index[i] := SHORTEN sub[i] OD;   # (inside the row: integers of the host) #
                    REF Cell cell = element_cell (r, index);
-                   set_reg (act, pc, (named | Value (cell) |: is_undefined (v OF cell) | skip_value (mode OF in) | v OF cell))
+                   set_reg (act, pc, (named | Value (cell) | v OF cell))
                  ELSE # a new descriptor over the same cells: its bounds are at and at + (hi - lo), where the integers hold them (trim_up) #
                    INT nd := 0; FOR i TO d DO IF kindof[i] = 2 THEN nd +:= 1 FI OD;
                    REF [] INT lw = HEAP [1 : nd] INT, up = HEAP [1 : nd] INT, st = HEAP [1 : nd] INT;
@@ -3684,7 +3686,7 @@ DEF
       END;
     PROC hole_file_handle = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN
-        IF variant = 1 THEN REF Cell cell = cell_of (a1); r := (cell IS nil_cell | Value (LENG 0) |: is_undefined (v OF cell) | Value (LENG 0) | v OF cell)   # file handle #
+        IF variant = 1 THEN REF Cell cell = cell_of (a1); r := (cell IS nil_cell | Value (LENG 0) | v OF cell)   # file handle #
         ELSE r := a1 FI
       END;
     PROC hole_set_file_handle = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:

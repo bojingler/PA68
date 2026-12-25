@@ -1,0 +1,11 @@
+COMMENT fail_unwritten_name.a68 (X259): a name that nobody has given is NIL wherever its storage lies (decision D16): in a variable, a row,
+  a field, on the heap; to take its value fails, and says so COMMENT
+BEGIN
+  PROC nil = (REF INT r) STRING: (r IS NIL | "nil " | "a name ");
+  REF INT v; [1 : 2] REF INT row; STRUCT (INT k, REF INT p) s; REF [] REF INT h = HEAP [1 : 2] REF INT; FLEX [1 : 2] REF INT f;
+  print ((nil (v), nil (row[2]), nil (p OF s), nil (h[1]), nil (f[2]), new_line));
+  row[1] := LOC INT := 7;
+  print ((row[1], new_line));
+  INT seven = row[1];
+  print ((seven + row[2], new_line))
+END

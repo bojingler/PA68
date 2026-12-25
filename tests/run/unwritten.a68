@@ -1,0 +1,59 @@
+COMMENT unwritten - storage that a program reads before it has written into it holds the zero pattern of its mode (spec/manifest.md 12): a
+  blank for a character, zero, FALSE, no bit set, NIL, [1 : 0] for a flexible row, and that field by field and element by element in
+  what is made of them.  Read here are characters taken as a row (written out, compared, searched, joined), which a row, a trim, a column, a
+  field, a value of mode BYTES and storage used a second time give, words of 128 bits taken as a row of truth values, truth
+  values under operators and channels that are asked. COMMENT
+BEGIN
+  MODE Card = STRUCT (CHAR mark, [1 : 2] CHAR title, STRING note, BYTES key, LONG BITS flags, COMPL z, REF INT link);
+  PROC look = (STRING what, [] CHAR s) VOID:   # the text between brackets, its codes, against blanks, where the first blank is, joined #
+    BEGIN INT at := 0; [1 : UPB s] CHAR blanks; FOR i TO UPB s DO blanks[i] := " " OD;
+          print ((what, " [", s, "]")); FOR i TO UPB s DO print ((" ", whole (ABS s[i], 0))) OD;
+          print (((s = blanks | " blank" | " other"), (s < "!" | " before" | " behind"), (char_in_string (" ", at, s) | " first " + whole (at, 0) | " none"), " "));
+          STRING joined := s + "|"; joined +:= s;
+          FOR i TO UPB joined DO print ((joined[i] = " " | "." | joined[i])) OD; print (new_line)
+    END;
+  PROC truths = (STRING what, [] BOOL t) VOID:
+    BEGIN INT set := 0; FOR i TO UPB t DO (t[i] | set +:= 1) OD; print ((what, " ", whole (UPB t, 0), " ", whole (set, 0), new_line)) END;
+
+  [1 : 3] CHAR line; look ("variable", line);
+  REF [] CHAR far = HEAP [1 : 3] CHAR; look ("heap", far);
+  [1 : 2, 1 : 3] CHAR page; look ("line of a page", page[2, ]); look ("column", page[, 3]);
+  [1 : 2] [1 : 2] CHAR words; look ("row of rows", words[2]); look ("trim", line[2 : 3]);
+  FLEX [1 : 0] CHAR text; look ("flexible", text); text := line; look ("flexible, copied", text);
+  REF [] CHAR kept = VEC [1 : 2] CHAR; look ("vector", kept);
+  MODULE Store = DEF PUB [1 : 2] CHAR shelf; SKIP FED; ACCESS Store (look ("module", shelf));
+
+  Card card; [1 : 2] Card deck;
+  look ("field", title OF card); look ("field of an element", title OF deck[2]); look ("a character of each", mark OF deck);
+  look ("string", note OF card); look ("bytes", key OF card); look ("bytes of an element", key OF deck[1]);
+  SHORT SHORT BYTES small; [1 : 2] SHORT SHORT BYTES smalls; look ("short bytes", small); look ("short bytes in a row", smalls[2]);
+  Card copy := card; look ("copied", title OF copy);
+  print (((mark OF card = " " | "blank" | "other"), (RE z OF card = 0 AND IM z OF card = 0 | " zero" | " other"), (link OF card IS REF INT (NIL) | " nil" | " name"), new_line));
+
+  # storage used a second time: a routine called again, the body of a loop #
+  PROC used = (INT turn) VOID: BEGIN [1 : 3] CHAR own; SHORT BYTES pack; look ("turn " + whole (turn, 0), own); (pack = short_bytes_pack ("                ") | print (("equal", new_line))); FOR i TO 3 DO own[i] := "x" OD; pack := short_bytes_pack ("zzzz") END;
+  used (1); used (2);
+  TO 2 DO [1 : 2] CHAR own; look ("loop", own); own := "yy" OD;
+
+  # through what takes a value along: a union, a display, a parallel loop, a future #
+  UNION (INT, [] CHAR) either = line; (either | ([] CHAR s): look ("united", s) | print (("no row", new_line)));
+  [] [] CHAR pair = (words[1], words[2]); look ("display", pair[2]);
+  [] STRING parts = DPAR FOR i TO 3 DO [1 : 2] CHAR own; (own = "  " | own + "+" | own + "-") OD; look ("loop yields", parts[3]);
+  FUT [] CHAR later = ASYNC (line); look ("future", AWAIT later);
+
+  # words of 128 bits, and the others beside them #
+  LONG BITS wide; [1 : 2] LONG LONG BITS wides; BITS word; SHORT SHORT SHORT BITS byte;
+  truths ("wide", wide); truths ("wide in a row", wides[2]); truths ("wide in a field", flags OF deck[2]); truths ("word", word); truths ("byte", byte);
+  print ((byte, new_line));
+  LONG INT long; [1 : 2] LONG INT longs; print ((whole (long, 0), whole (longs[2] - LONG 1, 0), (long = longs[1] | " equal" | " other"), new_line));
+
+  # truth values under operators, channels that are asked #
+  [1 : 2] BOOL marks; STRUCT (BOOL t, INT k) sign; [1 : 2] CHANNEL ways; CHANNEL way;
+  print ((NOT marks[1], NOT t OF sign, marks[1] OR marks[2], (NOT marks[2] | " no" | " yes"), new_line));
+  print ((estab_possible (ways[1]), estab_possible (ways[2]), estab_possible (way), new_line));
+
+  # written out through a list, a format, a book #
+  [1 : 2] STRUCT (CHAR a, [1 : 2] CHAR t) records; print (("<", records, ">", new_line));
+  printf (($ "<" g ">" l $, line)); printf (($ "<" 3a ">" l $, line));
+  STRING taken := ""; FILE book; associate (book, taken); put (book, ("<", line, ">")); close (book); look ("book", taken)
+END

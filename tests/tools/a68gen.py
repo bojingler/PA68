@@ -331,6 +331,22 @@ class Gen:
         if mode == BITS: return "show (whole (ABS %s, 0))" % e
         raise ValueError(mode)
 
+    def unwritten(self):
+        """(X259) storage that the program reads before it has written to it (the pa68 profile: the zero pattern of the mode is
+        PA/68's rule, the Report and Algol 68 Genie leave the value undefined): a clause that declares it, reads it as one
+        value and shows what it read.  The shapes in turn from what is written so far; no draw, and no line of its own"""
+        if self.profile != "pa68" or len(self.lines) % 5 != 2: return ""
+        n = 1 + self.counter % 4; turn = (len(self.lines) + self.counter) % 8
+        return " " + [
+            'BEGIN [1 : %d] CHAR ux; show ("[" + ux + "]") END;' % n,
+            'BEGIN REF [] CHAR ux = HEAP [1 : %d] CHAR; INT uk := 0; show (((ux = %d * " ") | "blank " | "other ") + (char_in_string (" ", uk, ux) | whole (uk, 0) | "none")) END;' % (n, n),
+            'BEGIN [1 : 2] BYTES ux; [] CHAR uy = ux[2]; show ("<" + uy + ">" + whole (UPB uy, 0)) END;',
+            'BEGIN LONG BITS ux; [] BOOL uy = ux; INT us := 0; FOR uq TO UPB uy DO (uy[uq] | us +:= 1) OD; show (whole (1000 * us + UPB uy, 0)) END;',
+            'BEGIN PROC up = STRING: BEGIN [1 : %d] CHAR ux; STRING us = ux; FOR uq TO %d DO ux[uq] := "x" OD; us END; show (up + "," + up) END;' % (n, n),
+            'BEGIN [1 : 2] STRUCT (CHAR a, [1 : %d] CHAR t, INT k) ux; show ("(" + t OF ux[2] + a OF ux[1] + whole (k OF ux[2], 0) + ")") END;' % n,
+            'BEGIN [1 : %d] CHAR ux; PROC (REF CHAR, INT) INT uc = NEST C "wcsnlen"; show (whole (uc (ux[1], %d), 0)) END;' % (n, n),
+            'BEGIN [] STRING us = DPAR FOR uq TO 3 DO ([1 : %d] CHAR ux; ux + whole (uq, 0)) OD; show (us[2] + ";") END;' % n][turn]
+
     # ---- declarations ----
     def declaration(self):
         k = self.r.randint(0, 22)
@@ -669,7 +685,7 @@ class Gen:
                 v = self.pick(vs); self.emit("%s := %s;" % (v.name, self.bounded(v.mode, self.expr(v.mode, 1)))); return
         if k == 4:
             mode = self.pick(SCALARS + ([LONGINT, BITS] if self.wide else [])) if self.reals else self.pick([INT, BOOL, CHAR, STRING])
-            self.emit(self.show(mode, self.expr(mode, 1)) + ";"); return
+            self.emit(self.show(mode, self.expr(mode, 1)) + ";" + self.unwritten()); return
         if k == 5 and depth < 3:
             # what an enquiry declares is seen by every part after it, a later enquiry included (RR 3.4.2.a)
             opened = self.enquiry(); self.emit("IF %s%s THEN" % (opened, self.bool_expr(1))); self.block(d, declarations=bool(opened))
@@ -857,7 +873,7 @@ class Gen:
             self.emit("show (fixed (%s, %s, 3));" % (self.real_expr(1), self.pick(["12", "-12", "0"]))); return
         # the default: show something
         mode = self.pick([INT, BOOL, STRING])
-        self.emit(self.show(mode, self.expr(mode, 1)) + ";")
+        self.emit(self.show(mode, self.expr(mode, 1)) + ";" + self.unwritten())
 
     def cargo(self):
         """(X244) united values with a long real among their constituents beside a name, a LONG INT and a COMPL, whose

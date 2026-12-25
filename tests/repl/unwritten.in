@@ -1,0 +1,14 @@
+[1 : 3] CHAR line; LONG BITS wide; STRUCT (CHAR c, BOOL b) rec; SHORT BYTES pack; REF [] CHAR far = HEAP [1 : 2] CHAR
+line
+"<" + line + ">"
+line = "   "
+([1 : 2] INT a; a[(line = "   " | 3 | 1)])
+UPB far + ABS far[2]
+"<" + far + ">"
+rec
+pack = short_bytes_pack ("                ")
+(INT set := 0; [] BOOL t = wide; FOR i TO UPB t DO (t[i] | set +:= 1) OD; UPB t * 1000 + set)
+PROC used = STRING: BEGIN [1 : 2] CHAR own; STRING was = "<" + own + ">"; own := "zz"; was END
+used + used
+line[2] := "x"
+"<" + line + ">"

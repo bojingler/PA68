@@ -1,0 +1,1 @@
+fail_unwritten_name.a68:10:22: error F-nil-dereference: dereferencing NIL in task main

@@ -1,0 +1,34 @@
+COMMENT unwritten - what a C function sees of storage that the program has not written: the zero pattern of the mode (spec/manifest.md 12), so
+  a blank, 32, for a character, lent behind a name, in a row, in a trim and a column, in a structure behind a name and by value, and
+  zeros for the rest.  What the function writes there comes back.  (The C functions: tests/ffi/ffitest.c.) COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PROC (REF BOOL, REF CHAR) VOID c_flip = NEST C "ffitest_flip";   # NOT the one, the character behind the other #
+  PROC ([] CHAR, CHAR) INT c_count = NEST C "ffitest_count_char";   # how often the character stands in the row #
+  PROC (REF [] CHAR) INT c_first = NEST C "ffitest_first_scribbled_chars";   # the code of the first element, which becomes an X #
+  PROC (REF [] CHAR) VOID c_upper = NEST C "ffitest_upper";
+  MODE Text = STRUCT (CHAR c, BOOL t);
+  PROC (Text) Text c_text = NEST C "ffitest_s_text";   # the character behind it, NOT the truth value #
+  PROC ([] INT) INT c_sum = NEST C "ffitest_sum";
+  PROC show = ([] CHAR s) VOID: BEGIN print ("["); FOR i FROM LWB s TO UPB s DO print ((ABS s[i] < 32 OR ABS s[i] > 126 | "?" | s[i])) OD; print ("] ") END;
+
+  # a character behind a name: a variable, an element, a field #
+  CHAR c; BOOL b; c_flip (b, c); print ((c, (b | "T" | "F"), " "));
+  [1 : 3] CHAR row; c_flip (b, row[2]); show (row);
+  Text one; c_flip (t OF one, c OF one); print ((c OF one, (t OF one | "T" | "F"), new_line));
+
+  # rows: a value, a trim, a column, behind a name #
+  [1 : 5] CHAR line; [1 : 4, 1 : 3] CHAR page;
+  print ((whole (c_count (line, " "), 0), " ", whole (c_count (line[2 : 4], " "), 0), " ", whole (c_count (page[, 2], " "), 0), " ", whole (c_count (page[3, ], REPR 0), 0), new_line));
+  print ((whole (c_first (line), 0), " ", whole (c_first (page[2, ]), 0), " ")); show (line); show (page[2, ]); show (page[, 1]); print (new_line);
+  REF [] CHAR far = HEAP [1 : 3] CHAR; far[2] := "q"; c_upper (far); show (far); show ("|" + far + "|"); print (new_line);
+
+  # a structure by value, out of a variable and out of a row #
+  Text word, [1 : 2] Text words; Text after = c_text (word), last = c_text (words[2]);
+  print ((c OF after, (t OF after | "T" | "F"), " ", c OF last, (t OF last | "T" | "F"), " ", c OF c_text (c_text (word)), new_line));
+
+  # storage used a second time #
+  PROC again = (INT turn) VOID: BEGIN [1 : 3] CHAR own; INT n; print ((whole (c_count (own, " "), 0), whole (n, 0), " ")); FOR i TO 3 DO own[i] := "z" OD; n := turn END;
+  again (1); again (2);
+  [1 : 4] INT numbers; print ((whole (c_sum (numbers), 0), new_line))
+END

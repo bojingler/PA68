@@ -5,17 +5,24 @@ sentences, those of the days before a line, older work a line for a work package
 the message of its commit (`git show <hash>`; a subject begins with the slice's name, so `git log --grep='^X34:'`
 finds one), and what stays true is in `doc/` and `spec/`. What comes next is in `ROADMAP.md`.
 
+## 2026-12-25
+
+- **X259a**: storage that nobody has written holds the zero pattern of its mode under the reference interpreter too, wherever
+  it is read. It held a mark that each reader had to translate: a row of characters came as `???` where it was printed,
+  joined, compared or searched, a C function saw a null character for a blank, and an unwritten `LONG BITS` taken as a
+  row of truth values ended the first-stage interpreter. The pattern is written where the storage is made.
+
 ## 2026-12-24
 
-- **X256c**: the interactive engine starts the C compiler, `readelf` and `objcopy` without a shell, so `TMPDIR` may name a
+- **X256c** `84f929e`: the interactive engine starts the C compiler, `readelf` and `objcopy` without a shell, so `TMPDIR` may name a
   directory with a blank, a quote, a semicolon or `$(...)`, which was run as a command; the wrappers and the link helper
   take such names too. A C symbol `main` in a hole is `E-FFI-17` on every engine (a linked program called itself, an
   interpreter crashed), no engine exports its `main`, and an input whose object cannot be built leaves nothing behind.
-- **X256b**: a unit given to a session with `--standard` is treated as one given with `--prelude`, by both engines: elaborated
+- **X256b** `3eb3631`: a unit given to a session with `--standard` is treated as one given with `--prelude`, by both engines: elaborated
   before the first prompt, told once where it does not compile, and the session does not begin (status 2) where it fails
   or stops. The interpreting session left it to the first input, whose failure it seemed, told an error at every input
   and nothing without one.
-- **X256a**: a program's C libraries find one another's functions and objects by one rule on every engine: the preloaded
+- **X256a** `8ecbce1`: a program's C libraries find one another's functions and objects by one rule on every engine: the preloaded
   ones, the program's in the order named, the C library, their dependencies. Under the interpreters a library's own calls
   went to the interpreter and its C library first, also calls of its own functions; in linked programs the program's own
   routines, `main` and the runtime were in the libraries' way, and a hole onto `floor`, `cbrt` and fifty more of libm was
@@ -69,136 +76,27 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-23
 
-- **V7d** `ce3a925`: the bodies of pure `DPAR FOR` loops run on CUDA's devices. The new module `NVPTX` writes every eligible body as
-  PTX beside its OpenCL C text (`pa68ir --vec-texts` prints both), with the `.rn` form of every operation and the flag
-  where the host's value is not a plain one; in managed memory the rows are read where they lie, with `cuda:copies` they
-  are packed as for OpenCL. A text is compiled by the driver without waiting and loaded only while the device is idle,
-  because a load was measured to wait for every kernel of the context; OpenCL's build waits too, and looks first now.
-  A text of fifty statements costs a compilation a sixth of the storage it did, and `pa68ir --vec-texts` a fortieth.
-  The texts are read by a checker of our own and by `ptxas`, computed by the driver's stand-in, which holds every
-  access to the launch's places, and run on the device under `compute-sanitizer`.
-- **X253** `0500cbf`: the checks that bound a cost say the same beside any load. Seven that timed a call, an element or a value
-  count instructions now (`tests/tools/steps.py`: the processor stops behind every one), and two that timed the tools of
-  the bootstrap stage count the basic blocks they pass (`make counted`), in a tenth and in half of the time.
-  Co-execution is judged within each division, a session by the processor time of its threads, and a start's time
-  against a C program that asks the system for as much. Where a round is beyond a bound a check makes all its further
-  rounds and judges them together (`tests/tools/timed.py`). `NOT HAD name: why` is the line of a figure the machine did
-  not give, and the nightly's report counts it.
-- **X254** `dc48463`: the manifest, the companions M, F and V, the conformance statement and `spec/observability.md` say what is built:
-  every row of the conformance statement is implemented, chosen by the manifest or excluded by name, `spec/modules.md` has
-  no renaming on import, and their references name the chapters that `doc/` has now. `make check-docs` fails for a
-  reference in them that leads nowhere, as it does in `doc/`; the Foundation Specification is not touched.
-- **X248** `81ee9c4`: the interface of a module compiled apart says of every pure routine, and of every value that holds or yields
-  one, whether the compiler checked it (`verified`: no function of C can be the value or be applied by it), checked it
-  over something trusted (`verified-over-trusted`) or took a declaration at its word (`trusted`: a hole `NEST PURE C`, a
-  second name of one, what a name holds or a routine handed over yields); the marks go on through modules (decision
-  D131; `doc/foreign.md`, "Functions that are taken for pure"). An object and a program name the C functions their texts
-  take for pure in the section `.pa68`. The format of an interface is 4: compile modules again; one whose key or digest
-  was changed is `E-MOD-20`, where an assembler refused the program. `tests/sep/trust`, `trust_ways`, `trust_names`,
-  `trust_joined`, `trust_many`, `trust_record`, `trust_standard`, and two texts in `lookupcost-check.py`. Two more hold
-  what X252b repaired beside the places: a pure operator whose text the interface does not carry was a hole without a
-  mode, and every program that accessed the module was refused (`E-FFI-1`; `ROWS` of the library, compiled for itself,
-  was such a module): `tests/sep/pure_ops`, `pure_sources`.
-- **X252e** `e594cba`: a program linked from modules compiled apart, of which one is compiled under other checks (`--check`) and
-  has a routine put in place in another by `--opt`, held a gigabyte from its start and took a third of a second for it:
-  its objects were noted in a table that only sessions read. `startcost-check.py` starts such a program and bounds the
-  storage.
-- **X252d** `a94260e`: a failure in a module compiled apart names its place also where the text that failed is another module's,
-  or the standard environment's, and `--opt` has put it in place there: the message began with `?` (`?: error
-  F-bounds`). So do a task's path and the report of the vector generators. A text among joined declarations is told
-  where the source has it. `tests/sep/foreign_places`, `tests/sep/joined_places`; `publics-gen.py` compares the place.
-- **X252c** `22b7191`: a yield is judged by the environ its call stands in, with `--opt` as without. The optimiser took away the
-  bracket of a block, and put a routine in place in a loop, a conformity alternative or a clause with a label without
-  one, where only the check of a yield observed it: a false `F-scope`. The same without the optimiser for a call
-  directly in the enclosed clause of an access clause that declares nothing. The price is an age taken at every turn of
-  a loop where such a routine is put in place: nothing to be seen natively, and through C up to 1.3 times in a loop that
-  does nothing else. `tests/run/yields_in_place.a68`, `tests/mod/yield_in_access.a68`,
-  `tests/mod/clause_yield_in_access.a68`, `tests/opt/yield_environs.a68`, `tests/ir/access_yield.a68`, and four that
-  fail.
-- **X252b** `7dd1b64`: what a module compiled apart publicizes. In a module compiled with `-c`, natively or through C, a comma
-  followed by a new declaration, of the same kind or another, publicized or hidden (`PUB INT a = 1, PUB INT b = 2;`,
-  `INT a = 1, REAL b = 2.5;`), shifted the places of all that stood behind it: an accessor read another value or called
-  another routine of the module, without a word, or did not link. A comma behind which the list goes on (`PUB INT a = 1,
-  b = 2;`) was right, and so were programs compiled from the sources. The places come from the module's tree now, by one
-  rule for the writer and the reader of an interface; modules must be compiled again, which the compiler asks for (the
-  interface's format is 3). Other causes had to do with values that are or hold routines. A module that a head accesses
-  had no places in the object, so that a value of the wrong place could be read (a crash, a symbol the linker did not
-  find) and a routine kept beyond its module was no `F-scope`; a value whose clause declares a routine of its own, an
-  operator defined so, and a second name of a routine where only the accessor is optimised did not link. A program
-  compiled apart now means what it means whole, its scope failures included: a routine over a module's declarations that
-  a `HEAP` name kept, or a variable older than the module, was let through where the modules were compiled apart and the
-  module's head accessed another one; that is `F-scope` now, as it always was compiled whole. Keep such a routine in a
-  variable declared inside the access clause, or in one of the module's own. `E-IR-100` is a guard for a place that does
-  not agree. Three modules that no accessor could use are taken: one that defines the operator `=` (publicized, it ended
-  the compiler), one with a public routine that accesses a module its prelude declares, and one with a public routine
-  that ends in a loop whose condition has a semicolon. `tests/sep/joined`, `tests/sep/text_sources`,
-  `tests/sep/value_scopes`, and generated programs with a model (`tests/tools/publics-gen.py`, `make fuzz-publics`).
-- **X252a** `c11a762`: a routine text or a format that a module makes over what another module declares has the scope of the
-  newest module whose declarations it applies. A routine of a module that yields a text over its own declarations and an
-  accessed module's failed with `F-scope` at its call, and a routine of the newer of two modules over the older one
-  alone could not be kept by a variable of the older one, where each is invoked by an access clause of its own, the
-  clause of a module's prelude included; on every engine, with and without the optimiser. Over several others it has the
-  scope of the newest of them, in a module of a range too: that one may keep it. And one more failure: a module's
-  routine over a variable of a clause of its own and over what an accessed module declares, yielded out of that clause,
-  passed for as old as that module and read a variable whose clause had ended; that is `F-scope` now (declare the
-  variable outside the clause). `tests/mod/scope_between.a68`, `scope_around.a68`, `scope_two_others.a68`,
-  `scope_three_others.a68`, `scope_range_module.a68`, `scope_not_invoked.a68`, and eight that fail. A module given with
-  `--prelude` that nothing invokes draws no `W-scope` any more for a variable of its own that it gives a routine of a
-  module the program invokes.
-- **X251e** `1db17bc`: **a program without `--gnu` that declares a dyadic `SET`, `CLEAR`, `TEST`, `FLOOR`, `ANDF`, `ORF`, `ANDTH`, `OREL`,
-  `THEF` or `ELSF` now needs a `PRIO` for it**, as for any other word (`E-SYN-30`). These words of GNU Algol 68 had a priority in
-  every program, which nothing said. With `--gnu` they have it still; a module and an input of a session declare theirs. A
-  session takes a priority that a later input declares (it kept the first), and `MODE TEST` of an input is known in the next.
-  The interface of a module compiled with `--gnu -c` is read in that dialect: such a module could be refused where it was used.
-- **X251d** `417a9b6`: `SET`, `CLEAR` and `TEST` of `--gnu` are those of GNU Algol 68's manual: bit n is the n-th least significant,
-  counted from 0, and outside the width the operand and `FALSE`. They counted from 1 at the other end. They are there for
-  `SHORT SHORT SHORT BITS` too, and their priority is 7, as in GNU Algol 68.
-- **X251c** `d0c7b68`: `L bits pack` of more truth values than the width is `F-bounds` under the bounds check, as the Report leaves it
-  undefined, and the last `L bits width` of them without it. `long bits pack` keeps all 128: it kept 64, and natively the
-  upper half of the value was what the storage held before. Programs that packed a longer row, as `bits_pack (LONG 16r1)`
-  does, fail now: write `SHORTEN LONG 16r1`.
-- **X251b** `8d1d126`: `bytes pack` of a text longer than the mode holds wrote behind its row where the bounds check was off (a
-  segmentation fault natively), and `ELEM` of bytes read outside it. Both ask themselves now: `F-bounds` with the check,
-  with words of their own, and without it the first `L bytes width` characters and the null character, on every engine.
-- **X251a** `68b91c1`: `n ELEM b` with a place the bits have not (`0 ELEM b`, `70 ELEM b`) is `F-bounds` at the formula under the
-  bounds check, on every engine and at every size: the Report writes it as a subscript (RR 10.2.3.8.k). It ended the
-  reference interpreter of the first stage with its host's error and was `FALSE` elsewhere, which it still is where the
-  check is off, now on every engine. Natively the operator is written in place: a constant place needs no test, and a
-  loop over the bits of a word is a tenth and more faster than before; through C it takes up to a tenth longer.
-- **X250f** `03a2fe3`: `get bin` gives every character that `put bin` put, in a book that is read in again too. In a file on the
-  stand back channel or an associated string a byte 12 of a value was taken for the end of a page: a wrong value
-  without a word (-1.0 for -2.0), or a failure. Such a book also keeps its characters when it is written a second time,
-  and `put bin` replaces a 10 or a 12 where it stands. A line that the program ended between two values is passed with
-  its event routine, the end of a stream has no character 10 that is not there, and `get bin` calls the routine for the
-  logical end. A text with a page end and no newline before it is written back as it was read (a newline came before
-  the form feed). On an output stream a byte 10 or 12 put over a character behind `backspace` is `F-transput`: the line
-  ended there, and the file held another value. `tests/tools/bookops-check.py` holds binary transput to a model of the
-  book.
-- **X250e** `ddcee60`: the browser's engine reads what is no number from a binary file as no number (without the check `real`):
-  the NaN that an operation of a `LONG REAL` makes had the bytes of the x87 format there, which are a number in
-  another, and the program got 0.
-- **X250d** `93a1971`: `get bin` reads every value of the two smallest reals: 256 to 448 of a `SHORT SHORT REAL` and 4 and 6 of a
-  `SHORT SHORT SHORT REAL` ended the program with `F-real-exception`, because their bytes were taken for infinities.
-  Without the check `real` an infinity of these sizes came back from a binary file as one, and comes back as no number.
-- **X250c** `884811f`: what `put` and `putf` write of a bits value is read back. `get` lost the upper half of a `LONG BITS`
-  without a word and took a blank or the end of a line before a truth value for an error; `putf` wrote digits of
-  another number for a `LONG BITS` whose first bit is set, and for the least `LONG INT`; `getf` cut off digits that
-  denote more bits than the size has, which is a value error now.
-- **X250b** `5a536ee`: `get`, `read`, `getf` and `readf` take complex numbers of every size, alone, in rows and in structures,
-  each part rounded once in the format of the size. A `LONG COMPL` or a `SHORT COMPL` was read as two reals, so the
-  `I` that `put` writes between them was a character error, and a complex pattern was a value error for them. What was
-  taken for them is refused now: a text of two reals without the mark, and two real pictures, or two `g`, for one
-  number. As in the Report each part is given when it is read, and the second is read also where the first does not fit.
-- **X250a** `e09d165`: a `SHORT SHORT REAL` and a `SHORT SHORT SHORT REAL` are read in their own formats, with and without a
-  format text: they were read as `REAL` and shortened, so a text beside the middle of two values was rounded twice
-  (`1.0625000000000000000000000001` was 1.0, now 1.125), and one beyond the largest value (`465`) ended the program with
-  `F-real-exception` where the routine for value errors is called now.
-- **X246** `d1a761f`: the documents of `doc/` are written anew for Beta 1: what a thing does, without history, measurements and
-  names of changes, in sections by what a reader looks for. A long one is an overview with chapters in a directory of
-  its name (`doc/cabi/`, `doc/libraries/`), and `doc/modules.md` is new. `doc/README.md` lists the documents by
-  question. A new check, `make check-docs`, holds every reference to a document or a section of one in the whole
-  repository, the rules the documents are written by, and their examples, which run on two engines. `make install` puts
-  the directories of `doc/` in place too.
+- **V7d** `ce3a925`: the bodies of DPAR FOR loops run on CUDA's devices
+- **X253** `0500cbf`: the checks that bound a cost say the same beside any load
+- **X254** `dc48463`: the manifest and the companions say what has been built
+- **X248** `81ee9c4`: an interface says whether a purity was checked or is trusted
+- **X252e** `e594cba`: a linked program makes no table of a session's checks
+- **X252d** `a94260e`: an object has the places of the other units' texts in its code
+- **X252c** `22b7191`: a yield is judged by the environ its call stands in
+- **X252b** `7dd1b64`: the places of what a module compiled apart publicizes
+- **X252a** `c11a762`: the scope of a routine that one module makes over another's names
+- **X251e** `1db17bc`: the priorities of GNU Algol 68's words belong to --gnu
+- **X251d** `417a9b6`: SET, CLEAR and TEST of --gnu are GNU Algol 68's
+- **X251c** `d0c7b68`: bits pack takes no more truth values than the width
+- **X251b** `8d1d126`: bytes pack and ELEM of bytes stay inside a value unchecked
+- **X251a** `68b91c1`: ELEM of bits is a subscript, outside the width too
+- **X250f** `03a2fe3`: binary input gives every character that binary output put
+- **X250e** `ddcee60`: what is no number stays none in the browser's engine
+- **X250d** `93a1971`: binary input of every value of the two smallest reals
+- **X250c** `884811f`: bits values and the least integer are read as they are written
+- **X250b** `5a536ee`: complex numbers of every size on input
+- **X250a** `e09d165`: the two smallest reals are read in their own formats
+- **X246** `d1a761f`: a section is named with the chapter that has it, and check-docs
 
 ## 2026-12-22
 
