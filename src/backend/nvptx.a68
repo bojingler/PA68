@@ -292,8 +292,13 @@ DEF
               FI
         END;
       PROC immediate = (INT i, STRING value) VOID: copied (i, value);
+      # (X259d) the zero pattern of the mode, as the host has it: a character's is a blank #
       handler[io_skip] := (INT i) VOID:
-        CASE class_of_value (i) IN immediate (i, "0"), immediate (i, "0"), immediate (i, "0d0000000000000000"), immediate (i, "0f00000000") OUT SKIP ESAC;
+        CASE class_of_value (i) IN
+          immediate (i, "0"), immediate (i, (px_kind (mode OF instrs[i]) = mk_char | "32" | "0")),
+          immediate (i, "0d0000000000000000"), immediate (i, "0f00000000")
+        OUT SKIP
+        ESAC;
       handler[io_const] := (INT i) VOID:
         BEGIN Instr in = instrs[i]; INT m = mode OF in, a1 = a OF in;
               STRING s = (a1 >= 1 AND a1 <= UPB symbols | symbols[a1] | "");

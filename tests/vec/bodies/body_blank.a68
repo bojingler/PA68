@@ -1,0 +1,16 @@
+COMMENT body_blank.a68 (X259d): values that nobody gave in the bodies of parallel loops, a SKIP and a choice without the part that would
+  yield: the zero pattern of the mode, a blank for a character, on a device as on the host COMMENT
+BEGIN
+  INT n = 100000; [1 : n] INT a; FOR i TO n DO a[i] := i MOD 7 OD; REF [] INT va = VEC [1 : n] INT; va := a;
+  REF [] INT r1 = VEC [1 : n] INT, r2 = VEC [1 : n] INT, r3 = VEC [1 : n] INT, r4 = VEC [1 : n] INT, r5 = VEC [1 : n] INT; REF [] REAL r6 = VEC [1 : n] REAL;
+  r1 := DPAR FOR i TO n DO BEGIN CHAR c := (va[i] = 1 | "a" | SKIP); ABS c END OD;
+  r2 := DPAR FOR i TO n DO ABS CHAR ((va[i] = 2 | "b")) OD;                                     { no ELSE part }
+  r3 := DPAR FOR i TO n DO BEGIN CHAR c = CASE va[i] IN "x", "y" ESAC; (c = " " | 1 |: c = "x" | 20 | 300) END OD;  { no OUT part }
+  r4 := DPAR FOR i TO n DO BEGIN INT t := 0; FOR k TO 3 DO CHAR c := (k = va[i] | "0" | SKIP); t +:= (c = "0" | 100 |: c = " " | 1 | 0) OD; t END OD;
+  r5 := DPAR FOR i TO n DO BEGIN INT k := (va[i] = 1 | 5 | SKIP); BOOL b := (va[i] = 2 | TRUE | SKIP); BITS w := (va[i] = 3 | 16rff | SKIP);
+                                 SHORT SHORT INT h := (va[i] = 4 | SHORTEN SHORTEN 9 | SKIP); k + (b | 10 | 1) + ABS w + LENG LENG h END OD;
+  r6 := DPAR FOR i TO n DO BEGIN REAL x := (va[i] = 1 | 2.5 | SKIP); SHORT REAL y := (va[i] = 2 | SHORTEN 1.5 | SKIP); x + LENG y + 0.5 END OD;
+  PROC add = (REF [] INT r) INT: BEGIN INT s := 0; FOR i TO n DO s +:= r[i] OD; s END;
+  REAL f := 0; FOR i TO n DO f +:= r6[i] OD;
+  print ((whole (add (r1), 0), " ", whole (add (r2), 0), " ", whole (add (r3), 0), " ", whole (add (r4), 0), " ", whole (add (r5), 0), " ", fixed (f, 0, 1), new_line))
+END

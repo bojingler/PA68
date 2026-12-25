@@ -204,7 +204,8 @@ DEF
                             " >= as_long((ulong)", c1, " - (ulong)", b1, ") : 1))"))
               FI
         END;
-      handler[io_skip] := (INT i) VOID: (type_of_value (i) /= "" | def (i, "0"));
+      # (X259d) the zero pattern of the mode, as the host has it: a character's is a blank #
+      handler[io_skip] := (INT i) VOID: (type_of_value (i) /= "" | def (i, (cl_kind (mode OF instrs[i]) = mk_char | "32" | "0")));
       handler[io_const] := (INT i) VOID:
         BEGIN Instr in = instrs[i]; INT m = mode OF in, a1 = a OF in; STRING ty = cl_vtype (m);
               STRING s = (a1 >= 1 AND a1 <= UPB symbols | symbols[a1] | "");

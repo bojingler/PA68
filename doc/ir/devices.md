@@ -38,7 +38,7 @@ and `task-index`.
 
 ### Values
 
-- `const` and `skip`;
+- `const` and `skip` (the zero pattern of the mode, a blank for a character);
 - `widen` of an integer or a real to a real;
 - arithmetic, comparisons and conversions of integers, reals, truth values, characters and bits;
 - `sqrt` and the constants of the environment.

@@ -1969,7 +1969,7 @@ check-vec: runtime $(S0)/pa68run $(S0)/pa68i $(S0)/pa68ir $(RT)/fake/opencl/libO
 # tests/vec/bodies.a68 and to devtext-check.py's own predicate, without the optimiser and with it; the predicate alone over
 # every body of the tests with such loops or access clauses (the library's bodies with them)
 > python3 tests/tools/devtext-check.py --self-test --jobs $(CHECK_JOBS) --pa68ir "$(S0)/pa68ir --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" \
->   $$(grep -l -E 'DPAR FOR|ACCESS' tests/vec/*.a68 tests/run/*.a68 tests/lib/*.a68 tests/gc/*.a68) tests/vec/bodies/body_forms.a68 tests/vec/bodies/body_forms_checked.a68 tests/vec/bodies/body_names.a68
+>   $$(grep -l -E 'DPAR FOR|ACCESS' tests/vec/*.a68 tests/run/*.a68 tests/lib/*.a68 tests/gc/*.a68) tests/vec/bodies/body_forms.a68 tests/vec/bodies/body_forms_checked.a68 tests/vec/bodies/body_names.a68 tests/vec/bodies/body_blank.a68
 # (the review of X177a, F8) a module compiled for linking against the interfaces of PARALLEL that each engine made: the
 # consumer the optimiser puts in place from the interface stands where the library's text has it, and the object holds it;
 # (F6) what the pass costs a compilation, against the same program without sites

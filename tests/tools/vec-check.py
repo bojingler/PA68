@@ -53,9 +53,10 @@ TEXT_BODIES = dict({p: "1: 1 done on a device;" for p in ["body_map", "body_shor
                    body_rows2d="3: 1 done on a device; 2 a row no device reaches;", body_rows3d="3: 1 done on a device; 2 a row no device reaches;",
                    # (V7d) every operation, size and mode a body may have, a loop each (gen_forms.py's; the second program with every check on)
                    body_forms="39: 39 done on a device;", body_forms_checked="8: 8 done on a device;",
-                   body_names="7: 7 done on a device;", body_cancel=None)
+                   body_names="7: 7 done on a device;", body_cancel=None,
+                   body_blank="6: 6 done on a device;")   # (X259d) values nobody gave: the zero pattern, a blank for a character
 TEXT_BODIES_M0 = dict(TEXT_BODIES, body_rows2d="3: 3 done on a device;", body_rows3d="3: 3 done on a device;")
-FORMS = ["body_forms", "body_forms_checked", "body_names"]
+FORMS = ["body_forms", "body_forms_checked", "body_names", "body_blank"]
 def configs():   # ((V7c, the review's F3) the configurations of the text forms count every loop of their programs)
     cs = configs_listed()
     for c in cs:

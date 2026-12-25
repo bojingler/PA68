@@ -7,6 +7,8 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-25
 
+- **X259d**: a character that nobody gave a value is a blank in the body of a parallel loop on a device too, as on the host: a
+  `SKIP`, or a choice clause without the part that would yield. It was the character with the code 0.
 - **X259a**: storage that nobody has written holds the zero pattern of its mode under the reference interpreter too, wherever
   it is read. It held a mark that each reader had to translate: a row of characters came as `???` where it was printed,
   joined, compared or searched, a C function saw a null character for a blank, and an unwritten `LONG BITS` taken as a
