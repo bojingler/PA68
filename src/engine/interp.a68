@@ -2449,7 +2449,9 @@ DEF
       the old row is empty (MC35).  `variant_value` makes the variant.  `bounded`: whether the
       assignation of an element compares a descriptor anywhere; where it does not, the value replaces the old
       one as a whole.  The new row is built aside and the name made to refer to it when every element has
-      been assigned: an assignation that fails leaves the name as it was, as in the compiled engines COMMENT
+      been assigned: an assignation that fails leaves the name as it was, as in the compiled engines.  Fields and the
+      elements of a fixed row are assigned in their order, none behind one that is refused: a session goes on with
+      what the name refers to then COMMENT
     PROC bounded = (INT m) BOOL: compares_bounds (t, m);
     PROC assign = (REF Task task, REF Act act, INT pc, Instr in) VOID:
       BEGIN Value nv = reg (act, a OF in); Value v = reg (act, b OF in); REF Cell cell = cell_of (nv);
@@ -2469,7 +2471,7 @@ DEF
                    ELSE INT n = row_elements (dst); INT em = child (t, canonical_of (m), 1);
                         # copy through a temporary when source and destination overlap #
                         [1 : n] Value tmp; FOR q TO n DO tmp[q] := v OF nth_cell (src, q) OD;
-                        FOR q TO n DO assign_to (task, nth_cell (dst, q), tmp[q], em, node) OD
+                        FOR q TO n WHILE state OF task /= ts_failed DO assign_to (task, nth_cell (dst, q), tmp[q], em, node) OD
                    FI
               FI
             ELIF (k = mk_row | bounded (child (t, canonical_of (m), 1)) | FALSE) THEN   # a flexible name whose elements have bounds #
@@ -2494,7 +2496,7 @@ DEF
               REF StructVal dst = struct_of (v OF cell); REF StructVal src = struct_of (v);
               IF (src IS REF StructVal (NIL)) OR (dst IS REF StructVal (NIL)) THEN v OF cell := copy_value (v, env OF cell)
               ELSE INT cm = canonical_of (m);
-                   FOR i TO UPB fields OF dst DO assign_to (task, (fields OF dst)[i], v OF (fields OF src)[i], child (t, cm, i), node) OD
+                   FOR i TO UPB fields OF dst WHILE state OF task /= ts_failed DO assign_to (task, (fields OF dst)[i], v OF (fields OF src)[i], child (t, cm, i), node) OD
               FI
             ELSE v OF cell := copy_value (v, env OF cell)
             FI

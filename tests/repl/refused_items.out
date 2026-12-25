@@ -1,0 +1,10 @@
+> > > rt/prelude/standard.a68:885:65: error F-transput: unexpected character on input in task main
+> 11 2 3; 1 2 3 4> rt/prelude/standard.a68:885:65: error F-transput: unexpected character on input in task main
+> 11 2 3; 11 12 3 4> rt/prelude/standard.a68:885:65: error F-transput: character error on input in task main
+> 21 22 3; 11 12 3 4> > input 7:1:18: error F-division-by-zero: integral division by zero in task main
+> 22 22 3; 11 12 3 4>                    +0                   +0                   +0
+> > input 10:1:17: error F-bounds: index outside the bounds of the row in task main
+> 23 22 3; 11 12 3 4>                    +0                   +0                   +0
+> input 12:1:24: error F-bounds: index outside the bounds of the row in task main/PAR@input 12:1:6[2]
+> 24 22 3; 11 12 3 4> input 13:1:19: error F-bounds: index outside the bounds of the row in task main
+> 25 22 3; 11 12 3 4> 

@@ -155,6 +155,8 @@ Such an input is dropped too, and the next one takes its number. What it did bef
 - Nothing sees what it declares.
 - The checks it switched end with it.
 - What it stored into an earlier variable keeps working, also a routine of its own.
+- An assignation of a structure or a row that is refused at one field or element has assigned those before it, and none
+  behind it.
 
 A stack that ends is such a failure. With `--native` the session itself ends where that happens deep inside the runtime
 or a C function.

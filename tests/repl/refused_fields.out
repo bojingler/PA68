@@ -1,0 +1,4 @@
+> > input 2:1:3: error F-bounds: the bounds of the assigned row differ from those of the name in task main
+> 11 2 3 4> > input 4:1:3: error F-bounds: the bounds of the assigned row differ from those of the name in task main
+> A5bcc+2.0dd> > input 5:1:95: error F-bounds: the bounds of the assigned row differ from those of the name in task main
+> 11 4> > 21 22 23 24> 

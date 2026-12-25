@@ -1,0 +1,20 @@
+INT a := 1, b := 2, c := 3; STRUCT (INT p, [1 : 2] INT q, INT r) s := (1, (2, 3), 4)
+PROC show = (INT line) VOID: print ((whole (a, 0), " ", whole (b, 0), " ", whole (c, 0), "; ", whole (p OF s, 0), " ", whole ((q OF s)[1], 0), " ", whole ((q OF s)[2], 0), " ", whole (r OF s, 0)))
+FILE f; STRING t := "11 x 33"; associate (f, t); get (f, (a, b, c))
+show (1)
+FILE g; STRING u := "11 12 x 14"; associate (g, u); get (g, s)
+show (1)
+FILE h; STRING v := "21 22 x"; associate (h, v); getf (h, ($ 2 (2d, x), 2d $, a, b, c))
+show (1)
+STRUCT (INT x, y, z) w := (0, 0, 0); INT nought := 0
+w := (a +:= 1, b % nought, c +:= 1)
+show (1)
+w
+[1 : 3] INT k := (0, 0, 0)
+k := (a +:= 1, k[4], c +:= 1)
+show (1)
+k
+PAR (a +:= 1, k[2] := k[7], c +:= 1)
+show (1)
+print ((a +:= 1, k[nought], c +:= 1))
+show (1)

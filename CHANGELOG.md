@@ -7,6 +7,8 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-25
 
+- **X262b**: in an interpreting session an assignation of a structure, or of a row of structures, that was refused at one field
+  still assigned the fields behind it. It assigns nothing behind the refusal now, as in a compiled session.
 - **X262a**: natively a name that is `NIL` ended the program with a segmentation fault, and what it had printed was lost, in
   two cases: where the bounds of its row were asked (`UPB a`, also at the head of a loop), and wherever a name taken out
   of a row or structure value was used, such as the end of a list walked by its values. Both are `F-nil-dereference`
