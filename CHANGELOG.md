@@ -7,6 +7,10 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-25
 
+- **X258e**: a routine text that is called where it stands may apply what the routine around it declares
+  (`PROC p = (INT d) INT: (INT y = (INT: d + 1); y)` was `E-IR-4`) and what a module invoked on the stack publicizes
+  (`E-IR-7`): the scope of its yield was read for the environ of the text. `E-IR-4` is left for one known shape, a unit of a
+  `DPAR` (`ROADMAP.md`).
 - **X258d**: a routine text without parameters that is called where it stands (`INT x = (INT: x + 1)`) is no longer taken for
   the routine of the declaration it stands in: such an application of `x` is warned and fails (it printed 1), what the
   declared routine yields is checked for its scope (a name outlived its range), and a module compiled apart may declare one

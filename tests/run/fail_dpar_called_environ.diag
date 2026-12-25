@@ -1,0 +1,1 @@
+fail_dpar_called_environ.a68:7:76: error E-IR-4: a routine reaches a declaration outside its necessary environ

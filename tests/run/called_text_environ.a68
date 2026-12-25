@@ -1,0 +1,26 @@
+COMMENT called_text_environ - (X258) a routine text that is called where it stands, over what the routine around it declares: its
+  parameter, an identity, a row; as the source of a declaration, an operand, the yield of a routine, the primary of a
+  call, inside another such text, in a loop, as a unit of a DPAR.  The routine of the text was made as if it needed nothing of its place
+  (E-IR-4 on every engine): the scope of what the call yields was read for its environ COMMENT
+BEGIN
+  PROC p = (INT d) INT: BEGIN INT y = (INT: d + 1); y END;
+  PROC q = (INT d) INT: (INT: d + 1) + 1;
+  PROC r = (INT d) INT: BEGIN INT e = d * 2; INT z = INT: e + d; z END;
+  PROC s = (INT d) INT: BEGIN INT e = d * 2; ((INT k) INT: e + d + k) (1) END;
+  PROC u = (INT d) STRING: BEGIN [1 : d] CHAR c; FOR i TO d DO c[i] := REPR (96 + i) OD; STRING t := (STRING: c + whole (d, 0)); t END;
+  print ((whole (p (3), 0), " ", whole (q (3), 0), " ", whole (r (3), 0), " ", whole (s (3), 0), " ", u (3), new_line));
+  PROC v = (INT d) INT: BEGIN INT e = d + 1; INT: (INT f = INT: d + e; f * (INT: d + e)) END;
+  print (whole (v (2), 0));
+  FOR i TO 3 DO INT k = i * i; print ((" ", whole ((INT: k + i), 0))) OD;
+  print (new_line);
+  PROC w = (REF INT n) VOID: VOID (VOID: n +:= 1); INT n := 1; w (n); w (n);
+  PROC x = (INT d) REAL: BEGIN REAL sum := 0; FOR i TO d DO REAL t = (REAL: i + d); sum +:= t OD; sum END;
+  print ((whole (n, 0), " ", fixed (x (3), 0, 1), new_line));
+  PURE PROC succ = (INT k) INT: k + 1, pred = (INT k) INT: k - 1;
+  PROC g = (INT v) INT:
+    BEGIN
+      STRUCT (PURE PROC (INT) INT a, INT b) s = DPAR (PURE PROC (INT) INT: (INT w = 2 * v; (w > 5 | succ | pred)), v);
+      (a OF s) (v) + b OF s
+    END;
+  print ((whole (g (3), 0), " ", whole (g (2), 0), new_line))
+END

@@ -18,6 +18,9 @@ DEF
           sc_args = 4;   # (a routine whose body is a hole yields nothing newer than its arguments) #
   PUB INT chk_assign = 1, chk_yield = 2, chk_clause = 4, chk_publish = 8, chk_alt = 16;   # bits in checks #
   PUB MODE ScopeResult = STRUCT (FLEX [1 : 0] INT scope_kind, FLEX [1 : 0] INT scope_env,   # per node: the static scope of its yield #
+                                 COMMENT (X258) per node: the same, but for a routine text the scope of its routine (RR 5.4.1.2), which is that of
+                                   its yield only where the text is not called where it stands COMMENT
+                                 FLEX [1 : 0] INT routine_kind, FLEX [1 : 0] INT routine_env,
                                  FLEX [1 : 0] INT env_of_node,       # per node: the innermost environ containing it #
                                  FLEX [1 : 0] INT env_of_decl,       # (X201) per declaration: the environ whose range declares it #
                                  FLEX [1 : 0] INT env_parent, FLEX [1 : 0] INT env_depth, FLEX [1 : 0] BOOL env_local,   # per environ node #
@@ -831,7 +834,8 @@ DEF
             set (n, (heap | sc_primal | sc_exact), (heap | 0 | local_env (env_of_node[n])));
             coerced (n)
       END;
-    PROC scope_routine_text = (INT n) VOID: BEGIN routine_text (n); coerced (n) END;
+    [1 : nn] INT own_kind, own_env; FOR q TO nn DO own_kind[q] := -1; own_env[q] := 0 OD;   # (X258) per routine text: its scope before its coercions #
+    PROC scope_routine_text = (INT n) VOID: BEGIN routine_text (n); own_kind[n] := skind[n]; own_env[n] := senv[n]; coerced (n) END;
     PROC scope_apply = (INT n) VOID:
       BEGIN INT prim = first OF nodes[n]; walk_children (n);
             IF apply_kind[n] = 1 THEN
@@ -1050,7 +1054,8 @@ DEF
     IF any_stack THEN find_imports FI;
     FOR u TO UPB units DO walked := unit_env[u]; walk (root OF units[u]) OD;
     [1 : n_imp] INT taken_by, taken_what; FOR q TO n_imp DO taken_by[q] := imp_unit[q]; taken_what[q] := imp_decl[q] OD;
-    (skind, senv, env_of_node, env_of_decl[1 : ndecls], env_parent, env_depth, env_local, is_env, checks, taken_by, taken_what, exported, fu_kind, fu_env, several, several_env[1 : nseveral], several_next[1 : nseveral], diags[1 : nd])
+    FOR q TO nn DO IF own_kind[q] < 0 THEN own_kind[q] := skind[q]; own_env[q] := senv[q] FI OD;
+    (skind, senv, own_kind, own_env, env_of_node, env_of_decl[1 : ndecls], env_parent, env_depth, env_local, is_env, checks, taken_by, taken_what, exported, fu_kind, fu_env, several, several_env[1 : nseveral], several_next[1 : nseveral], diags[1 : nd])
   END;
   SKIP
 FED

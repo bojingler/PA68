@@ -1,0 +1,30 @@
+COMMENT called_text_stack - (X258) a routine text that is called where it stands, in an access clause whose module is invoked
+  on the stack, applies what the invocation hands on: as the yield of the clause, as an operand, inside a block, a
+  choice, another text, another access clause, a cast that unites, the units of a display, and with what the routine
+  around the clause declares.  Each was E-IR-7 or E-IR-4 on every engine: the environ of the text was lost COMMENT
+BEGIN
+  INT turns := 0;
+  MODULE Meter = DEF
+    INT mine = (turns +:= 1); PUB INT reading := mine * 100;
+    PUB PROC tick = INT: reading +:= 1;
+    PUB OP PLUS = (INT a) INT: a + reading;
+    SKIP
+    POSTLUDE print (("(", whole (mine, 0), ":", whole (reading, 0), ") "))
+  FED;
+  PROC shapes = (INT d) VOID:
+    BEGIN
+      INT a = ACCESS Meter (INT: reading + d); print ((whole (a, 0), new_line));
+      INT b = ACCESS Meter BEGIN INT k = d + 1; INT: reading + k END; print ((whole (b, 0), new_line));
+      INT c = 1 + INT ACCESS Meter (d > 1 | INT: tick | d); print ((whole (c, 0), new_line));
+      INT e = ACCESS Meter ((INT: reading + 1) + (INT: PLUS d)); print ((whole (e, 0), new_line));
+      INT f = INT ACCESS Meter (INT: (PROC t = INT: reading + d; t)); print ((whole (f, 0), new_line));
+      INT g = ACCESS Meter (tick; ACCESS Meter (INT: reading)); print ((whole (g, 0), new_line));
+      [] INT h = ACCESS Meter ([] INT (INT: reading, INT: reading + d)); print ((whole (h[1], 0), " ", whole (h[2], 0), new_line));
+      INT i = ACCESS Meter (UNION (INT, BOOL) (INT: reading) | (INT n): n | 0); print ((whole (i, 0), new_line));
+      VOID ACCESS Meter (VOID: print ((whole (tick, 0), " "))); print (new_line)
+    END;
+  PRIO MAXI = 8; OP MAXI = (INT x, y) INT: (x > y | x | y);
+  shapes (2);
+  PROC later = (INT d) INT: ACCESS Meter (INT: reading + d MAXI 7);
+  print ((whole (later (3) + later (9), 0), new_line))
+END
