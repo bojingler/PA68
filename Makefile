@@ -791,6 +791,8 @@ MOD_TESTS += tests/mod/called_text_stack.a68
 # (X258) an access clause around a display or a DPAR FOR takes the mode of its position as an alternative and as the last unit
 # of a range too
 MOD_TESTS += tests/mod/access_display.a68 tests/mod/fail_access_display.a68
+# (X258) the rules of pure texts and bodies look through an access clause as through parentheses
+MOD_TESTS += tests/mod/access_purity.a68 tests/mod/fail_access_purity.a68 tests/mod/fail_access_captured.a68 tests/mod/fail_access_early.a68
 # the tables of the characters (rt/lib/chartables.a68, the module CHARTABLES) are generated from the Unicode Character
 # Database of the version UCD_VERSION in the prerequisite cache (contrib/download_prerequisites --only ucd);
 # check-lib verifies the text is the generated one and compares what the modules say of every code point with the

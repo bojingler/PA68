@@ -67,6 +67,9 @@ verified-over-trusted e3
 trusted e4
 trusted e5
 verified e6
+verified-over-trusted e7
+trusted e8
+verified e9
 verified-over-trusted i1
 verified i2
 trusted i3

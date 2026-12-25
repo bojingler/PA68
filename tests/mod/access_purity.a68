@@ -1,0 +1,24 @@
+COMMENT access_purity - an access clause yields what its enclosed clause yields, and the rules of a pure routine text look
+  through it as through parentheses: a routine of the text's own is called behind one, as an alternative of a choice, as
+  what a routine or an identity of the text yields, and as a routine that only hands on what it is given.
+  Must print 9 27 16 25 36 7 49 COMMENT
+ACCESS Caster
+BEGIN
+  PURE PROC called = (INT x) INT: (PROC sq = (INT y) INT: y * y; ACCESS Caster (sq) (x));
+  PURE PROC chosen = (BOOL c, INT x) INT:
+    (PROC sq = (INT y) INT: y * y; PROC cu = (INT y) INT: y * y * y; (c | sq | ACCESS Caster ACCESS Caster (cu)) (x));
+  PURE PROC yielded = (INT x) INT: (PROC sq = (INT y) INT: y * y; PROC pick = PROC (INT) INT: ACCESS Caster (sq); pick (x));
+  PURE PROC named = (INT x) INT:
+    (PROC sq = (INT y) INT: y * y; PROC PROC (INT) INT mk = ACCESS Caster (PROC (INT) INT: sq); mk (x));
+  PURE PROC cast = (INT x) INT: (PROC sq = (INT y) INT: y * y; PROC (INT) INT ACCESS Caster (sq) (x));
+  { hand gives what it receives to a routine that keeps it and calls nothing: seen through the access clause around keep }
+  PURE PROC passed = (PROC (INT) INT f, INT n) INT:
+    (PROC keep = (PROC (INT) INT g) PROC (INT) INT: g;
+     PROC (PROC (INT) INT) PROC (INT) INT same = ACCESS Caster (keep);
+     PROC hand = (PROC (INT) INT h) INT: (PROC (INT) INT k = same (h); n);
+     hand (f));
+  [] INT r = DPAR FOR i TO 2 DO PROC sq = (INT y) INT: y * y; ACCESS Caster (sq) (5 + i) OD;
+  PROC add = (INT k) INT: k + r[1];
+  print ((whole (called (3), 0), " ", whole (chosen (FALSE, 3), 0), " ", whole (yielded (4), 0), " ", whole (named (5), 0), " ",
+          whole (cast (6), 0), " ", whole (passed (add, 7), 0), " ", whole (r[2], 0), newline))
+END

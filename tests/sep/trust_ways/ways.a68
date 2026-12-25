@@ -51,6 +51,8 @@ DEF PUB MODE Fn = PURE PROC (REAL) REAL; PUB MODE Pair = STRUCT (INT count, Fn f
     PUB Size n1 = Size: page, n2 = SHORT INT: page; PUB PURE PROC nothing = VOID: VOID (trunk (1.5));
     { parentheses, casts and choices: what they enclose, a choice the worst of its alternatives }
     PUB Fn e1 = (over), e2 = Fn (over), e3 = BEGIN Fn ((over)) END, e4 = (trunk), e5 = Fn (trunk), e6 = (square);
+    MODULE Hollow = DEF SKIP FED;   # (an access clause yields what it encloses, too) #
+    PUB Fn e7 = ACCESS Hollow (over), e8 = Fn ACCESS Hollow (trunk), e9 = ACCESS Hollow ACCESS Hollow (square);
     PUB Fn i1 = (trunk (2.5) > 1 | square | over), i2 = IF trunk (2.5) > 1 THEN square ELSE square FI, i3 = (count > 5 | trunk | over),
              i4 = (count > 5 | over |: count > 6 | (square) | Fn (over)), i5 = (count > 5 | over |: count > 6 | square | trunk),
              i6 = CASE count IN square, over, square OUT over ESAC, i7 = CASE count IN square, trunk ESAC;

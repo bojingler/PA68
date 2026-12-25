@@ -178,10 +178,12 @@ DEF
             ELSE NOT inside (b, dn)
             FI
       END;
+    PROC is_clause = (INT k) BOOL:   # (X258) a node of this kind yields what its yields do (is_yield_of): asked wherever a judgment looks through clauses #
+      k = nk_closed OR k = nk_serial OR k = nk_choice OR k = nk_cast OR k = nk_conf_alt OR k = nk_access;
     PROC is_yield_of = (INT p0, INT n) BOOL:   # the node n stands where a value of the clause p0 comes from #
       IF p0 = 0 THEN FALSE
       ELSE INT k = kind OF nodes[p0];
-           IF k = nk_closed OR k = nk_cast OR k = nk_conf_alt THEN next OF nodes[n] = 0   # the clause inside, the unit behind the declarer #
+           IF k = nk_closed OR k = nk_cast OR k = nk_conf_alt OR k = nk_access THEN next OF nodes[n] = 0   # the clause inside, the unit behind the declarer or the module calls #
            ELIF k = nk_choice THEN first OF nodes[p0] /= n   # a part, not the enquiry #
            ELIF k /= nk_serial THEN FALSE
            ELSE INT kn = kind OF nodes[n];
@@ -944,7 +946,7 @@ DEF
       PROC yield_seen = (INT u, INT b) INT:
         BEGIN INT k = kind OF nodes[u];
              IF k = nk_routine_text THEN text_yields (u, b)
-             ELIF k = nk_closed OR k = nk_serial OR k = nk_choice OR k = nk_cast OR k = nk_conf_alt THEN
+             ELIF is_clause (k) THEN
                INT w := 0; INT ch := first OF nodes[u];
                WHILE ch /= 0 DO
                  IF (w = 0 | is_yield_of (u, ch) | FALSE) THEN w := (plain (ch) | yield_of (ch, b) | r_yield) FI;
@@ -980,7 +982,7 @@ DEF
       COMMENT the routine that u yields before its coercions, inside b (ys: as a yield of a routine text, whose
         parameters are not clean): 0 where it is clean, else why not COMMENT
       PROC why_apriori = (INT u, INT b, BOOL ys) INT:
-        IF INT k = kind OF nodes[u]; k = nk_closed OR k = nk_serial OR k = nk_choice OR k = nk_cast OR k = nk_conf_alt THEN
+        IF INT k = kind OF nodes[u]; is_clause (k) THEN
           INT w := 0; INT ch := first OF nodes[u];   # a clause: its yields, with their coercions #
           WHILE ch /= 0 DO
             IF (w = 0 | is_yield_of (u, ch) | FALSE) THEN w := why_value (ch, b, ys) FI;
@@ -1057,7 +1059,7 @@ DEF
                 (kind OF nodes[pr] /= nk_identifier | "the routine a call yields" |: binding[pr] > 0 | "the routine a call of " + decl_name (binding[pr]) + " yields" | "the routine a call yields")
               ELIF k = nk_selection THEN "field " + (sym OF nodes[u] > 0 | symbols[sym OF nodes[u]] | "?") + " of a structure"
               ELIF k = nk_dyadic OR k = nk_monadic THEN "the routine an operator yields"
-              ELIF k = nk_closed OR k = nk_choice OR k = nk_cast OR k = nk_serial THEN "the routine a clause yields"
+              ELIF is_clause (k) THEN "the routine a clause yields"
               ELSE "a routine"
               FI
         END;
@@ -1081,7 +1083,7 @@ DEF
       PROC known_seen = (INT u) INT:
         BEGIN INT k = kind OF nodes[u];
              IF k = nk_routine_text THEN u
-             ELIF k = nk_closed OR k = nk_serial OR k = nk_cast THEN
+             ELIF k = nk_closed OR k = nk_serial OR k = nk_cast OR k = nk_access THEN
                INT y := 0, ny := 0; INT ch := first OF nodes[u];
                WHILE ch /= 0 DO IF is_yield_of (u, ch) THEN y := ch; ny +:= 1 FI; ch := next OF nodes[ch] OD;
                (ny /= 1 | 0 |: plain (y) | known_text_of (y) | 0)
@@ -1425,7 +1427,7 @@ DEF
            found
       FI;
     COMMENT (X186) the routine text that is the value of a declaration's source: the source itself, or the text
-      that a closed clause, a cast or the last unit of a serial clause yields, which do not change the yield (`PROC (INT)
+      that a closed or an access clause, a cast or the last unit of a serial clause yields, which do not change the yield (`PROC (INT)
       INT fact = ((INT k) INT: ... fact ...)`, the review's F4).  Nothing in it runs before the declaration's end (the
       routine is made last: `PROC (INT) INT fact := (INT k) INT: ... fact ...` calls itself once it is declared), so it
       is no own place of the declaration.  (X258) A text that is called on the way runs at once and is an own place
@@ -1434,7 +1436,7 @@ DEF
     PROC yield_text = (INT u, calls) INT:
       IF u <= 0 THEN 0
       ELIF INT k = kind OF nodes[u], n = calls + calls_at (u); k = nk_routine_text AND n = 0 THEN u
-      ELIF k = nk_routine_text OR k = nk_closed OR k = nk_cast OR k = nk_serial THEN
+      ELIF k = nk_routine_text OR k = nk_closed OR k = nk_cast OR k = nk_serial OR k = nk_access THEN
         INT c := first OF nodes[u]; INT last := 0;
         WHILE c /= 0 DO last := c; c := next OF nodes[c] OD;
         yield_text (last, (k = nk_routine_text | n - 1 | n))

@@ -1,0 +1,12 @@
+COMMENT fail_access_early - (X258; D80) a routine text that is called where it stands, as what an access clause yields at the
+  source of a declaration, is an early application as it is without the clause (tests/run/fail_before_called.a68); a
+  routine that calls itself out of one is none, whatever stands around its text, and gets no word COMMENT
+ACCESS Caster BEGIN
+  PROC (INT) INT fact = ACCESS Caster (PROC (INT) INT: ((INT k) INT: (k > 0 | k * fact (k - 1) | one)));
+  PROC (INT) INT sum := PROC (INT) INT ACCESS Caster ((INT k) INT: (k > 0 | k + sum (k - 1) | 0));
+  print ((whole (fact (4), 0), " ", whole (sum (4), 0), new_line));
+  INT y = ACCESS Caster (five < one | (INT: y + one) | 3);
+  print ((whole (y, 0), new_line));
+  [1 : 2] INT x := ACCESS Caster ([] INT: (x[2], one));
+  print ((whole (x[1], 0), new_line))
+END

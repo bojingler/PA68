@@ -1,0 +1,4 @@
+fail_access_captured.a68:6:48: error E-EFF-1: t is captured by value (rule C2): inside DPAR FOR it is not a name
+fail_access_captured.a68:6:58: error E-EFF-1: t is captured by value (rule C2): inside DPAR FOR it is not a name
+fail_access_captured.a68:7:49: error E-EFF-1: a is captured by value (rule C2): inside DPAR FOR it is not a name
+fail_access_captured.a68:7:100: error E-EFF-1: t is captured by value (rule C2): inside DPAR FOR it is not a name

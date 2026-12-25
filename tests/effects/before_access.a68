@@ -1,0 +1,12 @@
+COMMENT before_access - a routine text that a declaration takes out of an access clause is the declaration's own, as one out of
+  parentheses is: what it calls of itself needs no test. later is applied in a text that is called before later is declared,
+  and is tested COMMENT
+ACCESS Caster
+BEGIN
+  PROC (INT) INT fact = ACCESS Caster ((INT k) INT: (k < 2 | 1 | k * fact (k - 1)));
+  PROC (INT) INT fib := ACCESS Caster ACCESS Caster ((INT k) INT: (k < 2 | k | fib (k - 1) + fib (k - 2)));
+  PROC INT late = ACCESS Caster (INT: later);
+  print ((fact (5), fib (10), newline));
+  INT later = 3;
+  print ((late, newline))
+END

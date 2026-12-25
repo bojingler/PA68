@@ -1,0 +1,9 @@
+COMMENT fail_access_captured - the name of a variable that a body holds as a value is not recovered through an access
+  clause: told as for the variable itself and for parentheses COMMENT
+ACCESS Caster
+BEGIN
+  INT t := 3; [1 : 2] INT a := (1, 2);
+  [] INT r = DPAR FOR i TO 2 DO ACCESS Caster (t) := i; (t) := i; i OD;
+  [] INT s = DPAR FOR i TO 2 DO (ACCESS Caster (a))[i] := i; (i = 1 | ACCESS Caster ACCESS Caster (t) | t) := i; i OD;
+  SKIP
+END

@@ -1,0 +1,15 @@
+COMMENT fail_access_purity - behind an access clause a routine is judged as behind parentheses: one that the pure text
+  received, one a name refers to, and what the yield of a call or of an identity may be are not called COMMENT
+ACCESS Caster
+BEGIN
+  PURE PROC received = (PROC (INT) INT f, INT n) INT: ACCESS Caster (f) (n);
+  PURE PROC chosen = (PROC (INT) INT f, INT n) INT: (PROC sq = (INT y) INT: y * y; (n > 0 | sq | ACCESS Caster (f)) (n));
+  PURE PROC through_name = (INT n) INT: (PROC (INT) INT v := (INT y) INT: y; PROC (INT) INT w = ACCESS Caster (v); w (n));
+  PURE PROC by_yield = (PROC (INT) INT f, INT n) INT: (PROC pick = PROC (INT) INT: ACCESS Caster (f); pick (n));
+  PURE PROC handed = (PROC (INT) INT f, INT n) INT:
+    (PROC app = (PROC (INT) INT g) INT: g (n); PROC (PROC (INT) INT) INT same = ACCESS Caster (app);
+     PROC hand = (PROC (INT) INT h) INT: same (h);
+     hand (f));
+  PURE PROC joined = (PROC (INT) PROC (INT) INT f, INT n) INT: ACCESS Caster (f (n)) (n);
+  SKIP
+END

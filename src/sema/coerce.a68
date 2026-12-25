@@ -202,6 +202,7 @@ DEF
             |: k = nk_selection | captured_root (first OF nodes[n])
             |: k = nk_apply | (apply_kind[n] = 2 | captured_root (first OF nodes[n]) | 0)
             |: k = nk_closed | captured_root (only_yield (first OF nodes[n]))
+            |: k = nk_access | captured_root (clause_of_access (n))
             |: k = nk_serial | captured_root (only_yield (n))
             |: k = nk_choice | choice_root (n)
             | 0)

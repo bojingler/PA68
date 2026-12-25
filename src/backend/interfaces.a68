@@ -213,7 +213,7 @@ DEF
                  IF k = nk_routine_text THEN (checked_text (n, want) | pc_over | pc_trusted)
                  ELIF k = nk_hole THEN hole[n]
                  ELIF k = nk_identifier THEN (value_mode[binding[n]] = want | contract (binding[n]) | pc_trusted)   # (a second name has the contract of the first) #
-                 ELIF k = nk_closed OR k = nk_cast OR k = nk_conf_alt THEN yields (last_part (n), want)
+                 ELIF k = nk_closed OR k = nk_cast OR k = nk_conf_alt OR k = nk_access THEN yields (last_part (n), want)
                  ELIF k = nk_serial THEN worst (ch, want)
                  ELIF k = nk_choice THEN   # what its enquiry applies is no part of its value, but a conformity clause hands it to its alternatives #
                    (aux OF nd = choice_conformity AND rests_on[ch] | pc_trusted | worst (next OF nodes[ch], want))

@@ -7,6 +7,10 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-25
 
+- **X258c**: the rules of pure routine texts and deterministic bodies look through an access clause as through
+  parentheses: a routine of the text's own may be called behind one (`ACCESS M (f) (x)` was `E-EFF-4`). A routine that calls
+  itself out of an access clause is no longer tested for its declaration, and an interface marks what stands in one as it
+  marks what stands in parentheses.
 - **X258b**: an access clause around a display, an empty display or a `DPAR FOR` takes the mode of its position also as an
   alternative of a choice clause and as the last unit of a range (`(b | ACCESS M (1, 2) | (3, 4))`,
   `BEGIN INT k = 5; ACCESS M (k, 2) END`), as that clause does. It was refused with `E-MODE-128`, `E-MODE-118` or
