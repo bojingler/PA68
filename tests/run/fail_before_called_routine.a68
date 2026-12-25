@@ -1,0 +1,7 @@
+COMMENT fail_before_called_routine - (X258; D80) a declared routine that a text yields, called where it stands: the text
+  runs once before the declaration's end, and calls the operator being declared there; what it yields runs later (the
+  last unit applies the operator without a word) COMMENT
+BEGIN
+  OP (INT) INT FF = (PROC (INT) INT: (INT z = FF 3; print (z); (INT k) INT: (k > 9 | FF 1 | k)));
+  print ((whole (FF 4, 0), new_line))
+END

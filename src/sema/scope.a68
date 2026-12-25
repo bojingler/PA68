@@ -616,12 +616,13 @@ DEF
     PROC copy = (INT n, INT from) VOID: (skind[n] := skind[from]; senv[n] := senv[from]);
     PROC weaken = (INT n) VOID: IF skind[n] = sc_exact THEN skind[n] := sc_atleast FI;   # a value drawn out of a name or stowed value #
 
-    # the routine text an identifier denotes, 0 when unknown #
+    # the routine text an identifier denotes, 0 when unknown (X258: also where the text is called and the routine is its yield) #
     PROC routine_of_decl = (INT d) INT:
       IF d <= 0 THEN 0
       ELSE INT dn = node OF decls[d]; INT k = (dn = 0 | nk_omitted | kind OF nodes[dn]);
            IF k = nk_identity_decl OR k = nk_op_decl THEN
-             INT u = first OF nodes[dn]; (kind OF nodes[u] = nk_routine_text | u | 0)
+             INT u = first OF nodes[dn];
+             (kind OF nodes[u] /= nk_routine_text | 0 |: step_count[u] = 0 | u |: steps[step_first[u]] = cs_deproc | 0 | u)
            ELSE 0
            FI
       FI;
@@ -660,7 +661,7 @@ DEF
       BEGIN INT i := step_first[n]; INT stop = step_first[n] + step_count[n];
             WHILE i < stop DO
               INT s = steps[i];
-              IF s = cs_deproc THEN called (n, routine_of_primary (n), 0, i + 1)
+              IF s = cs_deproc THEN called (n, (i = step_first[n] | routine_of_primary (n) | 0), 0, i + 1)   # (X258: the second call is of what the first yields) #
               ELIF s = cs_deref THEN weaken (n)
               ELIF s = cs_void OR s = cs_hip THEN set (n, sc_primal, 0)
               FI;
@@ -834,7 +835,7 @@ DEF
     PROC scope_apply = (INT n) VOID:
       BEGIN INT prim = first OF nodes[n]; walk_children (n);
             IF apply_kind[n] = 1 THEN
-              called (n, routine_of_primary (prim), next OF nodes[prim], step_first[n]);
+              called (n, (step_count[prim] = 0 | routine_of_primary (prim) | 0), next OF nodes[prim], step_first[n]);   # (X258: a primary that is called itself) #
               (is_env[n] | leaves (n, n, skind[n], senv[n], "RR 5.4.3.2.a"))   # (MC34: the environ of its parameters) #
             ELSE copy (n, prim); IF kind (mode_of_unit[prim]) /= mk_ref THEN weaken (n) FI
             FI;

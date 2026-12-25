@@ -1,0 +1,25 @@
+COMMENT called_texts - (X258) a routine text without parameters that is deprocedured where it stands is called there: the
+  value of its place is what the call yields.  Right programs.  A routine that calls itself out of a text called on the way
+  to its declaration is no early application (D80): nothing in it runs before the declaration's end, and no warning is
+  due.  A pure routine whose declaration calls a text is no member of a recursive group: h applies the value of f, made
+  at every turn of the loop.  A routine that calls itself stands apart from such a neighbour: behind a declarer of its own (fac,
+  inc), or behind a semicolon (tri, less); in one list with it it is E-PURE-3 (effects/called_group) COMMENT
+BEGIN
+  PROC (INT) INT fact = PROC (INT) INT: ((INT k) INT: (k > 0 | k * fact (k - 1) | 1));
+  PROC (INT) INT twice = PROC PROC (INT) INT: PROC (INT) INT: ((INT k) INT: (k > 0 | 2 + twice (k - 1) | 0));
+  PROC (INT) INT sum := PROC (INT) INT: ((INT k) INT: (k > 0 | k + sum (k - 1) | 0));
+  PROC (INT) INT cube = PROC (INT) INT ((INT k) INT: (k > 0 | 3 * cube (k - 1) | 1));
+  OP (INT) INT DOWN = PROC (INT) INT: ((INT k) INT: (k > 0 | 1 + DOWN (k - 1) | 0));
+  print ((whole (fact (5), 0), " ", whole (twice (4), 0), " ", whole (sum (4), 0), " ", whole (cube (2), 0), " ", whole (DOWN 3, 0), new_line));
+  PROC use = (PURE PROC (INT) INT g) INT: g (1);
+  FOR i TO 2 DO
+    PURE PROC (INT) INT f = PURE PROC (INT) INT: (INT k) INT: k + 100 * i, h = (INT k) INT: f (k) + 1;
+    print ((whole (use (f), 0), " ", whole (use (h), 0), " "))
+  OD;
+  print (new_line);
+  PROC PROC INT made = PROC PROC INT: PROC INT: INT: 7;
+  print ((whole (made, 0), new_line));
+  PURE PROC (INT) INT fac = (INT k) INT: (k > 0 | k * fac (k - 1) | 1), PURE PROC (INT) INT inc = PURE PROC (INT) INT: (INT k) INT: k + 1;
+  PURE PROC (INT) INT tri = (INT k) INT: (k > 0 | k + tri (k - 1) | 0); PURE PROC (INT) INT less = PURE PROC (INT) INT: (INT k) INT: k - 1;
+  print ((whole (fac (4), 0), " ", whole (inc (4), 0), " ", whole (tri (4), 0), " ", whole (less (4), 0), new_line))
+END

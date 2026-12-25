@@ -1,0 +1,10 @@
+COMMENT fail_scope_called_text - (X258) a declared routine that a text yields, called where it stands, yields the name it is
+  given: the name of a block is assigned to a variable outside it (RR 5.2.1.2.b).  The scope of what the called text
+  yields was taken for that of what the declared routine yields, so nothing was checked and r referred to storage
+  that was given back (77 on the compiled engines) COMMENT
+BEGIN
+  PROC (REF INT) REF INT f = PROC (REF INT) REF INT: ((REF INT a) REF INT: a);
+  REF INT r;
+  BEGIN INT x := 5; r := f (x) END;
+  BEGIN INT y := 77; print ((whole (r, 0), new_line)) END
+END

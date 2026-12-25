@@ -592,13 +592,15 @@ DEF
     PROC is_definition = (INT dn) BOOL: (dn = 0 | FALSE | kind OF nodes[dn] = nk_identity_decl OR kind OF nodes[dn] = nk_op_decl);
     PROC own_decl_of = (INT tn) INT:   # the identity or operation declaration a routine text is the source of, 0: none #
       BEGIN INT pn = parent_of[tn]; (is_definition (pn) | (first OF nodes[pn] = tn | pn | 0) | 0) END;
-    PROC group_of_text = (INT tn) INT:   # the defining list of a pure text when every member of it is a pure text (6.2.3), else 0 #
+    PROC called_text = (INT tn) BOOL:   # (X258) a routine text deprocedured where it stands: the value there is its yield #
+      (step_count[tn] = 0 | FALSE | steps[step_first[tn]] = cs_deproc);
+    PROC group_of_text = (INT tn) INT:   # the defining list of a pure text when every member of it is a pure text, uncalled (6.2.3), else 0 #
       BEGIN INT own = own_decl_of (tn); INT g = (own = 0 | 0 | parent_of[own]);
             IF g = 0 THEN 0
             ELSE BOOL ok := TRUE; INT m := first OF nodes[g];
                  WHILE m /= 0 DO
                    INT u = (is_definition (m) | first OF nodes[m] | 0);
-                   IF (u = 0 | TRUE | kind OF nodes[u] /= nk_routine_text) THEN ok := FALSE ELIF body_kind[u] /= body_pure THEN ok := FALSE FI;
+                   IF (u = 0 | TRUE |: kind OF nodes[u] /= nk_routine_text | TRUE | called_text (u)) THEN ok := FALSE ELIF body_kind[u] /= body_pure THEN ok := FALSE FI;
                    m := next OF nodes[m]
                  OD;
                  (ok | g | 0)

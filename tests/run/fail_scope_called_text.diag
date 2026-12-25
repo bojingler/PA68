@@ -1,0 +1,1 @@
+fail_scope_called_text.a68:8:23: error F-scope: a value is assigned to a name of an older scope in task main

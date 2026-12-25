@@ -1,0 +1,24 @@
+COMMENT called_group - (X258) a pure routine whose declaration calls a text is no member of a recursive group of pure routine
+  texts (Foundation 6.2.3), at the outermost level (own) as inside a routine (part; two, which one applies): E-PURE-3.
+  The text itself as the source is the way to write it (direct).  Every member of a group is directly initialized by a pure
+  routine text, so a routine that calls itself (near, at both levels; the operator FAC) and one that is applied before its
+  definition (late) are refused where a neighbour in the list calls a text, as beside any neighbour that is no routine text
+  (plain).  Behind a declarer of its own or a semicolon such a routine is taken (run/called_texts) COMMENT
+BEGIN
+  PURE PROC (INT) INT own = PURE PROC (INT) INT: (INT k) INT: (k > 0 | k * own (k - 1) | 1);
+  PROC inside = (INT n) INT:
+    BEGIN
+      PURE PROC (INT) INT part = PURE PROC (INT) INT: (INT k) INT: (k > 0 | n * part (k - 1) | 1);
+      PURE PROC (INT) INT one = (INT k) INT: (k > 0 | two (k - 1) | n), two = PURE PROC (INT) INT: (INT k) INT: one (k);
+      PURE PROC (INT) INT direct = (INT k) INT: (k > 0 | n * direct (k - 1) | 1);
+      part (2) + one (3) + direct (4)
+    END;
+  PURE PROC (INT) INT near = (INT k) INT: (k > 0 | k * near (k - 1) | 1), next = PURE PROC (INT) INT: (INT k) INT: k + 1;
+  PURE OP (INT) INT FAC = (INT k) INT: (k > 0 | k * FAC (k - 1) | 1), INC = PURE PROC (INT) INT: (INT k) INT: k + 1;
+  PURE PROC (INT) INT early = PURE PROC (INT) INT: (INT k) INT: (k > 0 | late (k - 1) | 1), late = (INT k) INT: k + 1;
+  PURE PROC square = (INT k) INT: k * k;
+  PURE PROC (INT) INT plain = (INT k) INT: (k > 0 | k * plain (k - 1) | 1), other = square;
+  PROC within = (INT n) INT:
+    (PURE PROC (INT) INT near = (INT k) INT: (k > 0 | k * near (k - 1) | n), next = PURE PROC (INT) INT: (INT k) INT: k + n; near (3) + next (4));
+  print ((whole (own (3) + inside (2), 0), new_line))
+END

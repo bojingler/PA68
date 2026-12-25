@@ -1,0 +1,9 @@
+COMMENT fail_scope_called_twice - (X258) the second call of an identifier whose routine yields a routine is a call of that
+  routine: what it yields, the name of its own local variable, was judged as the yield of the first call, and r
+  referred to storage given back (77 on the compiled engines, 6 on the reference engine) COMMENT
+BEGIN
+  PROC PROC REF INT f = PROC REF INT: REF INT: (LOC INT := 6);
+  REF INT r;
+  r := f;
+  BEGIN INT y := 77; print ((whole (r, 0), new_line)) END
+END

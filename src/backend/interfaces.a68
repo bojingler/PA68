@@ -323,11 +323,13 @@ DEF
           INT module_r := 0; FOR r TO nr DO IF kind OF routines[r] = rk_module AND node OF routines[r] = body THEN module_r := r FI OD;
           PROC source_unit = (INT i) INT:   # the node of the source of definition i, 0 where it has no place or no source #
             BEGIN INT dn = (d_slot[i] > 0 AND d_slot[i] <= nds | node OF decls[outer_decl[d_slot[i]]] | 0); (dn > 0 | first OF nodes[dn] | 0) END;
-          PROC text_routine = (INT i) INT:
+          PROC text_routine = (INT i) INT:   # (X258: not where the source has another mode than its text: called, it is what the call yields) #
             BEGIN INT u = source_unit (i); INT found := 0;
                   IF (u > 0 | kind OF nodes[u] = nk_routine_text | FALSE) THEN
                     FOR r TO nr WHILE found = 0 DO
-                      IF parent OF routines[r] = module_r AND kind OF routines[r] = rk_routine AND node OF routines[r] = u THEN found := r FI
+                      IF parent OF routines[r] = module_r AND kind OF routines[r] = rk_routine AND node OF routines[r] = u THEN
+                        IF canonical (mt, mode OF routines[r]) = canonical (mt, source_modes[u]) THEN found := r FI
+                      FI
                     OD
                   FI;
                   found

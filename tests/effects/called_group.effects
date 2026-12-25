@@ -1,0 +1,27 @@
+8:29 pure routine text: captures own (C1 value)
+8:50 pure routine text: captures own (C1 value)
+11:34 pure routine text: captures n (C1 value) part (C1 value)
+11:55 pure routine text: captures n (C1 value) part (C1 value)
+12:33 pure routine text: captures two (C1 value) n (C1 value)
+12:33 tested for the elaboration of its declaration: the captures of a body
+12:55 tested for the elaboration of its declaration: two
+12:79 pure routine text: captures one (C1 value)
+12:100 pure routine text: captures one (C1 value)
+13:36 pure routine text: captures n (C1 value) direct (C1 value)
+16:30 pure routine text: captures near (C1 value)
+16:82 pure routine text
+16:103 pure routine text
+17:27 pure routine text: captures FAC (C1 value)
+17:77 pure routine text
+17:98 pure routine text
+18:31 pure routine text: captures late (C1 value)
+18:31 tested for the elaboration of its declaration: the captures of a body
+18:52 pure routine text: captures late (C1 value)
+18:52 tested for the elaboration of its declaration: the captures of a body
+18:74 tested for the elaboration of its declaration: late
+18:100 pure routine text
+19:22 pure routine text
+20:31 pure routine text: captures plain (C1 value)
+22:33 pure routine text: captures near (C1 value) n (C1 value)
+22:85 pure routine text: captures n (C1 value)
+22:106 pure routine text: captures n (C1 value)

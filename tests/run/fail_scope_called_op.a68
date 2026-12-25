@@ -1,0 +1,7 @@
+COMMENT fail_scope_called_op - (X258) as fail_scope_called_text, for an operator whose routine a called text yields COMMENT
+BEGIN
+  OP (REF INT) REF INT FF = PROC (REF INT) REF INT: ((REF INT a) REF INT: a);
+  REF INT r;
+  BEGIN INT x := 5; r := FF x END;
+  BEGIN INT y := 77; print ((whole (r, 0), new_line)) END
+END

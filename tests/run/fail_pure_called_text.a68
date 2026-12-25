@@ -1,0 +1,11 @@
+COMMENT fail_pure_called_text - (X258) what an operator or a routine yields inside a pure routine text is judged by the text that
+  is its value.  The source here is a text that is called where it stands, and the rule read that text: FF yields
+  the impure routine it is given, its call was taken and changed a variable (Foundation 6.2.1 item 5) COMMENT
+BEGIN
+  INT n := 0;
+  PURE PROC f = (PROC INT p) INT:
+    BEGIN PURE OP (PROC INT) PROC INT FF = PURE PROC (PROC INT) PROC INT: (PROC INT q) PROC INT: q; FF p END;
+  PURE PROC g = (PROC INT p) INT:
+    BEGIN PURE PROC (PROC INT) PROC INT ff = PURE PROC (PROC INT) PROC INT: (PROC INT q) PROC INT: q; ff (p) END;
+  print ((whole (f (INT: n +:= 1) + g (INT: n +:= 1), 0), whole (n, 0), new_line))
+END

@@ -1,0 +1,26 @@
+COMMENT dpar_called_pure - (X258) a unit of a DPAR that is itself a routine text called there, whose call yields a pure routine: the
+  task calls the text, and the routine that the call yields has what the text took from outside.  In parentheses, and as the
+  body of a DPAR FOR, it does the same, and a variable is taken there by its value when the clause began COMMENT
+BEGIN
+  INT v = 4; [] INT row = (7, 8, 9); STRING word = "abc";
+  PURE PROC twice = (INT k) INT: 2 * k;
+  STRUCT (PURE PROC INT a, INT b) s = DPAR (PURE PROC INT: INT: v + 1, 2);
+  print ((whole (a OF s, 0), " ", whole (b OF s, 0), new_line));
+  STRUCT (PURE PROC (INT) INT a, INT b) t = DPAR (PURE PROC (INT) INT: (INT k) INT: k + v, 3);
+  print ((whole ((a OF t) (6), 0), " ", whole (b OF t, 0), new_line));
+  STRUCT (INT a, PURE PROC (INT) INT b) u = DPAR (1, PURE PROC (INT) INT: twice);
+  print ((whole (a OF u, 0), " ", whole ((b OF u) (9), 0), new_line));
+  STRUCT (PURE PROC INT a, INT b) w = DPAR (PURE PROC INT: INT: row[2] + twice (v), twice (3));
+  print ((whole (a OF w, 0), " ", whole (b OF w, 0), new_line));
+  STRUCT (PURE PROC INT a, INT b) x = DPAR (PURE PROC PURE PROC INT: PURE PROC INT: INT: v + 3, 3);
+  print ((whole (a OF x, 0), " ", whole (b OF x, 0), new_line));
+  STRUCT (PURE PROC INT a, INT b) y = DPAR ((PURE PROC INT: INT: v + 1), 2);
+  print ((whole (a OF y, 0), " ", whole (b OF y, 0), new_line));
+  [] PURE PROC INT z = DPAR FOR i TO 2 DO PURE PROC INT: INT: v + 1 OD;
+  print ((whole (z[1], 0), " ", whole (z[2], 0), new_line));
+  INT n := 4;
+  STRUCT (PURE PROC INT a, INT b) p = DPAR ((PURE PROC INT: INT: n + 1), 2);
+  [] PURE PROC INT q = DPAR FOR i TO 2 DO PURE PROC INT: INT: n + 1 OD;
+  n := 7;
+  print ((whole (a OF p, 0), " ", whole (q[2], 0), " ", whole (n, 0), new_line))
+END

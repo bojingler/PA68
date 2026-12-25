@@ -1,0 +1,14 @@
+COMMENT (X258) declarations of a module compiled apart whose source is a routine text that is called where it stands: the
+  value is the routine the call yields.  The interface named the routine of the text for it, which the object does not
+  define under that name (the link found no such symbol) COMMENT
+MODULE TEXTS =
+DEF PUB PROC (INT) INT plain = PROC (INT) INT: (INT k) INT: k + 100;
+    PUB PURE PROC (INT) INT pure_one = PURE PROC (INT) INT: (INT k) INT: k + 200;
+    PUB OP (INT) INT CALLED = PROC (INT) INT: (INT k) INT: k + 300;
+    PUB PROC ([] INT) INT second = PROC ([] INT) INT: ([] INT a) INT: a[2];
+    PUB PURE PROC ([] INT) INT pure_second = PURE PROC ([] INT) INT: ([] INT a) INT: a[2];
+    PUB PROC PROC INT seven = PROC PROC INT: PROC INT: INT: 7;
+    PUB INT value = INT: plain (1) + 1;
+    PUB PROC (INT) INT whole_text = (INT k) INT: k + 400;
+    SKIP
+FED

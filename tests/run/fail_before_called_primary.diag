@@ -1,0 +1,2 @@
+fail_before_called_primary.a68:4:12: warning W-before: x (declared at 4:7) may be applied before its declaration is elaborated, through a routine text (RR 4.8.2.b)
+fail_before_called_primary.a68:4:25: error F-undefined-value: the identifier x is applied before its declaration is elaborated in task main

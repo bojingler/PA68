@@ -1,0 +1,8 @@
+COMMENT fail_pure_called_group - (X258) a pure routine whose declaration calls a text is no member of a recursive group of pure
+  routine texts (Foundation 6.2.3): the text applies the routine being declared, or one declared behind it.  Three
+  programs of this kind were taken, and died on the compiled engines COMMENT
+BEGIN
+  PURE PROC (INT) INT own = PURE PROC (INT) INT: (INT k) INT: (k = 0 | 1 | own (k - 1) + 1);
+  PURE PROC (INT) INT one = (INT k) INT: two (k) + 1, two = PURE PROC (INT) INT: (INT k) INT: k + 100;
+  print ((whole (own (4) + one (1), 0), new_line))
+END

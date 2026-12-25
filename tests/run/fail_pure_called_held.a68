@@ -1,0 +1,11 @@
+COMMENT fail_pure_called_held - (X258) a routine text that is called where a PURE PROC is required is held to purity itself, though what
+  the place takes is the routine that the call yields: it applies no variable from outside, nor does a body inside it.  The
+  coercer and the effects pass go by the mode of the place alike: where one of them took such a text for an ordinary one,
+  the body had a name for a value, and the program died COMMENT
+BEGIN
+  INT v := 3;
+  PURE PROC (INT) INT f = PURE PROC (INT) INT: (INT w = v; PURE PROC (INT) INT: (INT k) INT: k + w);
+  PURE PROC (INT) INT g = PURE PROC (INT) INT: (FUT INT q = ASYNC (v + 1); INT z = AWAIT q; PURE PROC (INT) INT: (INT k) INT: k + z);
+  STRUCT (PURE PROC INT a, INT b) s = DPAR (PURE PROC INT: (v := 5; PURE PROC INT: INT: 1), 2);
+  print ((whole (f (1) + g (1) + a OF s, 0), new_line))
+END

@@ -1,0 +1,2 @@
+fail_before_called_routine.a68:5:22: warning W-before: FF (declared at 5:16) may be applied before its declaration is elaborated, through a routine text (RR 4.8.2.b)
+fail_before_called_routine.a68:5:47: error F-undefined-value: the operator FF is applied before its declaration is elaborated in task main

@@ -1,0 +1,7 @@
+COMMENT fail_before_called_row - (X258; D80) the initial value of a variable is what a routine text yields that is called
+  where it stands and applies the variable: its name is applied before its declaration is elaborated (each engine
+  printed 7, and what the storage held) COMMENT
+BEGIN
+  [1 : 3] INT a := ([] INT: (a[1], a[2], 7));
+  print ((whole (a[1] + a[3], 0), new_line))
+END

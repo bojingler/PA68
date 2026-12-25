@@ -178,6 +178,26 @@ DEF
             ELSE NOT inside (b, dn)
             FI
       END;
+    PROC is_yield_of = (INT p0, INT n) BOOL:   # the node n stands where a value of the clause p0 comes from #
+      IF p0 = 0 THEN FALSE
+      ELSE INT k = kind OF nodes[p0];
+           IF k = nk_closed OR k = nk_cast OR k = nk_conf_alt THEN next OF nodes[n] = 0   # the clause inside, the unit behind the declarer #
+           ELIF k = nk_choice THEN first OF nodes[p0] /= n   # a part, not the enquiry #
+           ELIF k /= nk_serial THEN FALSE
+           ELSE INT kn = kind OF nodes[n];
+                IF kn = nk_declaration_group OR kn = nk_label OR kn = nk_completer OR kn = nk_pragmat THEN FALSE
+                ELIF has_bit (aux OF nodes[p0], serial_commas) THEN TRUE   # the units of the in part of a case clause #
+                ELSE INT x := next OF nodes[n];   # the last unit, or one an EXIT follows #
+                     WHILE (x /= 0 | kind OF nodes[x] = nk_pragmat | FALSE) DO x := next OF nodes[x] OD;
+                     (x = 0 | TRUE | kind OF nodes[x] = nk_completer)
+                FI
+           FI
+      FI;
+    COMMENT (X258) a routine text without parameters that is deprocedured where it stands is called there: the value of its
+      place is what the call yields, not the routine.  Whatever takes a routine text for the value of the place it
+      stands in (the source of a declaration, a yield) asks how often the place is called COMMENT
+    PROC calls_at = (INT u) INT:   # how often what the unit u yields is called where it stands #
+      BEGIN INT k := 0; WHILE (k < step_count[u] | steps[step_first[u] + k] = cs_deproc | FALSE) DO k +:= 1 OD; k END;
     # the declaration group of an identity declaration, 0 when the unit is not directly its source #
     PROC group_of = (INT dn) INT: (dn > 0 | (kind OF nodes[dn] = nk_identity_decl OR kind OF nodes[dn] = nk_op_decl | parent[dn] | 0) | 0);
     # a pure routine text's own declaration: the identity or operation declaration it is the unit of #
@@ -209,7 +229,7 @@ DEF
                  BOOL ok := TRUE; INT m := first OF nodes[group_of (own)];
                  WHILE m /= 0 DO
                    INT u = first OF nodes[m];
-                   IF kind OF nodes[u] /= nk_routine_text THEN ok := FALSE ELIF NOT is_pure (mode_of_unit[u]) THEN ok := FALSE FI;
+                   IF kind OF nodes[u] /= nk_routine_text OR calls_at (u) > 0 THEN ok := FALSE ELIF NOT is_pure (mode_of_unit[u]) THEN ok := FALSE FI;
                    m := next OF nodes[m]
                  OD;
                  ok
@@ -398,12 +418,11 @@ DEF
            COMMENT (M2e) a unit that is itself a routine text and yields the routine is walked as the text it is: its task
              only makes the routine value (lower.a68, `text_unit_of`), and the node is the text's body, not a DPAR body as
              well (as both it lay in itself).  A routine text that is deprocedured where it stands is called in the task:
-             what runs there is a body and is held to a body's rules, the call included (E-EFF-4 for a routine that is
-             not pure, which every such text is: a routine text is pure only where a PURE PROC is required, and then
-             it is not deprocedured).  So is a text in parentheses, a cast or a choice of texts: those are clauses, and
-             the unit is a body anyway COMMENT
-           PROC yields_text = (INT u) BOOL:
-             (kind OF nodes[u] /= nk_routine_text | FALSE |: step_count[u] = 0 | TRUE | steps[step_first[u]] /= cs_deproc);
+             what runs there is a body and is held to a body's rules, the call included: E-EFF-4 where the text is not
+             pure.  (X258) It is pure where the unit's place requires a PURE PROC, which the call yields: the node is then
+             the body of the DPAR and a pure text as well, and what it applies is the text's.  A text in parentheses, a
+             cast or a choice of texts is a clause, and the unit a body anyway COMMENT
+           PROC yields_text = (INT u) BOOL: kind OF nodes[u] = nk_routine_text AND calls_at (u) = 0;
            INT ch := first OF nodes[n];
            WHILE ch /= 0 DO
              IF yields_text (ch) THEN walk (ch) ELSE enter_body (ch, body_dpar); walk (ch); leave_body FI;
@@ -423,6 +442,8 @@ DEF
             IF kind (m) = mk_fut AND NOT shareable_mode (referent (m)) THEN error (n, "E-EFF-6", "the result of ASYNC, " + sp (referent (m)) + ", is not shareable") FI;
             enter_body (clause, body_async); walk (clause); leave_body
       END;
+    # (X258) called or not, a routine text where a PURE PROC is required is held to purity: the mode of the place decides, here
+      as in the coercer (apriori_routine_text).  A body for one of the two alone has names for values, and the program died #
     PROC effects_routine_text = (INT n) VOID:
       IF is_pure (mode_of_unit[n]) THEN inside_checks (n); enter_body (n, body_pure); walk_children (n); leave_body ELSE effects_default (n) FI;
     COMMENT (M2c-1) An access clause that invokes a module (Companion M 3.4; which clauses do is seen from the text:
@@ -899,21 +920,6 @@ DEF
         END;
       PROC upto_last = (INT u, INT upto) INT:   # the index of the last of the first upto coercion steps of u, all of them where upto < 0 #
         step_first[u] + (upto < 0 OR upto > step_count[u] | step_count[u] | upto) - 1;
-      PROC is_yield_of = (INT p0, INT n) BOOL:   # the node n stands where a value of the clause p0 comes from #
-        IF p0 = 0 THEN FALSE
-        ELSE INT k = kind OF nodes[p0];
-             IF k = nk_closed OR k = nk_cast OR k = nk_conf_alt THEN next OF nodes[n] = 0   # the clause inside, the unit behind the declarer #
-             ELIF k = nk_choice THEN first OF nodes[p0] /= n   # a part, not the enquiry #
-             ELIF k /= nk_serial THEN FALSE
-             ELSE INT kn = kind OF nodes[n];
-                  IF kn = nk_declaration_group OR kn = nk_label OR kn = nk_completer OR kn = nk_pragmat THEN FALSE
-                  ELIF has_bit (aux OF nodes[p0], serial_commas) THEN TRUE   # the units of the in part of a case clause #
-                  ELSE INT x := next OF nodes[n];   # the last unit, or one an EXIT follows #
-                       WHILE (x /= 0 | kind OF nodes[x] = nk_pragmat | FALSE) DO x := next OF nodes[x] OD;
-                       (x = 0 | TRUE | kind OF nodes[x] = nk_completer)
-                  FI
-             FI
-        FI;
       PROC site_of = (INT n0) INT:   # n0, or the outermost clause n0 is a yield of, through yields #
         BEGIN INT n := n0; WHILE is_yield_of (parent[n], n) DO n := parent[n] OD; n END;
       PROC text_declared = (INT u, INT b) BOOL:   # the routine text u is the source of an identity declared inside b, through clauses #
@@ -1002,7 +1008,7 @@ DEF
                IF d = 0 THEN r_other
                ELIF in_prelude (d) THEN 0
                ELIF (dn > 0 | kind OF nodes[dn] = nk_op_decl AND inside (b, dn) | FALSE) THEN
-                 INT v = first OF nodes[dn]; (is_text (v) | text_yields (v, b) | r_yield)
+                 INT v = first OF nodes[dn]; (is_text (v) AND calls_at (v) = 0 | text_yields (v, b) | r_yield)
                ELSE r_yield
                FI
              ELSE r_other
@@ -1418,21 +1424,23 @@ DEF
            WHILE (found | FALSE | y /= 0) DO found := serial_of (y) = s AND pseudo_of_md[y] = 0; y := mode_text (y) OD;
            found
       FI;
-    COMMENT (X186) the routine text that the source of a declaration yields as it stands: the source itself, or the text
+    COMMENT (X186) the routine text that is the value of a declaration's source: the source itself, or the text
       that a closed clause, a cast or the last unit of a serial clause yields, which do not change the yield (`PROC (INT)
       INT fact = ((INT k) INT: ... fact ...)`, the review's F4).  Nothing in it runs before the declaration's end (the
       routine is made last: `PROC (INT) INT fact := (INT k) INT: ... fact ...` calls itself once it is declared), so it
-      is no own place of the declaration COMMENT
-    PROC yield_text = (INT u) INT:
+      is no own place of the declaration.  (X258) A text that is called on the way runs at once and is an own place
+      (`INT x = (INT: x + 1)` printed 1): the value is what its last unit yields (`PROC (INT) INT f = PROC (INT) INT:
+      ((INT k) INT: ... f ...)`), which `calls` more calls of it await COMMENT
+    PROC yield_text = (INT u, calls) INT:
       IF u <= 0 THEN 0
-      ELIF is_text (u) THEN u
-      ELIF kind OF nodes[u] = nk_closed OR kind OF nodes[u] = nk_cast OR kind OF nodes[u] = nk_serial THEN
+      ELIF INT k = kind OF nodes[u], n = calls + calls_at (u); k = nk_routine_text AND n = 0 THEN u
+      ELIF k = nk_routine_text OR k = nk_closed OR k = nk_cast OR k = nk_serial THEN
         INT c := first OF nodes[u]; INT last := 0;
         WHILE c /= 0 DO last := c; c := next OF nodes[c] OD;
-        yield_text (last)
+        yield_text (last, (k = nk_routine_text | n - 1 | n))
       ELSE 0
       FI;
-    PROC source_text = (INT dn) INT: yield_text (first OF nodes[dn]);
+    PROC source_text = (INT dn) INT: yield_text (first OF nodes[dn], 0);
     BOOL any_candidate := FALSE;
     FOR x TO nn DO
       INT k = kind OF nodes[x];
@@ -1441,7 +1449,7 @@ DEF
         IF d > 0 THEN
           INT dn = early_node (d);
           IF (dn > 0 | kind OF nodes[dn] = nk_identity_decl OR kind OF nodes[dn] = nk_op_decl | FALSE) THEN
-            INT u = first OF nodes[dn]; IF is_text (u) THEN mention_text[x] := u FI
+            INT u = first OF nodes[dn]; IF (is_text (u) | calls_at (u) = 0 | FALSE) THEN mention_text[x] := u FI
           FI;
           IF slot_decl (d) THEN
             all_next[x] := all_first[d]; all_first[d] := x;
@@ -1467,12 +1475,29 @@ DEF
       ELIF k = nk_routine_text OR k = nk_fmt_unit THEN
         INT pn = parent[x];
         BOOL ascribed = (pn = 0 | FALSE |: kind OF nodes[pn] = nk_identity_decl OR kind OF nodes[pn] = nk_op_decl | first OF nodes[pn] = x | FALSE);
-        IF NOT ascribed THEN mention_text[x] := x FI
+        IF NOT ascribed OR calls_at (x) > 0 THEN mention_text[x] := x FI   # (X258: called, it runs where it stands) #
       FI;
       IF mention_text[x] /= 0 THEN INT u = mention_text[x]; mention_next[x] := mention_first[u]; mention_first[u] := x FI
     OD;
-    PROC is_call = (INT x) BOOL:   # an identifier that is called where it stands: deprocedured, or the primary of a call; a module's name in a call; a formula; (X186) a mode indication that elaborates its declarer #
+    COMMENT (X258) a routine text that is called where it stands, itself, as the yield of clauses, or as the yield of a text
+      that is called there once more: deprocedured on the way out, or the primary of a call.  `owed`: the calls of the
+      texts around it that yield it COMMENT
+    PROC runs_here = (INT u) BOOL:
+      BEGIN INT x := u, owed := 0; BOOL yes := FALSE, more := TRUE;
+            WHILE more DO
+              INT p = parent[x]; owed -:= calls_at (x);
+              IF owed < 0 THEN yes := TRUE; more := FALSE
+              ELIF p = 0 THEN more := FALSE
+              ELIF is_yield_of (p, x) THEN x := p
+              ELIF is_text (p) AND next OF nodes[x] = 0 THEN owed +:= 1; x := p
+              ELSE more := FALSE; yes := (kind OF nodes[p] = nk_apply | owed = 0 AND apply_kind[p] = 1 AND first OF nodes[p] = x | FALSE)
+              FI
+            OD;
+            yes
+      END;
+    PROC is_call = (INT x) BOOL:   # an identifier that is called where it stands: deprocedured, or the primary of a call; a module's name in a call; a formula; (X186) a mode indication that elaborates its declarer; (X258) a routine text that runs here #
       IF kind OF nodes[x] = nk_module_name OR kind OF nodes[x] = nk_dyadic OR kind OF nodes[x] = nk_monadic OR kind OF nodes[x] = nk_d_indicant THEN TRUE
+      ELIF is_text (x) THEN runs_here (x)
       ELIF kind OF nodes[x] /= nk_identifier THEN FALSE
       ELSE BOOL called := FALSE;
            FOR q FROM step_first[x] TO step_first[x] + step_count[x] - 1 DO IF steps[q] = cs_deproc THEN called := TRUE FI OD;
@@ -1815,7 +1840,7 @@ DEF
             INT dn = (d > 0 | decl_node_of (d) | 0);
             IF dn = 0 THEN FALSE
             ELIF kind OF nodes[dn] /= nk_identity_decl THEN FALSE
-            ELIF NOT is_text (first OF nodes[dn]) THEN FALSE
+            ELIF INT u = first OF nodes[dn]; (is_text (u) | calls_at (u) + calls_at (prim) > 0 | TRUE) THEN FALSE   # (X258: what a call yields is not looked for) #
             ELSE NOT in_environment (units, env_unit, dn)
             FI
       END;

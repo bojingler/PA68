@@ -29,6 +29,8 @@ END
 
 - directly;
 - through calls of routines;
+- through a routine text that is called where it stands, as in `INT x = (INT: x + 1)`. The message says "through a
+  routine text";
 - through the declarer of a mode, which is elaborated where the mode is applied, by an actual declarer or by the
   declarer of another mode. The message says "through the mode";
 - behind a jump that passes over the declaration. That counts also for a routine or module text that is applied behind

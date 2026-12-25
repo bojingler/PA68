@@ -1,0 +1,22 @@
+COMMENT before_called - (X258; D80) of a routine text that is called where it stands, the routine that the call yields runs later:
+  what it applies of the declaration it is the value of needs no test, whatever stands around it (fact, twice, sum,
+  cube, DOWN).  What the called text applies in front of it is tested (mixed: the first application alone; row), and so is
+  what a text yields that is no value of the declaration (one call too many: count; the call stands at a cast: through).
+  The routine that a called text yields into a variable is not called there: a test and no warning (keep).  The
+  declared routine runs nothing of the text whose call yielded it: later is told at answer, not at early COMMENT
+BEGIN
+  PROC (INT) INT fact = PROC (INT) INT: ((INT k) INT: (k > 0 | k * fact (k - 1) | 1));
+  PROC (INT) INT twice = PROC PROC (INT) INT: PROC (INT) INT: ((INT k) INT: (k > 0 | 2 + twice (k - 1) | 0));
+  PROC (INT) INT sum := PROC (INT) INT: ((INT k) INT: (k > 0 | k + sum (k - 1) | 0));
+  PROC (INT) INT cube = PROC (INT) INT ((INT k) INT: (k > 0 | 3 * cube (k - 1) | 1));
+  OP (INT) INT DOWN = PROC (INT) INT: ((INT k) INT: (k > 0 | 1 + DOWN (k - 1) | 0));
+  PROC (INT) INT mixed = PROC (INT) INT: (INT z = mixed (0); (INT k) INT: (k > z | mixed (k - 1) | 0));
+  [1 : 3] INT row := ([] INT: (row[1], 7, 7));
+  INT count = PROC INT: INT: count + 1;
+  INT through = PROC INT ((INT: through + 1));
+  PROC INT keep := PROC INT: INT: later;
+  PROC INT answer = PROC INT: (INT n = later; INT: 7);
+  INT early = answer;
+  INT later = 3;
+  SKIP
+END

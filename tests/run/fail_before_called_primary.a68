@@ -1,0 +1,6 @@
+COMMENT fail_before_called_primary - (X258; D80) a routine text that is the primary of a call runs where it stands: the test
+  was there, and now the warning is COMMENT
+BEGIN
+  INT x = ((INT k) INT: x + k) (3);
+  print ((whole (x, 0), new_line))
+END

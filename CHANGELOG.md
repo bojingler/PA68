@@ -7,6 +7,16 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-25
 
+- **X258d**: a routine text without parameters that is called where it stands (`INT x = (INT: x + 1)`) is no longer taken for
+  the routine of the declaration it stands in: such an application of `x` is warned and fails (it printed 1), what the
+  declared routine yields is checked for its scope (a name outlived its range), and a module compiled apart may declare one
+  (the link found no such symbol). A pure routine declared so is no member of a recursive group: one that calls itself,
+  `PURE PROC (INT) INT fact = PURE PROC (INT) INT: (INT k) INT: ... fact (k - 1) ...`, is refused with `E-PURE-3`. It ran at
+  the outermost level; inside a routine it died natively and gave a wrong value under the interpreter. The text itself as
+  the source, `(INT k) INT: ... fact (k - 1) ...`, is the way to write it. Refused likewise, though it ran, is a routine
+  that calls itself, or is applied before its definition, where a neighbour in the same declaration calls a text
+  (`f = (INT n) INT: ... f (n - 1) ..., g = PURE PROC (INT) INT: ...`): every member of a group is a pure routine text
+  (Foundation 6.2.3), as was asked of any other neighbour (`g = sq`). A semicolon or a declarer of its own for `g` avoids it.
 - **X258a**: an access clause may be the clause of a cast (`INT ACCESS M (one)`, `REF INT ACCESS M (x) := 3`,
   `VOID ACCESS M (...)`), which was `E-SYN-29`, and stand without parentheses as the clause of a format's replicator,
   format pattern or width (`$ n ACCESS M (one) d $`), which was `E-LEX-107`: it is an enclosed clause (Lindsey and Boom

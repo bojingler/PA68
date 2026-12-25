@@ -1,0 +1,12 @@
+COMMENT fail_origin_called_text - (X258) a routine of the prelude that a text yields, called where it stands: the call through
+  the declared identifier is a call of the transput, and the failure is positioned at it (Foundation 3.8); taken for a
+  call of the program's own text, it was positioned in the prelude COMMENT
+BEGIN
+  [1 : 1] [1 : 1] [1 : 4] CHAR ft; FOR c TO 4 DO ft[1][1][c] := "." OD;
+  FILE f; associate (f, ft);
+  PROC (REF FILE) VOID sp = PROC (REF FILE) VOID: space;
+  on_line_end (f, (REF FILE x) BOOL: TRUE);
+  put (f, "abcd");
+  sp (f);
+  print (("not reached", new_line))
+END

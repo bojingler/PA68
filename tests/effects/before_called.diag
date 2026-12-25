@@ -1,0 +1,5 @@
+before_called.a68:13:26: warning W-before: mixed (declared at 13:18) may be applied before its declaration is elaborated, through a routine text (RR 4.8.2.b)
+before_called.a68:14:23: warning W-before: row (declared at 14:15) may be applied before its declaration is elaborated, through a routine text (RR 4.8.2.b)
+before_called.a68:15:15: warning W-before: count (declared at 15:7) may be applied before its declaration is elaborated, through a routine text (RR 4.8.2.b)
+before_called.a68:16:28: warning W-before: through (declared at 16:7) may be applied before its declaration is elaborated, through a routine text (RR 4.8.2.b)
+before_called.a68:18:21: warning W-before: later (declared at 20:7) may be applied before its declaration is elaborated, through a routine text (RR 4.8.2.b)

@@ -1,0 +1,7 @@
+COMMENT fail_before_called - (X258; D80) a routine text called where it stands, as the source of an identity declaration,
+  applies the identifier being declared: the warning, and F-undefined-value on every engine (each printed 1: what stands
+  in the text that a source yields was taken for what the declared routine does later) COMMENT
+BEGIN
+  INT x = (INT: x + 1);
+  print ((whole (x, 0), new_line))
+END

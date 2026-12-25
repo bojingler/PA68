@@ -1,0 +1,8 @@
+COMMENT fail_scope_called_primary - (X258) as fail_scope_called_twice, for a call whose primary is called first: the routine
+  yields the name it is given, that of a variable of an inner range COMMENT
+BEGIN
+  PROC PROC (REF INT) REF INT f = PROC (REF INT) REF INT: (REF INT a) REF INT: a;
+  REF INT r;
+  BEGIN INT x := 5; r := f (x) END;
+  BEGIN INT y := 77; print ((whole (r, 0), new_line)) END
+END

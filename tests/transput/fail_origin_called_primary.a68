@@ -1,0 +1,11 @@
+COMMENT fail_origin_called_primary - (X258) as fail_origin_called_text, for a call whose primary is called itself: what it yields
+  is a routine of the prelude, not the routine text that the identifier is declared with COMMENT
+BEGIN
+  [1 : 1] [1 : 1] [1 : 4] CHAR ft; FOR c TO 4 DO ft[1][1][c] := "." OD;
+  FILE f; associate (f, ft);
+  PROC PROC (REF FILE) VOID sp = PROC (REF FILE) VOID: space;
+  on_line_end (f, (REF FILE x) BOOL: TRUE);
+  put (f, "abcd");
+  sp (f);
+  print (("not reached", new_line))
+END

@@ -1,0 +1,3 @@
+fail_pure_called_held.a68:7:57: error E-PURE-1: free identifier v of mode REF INT applied in a pure routine text
+fail_pure_called_held.a68:8:68: error E-PURE-1: free identifier v of mode REF INT applied in a pure routine text
+fail_pure_called_held.a68:9:61: error E-PURE-1: free identifier v of mode REF INT applied in a pure routine text

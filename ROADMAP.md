@@ -131,6 +131,22 @@ One to three lines each, what is open and where its details are. What has been d
 - [Beta 2] Calls in a deterministic body: through a row or field variable of the body's own (`rs[1]`, `g OF h`) or a
   second name of an element (`PROC h = fs[1]`) taken, through an element of a row identity is `E-EFF-4`: to agree
   by accepting. And a routine text in parentheses or in a display where a `PURE PROC` is required is `E-MODE-3`.
+- [Beta 2] A routine text called where it stands whose call yields a pure routine (`PURE PROC INT: INT: v + 1` where a
+  `PURE PROC INT` is required) is held to purity itself, in the coercer and the effects pass alike. Refused too much:
+  such a text as a unit of a `DPAR`, over what the routine around declares, is `E-IR-4`, an internal code for a right text
+  (`tests/run/fail_dpar_called_environ.a68`); `PURE PROC INT f = PURE PROC INT: (n +:= 1; g)` is `E-PURE-1`. And a
+  unit `INT: v + 1` where an integer is required is `E-EFF-4`, and runs in parentheses. To do: an ordinary mode for a
+  called text, and a node of its own for a unit of a `DPAR` that is one. What runs today must keep its result
+  (`tests/run/dpar_called_pure.a68`): the rule that a routine over what a body holds is not the body's result (D69) is
+  not to come with it.
+- [Beta 2] A pure routine or operator that calls only itself is refused (`E-PURE-3`) where a neighbour of its joined
+  declaration is no pure routine text (`g = sq`, or a text that is called there), although Foundation 6.2.3 lets it form a
+  group of its own, a `PURE OP` above all.
+- [Beta 2] The test for an application before its declaration comes without its warning (`W-before`) inside a deterministic
+  body or a pure routine text, for `INT a = b; INT b = n` as for a text that is called.
+- [later] A routine over a variable of the outermost level that a body holds, made inside a pure text that is a value
+  itself, is accepted as the body's result, where the same inside a routine is `F-scope` (D69). Its result is right: this
+  stays.
 - [Beta 2] A mode whose bound is elaborated as a routine, declared outside an `ASYNC` clause or a pure text and
   applied inside, is `E-EFF-100`; a `DPAR` unit that is a routine text, rowed where pure routines are wanted, `E-MODE-110`.
 - [Beta 2] A packet compiled apart writes an identity whose source is a cast of a routine, or a clause that yields one, as

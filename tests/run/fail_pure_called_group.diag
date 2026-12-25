@@ -1,0 +1,2 @@
+fail_pure_called_group.a68:5:76: error E-PURE-3: recursive dependency on own outside a permitted closure group
+fail_pure_called_group.a68:6:42: error E-PURE-3: recursive dependency on two outside a permitted closure group

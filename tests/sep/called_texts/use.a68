@@ -1,0 +1,5 @@
+ACCESS TEXTS
+BEGIN [1 : 3] INT r := (1, 2, 3); PURE PROC twice = (INT k) INT: 2 * pure_one (k);
+      print ((whole (plain (1), 0), " ", whole (pure_one (1), 0), " ", whole (CALLED 1, 0), " ", whole (whole_text (1), 0), newline));
+      print ((whole (second (r), 0), " ", whole (pure_second (r), 0), " ", whole (seven, 0), " ", whole (value, 0), " ", whole (twice (1), 0), newline))
+END

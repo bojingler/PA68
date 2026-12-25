@@ -1,0 +1,8 @@
+called_group.a68:8:76: error E-PURE-3: recursive dependency on own outside a permitted closure group
+called_group.a68:11:81: error E-PURE-3: recursive dependency on part outside a permitted closure group
+called_group.a68:12:55: error E-PURE-3: recursive dependency on two outside a permitted closure group
+called_group.a68:16:56: error E-PURE-3: recursive dependency on near outside a permitted closure group
+called_group.a68:17:53: error E-PURE-3: recursive dependency on FAC outside a permitted closure group
+called_group.a68:18:74: error E-PURE-3: recursive dependency on late outside a permitted closure group
+called_group.a68:20:57: error E-PURE-3: recursive dependency on plain outside a permitted closure group
+called_group.a68:22:59: error E-PURE-3: recursive dependency on near outside a permitted closure group
