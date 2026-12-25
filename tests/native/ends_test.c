@@ -40,11 +40,11 @@ extern int64_t pa68_sys_get(int32_t fd, int64_t n, uint8_t *buf, size_t cap, int
 
 /* the C library's allocator, refused or stopped where a case asks for it, in the thread that asks */
 extern void *__libc_calloc(size_t, size_t); extern void *__libc_malloc(size_t); extern void *__libc_realloc(void *, size_t);
-static __thread int storage;                    /* 0 as ever, 1 refused, 2 never answers, 3 answers after two seconds */
+static __thread int storage;                    /* 0 as ever, 1 refused, 2 never answers, 3 answers after two seconds, 4 when the end has given up, 5 refused when an end sleeps */
 static volatile int first_sleeps;
-static volatile int stopped;
+static volatile int stopped, given_up, written, held_up, let_go;
 static void ms(int n);
-static int ask(void) { if (storage == 2) { stopped = 1; for (;;) pause(); } if (storage == 3) { storage = 0; stopped = 1; ms(2000); } if (storage == 5) { stopped = 1; while (!first_sleeps) ms(1); storage = 1; } return storage == 1; }
+static int ask(void) { if (storage == 2) { stopped = 1; for (;;) pause(); } if (storage == 3) { storage = 0; stopped = 1; ms(2000); } if (storage == 4) { storage = 0; stopped = 1; while (!given_up) ms(1); } if (storage == 5) { stopped = 1; while (!first_sleeps) ms(1); storage = 1; } return storage == 1; }
 void *malloc(size_t n) { return ask() ? NULL : __libc_malloc(n); }
 void *calloc(size_t n, size_t m) { return ask() ? NULL : __libc_calloc(n, m); }
 void *mmap(void *at, size_t n, int prot, int how, int fd, off_t from) {
@@ -61,7 +61,7 @@ static __thread int comes_first; static void *(*later)(void *);
 static void start(void *(*f)(void *)); static void ms(int n);
 int clock_nanosleep(clockid_t c, int how, const struct timespec *t, struct timespec *left) {
   if (watching) __atomic_fetch_add(naps, 1, __ATOMIC_RELAXED);
-  if (comes_first) { if (comes_first++ == 1) { int s = storage; storage = 0; start(later); storage = s; } ms(50); return 0; }
+  if (comes_first) { if (comes_first++ == 1) { int s = storage; storage = 0; start(later); storage = s; } do ms(50); while (held_up && !let_go); return 0; }
   if (later) __atomic_store_n(&naps[1], 1, __ATOMIC_RELAXED);
   return syscall(SYS_clock_nanosleep, c, how, t, left) == 0 ? 0 : errno;
 }
@@ -74,7 +74,7 @@ static void print_lines(int fd) { char line[16]; for (int i = 1; i <= LINES_HELD
 static int unread(int fd) { int n = 0; ioctl(fd, FIONREAD, &n); return n; }
 static void until_full(int fd) { while (unread(fd) < PAGE - 5) ms(1); }   /* (a line that has no room waits whole) */
 
-static void *writes_out(void *a) { (void)a; pa68_sys_flush_done(); return NULL; }
+static void *writes_out(void *a) { (void)a; pa68_sys_flush_done(); written = 1; return NULL; }
 static void *second_end(void *a) { (void)a; until_full(1); pa68_sys_exit_now(71, (const uint8_t *)"ended\n", 6); return NULL; }
 static void *second_writer(void *a) { (void)a; until_full(1); pa68_sys_flush_done(); return NULL; }
 static void grows(int fd, int n, int s) { char *b = malloc((size_t)n); memset(b, 'x', (size_t)n); storage = s; pa68_sys_write(fd, (const uint8_t *)b, (size_t)n); }   /* (the line's buffer asks for more) */
@@ -92,6 +92,19 @@ static int told(void) {                         /* the end of a run as rt/c/pa68
 }
 static void ignored(int s) { (void)s; }
 static void c_return(void) { put(beside, "unfinished"); one_writes(); exit(told()); }
+static volatile int asked;
+static void *prints_on(void *a) {               /* a block, and at once the next one: the lock is free for an instant between them */
+  char *b = malloc(TEXT + 1); for (int k = 0; k < LINES_HELD; k++) snprintf(b + 6 * k, 7, "%05d\n", k + 1);
+  for (;;) { if (asked && ++*naps > 500) _exit(97); pa68_sys_write(1, (const uint8_t *)b, TEXT); }   /* (the blocks behind the call of the end; five hundred fit into `out`) */
+  return a;
+}
+static void c_prints_on(void) { setenv("PA68_OUT_LINES", "1", 1); start(prints_on); until_full(1); asked = 1; exit(told()); }
+/* what another thread prints behind an end that has waited, or has given up, does not sleep for it any more */
+static void *prints(void *a) { watching = 1; print_lines(beside); watching = 0; return a; }
+static void prints_behind(void) { pthread_t t; pthread_create(&t, NULL, prints, NULL); pthread_join(t, NULL); }
+static void c_goes_on(void) { one_writes(); int s = told(); prints_behind(); exit(s); }
+static void *halts_longer(void *a) { grows(beside, (int)(intptr_t)a, 4); return NULL; }
+static void c_gave_up(void) { put(1, "a line\n"); start_with(halts_longer, 9000); while (!stopped) ms(1); int s = told(); given_up = 1; prints_behind(); exit(s); }
 static void c_slow(void) { one_writes(); put(2, "said\n"); exit(told()); }   /* (what goes to the standard error is not under the lock) */
 static void c_exit(void) { put(beside, "unfinished"); one_writes(); pa68_sys_exit(5); }
 static void c_now(void) { put(beside, "unfinished"); one_writes(); pa68_sys_exit_now(71, (const uint8_t *)"ended\n", 6); }
@@ -113,6 +126,16 @@ static void c_run_now(void) { two(by_run, by_handler); }
 static void c_run_worker(void) { two(by_run, by_worker); }
 static void c_exit_now(void) { two(by_exit, by_handler); }
 static void c_exit_run(void) { two(by_exit, by_run); }
+/* a failure of the run while a handler's end waits: its message does not come in between */
+static void *by_failure(void *a) { (void)a; pa68_sys_flush(1); put(2, "a failure\n"); pa68_sys_exit(1); return NULL; }
+static void c_now_failure(void) { two(by_handler, by_failure); }
+/* a child forked while an end waits, its lines written meanwhile: what it prints does not give way to its parent's end */
+static void *forks_later(void *a) {
+  naps[1] = 1; while (!written) ms(1);
+  pid_t child = fork(); if (child == 0) { prints(a); _exit(7); }
+  int st; waitpid(child, &st, 0); put(2, WIFEXITED(st) && WEXITSTATUS(st) == 7 ? "the child has ended\n" : "the child: no\n"); let_go = 1; return NULL;
+}
+static void c_flag_fork(void) { held_up = 1; two(by_run, forks_later); }
 /* the later one holds what the first one needs behind its lines */
 static pthread_mutex_t needed = PTHREAD_MUTEX_INITIALIZER;
 static void needs(void) { pthread_mutex_lock(&needed); }
@@ -183,9 +206,10 @@ static void c_no_reader(void) {                 /* storage refused while the thr
 
 /* delay: how long nobody reads the standard output, in milliseconds (-1: until the later of two ends sleeps); file: what the file beside holds; most: naps
    while the case watches (an end that is patient takes three thousand); text:
-   what comes on the standard output (FULL: the whole text, with a standard error that nobody reads until then; LATE: such an error alone) */
+   what comes on the standard output (FULL: the whole text, with a standard error that nobody reads until then; LATE: such an error alone; AGAIN: the text
+   again and again, cut where the program ended, taken a page at a time) */
 struct ending { const char *name; void (*run)(void); int delay, status; const char *err, *file; int most, text; };
-enum { WHOLE, ANY, SHORT, REFUSED, FULL, LATE };
+enum { WHOLE, ANY, SHORT, REFUSED, FULL, LATE, AGAIN };
 static const struct ending ends[] = {
   { "return", c_return, 300, 0, "", "unfinished", 0, WHOLE },
   { "exit", c_exit, 300, 5, "", "unfinished", 0, WHOLE },
@@ -193,6 +217,11 @@ static const struct ending ends[] = {
   { "foreign_exit", c_foreign, 300, 3, "", "unfinished", 0, WHOLE },
   { "slow_reader", c_slow, 4500, 0, "said\n", "", 0, WHOLE },            /* longer than an end waits for a thread in no write */
   { "own_reader", c_own_reader, 0, 0, "", "", 0, WHOLE },
+  { "prints_on", c_prints_on, 100, 0, "", "", 100, AGAIN },               /* (its blocks behind the call of the end) */
+  { "goes_on", c_goes_on, 300, 0, "", NULL, 100, WHOLE },                 /* (a thousand lines) */
+  { "gave_up", c_gave_up, 0, 0, "", NULL, 100, SHORT },
+  { "now_failure", c_now_failure, 500, 71, "ended\n", "", 0, WHOLE },
+  { "flag_fork", c_flag_fork, -1, 0, "the child has ended\n", NULL, 100, WHOLE },
   { "refused", c_refused, 300, 1, "descriptor 1: error 32\n", "", 0, REFUSED },
   { "two_ends", c_two_ends, 300, 0, "", "", 0, WHOLE },
   { "now_run", c_now_run, -1, 71, "ended\n", "", 0, WHOLE },
@@ -254,7 +283,7 @@ static int run(const struct ending *e, char *why, size_t room) {
   while (!over) {
     if (end < 0 && waitpid(child, &st, WNOHANG) == child) end = now() - began;
     int last = end >= 0;
-    if (!closed) { size_t before; do { before = no; no = take(o[0], out, no, sizeof out); } while (no > before); }
+    if (!closed) { size_t before; do { before = no; no = take(o[0], out, no, e->text == AGAIN ? (no + PAGE < sizeof out ? no + PAGE : sizeof out) : sizeof out); } while (no > before && e->text != AGAIN); }
     ne = take(r[0], err, ne, sizeof err);
     if (last) { size_t b; do { b = no + ne; if (!closed) no = take(o[0], out, no, sizeof out); ne = take(r[0], err, ne, sizeof err); } while (no + ne > b); over = 1; }
     else if (now() - began > 60) { kill(-child, SIGKILL); waitpid(child, &st, 0); snprintf(why, room, "it did not end in 60 s"); over = 2; }
@@ -268,7 +297,7 @@ static int run(const struct ending *e, char *why, size_t room) {
   int status = WIFEXITED(st) ? WEXITSTATUS(st) : 128 + WTERMSIG(st);
   if (status != e->status) { snprintf(why, room, "status %d for %d, the standard error \"%.*s\"", status, e->status, (int)(ne < 80 ? ne : 80), said); return 0; }
   if (ne != strlen(e->err) || memcmp(said, e->err, ne) != 0) { snprintf(why, room, "the standard error is \"%.*s\"", (int)(ne < 80 ? ne : 80), said); return 0; }
-  int right = e->text == ANY || e->text == REFUSED ? 1 : e->text == LATE ? no == 0 : e->text == SHORT ? no == 7 && memcmp(out, "a line\n", 7) == 0 : no == TEXT && in_order(out, no);
+  int right = e->text == ANY || e->text == REFUSED ? 1 : e->text == LATE ? no == 0 : e->text == AGAIN ? no >= PAGE && in_order(out, no) : e->text == SHORT ? no == 7 && memcmp(out, "a line\n", 7) == 0 : no == TEXT && in_order(out, no);
   if (!right) { snprintf(why, room, "%zu bytes of the lines came for %d", no, TEXT); return 0; }
   if (e->file && strcmp(file, e->file) != 0) { snprintf(why, room, "the file beside holds \"%.80s\" for \"%s\"", file, e->file); return 0; }
   if (*naps > e->most) { snprintf(why, room, "%d naps for %d at the most", *naps, e->most); return 0; }

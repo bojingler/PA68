@@ -7,6 +7,8 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-25
 
+- **X260b**: whoever prints lets an end that waits go first. Without that an `exit` called by another thread took effect,
+  in a program that prints on and on, only when it happened to find the lines' lock free.
 - **X260a**: the end of a program waits for a write of its output that another thread is in. A worker with a future that
   nobody awaits writes the program's lines out before it calls a C function; where the program ended meanwhile, by its
   last unit, a jump to `stop` or an exhausted stack, those lines were lost, with status 0, and a refusal of that

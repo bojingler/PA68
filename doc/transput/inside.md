@@ -281,6 +281,7 @@ While an end waits another one may come. The first claims (`claim`).
 - The handler of the C library's `exit` claims where nobody has. It sleeps for a signal handler's end alone: every other
   leaves through the same `exit`.
 - Refused storage claims, and goes to the `exit` at once: nothing is allocated on its way.
+- Whoever takes the lines gives way to a waiting end (`ENDS`), a failure's message too.
 
 ### Refusals
 

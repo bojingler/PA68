@@ -153,7 +153,20 @@ fn held(g: std::sync::MutexGuard<'static, Vec<Line>>) -> Held { holds_lines(true
 /// stack ends inside them the held lines are lost, so their size decides how often (tests/tools/ends-check.py reads it).
 #[inline(never)]
 fn holds_lines(on: bool) { HOLDS.with(|h| h.set(on)); }
-fn lines() -> Held { held(LINES.lock().unwrap_or_else(|e| e.into_inner())) }
+fn lines() -> Held {
+    loop {
+        let ls = held(LINES.lock().unwrap_or_else(|e| e.into_inner()));
+        if ENDS.load(Ordering::Relaxed) == 0 || !gives_way() { return ls; }
+        drop(ls);
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
+}
+/// (X260b) The process of which an end waits for LINES, 0 where none does: whoever takes them gives way to it. A program that
+/// prints on and on would take them again at once, and what a failure of it says would come before the end's message.
+static ENDS: AtomicI32 = AtomicI32::new(0);
+#[cold]
+#[inline(never)]   // (the frame of a print: see `holds_lines`)
+fn gives_way() -> bool { ENDS.load(Ordering::Relaxed) == process() }
 
 /// The end that comes first decides the status and the message, however long it waits for the lines: a later one, of another
 /// thread, sleeps here until the process is gone. Not where this thread has the lock, for its write or otherwise: the first end
@@ -184,12 +197,15 @@ extern "C" fn at_exit() { if ENDER.load(Ordering::Relaxed) != process() { claim(
 fn lines_at_end() -> Option<Held> {
     static LEFT: AtomicI32 = AtomicI32::new(3000);
     if HOLDS.with(|h| h.get()) { return None; }
-    loop {
-        if let Ok(g) = LINES.try_lock() { return Some(held(g)); }
+    let got = loop {
+        if let Ok(g) = LINES.try_lock() { break Some(held(g)); }
         let w = WRITER.load(Ordering::Relaxed);
-        if w != process() && (w != 0 || LEFT.fetch_sub(1, Ordering::Relaxed) <= 0) { return None; }
+        if w != process() && (w != 0 || LEFT.fetch_sub(1, Ordering::Relaxed) <= 0) { break None; }
+        ENDS.store(process(), Ordering::Relaxed);
         std::thread::sleep(std::time::Duration::from_millis(1));
-    }
+    };
+    ENDS.store(0, Ordering::Relaxed);
+    got
 }
 #[cfg(unix)]
 fn process() -> i32 { std::process::id() as i32 }

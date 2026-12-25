@@ -16,8 +16,11 @@ on the interactive engine, with 4 and with 128 workers:
 - both: the standard output is a named pipe opened for both, whose reader begins 4.5 seconds later;
 - logger: a thread of the program itself reads the standard output and passes it on, to a reader that begins 5 seconds
   later;
-- first: a worker's stack ends, or its data stack, while another worker writes, and the program comes to its last unit or a
-  stop a little later: the end that comes first decides the status and the message;
+- first: a worker's stack ends, or its data stack, while another worker writes, and the program comes to its last unit, a
+  stop or a failure a little later: the end that comes first decides the status and the message;
+- endless: a text printed again and again, a write for every line, while a thread of C's calls exit: the end comes behind
+  the write that it finds, not when it is lucky (the writes that begin behind the call, in five runs together:
+  about five, some hundreds without the rule);
 - session: a compiled session whose last input prints beside such a future.
 
 And what the waiting must not cost: talk, a line on the standard output and one on the standard error again and again
@@ -69,6 +72,13 @@ END
 LOGGER = LONG.replace("  [1 : 40] CHAR", """  PROC INT32 ends_logger = NEST C "ends_logger";
   VOID (ends_logger);
   [1 : 40] CHAR""")
+ENDLESS = LINK + """BEGIN
+  PROC (INT32, INT32) INT32 ends_exit_in = NEST C "ends_exit_in";
+  STRING text := ""; FOR i TO 1000 DO text +:= whole (i, -5) + "%s" + REPR 10 OD;
+  VOID (ends_exit_in (SHORTEN 300, SHORTEN 3));
+  DO print (text) OD
+END
+""" % ("x" * 40)
 TALK = HEAD + """  FOR i TO 5000 DO VOID (fputs (stdout, "a line of the output" + REPR 10)); VOID (fputs (stderr, "a line of the error" + REPR 10)) OD
 END
 """
@@ -88,7 +98,7 @@ FIRST = LINK + """BEGIN
   CASE way MOD 3 + 1 IN SKIP, GOTO stop, ([1 : 3] INT a; a[k + 5] := 1) ESAC
 END
 """
-ENDINGS = ("last unit", "stop")
+ENDINGS = ("last unit", "stop", "failure")          # (the failure gives way)
 SMALL = LINK + """BEGIN
   PROC (PROC (INT32) INT32, INT32) INT32 on = NEST C "ends_on_context";
   VOID (on ((INT32 x) INT32: BEGIN print (("in the callback", newline)); x END, SHORTEN STACK));
@@ -128,7 +138,7 @@ def main():
         plain["TMPDIR"] = d
         plain["LD_LIBRARY_PATH"] = ":".join([os.path.dirname(shim)] + [x for x in [os.environ.get("LD_LIBRARY_PATH")] if x])
         plain["PA68_REACH_NS"] = "0"        # no collection is asked for while nobody allocates: the program would wait for the worker's write there
-        texts = {"ended": ENDED, "long": LONG, "stopped": STOPPED, "exhausted": EXHAUSTED, "late": LATE, "both": LONG, "logger": LOGGER, "first": FIRST, "talk": TALK}
+        texts = {"ended": ENDED, "long": LONG, "stopped": STOPPED, "exhausted": EXHAUSTED, "late": LATE, "both": LONG, "logger": LOGGER, "first": FIRST, "talk": TALK, "endless": ENDLESS}
         texts.update({"small" + str(k): SMALL.replace("STACK", str(k * 1024)) for k in set(STACKS.values())})
         for n, t in texts.items(): open(os.path.join(d, n + ".a68"), "w").write(t)
         ways = {"natively": ["pa68nc"], "natively with --opt": ["pa68nc", "--opt"], "through C": ["pa68cc"]}
@@ -191,14 +201,26 @@ def main():
             late = stack == 1 and stands               # (between the lines of an ordinary end and the process's end a failure may still speak)
             if st != 71 or out != LONG_WANT or not both or not (told.startswith(END_OF_STACKS[stack]) if late else told == END_OF_STACKS[stack]):
                 fail(f"{what}, {workers} workers, the {('', 'data ')[stack]}stack before a {ENDINGS[k]}: status {st} for 71, {len(out)} characters, the standard error {told[-200:]!r}" + ("" if both else ", the program's end did not wait"))
+        def writes_behind(cmd):
+            """how many writes began behind the call of exit, with a reader that is slower than the program"""
+            if cmd is None: return 0
+            p = subprocess.Popen(cmd, env=dict(plain, PA68_WORKERS="4", PA68_OUT_LINES="1", LD_PRELOAD=shim, PA68_COUNT_WRITES="1"), stdin=subprocess.DEVNULL,
+                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True, pipesize=4096)
+            timer = threading.Timer(120, lambda: os.killpg(p.pid, 9)); timer.start(); out = b""
+            while b := os.read(p.stdout.fileno(), 1000): out += b; time.sleep(0.001)
+            told = p.stderr.read().decode("utf-8", "replace"); st = p.wait(); timer.cancel(); p.stdout.close(); p.stderr.close()
+            with said: runs[0] += 1
+            if st not in (3, 98) or not told.startswith("writes ") or not (LONG_WANT.encode() * (len(out) // len(LONG_WANT) + 1)).startswith(out):
+                fail(f"endless: status {st} for 3, {len(out)} characters, the standard error {told[-200:]!r}"); return 0
+            return int(told.split()[1])
         with concurrent.futures.ThreadPoolExecutor(max_workers=a.jobs) as pool:
-            made = {(n, w): pool.submit(compiled, n, w) for n in ("ended", "long", "stopped", "exhausted", "late", "both", "logger", "first", "talk") for w in ways}
+            made = {(n, w): pool.submit(compiled, n, w) for n in ("ended", "long", "stopped", "exhausted", "late", "both", "logger", "first", "talk", "endless") for w in ways}
             small = {w: pool.submit(compiled, "small" + str(k), w) for w, k in STACKS.items()}
             cmds = {k: f.result() for k, f in made.items()}
             for n in ("ended", "long", "stopped", "exhausted", "late", "both", "logger", "first"): cmds[n, "on the interactive engine"] = [os.path.join(s0, "pa68jrun"), "-L", os.path.dirname(shim), os.path.join(d, n + ".a68")]
             def few_sleeps(e):          # (an end that meets the worker's write sleeps a millisecond or more; a message that waited as an end does slept thousands of times)
                 lines, _, n = e.rpartition("sleeps "); return lines == "a line of the error\n" * 5000 and int(n) < 100
-            tasks = []
+            tasks = []; behind = {}
             def later(*args, **kw): tasks.append(pool.submit(run, *args, **kw))
             for (n, way), cmd in cmds.items():
                 what = f"{n} {way}"
@@ -214,12 +236,17 @@ def main():
                     elif n == "late": later(what, cmd, "the last line\n", 3, workers=w, slow="1500 0")
                     elif n == "first":
                         for q in range(2 * len(ENDINGS)): tasks.append(pool.submit(first, what, cmd, q // len(ENDINGS), q % len(ENDINGS), w))
+                    elif n == "endless":
+                        if w == 4: behind[way] = [pool.submit(writes_behind, cmd) for _ in range(5)]
                     elif n == "talk": later(what, cmd, "a line of the output\n" * 5000, 0, few_sleeps, workers=w, to="a file", env={"LD_PRELOAD": shim, "PA68_COUNT_SLEEPS": "1"})
                     elif n == "stopped": later(what, cmd, "the last line\n", workers=w, slow="300 0")
                     else: later(what, cmd, "the last line\n", 71, END_OF_STACK, workers=w, slow="300 0", env={"PA68_MAIN_STACK": "4M"})   # (a small one ends before the write does)
             for way, k in STACKS.items(): later(f"small {way}, {k} KiB", small[way].result(), "in the callback\nbehind it\n")
             for w in (4, 128): later("session", [os.path.join(s0, "pa68i"), "--native"], lambda out: out.count("the last line\n") == 1, 0, None, workers=w, slow="300 0", stdin=SESSION)
             for t in tasks: t.result()
+            for way, five in behind.items():
+                n = [t.result() for t in five]
+                if sum(n) > 50: fail(f"endless {way}: {' + '.join(map(str, n))} writes began behind the call of exit, more than 50")
     for n, size in sorted(frames(os.path.join(a.build, "rt", "libpa68sys.a")).items()):
         if n not in FRAMES: bad.append(f"frames: {n} stands apart from put and adds {size} bytes to every write")
         elif size > FRAMES[n]: bad.append(f"frames: {n} takes {size} bytes of the stack for {FRAMES[n]}")
