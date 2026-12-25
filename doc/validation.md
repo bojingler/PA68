@@ -115,7 +115,7 @@ it holds.
 |---|---|
 | `check-options` | `doc/options.md` against the tools' own tables, both ways, and how every tool reads a command line |
 | `check-codes` | `doc/diagnostics.md` against the sources and the goldens, both ways |
-| `check-docs` | the rules for the documents of `doc/`, and their examples |
+| `check-docs` | the rules for the documents of `doc/` and `spec/`, and their examples |
 | `check-testlists` | the Foundation's test lists against the tests |
 | `check-skill` | the examples and claims of `skills/pa68` |
 | `check-install` | an installation that was moved, on the README's first program |

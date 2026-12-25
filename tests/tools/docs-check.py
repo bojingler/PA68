@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """docs-check.py --allow FILE [--repo DIR] [--self-test] [--stock] [--print-held]
 
-The documents of doc/ against the tree and against the rules they are written by.
+The documents of doc/ and of spec/ against the tree and against the rules they are written by.
 
 REFERENCES, from every text of the repository (the documents, spec/, the README, the roadmap, the contributors' guide, the
 skill, the sources, the tests, the tools, the Makefile; not the change log, which is history):
@@ -38,7 +38,16 @@ RULES of a document, held for every one that the allow-list does not mark `todo`
   inner      a section named "above" or "below", or as `section "Title"`, is a heading of the document;
   tests      a document for users names tests and check targets in its last section alone, "How this is checked": a rule is
              said in words;
-  index      a document is linked from doc/README.md, and one in a directory doc/X/ from doc/X.md too.
+  index      a document is linked from doc/README.md, and one in a directory doc/X/ from doc/X.md too;
+  quote      the mark of a quotation (>) stands at the beginning of each of its lines and nowhere inside one;
+  contents   (spec/ alone) every section with a number is linked from the document's table of contents;
+  subject    (spec/ alone) a paragraph that follows a heading does not begin with It, They, Its, Their or Such, nor with That, This, These, Those,
+             Each or Both without a noun behind it: a rule is quoted and cited without its heading, so it names what it is about.
+
+The documents of spec/ keep these rules without `length`, `index` and `tests`: the Foundation, the sources and the documents cite them by section, so
+each stays one file, and the conformance statement names a test in its rows.  `measured` is narrower there: a time, a ratio, a percentage, a count of a
+run, a price.  S1 to S10 are names of the manifest's own.  An amount of memory, a number of bytes, elements or characters is a limit or a width in a normative text, which is full of them.
+spec/foundation_specification.md is the owner's and spec/assessments.md a record of its day: of those two only the references are held.
 
 A document that is marked `todo` and keeps every rule fails: take the mark out.  So the marks go as the documents are done.
 
@@ -61,20 +70,22 @@ CHECKED = "How this is checked"
 NUMBER_WORD = r"(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|sixteen|twenty|thirty|forty|fifty|sixty|ninety|hundred|thousand|a hundred|a thousand|a million|a few|several)"
 FIGURE = r"(?:2\^\d+|\d[\d.,]*(?: \d{3})*|%s)" % NUMBER_WORD
 PART = r"(?:half|third|quarter|fifth|sixth|seventh|eighth|tenth|twelfth|fifteenth|twentieth|fiftieth|hundredth)"
-MEASURED = "|".join((
+TIMED = (   # what is a measurement in every document
     r"\b\d[\d.,  ]*\s?(?:ns|µs|us|ms|s|seconds?|minutes?|hours?|cycles|page faults|instructions)(?!\w)",      # a time, a count of a run
-    r"\b\d[\d.,  ]*\s?(?:TB|GB|MB|KB|kB|TiB|GiB|MiB|KiB)(?!\w)",                                              # an amount of memory
     r"\b(?:nano|micro|milli)seconds?\b", r"\b%s (?:seconds|minutes|hours|cycles|page faults)\b" % NUMBER_WORD,
     r"\d ?%(?!\w)", r"\bper ?cent(?:age)?s?\b",
     r"\b%s times (?:as|the|its|that|more|less|faster|slower|longer|larger|smaller|main)\b" % FIGURE, r"\btwice (?:as|the (?:time|cost|storage|memory))\b",
     r"\b(?:a|one|by a|two|three) %ss? (?:faster|slower|more|less|of (?:the|its|a) (?:time|cost|storage|memory|run))\b|\bby a %s\b" % (PART, PART),
+    r"\bat %s workers\b" % FIGURE, r"\bcosts? (?:about |only |some )?%s\b" % FIGURE,
+    r"\b(?:was|were) (?:timed|measured)\b|\bmeasured (?:on|over|with|natively|at)\b")
+SIZED = (   # what is one in doc/, and a limit or a width in spec/
+    r"\bmeasured by\b",
+    r"\b\d[\d.,  ]*\s?(?:TB|GB|MB|KB|kB|TiB|GiB|MiB|KiB)(?!\w)",                                              # an amount of memory
     r"\b(?:from|above|below|beyond|under|over|up to|at most|at least|more than|fewer than|less than|longer than|shorter than|as few as|as many as) (?:about )?%s(?: and more| or more)? (?:[a-z]+ )?"
     r"(?:elements|characters|iterations|turns|cells|levels|bytes|workers|calls|granules|pages|lines|kilobytes|megabytes|gigabytes)\b" % FIGURE,   # a threshold
     r"\b%s (?:elements|characters|iterations|turns|bytes|workers) (?:or|and) (?:more|fewer|less)\b" % FIGURE,
-    r"\bat %s workers\b" % FIGURE, r"\bcosts? (?:about |only |some )?%s\b" % FIGURE,
     r"\b\d{1,3}(?: \d{3})+\b", r"\b(?:\d+|%s) (?:thousand|million|billion)\b" % NUMBER_WORD,                       # a large count
-    r"\b(?:kilo|mega|giga)bytes?\b",
-    r"\b(?:was|were) (?:timed|measured)\b|\bmeasured (?:on|by|over|with|natively|at)\b"))
+    r"\b(?:kilo|mega|giga)bytes?\b")
 RULES = [
     ("slice", re.compile(r"\b(?:X\d{1,3}[a-z]?\d?|V\d{1,2}[a-z]?|M2[a-e](?:-\d\w?)?|M3[a-z]?|MC\d+|SL\d|ST\d\w?|F\d[a-z]?(?:-\d\w?)?|R[0-2](?:\.\d)?|WP [A-Z]\d?|S\d{1,2}|L2[a-z]?|W\d)\b(?! cache)")),
     ("decision", re.compile(r"\bD\d{1,3}\b")),
@@ -82,13 +93,16 @@ RULES = [
     ("version", re.compile(r"(?<![\d.])0\.\d{1,2}\.\d{1,2}\b|\brelease 0\.\d")),
     ("review", re.compile(r"\b(?:the|a|first|second|third|whose) review(?:'s| of| found| measured| had| showed)|\breviewer(?:'s)?\b")),
     ("plan", re.compile(r"\bplan/|\bbuild/(?:validation|nightly)\b")),
-    ("measured", re.compile(MEASURED)),
+    ("measured", re.compile("|".join(TIMED + SIZED))),
     ("history", re.compile(r"\b(?:until now|until then|since then|formerly|previously|used to be|as first built|at the time|these days|was built and|(?:the|a) (?:former|earlier) (?:version|form|release|build)|"
                            r"the build before|as it was before|before this (?:slice|change)|now (?:takes?|costs?))\b")),
 ]
+MANIFEST = r"|S\d{1,2}"   # in spec/ no name of a slice: S1 to S10 are the selected alternatives of the manifest's section 6
+SPEC_RULES = [(rule, re.compile("|".join(TIMED)) if rule == "measured" else re.compile(pattern.pattern.replace(MANIFEST, "")) if rule == "slice" else pattern)
+              for rule, pattern in RULES]
 REF = re.compile(r"(?<![\w/.-])(doc|spec)/([A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*\.md)")
 TITLE = re.compile(r"`?(?:,| under| and)?\s*(?:the )?(?:sections? )?\"([A-Za-z`][^\"]{1,119})\"")
-NUMBER = re.compile(r"`?,?\s*(?:sections? |§§? ?)((?:[AO]-)?\d+(?:\.\d+)*)|`?,?\s+(\d+(?:\.\d+)+)(?![\w.]*\d* ?(?:KiB|MiB|GiB))")
+NUMBER = re.compile(r"`?,?\s*(?:sections? |§§? ?)((?:[AO]-)?\d+(?:\.\d+)*(?:[a-z]\b)?)|`?,?\s+(\d+(?:\.\d+)+(?:[a-z]\b)?)(?![\w.]*\d* ?(?:KiB|MiB|GiB))")
 LINK = re.compile(r"\[([^\]\n]*(?:\n[^\]\n]*)?)\]\(([^)\s]+)\)")
 END = re.compile(r"[.!?][\")*`]*(?=\s+[\"(*`]*[A-Z]|\s+`|\s*$)")   # the end of a sentence
 MARKER = re.compile(r"^ ?(?:[-*]|\d+[.)])\s+")   # what a list item begins with
@@ -147,7 +161,7 @@ class Doc:
     def numbers(self):
         out = set()
         for h in self.heads:
-            m = re.match(r"((?:[AO]-)?\d+(?:\.\d+)*)\.?(?:\s|$)", h)
+            m = re.match(r"((?:[AO]-)?\d+(?:\.\d+)*[a-z]?)\.?(?:\s|$)", h)
             if m: out.add(m.group(1))
         for _, section, block in self.blocks:   # (a numbered paragraph: "3.3 Source files are ..."; "1. ..." under "## 6. ..." is 6.1)
             m = re.match(r"(?:\*\*)?(\d+)\.(\d+(?:\.\d+)*)?[a-z]?\s", block); k = re.match(r"(\d+)\.\s", section)
@@ -254,27 +268,38 @@ def users(tree):
                 if to: out.add(to[0])
     return out
 
+# an opening that leans on its heading: a pronoun, or a word that may stand before a noun and has a verb behind it, or nothing it could belong to
+LEANS = re.compile(r"(?:It|They|Its|Their|Such)\b|(?:That|This|Each)\s+[a-z]*[^su\W]s\b|(?:That|This|These|Those|Each|Both)\s+(?:of|in|one|are|were|have|had|may|"
+                   r"shall|must|can|cannot|do|did|hold|stand|go|come|take|give|make|keep|mean|say|lead)\b")
 def faults(tree, name, for_users):
     """what a document breaks: (rule, line, the paragraph, what)"""
-    d = tree.docs[name]; out = []
-    if d.lines > LINES: out.append(("length", d.lines, "", "%d lines, more than %d: split it by its readers' questions" % (d.lines, LINES)))
+    d = tree.docs[name]; out = []; spec = name.startswith("spec/")
+    if d.lines > LINES and not spec: out.append(("length", d.lines, "", "%d lines, more than %d: split it by its readers' questions" % (d.lines, LINES)))
     last = d.heads[-1] if d.heads else ""
     stretch = [0, 1, d.heads[0] if d.heads else ""]
     def bounded():
         if stretch[0] > STRETCH: out.append(("stretch", stretch[1], stretch[2], "%d words under \"%s\" without a further heading, more than %d" % (stretch[0], stretch[2], STRETCH)))
+    behind = False   # (the block before was a heading)
     for line, section, block in d.blocks:
         flat = re.sub(r"\s+", " ", block); row = block.lstrip().startswith("|")
         if re.match(r"#{1,6} ", block): bounded(); stretch[:] = [0, line, section]
         elif not row: flat = MARKER.sub("", flat); stretch[0] += len(flat.split())
-        for rule, pattern in RULES:
+        for rule, pattern in SPEC_RULES if spec else RULES:
             m = pattern.search(flat)
             if m: out.append((rule, line, flat, "\"%s\"" % flat[max(0, m.start() - 30):m.end() + 30].strip()))
+        if block.lstrip().startswith(">"):
+            for k, l in enumerate(block.split("\n")):
+                rest = re.sub(r"`[^`]*`", "", l.lstrip())
+                if not rest.startswith(">"): out.append(("quote", line + k, flat, "a line of a quotation without its mark"))
+                elif re.search(r"\s>(?=\s|$)", rest): out.append(("quote", line + k, flat, "the mark of a quotation inside a line"))
+        if spec and behind and LEANS.match(flat): out.append(("subject", line, flat, "\"%s\" behind the heading \"%s\": name the subject" % (" ".join(flat.split()[:6]), section)))
+        behind = bool(re.match(r"#{1,6} ", block))
         parts = block.strip().strip("|").split("|") if row else [flat]
         longest = max(len(p.split()) for p in parts)
         if longest > WORDS: out.append(("paragraph", line, flat, "%d words, more than %d" % (longest, WORDS)))
         sentences = max(len(END.findall(p.strip())) for p in parts)
         if sentences > SENTENCES: out.append(("paragraph", line, flat, "%d sentences, more than %d" % (sentences, SENTENCES)))
-        if row and figures(block) >= 3: out.append(("measured", line, flat, "a table row of figures"))
+        if row and not spec and figures(block) >= 3: out.append(("measured", line, flat, "a table row of figures"))
         for m in re.finditer(r"`((?:src|rt|tests|tools|contrib|skills)/[^`\s]*)[^`]*`", flat):
             p = m.group(1).rstrip(".,;:")
             if re.search(r"\b(?:NAME|FILE|DIR|[A-Z]+DIR)\b", p): continue
@@ -287,13 +312,18 @@ def faults(tree, name, for_users):
             t = m.group(1) or m.group(2)
             if not tree.has_title(name, t): out.append(("inner", line, flat, "there is no section \"%s\"" % t))
     bounded()
-    if name != "doc/README.md":
+    if spec:
+        linked = {target[1:] for _, _, target in d.links if target.startswith("#")}
+        for m in re.finditer(r"(?m)^## +((?:[AO]-)?\d.*?) *#*$", d.unfenced()):
+            if slug(m.group(1)) not in linked: out.append(("contents", d.unfenced().count("\n", 0, m.start()) + 1, "", "the table of contents does not link to \"%s\"" % plain(m.group(1))))
+    elif name != "doc/README.md":
         for over in ["doc/README.md"] + (["doc/%s.md" % name.split("/")[1]] if name.count("/") > 1 else []):
             o = tree.docs.get(over)
             if not o or not any((tree.follow(over, t) or ("", ""))[0] == name for _, _, t in o.links): out.append(("index", 1, "", "%s does not link to it" % over))
     return out
 
 FOUNDATION = "spec/foundation_specification.md"
+APART = (FOUNDATION, "spec/assessments.md")   # what is not held by the rules, its references alone
 
 def allowances(path):
     todo, allow, bad = {}, [], []
@@ -310,7 +340,7 @@ def check(root, allow_file, stock=False):
     tree = Tree(root); todo, allow, bad = allowances(allow_file); owner = []; stocks = []
     refs, waiting, count = references(tree, todo)
     for n, line, what in refs: (owner if n == FOUNDATION else bad).append("%s:%d: %s" % (n, line, what))
-    for_users = users(tree); names = [n for n in tree.docs if n.startswith("doc/")]
+    for_users = users(tree); names = [n for n in tree.docs if n.startswith("doc/") or (n.startswith("spec/") and n not in APART)]
     for n in todo:
         if n not in tree.docs: bad.append("%s: %s is marked todo and is not there" % (allow_file, n))
     for n in names:
@@ -338,7 +368,9 @@ GOOD = {
     "doc/guide/part.md": "# A part\n\n## The tables of names (with a remark)\n\nA stack holds as much as the L2 cache.\n",
     "doc/inside.md": "# Inside\n\n`tests/run/one.a68` shows it; `doc/guide/part.md`, \"The tables of names\".\n",
     "doc/old.md": "# Old\n\nX12 (D7) took 3 ms.\n",
-    "spec/rules.md": "# Rules\n\n## 2. Two\n\n### 2.1 Two one\n\n3.1 A paragraph with a number.\n\n1. An item of 2.\n\n`doc/guide.md`, \"How to begin\".\n",
+    "spec/rules.md": "# Rules\n\n| 2 | [Two](#2-two) |\n\n## 2. Two\n\n### 2.1 Two one\n\n3.1 A paragraph with a number.\n\n1. An item of 2.\n\n`doc/guide.md`, \"How to begin\".\n\n"
+                     "### 2.1a A letter\n\nAt most 2^47 bytes, 8 MiB, 100 000 calls (S10): limits, as `tests/run/one.a68` has them.\n\n> Case D: `a > b`\n> is one.\n\n| a | 8 | 16 | 32 |\n|---|---|---|---|\n",
+    "spec/assessments.md": "# A record of 2026-01-01\n\nX12 took 3 ms.\n", "spec/foundation_specification.md": "# F\n\nDecision D87.\n",
     "README.md": "# It\n\n`doc/guide.md` and [the rules](spec/rules.md#2-two).\n",
     "src/a.a68": "COMMENT the text of doc/guide.md, \"Short leads\", and of doc/guide/part.md, \"The\n  tables of names\"; spec/rules.md 2.1; spec/rules.md 3.1; doc/old.md, \"A title that waits\" COMMENT\n",
     "src/b.c": "/* doc/guide.md,\n * \"How to\n * begin\" */\n",
@@ -355,6 +387,7 @@ FAULTS = {   # (name -> file, what is replaced, by what, a text the message must
     "a title of a chapter behind its overview, in a source": ("src/a.a68", "doc/guide/part.md", "doc/guide.md", "src/a.a68:1: names the section"),
     "a number that is not there": ("doc/guide.md", "section 2.1", "section 2.2", "section 2.2"),
     "a numbered paragraph that is not there": ("src/a.a68", "spec/rules.md 2.1", "spec/rules.md 3.4", "section 3.4"),
+    "a number with a letter that is not there": ("src/a.a68", "spec/rules.md 2.1", "spec/rules.md 2.1b", "section 2.1b"),
     "a number without the word": ("src/a.a68", "spec/rules.md 2.1", "spec/rules.md 2.7", "section 2.7"),
     "a link to no file": ("doc/README.md", "(inside.md)", "(outside.md)", "outside.md"),
     "a link to no heading": ("README.md", "#2-two", "#3-three", "#3-three"),
@@ -400,6 +433,22 @@ FAULTS = {   # (name -> file, what is replaced, by what, a text the message must
     "a test in a user's text": ("doc/guide.md", "Begin.", "Begin, as `tests/run/one.a68` has it.", "outside the last section"),
     "a check target in a user's text": ("doc/guide.md", "Begin.", "Begin with make check-run.", "outside the last section"),
     "a section behind the last one": ("doc/guide.md", "NAME.a68`.\n", "NAME.a68`.\n\n## More\n\nMore.\n", "outside the last section"),
+    "a section missing in the table of contents": ("spec/rules.md", "| 2 | [Two](#2-two) |", "| 2 | Two |", "spec/rules.md:5: contents"),
+    "a quotation's mark inside a line": ("spec/rules.md", "At most", "> Case D: > one.\n\nAt most", "spec/rules.md:17: quote"),
+    "a quotation's line without the mark": ("doc/guide.md", "Begin. The", "> Case D:\none.\n\nBegin. The", "a line of a quotation without its mark"),
+    "the name of a slice in spec/": ("spec/rules.md", "limits, as", "limits (X12a), as", "spec/rules.md:17: slice"),
+    "the number of a decision in spec/": ("spec/rules.md", "limits, as", "limits (D54), as", "decision"),
+    "a date in spec/": ("spec/rules.md", "limits, as", "limits (2026-12-01), as", "date"),
+    "a time in spec/": ("spec/rules.md", "limits, as", "limits, 1.5 ns, as", "measured"),
+    "a ratio in spec/": ("spec/rules.md", "limits, as", "limits, 3 times faster, as", "measured"),
+    "a price in spec/": ("spec/rules.md", "limits, as", "limits (a call costs 9), as", "measured"),
+    "a pronoun behind a heading in spec/": ("spec/rules.md", "At most", "It has at most", "spec/rules.md:17: subject"),
+    "a rule of `such` behind a heading in spec/": ("spec/rules.md", "At most", "Such a file has at most", "spec/rules.md:17: subject"),
+    "a word without its noun behind a heading in spec/": ("spec/rules.md", "At most", "Each of these is at most", "spec/rules.md:17: subject"),
+    "a verb behind `this` in spec/": ("spec/rules.md", "At most", "This holds: at most", "spec/rules.md:17: subject"),
+    "a long paragraph in spec/": ("spec/rules.md", "At most", "word " * 41 + "\n\nAt most", "41 words, more than 40"),
+    "a long stretch in spec/": ("spec/rules.md", "At most", "- item\n" * 121 + "\nAt most", "words under \"2.1a A letter\" without a further heading"),
+    "a path that is not there in spec/": ("spec/rules.md", "tests/run/one.a68", "tests/run/three.a68", "tests/run/three.a68"),
     "a document missing in the index": ("doc/README.md", "- [inside](inside.md)\n", "", "doc/inside.md:1: index"),
     "a chapter missing in its overview": ("doc/guide.md", "[the tables](guide/part.md#the-tables-of-names-with-a-remark)", "the tables", "doc/part.md does not"),
     "a todo that is done": ("doc/old.md", "X12 (D7) took 3 ms.", "It is good.", "keeps every rule"),
@@ -418,12 +467,15 @@ def self_test():
                 with open(os.path.join(d, n), "w", encoding="utf-8") as f: f.write(t)
             return check(d, os.path.join(d, "allow.txt"))
     bad, owner, _, held, _ = run(GOOD)
-    if bad or owner or len(held) != 4: wrong.append("the tree without a fault: %s %s, held %s" % (bad, owner, held))
+    if bad or owner or len(held) != 5: wrong.append("the tree without a fault: %s %s, held %s" % (bad, owner, held))
     for what, (name, old, new, told) in FAULTS.items():
         if what == "a chapter missing in its overview": told = "doc/guide.md does not link"
         assert GOOD[name].count(old) == 1, (what, GOOD[name].count(old))
         bad, _, _, _, _ = run(dict(GOOD, **{name: GOOD[name].replace(old, new)}))
         if not any(told in b for b in bad): wrong.append("%s is not told: %s" % (what, bad))
+    long = GOOD["spec/rules.md"] + "".join("\n### 2.%d More\n\n%s line. It is one.\n" % (k, ("This", "Each", "These `line`")[k % 3]) for k in range(2, 160))
+    bad, _, _, _, _ = run(dict(GOOD, **{"spec/rules.md": long}))
+    if bad: wrong.append("a long document of spec/ is refused: %s" % bad[:3])
     astray = GOOD["spec/rules.md"].replace("How to begin", "How to end")
     bad, owner, _, _, _ = run(dict(GOOD, **{FOUNDATION: astray}))
     if bad or not any("How to end" in o for o in owner): wrong.append("a reference of the Foundation is not told as the owner's: %s %s" % (bad, owner))

@@ -1920,7 +1920,7 @@ check-skill: stage0 runtime
 # doc/options.md, both ways; first the checker itself on texts with one defect each (tests/tools/codes-check.py)
 check-codes:
 > python3 tests/tools/codes-check.py --self-test --doc doc/diagnostics.md --options doc/options.md --frozen tests/codes.frozen
-# the documents of doc/: every reference to a document or to a section of one leads somewhere, and the documents that
+# the documents of doc/ and spec/: every reference to a document or to a section of one leads somewhere, and the documents that
 # are done keep their rules (tests/tools/docs-check.py; tests/tools/docs-allow.txt lists those still to do); then their
 # examples on the reference interpreter and natively, as the skill's
 DOCS_ALLOW := tests/tools/docs-allow.txt

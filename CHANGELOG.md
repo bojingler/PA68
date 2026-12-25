@@ -7,6 +7,9 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-25
 
+- **X257g**: `make check-docs` holds the documents of `spec/` beside the Foundation and the assessments by the rules of `doc/`: paragraphs
+  of one thought, a heading for every topic, no name of a slice, no decision, date or measurement; every numbered section is linked from
+  a table of contents, and their examples are run.
 - **X258f**: a routine text called as a unit of a `DPAR` where a pure routine is wanted, `DPAR (PURE PROC INT: (INT w = v; ...), 2)`,
   applies the value that a `DPAR FOR`, `DPAR` or `ASYNC` around it holds of a variable `v`. Since 0.2.0 it took the variable
   itself: another result on each engine without a word, and through C the C compiler refused the text. Such a unit may

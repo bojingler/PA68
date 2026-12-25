@@ -92,7 +92,11 @@ Before a change lands, the maintainer runs the following on its tree, and again 
   - The other documents of `doc/` say what a thing does, its limits and how it is used, as it is: no history, no
     measurement and no threshold that came from one, no name of a change. Those belong to the commit message.
     A paragraph holds one thought, and headings let a reader find a fact. `doc/README.md` lists the documents, and
-    `make check-docs` holds the references between them, their rules and their examples.
+    `make check-docs` holds the references between them, their rules and their examples. The documents of `spec/` keep the
+    same rules but for four: they are as long as their sections need, no index lists them, they name the test of a rule
+    where the rule stands, and they give limits and sizes in figures. Each is cited by its sections, whose numbers never
+    change.
+    `spec/foundation_specification.md` is the owner's alone.
   - A new construct of the language goes into the generator of test programs, `tests/tools/a68gen.py`, as well as
     into the tests.
   - `README.md` is kept current with what a reader would do first.
