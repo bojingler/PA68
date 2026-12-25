@@ -2,7 +2,6 @@
 #   todo | DOCUMENT | why                              a document that is not yet written by the rules: its references are held, its
 #                                                      text is not; the entry goes with the document's rework
 #   allow | DOCUMENT | RULE | a text of the paragraph | why
-todo | spec/modules.md | to be written anew by the rules
 todo | spec/foreign_interface.md | to be written anew by the rules
 todo | spec/manifest.md | to be written anew by the rules
 todo | spec/conformance.md | to be written anew by the rules
@@ -33,3 +32,5 @@ allow | spec/vec.md | measured | of the memory free when the device is attached 
 allow | spec/vec.md | paragraph | device memory: not a program resource; its exhaustion | the text agreed for the manifest, whole
 allow | spec/observability.md | path | The repository shall provide `tools/pa68-gdb.py` | required by the rule and not provided, as O-10 says
 allow | spec/observability.md | measured | forced suspension probability in percent | the unit of the variable
+allow | spec/modules.md | version | (RR 0.1.4.3) | the number of a section of the Report
+allow | spec/modules.md | paragraph | C. H. Lindsey and H. J. Boom | initials of names, taken for ends of sentences

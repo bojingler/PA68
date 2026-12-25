@@ -7,6 +7,8 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-25
 
+- **X257c**: the companion on modules (`spec/modules.md`) written anew with its contents and its numbers unchanged: a table of contents, the
+  rules of the extensions and the implementation status under numbers of their own (7.1 to 7.9, 10.1 to 10.12).
 - **X257b3**: units whose records disagree on the manifest version or the memory-model mode have a code of their own, `E-MOD-23` (reserved). The
   companion on observability gave them `E-MOD-10`, which Companion M has for a trust status that is not permitted; that companion's table names
   the new code too.
