@@ -2,7 +2,7 @@
 
 *ALGOL 68 is dead. And we have killed it, with our compilers that were never finished.*
 
-What comes next, and by what the releases are reached (last update 2026-12-25). What has landed is in
+What comes next, and by what the releases are reached (last update 2026-12-26). What has landed is in
 `CHANGELOG.md`, the long account of each change in its commit message. The normative basis is the Foundation
 Specification in `spec/`; the implementation documents are in `doc/`; the checks that gate every commit are in
 `doc/validation.md`. Every open item begins with the release it belongs to.
@@ -125,7 +125,7 @@ what it still needs (the items are under their areas below):
   Legal programs that are refused (`E-MODE-3` for a routine text in parentheses, calls of row elements in bodies, the
   routine bounds in bodies) may be accepted after Beta 1: lifting a refusal keeps the promise.
 - Fourteen clean nights in a row of the nightly matrix (D82: it runs behind each day's landings): the count
-  stands at five. A step that failed in the check's own script does not break the row where its cause is shown, the
+  stands at six. A step that failed in the check's own script does not break the row where its cause is shown, the
   script is repaired, and what it left out runs clean on the same commit and build (D139).
 
 ## Open items, by area
@@ -400,8 +400,6 @@ One to three lines each, what is open and where its details are. What has been d
 - [later] `pa68parse` alone refuses a program that applies a monadic operator an access clause reveals: without the
   module it reads the operator as a cast's declarer (`E-SYN-29`); a compilation, which has the module, takes it (X239's
   review, O4).
-- [Beta 1] The owner's answers to the findings of `doc/testlists.md`: the output character error that cannot arise,
-  the outcome sets of Amendment 1.
 - [Beta 2] The users' documentation held to the engines: the checks run the command lines of the README,
   `doc/options.md` and the skill (`make check-skill`) and the examples of `doc/` (`make check-docs`), not what they say
   in prose; the skill
@@ -410,6 +408,8 @@ One to three lines each, what is open and where its details are. What has been d
   with 0, where `pa68c --help` ends with 2.
 - [later] A library of a link pragmat that is not found: `pa68nc` and `pa68cc` end with 1, the engines that run the
   program with 3.
+- [later] `tests/tools/listing-check.py` fails under `--opt` for a program with a routine that calls `read` and is called
+  nowhere.
 - [Beta 2] `tests/tools/repl-check.py` given one `.in` file, and `golden-check.py` given one `.a68` file, where each
   wants a directory, run nothing and end with 0.
 - [0.6.0] `tests/tools/mod-gen.py --kind publicized` ends with "no program for seed N" (status 1) where the generator
