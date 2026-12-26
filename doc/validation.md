@@ -83,7 +83,8 @@ it holds.
 | `check-baseline` | builds for the lower levels |
 | `check-simd` | the runtime's vector kernels against plain loops |
 | `check-maps` | which loops become packed ones, with which instructions, and what they gain |
-| `check-dwarf` | the debugging information |
+| `check-dwarf` | the lines and frames that a debugger reads |
+| `check-debug` | what `gdb` shows of the variables of a program compiled with `-g` |
 | `check-start` | what the start of a program does |
 
 ### Storage, tasks and transput
@@ -138,7 +139,7 @@ it holds.
 | `check-septime` | that separately compiled programs are as fast as whole ones |
 | `check-vec-device` | the devices of this machine |
 | `fuzz-vec-device` | generated programs on the devices of this machine, on demand only |
-| `fuzz`, `fuzz-ffi`, `fuzz-mod`, `fuzz-modlife`, `fuzz-par`, `fuzz-publics`, `fuzz-trims` | generated programs, with `SEED=n COUNT=n` |
+| `fuzz`, `fuzz-debug`, `fuzz-ffi`, `fuzz-mod`, `fuzz-modlife`, `fuzz-par`, `fuzz-publics`, `fuzz-trims` | generated programs, with `SEED=n COUNT=n` |
 
 ## Two checks in more detail
 

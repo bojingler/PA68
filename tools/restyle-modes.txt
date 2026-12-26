@@ -30,6 +30,8 @@ SCOPERESULT ScopeResult
 EFFECTSRESULT EffectsResult
 # src/ir
 INSTR Instr
+DEBUGDECL DebugDecl
+DEBUGPLAN DebugPlan
 ROUTINE Routine
 IRUNIT IrUnit
 VECSITE VecSite

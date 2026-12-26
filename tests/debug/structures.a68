@@ -1,0 +1,14 @@
+# X266: structures in structures, modes that name themselves, names of parts #
+BEGIN
+  MODE Node = STRUCT (INT value, REF Node next), Tree = STRUCT (STRING key, REF Tree left, right);
+  MODE Point = STRUCT (REAL x, y), Line = STRUCT (Point from, to, BOOL dashed, CHAR mark, SHORT INT width);
+  REF Node nil = NIL;
+  Node last := (3, nil), middle := (2, last), first := (1, middle);
+  REF Tree none = NIL; REF Tree leaf = HEAP Tree := ("leaf", none, none); Tree root := ("root", leaf, none);
+  Line line := ((0.0, 1.0), (2.0, 3.5), TRUE, "*", SHORTEN 7); REF Point end = to OF line; REF REAL height = y OF end;
+  [1 : 2] Point points := ((1.0, 2.0), (3.0, 4.0)); REF Point second = points[2];
+  y OF end := 4.5;   # gdb first.value => 1 # # gdb first.next->value => 2 # # gdb first.next->next->value => 3 #
+  x OF second := 9.0;   # gdb line => {from = {x = 0, y = 1}, to = {x = 2, y = 4.5}, dashed = true, mark = 42 U'*', width = 7} # # gdb line.to.y => 4.5 # # gdb *end => {x = 2, y = 4.5} # # gdb *height => 4.5 #
+  y OF second := 8.0;   # gdb points => {{x = 1, y = 2}, {x = 9, y = 4}} # # gdb *second => {x = 9, y = 4} # # gdb root.key => U"root" # # gdb root.left->key => U"leaf" # # gdb root.left->left == 0 => 1 #
+  print ((value OF first, newline))
+END

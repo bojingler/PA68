@@ -1,0 +1,13 @@
+# X266: the usual way to end a loop that reads: the jump is made in a routine that a routine sets #
+BEGIN
+  INT lines := 0; INT before = 7;
+  PROC read_all = VOID:
+    BEGIN on logical file end (stand in, (REF FILE f) BOOL: GOTO done);
+          DO STRING s; get (stand in, (s, newline)); lines := lines + 1 OD
+    END;
+  read_all;   # gdb before => 7 # # gdb left => none #
+  INT left = 100; STRING word = "never";
+  print ((left, word));
+  done:
+  print ((lines, before, newline))   # gdb lines => 3 # # gdb before => 7 # # gdb left => none # # gdb word => none #
+END

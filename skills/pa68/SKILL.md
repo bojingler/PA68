@@ -141,8 +141,8 @@ the routine that called it; through C anywhere inside it).
 
 A compiled program runs its parallel constructs on `PA68_WORKERS` threads, 1 unless the environment says otherwise.
 `PA68_GC=verbose` reports what the collector did at the end of a run, `PA68_GC=sites` what was allocated, by
-layout. A program made by `pa68nc` has line tables: `gdb ./prog` stops at `break prog.a68:12` (it names no variables
-yet). The reference interpreter of an installation (`pa68run`, also a build's `stage1/pa68run`) gives back what a
+layout. A program made by `pa68nc -g` can be looked at in `gdb`: `break prog.a68:12`, `info locals`, `print a[3]`
+(without `--opt`, which leaves most variables no place). The reference interpreter of an installation (`pa68run`, also a build's `stage1/pa68run`) gives back what a
 program no longer uses and takes about 1.2 times the time of a build's `stage0/pa68run`, which keeps all it
 allocates until it ends (a quarter of a kilobyte a call of a routine): give that one small inputs, and run long
 computations compiled.

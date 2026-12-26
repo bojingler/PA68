@@ -1,0 +1,24 @@
+# X266: parameters of every class, in registers and on the stack, operators, results, frames further up #
+BEGIN
+  MODE Small = STRUCT (SHORT SHORT INT one, two), Two = STRUCT (INT a, REAL b), Large = STRUCT (INT a, b, c);
+  OP + = (Two x, y) Two:
+    (a OF x + a OF y, b OF x + b OF y);   # gdb x => {a = 1, b = 0.5} # # gdb y => {a = 2, b = 0.25} #
+  PRIO MIDDLE = 6; OP MIDDLE = (INT p, q) INT:
+    (p + q) OVER 2;   # gdb p => 4 # # gdb q => 10 #
+  PROC many = (INT i1, i2, i3, i4, i5, i6, i7, i8, REAL r1, r2, r3, r4, r5, r6, r7, r8, r9, LONG INT li, Small s, Two t, Large l, LONG REAL lr, BOOL b, CHAR c) INT:
+    BEGIN
+      REF INT where = LOC INT := i1;
+      where + i8   # gdb i1 => 1 # # gdb i5 => 5 # # gdb i6 => 6 # # gdb i7 => 7 # # gdb i8 => 8 # # gdb r1 => 1.5 # # gdb r8 => 8.5 # # gdb r9 => 9.5 # # gdb li => 12 # # gdb s => {one = 1, two = 2} # # gdb t => {a = 3, b = 3.5} # # gdb l => {a = 4, b = 5, c = 6} # # gdb lr => 7.5 # # gdb b => true # # gdb c => 120 U'x' # # gdb *where => 1 #
+    END;
+  PROC factorial = (INT n) INT:
+    IF n <= 1 THEN
+      n + 0   # gdb n => 1 # # gdb ^1 n => 2 # # gdb ^2 n => 3 # # gdb ^3 n => 4 # # gdb $ bt 4 => @0  factorial (n=1) at routines.a68:15; @1  factorial (n=2) at routines.a68:16; @2  factorial (n=3) at routines.a68:16; @3  factorial (n=4) at routines.a68:16 #
+    ELSE INT here = n; here * factorial (n - 1) FI;
+  PROC nothing = VOID: SKIP;
+  PROC store = (REF INT to, [] INT from) VOID:
+    to := from[UPB from];   # gdb *to => 0 # # gdb from => {5, 6, 7} # # gdb from[3] => 7 # # gdb factorial (3) => error: Cannot call the function 'factorial' which does not follow the target calling convention. #
+  INT target := 0; store (target, (5, 6, 7)); nothing;
+  Two sum = Two (1, 0.5) + Two (2, 0.25);
+  INT got = many (1, 2, 3, 4, 5, 6, 7, 8, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5, 9.5, LONG 12, (SHORTEN SHORTEN 1, SHORTEN SHORTEN 2), (3, 3.5), (4, 5, 6), LONG 7.5, TRUE, "x");
+  print ((factorial (4), 4 MIDDLE 10, a OF sum, got, target, newline))   # gdb sum => {a = 3, b = 0.75} # # gdb got => 9 # # gdb target => 7 # # gdb break factorial => 14 # # gdb break program => 3 # # gdb break MIDDLE => 7 # # gdb factorial (3) => error: Cannot call the function 'factorial' which does not follow the target calling convention. | none #
+END

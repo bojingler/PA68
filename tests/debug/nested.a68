@@ -1,0 +1,36 @@
+# X266: names as the program finds them: inner ranges hide outer ones, routines in routines, recursion #
+BEGIN
+  INT outer := 1; REAL b := 0.25; STRING word := "outermost";
+  PROC walk = (INT depth, PROC INT given) INT:
+    BEGIN
+      INT here := 10 * depth; [1 : depth] INT row; FOR k TO depth DO row[k] := k OD;
+      PROC inner = INT:
+        BEGIN
+          INT mine = here + 1;
+          mine   # gdb mine => 31 # # gdb here => none | 30 # # gdb depth => none | 3 # # gdb outer => none | 1 # # gdb row => none | {1, 2, 3} # # gdb row[2] => none | 2 # # gdb @2 mine => 21 # # gdb @2 ^1 here => 20 # # gdb @2 ^1 row => {1, 2} # # gdb @3 ^1 depth => 1 # # gdb b => none #
+        END;
+      IF depth = 1 THEN given ELSE inner + walk (depth - 1, (depth = 3 | inner | given)) FI
+    END;
+  PROC level = (INT n) INT:
+    BEGIN
+      STRING own := "level"; INT m = n + 1;
+      PROC apart = INT:
+        BEGIN
+          INT t = outer * 2;
+          t   # gdb t => 2 # # gdb outer => none # # gdb own => none | U"level" # # gdb n => none | 0 # # gdb @2 n => none | 1 # # gdb @3 n => none | 2 #
+        END;
+      PROC bound = INT: (INT u = apart; u + m * 0);
+      INT below = (n = 0 | 0 | level (n - 1)); below + bound
+    END;
+  INT x := 5;
+  BEGIN
+    REAL x := 1.5; INT y := 6;
+    BEGIN
+      STRING x := "deep"; INT z := 7;
+      z := z + y   # gdb x => U"deep" # # gdb y => 6 # # gdb z => 7 # # gdb outer => 1 #
+    END;
+    y := y + 1   # gdb x => 1.5 # # gdb y => 6 # # gdb z => none #
+  END;
+  x := x + 1;   # gdb x => 5 # # gdb y => none # # gdb word => U"outermost" #
+  print ((walk (3, INT: 0), level (2), x, newline))
+END

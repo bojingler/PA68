@@ -1,0 +1,27 @@
+# X266: rows of every shape: bounds, dimensions, trims, columns, strings, rows in structures, rows of rows #
+BEGIN
+  PROC take = ([] INT a, [, ] REAL m, STRING s) INT:
+    BEGIN
+      INT n = UPB a;
+      n   # gdb a => {1, 4, 9, 16, 25} # # gdb a[4] => 16 # # gdb m => {{1.5, 2.5}, {3.5, 4.5}} # # gdb m[2][1] => 3.5 # # gdb s => U"given" #
+    END;
+  [1 : 5] INT squares; FOR k TO 5 DO squares[k] := k * k OD;
+  [-2 : 1] INT low; FOR k FROM -2 TO 1 DO low[k] := 10 * (k + 3) OD; [0 : 2] CHAR letters; letters := "xyz"[@ 0];
+  [1 : 2, 1 : 3] INT m; FOR p TO 2 DO FOR q TO 3 DO m[p, q] := 10 * p + q OD OD;
+  [1 : 2, 0 : 1, 5 : 6] INT cube; FOR p TO 2 DO FOR q FROM 0 TO 1 DO FOR s FROM 5 TO 6 DO cube[p, q, s] := 100 * p + 10 * q + s OD OD OD;
+  FLEX [1 : 0] INT grown; STRING text := "hello"; STRING blank := ""; STRING unset;
+  [] INT part = squares[2 : 4]; [] INT every = m[, 2]; [] INT trim = squares[4 : 5 @ -1]; REF [] INT column = m[, 3]; [] INT moved = squares[2 : 3 @ 7];
+  STRUCT (INT count, STRING title, [1 : 2] INT two) record := (3, "title", (8, 9));
+  [1 : 3] STRING words := ("one", "three", ""); [1 : 2] STRUCT (STRING s, INT n) table := (("a", 1), ("bc", 2));
+  [1 : 3, 1 : 0] INT flat; [1 : 2] [1 : 3] INT nested; nested[2] := (4, 5, 6);
+  REF STRING tn = text; REF [] INT heaped = HEAP [1 : 3] INT := (7, 8, 9);
+  STRING euro := REPR 8364 + "uro"; [1 : 300] INT longer; FOR k TO 300 DO longer[k] := k OD;
+  text := text + "!";   # gdb squares => {1, 4, 9, 16, 25} # # gdb squares[5] => 25 # # gdb low => {10, 20, 30, 40} # # gdb low[-2] => 10 # # gdb low[1] => 40 # # gdb letters => U"xyz" # # gdb letters[0] => 120 U'x' #
+  grown := (1, 2);   # gdb m => {{11, 12, 13}, {21, 22, 23}} # # gdb m[2][3] => 23 # # gdb cube => {{{105, 106}, {115, 116}}, {{205, 206}, {215, 216}}} # # gdb cube[2][0][6] => 206 # # gdb grown => <not allocated> #
+  grown := (1, 2, 3);   # gdb grown => {1, 2} # # gdb text => U"hello!" # # gdb blank => <not allocated> # # gdb unset => <not allocated> #
+  text := "";   # gdb grown => {1, 2, 3} # # gdb part => {4, 9, 16} # # gdb part[1] => 4 # # gdb every => {12, 22} # # gdb *column => none # # gdb (*column)[2] => none # # gdb moved[8] => 9 # # gdb moved => {4, 9} #
+  text := "again";   # gdb text => <not allocated> # # gdb record.count => 3 # # gdb record.title => U"title" # # gdb record.two => {8, 9} # # gdb record.two[2] => 9 # # gdb record => {count = 3, title = U"title", two = {8, 9}} #
+  text := "more";   # gdb words[2].upper => 5 # # gdb words[3].upper => 0 # # gdb table[2].n => 2 # # gdb table[2].s.upper => 2 # # gdb flat => <not allocated> # # gdb nested[2].upper => 3 # # gdb ((int *) nested[2].elements)[0] => 4 #
+  text := "most";   # gdb *tn => U"more" # # gdb *heaped => {7, 8, 9} # # gdb euro => U"€uro" # # gdb longer[300] => 300 # # gdb $ whatis text => type = FLEX [] CHAR # # gdb $ whatis m => type = [,] INT # # gdb $ whatis tn => type = const REF FLEX [] CHAR #
+  print ((take (squares, ((1.5, 2.5), (3.5, 4.5)), "given"), text, newline))
+END

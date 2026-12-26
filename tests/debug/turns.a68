@@ -1,0 +1,10 @@
+# X266: at every instruction of a parallel loop's body its control is the number of the turn, also behind the last one #
+BEGIN
+  INT outer = 6;   # gdb each {DPAR FOR body} k => 1 | 2 | 3 # # gdb each {DPAR FOR body} square => 1 | 4 | 9 # # gdb each {DPAR FOR body} j => 1 | 2 #
+  [] INT found = DPAR FOR k TO 3 DO
+    INT square = k * k; INT sum := 0;
+    FOR j TO 2 DO sum := sum + square * j OD;
+    sum   # gdb k => 1 | 2 | 3 # # gdb sum => 3 | 12 | 27 # # gdb j => none #
+  OD;
+  print ((found[1], found[3], outer, newline))   # gdb found => {3, 12, 27} # # gdb outer => 6 #
+END

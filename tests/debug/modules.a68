@@ -1,0 +1,16 @@
+# X266: names of a module, of the standard environment and of the libraries of C: where no value is described none is shown #
+ACCESS LEDGER
+BEGIN
+  INT i = 3; REAL x := 0.5;
+  PROC outer = (INT k) INT:
+    BEGIN PROC inner = (INT j) INT:
+            BEGIN INT lowest_here = j + 1;
+                  lowest_here + k + i   # gdb lowest_here => 3 # # gdb k => none | 2 # # gdb i => none # # gdb x => none # # gdb balance => none # # gdb j => 2 #
+            END;
+          inner (k) + 1   # gdb k => 2 # # gdb i => none # # gdb j => none # # gdb lowest_here => none #
+    END;
+  INT number = enter (50.0);
+  x := balance;   # gdb balance => none # # gdb entries => none # # gdb x => 0.5 # # gdb number => 1 # # gdb pi => none # # gdb before => none #
+  print ((outer (2), number, x > 149.0, newline));   # gdb x => 150 # # gdb k => none # # gdb $ whatis lowest_here => type = INT # # gdb break inner => 7 # # gdb break outer => 6 # # gdb break enter => 6 #
+  SKIP
+END

@@ -1,0 +1,15 @@
+# X266: names of rows whose elements do not lie side by side: gdb 17 cannot show them, and says so; their copies are shown #
+BEGIN
+  [1 : 3, 1 : 3] CHAR board; FOR i TO 3 DO FOR j TO 3 DO board[i, j] := REPR (93 + 3 * i + j) OD OD;
+  [1 : 9, 1 : 9] INT m; FOR i TO 9 DO FOR j TO 9 DO m[i, j] := 10 * i + j OD OD;
+  [1 : 3] STRUCT (CHAR c, INT k) pairs := (("p", 1), ("q", 2), ("r", 3));
+  REF [] CHAR column = board[, 1], across = board[2, ], letters = c OF pairs;
+  REF [] INT down = m[, 4], along = m[4, ], numbers = k OF pairs; REF [,] INT part = m[, 2 : 3], upper = m[1 : 2, ];
+  [] CHAR taken = board[, 1]; [] INT copied = m[1 : 3, 4]; [,] INT corner = m[1 : 2, 1 : 2];
+  REF [] INT one = m[3 : 3, 5]; [] INT second = corner[, 2]; [1 : 2] INT kept := second;
+  PROC look = (REF [] CHAR given, [] CHAR value) VOID:
+    print ((given, value, newline));   # gdb *given => none | U"def" # # gdb @2 *given => U"def" # # gdb value => U"adg" # # gdb @2 value => U"def" #
+  look (column, column);   # gdb *column => none # # gdb *across => U"def" # # gdb *letters => none # # gdb (*column)[2] => none # # gdb *down => none # # gdb (*down)[9] => none # # gdb *part => none # # gdb (*part)[9][3] => none #
+  look (across, across);   # gdb *along => {41, 42, 43, 44, 45, 46, 47, 48, 49} # # gdb (*along)[9] => 49 # # gdb *upper => {{11, 12, 13, 14, 15, 16, 17, 18, 19}, {21, 22, 23, 24, 25, 26, 27, 28, 29}} # # gdb *numbers => none #
+  print ((taken, copied, corner, one, second, kept, newline))   # gdb taken => U"adg" # # gdb copied => {14, 24, 34} # # gdb corner => {{11, 12}, {21, 22}} # # gdb second => none # # gdb kept => {12, 22} # # gdb *one => none | {35} # # gdb pairs[2].c => 98 U'q' | 113 U'q' #
+END

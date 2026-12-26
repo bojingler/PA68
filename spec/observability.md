@@ -547,16 +547,29 @@ compiler where it allows it.
 
 Otherwise the generated C carries the PA/68 positions, and the language is recorded in `.pa68.record` (O-4.2).
 
+#### When it is written
+
+The compiler writes the entities of O-7.2 and the `#line` directives on request (`-g`). The request changes neither the
+code nor the data of a program.
+
+#### What a debugger is told
+
+A debugger shows the right value of an identifier or says that it has none. An identifier that is seen at a place and
+has no value to show there is known there all the same.
+
+Between two instructions that store one value, the value may be part old and part new.
+
 ### O-7.2 Mapping of constructs
 
 | PA/68 construct | DWARF entity |
 |---|---|
 | identifier ascribed a name (variable declaration) | `DW_TAG_variable` whose type is the referent mode; the name itself is the location |
-| identifier ascribed a value (identity declaration) | `DW_TAG_variable` marked constant (`DW_AT_const_value` where known) |
-| routine (procedure or operator) | `DW_TAG_subprogram`, operators named by their canonical spelling, with the environ as a static link (`DW_AT_static_link`) |
+| identifier ascribed a value (identity declaration) | `DW_TAG_variable` whose type is constant (`DW_TAG_const_type`) where the mode is plain |
+| routine (procedure or operator) | `DW_TAG_subprogram`, operators named by their canonical spelling; the base of its frame is its environ. No static link is given: a debugger that finds no frame for it takes another activation of the routine around |
 | plain modes | base types with the manifest widths |
 | `REF M` | `DW_TAG_pointer_type` to `M` |
-| rows | `DW_TAG_structure_type` for the descriptor (bounds, strides, element pointer) with `DW_TAG_array_type` for the element storage, so that a debugger without Algol 68 support can still walk them |
+| rows | `DW_TAG_array_type` over the descriptor: the place of the data and the bounds are expressions that read it, so that a debugger without Algol 68 support shows the elements; where they do not lie side by side, no place |
+| rows inside the elements of a row | `DW_TAG_structure_type` for the descriptor (elements, offset, bounds, strides) |
 | `STRUCT` | `DW_TAG_structure_type` with members in field order |
 | `UNION` | `DW_TAG_variant_part` discriminated by the constituent tag |
 | `PROC` values | structure of code pointer and environ pointer |
@@ -677,7 +690,8 @@ ignores.
 | O-5.1 to O-5.3 | a dump a stage, each by a tool of its own: `pa68lex`, `pa68skel`, `pa68parse`, `pa68modes`, `pa68ident`, `pa68coerce`, `pa68scope`, `pa68effects`, `pa68ir`; the C text by `pa68c` |
 | O-5.4 | the stage ladder fixpoint, of the native text too: `make check-fixpoint`, `make check-fixpoint-c`, for every driver of the toolchain |
 | O-6.1 | `PA68_WORKERS` |
-| O-7.1 | in the native text a line table and call frame information; in the C text the positions |
+| O-7.1 | in the native text a line table and call frame information; with `-g` the language code there, and `#line` directives in the C text |
+| O-7.2 | with `-g`, in the native text: routines, parameters, variables, identities and ranges; plain modes, names, rows and structures |
 
 ### What is not provided
 
@@ -693,6 +707,8 @@ ignores.
 | O-4.2 | `--pa68-record`, and the error for records that disagree |
 | O-5.3 | in the `coerced` dump the strengths and the balancing productions; in the `ir` dump the sharing classification and the effect class |
 | O-6 | every variable but `PA68_WORKERS`: none of them is read; `--explore` |
-| O-7 | the language code, the entities of O-7.2, `#line` directives, the package for gdb |
+| O-7.1 | the language code through C |
+| O-7.2 | `UNION`, `PROC` and `FUT` values, which have a name and a size only; the values of identifiers of routines around and of modules; the symbol for the task path |
+| O-7.3 | the package for gdb |
 | O-7.2, O-7.3 | the variables of a program compiled through C and of a session; ALGOL 68 expressions in gdb |
 | O-8 | `--explain-parallelization`, and traces |

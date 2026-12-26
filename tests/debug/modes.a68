@@ -1,0 +1,25 @@
+# X266: every plain mode with its sizes, as a variable, an identity and a parameter #
+BEGIN
+  MODE Pair = STRUCT (INT left, REAL right);
+  PROC show = (INT n, REAL x, BOOL b, CHAR c, BITS w, LONG INT li, LONG REAL lr, SHORT REAL sr, Pair p) INT:
+    BEGIN
+      INT twice = n * 2;
+      twice   # gdb n => -7 # # gdb x => 2.5 # # gdb b => true # # gdb c => 97 U'a' # # gdb w => 255 # # gdb li => 170141183460469231731687303715884105727 #   # gdb lr => 0.25 # # gdb sr => 1.5 # # gdb p => {left = 3, right = 0.5} # # gdb twice => -14 # # gdb p.right => 0.5 #
+    END;
+  INT i := 42; SHORT INT si := SHORTEN (-3); SHORT SHORT INT ssi := SHORTEN SHORTEN 1000; LONG INT li := - long max int - LONG 1;
+  REAL r := 0.1; SHORT REAL sr := SHORTEN 0.5; LONG REAL lr := LONG 3.0; REAL huge := 1.0e300;
+  BOOL yes := TRUE, no := FALSE; CHAR ch := "z"; CHAR wide := REPR 8364;
+  BITS bits := 16rff; LONG BITS lb := LONG 16rffffffffffffffffffff; SHORT BITS sb := SHORTEN 16r7f;
+  COMPL z := (1.5, -2.5); Pair pair := (1, 2.0); REF INT name := i; REF REF INT names = name; REF INT nothing := NIL;
+  INT max_value = 77; REAL half = 0.5; BOOL true_one = TRUE; CHAR letter = "q"; BITS mask = 2r101;
+  Pair fixed_pair = (5, 6.5);
+  BYTES packed := bytes pack ("abc");
+  i := i + 1;   # gdb i => 42 # # gdb si => -3 # # gdb ssi => 1000 # # gdb li => -170141183460469231731687303715884105728 #
+  i := i + 1;   # gdb i => 43 # # gdb r => 0.10000000000000001 # # gdb sr => 0.5 # # gdb lr => 3 # # gdb huge => 1.0000000000000001e+300 #
+  i := i + 1;   # gdb yes => true # # gdb no => false # # gdb ch => 122 U'z' # # gdb wide => 8364 U'€' # # gdb bits => 255 # # gdb lb => 1208925819614629174706175 # # gdb sb => 127 #
+  i := i + 1;   # gdb z => {re = 1.5, im = -2.5} # # gdb z.im => -2.5 # # gdb pair => {left = 1, right = 2} # # gdb *name => 45 # # gdb **names => 45 # # gdb name == names[0] => 1 # # gdb nothing => (REF INT) 0x0 #
+  i := i + 1;   # gdb max_value => 77 # # gdb half => 0.5 # # gdb true_one => true # # gdb letter => 113 U'q' # # gdb mask => 5 # # gdb fixed_pair => {left = 5, right = 6.5} # # gdb packed[3] => 99 U'c' # # gdb packed[4] => 0 U'\000' #
+  i := i + 1;   # gdb $ whatis pair => type = struct STRUCT (INT left, REAL right) # # gdb $ whatis i => type = INT # # gdb $ whatis name => type = REF INT # # gdb maxvalue => none #
+  i := i + 1;   # gdb $ whatis li => type = LONG INT # # gdb $ whatis bits => type = BITS # # gdb $ whatis packed => type = BYTES # # gdb $ whatis z => type = struct STRUCT (REAL re, REAL im) #
+  print ((show (-7, 2.5, TRUE, "a", 16rff, long max int, LONG 0.25, SHORTEN 1.5, (3, 0.5)), i, newline))
+END

@@ -1,0 +1,52 @@
+# X266: where a value is there: behind its declaration, inside its range, on every way to the line #
+BEGIN
+  INT turns := 0, total := 0;
+  INT first = turns + 1;   # gdb first => none # # gdb second => none # # gdb turns => 0 #
+  REAL second := first * 2.0;   # gdb first => 1 # # gdb second => none # # gdb late => none #
+  STRING late := "late";   # gdb second => 2 # # gdb late => none #
+  FOR i TO 3 DO
+    INT square = i * i;   # gdb i => 1 # # gdb @2 i => 2 # # gdb square => none # # gdb @3 square => none # # gdb name => none #
+    STRING name := whole (square, 0);   # gdb square => 1 # # gdb @3 square => 9 # # gdb @2 name => none #
+    total := total + square + UPB name   # gdb name => U"1" # # gdb @2 name => U"4" # # gdb @3 total => 7 # # gdb @3 i => 3 #
+  OD;
+  BEGIN INT n := 0; [1 : 2] INT pair := (3, 4);
+    again:
+    BEGIN INT inner = n + 10; n := n + 1;   # gdb inner => none # # gdb @2 inner => none # # gdb @3 n => 2 #
+      total := total + inner;   # gdb @1 inner => 10 # # gdb @3 inner => 12 # # gdb @2 pair => {3, 4} #
+      IF n < 3 THEN again FI
+    END;
+    total := total + n   # gdb inner => none # # gdb n => 3 # # gdb pair[2] => 4 #
+  END;
+  FOR k TO 2 DO
+    IF k = 2 THEN over FI;
+    total := total + 1;
+    over: SKIP;
+    total := total + k   # gdb k => 1 # # gdb @2 k => 2 #
+  OD;
+  BEGIN IF turns = 0 THEN GOTO there FI;
+        total := total + 100;   # the line is passed over #
+        there: total := total + 1   # gdb total => 57 #
+  END;
+  PROC leave = VOID: GOTO out;
+  INT before := 5;
+  BEGIN INT gone := 6; total := total + gone; (total > 0 | leave); total := 0 END;
+  out: total := total + before;   # gdb before => 5 # # gdb gone => none # # gdb total => 64 #
+  BEGIN
+  UNION (INT, STRING) united := "text"; UNION (INT, STRING) other := 8;
+  FOR j TO 2 DO
+    CASE (j = 1 | united | other) IN
+      (INT whole_one):
+        total := total + whole_one,   # gdb whole_one => 8 # # gdb words => none #
+      (STRING words):
+        total := total + UPB words   # gdb words => U"text" # # gdb whole_one => none # # gdb united => none #
+    ESAC
+  OD;
+  IF INT question = total * 2; question > 0   # gdb question => none #
+  THEN total := total + 1   # gdb question => 162 # # gdb first => 1 #
+  ELSE total := question FI;
+  WHILE BOOL more = total < 85; more DO total := total + 1 OD;   # gdb @2 more => none #
+  total := total + 1;   # gdb more => none # # gdb question => none # # gdb total => 85 #
+  SKIP
+  END;
+  print ((total, late, newline))
+END

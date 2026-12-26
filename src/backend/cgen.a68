@@ -1912,15 +1912,31 @@ DEF
 
     { ---- one routine's chunk: a pure routine over the facts above, the body of the deterministic map below (X9 step 4).
            Its helpers are named, so that the join keeps one copy of a helper several routines generate ---- }
+    BOOL debugging = for_debugging AND NOT runtime_unit;   # (X266) -g: line directives, so that a debugger shows the source #
     PURE PROC emit_chunk = (INT r) Chunk:
     BEGIN
     REF Text cur := new_text (256);   # (small: there is a chunk for every routine, and most routines of a program are the prelude's that it does not need) #
     { the pieces, appended in place (X11).  They are written from here: a piece handed on to append, or the row handed on from
       line to put, is copied once more by a compiler of the bootstrap stage (X99) }
+    COMMENT (X266) under -g every line of a routine's text says which line of the source it is made from: a C compiler counts on
+      behind a directive, and an instruction is several lines.  source_unit, source_line: where the instruction being
+      written stands, 0 outside a routine; the name of the file only where the unit changes COMMENT
+    INT source_unit := 0, source_line := 0;
+    PROC tell_line = (STRING file) VOID:
+      BEGIN STRING d = "#line " + w (source_line) + (file = "" | "" | " " + file); room (cur, UPB d + 1);
+            FOR q TO UPB d DO (buf OF cur)[n OF cur +:= 1] := d[q] OD; (buf OF cur)[n OF cur +:= 1] := nl END;
+    PROC source_at = (INT node) VOID:
+      BEGIN INT tk = (node < 1 OR node > nn | 0 | tok OF nodes[node]); INT un = (tk < 1 OR tk > UPB toks | 0 | unit_at (tk));
+            IF un > 0 THEN source_line := line OF toks[tk]; IF un /= source_unit THEN source_unit := un; tell_line (q (name OF units[un])) FI FI
+      END;
+    PROC at_line_start = BOOL: (n OF cur = 0 | TRUE | (buf OF cur)[n OF cur] = nl);
     PROC put = ([] STRING s) VOID:
-      FOR p FROM LWB s TO UPB s DO room (cur, UPB s[p] - LWB s[p] + 1); FOR q FROM LWB s[p] TO UPB s[p] DO (buf OF cur)[n OF cur +:= 1] := s[p][q] OD OD;
+      BEGIN IF source_line > 0 THEN IF at_line_start THEN tell_line ("") FI FI;
+            FOR p FROM LWB s TO UPB s DO room (cur, UPB s[p] - LWB s[p] + 1); FOR q FROM LWB s[p] TO UPB s[p] DO (buf OF cur)[n OF cur +:= 1] := s[p][q] OD OD
+      END;
     PROC line = ([] STRING s) VOID:
-      BEGIN FOR p FROM LWB s TO UPB s DO room (cur, UPB s[p] - LWB s[p] + 1); FOR q FROM LWB s[p] TO UPB s[p] DO (buf OF cur)[n OF cur +:= 1] := s[p][q] OD OD;
+      BEGIN IF source_line > 0 THEN IF at_line_start THEN tell_line ("") FI FI;
+            FOR p FROM LWB s TO UPB s DO room (cur, UPB s[p] - LWB s[p] + 1); FOR q FROM LWB s[p] TO UPB s[p] DO (buf OF cur)[n OF cur +:= 1] := s[p][q] OD OD;
             room (cur, 1); (buf OF cur)[n OF cur +:= 1] := nl
       END;
     INT hcap := 8, nh := 0; REF [] Helper helpers := HEAP [1 : hcap] Helper;
@@ -2005,6 +2021,7 @@ DEF
       INT first = first OF rt; INT last = first + count OF rt - 1;
       BOOL activation = is_activation (r);
       line (("/* routine ", w (r), ": ", (k = rk_program | "program" |: k = rk_module | "module " + (sym OF rt > 0 | symbols[sym OF rt] | "") |: k = rk_routine | "routine" |: k = rk_dpar_unit | "DPAR unit" |: k = rk_dpar_for_body | "DPAR FOR body" |: k = rk_async | "ASYNC" |: k = rk_fmt_unit | "format unit" | "PAR unit"), (node OF rt > 0 | " at " + pa_pos (node OF rt) | ""), " */"));
+      IF debugging THEN source_at (node OF rt) FI;
       line (((rname (r) = "r" + w (r) | "static " | ""), ret_type (r), " ", rname (r), "(pa_frame *link", param_list (r), ") {"));
       IF activation THEN line (("  struct f", w (r), " frame; struct f", w (r), " *fp = &frame;")) ELSE line (("  struct f", w (r), " *fp = &", gvar (r), ";")) FI;
       # (a prelude module's frame is primal: its routines and names are older than the heap, D14) #
@@ -2964,9 +2981,9 @@ DEF
           op_unexpected (i)
         OUT op_unexpected (i)
         ESAC;
-      FOR i FROM first TO last DO emit_op (i) OD;
+      FOR i FROM first TO last DO IF debugging THEN source_at (node OF instrs[i]) FI; emit_op (i) OD;
       IF ret_type (r) = "void" THEN line (("  ", release, "return;")) ELSE line (("  { ", ret_type (r), " res; memset(&res, 0, sizeof res); ", release, "return res; }")) FI;
-      line ("}"); line ("")
+      line ("}"); IF debugging THEN source_line := 1; tell_line (q ("the C text of PA/68")); source_line := 0 FI; line ("")
      FI;
      [1 : n OF cur] CHAR out; FOR q TO n OF cur DO out[q] := (buf OF cur)[q] OD;   # the text as a value of its own (a body yields values), written once #
      (out, helpers[1 : nh])

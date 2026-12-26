@@ -3117,6 +3117,19 @@ DEF
         OD
       FI
     OD;
+    IF for_debugging THEN   # (X266: the declarations with their slots, for the emitter's debug information) #
+      n_debug_decls := 0; debug_decls := HEAP [1 : ndecls + 1] DebugDecl;
+      FOR d TO ndecls DO
+        INT dk = kind OF decls[d];
+        IF slot_of_decl[d] /= 0 AND routine_of_decl[d] /= 0 AND node OF decls[d] > 0 AND (dk = dk_identity OR dk = dk_variable OR dk = dk_operator) THEN
+          DebugDecl dd = (routine_of_decl[d], slot_of_decl[d], node OF decls[d], sym OF decls[d], decl_mode_of (d), (dk = dk_variable | dd_name | dd_value), env_of_decl[d]);
+          debug_decls[n_debug_decls +:= 1] := dd
+        ELIF dk = dk_label AND node OF decls[d] > 0 THEN debug_decls[n_debug_decls +:= 1] := (0, 0, node OF decls[d], sym OF decls[d], 0, dd_label, env_of_decl[d])
+        FI
+      OD;
+      debug_env := HEAP [1 : nn + 1] INT; debug_env_up := HEAP [1 : nn + 1] INT; debug_is_env := HEAP [1 : nn + 1] BOOL;
+      FOR q TO nn DO debug_env[q] := env_of_node[q]; debug_env_up[q] := env_parent[q]; debug_is_env[q] := (is_env OF sc)[q] OD
+    FI;
     (instrs[1 : ni], routines[1 : nr], extra[1 : nx], main, diags[1 : nd], kept[1 : nk], nr)
   END;
   SKIP

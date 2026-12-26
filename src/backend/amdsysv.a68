@@ -8,7 +8,7 @@ COMMENT AMDSYSV - the emitter of the native backend (engine E3, plan/e3_design.m
   that E2 and E3 frames and values agree; mode descriptors (pa68desc.h) go to .rodata. COMMENT
 
 MODULE AMDSYSV =
-ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IR, OPT, DEVSUBSET, OPENCLC, NVPTX, VECSITES, NUMTEXT, WIDENUM, TARGETS, CABI, AMDMAPS
+ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IR, OPT, DEVSUBSET, OPENCLC, NVPTX, VECSITES, NUMTEXT, WIDENUM, TARGETS, CABI, AMDMAPS, DWARF
 DEF
 
   { ---- the text ---- }
@@ -1059,22 +1059,6 @@ DEF
     OD;
 
     { ---- mode descriptors (rt/c/pa68desc.h) in .rodata: one per canonical mode ---- }
-    { what stands between the quotes of a string directive: a backslash before a quote and a backslash, a newline by its
-      escape.  Written once into a row of its length: put together by +:= it was made anew at every character (X79: a
-      third of what the compiler asked for on a small program went into the names of the modes) }
-    PURE PROC quoted = (STRING s) STRING:
-      BEGIN CHAR quote_mark = REPR 34, backslash = REPR 92, newline_char = REPR 10; INT more := 0;
-            FOR k FROM LWB s TO UPB s DO IF s[k] = quote_mark OR s[k] = backslash OR s[k] = newline_char THEN more +:= 1 FI OD;
-            [1 : (UPB s < LWB s | 0 | UPB s - LWB s + 1) + more] CHAR r; INT n := 0;
-            FOR k FROM LWB s TO UPB s DO
-              CHAR c = s[k];
-              IF c = quote_mark OR c = backslash THEN r[n +:= 1] := backslash; r[n +:= 1] := c
-              ELIF c = newline_char THEN r[n +:= 1] := backslash; r[n +:= 1] := "n"
-              ELSE r[n +:= 1] := c
-              FI
-            OD;
-            r
-      END;
     { a name for the speller of modes: the row as a value is copied whole, strings and all, at every call under the bootstrap
       compiler (X79: 167 MB for the 686 modes of a small program) }
     REF [] STRING symr = HEAP [1 : UPB symbols] STRING := symbols;
@@ -1359,6 +1343,32 @@ DEF
 
     { (X171) the maps: FOR loops whose turns are independent (OPT.map_classes); AMDMAPS writes them packed at their head }
     [] INT map_class = map_classes (instrs, routines, extra, t, symbols);
+    COMMENT ---- (X266, -g) what a debugger is told (DWARF; doc/native/debugging.md).  Where a declaration has its value is worked out
+      here, from the IR as it is emitted; a chunk writes the labels of those places and, for every declaration of its
+      routine, the list of its places; the units, the routines and the modes come behind the chunks.  Labels, .loc lines
+      and sections that are not loaded: no instruction differs.  Without -g the rows are empty and one truth value is
+      asked an instruction ---- COMMENT
+    BOOL debugging = for_debugging AND NOT pic AND NOT runtime_unit;
+    [] BOOL described = BEGIN [1 : (debugging | nr | 0)] BOOL d; FOR r TO UPB d DO d[r] := own_routine (r) AND live[r] AND NOT is_capture (r) OD; d END;
+    DebugPlan plan = BEGIN REF [] INT none = HEAP [1 : 0] INT; REF [] BOOL no = HEAP [1 : 0] BOOL;
+                           IF NOT debugging THEN DebugPlan (no, none, none, none, none, none, none, none, none, none, none, none, none)
+                           ELSE [1 : UPB units] INT roots; FOR k TO UPB units DO roots[k] := root OF units[k] OD;
+                                [1 : ni] BOOL heads, calls;
+                                FOR i TO ni DO heads[i] := map_class[i] = maps_head; INT op = op OF instrs[i];
+                                               calls[i] := op = io_call OR op = io_deproc OR op = io_spawn OR op = io_async OR op = io_await OR op = io_dpar OR op = io_dpar_for OR op = io_par OR op = io_foreign OR (op = io_hole | NOT scalar_sym[a OF instrs[i]] | FALSE) OD;
+                                plan_debug (instrs, routines, extra, nodes, lowered_n, described, slot_base, slot_mode, heads, calls, roots)
+                           FI
+                     END;
+    INT debug_base = BEGIN INT first := 0; FOR r TO UPB described WHILE first = 0 DO IF described[r] THEN first := r FI OD; first END;   { from its beginning the lists of places count }
+    [] BOOL place_wanted = at OF plan;
+    [] INT dv_first = v_first OF plan, dv_run = v_run OF plan, dv_runs = v_runs OF plan, run_from = run_from OF plan, run_to = run_to OF plan;
+    INT n_dv = (debugging | dv_first[nr + 1] - 1 | 0);
+    [] INT dv_slot = BEGIN [1 : n_dv] INT s; FOR v TO n_dv DO s[v] := slot OF debug_decls[(v_decl OF plan)[v]] OD; s END;
+    [] BOOL dv_name = BEGIN [1 : n_dv] BOOL b; FOR v TO n_dv DO b[v] := kind OF debug_decls[(v_decl OF plan)[v]] = dd_name OD; b END;
+    { a value with a row in it, or a name of one: where it has no place its list says an address that nothing can read (no_place).  Where a list says
+      nothing, gdb 17 ends with an internal error when such a value is subscripted or a field of it selected }
+    [] BOOL dv_row = BEGIN REF ModeMemo rows_in = new_memo; [1 : n_dv] BOOL b; FOR v TO n_dv DO b[v] := (dv_runs[v] < 0 | FALSE | INT m = shown_mode_of (t, debug_decls[(v_decl OF plan)[v]]); (m = 0 | FALSE |: holds_row (t, rows_in, m) | TRUE | names_row (t, rows_in, m))) OD; b END;
+
     BOOL some_left_out = BEGIN BOOL any := FALSE; FOR r TO nr DO IF NOT live[r] THEN any := TRUE FI OD; any END;
     PURE PROC stub_chunk = (INT r) RoutineText:
       BEGIN STRING name = rname (r); Text tx := new_text_sized (3 * UPB name + 128);   { (a buffer of its size: there are thousands of them) }
@@ -1687,6 +1697,7 @@ DEF
       BEGIN BOOL activation = is_activation (r);
             line ("        .text"); line (("        .globl ", rname (r))); line (("        .type ", rname (r), ", @function"));
             line ((rname (r), ":")); line ("        .cfi_startproc");
+            IF debugging THEN emit_loc (node OF routines[r]) FI;
             line ("        pushq %rbp"); line ("        .cfi_def_cfa_offset 16"); line ("        .cfi_offset %rbp, -16");
             line ("        movq %rsp, %rbp"); line ("        .cfi_def_cfa_register %rbp");
             line ("        pushq %r12"); line ("        .cfi_offset %r12, -24"); line ("        pushq %rbx"); line ("        .cfi_offset %rbx, -32");
@@ -1779,16 +1790,24 @@ DEF
             FI;
             SKIP
       END;
+    { (X266) the epilogues of the routine: the instructions they belong to; now_at: the one being written }
+    INT now_at := 0, chunk_head := 0, n_ends := 0, end_room := (debugging | 16 | 1); REF [] INT end_at := HEAP [1 : end_room] INT;
+    PROC end_label = (INT r, k) STRING: ".Lgu_" + w (r) + "_" + w (k);
+    PROC behind_label = (INT r, k) STRING: ".Lgy_" + w (r) + "_" + w (k);
     PROC emit_epilogue = (INT r) VOID:
       BEGIN INT saved = (uses_bases[r] OR homes_in_bases | 32 | 16);
             IF is_activation (r) THEN   { rcx is free at the epilogue: the result is in rax, rdx, xmm0, xmm1 or st0 }
               IF NOT bare THEN line ("        movq 24(%r12), %r11"); STRING top = tls_addr ("pa_gc_frame_top", "%rcx"); line (("        movq %r11, ", top)) FI;
               line ("        movq %rbp, %rsp"); line (("        subq $", w (saved), ", %rsp"))
             FI;
+            IF debugging THEN
+              IF n_ends = end_room THEN REF [] INT more = HEAP [1 : 2 * end_room] INT; FOR k TO n_ends DO more[k] := end_at[k] OD; end_at := more; end_room *:= 2 FI;
+              end_at[n_ends +:= 1] := now_at; line ((end_label (r, n_ends), ":"))
+            FI;
             line ("        .cfi_remember_state");
             IF uses_bases[r] OR homes_in_bases THEN line ("        popq %r14"); line ("        popq %r13") FI;
             line ("        popq %rbx"); line ("        popq %r12"); line ("        popq %rbp"); line ("        .cfi_def_cfa %rsp, 8"); line ("        ret");
-            line ("        .cfi_restore_state")
+            line ("        .cfi_restore_state"); IF debugging THEN line ((behind_label (r, n_ends), ":")) FI
       END;
 
     { ---- moving values: a slot is addressed as off(%r12), a pointer in a register as (%reg) ---- }
@@ -2054,12 +2073,29 @@ DEF
       BEGIN Routine rt = routines[r];
             IF kind OF rt = rk_routine AND kd (mode OF rt) = mk_proc THEN kid_of (cm (mode OF rt), i) ELSE slot_type (r, i) FI
       END;
+    { (X266) -g: whether the next line is one that a debugger does not stop at, and whether the last one was, which the assembler
+      keeps to: also from the routine before (TRUE: the first line of a routine says what it is) }
+    BOOL quiet := FALSE, was_quiet := debugging; INT last_told := 0;   { the line that the last one written names }
+    PROC line_kind = STRING: (quiet = was_quiet | "" | was_quiet := quiet; (quiet | " is_stmt 0" | " is_stmt 1"));
+    { a debugger prefers a line that it may stop at to a quiet one of the same place.  So where the instructions before a quiet line
+      have written no code, their lines become comments, unless the last one is the same }
+    PROC forget_lines = (INT told) VOID:
+      IF told /= last_told THEN
+        REF [] CHAR b = buf OF text; INT q := n OF text; BOOL code := FALSE;   { the character q ends a line }
+        WHILE q > 1 AND NOT code DO
+          INT from := q; WHILE (from > 1 | b[from - 1] /= REPR 10 | FALSE) DO from -:= 1 OD;
+          IF (q - from > 10 | b[from] = " " | FALSE) THEN
+            IF b[from + 8] /= "." THEN code := TRUE ELIF b[from + 9] = "l" AND b[from + 11] = "c" THEN b[from] := "#"; was_quiet := FALSE FI
+          FI;
+          q := from - 1
+        OD
+      FI;
     PROC emit_loc = (INT node) VOID:   { the .loc directive of a node (DWARF line table, S5); nothing without a position }
       IF node >= 1 AND node <= nn THEN
         INT tk = tok OF nodes[node];
         IF tk >= 1 AND tk <= UPB toks THEN
           TOKEN tt = toks[tk]; INT un = unit_at (tk);
-          IF un >= 1 AND un <= UPB units THEN line (("        .loc ", w (un), " ", w (line OF tt), " ", w (column OF tt))) FI
+          IF un >= 1 AND un <= UPB units THEN line (("        .loc ", w (un), " ", w (line OF tt), " ", w (column OF tt), line_kind)); last_told := line OF tt FI
         FI
       FI;
     PROC one_line = (STRING s) STRING:   { a name for a comment: a newline in it would end the comment (X79) }
@@ -2080,6 +2116,7 @@ DEF
             line (("# routine ", w (r), ": ", (k = rk_program | "program" |: k = rk_module | "module " + (sym OF rt > 0 | symbols[sym OF rt] | "") |: k = rk_routine | "routine" + (sym OF rt > 0 | " " + symbols[sym OF rt] | "")
                   |: k = rk_dpar_unit | "DPAR unit" |: k = rk_dpar_for_body | "DPAR FOR body" |: k = rk_async | "ASYNC" |: k = rk_fmt_unit | "format unit" | "PAR unit"), (node OF rt > 0 | " at " + pos_of (node OF rt) | "")));
             INT np = nparams OF rt; INT rm = ret_mode (r); ArgClass rc = class_of_mode (rm); BOOL hidden = NOT is_void (rm) AND c1 OF rc = class_memory;
+            IF debugging THEN line ("        .text"); line ((".Lgf_", w (r), ":")) FI;
             emit_prologue (r);
             { the hidden result pointer is kept in rbx; the link is the first integer register after it }
             IF hidden THEN line ("        movq %rdi, %rbx"); line ("        movq %rsi, (%r12)") ELSE line ("        movq %rdi, (%r12)") FI;
@@ -2114,6 +2151,7 @@ DEF
                     FI
                   OD
             END;
+            IF debugging THEN line ((".Lgq_", w (r), ":")) FI;   { (X266) the parameters are in their slots }
             { the environ: primal frames are age 0, every other activation takes a new age; a routine that observes no environ
               (no generator, closure, bracket, task or scope check) keeps the zero age and mark the frame zeroing left (step 3) }
             IF NOT uses_environ THEN SKIP
@@ -2162,8 +2200,13 @@ DEF
               STRING no_gc = const_label; poll_flag; line (("        je ", no_gc)); line ("        call pa_x_collect"); line ((no_gc, ":"))
             FI;
             r_current := r;
+            IF debugging AND kind OF rt = rk_dpar_for_body THEN
+              FOR i FROM first OF rt TO first OF rt + count OF rt - 1 WHILE chunk_head = 0 DO IF op OF instrs[i] = io_task_index THEN chunk_head := i FI OD
+            FI;
             FOR i FROM first OF rt TO first OF rt + count OF rt - 1 DO emit_instr (r, i) OD;
+            IF debugging THEN now_at := first OF rt + count OF rt; IF place_wanted[first OF rt + count OF rt] THEN line ((place_label (r, first OF rt + count OF rt), ":")) FI FI;
             emit_return (r, 0); line ("        .cfi_endproc");
+            IF debugging THEN line ((".Lgl_", w (r), ":")); emit_places (r) FI;
             IF n OF cold > 0 THEN   { (X187) the paths that nothing takes in a loop: in .text.unlikely behind the routine, with a frame
                                       description of their own that gives the body's call frame (the prologue's) }
               line (("        .pushsection .text.unlikely,", REPR 34, "ax", REPR 34, ",@progbits")); line ((rname (r), ".cold:"));
@@ -2175,6 +2218,46 @@ DEF
               line ("        .cfi_endproc"); line ("        .popsection")
             FI
       END;
+    { (X266) for a debugger: where each declaration of routine r has its value, a list of places in .debug_loclists: from label to
+      label (counted from the first routine described) an expression.  The slot lies at its offset from %r12, the frame; a
+      variable's slot holds its name, whose first word is where the value lies.  An integral slot that lives in a register has
+      that register for its place; one of a real has none (its register is stored around every call), and a list without a
+      place says "no value" }
+    PROC emit_places = (INT r) VOID:
+      IF dv_first[r + 1] > dv_first[r] THEN
+        PROC sleb_length = (INT n) INT: BEGIN INT k := 1, x := n; WHILE x >= 64 DO x := x OVER 128; k +:= 1 OD; k END;   { of an offset, which is not below 0 }
+        STRING base = base_label (debug_base);
+        line (("        .pushsection .debug_loclists,", REPR 34, REPR 34, ",@progbits"));
+        FOR v FROM dv_first[r] TO dv_first[r + 1] - 1 DO
+          IF dv_runs[v] >= 0 THEN
+            line ((list_label (v), ":")); INT s = dv_slot[v];
+            INT off = slot_off[slot_base[r] + s], home = (s <= nslots_r | slot_home[s] | 0); STRING last = ".Lgl_" + w (r); STRING upto := base_label (r);   { the end of the place before }
+            PROC nowhere = (STRING from, to) VOID:
+              IF dv_row[v] THEN line ("        .byte 4"); line (("        .uleb128 ", from, "-", base)); line (("        .uleb128 ", to, "-", base)); line ("        .byte 9"); line (("        ", no_place)) FI;
+            IF (dv_runs[v] = 0 | FALSE | slot_xhome[s] = 0) THEN
+              FOR q FROM dv_run[v] TO dv_run[v] + dv_runs[v] - 1 DO
+                STRING from = (s <= nparams OF routines[r] AND run_from[q] = first OF routines[r] | ".Lgq_" + w (r) | place_label (r, run_from[q])), to = place_label (r, run_to[q] + 1);
+                nowhere (upto, from); upto := to;
+                PROC piece = (STRING from, to) VOID:
+                  BEGIN line ("        .byte 4"); line (("        .uleb128 ", from, "-", base)); line (("        .uleb128 ", to, "-", base));   { DW_LLE_offset_pair }
+                        IF home > 0 THEN line (("        .byte 1, 0x", CASE home IN "53", "5d", "5e" ESAC))   { DW_OP_reg3, reg13, reg14: %rbx, %r13, %r14, which every callee gives back }
+                        ELSE line (("        .uleb128 ", w (1 + sleb_length (off) + (dv_name[v] | 1 | 0)))); line ("        .byte 0x7c"); line (("        .sleb128 ", w (off)));   { DW_OP_breg12 }
+                             IF dv_name[v] THEN line ("        .byte 6") FI   { DW_OP_deref }
+                        FI
+                  END;
+                STRING here := from; INT ended := 0;   { an epilogue in the run gives the registers back, the frame's among them }
+                FOR k TO n_ends DO
+                  IF end_at[k] >= run_from[q] AND end_at[k] <= run_to[q] THEN piece (here, end_label (r, k)); here := behind_label (r, k); nowhere (end_label (r, k), here); ended := end_at[k] FI
+                OD;
+                IF ended /= run_to[q] THEN piece (here, to) FI
+              OD
+            FI;
+            nowhere (upto, last);
+            line ("        .byte 0")
+          FI
+        OD;
+        line ("        .popsection")
+      FI;
     PROC emit_return = (INT r, INT v) VOID:   { the result of instruction v (0: none) in the convention, the data stack released, the epilogue }
       BEGIN INT rm = ret_mode (r); ArgClass rc = class_of_mode (rm);
             { (X123) the home of a routine text tells the runtime that its frame ends, while frames are watched (before the
@@ -3848,8 +3931,18 @@ DEF
       ESAC;
     PROC emit_instr = (INT r, INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT m = mode OF in; INT a = a OF in, b = b OF in, c = c OF in;
+            IF debugging THEN now_at := i; IF place_wanted[i] THEN line ((place_label (r, i), ":")) FI FI;
             line (("# %", w (i), " ", op_name[op], " ", w (a), " ", w (b), " ", w (c), (op = io_hole OR op = io_foreign OR op = io_foreign_object | " " + symbols[a] | ""), (node OF in > 0 | " at " + pos_of (node OF in) | "")));
-            emit_loc (node OF in);
+            { (X266) the end of a range has the line of the last unit of its clause, as one that a debugger does not stop at: `next` went
+              back to where the clause begins.  And the test at the head of a parallel loop's chunk stays with the line before: a
+              turn begins behind it }
+            IF NOT debugging THEN emit_loc (node OF in)
+            ELIF i > chunk_head THEN
+              INT n := node OF in; quiet := op = io_leave;
+              IF (quiet AND n >= 1 AND n <= nn | kind OF nodes[n] = nk_serial | FALSE) THEN INT c := first OF nodes[n]; WHILE c /= 0 DO n := c; c := next OF nodes[c] OD FI;
+              IF (quiet AND n >= 1 AND n <= nn | tok OF nodes[n] >= 1 AND tok OF nodes[n] <= UPB toks | FALSE) THEN forget_lines (line OF toks[tok OF nodes[n]]) FI;
+              emit_loc (n)
+            FI;
             incoming := rax_value; rax_value := 0; first_load := TRUE;
             forwarded := (nuses[i] = 1 AND last_use[i] = i + 1 AND i < ni AND value_off[i] >= values_start[r] | produces_rax (i) AND consumes_rax (i + 1, i) | FALSE);
             { the bases of the indirect operands into r13 and r14 (X4); they stay loaded within a block (nothing else writes them) }
@@ -5126,6 +5219,12 @@ DEF
       (out_text, out_thunks, out_rodata)
     END;
     { the DWARF line table (S5): the units as files, every instruction with a node gets a .loc }
+    STRING directory = (debugging | environment ("PWD") | "");
+    IF debugging THEN   { (X266) the table in the form of DWARF 5, whose file 0 is the program's }
+      line (("        .file 0 ", REPR 34, quoted (directory), REPR 34, " ", REPR 34, quoted (name OF units[UPB units]), REPR 34));
+      line (("        .section .debug_loclists,", REPR 34, REPR 34, ",@progbits"));
+      line ("        .long .Lgv_end-.Lgv_start"); line (".Lgv_start:"); line ("        .short 5"); line ("        .byte 8, 0"); line ("        .long 0")
+    FI;
     FOR k TO UPB units DO line (("        .file ", w (k), " ", REPR 34, quoted (name OF units[k]), REPR 34)) OD;
     { (X203b) the ends of the object's code for the runtime's table of compiled code (pa_x_code_ranges in rt/c/pa68par.c,
       which the handler of a fault reads): a label at the beginning of its .text here, before the routines; one at its end
@@ -5349,8 +5448,16 @@ DEF
       WHILE done < nwork DO INT m = desc_work[done +:= 1]; names_in (buf OF head_ro, desc_at[m], desc_end[m]) OD
     FI;
     ro ("        .text"); ro (".Lpa_code_hi:");   { (X203b) the end of the object's code: nothing of .text follows }
+    Text debug := new_text;   { (X266) the debug information, behind everything else }
+    IF debugging THEN
+      PROC debug_line = ([] STRING s) VOID: emit (debug, s);
+      [1 : nr] INT unit_of; FOR r TO nr DO unit_of[r] := (described[r] | unit_of_routine (r) | 0) OD;
+      debug_line (("        .section .debug_loclists,", REPR 34, REPR 34, ",@progbits")); debug_line (".Lgv_end:");
+      put_debug_info (p, t, u, plan, described, unit_of, debug_base, directory, "PA/68 " + pa68_version, debug_line);
+      debug_line ("        .text")
+    FI;
     { the chunks in routine order, the tail after them: text, then the thunks, then the read-only data }
-    BEGIN INT total := n OF head + n OF head_th + n OF head_ro + n OF text + n OF thunks + n OF rodata;
+    BEGIN INT total := n OF head + n OF head_th + n OF head_ro + n OF text + n OF thunks + n OF rodata + n OF debug;
           FOR r TO nr DO total +:= UPB text OF chunks[r] + UPB thunks OF chunks[r] + UPB rodata OF chunks[r] OD;
           Text all := new_text_sized (total);   { one buffer of the final size: a STRING +:= per chunk is quadratic, doublings cost a gigabyte }
           { every part is read where it stands (X99): a string given to a routine is copied by a program of the bootstrap compiler }
@@ -5369,7 +5476,7 @@ DEF
                 FOR k FROM q TO n OF head_ro DO (buf OF all)[n OF all +:= 1] := (buf OF head_ro)[k] OD
           END;
           FOR r TO nr DO FOR q FROM LWB rodata OF chunks[r] TO UPB rodata OF chunks[r] DO (buf OF all)[n OF all +:= 1] := (rodata OF chunks[r])[q] OD OD;
-          add (rodata);
+          add (rodata); add (debug);
           (buf OF all, n OF all)   { the text by its name, where it stands (HELDTEXT): the tool writes the file from it }
     END
     FI   { (nothing refused) }

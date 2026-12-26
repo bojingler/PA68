@@ -57,7 +57,7 @@ SEMA_DEPS    := $(S0)/modes.o $(S0)/compilation.o $(S0)/parser.o $(S0)/skeleton.
 
 vpath %.a68 src/sysio src/lex src/boot src/syntax src/sema src/ir src/engine src/backend src/driver rt/core
 
-.PHONY: all stage0 runtime counted check-vec check-vec-device check-vecfuzz check-cuda-tools check-maps check-level check-baseline check-simd check-operators check-install chartables realconsts version check-version check check-one check-two print-checks check-generated check-dispatch check-limits check-start check-options check-skill check-codes check-docs check-writes check-repl check-sep check-septime check-jit check-jit-corpus check-math check-ffi fuzz-ffi fuzz-vec-device check-workers check-par fuzz-par check-modgen fuzz-mod check-modlife fuzz-modlife fuzz-publics fuzz-trims check-mcts check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf classification check-purity check-fp check-fp-stage1 check-lib web check-web web-toolchain web-package check-examples check-webpage check-interp-c clean
+.PHONY: all stage0 runtime counted check-vec check-vec-device check-vecfuzz check-cuda-tools check-maps check-level check-baseline check-simd check-operators check-install chartables realconsts version check-version check check-one check-two print-checks check-generated check-dispatch check-limits check-start check-options check-skill check-codes check-docs check-writes check-repl check-sep check-septime check-jit check-jit-corpus check-math check-ffi fuzz-ffi fuzz-vec-device check-workers check-par fuzz-par check-modgen fuzz-mod check-modlife fuzz-modlife fuzz-publics fuzz-trims check-mcts check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf check-debug fuzz-debug classification check-purity check-fp check-fp-stage1 check-lib web check-web web-toolchain web-package check-examples check-webpage check-interp-c clean
 all: stage0 runtime
 stage0: $(addprefix $(S0)/,$(PROGRAMS)) $(O)/share/pa68/level | $(O)/share/pa68/prelude $(O)/share/pa68/lib
 # (X134) the build directory has an installation's layout where its tools look for their standard prelude: from
@@ -134,9 +134,10 @@ $(S0)/cgen.o: $(S0)/devsubset.o $(S0)/vecsites.o $(S0)/cabi.o $(S0)/ir.o $(SEMA_
 $(S0)/targets.o:
 $(S0)/cabi.o: $(SEMA_DEPS)
 $(S0)/amdmaps.o:
+$(S0)/dwarf.o: $(S0)/cabi.o $(S0)/ir.o $(SEMA_DEPS)
 $(S0)/openclc.o: $(S0)/devsubset.o $(S0)/cabi.o $(S0)/ir.o $(SEMA_DEPS) $(S0)/numtext.o $(S0)/bignum.o $(S0)/widenum.o
 $(S0)/nvptx.o: $(S0)/devsubset.o $(S0)/cabi.o $(S0)/ir.o $(SEMA_DEPS) $(S0)/numtext.o $(S0)/bignum.o $(S0)/widenum.o
-$(S0)/amdsysv.o: $(S0)/openclc.o $(S0)/nvptx.o $(S0)/devsubset.o $(S0)/vecsites.o $(S0)/amdmaps.o $(S0)/cabi.o $(S0)/targets.o $(S0)/ir.o $(SEMA_DEPS) $(S0)/numtext.o $(S0)/bignum.o $(S0)/widenum.o $(S0)/opt.o $(S0)/sysio.o
+$(S0)/amdsysv.o: $(S0)/dwarf.o $(S0)/openclc.o $(S0)/nvptx.o $(S0)/devsubset.o $(S0)/vecsites.o $(S0)/amdmaps.o $(S0)/cabi.o $(S0)/targets.o $(S0)/ir.o $(SEMA_DEPS) $(S0)/numtext.o $(S0)/bignum.o $(S0)/widenum.o $(S0)/opt.o $(S0)/sysio.o
 $(S0)/native.o: $(S0)/amdsysv.o $(S0)/cabi.o $(S0)/targets.o $(S0)/ir.o $(SEMA_DEPS) $(S0)/sysio.o
 $(S0)/interp.o: $(S0)/cabi.o $(S0)/values.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/platform.o $(S0)/foreigncalls.o $(S0)/widenum.o $(S0)/ir.o $(SEMA_DEPS) $(S0)/sysio.o $(S0)/realmath.o
 FRONT_OBJS := $(S0)/devsubset.o $(S0)/vecsites.o $(S0)/opt.o $(S0)/lower.o $(S0)/ir.o $(S0)/effects.o $(S0)/primitives.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS)
@@ -182,9 +183,9 @@ $(RT)/pa68exports.list: rt/c/pa68ffinames.h Makefile | $(RT)
 $(S0)/pa68run: $(S0)/pa68run.o $(S0)/targets.o $(S0)/cabi.o $(S0)/interp.o $(S0)/values.o $(S0)/widenum.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/realmath.o $(S0)/platform.o $(S0)/foreigncalls.o $(FRONT_OBJS) $(S0)/driver.o $(S0)/sysio.o $(RT)/pa68ffi.o $(RT)/pa68platform.o $(RT)/pa68exports.list
 > $(GA68) $(GA68FLAGS) $(filter-out %.list,$^) -ldl $(ENGINE_EXPORTS) -o $@
 # the interactive engine hosts the JIT (X6b): the runtime is linked in, its entry points and thread-local state exported to the loaded objects
-$(S0)/pa68i: $(S0)/pa68i.o $(S0)/native.o $(S0)/amdsysv.o $(S0)/openclc.o $(S0)/nvptx.o $(S0)/amdmaps.o $(S0)/cabi.o $(S0)/targets.o $(S0)/interp.o $(S0)/values.o $(S0)/widenum.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/realmath.o $(S0)/platform.o $(S0)/foreigncalls.o $(FRONT_OBJS) $(S0)/jit.o $(S0)/driver.o $(S0)/sysio.o $(RT)/pa68host.o $(RT)/libpa68rt.a $(RT)/libpa68sys.a $(RT)/pa68exports.list
+$(S0)/pa68i: $(S0)/pa68i.o $(S0)/native.o $(S0)/amdsysv.o $(S0)/dwarf.o $(S0)/openclc.o $(S0)/nvptx.o $(S0)/amdmaps.o $(S0)/cabi.o $(S0)/targets.o $(S0)/interp.o $(S0)/values.o $(S0)/widenum.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/realmath.o $(S0)/platform.o $(S0)/foreigncalls.o $(FRONT_OBJS) $(S0)/jit.o $(S0)/driver.o $(S0)/sysio.o $(RT)/pa68host.o $(RT)/libpa68rt.a $(RT)/libpa68sys.a $(RT)/pa68exports.list
 > $(GA68) $(GA68FLAGS) $(filter-out %.a %.list %/pa68start.o,$^) -Wl,--whole-archive $(RT)/libpa68rt.a -Wl,--no-whole-archive $(RT)/libpa68sys.a $(RT)/pa68start.o -lm -lpthread -ldl $(ENGINE_EXPORTS) -o $@
-$(S0)/pa68c: $(S0)/pa68c.o $(S0)/listing.o $(S0)/interfaces.o $(S0)/cgen.o $(S0)/native.o $(S0)/amdsysv.o $(S0)/openclc.o $(S0)/nvptx.o $(S0)/amdmaps.o $(S0)/cabi.o $(S0)/targets.o $(S0)/cheader.o $(S0)/widenum.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/platform.o $(FRONT_OBJS) $(S0)/driver.o $(S0)/sysio.o
+$(S0)/pa68c: $(S0)/pa68c.o $(S0)/listing.o $(S0)/interfaces.o $(S0)/cgen.o $(S0)/native.o $(S0)/amdsysv.o $(S0)/dwarf.o $(S0)/openclc.o $(S0)/nvptx.o $(S0)/amdmaps.o $(S0)/cabi.o $(S0)/targets.o $(S0)/cheader.o $(S0)/widenum.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/platform.o $(FRONT_OBJS) $(S0)/driver.o $(S0)/sysio.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
 # every program of the bootstrap stage gives itself the stack it needs when it starts (src/sysio/ownstack.c, X91): a tool
 # started by hand has the 8 MiB of a shell, under which the compiled session ended before its first input and the
@@ -687,6 +688,15 @@ check-native-corpus: runtime
 > python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --flags "--standard rt/prelude/standard.a68" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/c/corpus-allow.txt --own tests/run/*.a68 tests/run/*.a68.md tests/transput/*.a68 --jobs 32 --timeout 300
 # the debugging information of native programs (doc/native.md, S5): line table, frame entries, a gdb breakpoint by source line
+# (X266) what gdb shows of a program compiled with -g: the value, or that there is none
+DEBUG_FLAGS := --standard $(CURDIR)/rt/prelude/standard.a68 -I $(CURDIR)/rt/lib
+fuzz-debug: runtime
+> python3 tests/tools/debug-check.py --nc $(S0)/pa68nc --flags "$(DEBUG_FLAGS)" --jobs 16 --generate $(SEED) $(COUNT) --keep $(FUZZ_OUT)/debug
+> python3 tests/tools/debug-check.py --nc $(S0)/pa68nc --flags "$(DEBUG_FLAGS)" --jobs 16 --opt --generate $(SEED) $(COUNT) --keep $(FUZZ_OUT)/debug
+check-debug: runtime
+> python3 tests/tools/debug-check.py --nc $(S0)/pa68nc --cc $(S0)/pa68cc --flags "$(DEBUG_FLAGS)" --jobs 8 --missing 0 --generate 1 12 $(sort $(wildcard tests/debug/*.a68))
+> python3 tests/tools/debug-check.py --nc $(S0)/pa68nc --flags "$(DEBUG_FLAGS)" --jobs 8 --opt --generate 1 12 $(sort $(wildcard tests/debug/*.a68))
+> python3 tests/tools/debug-check.py --nc $(S0)/pa68nc --flags "$(DEBUG_FLAGS)" --jobs 8 --env PA68_WORKERS=4 --env PA68_GC=stress tests/debug/bodies.a68 tests/debug/blocks.a68 tests/debug/rows.a68 tests/debug/nested.a68
 check-dwarf: runtime
 > python3 tests/tools/dwarf-check.py --nc $(S0)/pa68nc --flags "--standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" --file tests/gc/closures.a68 --line 14 --symbol work
 # the collector (plan/g_design.md): the memory tests of spec 10.6 natively with a collection after every allocation
@@ -1219,7 +1229,7 @@ ALL_MODULES := rt/prelude/standard.a68 rt/prelude/ga68compat.a68 src/sysio/hostt
                src/sysio/platform_pa68.a68 rt/core/bignum.a68 rt/core/numtext.a68 \
                src/sema/coerce.a68 src/sema/scope.a68 src/sema/primitives.a68 src/sema/effects.a68 src/ir/ir.a68 src/backend/cabi.a68 src/ir/lower.a68 src/ir/opt.a68 src/ir/devsubset.a68 src/ir/vecsites.a68 src/sysio/foreigncalls.a68 rt/prelude/jit_pa68.a68 rt/core/realmath.a68 rt/core/realmathl.a68 \
                src/engine/widenum.a68 src/engine/values.a68 src/engine/interp.a68 src/backend/cheader.a68 src/backend/cgen.a68 \
-               src/backend/openclc.a68 src/backend/nvptx.a68 src/backend/amdmaps.a68 src/backend/amdsysv.a68 src/backend/native.a68 src/backend/interfaces.a68 src/driver/driver.a68 src/ir/listing.a68
+               src/backend/openclc.a68 src/backend/nvptx.a68 src/backend/amdmaps.a68 src/backend/dwarf.a68 src/backend/amdsysv.a68 src/backend/native.a68 src/backend/interfaces.a68 src/driver/driver.a68 src/ir/listing.a68
 # (X134) the units of the standard environment among them, given with --standard where they stand
 STANDARD_UNITS := rt/prelude/standard.a68 rt/prelude/ga68compat.a68 rt/prelude/jit_pa68.a68
 ALL_PRELUDES := $(foreach m,$(ALL_MODULES),$(if $(filter $(m),$(STANDARD_UNITS)),--standard,--prelude) $(m))
@@ -1481,7 +1491,7 @@ check-version: stage0 runtime
 # (`make fuzz`), which write beside it, follow that half in its lane.  The halves are to take about the same time: a
 # target is placed by what the halves take (V11: in a validation the first took 12 minutes and the second 6 until
 # check-lib went to the second).
-CHECKS_ONE := check-style check-version check-prelude check-generated check-dispatch check-limits check-start check-level check-baseline check-simd check-options check-skill check-codes check-docs check-testlists check-writes check-ffi check-repl check-shipped check-jit check-mcts check-dwarf check-purity check-fuzz
+CHECKS_ONE := check-style check-version check-prelude check-generated check-dispatch check-limits check-start check-level check-baseline check-simd check-options check-skill check-codes check-docs check-testlists check-writes check-ffi check-repl check-shipped check-jit check-mcts check-dwarf check-debug check-purity check-fuzz
 CHECKS_TWO := check-vec check-vecfuzz check-cuda-tools check-coexec check-install check-lex check-boot check-syntax check-modes check-ident check-coerce check-operators check-scope check-effects check-ir check-run check-self check-c check-native check-native-run check-maps check-par check-modgen check-modlife check-sep check-gc check-fp check-opt check-lib check-web check-examples check-webpage
 check: $(CHECKS_ONE) $(CHECKS_TWO)
 check-one: $(CHECKS_ONE)

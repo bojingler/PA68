@@ -1,0 +1,11 @@
+# X266: a loop of which several turns are taken at once: its control is not shown while they are #
+BEGIN
+  PROC scale = (REF [] REAL to, [] REAL from, INT n) INT:   # gdb each scale (i >= 1 && i + 1 < n ? (*to)[i + 1] != 0 : 0) => 0 # # gdb each scale n => 50 #
+    BEGIN INT done := 0;
+          FOR i TO n DO to[i] := from[i] * 2.0 + 1.0 OD;
+          done := n; done
+    END;
+  [1 : 50] REAL a, b; FOR k TO 50 DO a[k] := 0; b[k] := k OD;
+  INT n = scale (a, b, 50);
+  print ((a[50], n, newline))   # gdb a[50] => 101 #
+END

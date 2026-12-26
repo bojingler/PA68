@@ -1,0 +1,11 @@
+# X266: a module whose names a program sees; it is debugged in the program's compilation and in its own #
+MODULE LEDGER = DEF
+  INT entries := 0;
+  PUB REAL balance := 100.0;
+  PUB PROC enter = (REAL amount) INT:
+    BEGIN REAL before = balance; balance := before + amount;
+          entries := entries + 1;
+          entries
+    END;
+  SKIP
+FED

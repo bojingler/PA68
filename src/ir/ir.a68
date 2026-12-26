@@ -28,6 +28,55 @@ DEF
                             FLEX [1 : 0] INT kept,        # (M3) pairs routine, slot: read in another object (slot 0: the routine is needed; below 0: a slot of another object, whose store says where a routine of it is) #
                             INT lowered);                 # (M3) the routines the lowering made; the optimiser's copies stand behind them #
 
+  COMMENT (X266) what the lowering tells the native emitter for a debugger, where the driver asks for it (for_debugging: pa68c
+    -g; nothing of it is made else): one row a declaration that has a slot, with the routine and the slot, the node that
+    declares it, its symbol, its mode, whether the slot holds its value or the name it is ascribed (a variable), and the
+    environ whose range declares it, as the scope pass has it.  The optimiser keeps the numbers of the lowered routines
+    and of their slots, so nobody hands the rows on: they stand beside the IR.  A label has a row without a routine: a name
+    in its range.  By node: the innermost environ that holds it, whether it is one, and the environ around an environ.
+    The spellings of the tags and bold words in the sources (the symbol table folds max_value to maxvalue): a list for
+    each symbol, the first one met at its head, and for each token the one it is; made by the driver, which has the texts COMMENT
+  PUB MODE DebugDecl = STRUCT (INT routine, INT slot, INT node, INT sym, INT mode, INT kind, INT env);
+  PUB INT dd_value = 1, dd_name = 2, dd_label = 3;
+  PUB BOOL for_debugging := FALSE;
+  PUB INT n_debug_decls := 0, n_spellings := 0;
+  PUB REF [] DebugDecl debug_decls := HEAP [1 : 1] DebugDecl;
+  PUB REF [] INT debug_env := HEAP [1 : 1] INT, debug_env_up := HEAP [1 : 1] INT;
+  PUB REF [] BOOL debug_is_env := HEAP [1 : 1] BOOL;
+  PUB REF [] STRING spelling := HEAP [1 : 1] STRING;
+  PUB REF [] INT spelling_next := HEAP [1 : 1] INT, first_spelling := HEAP [1 : 1] INT, spelling_at := HEAP [1 : 1] INT;
+  COMMENT the spellings of the tags and bold words among the tokens behind `base`, of a unit with the text given: blanks and
+    line ends in a tag are left out, underscores stay COMMENT
+  PUB PROC note_spellings = (REF [] TOKEN toks, INT base, INT count, STRING text) VOID:
+    BEGIN
+      INT room := 256; REF [] CHAR s := HEAP [1 : room] CHAR; INT n := 0;   { the tag being read }
+      INT upto = UPB text; INT sym := 0, from := 0, to := 0, x := 0, last := 0; BOOL same := FALSE;
+      FOR k FROM base + 1 TO base + count DO
+        sym := sym OF toks[k];
+        IF (kind OF toks[k] = tk_tag OR kind OF toks[k] = tk_bold_tag) AND sym >= 1 AND sym <= UPB first_spelling THEN
+          from := start OF toks[k]; to := from + length OF toks[k] - 1; n := 0;
+          IF from >= 1 AND to <= upto THEN
+            IF to - from >= room THEN room := 2 * (to - from + 1); s := HEAP [1 : room] CHAR FI;
+            FOR q FROM from TO to DO CHAR c = text[q]; IF c /= " " AND c /= REPR 10 AND c /= REPR 13 AND c /= REPR 9 THEN s[n +:= 1] := c FI OD;
+            x := first_spelling[sym]; last := 0; same := FALSE;
+            WHILE (same | FALSE | x /= 0) DO
+              same := ELEMS spelling[x] = n; FOR q TO n WHILE same DO same := spelling[x][q] = s[q] OD;
+              IF NOT same THEN last := x; x := spelling_next[x] FI
+            OD;
+            IF NOT same THEN
+              IF n_spellings = UPB spelling THEN
+                REF [] STRING more = HEAP [1 : 2 * n_spellings + 64] STRING; REF [] INT more_next = HEAP [1 : 2 * n_spellings + 64] INT;
+                FOR q TO n_spellings DO more[q] := spelling[q]; more_next[q] := spelling_next[q] OD; spelling := more; spelling_next := more_next
+              FI;
+              spelling[n_spellings +:= 1] := s[1 : n]; spelling_next[n_spellings] := 0; x := n_spellings;
+              IF last = 0 THEN first_spelling[sym] := x ELSE spelling_next[last] := x FI
+            FI;
+            spelling_at[k] := x
+          FI
+        FI
+      OD
+    END;
+
   # the operations #
   PUB INT io_nop = 0,
           io_const = 1,        # mode; a: symbol of the denotation text (0: the INT value is c), b: size (LONG count); BOOL: a = 1 for TRUE #

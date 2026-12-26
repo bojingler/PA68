@@ -1,0 +1,29 @@
+# X266: an identifier is one in all its spellings, and a label is a name too.  The runtime has variables pa_native_checks and active #
+BEGIN
+  PROC early = (INT err_no) INT:
+    err_no + 1;   # gdb err_no => 3 # # gdb errno => none #
+  INT top = early (3);
+  PROC checks = (INT panative_checks) INT:
+    panative_checks + 1;   # gdb panative_checks => 4 # # gdb pa_native_checks => none # # gdb pa_nativechecks => none #
+  BEGIN INT act_ive = 8, pa_native_checks = checks (4);
+        print ((act_ive, pa_native_checks, newline))   # gdb act_ive => 8 # # gdb active => none # # gdb pa_native_checks => 5 # # gdb panative_checks => none #
+  END;
+  BEGIN INT pa_nativechecks = 6;
+        print ((pa_nativechecks, newline))   # gdb pa_nativechecks => 6 # # gdb pa_native_checks => none # # gdb active => none #
+  END;
+  PROC later = (INT k) VOID:
+    BEGIN INT errno = 40 + k;
+          print ((errno, newline))   # gdb errno => 42 # # gdb err_no => none # # gdb k => 2 #
+    END;
+  later (2);
+  BEGIN INT st_dout = 6, e nd = 5;
+        print ((st dout, end, newline))   # gdb st_dout => 6 # # gdb stdout => none # # gdb end => 5 # # gdb e_nd => none #
+  END;
+  INT passes := 0, x := 77;
+  BEGIN
+    passes := passes + 1;   # gdb x => none #
+    x: passes := passes + 1;   # gdb x => none # # gdb passes => 1 | 2 #
+    IF passes < 2 THEN GOTO x FI
+  END;
+  print ((passes, x, top, newline))   # gdb x => 77 # # gdb passes => 2 # # gdb err_no => none # # gdb errno => none #
+END

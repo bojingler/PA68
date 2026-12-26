@@ -1,0 +1,19 @@
+# X266: at every instruction of a routine, from its first to its last, a value is the right one or there is none #
+BEGIN
+  MODE Pair = STRUCT (INT left, REAL right);
+  PROC work = (INT n, REAL x, STRING s, Pair p, [] INT row) INT:   # gdb each work n => 5 # # gdb each work s => U"abc" # # gdb each work p => {left = 3, right = 0.5} # # gdb each work row => {7, 8} # #  gdb each work x => 2.5 #
+    BEGIN
+      INT twice = n * 2; INT sum := twice;   # gdb each work twice => 10 # # gdb each work sum => 10 | 11 | 13 #
+      FOR i TO 2 DO INT square = i * i;   # gdb each work i => 1 | 2 # # gdb each work square => 1 | 4 #
+        sum := sum + i
+      OD;
+      REAL half := x / 2; STRING t := s + "d";   # gdb each work half => 1.25 | 2.25 # # gdb each work t => U"abcd" #
+      (half > 2 | sum := 0); half := half + 1;
+      IF sum > 100 THEN 0 ELSE sum + UPB t + ENTIER half + left OF p FI
+    END;
+  PROC other = (INT k) INT:   # gdb each other k => 4 # # gdb ^1 each other a => 9 # # gdb ^1 each other text => U"xyz" # # gdb ^1 each other count => 0 #
+    IF k > 3 THEN k + 1 ELSE k FI;
+  PROC caller = (INT a) INT: BEGIN STRING text := "xyz"; INT count := 0; count := other (4); count + a + UPB text END;
+  INT got = work (5, 2.5, "abc", (3, 0.5), (7, 8));   # gdb got => none #
+  print ((got, caller (9), newline))   # gdb got => 22 #
+END

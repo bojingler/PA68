@@ -1,0 +1,17 @@
+# X266: what deterministic bodies and the constituents of a parallel clause declare, on whatever thread they run #
+BEGIN
+  INT base = 100;
+  PURE PROC work = (INT n) INT:
+    BEGIN INT twice = 2 * n; INT r := 0; FOR i TO 20000 DO r := (r + i) MOD 7 OD;
+          twice + 0 * r   # gdb n => 1 | 2 | 3 | 4 # # gdb twice => 2 | 4 | 6 | 8 #
+    END;
+  [] INT found = DPAR FOR k TO 4 DO
+    INT mine = work (k); STRING s := whole (mine, 0);
+    mine + UPB s   # gdb mine => 2 | 4 | 6 | 8 # # gdb s => U"2" | U"4" | U"6" | U"8" # # gdb k => none | 1 | 2 | 3 | 4 #
+  OD;
+  FUT INT later = ASYNC (INT own = work (3); own + 1);
+  SEMA gate = LEVEL 0; INT shared := 0;
+  PAR (BEGIN INT left := 1; DOWN gate; shared := shared + left END,   # gdb left => none #
+       BEGIN INT right := 2; shared := right; UP gate END);   # gdb right => none #
+  print ((found[4], AWAIT later, shared, newline))   # gdb shared => 3 # # gdb found => {3, 5, 7, 9} #
+END

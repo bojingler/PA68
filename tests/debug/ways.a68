@@ -1,0 +1,19 @@
+COMMENT X266: modes that lead to one mode in very many ways: each is asked once, or the compiler would not end.  A value of the last would
+  have two to the power of forty parts and is none: its mode is told without a size, and what is beside it is shown COMMENT
+BEGIN
+  MODE Maab = STRUCT (INT k, CHAR c), Maac = STRUCT (Maab a, b),
+    Maad = STRUCT (Maac a, b), Maae = STRUCT (Maad a, b), Maaf = STRUCT (Maae a, b), Maag = STRUCT (Maaf a, b),
+    Maah = STRUCT (Maag a, b), Maai = STRUCT (Maah a, b), Maaj = STRUCT (Maai a, b), Maak = STRUCT (Maaj a, b),
+    Maal = STRUCT (Maak a, b), Maam = STRUCT (Maal a, b), Maan = STRUCT (Maam a, b), Maao = STRUCT (Maan a, b),
+    Maap = STRUCT (Maao a, b), Maaq = STRUCT (Maap a, b), Maar = STRUCT (Maaq a, b), Maas = STRUCT (Maar a, b),
+    Maat = STRUCT (Maas a, b), Maau = STRUCT (Maat a, b), Maav = STRUCT (Maau a, b), Maaw = STRUCT (Maav a, b),
+    Maax = STRUCT (Maaw a, b), Maay = STRUCT (Maax a, b), Maaz = STRUCT (Maay a, b), Maba = STRUCT (Maaz a, b),
+    Mabb = STRUCT (Maba a, b), Mabc = STRUCT (Mabb a, b), Mabd = STRUCT (Mabc a, b), Mabe = STRUCT (Mabd a, b),
+    Mabf = STRUCT (Mabe a, b), Mabg = STRUCT (Mabf a, b), Mabh = STRUCT (Mabg a, b), Mabi = STRUCT (Mabh a, b),
+    Mabj = STRUCT (Mabi a, b), Mabk = STRUCT (Mabj a, b), Mabl = STRUCT (Mabk a, b), Mabm = STRUCT (Mabl a, b),
+    Mabn = STRUCT (Mabm a, b), Mabo = STRUCT (Mabn a, b);
+  REF REF Mabo far = NIL;
+  Maac near := ((2, "x"), (3, "y"));
+  INT known := 7;
+  print ((far IS NIL, known, k OF b OF near, newline))   # gdb known => 7 # # gdb near => {a = {k = 2, c = 120 U'x'}, b = {k = 3, c = 121 U'y'}} # # gdb sizeof(**far) => 0 #
+END

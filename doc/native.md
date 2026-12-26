@@ -12,6 +12,7 @@ This document is for whoever works on the backend, on the runtime below it, or o
 | Subject | Document |
 |---|---|
 | the runtime without a C compiler, values, calls, checks, debugging, targets | [the emitter](native/emitter.md) |
+| variables and modes in `gdb` | [Debugging a native program](native/debugging.md) |
 | symbols, modules compiled for linking, position-independent code | [objects](native/objects.md) |
 | maps, and reals in registers | [loops and reals](native/loops.md) |
 

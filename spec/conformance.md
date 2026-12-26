@@ -761,7 +761,7 @@ There is no isolation check (section 7).
 | a record in every artifact, asked with `--pa68-record`, and compared (O-4.2) | not provided | a part of it is there under another name (below); `E-MOD-23` is never issued |
 | a dump of every stage, by a tool of its own (O-5.1 to O-5.3) | yes | `pa68lex`, `pa68skel`, `pa68parse`, `pa68modes`, `pa68ident`, `pa68coerce`, `pa68scope`, `pa68effects`, `pa68ir`; the C text by `pa68c` |
 | in the `coerced` dump the strengths and the balancing productions, in the `ir` dump the sharing classification and the effect class (O-5.3) | excluded | not in 1.0: the dumps show the coercions and the instructions without them |
-| the language code of the debug information, `#line` directives in the C text; for native programs the entities of the constructs, and the package for gdb (O-7) | not provided | the native text has a line table and call frame information, the C text the positions in tables of its own |
+| the language code of the debug information, `#line` directives in the C text; for native programs the entities of the constructs, and the package for gdb (O-7) | otherwise | with `-g`: in the native text all but the values of `UNION`, `PROC` and `FUT` and of identifiers of routines around; in the C text the directives alone (`doc/native/debugging.md`); no package |
 | the variables of a program compiled through C and of a session in the debug information, ALGOL 68 expressions in gdb (O-7.2, O-7.3) | excluded | not in 1.0: through C a debugger shows the names of the C text, and gdb takes expressions in C syntax |
 
 #### What an artifact records

@@ -1,0 +1,26 @@
+# X266: short routines that the optimiser puts into the text of their callers: the names of the one are not those of the other #
+BEGIN
+  INT total := 5; REAL x := 1.5;
+  PROC twice = (INT n) INT:
+    n * 2;   # gdb n => 21 # # gdb @2 n => 4 # # gdb total => none | 5 # # gdb x => none | 1.5 # # gdb other => none #
+  PROC add = (INT n) VOID:
+    total := total + n;   # gdb n => 1 # # gdb total => none | 5 # # gdb @2 total => none | 6 # # gdb other => none #
+  PROC holder = (INT n, total) INT:
+    BEGIN INT x = n + 1, other = 7;
+          INT a = twice (x);   # gdb n => 20 # # gdb total => 30 # # gdb x => 21 #
+          add (1);   # gdb a => 42 # # gdb n => 20 # # gdb total => 30 #
+          PROC far = INT: x;
+          [1 : 2] INT k := (8, 9); k[1] := k[2];
+          PROC near = (INT a, x, k) INT:
+            a + x + total + k;   # gdb k => 0 # # gdb a => 42 # # gdb n => none | 20 # # gdb x => 1 # # gdb total => none | 30 #
+          near (a, 1, 0) + other * far + n   # gdb k => {9, 9} # # gdb total => 30 # # gdb x => 21 # # gdb a => 42 # # gdb other => 7 #
+    END;
+  PROC five = (INT n) INT:
+    (total: n * 5);   # gdb total => none # # gdb n => 17 # # gdb first => none | 240 #
+  INT first = holder (20, 30);
+  INT a := 3;   # gdb a => none #
+  add (a);   # gdb a => 3 # # gdb first => 240 # # gdb total => 6 # # gdb x => 1.5 # # gdb n => none #
+  a := twice (4) + total;   # gdb a => 3 # # gdb total => 9 # # gdb n => none #
+  a := a + five (a) - five (a);   # gdb a => 17 #
+  print ((first, a, total, x > 1.0, newline))   # gdb a => 17 # # gdb total => 9 #
+END

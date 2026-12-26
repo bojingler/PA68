@@ -7,6 +7,10 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-26
 
+- **X266a**: `pa68nc -g` describes a native program to a debugger: `gdb` shows parameters, variables and identities with their
+  modes, rows with their bounds, strings as text, structures by their fields, and says of a variable without a value
+  that it has none. The program's code and data are the same with and without the switch. Unions, routine values and
+  futures are named and not shown yet; `pa68cc -g` puts the lines of the source into the C text (`doc/native/debugging.md`).
 - **X264d**: the front end ends for every text: a question about a mode is asked once for each mode, there and in the emitters. Unions
   that contain each other took all the storage there is, or the compiler died, where `E-MODE-2` was due; so did a C function's
   mode that holds itself. Legal texts did not end either: fourteen rowings behind fourteen names, sixteen choices inside one

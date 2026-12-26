@@ -245,6 +245,9 @@ A helper that is given none is answered every check in a session, and the progra
 
 `tests/tools/dwarf-check.py` holds this with `gdb`.
 
+With `-g` the text describes variables and modes too: [Debugging a native program](debugging.md). Without it nothing of
+that is written.
+
 ## Targets
 
 ### What a target is

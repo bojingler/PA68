@@ -1,0 +1,21 @@
+# X266: variables that a routine keeps in registers: an integer is shown from there, a real has no value to show #
+BEGIN
+  PROC mean = (REF [] REAL a, INT n) REAL:
+    BEGIN
+      REAL sum := 0.0, least := 1.0e30; INT count := 0, last := - 1;
+      FOR i TO n DO
+        REAL e = a[i];
+        sum := sum + e;   # gdb i => 1 # # gdb @4 i => 4 # # gdb @4 count => 3 # # gdb @4 last => 3 # # gdb @4 sum => none | 6 # # gdb @4 e => none | 4 # # gdb @4 least => none | 1 #
+        IF e < least THEN least := e FI;
+        count := count + 1; last := i   # gdb @5 count => 4 # # gdb @5 last => 4 # # gdb @5 least => none | 1 #
+      OD;
+      (sum - least) / count   # gdb count => 6 # # gdb last => 6 # # gdb sum => none | 21 # # gdb i => none # # gdb e => none # # gdb n => 6 #
+    END;
+  [1 : 6] REAL row; FOR k TO 6 DO row[k] := k OD;
+  REAL m = mean (row, 6); INT turn := 0, square := 1;
+  WHILE square < 100 DO
+    square := square * 3;   # gdb @2 square => 3 # # gdb @2 turn => 1 # # gdb @5 square => 81 #
+    turn := turn + 1   # gdb @2 square => 9 # # gdb @2 turn => 1 #
+  OD;
+  print ((fixed (m, 0, 4), square, turn, newline))   # gdb square => 243 # # gdb turn => 5 # # gdb row[6] => 6 #
+END

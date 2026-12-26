@@ -1,0 +1,779 @@
+COMMENT DWARF - what a debugger is told of a program that is compiled natively with -g (X266; spec/observability.md O-7,
+  doc/native/debugging.md): the routines, their parameters and what they declare, with the places of the values and the
+  modes, as DWARF 5.  The emitter (AMDSYSV) asks twice.  Before it writes the routines, plan_debug works out from the
+  final IR where in a routine every declaration is seen and has its value; the emitter writes a label at those places
+  and the lists of places, for it alone knows which slots live in registers.  Behind the routines, put_debug_info
+  writes the units, the routines, their ranges and the modes.
+  One rule stands above all: a debugger shows the right value or says that it has none.  So a declaration has a place
+  only where every way through the routine has elaborated it, inside its own range, in the routine's own text; and
+  nothing here changes an instruction of the program. COMMENT
+MODULE DWARF =
+ACCESS LEXER, SKELETON, PARSER, COMPILATION, MODES, IR, CABI
+DEF
+  { what stands between the quotes of a string directive: a backslash before a quote and a backslash, a newline by its
+    escape.  Written once into a row of its length: put together by +:= it was made anew at every character (X79: a
+    third of what the compiler asked for on a small program went into the names of the modes) }
+  PUB PURE PROC quoted = (STRING s) STRING:
+    BEGIN CHAR quote_mark = REPR 34, backslash = REPR 92, newline_char = REPR 10; INT more := 0;
+          FOR k FROM LWB s TO UPB s DO IF s[k] = quote_mark OR s[k] = backslash OR s[k] = newline_char THEN more +:= 1 FI OD;
+          [1 : (UPB s < LWB s | 0 | UPB s - LWB s + 1) + more] CHAR r; INT n := 0;
+          FOR k FROM LWB s TO UPB s DO
+            CHAR c = s[k];
+            IF c = quote_mark OR c = backslash THEN r[n +:= 1] := backslash; r[n +:= 1] := c
+            ELIF c = newline_char THEN r[n +:= 1] := backslash; r[n +:= 1] := "n"
+            ELSE r[n +:= 1] := c
+            FI
+          OD;
+          r
+    END;
+
+  COMMENT ---- the plan ----
+    The instructions are numbered as in the IR; a run is a pair (from, to) of instructions, both in it.  at: the
+    instructions before which a label stands (and the place behind the last one).  The ranges of routine r are
+    b_first[r] .. b_first[r + 1] - 1: b_env the environ (a node), b_up the range around it (0: the routine itself is),
+    b_run and b_runs its runs.  Its declarations are v_first[r] .. v_first[r + 1] - 1: v_decl the row of debug_decls,
+    v_range the range that declares it (0: the routine's own, that of its parameters), v_run and v_runs where it has
+    its value.  Code of another text, which the optimiser has put in place, is a range of its own, b_env below 0, with
+    declarations that have no value here (v_runs: -1, no list of places is made) ---- COMMENT
+  PUB MODE DebugPlan = STRUCT (REF [] BOOL at,
+                               REF [] INT v_first, REF [] INT v_decl, REF [] INT v_range, REF [] INT v_run, REF [] INT v_runs,
+                               REF [] INT b_first, REF [] INT b_env, REF [] INT b_up, REF [] INT b_run, REF [] INT b_runs,
+                               REF [] INT run_from, REF [] INT run_to);
+
+  PROC more_ints = (REF REF [] INT row, INT used, INT room) VOID:   { a row of twice the room in the place of a full one }
+    BEGIN REF [] INT wider = HEAP [1 : 2 * room] INT; FOR q TO used DO wider[q] := row[q] OD; row := wider END;
+
+  COMMENT described: the routines whose text this object has.  slot_base, slot_mode: the modes of the slots by the loads and
+    stores that are left (0: none is).  packed_head: per instruction, whether it is the head of a loop whose turns are taken several
+    at a time there: the control does not say which.  calls: whether another routine of
+    the program may run in it COMMENT
+  PUB PROC plan_debug = ([] Instr instrs, [] Routine routines, [] INT extra, [] Node nodes, INT lowered, [] BOOL described, [] INT slot_base, slot_mode,
+                         [] BOOL packed_head, calls, [] INT roots) DebugPlan:
+  BEGIN
+    INT ni = UPB instrs, nr = UPB routines, nn = UPB nodes, nd = n_debug_decls;
+    REF [] BOOL at = HEAP [1 : ni + 1] BOOL; FOR i TO ni + 1 DO at[i] := FALSE OD;
+    REF [] INT v_first = HEAP [1 : nr + 1] INT, b_first = HEAP [1 : nr + 1] INT;
+    INT v_room := 256, b_room := 256, run_room := 512; INT nv := 0, nb := 0, nrun := 0;
+    REF [] INT v_decl := HEAP [1 : v_room] INT, v_range := HEAP [1 : v_room] INT, v_run := HEAP [1 : v_room] INT, v_runs := HEAP [1 : v_room] INT;
+    REF [] INT b_env := HEAP [1 : b_room] INT, b_up := HEAP [1 : b_room] INT, b_run := HEAP [1 : b_room] INT, b_runs := HEAP [1 : b_room] INT;
+    REF [] INT run_from := HEAP [1 : run_room] INT, run_to := HEAP [1 : run_room] INT;
+    PROC new_run = (INT from, to) VOID:   { behind the last one, or its continuation where it begins right behind it (first_run: the list being made) }
+      IF (nrun > first_run - 1 | run_to[nrun] = from - 1 | FALSE) THEN run_to[nrun] := to
+      ELSE IF nrun = run_room THEN more_ints (run_from, nrun, run_room); more_ints (run_to, nrun, run_room); run_room *:= 2 FI;
+           nrun +:= 1; run_from[nrun] := from; run_to[nrun] := to
+      FI;
+    INT first_run := 1;
+    PROC mark_runs = VOID: FOR q FROM first_run TO nrun DO at[run_from[q]] := TRUE; at[run_to[q] + 1] := TRUE OD;
+
+    { ---- whose text a node is: the node of the routine it lies in, the innermost; around: that of the node around it (an
+      instruction made for a routine text, the closure, belongs to the routine around) ---- }
+    REF [] BOOL is_text = HEAP [1 : nn + 1] BOOL; REF [] INT text_of = HEAP [1 : nn + 1] INT, around = HEAP [1 : nn + 1] INT;
+    FOR n TO nn + 1 DO is_text[n] := FALSE; text_of[n] := around[n] := 0 OD;
+    FOR r TO nr DO INT n = node OF routines[r]; IF n >= 1 AND n <= nn THEN is_text[n] := TRUE FI OD;
+    PROC place = (INT n, INT text) VOID:
+      BEGIN around[n] := text; INT own = (is_text[n] | n | text); text_of[n] := own;
+            INT ch := first OF nodes[n]; WHILE ch /= 0 DO place (ch, own); ch := next OF nodes[ch] OD
+      END;
+    FOR q TO UPB roots DO IF roots[q] >= 1 THEN place (roots[q], 0) FI OD;
+
+    REF [] INT routine_at = HEAP [1 : nn + 1] INT, t_mark = HEAP [1 : nn + 1] INT, t_range = HEAP [1 : nn + 1] INT;   { per text: its routine (of two of one node the first); the routine that has a range of its code, the range }
+    FOR n TO nn + 1 DO routine_at[n] := t_mark[n] := 0 OD;
+    FOR r FROM lowered BY -1 TO 1 DO INT n = node OF routines[r]; IF n >= 1 AND n <= nn THEN routine_at[n] := r FI OD;
+
+    { ---- the declarations by their routine; a copy that the optimiser made of a routine has its source's ---- }
+    REF [] INT d_head = HEAP [1 : nr + 1] INT, d_next = HEAP [1 : nd + 1] INT;
+    FOR r TO nr + 1 DO d_head[r] := 0 OD;
+    FOR d FROM nd BY -1 TO 1 DO INT r = routine OF debug_decls[d]; IF r >= 1 AND r <= nr THEN d_next[d] := d_head[r]; d_head[r] := d ELSE d_next[d] := 0 FI OD;
+    PROC source_of = (INT r) INT:
+      IF r <= lowered THEN r
+      ELSE INT found := 0;
+           FOR q TO lowered WHILE found = 0 DO IF node OF routines[q] = node OF routines[r] AND kind OF routines[q] = kind OF routines[r] THEN found := q FI OD;
+           found
+      FI;
+
+    { ---- rows of one routine at a time, as long as the largest one needs ---- }
+    INT most := 1, most_slots := 1; INT max_label := 0;
+    FOR r TO nr DO IF count OF routines[r] > most THEN most := count OF routines[r] FI; IF nslots OF routines[r] > most_slots THEN most_slots := nslots OF routines[r] FI OD;
+    FOR i TO ni DO IF op OF instrs[i] = io_label THEN IF a OF instrs[i] > max_label THEN max_label := a OF instrs[i] FI FI OD;
+    REF [] INT label_at = HEAP [0 : max_label] INT; FOR l FROM 0 TO max_label DO label_at[l] := 0 OD;
+    FOR i TO ni DO IF op OF instrs[i] = io_label THEN label_at[a OF instrs[i]] := i FI OD;
+    { the stretches of a routine: instructions of one environ and one text, one after the other; s_here: the text is the
+      routine's own or stands in it }
+    REF [] INT s_env = HEAP [1 : most + 2] INT, s_from = HEAP [1 : most + 2] INT, s_to = HEAP [1 : most + 2] INT, s_text = HEAP [1 : most + 2] INT; REF [] BOOL s_here = HEAP [1 : most + 2] BOOL; INT ns := 0;
+    REF [] INT e_mark = HEAP [0 : nn] INT, e_first = HEAP [0 : nn] INT, e_last = HEAP [0 : nn] INT, e_range = HEAP [0 : nn] INT;   { per environ: the routine that has seen it, its first and last stretch, its range }
+    FOR n FROM 0 TO nn DO e_mark[n] := 0 OD;
+    { per environ its labels, a list through d_next; the environs with labels that a routine has seen }
+    REF [] INT l_head = HEAP [0 : nn] INT; FOR n FROM 0 TO nn DO l_head[n] := 0 OD; INT l_room := 64, n_labels := 0; REF [] INT l_env := HEAP [1 : l_room] INT;
+    FOR d TO nd DO IF kind OF debug_decls[d] = dd_label THEN INT e = env OF debug_decls[d]; IF e >= 1 AND e <= nn THEN d_next[d] := l_head[e]; l_head[e] := d FI FI OD;
+    { the blocks }
+    REF [] INT k_of = HEAP [1 : most + 2] INT, k_from = HEAP [1 : most + 2] INT, k_to = HEAP [1 : most + 2] INT,
+               least_pred = HEAP [1 : most + 2] INT, last_pred = HEAP [1 : most + 2] INT, unset = HEAP [1 : most + 2] INT, waiting = HEAP [1 : most + 2] INT,
+               reached = HEAP [1 : most + 2] INT, to_reach = HEAP [1 : most + 2] INT; INT jump_turn := 0;
+    FOR q TO most + 2 DO unset[q] := reached[q] := 0 OD;
+    INT turn := 0;   { one for every declaration looked at: unset[k] = turn says that block k may begin without its value }
+    { the stores of a slot, and the jumps out of routines }
+    REF [] INT st_head = HEAP [0 : most_slots] INT, st_next = HEAP [1 : most + 2] INT;
+    { every instruction that makes a routine value or a task of routine x: mk_head[x], mk_next, in routine mk_in }
+    INT mk_room := 256, n_mk := 0; REF [] INT mk_head = HEAP [0 : nr] INT; FOR x FROM 0 TO nr DO mk_head[x] := 0 OD;
+    REF [] INT mk_next := HEAP [1 : mk_room] INT, mk_at := HEAP [1 : mk_room] INT, mk_in := HEAP [1 : mk_room] INT;
+    PROC made = (INT x, i, r) VOID:
+      IF x >= 1 AND x <= nr THEN
+        IF n_mk = mk_room THEN more_ints (mk_next, n_mk, mk_room); more_ints (mk_at, n_mk, mk_room); more_ints (mk_in, n_mk, mk_room); mk_room *:= 2 FI;
+        n_mk +:= 1; mk_at[n_mk] := i; mk_in[n_mk] := r; mk_next[n_mk] := mk_head[x]; mk_head[x] := n_mk
+      FI;
+    FOR r TO nr DO
+      FOR i FROM first OF routines[r] TO first OF routines[r] + count OF routines[r] - 1 DO
+        Instr in = instrs[i]; INT op = op OF in;
+        IF op = io_closure OR op = io_spawn OR op = io_async OR op = io_dpar_for OR op = io_capture THEN made (a OF in, i, r)
+        ELIF op = io_par THEN FOR z FROM a OF in TO a OF in + b OF in - 1 DO made (extra[z], i, r) OD
+        FI
+      OD
+    OD;
+    { the jumps out of routines: the label, the routine that has it, and the instructions of that routine that make the one that
+      jumps, or a routine in which it is made, or in which that one is, and so on: j_from .. of jm_at }
+    INT j_room := 64, n_jumps := 0, jm_room := 256, n_jm := 0;
+    REF [] INT j_label := HEAP [1 : j_room] INT, j_routine := HEAP [1 : j_room] INT, j_from := HEAP [1 : j_room] INT, j_to := HEAP [1 : j_room] INT, jm_at := HEAP [1 : jm_room] INT;
+    REF [] INT r_seen = HEAP [0 : nr] INT, r_list = HEAP [1 : nr + 1] INT; FOR x FROM 0 TO nr DO r_seen[x] := 0 OD;
+    PROC find_makers = (INT jumps, holder) VOID:
+      BEGIN INT n := 0, at := 0;
+            PROC look_at = (INT x) VOID: IF r_seen[x] /= n_jumps THEN r_seen[x] := n_jumps; r_list[n +:= 1] := x FI;
+            look_at (jumps);
+            WHILE at < n DO
+              INT x = r_list[at +:= 1];
+              INT p = parent OF routines[x]; IF (p > 0 | kind OF routines[p] = rk_capture | FALSE) THEN look_at (p) FI;   { (a frame of values: its making makes the texts over it) }
+              INT m := mk_head[x];
+              WHILE m /= 0 DO
+                IF mk_in[m] = holder THEN IF n_jm = jm_room THEN more_ints (jm_at, n_jm, jm_room); jm_room *:= 2 FI; jm_at[n_jm +:= 1] := mk_at[m]
+                ELSE look_at (mk_in[m])
+                FI;
+                m := mk_next[m]
+              OD
+            OD
+      END;
+    FOR r TO nr DO
+      FOR i FROM first OF routines[r] TO first OF routines[r] + count OF routines[r] - 1 DO
+        IF op OF instrs[i] = io_jump THEN
+          INT x := r; TO a OF instrs[i] DO IF x > 0 THEN x := parent OF routines[x] FI OD;
+          IF x > 0 AND x /= r THEN
+            IF n_jumps = j_room THEN more_ints (j_label, n_jumps, j_room); more_ints (j_routine, n_jumps, j_room); more_ints (j_from, n_jumps, j_room); more_ints (j_to, n_jumps, j_room); j_room *:= 2 FI;
+            n_jumps +:= 1; j_label[n_jumps] := b OF instrs[i]; j_routine[n_jumps] := x; j_from[n_jumps] := n_jm + 1; find_makers (r, x); j_to[n_jumps] := n_jm
+          FI
+        FI
+      OD
+    OD;
+
+    PROC describe = (INT r) VOID:
+    BEGIN
+      Routine rt = routines[r]; INT lo = first OF rt, hi = first OF rt + count OF rt - 1; INT own = node OF rt; INT source = source_of (r);
+      { the text of an instruction (the node of its routine, 0: none), and its environ there }
+      PROC text_at = (INT i) INT:
+        BEGIN INT n = node OF instrs[i]; (n < 1 OR n > nn | 0 |: is_text[n] AND n /= own | around[n] | text_of[n]) END;
+      PROC env_at = (INT i) INT:
+        BEGIN INT n = node OF instrs[i]; (n < 1 OR n > nn | 0 |: debug_is_env[n] AND NOT (is_text[n] AND n /= own) | n | debug_env[n]) END;
+      PROC within = (INT text, outer) BOOL: BEGIN INT x := text; WHILE x /= 0 AND x /= outer DO x := around[x] OD; x = outer AND x /= 0 END;
+      { the environ whose declarations are the routine's own, not those of a range in it: that of its text, but for the body of a
+        parallel loop the one around it that has the control }
+      INT top = BEGIN INT up = (own < 1 OR own > nn | 0 |: debug_is_env[own] | debug_env_up[own] | debug_env[own]); INT found := own;
+                      INT d := (source = 0 OR up = 0 | 0 | d_head[source]); WHILE d /= 0 DO IF env OF debug_decls[d] = up THEN found := up FI; d := d_next[d] OD; found END;
+      n_labels := 0; ns := 0;
+      FOR i FROM lo TO hi DO
+        INT x = text_at (i), e = env_at (i);
+        IF (ns > 0 | s_env[ns] = e AND s_text[ns] = x | FALSE) THEN s_to[ns] := i
+        ELSE ns +:= 1; s_env[ns] := e; s_text[ns] := x; s_from[ns] := s_to[ns] := i;
+             s_here[ns] := (x = own | TRUE |: ns > 1 | (s_text[ns - 1] = x | s_here[ns - 1] | within (x, own)) | within (x, own));
+             IF s_here[ns] THEN
+               INT x := e; BOOL up := TRUE;
+               WHILE up DO
+                 IF e_mark[x] /= r THEN
+                   e_mark[x] := r; e_first[x] := ns; e_range[x] := 0;
+                   IF l_head[x] /= 0 THEN IF n_labels = l_room THEN more_ints (l_env, n_labels, l_room); l_room *:= 2 FI; l_env[n_labels +:= 1] := x FI
+                 FI;
+                 e_last[x] := ns; IF x = 0 THEN up := FALSE ELSE x := debug_env_up[x] FI
+               OD
+             FI
+        FI
+      OD;
+      { stretch s lies in the range of an environ of this routine: also code of a text in it that the optimiser has put in place }
+      PROC inside = (INT s, INT range) BOOL:
+        IF NOT s_here[s] THEN FALSE ELSE INT x := s_env[s]; WHILE x /= 0 AND x /= range DO x := debug_env_up[x] OD; x = range FI;
+
+      { the blocks, and for every block the least and the last block that leads to it }
+      INT nk := 0;
+      FOR i FROM lo TO hi DO
+        INT before = (i = lo | io_br | op OF instrs[i - 1]);
+        IF op OF instrs[i] = io_label OR before = io_br OR before = io_brfalse OR before = io_brcase OR before = io_jump OR before = io_ret OR before = io_stop THEN
+          nk +:= 1; k_from[nk] := i; least_pred[nk] := nk + most + 2; last_pred[nk] := 0
+        FI;
+        k_of[i - lo + 1] := nk; k_to[nk] := i
+      OD;
+      PROC block_of_label = (INT l) INT: BEGIN INT p = (l < 0 OR l > max_label | 0 | label_at[l]); (p >= lo AND p <= hi | k_of[p - lo + 1] | 0) END;
+      PROC leads = (INT k, PROC (INT) VOID to) VOID:
+        BEGIN Instr in = instrs[k_to[k]]; INT op = op OF in;
+              PROC label = (INT l) VOID: BEGIN INT t = block_of_label (l); IF t > 0 THEN to (t) FI END;
+              IF op = io_br THEN label (a OF in)
+              ELIF op = io_jump AND a OF in = 0 THEN label (b OF in)   { (none is made today: the lowering writes a br, and no routine that jumps is put in place) }
+              ELSE IF op = io_brfalse THEN label (b OF in) ELIF op = io_brcase THEN FOR q FROM b OF in TO b OF in + c OF in - 1 DO label (extra[q]) OD FI;
+                   IF op /= io_jump AND op /= io_ret AND op /= io_stop AND k < nk THEN to (k + 1) FI
+              FI
+        END;
+      FOR k TO nk DO leads (k, (INT t) VOID: BEGIN IF k < least_pred[t] THEN least_pred[t] := k FI; IF k > last_pred[t] THEN last_pred[t] := k FI END) OD;
+
+      FOR s FROM 0 TO nslots OF rt DO st_head[s] := 0 OD;
+      FOR i FROM hi BY -1 TO lo DO
+        Instr in = instrs[i];
+        IF op OF in = io_st THEN IF a OF in = 0 AND b OF in >= 1 AND b OF in <= nslots OF rt THEN st_next[i - lo + 1] := st_head[b OF in]; st_head[b OF in] := i FI
+        FI
+      OD;
+
+      { the ranges: one for every environ here that declares something, the routine's own (top) not }
+      INT b0 = nb;
+      PROC range_of = (INT e) INT:   { the range of environ e, made when it is first asked for; 0 for the routine's own }
+        IF e = top OR e = 0 THEN 0
+        ELSE IF e_range[e] = 0 THEN
+               IF nb = b_room THEN more_ints (b_env, nb, b_room); more_ints (b_up, nb, b_room); more_ints (b_run, nb, b_room); more_ints (b_runs, nb, b_room); b_room *:= 2 FI;
+               nb +:= 1; b_env[nb] := e; b_up[nb] := 0; e_range[e] := nb;
+               first_run := nrun + 1;
+               FOR s FROM e_first[e] TO e_last[e] DO IF inside (s, e) THEN new_run (s_from[s], s_to[s]) FI OD;
+               b_run[nb] := first_run; b_runs[nb] := nrun - first_run + 1; mark_runs
+             FI;
+             e_range[e]
+        FI;
+
+      { ---- one declaration: the events of its slot in the order of the text, then the flow ---- }
+      INT ev_room := 32, nev := 0; REF [] INT ev_at := HEAP [1 : ev_room] INT; REF [] INT ev_has := HEAP [1 : ev_room] INT;   { at an instruction: 0 the value is gone from its beginning, 1 it is there from its end }
+      PROC event = (INT i, INT has) VOID:
+        IF i >= lo AND i <= hi THEN
+          IF nev = ev_room THEN more_ints (ev_at, nev, ev_room); more_ints (ev_has, nev, ev_room); ev_room *:= 2 FI;
+          INT q := nev; WHILE (q > 0 | ev_at[q] > i OR (ev_at[q] = i AND ev_has[q] > has) | FALSE) DO ev_at[q + 1] := ev_at[q]; ev_has[q + 1] := ev_has[q]; q -:= 1 OD;
+          ev_at[q + 1] := i; ev_has[q + 1] := has; nev +:= 1
+        FI;
+      PROC where = (INT d, INT e, BOOL parameter) VOID:   { the runs of declaration d, whose environ is e, where its value is there }
+      BEGIN
+        DebugDecl dd = debug_decls[d]; INT s = slot OF dd; INT dn = node OF dd; first_run := nrun + 1;
+        INT s_first = (e_mark[e] = r | e_first[e] | 1), s_last = (e_mark[e] = r | e_last[e] | 0);
+        INT from = (s_first <= s_last | s_from[s_first] | 1), to = (s_first <= s_last | s_to[s_last] | 0);
+        BOOL placed = (s >= 1 AND s <= nslots OF rt AND from <= to | slot_mode[slot_base[r] + s] /= 0 | FALSE);
+        IF placed THEN
+          nev := 0;
+          BOOL given = kind OF dd = dd_name AND BEGIN INT u = first OF nodes[dn]; (u = 0 | FALSE | kind OF nodes[u] /= nk_omitted) END;   { a variable with an initial value }
+          INT i := st_head[s];
+          IF e = top AND top /= own THEN
+            { the control of a parallel loop, whose body is a chunk of its turns: there from the beginning of a turn (task-index) to
+              where the next number is made, behind the body }
+            WHILE i /= 0 DO event (c OF instrs[i], 0); i := st_next[i - lo + 1] OD;
+            FOR q FROM lo TO hi DO IF op OF instrs[q] = io_task_index THEN event (q, 1) FI OD
+          FI;
+          WHILE i /= 0 DO
+            INT done := i;
+            IF given THEN   { its elaboration ends with the assignation of the value }
+              INT q := i + 1; INT stop = (st_next[i - lo + 1] = 0 | to | st_next[i - lo + 1] - 1);
+              WHILE q <= stop DO IF op OF instrs[q] = io_assign AND node OF instrs[q] = dn THEN done := q; q := stop FI; q +:= 1 OD
+            FI;
+            event (done, 1);
+            i := st_next[i - lo + 1]
+          OD;
+          IF (dn >= 1 | kind OF nodes[dn] = nk_loop | FALSE) THEN   { a control: not at a head where turns are taken together }
+            FOR q FROM from TO to DO IF packed_head[q] THEN IF node OF instrs[q] = dn THEN event (q, 0); event (q, 1) FI FI OD
+          FI;
+          INT k_first = k_of[from - lo + 1], k_last = k_of[to - lo + 1];
+          turn +:= 1; INT n_waiting := 0;
+          PROC may_miss = (INT k) VOID: IF (k >= k_first AND k <= k_last | unset[k] /= turn | FALSE) THEN unset[k] := turn; waiting[n_waiting +:= 1] := k FI;
+          PROC given_in = (INT k) BOOL:   { whether block k gives the value }
+            BEGIN BOOL found := FALSE; FOR q TO nev DO IF ev_at[q] >= k_from[k] AND ev_at[q] <= k_to[k] THEN found := ev_has[q] = 1 FI OD; found END;
+          PROC taken_in = (INT k) BOOL:   { whether it takes it away }
+            BEGIN BOOL found := FALSE; FOR q TO nev DO IF ev_at[q] >= k_from[k] AND ev_at[q] <= k_to[k] THEN found := ev_has[q] = 0 FI OD; found END;
+          PROC there_before = (INT i) BOOL:   { whether the value is there where instruction i begins }
+            BEGIN INT k = k_of[i - lo + 1]; BOOL there := unset[k] /= turn;
+                  FOR q TO nev DO IF ev_at[q] >= k_from[k] AND ev_at[q] < i THEN there := ev_has[q] = 1 FI OD; there
+            END;
+          PROC settle = VOID:
+            WHILE n_waiting > 0 DO INT k = waiting[n_waiting]; n_waiting -:= 1; IF NOT given_in (k) THEN leads (k, may_miss) FI OD;
+          { where the range begins the value is not there, also when it begins again; a way that leads into its middle from
+            outside would find none either (no text has one; the optimiser moves text) }
+          IF NOT parameter THEN may_miss (k_first) FI;
+          IF e = top AND top /= own THEN FOR k FROM k_first TO k_last DO IF taken_in (k) THEN leads (k, may_miss) FI OD FI;
+          FOR k FROM k_first TO k_last DO IF least_pred[k] < k_first OR (last_pred[k] > k_last) THEN may_miss (k) FI OD;
+          settle;
+          { a label that a jump out of another routine comes to: from a call behind an instruction that makes that routine, or the
+            one in which it is made (jm_at).  In the range alone: the routine has the scope of the label, which stands in this
+            range, so nothing can call it when the range has ended.  Where nothing here makes it, from anywhere }
+          PROC missing_behind = (INT q) BOOL:   { whether the value may be missing at a call that instruction q leads to }
+            BEGIN BOOL found := FALSE; jump_turn +:= 1; INT n := 0;
+                  PROC look = (INT here, upto) VOID:
+                    FOR z FROM (here < from | from | here) TO (upto > to | to | upto) WHILE NOT found DO IF calls[z] THEN found := NOT there_before (z) FI OD;
+                  PROC go = (INT k) VOID: IF k >= k_first AND k <= k_last AND reached[k] /= jump_turn THEN reached[k] := jump_turn; to_reach[n +:= 1] := k FI;
+                  INT k = k_of[q - lo + 1]; look (q, k_to[k]); leads (k, go);
+                  WHILE n > 0 AND NOT found DO INT x = to_reach[n]; n -:= 1; look (k_from[x], k_to[x]); leads (x, go) OD;
+                  found
+            END;
+          BOOL more := TRUE;
+          WHILE more DO
+            more := FALSE;
+            FOR j TO n_jumps DO
+              IF j_routine[j] = r THEN
+                INT k = block_of_label (j_label[j]);
+                IF (k >= k_first AND k <= k_last | unset[k] /= turn | FALSE) THEN
+                  BOOL misses := j_from[j] > j_to[j]; FOR q FROM j_from[j] TO j_to[j] WHILE NOT misses DO misses := missing_behind (jm_at[q]) OD;
+                  IF misses THEN may_miss (k); settle; more := TRUE FI
+                FI
+              FI
+            OD
+          OD;
+          { the runs of the range, cut to where the value is there }
+          FOR s FROM s_first TO s_last DO
+            IF inside (s, e) THEN
+              FOR k FROM k_of[s_from[s] - lo + 1] TO k_of[s_to[s] - lo + 1] DO
+                INT upto = (s_to[s] < k_to[k] | s_to[s] | k_to[k]); INT here := (s_from[s] > k_from[k] | s_from[s] | k_from[k]); BOOL there := unset[k] /= turn;
+                FOR q TO nev DO
+                  INT p = ev_at[q];
+                  IF p >= k_from[k] AND p <= upto THEN
+                    IF ev_has[q] = 0 THEN (there AND here < p | new_run (here, p - 1)); there := FALSE
+                    ELSE there := TRUE; (p + 1 > here | here := p + 1)
+                    FI
+                  FI
+                OD;
+                IF there AND here <= upto THEN new_run (here, upto) FI
+              OD
+            FI
+          OD
+        FI;
+        mark_runs
+      END;
+
+      INT d := (source = 0 | 0 | d_head[source]);
+      WHILE d /= 0 DO
+        INT e = env OF debug_decls[d]; BOOL parameter = slot OF debug_decls[d] <= nparams OF rt AND e = own;
+        IF parameter OR (e >= 0 AND e <= nn | e_mark[e] = r | FALSE) THEN   { (a range of which no instruction is left is nowhere) }
+          INT range = range_of (e);
+          IF nv = v_room THEN more_ints (v_decl, nv, v_room); more_ints (v_range, nv, v_room); more_ints (v_run, nv, v_room); more_ints (v_runs, nv, v_room); v_room *:= 2 FI;
+          nv +:= 1; v_decl[nv] := d; v_range[nv] := range;
+          where (d, e, parameter);
+          v_run[nv] := first_run; v_runs[nv] := nrun - first_run + 1
+        FI;
+        d := d_next[d]
+      OD;
+      { a label hides what is declared around its range under the same name, and has no value.  Those of a text put in place stand
+        with its other names (range_of_text) }
+      PROC labels_of = (INT e, range) VOID:
+        BEGIN INT d := l_head[e];
+              WHILE d /= 0 DO
+                IF nv = v_room THEN more_ints (v_decl, nv, v_room); more_ints (v_range, nv, v_room); more_ints (v_run, nv, v_room); more_ints (v_runs, nv, v_room); v_room *:= 2 FI;
+                nv +:= 1; v_decl[nv] := d; v_range[nv] := range; v_run[nv] := nrun + 1; v_runs[nv] := -1; d := d_next[d]
+              OD
+        END;
+      FOR q TO n_labels DO IF l_env[q] = top OR text_of[l_env[q]] = own THEN labels_of (l_env[q], range_of (l_env[q])) FI OD;
+      INT b1 = nb;
+      FOR q FROM b0 + 1 TO b1 DO   { the range around each range }
+        INT x := debug_env_up[b_env[q]]; WHILE (x = 0 OR x = top | FALSE | e_mark[x] /= r OR e_range[x] = 0) DO x := debug_env_up[x] OD;
+        b_up[q] := (x = 0 OR x = top | 0 | e_range[x])
+      OD;
+      { code of a text that stands in this one, or in a text in it: a range with what its routine declares, in the range where it
+        stands.  Any other text sees nothing of this routine, and no value of it has a place there (inside) }
+      PROC range_of_text = (INT x) INT:   { x stands in this text }
+        BEGIN
+          IF t_mark[x] /= r THEN
+            t_mark[x] := r;
+            IF nb = b_room THEN more_ints (b_env, nb, b_room); more_ints (b_up, nb, b_room); more_ints (b_run, nb, b_room); more_ints (b_runs, nb, b_room); b_room *:= 2 FI;
+            INT mine = nb +:= 1; b_env[mine] := -1; b_up[mine] := 0; t_range[x] := mine; first_run := nrun + 1;
+            FOR s TO ns DO IF s_text[s] /= own AND within (s_text[s], x) THEN new_run (s_from[s], s_to[s]) FI OD;
+            b_run[mine] := first_run; b_runs[mine] := nrun - first_run + 1; mark_runs;
+            INT d := (routine_at[x] = 0 | 0 | d_head[routine_at[x]]);
+            WHILE d /= 0 DO
+              IF nv = v_room THEN more_ints (v_decl, nv, v_room); more_ints (v_range, nv, v_room); more_ints (v_run, nv, v_room); more_ints (v_runs, nv, v_room); v_room *:= 2 FI;
+              nv +:= 1; v_decl[nv] := d; v_range[nv] := mine; v_run[nv] := nrun + 1; v_runs[nv] := -1; d := d_next[d]
+            OD;
+            FOR q TO n_labels DO IF l_env[q] /= top AND text_of[l_env[q]] = x THEN labels_of (l_env[q], mine) FI OD;
+            b_up[mine] := (around[x] /= own | range_of_text (around[x])
+                           | INT e := debug_env[x]; WHILE (e = 0 OR e = top | FALSE | e_mark[e] /= r OR e_range[e] = 0) DO e := debug_env_up[e] OD; (e = 0 OR e = top | 0 | e_range[e]))
+          FI;
+          t_range[x]
+        END;
+      FOR s TO ns DO IF (s_text[s] /= 0 AND s_text[s] /= own | s_here[s] | FALSE) THEN VOID (range_of_text (s_text[s])) FI OD
+    END;
+
+    FOR r TO nr DO
+      v_first[r] := nv + 1; b_first[r] := nb + 1;
+      IF (described[r] | count OF routines[r] > 0 | FALSE) THEN describe (r) FI
+    OD;
+    v_first[nr + 1] := nv + 1; b_first[nr + 1] := nb + 1;
+    (at, v_first, v_decl, v_range, v_run, v_runs, b_first, b_env, b_up, b_run, b_runs, run_from, run_to)
+  END;
+
+  { whether a value of the mode has a row in it, as far as it is described.  A mode names another many times and is asked once: the
+    memo is the asker's (new_memo in MODES) }
+  PUB PROC holds_row = (ModeTable t, REF ModeMemo memo, INT m) BOOL:
+    mode_reaches (t, memo, m, (INT c) INT: (kind_of_mode (t, c) = mk_row | 2 |: kind_of_mode (t, c) = mk_struct AND c /= canonical (t, format_mode OF t) | 1 | 0));
+  { whether a value of the mode is a name of such a value: a debugger looks at the row where it is asked for the name alone }
+  PUB PROC names_row = (ModeTable t, REF ModeMemo memo, INT m) BOOL:
+    BEGIN INT c = canonical (t, m); (kind_of_mode (t, c) = mk_ref | holds_row (t, memo, child (t, c, 1)) | FALSE) END;
+  { the mode an entry of a declaration shows: of a variable what its name refers to; 0: none }
+  PUB PROC shown_mode_of = (ModeTable t, DebugDecl dd) INT:
+    BEGIN INT m = mode OF dd;
+          IF m < 1 THEN 0 ELIF kind OF dd = dd_name THEN (kind_of_mode (t, canonical (t, m)) = mk_ref | child (t, canonical (t, m), 1) | 0) ELSE m FI
+    END;
+
+  COMMENT ---- the sections ----
+    One unit of .debug_info for the object, whose sources are the files of the one line table that the assembler makes of
+    the .file and .loc lines: a debugger reads that table once for every unit that names it, so a unit a source would have it
+    keep as many copies as there are sources.  The modes stand first.  A mode m has the entry .Lgm_M, and where it holds a row by value a second one, .Lgn_M,
+    as a part of the elements of a row: gdb takes the bounds of such rows from the first element for all of them, so
+    there a row is a structure, its descriptor.  .Lgc_M is the constant mode of an identity ---- COMMENT
+
+  { the abbreviations: the codes of the entries }
+  INT ab_unit = 1, ab_base = 2, ab_typedef = 3, ab_pointer = 4, ab_row = 5, ab_dimension = 6, ab_struct = 7, ab_opaque = 8, ab_field = 9, ab_const = 10,
+      ab_address = 11, ab_void_routine = 12, ab_program = 13, ab_block = 14, ab_blocks = 15, ab_routine = 16, ab_parameter = 17, ab_variable = 18, ab_absent = 19, ab_nowhere = 20, ab_byte = 21;
+  PROC put_abbreviations = (PROC ([] STRING) VOID line) VOID:
+    BEGIN PROC entry = (INT code, STRING tag, BOOL kids, [] STRING attributes) VOID:   { each attribute: its code, its form }
+            BEGIN line (("        .uleb128 ", whole (code, 0), ", ", tag)); line (("        .byte ", (kids | "1" | "0")));
+                  FOR q FROM LWB attributes TO UPB attributes DO line (("        .uleb128 ", attributes[q])) OD;
+                  line ("        .byte 0, 0")
+            END;
+          STRING name = "0x03, 0x08", { DW_AT_name string } type = "0x49, 0x13", { DW_AT_type ref4 }
+                 size = "0x0b, 0x0f", { DW_AT_byte_size udata } file = "0x3a, 0x0f", line_no = "0x3b, 0x0f", { DW_AT_decl_file, DW_AT_decl_line udata }
+                 low = "0x11, 0x01", high = "0x12, 0x07", { DW_AT_low_pc addr, DW_AT_high_pc data8 } ranges = "0x55, 0x17", { DW_AT_ranges sec_offset }
+                 frame = "0x40, 0x18", { DW_AT_frame_base exprloc } nocall = "0x36, 0x0b", { DW_AT_calling_convention data1 } known = "0x3f, 0x19", { DW_AT_external: found by its name alone } place = "0x02, 0x17";   { DW_AT_location, a list }
+          line (("        .section .debug_abbrev,", REPR 34, REPR 34, ",@progbits")); line (".Lga_0:");
+          entry (ab_unit, "0x11", TRUE, ("0x25, 0x08", { DW_AT_producer } "0x13, 0x05", { DW_AT_language data2 } name, "0x1b, 0x08", { DW_AT_comp_dir } low, ranges, "0x10, 0x17" { DW_AT_stmt_list }));
+          entry (ab_base, "0x24", FALSE, (name, "0x3e, 0x0b", { DW_AT_encoding } "0x0b, 0x0b"));
+          entry (ab_typedef, "0x16", FALSE, (name, type));
+          entry (ab_pointer, "0x0f", FALSE, ("0x0b, 0x0b", type));
+          entry (ab_row, "0x01", TRUE, (name, type, "0x50, 0x18", { DW_AT_data_location } "0x4e, 0x18" { DW_AT_allocated }));
+          entry (ab_dimension, "0x21", FALSE, (type, "0x22, 0x18", "0x2f, 0x18"));   { DW_AT_lower_bound, DW_AT_upper_bound }
+          entry (ab_struct, "0x13", TRUE, (name, size));
+          entry (ab_opaque, "0x13", FALSE, (name, size, "0x3c, 0x19"));   { DW_AT_declaration }
+          entry (ab_field, "0x0d", FALSE, (name, type, "0x38, 0x0f"));   { DW_AT_data_member_location }
+          entry (ab_const, "0x26", FALSE, type);
+          entry (ab_address, "0x0f", FALSE, "0x0b, 0x0b");
+          entry (ab_void_routine, "0x2e", TRUE, (name, file, line_no, low, high, frame, known, nocall));
+          entry (ab_program, "0x2e", TRUE, (name, file, line_no, low, high, frame, known, nocall, "0x6a, 0x19"));   { DW_AT_main_subprogram }
+          entry (ab_block, "0x0b", TRUE, (low, high));
+          entry (ab_blocks, "0x0b", TRUE, ranges);
+          entry (ab_routine, "0x2e", TRUE, (name, file, line_no, low, high, frame, known, nocall, type));
+          entry (ab_parameter, "0x05", FALSE, (name, file, line_no, type, place));
+          entry (ab_variable, "0x34", FALSE, (name, file, line_no, type, place));
+          entry (ab_absent, "0x34", FALSE, (name, file, line_no, type));
+          entry (ab_nowhere, "0x34", FALSE, (name, type));
+          entry (ab_byte, "0x21", FALSE, (name, type, "0x0b, 0x0b", "0x22, 0x0d", "0x2f, 0x0d"));   { DW_AT_byte_size, DW_AT_lower_bound, DW_AT_upper_bound sdata }
+          line ("        .byte 0")
+    END;
+
+  { the place of what has none: an address that no program has (it is not canonical), with whatever offset is added; nine bytes }
+  PUB STRING no_place = ".byte 0x0e, 0, 0, 0, 0, 0, 0, 0x80, 0xa6";   { DW_OP_const8u 0xa680000000000000 }
+  PUB PURE PROC place_label = (INT r, i) STRING: ".Lgp_" + whole (r, 0) + "_" + whole (i, 0);   { the place before instruction i of routine r }
+  PUB PURE PROC base_label = (INT r) STRING: ".Lgf_" + whole (r, 0);   { the beginning of routine r: of the first one of a unit, from which the unit's lists count }
+  PUB PURE PROC list_label = (INT v) STRING: ".Lgv_" + whole (v, 0);   { the places of the plan's declaration v }
+
+  COMMENT the entries.  unit_of: per routine the source it stands in; base: the first routine described, from which the
+    lists of places count; described: as for plan_debug.  The language 0x44 is DW_LANG_Algol68 COMMENT
+  PUB PROC put_debug_info = (Program p, ModeTable t, IrUnit u, DebugPlan plan, [] BOOL described, [] INT unit_of, INT base, STRING directory, producer,
+                             PROC ([] STRING) VOID line) VOID:
+  BEGIN
+    [] Unit units = units OF p; [] Node nodes = nodes OF p; [] TOKEN toks = tokens OF p; [] Routine routines = routines OF u;
+    REF [] STRING symbols = HEAP [1 : UPB symbols OF p] STRING := symbols OF p;
+    INT nr = UPB routines, nn = UPB nodes, nu = UPB units, nm = nm OF t, lowered = lowered OF u;
+    PROC w = (INT i) STRING: whole (i, 0);
+    PROC name_line = (STRING s) VOID: line (("        .string ", REPR 34, quoted (s), REPR 34));
+    PROC name_of = (INT sym) STRING:   { as a source spells it, where the driver has read it again }
+      IF sym < 1 OR sym > UPB symbols THEN "?"
+      ELIF (sym <= UPB first_spelling | first_spelling[sym] /= 0 | FALSE) THEN spelling[first_spelling[sym]]
+      ELSE symbols[sym]
+      FI;
+    REF [] BOOL spelling_used = HEAP [0 : n_spellings] BOOL; FOR q FROM 0 TO n_spellings DO spelling_used[q] := FALSE OD;
+    PROC name_at = (INT n, sym) STRING:   { as the declaration, node n, spells it }
+      BEGIN INT tk = (n >= 1 AND n <= nn | tok OF nodes[n] | 0); INT x := 0;
+            IF tk >= 1 THEN FOR q FROM tk TO tk + 2 WHILE x = 0 DO IF q <= UPB toks AND q <= UPB spelling_at THEN IF sym OF toks[q] = sym THEN x := spelling_at[q] FI FI OD FI;
+            IF x = 0 THEN name_of (sym) ELSE spelling_used[x] := TRUE; spelling[x] FI
+      END;
+    INT n_labels := 0;
+    PROC expression = ([] STRING ops) VOID:   { an expression: its length, then its operations, a line each }
+      BEGIN n_labels +:= 1; STRING b = ".Lgb_" + w (n_labels), e = ".Lge_" + w (n_labels);
+            line (("        .uleb128 ", e, "-", b)); line ((b, ":")); FOR q FROM LWB ops TO UPB ops DO line (("        ", ops[q])) OD; line ((e, ":"))
+      END;
+
+    { ---- the modes ---- }
+    PROC cm = (INT m) INT: canonical (t, m);
+    PROC kind = (INT m) INT: kind_of_mode (t, cm (m));
+    REF [] BOOL whole_wanted = HEAP [0 : nm] BOOL, part_wanted = HEAP [0 : nm] BOOL, const_wanted = HEAP [0 : nm] BOOL;
+    FOR m FROM 0 TO nm DO whole_wanted[m] := part_wanted[m] := const_wanted[m] := FALSE OD;
+    REF ModeMemo rows_in = new_memo;
+    PROC want = (INT m0, BOOL part) VOID:   { the entry of mode m0, and what it refers to }
+      IF m0 >= 1 AND m0 <= nm THEN
+        INT m = cm (m0), k = kind (m0); BOOL as_part = part AND holds_row (t, rows_in, m);
+        IF NOT (as_part | part_wanted[m] | whole_wanted[m]) THEN
+          (as_part | part_wanted[m] | whole_wanted[m]) := TRUE;
+          IF k = mk_ref THEN want (child (t, m, 1), FALSE)
+          ELIF k = mk_row THEN IF NOT as_part THEN want (child (t, m, 1), TRUE) FI
+          ELIF k = mk_struct AND m /= cm (format_mode OF t) THEN FOR f TO arity (t, m) DO want (child (t, m, f), as_part) OD
+          FI
+        FI
+      FI;
+    PROC plain = (INT m) BOOL: BEGIN INT k = kind (m); k = mk_int OR k = mk_real OR k = mk_bool OR k = mk_char OR k = mk_bits OR k = mk_ref END;
+    { the mode an entry of a declaration shows, and its label: a constant one for a value of a plain mode }
+    PROC shown_mode = (INT d) INT: shown_mode_of (t, debug_decls[d]);
+    PROC constant = (INT d) BOOL: kind OF debug_decls[d] /= dd_name AND plain (shown_mode (d));
+    PROC mode_label = (INT m, BOOL part) STRING: (part AND holds_row (t, rows_in, m) | ".Lgn_" | ".Lgm_") + w (cm (m));
+    PROC absent_label = (INT m) STRING: (names_row (t, rows_in, m) | ".Lgh_" + w (cm (m)) | mode_label (m, TRUE));   { for what has no value }
+    PROC near = (STRING label) VOID: line (("        .long ", label, "-.Lgi_modes"));
+    PROC result_mode = (INT r) INT:   { of a routine that yields a value; 0: none }
+      BEGIN Routine rt = routines[r];
+            INT m = (kind OF rt = rk_routine | (kind (mode OF rt) = mk_proc | child (t, cm (mode OF rt), arity (t, cm (mode OF rt))) | 0) | 0);
+            (m < 1 | 0 |: kind (m) = mk_void | 0 | m)
+      END;
+
+    { ---- the routines ---- }
+    REF [] INT text_decl = HEAP [0 : nn] INT; FOR n FROM 0 TO nn DO text_decl[n] := 0 OD;   { per routine text that is declared: by which declaration }
+    FOR d FROM n_debug_decls BY -1 TO 1 DO
+      INT dn = node OF debug_decls[d]; IF (dn >= 1 | kind OF nodes[dn] = nk_op_decl OR kind OF nodes[dn] = nk_identity_decl | FALSE) THEN text_decl[first OF nodes[dn]] := d FI
+    OD;
+    PROC routine_name = (INT r) STRING:   { the identifier or the operator it is declared by; else what it is }
+      BEGIN Routine rt = routines[r]; INT k = kind OF rt, n = node OF rt; INT d = (k = rk_routine AND n >= 1 AND n <= nn | text_decl[n] | 0);
+            IF d > 0 THEN name_at (node OF debug_decls[d], sym OF debug_decls[d])
+            ELIF sym OF rt > 0 THEN name_of (sym OF rt)
+            ELSE CASE k IN "program", "module", "routine text", "DPAR unit", "DPAR FOR body", "ASYNC clause", "PAR unit", "format unit" OUT "routine" ESAC
+            FI
+      END;
+    PROC file_of = (INT n) INT:   { of the .file lines: the number of the unit }
+      BEGIN INT tk = (n >= 1 AND n <= nn | tok OF nodes[n] | 0); INT found := 0;
+            FOR k TO nu WHILE found = 0 DO IF tk > token_base OF units[k] AND tk <= token_base OF units[k] + token_count OF units[k] THEN found := k FI OD; found
+      END;
+    PROC line_of = (INT n) INT: BEGIN INT tk = (n >= 1 AND n <= nn | tok OF nodes[n] | 0); (tk >= 1 AND tk <= UPB toks | line OF toks[tk] | 0) END;
+
+    COMMENT ---- the names of the object ----
+      A name that is seen somewhere and is not described there (a declaration of a text around the routine, of a module)
+      must not be looked for elsewhere: a debugger goes on to the variables of the runtime and of the libraries of C,
+      which have an x and an i of their own.  So every identifier that is declared here, by a text of the object or by
+      what it uses, stands in the unit once more, without a place, in every spelling that the sources have and in the folded one
+      (err_no is errno).  k_mode: per symbol the mode of its declarations, -1 where they have several, -2 for a label, 0
+      for an identifier of routines alone, which is found as the routine: only its other spellings stand here ---- COMMENT
+    REF [] INT k_mode = HEAP [1 : UPB symbols] INT; REF [] BOOL declared = HEAP [1 : UPB symbols] BOOL; FOR q TO UPB symbols DO k_mode[q] := 0; declared[q] := FALSE OD;
+    BEGIN REF [] BOOL has_text = HEAP [1 : nn + 1] BOOL; FOR n TO nn DO has_text[n] := FALSE OD;
+          FOR r TO nr DO IF described[r] THEN INT n = node OF routines[r]; IF n >= 1 AND n <= nn THEN has_text[n] := TRUE FI FI OD;
+          FOR d TO n_debug_decls DO
+            DebugDecl dd = debug_decls[d]; INT dn = node OF dd, s = shown_mode (d);
+            IF sym OF dd >= 1 AND sym OF dd <= UPB symbols AND dn >= 1 THEN declared[sym OF dd] := TRUE FI;
+            IF kind OF dd = dd_label THEN INT before = k_mode[sym OF dd]; k_mode[sym OF dd] := (before = 0 OR before = -2 | -2 | -1)
+            ELIF sym OF dd >= 1 AND sym OF dd <= UPB symbols AND s > 0 AND dn >= 1 THEN
+              INT k = kind OF nodes[dn], u = first OF nodes[dn];
+              IF k /= nk_op_decl AND NOT (k = nk_identity_decl AND u /= 0 | has_text[u] | FALSE) THEN
+                INT m = cm (s); k_mode[sym OF dd] := (k_mode[sym OF dd] = 0 OR k_mode[sym OF dd] = m | m | -1)
+              FI
+            FI
+          OD
+    END;
+
+    { ---- which modes the entries refer to ---- }
+    want (int_mode OF t, FALSE);
+    FOR r TO nr DO
+      IF described[r] THEN
+        INT m = result_mode (r); IF m > 0 THEN want (m, FALSE) FI;
+        FOR v FROM (v_first OF plan)[r] TO (v_first OF plan)[r + 1] - 1 DO
+          INT d = (v_decl OF plan)[v]; INT s = shown_mode (d); IF s > 0 THEN want (s, FALSE); want (s, TRUE); IF constant (d) THEN const_wanted[cm (s)] := TRUE FI FI
+        OD
+      FI
+    OD;
+
+    FOR q TO UPB symbols DO IF k_mode[q] > 0 THEN want (k_mode[q], TRUE) FI OD;
+
+    { ---- the sections ---- }
+    put_abbreviations (line);
+    line (("        .section .debug_rnglists,", REPR 34, REPR 34, ",@progbits"));
+    line ("        .long .Lgr_end-.Lgr_start"); line (".Lgr_start:"); line ("        .short 5"); line ("        .byte 8, 0"); line ("        .long 0");
+    PROC part_of_text = (STRING from, to) VOID:   { DW_RLE_offset_pair }
+      BEGIN line ("        .byte 4"); line (("        .uleb128 ", from, "-", base_label (base))); line (("        .uleb128 ", to, "-", base_label (base))) END;
+    BEGIN line (".Lgr_unit:");
+      FOR r TO nr DO IF described[r] THEN part_of_text (".Lgf_" + w (r), ".Lgl_" + w (r)) FI OD;
+      line ("        .byte 0")
+    END;
+    FOR r TO nr DO
+      IF described[r] THEN
+        FOR b FROM (b_first OF plan)[r] TO (b_first OF plan)[r + 1] - 1 DO
+          IF (b_runs OF plan)[b] > 1 THEN
+            line ((".Lgr_", w (b), ":"));
+            FOR q FROM (b_run OF plan)[b] TO (b_run OF plan)[b] + (b_runs OF plan)[b] - 1 DO part_of_text (place_label (r, (run_from OF plan)[q]), place_label (r, (run_to OF plan)[q] + 1)) OD;
+            line ("        .byte 0")
+          FI
+        OD
+      FI
+    OD;
+    line (".Lgr_none:"); line ("        .byte 0");
+
+    line (("        .section .debug_line,", REPR 34, REPR 34, ",@progbits")); line (".Lgl_table:");
+    line (("        .section .debug_info,", REPR 34, REPR 34, ",@progbits"));
+    PROC put_modes = VOID:
+    BEGIN
+      PROC up_to = ([] STRING lw, up) [] STRING:   { the bound a debugger is told: the upper one, and for a dimension without elements the lower one less 1 }
+        BEGIN [1 : UPB lw + UPB up + 8] STRING o; INT n := 0;
+              FOR q TO UPB up DO o[n +:= 1] := up[q] OD; FOR q TO UPB lw DO o[n +:= 1] := lw[q] OD;
+              o[n + 1] := ".byte 0x31, 0x1c";            { lit1, minus }
+              o[n + 2] := ".byte 0x14, 0x14, 0x2a";      { over, over, ge: the upper bound is not below it }
+              o[n + 3] := ".byte 0x28"; o[n + 4] := ".short 1"; o[n + 5] := ".byte 0x16"; o[n + 6] := ".byte 0x13";   { bra over the swap; swap; drop }
+              o[1 : n + 6]
+        END;
+      PROC word_at = (INT off) [] STRING: (".byte 0x97, 0x23", ".uleb128 " + w (off), ".byte 6");   { push_object_address, plus_uconst, deref: a word of the descriptor }
+      line (".Lgm_code:"); line (("        .uleb128 ", w (ab_base))); name_line ("char32_t"); line ("        .byte 0x10, 4");   { DW_ATE_UTF }
+      line (".Lgm_address:"); line (("        .uleb128 ", w (ab_address))); line ("        .byte 8");
+      FOR m TO nm DO
+        IF (whole_wanted[m] OR part_wanted[m] | cm (m) = m | FALSE) THEN
+          INT k = kind (m); STRING name = spell_named (t, symbols, m); INT size = c_size_of (t, m);
+          PROC head = (INT code, STRING label) VOID: BEGIN line ((label, w (m), ":")); line (("        .uleb128 ", w (code))) END;
+          PROC base = (INT encoding) VOID:
+            IF size = 1 AND (k = mk_int OR k = mk_bits) THEN   { gdb takes integers of one byte for characters, and a row of them for text: a range of them is a number }
+              head (ab_base, ".Lgo_"); name_line (name); line (("        .byte ", w (encoding), ", 1"));
+              head (ab_byte, ".Lgm_"); name_line (name); near (".Lgo_" + w (m)); line (("        .byte 1")); line (("        .sleb128 ", (k = mk_int | "-128, 127" | "0, 255")))
+            ELSE head (ab_base, ".Lgm_"); name_line (name); line (("        .byte ", w (encoding), ", ", w (size)))
+            FI;
+          PROC fields = (BOOL part) VOID:
+            BEGIN head (ab_struct, (part | ".Lgn_" | ".Lgm_")); name_line (name); line (("        .uleb128 ", w (size)));
+                  FOR f TO arity (t, m) DO
+                    INT sym = child_sym (t, m, f);
+                    line (("        .uleb128 ", w (ab_field))); name_line ((sym > 0 | name_of (sym) | "F")); near (mode_label (child (t, m, f), part)); line (("        .uleb128 ", w (field_offset (t, m, f))))
+                  OD;
+                  line ("        .byte 0")
+            END;
+          BOOL laid_out = size < c_size_most;   { else the size and the places of the fields stand for more than themselves (CABI), and no value of the mode is made }
+          PROC opaque = (STRING label) VOID: BEGIN head (ab_opaque, label); name_line (name); line (("        .uleb128 ", w ((laid_out | size | 0)))) END;
+          PROC row = VOID:
+            BEGIN INT dims = count OF (modes OF t)[m]; INT e = child (t, m, 1);
+                  head (ab_row, ".Lgm_"); name_line (name); near (mode_label (e, TRUE));
+                  { the place of the data: where the elements stand side by side, their address and the offset; else one that nothing can
+                    read (no_place).  For a column of a matrix and its like gdb 17 shows the characters that lie beside each
+                    other for a string, and writes beyond its own storage for other rows }
+                  [1 : 16 * dims + 8] STRING where; INT nw := 0;
+                  where[nw +:= 1] := ".byte 0x31, 0x10"; where[nw +:= 1] := ".uleb128 " + w (c_size_of (t, e));                { lit1, constu: the stride that is due }
+                  FOR j FROM dims BY -1 TO 1 DO
+                    [] STRING st = word_at (16 + 8 * (2 * dims + j - 1)), up = word_at (16 + 8 * (dims + j - 1)), lw = word_at (16 + 8 * (j - 1));
+                    FOR q TO 3 DO where[nw +:= 1] := st[q] OD; where[nw +:= 1] := ".byte 0x14, 0x29, 0x17, 0x17, 0x1a";        { over, eq, rot, rot, and }
+                    IF j = 1 THEN where[nw +:= 1] := ".byte 0x16, 0x13"                                                       { swap, drop }
+                    ELSE FOR q TO 3 DO where[nw +:= 1] := up[q] OD; FOR q TO 3 DO where[nw +:= 1] := lw[q] OD;
+                         where[nw +:= 1] := ".byte 0x1c, 0x23, 1, 0x17, 0x17, 0x1e"                                           { minus, plus_uconst 1, rot, rot, mul }
+                    FI
+                  OD;
+                  where[nw +:= 1] := ".byte 0x28, 12, 0"; where[nw +:= 1] := no_place; where[nw +:= 1] := ".byte 0x2f, 7, 0";      { bra over the next two; skip over the last }
+                  where[nw +:= 1] := ".byte 0x97, 6, 0x97, 0x23, 8, 6, 0x22";
+                  expression (where[1 : nw]);
+                  [1 : 8 * dims] STRING some; INT n := 0;   { every dimension has an element }
+                  FOR j TO dims DO
+                    [] STRING up = word_at (16 + 8 * (dims + j - 1)), lw = word_at (16 + 8 * (j - 1));
+                    FOR q TO 3 DO some[n + q] := up[q]; some[n + 3 + q] := lw[q] OD; n +:= 7; some[n] := (j = 1 | ".byte 0x2a" | ".byte 0x2a, 0x1a")   { ge; and }
+                  OD;
+                  expression (some[1 : n]);
+                  FOR j TO dims DO
+                    INT base = 16 + 8 * (j - 1);   { the lower bounds of all dimensions, the upper ones, the strides }
+                    line (("        .uleb128 ", w (ab_dimension))); near (mode_label (int_mode OF t, FALSE));
+                    expression (word_at (base)); expression (up_to (word_at (base), word_at (base + 8 * dims)))
+                  OD;
+                  line ("        .byte 0")
+            END;
+          PROC descriptor = VOID:   { a row that is a part of the elements of a row }
+            BEGIN INT dims = count OF (modes OF t)[m];
+                  PROC field = (STRING name, label, INT off) VOID: BEGIN line (("        .uleb128 ", w (ab_field))); name_line (name); near (label); line (("        .uleb128 ", w (off))) END;
+                  head (ab_struct, ".Lgn_"); name_line (name); line (("        .uleb128 ", w (size)));
+                  field ("elements", ".Lgm_address", 0); field ("offset", mode_label (int_mode OF t, FALSE), 8);
+                  FOR j TO dims DO
+                    STRING which = (dims = 1 | "" | w (j)); INT base = 16 + 8 * (j - 1);
+                    field ("lower" + which, mode_label (int_mode OF t, FALSE), base); field ("upper" + which, mode_label (int_mode OF t, FALSE), base + 8 * dims);
+                    field ("stride" + which, mode_label (int_mode OF t, FALSE), base + 16 * dims)
+                  OD;
+                  line ("        .byte 0")
+            END;
+          IF whole_wanted[m] THEN
+            IF NOT laid_out THEN opaque (".Lgm_")
+            ELIF k = mk_int THEN base (5)                    { DW_ATE_signed }
+            ELIF k = mk_real THEN base (4)                   { DW_ATE_float }
+            ELIF k = mk_bool THEN base (2)                   { DW_ATE_boolean }
+            ELIF k = mk_bits THEN base (7)                   { DW_ATE_unsigned }
+            ELIF k = mk_char THEN head (ab_typedef, ".Lgm_"); name_line (name); near (".Lgm_code")
+            ELIF k = mk_ref THEN   { (a name for the pointer: gdb writes one without it as C does) }
+              head (ab_typedef, ".Lgm_"); name_line (name); near (".Lgt_" + w (m));
+              head (ab_pointer, ".Lgt_"); line ("        .byte 8"); near (mode_label (child (t, m, 1), FALSE));
+              IF names_row (t, rows_in, m) THEN head (ab_typedef, ".Lgh_"); name_line (name); near (".Lgm_address") FI   { for a name without a value: an address alone }
+            ELIF k = mk_row THEN row
+            ELIF is_bytes (t, m) THEN head (ab_typedef, ".Lgm_"); name_line (name); near (mode_label (child (t, m, 1), FALSE))
+            ELIF k = mk_struct AND m /= cm (format_mode OF t) THEN fields (FALSE)
+            ELSE opaque (".Lgm_")
+            FI
+          FI;
+          IF part_wanted[m] THEN
+            IF NOT laid_out THEN opaque (".Lgn_")
+            ELIF k = mk_row THEN descriptor
+            ELIF is_bytes (t, m) THEN head (ab_typedef, ".Lgn_"); name_line (name); near (mode_label (child (t, m, 1), TRUE))
+            ELSE fields (TRUE)
+            FI
+          FI;
+          IF const_wanted[m] THEN head (ab_const, ".Lgc_"); near (mode_label (m, FALSE)) FI
+        FI
+      OD
+    END;
+
+    PROC declaration = (INT v, BOOL parameter) VOID:
+      BEGIN INT d = (v_decl OF plan)[v]; DebugDecl dd = debug_decls[d]; INT s = shown_mode (d);
+            IF s > 0 THEN
+              line (("        .uleb128 ", w ((parameter | ab_parameter | ab_variable)))); name_line (name_at (node OF dd, sym OF dd));
+              line (("        .uleb128 ", w (file_of (node OF dd)), ", ", w (line_of (node OF dd))));
+              near ((constant (d) | ".Lgc_" + w (cm (s)) | mode_label (s, FALSE))); line (("        .long ", list_label (v)))
+            FI
+      END;
+    PROC absent = (INT d) VOID:   { a name that is seen here and has no value to show; a row in it is told as its descriptor (dv_row in the emitter says why) }
+      BEGIN DebugDecl dd = debug_decls[d]; INT s = shown_mode (d);
+            IF s > 0 OR kind OF dd = dd_label THEN
+              line (("        .uleb128 ", w (ab_absent))); name_line (name_at (node OF dd, sym OF dd)); line (("        .uleb128 ", w (file_of (node OF dd)), ", ", w (line_of (node OF dd))));
+              near ((kind OF dd = dd_label | ".Lgm_label" | absent_label (s)))
+            FI
+      END;
+    line (".Lgi_modes:"); line ("        .long .Lgx_end-.Lgx_start"); line (".Lgx_start:");
+    line ("        .short 5"); line ("        .byte 1, 8"); line ("        .long .Lga_0");   { version, DW_UT_compile, the size of an address }
+    line (("        .uleb128 ", w (ab_unit))); name_line (producer); line ("        .short 0x44"); name_line (name OF units[UPB units]); name_line (directory);
+    line (("        .quad ", (base = 0 | ".Lpa_code_lo" | base_label (base)))); line ("        .long .Lgr_unit"); line ("        .long .Lgl_table");
+    put_modes;
+    { the ranges in a range, and the declarations of a range, in their order }
+    INT nb = (b_first OF plan)[nr + 1] - 1, nv = (v_first OF plan)[nr + 1] - 1;
+    REF [] INT b_head = HEAP [1 : nb + 1] INT, b_next = HEAP [1 : nb + 1] INT, v_head = HEAP [1 : nb + 1] INT, v_next = HEAP [1 : nv + 1] INT;
+    FOR b TO nb DO b_head[b] := v_head[b] := 0 OD;
+    FOR b FROM nb BY -1 TO 1 DO INT up = (b_up OF plan)[b]; IF up > 0 THEN b_next[b] := b_head[up]; b_head[up] := b FI OD;
+    FOR v FROM nv BY -1 TO 1 DO INT b = (v_range OF plan)[v]; IF b > 0 THEN v_next[v] := v_head[b]; v_head[b] := v FI OD;
+    PROC put_routine = (INT r) VOID:
+      BEGIN
+        INT m = result_mode (r); INT v1 = (v_first OF plan)[r], v2 = (v_first OF plan)[r + 1] - 1; INT b1 = (b_first OF plan)[r], b2 = (b_first OF plan)[r + 1] - 1;
+        BOOL main = kind OF routines[r] = rk_program; STRING first = ".Lgf_" + w (r), last = ".Lgl_" + w (r);
+        line (("        .uleb128 ", w ((main | ab_program |: m > 0 | ab_routine | ab_void_routine)))); name_line (routine_name (r));
+        line (("        .uleb128 ", w (unit_of[r]), ", ", w (line_of (node OF routines[r]))));
+        line (("        .quad ", first)); line (("        .quad ", last, "-", first)); line ("        .byte 2, 0x7c, 0");   { DW_OP_breg12 0: the frame }
+        line ("        .byte 3");                                                                                      { DW_CC_nocall }
+        IF m > 0 AND NOT main THEN near (mode_label (m, FALSE)) FI;
+        FOR v FROM v1 TO v2 DO IF (v_range OF plan)[v] = 0 THEN IF (v_runs OF plan)[v] < 0 THEN absent ((v_decl OF plan)[v]) ELSE declaration (v, node OF debug_decls[(v_decl OF plan)[v]] >= 1 AND kind OF routines[r] = rk_routine
+                                                                              AND slot OF debug_decls[(v_decl OF plan)[v]] <= nparams OF routines[r]) FI FI OD;
+        PROC block = (INT b) VOID:   { a range and those in it }
+          BEGIN
+            INT q = (b_run OF plan)[b];
+            IF (b_runs OF plan)[b] = 1 THEN
+              STRING from = place_label (r, (run_from OF plan)[q]);
+              line (("        .uleb128 ", w (ab_block))); line (("        .quad ", from)); line (("        .quad ", place_label (r, (run_to OF plan)[q] + 1), "-", from))
+            ELSE line (("        .uleb128 ", w (ab_blocks))); line (("        .long ", ((b_runs OF plan)[b] = 0 | ".Lgr_none" | ".Lgr_" + w (b))))
+            FI;
+            INT v := v_head[b]; WHILE v /= 0 DO IF (v_runs OF plan)[v] < 0 THEN absent ((v_decl OF plan)[v]) ELSE declaration (v, FALSE) FI; v := v_next[v] OD;
+            INT x := b_head[b]; WHILE x /= 0 DO block (x); x := b_next[x] OD;
+            line ("        .byte 0")
+          END;
+        FOR b FROM b1 TO b2 DO IF (b_up OF plan)[b] = 0 THEN block (b) FI OD; line ("        .byte 0")
+      END;
+    FOR r TO nr DO IF described[r] THEN put_routine (r) FI OD;
+    line (".Lgm_several:"); line (("        .uleb128 ", w (ab_opaque))); name_line ("several modes"); line ("        .uleb128 0");
+    line (".Lgm_label:"); line (("        .uleb128 ", w (ab_opaque))); name_line ("label"); line ("        .uleb128 0");
+    FOR q TO UPB symbols DO
+      IF declared[q] THEN
+        PROC nowhere = (STRING name) VOID:
+          BEGIN line (("        .uleb128 ", w (ab_nowhere))); name_line (name); near ((k_mode[q] = -2 | ".Lgm_label" |: k_mode[q] <= 0 | ".Lgm_several" | absent_label (k_mode[q]))) END;
+        BOOL folded := FALSE; INT x := (q <= UPB first_spelling | first_spelling[q] | 0);
+        WHILE x /= 0 DO
+          IF spelling[x] = symbols[q] THEN folded := TRUE FI;
+          IF k_mode[q] /= 0 OR NOT spelling_used[x] THEN nowhere (spelling[x]) FI; x := spelling_next[x]
+        OD;
+        IF NOT folded AND (k_mode[q] /= 0 OR first_spelling[q] /= 0) THEN nowhere (symbols[q]) FI
+      FI
+    OD;
+    line ("        .byte 0"); line (".Lgx_end:");
+    line (("        .section .debug_rnglists,", REPR 34, REPR 34, ",@progbits")); line (".Lgr_end:")
+  END;
+
+  SKIP
+FED

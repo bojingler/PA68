@@ -72,6 +72,7 @@ Each of these is one line on the standard error, and status 2:
 | `--point` | x | x | x | x | x | x | x | x | x | x | x |
 | `--fold-sizes` | x | x | x | x | x | x | x | x | x | x | x |
 | `-o FILE` | x | | | | | | | | | | |
+| `-g` | x | | | | | | | | | | |
 | `--native` | x | | x | | | | | | | | |
 | `--target=TRIPLE` | x | | | | | | | | | | |
 | `--runtime` | x | | | | | | | | | | |
@@ -257,6 +258,13 @@ inputs too.
 `-o FILE` names it, and `pa68c` must have it. The [wrappers](options/programs.md#making-a-program) can do without.
 
 The text is C, or assembler text where `--native` is given or the name ends in `.s`.
+
+### For a debugger
+
+`-g` describes the program to a debugger. Native text gets the routines, variables and modes, and
+[Debugging a native program](native/debugging.md#debugging-a-native-program) says what `gdb` shows.
+
+C text gets `#line` directives, which name the lines of the source. `pa68nc` and `pa68cc` hand the switch on.
 
 ### Another machine
 

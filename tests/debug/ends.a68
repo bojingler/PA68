@@ -1,0 +1,26 @@
+# X266: where two ranges end together: the names of a line are those that it sees, up to its last instruction #
+BEGIN
+  PROC spin = (INT n) INT:   # gdb each spin at 8 depth => 7 # # gdb each spin at 6 depth => 5 | 1 # # gdb each spin at 10 depth => 1 #
+    BEGIN
+      INT depth = 1; INT turn := 0;
+      WHILE INT depth = 5; turn < n DO
+        INT depth = 7;
+        turn := turn + depth - 6
+      OD;
+      turn + depth
+    END;
+  INT tick := 0;
+  PROC count = (INT x) INT:   # gdb each count at 21 x => 98 # # gdb each count at 23 x => 19 #
+    BEGIN
+      WHILE
+        INT y := tick; [1 : 2] INT k; k[1] := y;
+        tick := tick + 1; tick < 6 + k[1] - y
+      DO
+        tick := tick + 1;
+        LONG INT x = LONG 98;
+        tick := tick + 1
+      OD;
+      tick + x
+    END;
+  print ((spin (3), count (19), newline))
+END

@@ -38,7 +38,8 @@ What the implementation has, and where it is described:
   every machine (`doc/floating.md`). Integral arithmetic wraps unless `--check=overflow`.
 - A precise collector; the extensions run on a pool of workers, the Report's parallel clauses as fibers, with the
   specification's failure outcomes (`doc/cabi/tasks.md`). The compiler's optimiser and emitters are `DPAR FOR` maps.
-- Native code that uses the processor's vector units, and an IR optimiser (`--opt`; `doc/native.md`).
+- Native code that uses the processor's vector units, and an IR optimiser (`--opt`; `doc/native.md`). With `-g` a native
+  program shows its variables and modes in `gdb` (`doc/native/debugging.md`).
 - Modules as Lindsey and Boom define them, reached through `ACCESS` and compiled separately with interface files
   (`spec/modules.md`), and a library of them: rows, map, reduce, scan and sort, texts, Unicode characters, UTF-8
   (`doc/libraries.md`).

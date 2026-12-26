@@ -70,6 +70,7 @@ interface, vector storage and diagnostics.
 | Who runs a task, and who sleeps? | [cabi/pool.md](cabi/pool.md) |
 | How is native code made, and how does the collector work? | [native.md](native.md) |
 | How does the IR become assembler text? | [native/emitter.md](native/emitter.md) |
+| What does `gdb` show of a program, and how is that made? | [native/debugging.md](native/debugging.md) |
 | What are the symbols, and what is position independent? | [native/objects.md](native/objects.md) |
 | What is in a frame, and what does an entry pay? | [native/frames.md](native/frames.md) |
 | Where do stacks lie, and where do they end? | [native/stacks.md](native/stacks.md) |

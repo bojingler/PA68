@@ -8,6 +8,7 @@ are in [Validation](../validation.md), and every one takes `SEED=n COUNT=n`.
 | the language | `a68gen.py`, `fuzz-check.py` | `check-fuzz` | `fuzz` |
 | loops whose bodies run on devices | `vecgen.py`, `vecfuzz-check.py` | `check-vecfuzz` | `fuzz PROFILE=vec`; on demand `fuzz-vec-device` |
 | calls of C | `ffi-gen.py` | `check-ffi` | `fuzz-ffi` |
+| nested ranges whose variables `gdb` is asked for | `debug-check.py` | `check-debug` | `fuzz-debug` |
 | modules | `mod-gen.py`, `modpub.py` | `check-modgen` | `fuzz-mod` |
 | lifetimes of what modules declare | `mod-life.py` | `check-modlife` | `fuzz-modlife` |
 | routines that modules publicize, compiled whole and apart | `publics-gen.py` | `check-sep` | `fuzz-publics` |

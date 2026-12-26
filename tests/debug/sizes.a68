@@ -1,0 +1,13 @@
+# X266: the modes of every size, and those whose values are not described #
+BEGIN
+  SHORT SHORT SHORT INT i8 := SHORTEN SHORTEN SHORTEN (- 5); LONG LONG INT i128 := LONG LONG 77; [1 : 3] SHORT SHORT SHORT INT bytes := (i8, SHORTEN SHORTEN SHORTEN 65, SHORTEN SHORTEN SHORTEN 0); SHORT SHORT SHORT BITS b8 := SHORTEN SHORTEN SHORTEN 16rff;
+  SHORT SHORT REAL f8 := SHORTEN SHORTEN 1.5; SHORT SHORT SHORT REAL f4 := SHORTEN SHORTEN SHORTEN 1.5; LONG LONG REAL fx := LONG LONG 2.5;
+  SHORT SHORT BITS b16 := SHORTEN SHORTEN 16rffff; LONG LONG BITS b128 := LONG LONG 16rff;
+  LONG COMPL lc := (LONG 1.5, LONG 2.5); SHORT COMPL sc = (SHORT 1.5, SHORT 2.5);
+  [1 : 2] SHORT SHORT REAL small := (f8, f8); LONG BYTES lby := long bytes pack ("ab");
+  FORMAT ff = $ 3d $; FILE file; CHANNEL ch = stand out channel; PROC (INT) INT f = (INT n) INT: n; UNION (INT, BOOL) u := 3; FUT INT later = ASYNC (3);
+  i8 := i8;   # gdb i8 => -5 # # gdb i128 => 77 # # gdb bytes => {-5, 65, 0} # # gdb bytes[2] => 65 # # gdb b8 => 255 # # gdb f8 => 1.5 # # gdb f4 => 1.5 # # gdb fx => 2.5 # # gdb b16 => 65535 # # gdb b128 => 255 #
+  f8 := f8;   # gdb lc => {re = 1.5, im = 2.5} # # gdb sc => {re = 1.5, im = 2.5} # # gdb small => {1.5, 1.5} # # gdb lby[2] => 98 U'b' # # gdb $ whatis lby => type = LONG BYTES #
+  f4 := f4;   # gdb ff => none # # gdb file => none # # gdb ch => none # # gdb f => none # # gdb u => none # # gdb later => none # # gdb $ whatis fx => type = LONG LONG REAL #
+  print ((i8, AWAIT later, newline))
+END

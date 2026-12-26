@@ -1,0 +1,30 @@
+# X266: jumps out of routines: behind the label a variable that the jump may have passed over has no value #
+BEGIN
+  INT passes := 0, turn := 0;
+  WHILE turn < 2 DO turn := turn + 1;
+    BEGIN
+      INT early := 10 + turn;
+      PROC leave = (BOOL now) VOID: IF now THEN GOTO out FI;
+      leave (turn = 1);   # gdb early => 11 # # gdb late => none # # gdb @2 late => none #
+      INT late = 20 + turn;
+      leave (FALSE);   # gdb early => 12 # # gdb late => 22 #
+      passes := passes + late;
+      out:
+      passes := passes + early   # gdb early => 11 # # gdb late => none # # gdb @2 early => 12 # # gdb @2 passes => 33 #
+    END
+  OD;
+  FOR round TO 3 DO
+    INT first = round * 10;
+    PROC inner = (BOOL now) VOID:
+      BEGIN PROC away = VOID: GOTO on;
+            IF now THEN away FI; passes := passes + 1
+      END;
+    inner (round = 2);   # gdb first => 10 # # gdb second => none #
+    INT second = round * 100; STRING third := "made";
+    IF round > 5 THEN on FI;
+    passes := passes + second - second;   # gdb second => 100 # # gdb @2 second => 300 # # gdb @2 first => 30 #
+    on:
+    passes := passes + first   # gdb first => 10 # # gdb @2 first => 20 # # gdb @2 second => none # # gdb @2 third => none #
+  OD;
+  print ((passes, newline))   # gdb passes => 107 # # gdb early => none # # gdb late => none #
+END
