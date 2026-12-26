@@ -428,6 +428,13 @@ int pa_sched_home(const pa_sched_range *w, int nw, long *comp);
 /* (V8a) pa_sched_done and pa_sched_home_part whose moves home are the caller's own: move_home's, *own their mark (NULL as given: none was queued) */
 int pa_sched_done_own(const pa_vec_device *d, const pa_sched_range *w, int nw, long comp, int ok, void **own);
 int pa_sched_home_own(const pa_sched_range *w, int nw, long *comp, void **own);
+/* (V8e) likewise pa_sched_home, and the end of a computation cut into pieces (pa_sched_done_mode's 3).  What the host is to read goes home from
+   the device it lies on, which need not be the one a computation is asked of: a line for each such device in way (PA_SCHED_WAYS of
+   them), with the mark of the moves that were queued there, or lost where it was lost before it took one; the number of lines */
+#define PA_SCHED_WAYS 8
+typedef struct { const pa_vec_device *d; void *mark; int lost; } pa_sched_way;
+int pa_sched_home_ways(const pa_sched_range *w, int nw, long *comp, pa_sched_way *way);
+int pa_sched_finish_own(const pa_vec_device *d, const pa_sched_range *w, int nw, int ok, long cut, int64_t piece, void **own);
 int pa_sched_home_part(const pa_sched_range *w, int nw, long *comp);   /* (X177f) of each range only its own granules (a division's host part) */
 void pa_sched_offered_on_host(const void *p);
 int pa_sched_lost(const pa_vec_device *d, int (*live)(const void *p, size_t n));

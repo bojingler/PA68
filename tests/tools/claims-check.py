@@ -12,8 +12,8 @@ a program prints or in a run's values: the first only where another helped compu
 second only where a cancellation is owed at the moment the layer collects, and the layer collects where its device's
 budget is short, a few microseconds no program can time from outside (the planted defect that made layer_collect the
 ordinary collection was missed by every test that runs programs).  So the rules are read from the text:
-  - in offer_divided the moves home of the host part (pa_sched_home_part), their wait (pa_x_wait_begin), the plan
-    (pa_sched_plan) and its collection (layer_collect) stand before the claim;
+  - in offer_divided the moves home of the host part (pa_sched_home_own), their wait (own_moves_end, which parks), the
+    plan (pa_sched_plan) and its collection (layer_collect) stand before the claim;
   - between the claim and the run there is no return, wait, park, collection, plan, stress point or loss;
   - every collection in rt/c/pa68vec.c (a call pa_x_collect ()) stands in layer_collect, which takes pa_x_collect_quiet;
   - pa_x_collect_quiet (rt/c/pa68native.c) is the collection with pa_x_stop_world_quiet, which is the bare world stop of
@@ -37,11 +37,11 @@ def check(vec, nat, par):
     claim = body.index("pa_x_help_claim()")
     run = body.find("pa_x_help_run(", claim)
     if run < 0: return ["offer_divided: no run behind the claim"], 0, 0
-    for before in ("pa_sched_home_part(", "pa_x_wait_begin()", "pa_sched_plan(", "layer_collect()"):
+    for before in ("pa_sched_home_own(", "own_moves_end(", "pa_sched_plan(", "layer_collect()"):
         if before not in body[:claim]: bad.append("offer_divided: %s does not stand before the claim" % before)
     window = body[claim:run]
     for forbidden in ("return", "pa_x_wait_begin", "pa_x_collect", "pa_x_collect_quiet", "layer_collect", "stress_point", "met_loss",
-                      "pa_sched_plan", "park", "piece_wait", "be->wait"):
+                      "pa_sched_plan", "park", "piece_wait", "be->wait", "own_moves_end", "home_for_host", "pa_sched_home_own"):
         if re.search(r"(?<![\w>])" + re.escape(forbidden) + r"\b", window): bad.append("offer_divided: %s between the claim and its run" % forbidden)
     calls = [m.start() for m in re.finditer(r"\bpa_x_collect\(\)", vec)]
     if "static void layer_collect(void)" not in vec: return bad + ["rt/c/pa68vec.c: no layer_collect"], len(calls), len(window)
@@ -68,7 +68,8 @@ def check(vec, nat, par):
 PLANTS = [
     ("layer_collect takes the ordinary collection (F5)", "vec", "if (pa_x_collect_quiet) pa_x_collect_quiet(); else pa_x_collect();", "pa_x_collect();"),
     ("a collection of the layer beside layer_collect", "vec", "static void layer_collect(void)", "static void another_collect(void) { pa_x_collect(); }\nstatic void layer_collect(void)"),
-    ("the claim before the moves home (F4)", "vec", "  long hcomp = 0; int hr = sched ? pa_sched_home_part(", "  (void)pa_x_help_claim();\n  long hcomp = 0; int hr = sched ? pa_sched_home_part("),
+    ("the claim before the moves home (F4)", "vec", "  long hcomp = 0; void *hmark = NULL; int hr = sched ? pa_sched_home_own(", "  (void)pa_x_help_claim();\n  long hcomp = 0; void *hmark = NULL; int hr = sched ? pa_sched_home_own("),
+    ("the wait for the moves home between the claim and the run (F4)", "vec", "    int c = pa_x_help_claim();", "    int c = pa_x_help_claim(); hr = own_moves_end(best, hmark, hr);"),
     ("a wait between the claim and the run (F4)", "vec", "    int c = pa_x_help_claim();", "    int c = pa_x_help_claim(); pa_x_wait_begin(); pa_x_wait_end();"),
     ("a collection between the claim and the run (F4)", "vec", "    int c = pa_x_help_claim();", "    int c = pa_x_help_claim(); layer_collect();"),
     ("the quiet collection with the ordinary world stop", "nat", "void pa_x_collect_quiet(void) { collect_with(pa_x_stop_world_quiet); }", "void pa_x_collect_quiet(void) { collect_with(pa_x_stop_world); }"),

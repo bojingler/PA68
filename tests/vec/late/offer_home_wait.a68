@@ -1,0 +1,21 @@
+COMMENT offer_home_wait.a68 (V8e): a loop runs on a device once with short rows, so that its text is there.  Then a sum of rows is
+  made there, and its result comes home as soon as the launch has ended; and the loop's second turn needs more memory than
+  the device has room for, so what lies there of the rows it reads comes home for the host.  Before the sum's launch has
+  ended, a future's sum is queued behind it, and never ends: neither way home waits for it.  Nobody awaits the future COMMENT
+ACCESS ROWS
+BEGIN
+  INT n = 40000;
+  PURE PROC (INT32) INT32 usleep = NEST PURE C "usleep";
+  PROC mixed = (REF [] REAL a, b, c) REAL:
+    BEGIN [] REAL t = DPAR FOR i TO UPB a DO a[i] * 0.5 + b[i] + c[i] OD; t[1] + t[UPB t] END;
+  REF [] REAL x = VEC [1 : n] REAL, y = VEC [1 : n] REAL, z = VEC [1 : n] REAL, u = VEC [1 : 1000] REAL;
+  FOR i TO n DO x[i] := i; y[i] := 2 * i; z[i] := 1.0 OD; FOR i TO 1000 DO u[i] := i OD;
+  REAL short = mixed (u, u, u);
+  FUT REAL other = ASYNC BEGIN
+      INT k = LENG usleep (SHORTEN 900000); REF [] REAL w = VEC [1 : 1000] REAL; FOR i TO 1000 DO w[i] := i + k OD;
+      [] REAL v = w + w; v[1000]
+    END;
+  [] REAL s = x + x;
+  REAL long = mixed (x, y, z);
+  print ((fixed (short, 0, 1), " ", fixed (s[1] + s[n], 0, 1), " ", fixed (long, 0, 1), newline))
+END

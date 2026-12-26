@@ -1,0 +1,13 @@
+COMMENT two_beyond.a68 (V8e): two devices with shared memory.  A sum leaves its row on the first, whose second launch, over another row,
+  fails: new rows are made for the second device from then on, and a sum leaves one of them there.  The sum of both rows is
+  asked of the second device, which has no room for it: an operand comes home from each device, for the host, and each
+  is waited for where it lay COMMENT
+ACCESS ROWS, PARALLEL
+BEGIN
+  INT n = 70000;
+  REF [] REAL x = VEC [1 : n] REAL, w = VEC [1 : 2000] REAL; FOR i TO n DO x[i] := i OD; FOR i TO 2000 DO w[i] := i OD;
+  REAL one = sum_real (x), two = sum_real (w);
+  REF [] REAL y = VEC [1 : n] REAL; FOR i TO n DO y[i] := 2 * i OD;
+  REAL three = sum_real (y); [] REAL p = x + y;
+  print ((fixed (one, 0, 1), " ", fixed (two, 0, 1), " ", fixed (three, 0, 1), " ", fixed (p[1] + p[n], 0, 1), newline))
+END

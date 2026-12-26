@@ -203,6 +203,28 @@ def configs_listed():
         # for: under slow moves the host faults the one element of the result it reads, and nothing of that row)
         Config("bodies: a row that goes home beside a launch that never ends", "body_busy_late", ["body_return_wait"], tune="always,launch_limit=1000", env=dict(QUICK, PA68_WORKERS="4"),
                want={"native": [r"bodies 1: 1 done on a device;"]}, never={"native": [r"set aside: "]}, paths=("native",), limit=60, log_want={"native": [r"^pa68 sched: prefetch .* why=return"]}),
+        # (V8e) and for an operation of the library whose result goes home, and a loop beyond the budget, whose rows do
+        Config("an operation's result and a loop's rows go home beside a launch that never ends", "body_busy_late3", ["offer_home_wait"], tune="always,launch_limit=1000",
+               env=dict(QUICK, PA68_WORKERS="4", PA68_VEC_MEMORY="1100K"), want={"native": [r"offers 1: 1 done on a device;", r"bodies 2: 1 done on a device; 1 beyond the budget;"]}, never={"native": [r"set aside: "]}, paths=("native",), limit=60,
+               log_want={"native": [r"^pa68 sched: prefetch .* why=result", r"^pa68 sched: prefetch .* why=host_work"]}),
+        # (V8e) what a loop beyond the budget reads is waited for (a host that did not would meet four granules more on the device), and
+        # a loss that this wait alone tells is known at once: the device set aside, the row the host's
+        Config("a loop's rows go home for the host, slow moves", "body_slowmove", ["offer_home_host"], tune="always", env=dict(QUICK, PA68_WORKERS="4", PA68_VEC_MEMORY="1100K"),
+               want={"native": [r"bodies 1: 1 beyond the budget;", r"host faults 1 "]}, paths=("native",), limit=60, log_want={"native": [r"^pa68 sched: prefetch .* why=host_work"]}),
+        Config("a device lost when a loop's rows go home for the host", "body_lost_home2", ["offer_home_host"], tune="always", env=dict(QUICK, PA68_WORKERS="4", PA68_VEC_MEMORY="1100K"),
+               want={"native": [r"bodies 1: 1 beyond the budget;", r"set aside: it was lost during a computation", r"rows of the host's given for a launch given up or lost 1\b"]}, paths=("native",), limit=60),
+        # (the review of V8e, 1) two devices: what lies on the first goes home for an operation that the second was asked, and is waited for where
+        # it lies, by a mark of that device (at the other the wait lasts launch_limit); a loss on the way is the first device's; and an operand
+        # from each device, both slow (without the wait the host meets nine granules more)
+        *[Config("two devices: a row goes home from the one that was not asked, %s workers" % w, "two_home", ["two_home"], tune="model,min_shared=0,launch_limit=1000", env={"PA68_WORKERS": w},
+                 want={"native": [r"offers 4: 4 the model chose the host;", r"bodies 4: 4 done on a device;", r"host faults 4 "]}, never={"native": [r"set aside: "]}, paths=("native",), limit=60,
+                 log_want={"native": [r"^pa68 sched: prefetch .* why=host_work"]}) for w in ("1", "4")],
+        Config("two devices: the one that was not asked is lost on the way", "two_lost", ["two_home"], tune="model,min_shared=0,launch_limit=1000", env={"PA68_WORKERS": "4"},
+               want={"native": [r'device sim 0 "sim two, the first lost" .*: set aside: it was lost during a computation', r"device sim 1 .*: attached", r"offers 4: 4 the model chose the host;"]},
+               paths=("native",), limit=60, log_want={"native": [r"^pa68 sched: prefetch .* why=host_work"]}),
+        Config("two devices: an operand goes home from each", "two_broken", ["two_beyond"], tune="always,piece=768K,launch_limit=1000", env={"PA68_WORKERS": "4", "PA68_VEC_MEMORY": "1M"},
+               want={"native": [r"offers 4: 2 done on a device; 1 beyond the budget; 1 a device failed;", r"host faults [01] "]}, never={"native": [r"host faults (?:[2-9]|\d\d)"]}, paths=("native",), limit=60,
+               log_count={"native": [(r"^pa68 sched: prefetch .* why=host_work", 2)]}),
         Config("bodies: a row that goes home, slow moves", "body_slowmove", ["body_return_home"], tune="always", env={"PA68_WORKERS": "4"},
                want={"native": [r"bodies 1: 1 done on a device;", r"host faults 1 "]}, paths=("native",), limit=60),
         # (F3) dear marked iterations that the first chunk did not foresee: their chunk is split among the workers
@@ -318,6 +340,8 @@ def configs_listed():
         # faults: split_home's map is divided behind a sum that left its operand on the device whole)
         Config("split, the host's part home first", "split", ["split_home"], tune="always,split=0.5", paths=("native",),
                want={"native": [DIVIDED, r"host faults 0 "]}, never={"native": [r"host faults [1-9]"]}),
+        # (V8e) and it waits for them, and for the result's head, which it reads
+        Config("split, the host's part home first, slow moves", "split_slowmove", ["split_home"], tune="always,split=0.5", paths=("native",), want={"native": [DIVIDED, r"host faults 0 "]}),
         # (contract 1 and 3 where the device fails, is late or is lost during a division: as a whole computation's)
         Config("split, a device lost, shared memory", "split_lost", ["split_maps"], tune="always,split=0.5", want={"c": [r"1 a device was lost;"]},
                expect={("split_maps", "native"): LOST}),
@@ -566,6 +590,10 @@ def configs_listed():
         # with moves that take their time (sched_slowmove.rec) a host that did not wait would fault
         Config("sched: results behind slow moves", "sched_slowmove", ["results"], env={"PA68_VEC_MEMORY": "4M"}, paths=("native",), want={"any": [r"host faults 0 "]}),
         Config("sched: returns behind slow moves", "sched_slowmove", ["returns"], env={"PA68_VEC_MEMORY": "4M"}, paths=("native",), want={"any": [r"host faults 2 "]}),
+        # (V8e) and what a computation cut into pieces kept on the device goes home at its end (a host that did not wait meets twelve granules
+        # there; what streamed home behind the last piece nobody waits for: at most five)
+        Config("pieces: a row returned at the end, slow moves", "sched_slowmove", ["pieces_return"], env={"PA68_VEC_MEMORY": "900K"}, paths=("native",),
+               want={"any": [r"host faults [0-6] ", r"computations cut into pieces: 2,"]}, log_want={"native": [r"^pa68 sched: prefetch .* why=return"]}),
         Config("sched: the history of more than 1024 sites", "sched", ["manysites"], tune="always,min_shared=512", env={"PA68_VEC_SITES": "off"}, paths=("native",),
                log_count={"native": [(r" -> host why=history unoffered$", 1100)]}),
         Config("sched: rows that died on a full device, a collection that gives the room back", "sched", ["collect"], env={"PA68_VEC_MEMORY": "1M"}, paths=("native",),
@@ -667,6 +695,9 @@ def main():
         if p.returncode != 0: fail(f"{name} ({path}{' --opt' if opt else ''}): the compilation ended with {p.returncode}: {p.stderr[-300:]!r}")
         else: exes[job] = exe
     jobs = [(n, path, opt) for n in names for path in ("native", "c") for opt in (False, True)]
+    if a.only:   # (what the configurations named run, no other program)
+        need = {(n, path) for c in configs() if a.only in c.name for n in c.programs for path in c.paths}
+        jobs = [j for j in jobs if (j[0], j[1]) in need or a.only in "sweep " + j[0]]
     with ThreadPoolExecutor(max_workers=a.jobs) as pool: list(pool.map(compile_one, jobs))
     runs = []
     for c in configs():

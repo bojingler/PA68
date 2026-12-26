@@ -1,0 +1,15 @@
+COMMENT offer_home_host.a68 (V8e): what a sum of rows left on a device comes home for a loop that the device has no room for, and the
+  device is lost behind that move, which only the wait for it tells: the device is set aside at once, and the host computes
+  the loop COMMENT
+ACCESS ROWS
+BEGIN
+  INT n = 40000;
+  PROC mixed = (REF [] REAL a, b, c) REAL:
+    BEGIN [] REAL t = DPAR FOR i TO UPB a DO a[i] * 0.5 + b[i] + c[i] OD; t[1] + t[UPB t] END;
+  REF [] REAL x = VEC [1 : n] REAL, y = VEC [1 : n] REAL, z = VEC [1 : n] REAL;
+  FOR i TO n DO x[i] := i; y[i] := 2 * i; z[i] := 1.0 OD;
+  [] REAL s = x + x;
+  print ((fixed (s[1] + s[n], 0, 1), newline));
+  REAL long = mixed (x, y, z);
+  print ((fixed (long, 0, 1), newline))
+END

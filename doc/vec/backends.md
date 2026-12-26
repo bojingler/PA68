@@ -178,7 +178,8 @@ discarded page costs a fresh fault on either side.
 - The copies have a stream of their own, which a launch waits for by an event.
 - The flag is a word of pinned memory that the kernels write.
 - The marks lie in the device's own memory: an atomic operation on the host's is not one for the host.
-- What a loop has moved home behind its launch goes by the copies' stream, where no kernel stands before it.
+- What a computation has moved home for the host goes by the copies' stream, where no kernel stands before it. The host
+  waits for these moves alone.
 - An event before the kernels and one behind them say when a launch began and ended.
 
 ### The text of a body

@@ -968,6 +968,28 @@ typedef struct { pa_vec_launch *l; void *ba, *bb, *br; long comp; int planned, l
    device does (late: the launch is this piece's own, not work behind another's).  (G2) What the device has not been seen to
    end (the launch, copies queued before a refusal) keeps its record, buffers and blocks until it has, as the whole's path
    keeps them (keep_pending); the rest piece_free frees */
+/* the moves home that a computation queued for itself on device i have run (r: what the scheduler said of them, mark: theirs, which only this
+   device knows, NULL none); not what other tasks have queued.  PA_SCHED_LOST where the device was lost, else 0 */
+static int own_moves_end(int i, void *mark, int r) {
+  pa_vec_device *d = &devices[i]; const pa_vec_backend *be = backend_of[i];
+  if (mark) {
+    pa_x_wait_begin(); int w = mark == PA_VEC_ALL_MOVES ? be->wait(d, launch_limit, NULL) : be->moved(d, launch_limit, mark); pa_x_wait_end();
+    if (w == PA_VEC_LOST) r = PA_SCHED_LOST;
+  }
+  return r == PA_SCHED_LOST ? r : 0;
+}
+/* what of the ranges lies on a device comes home, for the host is to do the work: from whichever device it lies on, waited for there.  The
+   devices that were lost on the way, a bit each; 0 none */
+_Static_assert(VEC_DEVICES <= PA_SCHED_WAYS, "a line for every device");
+static unsigned home_for_host(const pa_sched_range *w, int nw, long *comp) {
+  pa_sched_way way[PA_SCHED_WAYS]; int n = pa_sched_home_ways(w, nw, comp, way); unsigned lost = 0;
+  for (int k = 0; k < n; k++) {
+    int i = (int)(way[k].d - devices);
+    if (own_moves_end(i, way[k].mark, way[k].lost ? PA_SCHED_LOST : 0) == PA_SCHED_LOST) lost |= 1u << i;
+  }
+  return lost;
+}
+static void met_losses(unsigned lost, int slot) { for (int i = 0; i < ndevices; i++) if (lost >> i & 1) met_loss(i, slot); }
 /* (V8b) what a launch took of the device, as the layer sees it: its end is now (every launch has its waiter, who asks at once) */
 static _Atomic int64_t ended_at[VEC_DEVICES];   /* nanoseconds: when the last launch was seen to end */
 static double launch_took(int i, double queued_at) {
@@ -1103,8 +1125,7 @@ static int64_t offer_pieces(int slot, int best, int kind, int op, int skeleton, 
                                     X177d, S1): the rules behind it, once, where the device did it all (a sum's nodes home: the
                                     layer adds them); its line alone where it stopped */
     pa_sched_range sw[3] = { { a, whole, 0 }, { b, b ? whole : 0, 0 }, { res, rbytes, 1 } };
-    int dr = pa_sched_done_mode(d, sw, 3, 0, whole_ok, 3, cut_id, pg * g, 0, 0);
-    if (dr == 1) { pa_x_wait_begin(); if (be->wait(d, launch_limit, NULL) == PA_VEC_LOST) dr = PA_SCHED_LOST; pa_x_wait_end(); }
+    void *mark = NULL; int dr = pa_sched_finish_own(d, sw, 3, whole_ok, cut_id, pg * g, &mark); dr = own_moves_end(best, mark, dr);
     if (dr == PA_SCHED_LOST) code = PA_VEC_LOST;
   }
   if (whole_ok) {
@@ -1120,9 +1141,8 @@ static int64_t offer_pieces(int slot, int best, int kind, int op, int skeleton, 
   if (beyond) {   /* a piece found no room beside what other computations pin: the host does the whole */
     held_refs[slot][0] = NULL;
     pa_sched_range hw[2] = { { a, whole, 0 }, { b, b ? whole : 0, 0 } }; long hk = 0;
-    int hr = pa_sched_home(hw, b ? 2 : 1, &hk);
-    if (hr == 1) { pa_x_wait_begin(); if (be->wait(d, launch_limit, NULL) == PA_VEC_LOST) hr = PA_SCHED_LOST; pa_x_wait_end(); }
-    if (hr == PA_SCHED_LOST) { outcome(O_LOST); met_loss(best, slot); return 0; }
+    unsigned lost = home_for_host(hw, b ? 2 : 1, &hk);
+    if (lost) { outcome(O_LOST); met_losses(lost, slot); return 0; }
     return outcome(O_BUDGET);
   }
   switch (code) {
@@ -1337,8 +1357,8 @@ static int64_t offer_divided(int slot, int best, int kind, int op, int skeleton,
      own granules (the review of X177f, F2: the whole unit went home, and the plan below brought the head back) */
   pa_sched_range hw[3] = { { a + k * 8, (size_t)(n - k) * 8, 0 }, { b ? b + k * 8 : NULL, b ? (size_t)(n - k) * 8 : 0, 0 },
                            { sum ? NULL : res + k * 8, sum ? 0 : (size_t)(n - k) * 8, 1 } };
-  long hcomp = 0; int hr = sched ? pa_sched_home_part(hw, 3, &hcomp) : 0;
-  if (hr == 1) { pa_x_wait_begin(); if (be->wait(d, launch_limit, NULL) == PA_VEC_LOST) hr = PA_SCHED_LOST; pa_x_wait_end(); }
+  long hcomp = 0; void *hmark = NULL; int hr = sched ? pa_sched_home_own(hw, 3, &hcomp, &hmark) : 0;
+  hr = own_moves_end(best, hmark, hr);
   if (hr == PA_SCHED_LOST) lost_home = 1;
   /* the device's part: planned (its moves, pins), launched.  A sum's cut is a node boundary of PARALLEL's tree, inside a
      granule of the row (the collector's block begins 16 bytes into its granule): that granule is the host's part's (it
@@ -1397,8 +1417,7 @@ static int64_t offer_divided(int slot, int best, int kind, int op, int skeleton,
   if (refused && failed < 0) failed = k;   /* (the host's part would not give an element: the library's text does the whole) */
   int whole_ok = code == PA_VEC_OK && !beyond && ok_all && failed < 0;
   if (planned) {
-    int dr = pa_sched_done(d, sw, 3, comp, whole_ok);
-    if (dr == 1) { pa_x_wait_begin(); if (be->wait(d, launch_limit, NULL) == PA_VEC_LOST) dr = PA_SCHED_LOST; pa_x_wait_end(); }
+    void *mark = NULL; int dr = pa_sched_done_own(d, sw, 3, comp, whole_ok, &mark); dr = own_moves_end(best, mark, dr);
     if (dr == PA_SCHED_LOST) code = PA_VEC_LOST;
   }
   if (whole_ok && code == PA_VEC_OK && sum) {
@@ -1428,9 +1447,8 @@ static int64_t offer_divided(int slot, int best, int kind, int op, int skeleton,
   if (beyond) {   /* the head found no room beside what other computations pin: the host does the whole (the scheduler's device only) */
     held_refs[slot][0] = NULL;
     pa_sched_range ow[2] = { { a, (size_t)n * 8, 0 }, { b, b ? (size_t)n * 8 : 0, 0 } }; long ok2 = 0;
-    int hr2 = pa_sched_home(ow, b ? 2 : 1, &ok2);
-    if (hr2 == 1) { pa_x_wait_begin(); if (be->wait(d, launch_limit, NULL) == PA_VEC_LOST) hr2 = PA_SCHED_LOST; pa_x_wait_end(); }
-    if (hr2 == PA_SCHED_LOST) { outcome(O_LOST); met_loss(best, slot); return 0; }
+    unsigned lost = home_for_host(ow, b ? 2 : 1, &ok2);
+    if (lost) { outcome(O_LOST); met_losses(lost, slot); return 0; }
     return outcome(O_BUDGET);
   }
   int64_t r = 0;
@@ -1489,9 +1507,7 @@ static int64_t offer_on(int slot, int kind, int op, int skeleton, int checks, co
     }
     if (th < 0) return outcome(O_UNKNOWN);
     if (!(tb * margin < th)) {
-      if (!plan_driver) { long k = 0; int hr = pa_sched_home(hw, b ? 2 : 1, &k);
-        if (hr == 1) { pa_x_wait_begin(); if (backend_of[best]->wait(&devices[best], launch_limit, NULL) == PA_VEC_LOST) hr = PA_SCHED_LOST; pa_x_wait_end(); }
-        if (hr == PA_SCHED_LOST) met_loss(best, -1); }   /* (X177c) what lies on the device comes home by prefetches, not by the host's faults */
+      if (!plan_driver) { long k = 0; met_losses(home_for_host(hw, b ? 2 : 1, &k), -1); }   /* (X177c) what lies on a device comes home by prefetches, not by the host's faults */
       return outcome(O_HOST);
     }
   }
@@ -1519,9 +1535,7 @@ static int64_t offer_on(int slot, int kind, int op, int skeleton, int checks, co
     while ((pr = pa_sched_plan(d, sw, 3, collected, &comp)) == PA_SCHED_COLLECT) { collected = 1; if (may_collect()) { layer_collect(); } }
     if (pr == PA_SCHED_BEYOND) {   /* (the host does it: what of the operands lies on the device comes home first) */
       held_refs[slot][0] = NULL;
-      int hr = pa_sched_home(sw, 2, &comp);
-      if (hr == 1) { pa_x_wait_begin(); if (be->wait(d, launch_limit, NULL) == PA_VEC_LOST) hr = PA_SCHED_LOST; pa_x_wait_end(); }
-      if (hr == PA_SCHED_LOST) met_loss(best, slot);
+      met_losses(home_for_host(sw, 2, &comp), slot);
       return outcome(O_BUDGET);
     }
     if (pr == PA_SCHED_LOST) { outcome(O_LOST); met_loss(best, slot); return 0; }
@@ -1564,8 +1578,8 @@ static int64_t offer_on(int slot, int kind, int op, int skeleton, int checks, co
   int64_t r = 0, failed = l ? l->failed : -1;
   if (l) free(l);
   be->dev_free(d, ba); be->dev_free(d, bb); be->dev_free(d, br);
-  int dr = planned ? pa_sched_done(d, sw, 3, comp, code == PA_VEC_OK && failed < 0) : 0;   /* (X177c) unpinned; returns, advice: the moves home waited for */
-  if (dr == 1) { pa_x_wait_begin(); if (be->wait(d, launch_limit, NULL) == PA_VEC_LOST) dr = PA_SCHED_LOST; pa_x_wait_end(); }
+  void *mark = NULL; int dr = planned ? pa_sched_done_own(d, sw, 3, comp, code == PA_VEC_OK && failed < 0, &mark) : 0;   /* (X177c) unpinned; returns, advice: the moves home waited for */
+  dr = own_moves_end(best, mark, dr);
   if (dr == PA_SCHED_LOST) code = PA_VEC_LOST;   /* (a move home met the lost device: D89, and the host does the work) */
   if (code != PA_VEC_LOST) stress_point();   /* (a lost device collects by itself: met_loss) */
   switch (code) {
@@ -1877,19 +1891,10 @@ static void host_row(pa_dpar_for_args *a, void *row, const void *desc, int64_t k
    Marks near each other are one range, the nearer the more there are, so that a launch's marks are never more than RANGES of
    them.  PA_SCHED_LOST where the device was lost: nothing of the result has been written yet, and the loop is computed again */
 #define BRING_RANGES 32
-/* the moves home that a loop queued behind its launch have run (r: what the scheduler said of them, mark: theirs, NULL none); not what
-   other tasks have queued.  PA_SCHED_LOST where the device was lost, else 0 */
-static int own_moves_end(pa_vec_device *d, const pa_vec_backend *be, void *mark, int r) {
-  if (mark) {
-    pa_x_wait_begin(); int w = mark == PA_VEC_ALL_MOVES ? be->wait(d, launch_limit, NULL) : be->moved(d, launch_limit, mark); pa_x_wait_end();
-    if (w == PA_VEC_LOST) r = PA_SCHED_LOST;
-  }
-  return r == PA_SCHED_LOST ? r : 0;
-}
-static int bring_marked(pa_vec_device *d, const pa_vec_backend *be, long comp, const char *res, int64_t es, const int64_t *m, int64_t nm, int64_t n, int all) {
+static int bring_marked(int i, long comp, const char *res, int64_t es, const int64_t *m, int64_t nm, int64_t n, int all) {
   pa_sched_range w[BRING_RANGES]; int nw;
   if (es <= 0) return 0;   /* (nothing is written) */
-  for (int64_t gap = d->granule > es ? d->granule / es : 1; ; gap *= 4) {
+  for (int64_t gap = devices[i].granule > es ? devices[i].granule / es : 1; ; gap *= 4) {
     nw = 0; int64_t first = m[0], last = all ? n - 1 : m[0], k = 1;
     for (; !all && k <= nm && nw < BRING_RANGES; k++)
       if (k < nm && m[k] - last <= gap) last = m[k];
@@ -1898,7 +1903,7 @@ static int bring_marked(pa_vec_device *d, const pa_vec_backend *be, long comp, c
     if (all || k > nm) break;
   }
   void *mark = NULL; int r = pa_sched_home_own(w, nw, &comp, &mark);   /* (under the computation's own number: sched-check holds the ranges to its result) */
-  return own_moves_end(d, be, mark, r);
+  return own_moves_end(i, mark, r);
 }
 static int vec_body(void *args, const pa_vecbody *dev, int64_t done, double ns_each, void *row, const void *desc, int64_t **marks, int64_t *count) {
   *marks = NULL; *count = done;
@@ -1969,10 +1974,9 @@ static int vec_body(void *args, const pa_vecbody *dev, int64_t done, double ns_e
     int collected = 0, pr;
     while ((pr = pa_sched_plan(d, w, nw, collected, &comp)) == PA_SCHED_COLLECT) { collected = 1; if (may_collect()) layer_collect(); }
     if (pr == PA_SCHED_BEYOND) {
-      int hr = pa_sched_home(w, nw - 1, &comp);
-      if (hr == 1) { pa_x_wait_begin(); if (be->wait(d, launch_limit, NULL) == PA_VEC_LOST) hr = PA_SCHED_LOST; pa_x_wait_end(); }
+      unsigned lost = home_for_host(w, nw - 1, &comp);
       body_outcome(B_BUDGET);
-      if (hr == PA_SCHED_LOST) { host_row(a, row, desc, 0); met_loss(i, -1); return -1; }   /* (F3: the whole loop on the host) */
+      if (lost) { host_row(a, row, desc, 0); met_losses(lost, -1); return -1; }   /* (F3: the whole loop on the host) */
       return 0;
     }
     if (pr == PA_SCHED_LOST) { host_row(a, row, desc, 0); body_outcome(B_LOST); met_loss(i, -1); return -1; }
@@ -2055,12 +2059,12 @@ static int vec_body(void *args, const pa_vecbody *dev, int64_t done, double ns_e
   } else { free(bl); be->dev_free(d, ba); be->dev_free(d, bb); be->dev_free(d, br); }
   if (planned) {   /* (V8a: with marks too, the result's part lies on the device; what goes home at once is waited for, and nothing else) */
     void *mark = NULL; int dr = pa_sched_done_own(d, w, nw, comp, code == PA_VEC_OK, &mark);
-    if (own_moves_end(d, be, mark, dr) == PA_SCHED_LOST) code = PA_VEC_LOST;
+    if (own_moves_end(i, mark, dr) == PA_SCHED_LOST) code = PA_VEC_LOST;
   }
   int64_t least = failed >= 0 ? failed - first : 0, back = failed < 0 ? 0 : nm > 0 ? nm : n - least;   /* (V8a) how many come back to the host */
   if (code == PA_VEC_OK && failed >= 0) {
     pa_sched_note("redo k=%ld n=%lld es=%lld marks=%lld least=%lld", planned ? comp : 0, (long long)n, (long long)a->es, (long long)(nm > 0 ? nm : -1), (long long)(nm > 0 ? m[0] : least));
-    if (planned && bring_marked(d, be, comp, res, a->es, nm > 0 ? m : &least, nm, n, nm <= 0) == PA_SCHED_LOST) code = PA_VEC_LOST;
+    if (planned && bring_marked(i, comp, res, a->es, nm > 0 ? m : &least, nm, n, nm <= 0) == PA_SCHED_LOST) code = PA_VEC_LOST;
   }
   if (code != PA_VEC_OK) { free(m); m = NULL; }
   if (code != PA_VEC_LOST) stress_point();

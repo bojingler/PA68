@@ -184,6 +184,9 @@ def configs_listed(lib):
         Config("marked iterations beside a launch that never ends", ["../late/body_marks_wait"], fake="slow:1,late:2", tune="always,min_shared=0,launch_limit=1000", env=dict(vec_check.QUICK, PA68_WORKERS="4"),
                want={"any": [r"bodies 1: 1 done but for marked iterations;"]}, never={"any": [r"set aside: "]}, paths=("native",), device=False, limit=60,
                sched=True, log_want={"any": [r"^pa68 sched: prefetch .* why=host_part", r"^pa68 sched: log-end why=exit offers=1$"]}),   # (F5: the end says that a loop is in the layer)
+        Config("an operation's result and a loop's rows go home beside a launch that never ends", ["../late/offer_home_wait"], fake="slow:2,late:3", tune="always,min_shared=0,launch_limit=1000",
+               env=dict(vec_check.QUICK, PA68_WORKERS="4", PA68_VEC_MEMORY="1100K"), want={"any": [r"offers 1: 1 done on a device;", r"bodies 2: 1 done on a device; 1 beyond the budget;"]}, never={"any": [r"set aside: "]}, paths=("native",), device=False, limit=60,
+               sched=True, log_want={"any": [r"^pa68 sched: prefetch .* why=result", r"^pa68 sched: prefetch .* why=host_work"]}),   # (V8e)
         Config("a row that goes home beside a launch that never ends", ["../late/body_return_wait"], fake="slow:1,late:2", tune="always,min_shared=0,launch_limit=1000", env=dict(vec_check.QUICK, PA68_WORKERS="4"),
                want={"any": [r"bodies 1: 1 done on a device;"]}, never={"any": [r"set aside: "]}, paths=("native",), device=False, limit=60, sched=True, log_want={"any": [r"^pa68 sched: prefetch .* why=return"]}),
         # (no memory for a launch's marks, the last it asks for; and the device lost while their head, and their numbers, are read)

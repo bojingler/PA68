@@ -94,9 +94,6 @@ decision D105).
   the modes have 128 (GNU Algol 68's `LONG BITS` has 64): what they should be is not decided.
 - [later] An operation of the library with one element that a device would not give is computed whole by the host: a part
   redone would pay only under `--check=no-real`, where a program goes on behind such an element.
-- [0.6.0] An operation of the library, and a loop beyond the budget, wait until the device has nothing to do before the
-  host reads a small result or rows that come home for it. They could wait for their own moves alone, as a loop's marked
-  iterations do (`move_home` and `moved` of a backend).
 - [later] The model takes an iteration's cost from the loop's first chunk, some microseconds of it. Where the result lies in
   shared memory, that chunk pays for the first touch of a page, and a short loop looks many times dearer than it is.
 - [Beta 2] Bodies beyond V7: pieces of a body whose working set exceeds the budget (it reads every captured row whole),

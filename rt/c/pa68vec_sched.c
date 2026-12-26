@@ -83,7 +83,7 @@
 #include "pa68vec.h"
 extern int32_t pa68_gc_in_use(const void *p);
 
-#define SCHED_DEVICES 8
+#define SCHED_DEVICES PA_SCHED_WAYS
 #define WHERE_CHUNK 256          /* granules asked of `where` at a time */
 #define RETURN_FIRST 16          /* a unit of at most this many granules goes home whole at its first return where nothing is known */
 #define PROBE_CAP 8              /* (the review of X177d, C1) the return rule's probe interval doubles up to this many returns */
@@ -1031,6 +1031,7 @@ int pa_sched_done(const pa_vec_device *d, const pa_sched_range *w, int nw, long 
 int pa_sched_done_own(const pa_vec_device *d, const pa_sched_range *w, int nw, long comp, int ok, void **own) { return done_mode(d, w, nw, comp, ok, 0, 0, 0, 0, 0, own); }
 int pa_sched_done_mode(const pa_vec_device *d, const pa_sched_range *w, int nw, long comp, int ok, int mode, long cut, int64_t piece,
                        int64_t keep, int shared) { return done_mode(d, w, nw, comp, ok, mode, cut, piece, keep, shared, NULL); }
+int pa_sched_finish_own(const pa_vec_device *d, const pa_sched_range *w, int nw, int ok, long cut, int64_t piece, void **own) { return done_mode(d, w, nw, 0, ok, 3, cut, piece, 0, 0, own); }
 static int done_mode(const pa_vec_device *d, const pa_sched_range *w, int nw, long comp, int ok, int mode, long cut, int64_t piece, int64_t keep, int shared, void **own) {
   lock_mu();
   int dev = sched_dev_of(d), moved = 0, lost = 0;
@@ -1108,18 +1109,29 @@ end:
 }
 /* the host does the computation: what of its operands lies on a device comes home first, by prefetches; 1 where moves were
    queued (the layer waits for them before the host reads), PA_SCHED_LOST where one met a lost device */
+static int home_ways(const pa_sched_range *w, int nw, long *comp, pa_sched_way *way, int own);
 int pa_sched_home(const pa_sched_range *w, int nw, long *comp) {
+  pa_sched_way way[PA_SCHED_WAYS]; int n = home_ways(w, nw, comp, way, 0);
+  for (int j = 0; j < n; j++) if (way[j].lost) return PA_SCHED_LOST;
+  return n > 0;
+}
+int pa_sched_home_ways(const pa_sched_range *w, int nw, long *comp, pa_sched_way *way) { return home_ways(w, nw, comp, way, 1); }
+static int home_ways(const pa_sched_range *w, int nw, long *comp, pa_sched_way *way, int own) {
   lock_mu();
-  long k = *comp ? *comp : next_comp++; *comp = k; int moved = 0, lost = 0;
+  long k = *comp ? *comp : next_comp++; *comp = k; int n = 0;
   if (logging) { char ws[W_TEXT]; w_text(ws, sizeof ws, w, nw); say("host k=%ld w=%s", k, ws); }
-  for (int j = 0; j < nw && !lost; j++) {
+  for (int j = 0; j < nw; j++) {
     sunit *u = w[j].p ? unit_at((uintptr_t)w[j].p) : NULL;
     if (!u || u->dev < 0 || u->seen_home == k) continue;
     u->seen_home = k;
-    if (unit_on_device(u)) { say("home k=%ld u=%d", k, u->id); lost = send_home(u->dev, u, NULL, 0, k, "host_work", NULL) == PA_VEC_LOST; moved = 1; }
+    if (!unit_on_device(u)) continue;
+    int i = 0; while (i < n && way[i].d != devs[u->dev].d) i++;
+    if (i == n) way[n++] = (pa_sched_way){ devs[u->dev].d, NULL, 0 };
+    if (way[i].lost) continue;
+    say("home k=%ld u=%d", k, u->id); way[i].lost = send_home(u->dev, u, NULL, 0, k, "host_work", own ? &way[i].mark : NULL) == PA_VEC_LOST;
   }
   unlock_mu();
-  return lost ? PA_SCHED_LOST : moved;
+  return n;
 }
 /* (X177f; the review's F2) a division's host part: of each range only the granules it covers come home (the unit's
    others stay where they lie: the device's part, planned behind, needs them there); 1 where a move was queued */

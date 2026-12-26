@@ -1,0 +1,12 @@
+COMMENT two_home.a68 (V8e): two devices with shared memory.  A dear loop runs on the first and reads a row, which then lies there.  A
+  sum of rows with it is the host's work by the model, and the second device, with the faster bus, is the one the
+  sum was asked of: the row comes home from the first, and is waited for there.  The loop's own row is not held any more by
+  then, so a first device lost on that way takes nothing with it, and the program goes on COMMENT
+ACCESS ROWS
+BEGIN
+  INT m = 9000; REAL s := 0;
+  REF [] REAL x = VEC [1 : m] REAL, z = VEC [1 : m] REAL; FOR i TO m DO x[i] := i; z[i] := i OD;
+  PROC dear = REAL: BEGIN [] REAL a = DPAR FOR i TO m DO REAL v := x[i]; TO 2000 DO v := v * 0.5 + 1.0 OD; v OD; a[m] END;
+  TO 4 DO s +:= dear; [] REAL p = x + z; s +:= p[m] OD;
+  print ((fixed (s, 0, 1), newline))
+END

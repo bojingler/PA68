@@ -7,6 +7,9 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-26
 
+- **V8e**: an operation of the library whose result goes home at once, and a computation that the host does because a device
+  has no room for it, waited until the device had nothing at all to do, other tasks' launches included. They wait for their
+  own moves home alone now.
 - **V8b**: the bodies of `DPAR FOR` loops with integers and bits of 128 bits, with `SHL`, `SHR`, `ELEM`, `BIN`, `LENG` and
   `SHORTEN` of bits run on devices, with the host's bits: 128 bits as two words, a carry by comparison, the product and
   the quotient by functions in the loop's text. The model counts what such an operation costs a device beyond the

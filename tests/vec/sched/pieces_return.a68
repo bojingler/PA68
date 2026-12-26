@@ -1,0 +1,11 @@
+COMMENT pieces_return - (V8e) a row that the program writes again before every sum of it, and that the device cannot hold whole
+  (PA68_VEC_MEMORY=900K): the sums are cut into pieces, and what the last of them kept on the device goes home at the end of
+  the whole computation.  The layer waits for it: under slow moves the program's writes would meet it on the device COMMENT
+ACCESS ROWS, PARALLEL
+BEGIN
+  INT n = 120000; VEC [1 : n] REAL a;
+  FOR t TO 2 DO
+    FOR i TO n DO a[i] := t + 0.5 * (i MOD 4) OD;
+    print ((fixed (sum_real (a), 0, 1), newline))
+  OD
+END
