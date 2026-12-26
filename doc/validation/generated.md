@@ -315,6 +315,9 @@ Of every program the tools write versions with one fault, and the reference inte
 `--model-only` makes the programs of a seed and runs their model alone. A candidate that the model cannot finish is left
 out, and the next one is drawn.
 
+So is a candidate that prints too little or hardly invokes a module. The candidates go on until one is worth a run, so
+every seed has its programs. The last line names those that took many.
+
 ### What they do not make
 
 - jumps into the prelude of a module that is done;

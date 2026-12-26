@@ -35,6 +35,8 @@ Usage: mod-gen.py --build STAGE0 [--kind ranges|publicized] [--seed N] [--count 
                   [--out DIR] [--opts a,b] [--model-only]
 --model-only makes the programs and runs their model and asks no engine: the generator and the model checked on a
 seed's programs in seconds (a candidate whose model recursed deeper than the interpreter goes once ended the tool).
+(X269c) Every seed has its programs: candidates are drawn until one is worth a run, and the last line says how many
+programs needed more of them than the tool once drew (seed 3591 of the kind publicized has such a one).
 Program k of a seed is made with the options of its place in a round of three: none; `parjump` (parallel clauses stand
 in the program's own flow only, and their constituents may jump out of the clause, to `fin` or `stop`, and call every
 routine); `genpk,parjump` (one to three packet modules of the program's own, with modules in their preludes).  --opts
@@ -1113,8 +1115,9 @@ class Model:
         return "".join(l + "\n" for l in self.lines)
 
 UNINIT = [0]
+USUAL, MOST = 400, 10000   # (X269c: the candidates drawn before the tool gave a seed up, and now; modpub.make says why)
 def make2(seed, opts=()):
-    for attempt in range(400):
+    for attempt in range(MOST):
         g = Gen(seed * 1000 + attempt, opts); p = g.program()
         if g.nmods == 0: continue
         m = Model(g.decl, p[1])
@@ -1129,7 +1132,7 @@ def make2(seed, opts=()):
         if not stats.get("invocation of a module of a range"): continue
         g.note("programs"); g.attempt = attempt; g.undefined = m.failed
         return p, g, out, m.stats
-    raise Exception("no program for seed %d" % seed)
+    raise SystemExit("mod-gen: none of %d candidates of seed %d is a program worth a run (options: %s)" % (MOST, seed, ",".join(opts) or "none"))
 
 def make(seed, opts=()):
     p, g, out, stats = make2(seed, opts)
@@ -1154,7 +1157,7 @@ def main():
     out = a.out or tempfile.mkdtemp(prefix="pa68mod."); os.makedirs(out, exist_ok=True)
     build = os.path.abspath(a.build); prelude = os.path.abspath(a.prelude); engines = [e for e in a.engines.split(",") if e]
     # the programs and what the model says of them, one after the other (the generator keeps counts)
-    made = []; shapes = {}; stats = {}
+    made = []; shapes = {}; stats = {}; late = []; usual = USUAL if a.kind == "ranges" else modpub.USUAL
     for k in range(a.count):
         d = os.path.join(out, f"s{a.seed}p{k}"); os.makedirs(d, exist_ok=True)
         if a.kind == "ranges":
@@ -1177,6 +1180,7 @@ def main():
             mp = modpub.misplaced(g, p)   # (X118: drawn behind the first mutant, so that one is as it was)
             if mp is not None: open(os.path.join(d, "misplaced.a68"), "w").write(mp); refused = (refused or []) + ["(misplaced)"]
             more = guarded(lambda: modpub.mutants(g, p, a.seed * 1000 + k))   # (V12: drawn behind the others, with their own stream)
+        if g.attempt >= usual: late.append(f"program {k}: {g.attempt + 1}")   # (X269c)
         for f, t, code, what in more:
             for name, body in (t.items() if isinstance(t, dict) else [(f, t)]):   # (a text with packets of its own: a directory)
                 os.makedirs(os.path.dirname(os.path.join(d, name)), exist_ok=True); open(os.path.join(d, name), "w").write(body)
@@ -1186,9 +1190,10 @@ def main():
         for key, v in noted.items(): shapes[key] = shapes.get(key, 0) + v
         for key, v in st.items(): stats[key] = stats.get(key, 0) + v
         made.append((k, d, expect, flags, refused, more, undefined))
+    drawn = f"programs that took more than {usual} candidates: " + (f"{len(late)} (" + ", ".join(late) + ")" if late else "none")   # (X269c)
     if a.model_only:   # (the generator and its model on the programs of a seed, no engine: a candidate that ends the tool shows here in seconds)
         if not a.out: shutil.rmtree(out, ignore_errors=True)
-        print(f"mod-gen: {a.count} programs from seed {a.seed} made and their model run ({a.kind}), no engine asked")
+        print(f"mod-gen: {a.count} programs from seed {a.seed} made and their model run ({a.kind}), no engine asked; {drawn}")
         sys.exit(0)
 
     # (M3) --sep: the packets compiled for linking once an engine, in a directory of their own #
@@ -1299,12 +1304,12 @@ def main():
               f"{stats.get('invocation of a publicized module outside the text of the module that declares it', 0)} of publicized modules from outside, {count(stats, 'jump left')} jumps out of invocations, "
               f"{count(stats, 'fin taken')} fin, {shapes.get('parallel clause', 0)} parallel clauses, {sum(v for key, v in shapes.items() if key.startswith('enquiry clause of') and key.endswith('declares modules'))} enquiry clauses and {shapes.get('WHILE part that declares modules', 0)} WHILE parts that declare modules, "
               f"{count(shapes, 'access clause in a cast')} access clauses in casts); "
-              f"{sum(mores.values())} texts that must be refused ({', '.join(f'{v} {c}' for c, v in sorted(mores.items()))}), {untold} not refused")
+              f"{sum(mores.values())} texts that must be refused ({', '.join(f'{v} {c}' for c, v in sorted(mores.items()))}), {untold} not refused; {drawn}")
     else:
         print(f"mod-gen: {a.count} programs with publicized modules from seed {a.seed} on {', '.join(['e1'] + engines)}: {bad} with a disagreement "
               f"({stats.get('invoked publicized', 0)} invocations of publicized modules in the model, {stats.get('access before the definition (fails)', 0)} programs that end where a module is accessed before it is made, {shapes.get('call.publicized', 0)} calls of them through revelations, "
               f"{shapes.get('call.publicized.chained', 0)} in a chain, {count(shapes, 'call.hides')} calls of an indication that hides another, {count(shapes, 'head.publicized')} heads that call them, "
-              f"{shapes.get('enc.loop', 0)} loops and {shapes.get('enc.choice', 0)} choices as enclosed clauses, {count(shapes, 'cast.')} access clauses in casts, {shapes.get('call.head-taken.in-routine', 0)} routines whose clause invokes a module their module takes through a head (X208; {shapes.get('call.head-taken.run', 0)} programs invoke one), {shapes.get('op.applied', 0)} formulas of publicized operators); {texts + misplaced + sum(mores.values())} texts that must be refused ({misplaced} with PUB where nothing is publicized{''.join(f', {v} {c}' for c, v in sorted(mores.items()))}), {unrefused + untold} not refused")
+              f"{shapes.get('enc.loop', 0)} loops and {shapes.get('enc.choice', 0)} choices as enclosed clauses, {count(shapes, 'cast.')} access clauses in casts, {shapes.get('call.head-taken.in-routine', 0)} routines whose clause invokes a module their module takes through a head (X208; {shapes.get('call.head-taken.run', 0)} programs invoke one), {shapes.get('op.applied', 0)} formulas of publicized operators); {texts + misplaced + sum(mores.values())} texts that must be refused ({misplaced} with PUB where nothing is publicized{''.join(f', {v} {c}' for c, v in sorted(mores.items()))}), {unrefused + untold} not refused; {drawn}")
     if a.sep:   # (M3) #
         print(f"mod-gen: --sep: {a.count - unseparable[0]} of {a.count} programs compiled against the interfaces of the packets, {unseparable[0]} not separable (E-MOD-14)")
         if unseparable[0] * 10 > a.count: print("MOD FAIL --sep: more than a tenth of the programs are not separable"); bad += 1

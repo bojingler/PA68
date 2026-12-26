@@ -711,8 +711,13 @@ class Model:
             s.failed = u.m.name; s.stats["access before the definition (fails)"] = s.stats.get("access before the definition (fails)", 0) + 1
         return "".join(l + "\n" for l in s.lines)
 
+USUAL, MOST = 200, 10000
 def make(seed, opts=()):
-    for attempt in range(200):
+    """the first of the seed's candidates that is worth a run: publicized modules are invoked twice at least and three lines
+    printed.  One candidate in twenty is (one in seventy without packets, --opts nopk).  (X269c) USUAL of them had no
+    program for one seed in some ten thousand, by chance alone, and the tool ended there; the candidates go on to MOST in
+    the same order, so a seed that had its program keeps it, and g.attempt says which candidate it was"""
+    for attempt in range(MOST):
         g = Gen(seed * 1000 + attempt, opts); g.seed = seed
         p = g.program()
         mo = Model()
@@ -730,7 +735,7 @@ def make(seed, opts=()):
             except (Budget, RecursionError): run[0].pop(); g.shapes["call.head-taken.run"] -= 1
         g.attempt = attempt
         return g, p, exp, mo
-    raise SystemExit(f"no program for seed {seed}")
+    raise SystemExit(f"mod-gen: none of {MOST} candidates of seed {seed} is a program worth a run (options: {','.join(opts) or 'none'})")
 
 def mutant(g, p):
     """the program p of g with PUB taken from a publicized module of a unique indication that is called through a

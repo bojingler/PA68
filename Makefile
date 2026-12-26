@@ -1039,6 +1039,8 @@ check-modgen: runtime $(S0)/pa68run $(S0)/pa68jrun
 # recursed deeper than the interpreter goes, before its steps ran out), and on another: no engine, three seconds
 > python3 tests/tools/mod-gen.py --build $(S0) --seed 2561 --count 120 --model-only
 > python3 tests/tools/mod-gen.py --kind publicized --build $(S0) --seed 2561 --count 120 --model-only
+# (X269c) a program whose first 200 candidates are none: it is made all the same, and the tool says so of it alone
+> python3 tests/tools/mod-gen.py --kind publicized --build $(S0) --seed 3591 --count 2 --model-only | grep -F 'programs that took more than 200 candidates: 1 (program 0: 202)'
 fuzz-mod: runtime $(S0)/pa68run $(S0)/pa68jrun
 > python3 tests/tools/mod-gen.py --build $(S0) --seed $(SEED) --count $(COUNT) --engines e2,e2opt,e3,e3opt,e4 --jobs 32 --out $(FUZZ_OUT)/mod
 > python3 tests/tools/mod-gen.py --kind publicized --build $(S0) --seed $(SEED) --count $(COUNT) --engines e2,e2opt,e3,e3opt,e4 --jobs 32 --out $(FUZZ_OUT)/modpub

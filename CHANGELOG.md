@@ -7,6 +7,9 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-26
 
+- **X269c**: the generator of module programs has a program for every seed. One in some ten thousand found none among the 200
+  candidates it drew, by chance alone, and ended the tool, and with it the lane of a validation. It goes on drawing now
+  and says which programs took more. The programs of every other seed are what they were.
 - **X269b**: the report of `PA68_VEC_VERBOSE=1` counts the first call of the processor's vector kernels too where it is a search
   for a character or a count: a program with one such call said that none was taken.
 - **X269a**: when a file calls an event routine, or a routine of its format, whose environ has ended, the message says where
