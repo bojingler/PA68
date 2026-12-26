@@ -41,11 +41,11 @@ and `task-index`.
 - `const` and `skip` (the zero pattern of the mode, a blank for a character);
 - `widen` of an integer or a real to a real;
 - arithmetic and comparisons of integers, reals, truth values, characters and bits;
-- conversions between integers and reals and between their sizes, `ABS` and `REPR`;
+- conversions between integers and reals and between their sizes, `ABS`, `BIN` and `REPR`;
+- shifts of bits, their places by `ELEM`, and `SET`, `CLEAR` and `TEST` of the GNU prelude;
 - `sqrt` and the constants of the environment.
 
-Left out are `**`, the shifts, operations on single bits, `BIN`, `LENG` and `SHORTEN` of bits, the functions from `exp`
-to `arctan`, strings, transput and complex numbers.
+Left out are `**`, the functions from `exp` to `arctan`, `bits pack`, strings, transput and complex numbers.
 
 ### Storage
 
@@ -74,7 +74,7 @@ declaration stands, if a path needs it, so more bodies are eligible.
 
 | In a body | Modes |
 |---|---|
-| values | integers and bits of 8 to 64 bits, truth values, characters, `REAL`, `SHORT REAL` |
+| values | integers and bits of 8 to 128 bits, truth values, characters, `REAL`, `SHORT REAL` |
 | captures | the same, and rows of them |
 
 A captured value of another mode is allowed where the body never loads it. The optimiser leaves such captures behind, so
@@ -86,7 +86,8 @@ more bodies are eligible with `--opt`.
 - the formats and the checks it needs;
 - its captures, as the record of a piece of the loop holds them (`args_record`);
 - the kind of the result;
-- its *profile*: the operations of one pass by class, the bytes read and written, and whether it has a loop.
+- its *profile*: the operations of one pass by class, the bytes read and written, those operations of integers that a
+  device does beyond the host's (for a value of 128 bits), and whether it has a loop.
 
 The profile is a mix of operations, not a cost. The layer of devices scales it.
 
@@ -117,5 +118,5 @@ Neither module decides what is eligible. That is `DEVSUBSET`'s alone.
   rule, over the tests and the library.
 - The same tool reads every PTX text by `tests/tools/ptxbody-check.py`: each form is one that is allowed, each real result
   is judged before it is used, and no element is read or written but behind the tests of its subscripts.
-- `tests/vec/bodies/body_forms.a68` has every operation in every size, computed by each kind of device.
+- `tests/vec/bodies/body_forms*.a68` have every operation in every size, computed by each kind of device.
 - [Generated programs](../validation/generated.md#loops-on-devices) hold the verdict of every loop they contain.

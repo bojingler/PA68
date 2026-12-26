@@ -1,0 +1,13 @@
+COMMENT body_collected.a68 (V8b): four short loops of cheap iterations, each behind something new on the heap: under PA68_GC=stress a
+  collection falls into the first iteration of each, and reads two hundred thousand names.  What an iteration costs is
+  measured without it: the loops are the host's, as they are without a collection COMMENT
+BEGIN
+  INT n = 3000; INT h := 0;
+  REF [] REF INT many = HEAP [1 : 200000] REF INT; REF INT one = HEAP INT := 1; FOR i TO UPB many DO many[i] := one OD;
+  TO 4 DO
+    REF [] INT x = HEAP [1 : n] INT; FOR i TO n DO x[i] := i OD;
+    [] INT r = DPAR FOR i TO n DO x[i] * 3 + 1 OD;
+    h := (h * 31 + r[1] + r[n]) MOD 1000003
+  OD;
+  print ((whole (h + many[UPB many], 0), newline))
+END

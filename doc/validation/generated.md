@@ -82,8 +82,8 @@ fails in its last loop.
 - Rows of every plain mode, in `VEC` storage, on the heap and on the stack: whole, trimmed, a column, a field, of a
   module, or yielded by a loop.
 - Loops from any bound, by any step, up to both ends of the integers, and of no turn.
-- Bodies with variables, choices, inner loops, jumps, and every operation that a device does, in every size. Some
-  variables are read before they are given a value.
+- Bodies with variables, choices, inner loops, jumps, and every operation of a device, in every size. Some variables are
+  read before they are given a value.
 - Loops in routines, futures, parallel clauses, the units of a `DPAR`, and other loops.
 - Operations of the library on whole rows beside them.
 
@@ -133,7 +133,10 @@ No text is known that makes an element put elsewhere than into the result, or an
 In the last loop of some programs one iteration fails, or two, or every one from some iteration on, by any check, at the
 beginning, in the middle or at the end. The one with the least index counts.
 
-Subscripts lie outside their row, and dimensions outside those of the row.
+Subscripts lie outside their row, dimensions outside those of the row, and places outside the width of bits.
+
+The first line of a program says where it fails, and the judge holds it to that. A failure before the loops would hide
+them all.
 
 ### Values that show one wrong bit
 

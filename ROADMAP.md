@@ -69,18 +69,19 @@ decision D105).
 
 - [later] Bodies that stay on the host though a device could run them: one with a `SKIP` that is voided, without `--opt`;
   one that reads through a name chosen among several variables; one that takes a field of an element of a row of
-  structures (`f OF s[i]`); one with `LENG` or `SHORTEN` of bits; and one that asks `LWB`, `UPB` or `ELEMS` of a row
+  structures (`f OF s[i]`); and one that asks `LWB`, `UPB` or `ELEMS` of a row
   variable (the variable is copied to the heap for it, beyond the reach of a device that shares memory). And rows that
   the table of sites lays on the heap as read by no device: where two bodies in routines of their own read the row, or a
   loop inside another loop's body.
 - [later] Two checks of the runtime: `tests/native/pool_test.c` waits for good now and then on a busy machine
   (`check_settle`: the main thread begins a collection while the future that holds its look has not been told to poll),
-  and the 64 loops that `vec-check.py` has declined side by side share no home any more under a hash of the low bits,
+  and fails there with 128 workers (`check_stale`: its blockers have not all begun after a bounded number of polls);
+  and in the other the 64 loops that `vec-check.py` has declined side by side share no home any more under a hash of the low bits,
   since their entries became smaller.
 - [later] The report of a driver's backend has no count of the device's buffers in use at its end, as the simulated
   device's has: buffers that are never given back are told by no generated program, nor by the checks of bodies.
-- [0.6.0] V8: the precision of every mode on devices: shifts and `ELEM` of bits, 128-bit integers and bits, `**` and the
-  correctly rounded functions, FP8 and FP4. (The host computes the iterations a device marks, and those alone.)
+- [0.6.0] V8: the precision of every mode on devices: `**` and the correctly rounded functions, FP8 and FP4. (The host
+  computes the iterations a device marks, and those alone.)
 - [0.6.0] V9: several devices: division with budgets, joining, read copies, moves and eviction across devices, two
   libraries at once, a device lost among several (the scheduler's part, D90). V10: the documents, the conformance
   statement's rows of `VEC`, the skill, the nightly's configurations.
@@ -89,13 +90,15 @@ decision D105).
   of 283 without `--opt`, 72 of 245 with it). It needs, for the device's text alone, a copy of the body with the known
   routine put in place (`copy_for` in `src/ir/opt.a68` makes such copies for the host under `--opt`), a text for each
   routine that calls hand to the loop, and at the launch the test that the routine captured is that text's.
+- [later] `long_max_bits` and `long_long_max_bits` of the GNU prelude have 64 bits set on every engine and device, though
+  the modes have 128 (GNU Algol 68's `LONG BITS` has 64): what they should be is not decided.
 - [later] An operation of the library with one element that a device would not give is computed whole by the host: a part
   redone would pay only under `--check=no-real`, where a program goes on behind such an element.
 - [0.6.0] An operation of the library, and a loop beyond the budget, wait until the device has nothing to do before the
   host reads a small result or rows that come home for it. They could wait for their own moves alone, as a loop's marked
   iterations do (`move_home` and `moved` of a backend).
-- [0.6.0] The model charges a loop with the part of its iterations that came back, not with what these cost, nor with the
-  device's time for the ones it computed and then marked: a loop with a few dear ones is offered at every turn.
+- [later] The model takes an iteration's cost from the loop's first chunk, some microseconds of it. Where the result lies in
+  shared memory, that chunk pays for the first touch of a page, and a short loop looks many times dearer than it is.
 - [Beta 2] Bodies beyond V7: pieces of a body whose working set exceeds the budget (it reads every captured row whole),
   co-execution of a body, device functions for pure routines not put in place, `COMPL` and structures as value modes.
 - [Beta 2] Texts of bodies on devices: equal texts of several loops are built once each; the model does not count the

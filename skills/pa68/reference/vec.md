@@ -103,17 +103,17 @@ END
 
 What a body may contain:
 
-- Constants and variables of plain modes: `INT`, `REAL`, `BITS`, `BOOL`, `CHAR`, integers and bits of any `SHORT` size,
-  and `SHORT REAL`. `LONG` values and shorter reals are no such modes.
-- Arithmetic, comparisons, `ABS`, `SIGN`, `ENTIER`, `ROUND`, `LENG` and `SHORTEN` of numbers, `REPR`, `AND`, `OR`, `NOT`,
-  `sqrt`, choice clauses, inner loops, assignations to the body's own variables.
+- Constants and variables of plain modes: `INT`, `REAL`, `BITS`, `BOOL`, `CHAR`, integers and bits of any size, and
+  `SHORT REAL`. `LONG REAL` and the shorter reals are no such modes.
+- Arithmetic, comparisons, `ABS`, `SIGN`, `ENTIER`, `ROUND`, `LENG`, `SHORTEN`, `BIN`, `REPR`, `AND`, `OR`, `NOT`, `SHL`,
+  `SHR`, `ELEM` of bits, `sqrt`, choice clauses, inner loops, assignations to the body's own variables.
 - Rows of plain values from outside, by subscripts (`a[i]`, `m[i, j]`).
 
 What keeps it on the processor:
 
 - `f OF s[i]` for a row `s` of structures from outside. Take the row of the field outside the loop, `REF [] REAL x =
   f OF s`, and write `x[i]`.
-- `**`, shifts, `BIN`, `LENG` and `SHORTEN` of bits, `exp`, `ln` and the other functions, strings, complex numbers,
+- `**`, `exp`, `ln` and the other functions, strings, complex numbers,
   structures and unions as values, a row or a generator inside the body, a C function, another `DPAR FOR`.
 - A variable that some path reads before it is written, without `--opt`: give each its value where it is declared. What is assigned
   through a choice of two names (`(b | s | t) := 1`) counts as not written.

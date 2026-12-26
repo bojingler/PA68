@@ -1,0 +1,21 @@
+COMMENT shift_far.a68: SHL and SHR of bits of every size by distances at and beyond the width, up to both ends of the integers.
+  From the width on nothing is left; a distance below 0 shifts the other way.  (The reference interpreter shifted
+  the sizes up to BITS by -2^32 and less not at all.) COMMENT
+BEGIN
+  [] INT far = (max_int, max_int - 1, 4294967297, 4294967296, 4294967295, 2147483648, 1000, 129, - 129, - 1000, - 2147483648, - 2147483649, - 4294967295, - 4294967296,
+                - 4294967297, - max_int, - max_int - 1);
+  BITS b = 16rf00000000000000f; SHORT BITS s = SHORT 16rf000000f; SHORT SHORT BITS t = SHORT SHORT 16rf00f; SHORT SHORT SHORT BITS u = SHORT SHORT SHORT 16rf1; LONG BITS w = LONG 16rf000000000000000000000000000000f;
+  INT left := 0;
+  FOR i TO UPB far DO
+    INT d = far[i];
+    left +:= ((b SHL d) = 2r0 | 0 | 1) + ((b SHR d) = 2r0 | 0 | 1) + ((s SHL d) = SHORT 2r0 | 0 | 1) + ((s SHR d) = SHORT 2r0 | 0 | 1)
+           + ((t SHL d) = SHORT SHORT 2r0 | 0 | 1) + ((t SHR d) = SHORT SHORT 2r0 | 0 | 1) + ((u SHL d) = SHORT SHORT SHORT 2r0 | 0 | 1) + ((u SHR d) = SHORT SHORT SHORT 2r0 | 0 | 1)
+           + ((w SHL d) = LONG 2r0 | 0 | 1) + ((w SHR d) = LONG 2r0 | 0 | 1)
+  OD;
+  print (("something left: ", whole (left, 0), newline));
+  # next to the width: the last bit that is left, and none #
+  print ((whole (ABS (b SHR 63), 0), " ", whole (ABS (b SHL - 63), 0), " ", whole (ABS (b SHR 64), 0), " ", whole (ABS (b SHL 64), 0), " ", whole (ABS (b SHL - 64), 0), " ",
+          whole (ABS (s SHR 31), 0), " ", whole (ABS (s SHL 32), 0), " ", whole (ABS (s SHR 32), 0), " ", whole ((ABS (s SHL 31) = - short_max_int - SHORT 1 | 1 | 0), 0), " ",
+          whole (ABS (t SHR 15), 0), " ", whole (ABS (t SHL 16), 0), " ", whole (ABS (u SHR 7), 0), " ", whole (ABS (u SHL 8), 0), " ",
+          whole (ABS (w SHR 127), 0), " ", whole (ABS (w SHL 128), 0), " ", whole (ABS (w SHR 128), 0), " ", whole (ABS (w SHL - 124), 0), " ", whole (ABS (w SHR 64), 0), newline))
+END

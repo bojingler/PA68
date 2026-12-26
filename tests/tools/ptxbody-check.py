@@ -11,8 +11,12 @@ FOR loop (src/backend/nvptx.a68, as `pa68ir --vec-texts` prints it), without a d
         the type of the row's elements, behind both tests of every subscript; as many reads as the dump has slices;
       * the result is written at res + (k - first) * its bytes behind both tests of k; the flag word gets a 1 at one place,
         where an iteration given up is marked too (V8a: rt/c/pa68vec.h), and nowhere else is anything counted;
-      * a division's divisor is not 0, and not -1 where the dividend may be the least integer; a real becomes an integer
+      * a value of 128 bits is read and written as two words, the high one 8 bytes behind the low one;
+      * a division's divisor is not 0, and not -1 where the dividend may be the least integer (of 128 bits: before the call
+        of the function that divides); a real becomes an integer
         behind the test that it lies among them; a real result is tested (finite, or a number) before anything else uses it;
+      * (V8b) in front of the kernel stand the functions it calls and those they call, no other, each of the forms of a body and
+        without an access to memory; what they compute is devwide-check.py's to judge;
   - ptxas and nvdisasm of the CUDA Toolkit (--cuda DIR, else as ptx-check.py finds them): every distinct text is valid PTX for
     the architectures of ARCHS, without a warning, and its machine code with contraction allowed is that with it forbidden.
     "not tried" where the toolkit is absent.
@@ -28,11 +32,12 @@ SIGNATURE = (".visible .entry pa_vecbody(.param .u64 p_rec, .param .u64 p_rows, 
 PARAMS = ("rec", "rows", "res", "flag", "marks", "first", "last", "c0", "by")
 BYTES = {"s8": 1, "u8": 1, "s16": 2, "u16": 2, "s32": 4, "u32": 4, "f32": 4, "s64": 8, "u64": 8, "f64": 8}
 B64, B32, F64, F32, PRED, IMM = "b64", "b32", "f64", "f32", "pred", "imm"   # (a register's type; imm: a number written)
+DIST = "a distance"   # (V8b: of a shift: a number written, or a register of 32 bits)
 # the forms, {mnemonic: (type of the destination, types of the sources)}: "b64" takes a register or a number of its type
 FORMS = {"mov.b64": (B64, (B64,)), "mov.b32": (B32, (B32,)), "mov.f64": (F64, (F64,)), "mov.f32": (F32, (F32,)), "mov.u32": (B32, ("special",)),
          "mul.wide.u32": (B64, (B32, B32)), "neg.s64": (B64, (B64,)), "not.b64": (B64, (B64,)), "not.pred": (PRED, (PRED,)),
-         "selp.b64": (B64, (B64, B64, PRED)), "selp.b32": (B32, (B32, B32, PRED)), "shl.b64": (B64, (B64, IMM)), "shr.s64": (B64, (B64, IMM)),
-         "shr.u64": (B64, (B64, IMM)), "div.u64": (B64, (B64, B64)),
+         "selp.b64": (B64, (B64, B64, PRED)), "selp.b32": (B32, (B32, B32, PRED)), "shl.b64": (B64, (B64, DIST)), "shr.s64": (B64, (B64, DIST)),
+         "shr.u64": (B64, (B64, DIST)), "div.u64": (B64, (B64, B64)), "rem.u64": (B64, (B64, B64)), "mul.hi.u64": (B64, (B64, B64)), "min.u64": (B64, (B64, B64)), "clz.b64": (B32, (B64,)),
          "cvt.rn.f64.s64": (F64, (B64,)), "cvt.rn.f32.s64": (F32, (B64,)), "cvt.f64.f32": (F64, (F32,)), "cvt.rn.f32.f64": (F32, (F64,)),
          "cvt.rzi.s64.f64": (B64, (F64,)), "cvt.rzi.s64.f32": (B64, (F32,)), "cvt.u64.u32": (B64, ("b32 or b64",)), "cvt.u32.u64": (B32, (B64,))}
 for o in ("add.s64", "add.u64", "sub.s64", "mul.lo.s64", "mul.hi.s64", "div.s64", "rem.s64", "and.b64", "or.b64", "xor.b64"): FORMS[o] = (B64, (B64, B64))
@@ -51,7 +56,7 @@ for c in ("eq", "ne", "lt", "le", "gt", "ge"):
 REAL_OP = re.compile(r"^(add|sub|mul|div|sqrt|neg|abs)(\.rn)?\.(f32|f64)$")
 LOADS = {"s8": B64, "u8": None, "s16": B64, "u16": B64, "s32": B64, "u32": None, "s64": B64, "u64": B64, "f64": F64, "f32": F32}   # (None: 32 or 64 bits)
 KINDS = {("integer", 8): "s64", ("integer", 4): "s32", ("integer", 2): "s16", ("integer", 1): "s8", ("bits", 8): "u64", ("bits", 4): "u32", ("bits", 2): "u16",
-         ("bits", 1): "u8", ("truth value", 1): "u8", ("character", 4): "u32", ("binary64", 8): "f64", ("binary32", 4): "f32"}
+         ("bits", 1): "u8", ("integer", 16): "u64", ("bits", 16): "u64", ("truth value", 1): "u8", ("character", 4): "u32", ("binary64", 8): "f64", ("binary32", 4): "f32"}
 LEAST = -2 ** 63
 PREAMBLE = """ld.param.u64 %rec, [p_rec]|ld.param.u64 %rows, [p_rows]|ld.param.u64 %res, [p_res]|ld.param.u64 %flag, [p_flag]
 ld.param.u64 %marks, [p_marks]|ld.param.u64 %first, [p_first]|ld.param.u64 %last, [p_last]|ld.param.u64 %c0, [p_c0]|ld.param.u64 %by, [p_by]
@@ -79,17 +84,43 @@ def result_of(block):
     return (m.group(1), int(m.group(2))) if m else None
 
 class Text:
-    def __init__(self, text): self.probs = []; self.reg = {}; self.ins = []; self.labels = {}; self.read(text)
+    def __init__(self, text): self.probs = []; self.reg = {}; self.ins = []; self.labels = {}; self.functions = {}; self.read(text)
     def bad(self, what):
         if len(self.probs) < 8: self.probs.append(what)
     def read(self, text):
         lines = text.rstrip("\n").split("\n"); k = 0
         while k < len(lines) and lines[k].startswith("//"): k += 1
         self.notes = lines[:k]
-        want = [".version 6.0", ".target sm_60", ".address_size 64", SIGNATURE, "{"]
-        if lines[k:k + 5] != want: self.bad("the head is not %s" % want); return
-        if lines[-1] != "}" or text.count("{") != 1 or text.count("}") != 1: self.bad("not one kernel"); return
-        for l in lines[k + 5:-1]:
+        want = [".version 6.0", ".target sm_60", ".address_size 64"]
+        if lines[k:k + 3] != want: self.bad("the head is not %s" % want); return
+        k += 3
+        while k < len(lines) and lines[k].startswith(".func "):   # (V8b) the functions, each to its brace at a line's beginning
+            m = re.fullmatch(r"\.func \(\.param \.align 8 \.b8 r\[(\d+)\]\) (pa_\w+)\((.*)\)", lines[k])
+            e = lines.index("}", k) if "}" in lines[k:] else -1
+            if not m or e < 0 or lines[k + 1] != "{" or int(m.group(1)) % 8: self.bad("no function: %r" % lines[k]); return
+            given = m.group(3).split(", ")
+            if given != [".param .b64 p%d" % (q + 1) for q in range(len(given))]: self.bad("a function's parameters: %r" % lines[k]); return
+            f = Text.__new__(Text); f.probs = self.probs; f.reg = {}; f.ins = []; f.labels = {}; f.functions = dict(self.functions); f.lines_of(lines[k + 2:e])
+            if m.group(2) in self.functions: self.bad("the function %s twice" % m.group(2))
+            self.functions[m.group(2)] = (len(given), int(m.group(1)) // 8, f); k = e + 1
+        if lines[k:k + 2] != [SIGNATURE, "{"]: self.bad("no kernel behind the head"); return
+        if lines[-1] != "}" or "}" in lines[k:-1]: self.bad("not one kernel"); return
+        self.lines_of(lines[k + 2:-1])
+    def call_of(self, block):
+        """(V8b) the lines of a call's block as one instruction: the function, what it is given, the registers its words go to"""
+        m = re.fullmatch(r"    \.param \.align 8 \.b8 (\w+)\[(\d+)\];", block[0]) if len(block) > 2 else None
+        c = re.fullmatch(r"    call \((\w+)\), (\w+), \((.*)\);", block[1]) if m else None
+        if not c or c.group(1) != m.group(1) or c.group(2) not in self.functions: self.bad("no call: %r" % block[:3]); return
+        given, words, _ = self.functions[c.group(2)]; args = c.group(3).split(", ")
+        got = [re.fullmatch(r"    ld\.param\.b64 (%\w+), \[" + m.group(1) + r"\+(\d+)\];", l) for l in block[2:]]
+        if len(args) != given or int(m.group(2)) != 8 * words or None in got or [int(g.group(2)) for g in got] != [8 * q for q in range(words)]: self.bad("a call of other words than the function has: %r" % block); return
+        self.ins.append((None, "call", [c.group(2), args, [g.group(1) for g in got]], block[1].strip()))
+    def lines_of(self, lines):
+        block = None
+        for l in lines:
+            if l == "  {" and block is None: block = []; continue
+            if l == "  }" and block is not None: self.call_of(block); block = None; continue
+            if block is not None: block.append(l); continue
             s = l.strip()
             m = re.match(r"^\.reg \.(b64|b32|f64|f32|pred) (.*);$", s)
             if m:
@@ -106,6 +137,7 @@ class Text:
             m = re.match(r"^(?:@(!?%\w+) )?([a-z][\w.]*)(?: (.*))?;$", s)
             if not m: self.bad("no line of a body's text: %r" % s); continue
             self.ins.append((m.group(1), m.group(2), re.split(r", ", m.group(3)) if m.group(3) else [], s))
+        if block is not None: self.bad("a call's block that does not end")
 
 def number(x):
     if re.fullmatch(r"-?\d+|0x[0-9a-fA-F]+", x):
@@ -113,27 +145,39 @@ def number(x):
     if re.fullmatch(r"\d+U|0x[0-9a-fA-F]+U", x): v = int(x[:-1], 0) if x.startswith("0x") else int(x[:-1]); return v - 2 ** 64 if v >= 2 ** 63 else v
     return None
 
-def problems(text, captures, result, slices):
-    """what is wrong with one body's PTX: captures and result as the verdict prints them, `slices` the element reads of the dump"""
-    t = Text(text)
-    if t.probs: return t.probs
-    bad = t.bad; ins = t.ins
-    # ---- the forms and the registers ----
+def forms(t, function=None):
+    """the forms and the registers of a kernel, or (V8b) of a function: its parameters and words of result"""
+    bad = t.bad
     def operand(x, want, line):
         if want == "special": return x in ("%tid.x", "%ntid.x", "%ctaid.x", "%nctaid.x") or bad("no special register: %r" % line)
         if x.startswith("%"):
             if want == IMM: bad("a number is wanted: %r" % line)
+            elif want == DIST: t.reg.get(x) == B32 or bad("%s is no distance: %r" % (x, line))
             elif want == "b32 or b64" and t.reg.get(x) in (B32, B64): pass   # (the low bits of a wider register: PTX takes them)
             elif x not in t.reg: bad("the register %s is not declared: %r" % (x, line))
             elif t.reg[x] != want: bad("%s is .%s where .%s is wanted: %r" % (x, t.reg[x], want, line))
-        elif want in (B64, B32, IMM):
+        elif want in (B64, B32, IMM, DIST):
             v = number(x)
+            if want == DIST and v is not None and not 0 < v < 64: bad("a shift by %d: %r" % (v, line))
             if v is None or (want == B32 and not 0 <= v < 2 ** 32): bad("no number of its type: %s in %r" % (x, line))
         elif want in (F64, F32):
             if not re.fullmatch(r"0d[0-9A-F]{16}" if want == F64 else r"0f[0-9A-F]{8}", x): bad("no pattern of its type: %s in %r" % (x, line))
         else: bad("no operand: %s in %r" % (x, line))
-    for g, op, a, line in ins:
+    called = set()
+    for g, op, a, line in t.ins:
         if op == "label": continue
+        if op == "call":
+            called.add(a[0])
+            for x in a[1]: operand(x, B64, line)
+            for x in a[2]: operand(x, B64, line)
+            continue
+        if function and op in ("ld.param.b64", "st.param.b64"):
+            place = re.fullmatch(r"\[p(\d+)\]" if op[0] == "l" else r"\[r\+(\d+)\]", a[1 if op[0] == "l" else 0]) if len(a) == 2 else None
+            q = int(place.group(1)) if place else -1
+            if g is not None or not (1 <= q <= function[0] if op[0] == "l" else 0 <= q < 8 * function[1] and q % 8 == 0): bad("no parameter and no word of the function's: %r" % line)
+            else: operand(a[0 if op[0] == "l" else 1], B64, line)
+            continue
+        if function and (".global." in op or op.startswith("ld.") or op.startswith("st.") or op == "mov.u32" or op.startswith("atom.") or op.startswith("red.")): bad("a function reaches beyond its registers: %r" % line); continue
         if g is not None:
             if op not in ("bra", "mov.b64", "mov.b32", "mov.f64", "mov.f32"): bad("a guard on what is no branch and no copy: %r" % line)   # (an assignation through a name that is one of several variables)
             operand(g.lstrip("!"), PRED, line)
@@ -160,7 +204,21 @@ def problems(text, captures, result, slices):
             operand(a[0], to, line)
             for x, w in zip(a[1:], sources): operand(x, w, line)
         else: bad("no form of a body's text%s: %r" % (" (a real operation without .rn, or one that fuses, flushes or approximates)" if re.search(r"\.(f32|f64)$", op) else "", line))
+    if function and (not t.ins or t.ins[-1][1] != "ret" or sorted(i[2][0] for i in t.ins if i[1] == "st.param.b64") != sorted("[r+%d]" % (8 * q) for q in range(function[1]))): bad("a function that does not end with its words written once each")
+    return called
+
+def problems(text, captures, result, slices):
+    """what is wrong with one body's PTX: captures and result as the verdict prints them, `slices` the element reads of the dump"""
+    t = Text(text)
     if t.probs: return t.probs
+    bad = t.bad; ins = t.ins
+    # ---- the forms and the registers ----
+    called = forms(t); wanted = set()
+    for name, (given, words, f) in reversed(list(t.functions.items())):
+        if name in called | wanted: wanted |= forms(f, (given, words))
+        else: bad("the function %s is not called" % name)
+    if t.probs: return t.probs
+    overflow_on = any("checks: overflow on" in l for l in t.notes)
     # ---- the frame of the text: the preamble, the grid's loop, the ends ----
     n = len(PREAMBLE)
     if [i[3].rstrip(";") for i in ins[:n]] != PREAMBLE: bad("the preamble is not the eight parameters and the grid's numbers"); return t.probs
@@ -168,13 +226,15 @@ def problems(text, captures, result, slices):
     top = t.labels["PA_NEXT"]
     if [i[3] for i in ins[top + 1:top + 6]] != ["setp.ge.u64 %over, %j, %n;", "@%over bra PA_DONE;", "add.u64 %k, %first, %j;", "mul.lo.s64 %ctl, %j, %by;", "add.s64 %ctl, %ctl, %c0;"]:
         bad("an iteration does not begin with its number and its control"); return t.probs
-    written = [i[2][0] for i in ins[:top] if i[1] not in ("label", "bra", "ret") and not i[1].startswith("st.")]
+    def targets(i): return i[2][2] if i[1] == "call" else [i[2][0]]
+    written = [i[2][0] for i in ins[:top] if i[1] not in ("label", "bra", "ret", "call") and not i[1].startswith("st.")]
     kept = set(written) - {"%j"}   # (what the head gives and the loop reads)
     for i in ins[top:-NE]:
-        if i[1] not in ("label", "bra", "ret") and not i[1].startswith("st.") and i[2][0] in kept | {"%j", "%over"} | OWN and i[3] != "setp.ge.u64 %over, %j, %n;":
+        if i[1] not in ("label", "bra", "ret") and not i[1].startswith("st.") and set(targets(i)) & (kept | {"%j", "%over"} | OWN) and i[3] != "setp.ge.u64 %over, %j, %n;":
             bad("the loop writes what the head gave: %r" % i[3])
+    if any(i[1] in ("div.u64", "rem.u64") for i in ins[top:-NE]): bad("a division of words outside the functions")
     for i in ins[n:top]:
-        if i[0] is not None or i[1] in ("label", "bra", "ret") or i[1].startswith("st."): bad("the head does more than load the record: %r" % i[3])
+        if i[0] is not None or i[1] in ("label", "bra", "ret", "call") or i[1].startswith("st."): bad("the head does more than load the record: %r" % i[3])
         elif i[2][0] in ("%rec", "%rows", "%res", "%flag", "%marks", "%first", "%last", "%c0", "%by", "%n", "%j", "%stride"): bad("the head writes %s again" % i[2][0])
     if t.probs: return t.probs
     # ---- values followed through each stretch between labels: what the head loaded stands for all of them ----
@@ -201,25 +261,28 @@ def problems(text, captures, result, slices):
         elif p[0] == "or" and not truth: holds(p[1], False); holds(p[2], False)
         elif p[0] == "and" and truth: holds(p[1], True); holds(p[2], True)
         facts.add((p, truth))
-    reads = 0; judged = {}   # judged: the register of a real result -> its line, until it is tested
+    def words(tag, x, y): v = (tag, x, y); return v if len(repr(v)) < 600 else opaque()   # (V8b) a logical operation, as long as it is short
+    reads = 0; halves = {0: 0, 8: 0}; stored = {0: 0, 8: 0}; judged = {}   # halves, stored: (V8b) the reads and writes of the words of 128 bits; judged: the register of a real result -> its line, until it is tested
     def element(address, ty, line, load):
         """the terms of an address: a captured row's element, a bound's place, the result's element"""
         nonlocal reads
         terms = list(address[1]) if address[0] == "sum" else [address]
         if not load:
-            w = result[1]; good = ("mem", "res")
+            w = result[1]; good = ("mem", "res"); half = 8 if w == 16 and ("n", 8) in terms else 0
+            if half: terms.remove(("n", 8))
             for x in terms:
                 if x[0] == "mul" and x[2] == ("n", w) and x[1][0] == "sub" and x[1][2] == ("mem", "first"):
                     k = x[1][1]
                     if sorted(terms, key=repr) != sorted([good, x], key=repr): break
                     if (("lt", k, ("mem", "first")), False) not in facts or (("gt", k, ("mem", "last")), False) not in facts: bad("the result written without both tests of its index: %r" % line)
                     elif KINDS.get((result[0], w), "").replace("s", "x").replace("u", "x") != ty.replace("s", "x").replace("u", "x"): bad("the result's element is no .%s: %r" % (ty, line))
-                    return
+                    stored[half] += 1; return
             bad("a store elsewhere than into the result's element: %r" % line); return
         if ("mem", "rows") in terms:
             for at, c in rows.items():
                 if ("rec", at, "u64") in terms:
-                    dims = c[4]; rest = [x for x in terms if x not in (("mem", "rows"), ("rec", at, "u64"), ("rec", at + 8, "u64"))]
+                    half = 8 if c[3] == 16 and ("n", 8) in terms else 0
+                    dims = c[4]; rest = [x for x in terms if x not in (("mem", "rows"), ("rec", at, "u64"), ("rec", at + 8, "u64")) + ((("n", 8),) if half else ())]
                     if ("rec", at + 8, "u64") not in terms or len(rest) != dims: bad("an element's place is not the row's with a term a dimension: %r" % line); return
                     for d in range(dims):
                         lw, up, st = (("rec", at + 16 + 8 * (p * dims + d), "u64") for p in range(3))
@@ -228,7 +291,8 @@ def problems(text, captures, result, slices):
                         sub = hit[0][1][1]
                         if (("lt", sub, lw), False) not in facts or (("gt", sub, up), False) not in facts: bad("an element read without both tests of subscript %d: %r" % (d + 1, line))
                     if KINDS.get((c[2], c[3])) != ty: bad("an element of %s, %d bytes, read as .%s: %r" % (c[2], c[3], ty, line))
-                    reads += 1; return
+                    if c[3] == 16: halves[half] += 1
+                    reads += half == 0; return
             bad("an element of no captured row: %r" % line); return
         if ("mem", "rec") in terms:   # a bound of a dimension the body names: rec + 8 * d + the place before the first
             for x in terms:
@@ -253,6 +317,15 @@ def problems(text, captures, result, slices):
                 judged.pop(p[2], None)
             continue
         if op == "ret": continue
+        if op == "call":   # (V8b) a quotient behind the tests of its operands
+            if a[0] in ("pa_wover", "pa_wmod"):
+                xl, xh, yl, yh = (value(x) for x in a[1])
+                if (("eq", words("or.b64", yl, yh), ("n", 0)), False) not in facts: bad("a divisor not tested against 0: %r" % line)
+                least = ("eq", words("or.b64", words("xor.b64", xh, ("n", LEAST)), xl), ("n", 0)); minus = ("eq", words("and.b64", yl, yh), ("n", -1))
+                if a[0] == "pa_wover" and overflow_on and not any((("and",) + p, False) in facts for p in ((least, minus), (minus, least))): bad("the least integer by -1 is not kept from the division: %r" % line)
+            elif a[0] not in ("pa_wmul", "pa_wshl"): bad("a body calls %s: %r" % (a[0], line))
+            for x in a[2]: env[x] = opaque(); judged.pop(x, None)
+            continue
         if op.startswith("ld.param."): env[a[0]] = ("mem", a[0][1:]); continue
         if op.startswith("ld.global."):
             m = re.fullmatch(r"\[(%\w+)(?:\+(\d+))?\]", a[1]); base = value(m.group(1)); at = int(m.group(2) or 0); ty = op[len("ld.global."):]
@@ -260,17 +333,19 @@ def problems(text, captures, result, slices):
                 fields = {}
                 for c in rows.values():
                     for f in range(2 + 3 * c[4]): fields[c[0] + 8 * f] = "u64"
-                for c in scalars.values(): fields[c[0]] = KINDS.get((c[2], c[3]))
+                for c in scalars.values():
+                    fields[c[0]] = KINDS.get((c[2], c[3]))
+                    if c[3] == 16: fields[c[0] + 8] = "u64"
                 if fields.get(at) != ty: bad("the record read where no capture of that type lies: %r" % line)
                 env[a[0]] = ("rec", at, ty)
             else: element(add(base, ("n", at)) if at else base, ty, line, True); env[a[0]] = opaque()
             if i < top and base != ("mem", "rec"): bad("the head reads more than the record: %r" % line)
             continue
         if op.startswith("st.global."):
-            m = re.fullmatch(r"\[(%\w+)\]", a[0])
-            if not m: bad("a store with an offset: %r" % line); continue
+            m = re.fullmatch(r"\[(%\w+)(\+8)?\]", a[0])
+            if not m or (m.group(2) and result[1] != 16): bad("a store with an offset: %r" % line); continue
             if a[1] in judged: bad("a real result stored before its test: %r" % line)
-            element(value(m.group(1)), op[len("st.global."):], line, False); continue
+            element(add(value(m.group(1)), ("n", 8)) if m.group(2) else value(m.group(1)), op[len("st.global."):], line, False); continue
         src = [value(x) for x in a[1:]]
         # a real result: the next that reads it is its test, the rounding into the result's size, or ROUND's cut
         for x in a[1:]:
@@ -292,6 +367,7 @@ def problems(text, captures, result, slices):
             v = ("judge", op.split(".")[1], a[1])
             if a[1] not in judged: v = opaque()
         elif op == "selp.b64": v = ("selp",) + tuple(src)
+        elif op in ("or.b64", "xor.b64", "and.b64"): v = words(op, src[0], src[1])
         elif op in ("div.s64", "rem.s64"):
             y = src[1]; v = opaque()
             minus = ("eq", y[2], ("n", -1)) if y[0] == "selp" else None
@@ -308,6 +384,7 @@ def problems(text, captures, result, slices):
         elif op == "cvt.rn.f32.f64": judged[a[0]] = line
         elif op == "cvt.f64.f32" and i + 1 < len(ins) and ins[i + 1][1] in ("testp.finite.f64", "testp.notanumber.f64") and ins[i + 1][2][1] == a[0]: judged[a[0]] = line   # (LENG: tested; an operand made wider: not)
         env[a[0]] = v   # (facts are of values, not of registers: a register written again is another value)
+    if halves[0] != halves[8] or (result[1] == 16 and stored[0] != stored[8]): bad("a value of 128 bits read or written by one of its words")
     if reads != slices: bad("%d elements read for %d slices of the dump" % (reads, slices))
     return t.probs
 
@@ -381,9 +458,130 @@ L7:
   st.global.f64 [%l9], %v2;
 """ + "".join(("%s\n" if l.endswith(":") else "  %s\n") % l for l in ENDS) + "}\n"
 GOOD_CAPTURES = [(8, 40, "binary64", 8, 1), (48, 8, "integer", 8, 0)]
+# (V8b) a body of 128-bit integers: a[i] OVER c + a[i], by a function that divides (what it computes is not this reader's)
+WIDE = """// PA/68: the self-test's body of 128 bits; checks: overflow on, real on, bounds always
+// result: 16 bytes an element
+// row: descriptor at 16 of the record, 1 dimensions, 16 bytes an element
+.version 6.0
+.target sm_60
+.address_size 64
+.func (.param .align 8 .b8 r[16]) pa_wdivide(.param .b64 p1, .param .b64 p2, .param .b64 p3)
+{
+  .reg .b64 %l, %h, %n;
+  .reg .b32 %d;
+  .reg .pred %p;
+  ld.param.b64 %l, [p1];
+  ld.param.b64 %h, [p2];
+  ld.param.b64 %n, [p3];
+  min.u64 %n, %n, 64;
+  cvt.u32.u64 %d, %n;
+  setp.ne.s64 %p, %h, 0;
+  @%p bra HIGH;
+  div.u64 %l, %l, %n;
+HIGH:
+  shr.u64 %h, %h, %d;
+  st.param.b64 [r+0], %l;
+  st.param.b64 [r+8], %h;
+  ret;
+}
+.func (.param .align 8 .b8 r[16]) pa_wover(.param .b64 p1, .param .b64 p2, .param .b64 p3, .param .b64 p4)
+{
+  .reg .b64 %a, %b, %c, %d, %e, %f;
+  ld.param.b64 %a, [p1];
+  ld.param.b64 %b, [p2];
+  ld.param.b64 %c, [p3];
+  ld.param.b64 %d, [p4];
+  {
+    .param .align 8 .b8 q[16];
+    call (q), pa_wdivide, (%a, %b, %c);
+    ld.param.b64 %e, [q+0];
+    ld.param.b64 %f, [q+8];
+  }
+  xor.b64 %f, %f, %d;
+  st.param.b64 [r+0], %e;
+  st.param.b64 [r+8], %f;
+  ret;
+}
+""" + SIGNATURE + """
+{
+  .reg .b64 %rec, %rows, %res, %flag, %marks, %first, %last, %c0, %by, %n, %j, %stride, %tid64, %k, %ctl, %unit, %place;
+  .reg .b32 %block, %threads, %thread, %blocks, %one, %at, %least, %room;
+  .reg .pred %over, %full;
+  .reg .b64 %l<12>;
+  .reg .pred %p<15>;
+  .reg .b64 %r1base, %r1off, %r1lw1, %r1up1, %r1st1;
+  .reg .b64 %c2, %c2h;
+  .reg .b64 %v1, %v1h, %v2, %v2h, %v3, %v3h;
+""" + "".join("  %s;\n" % l for l in PREAMBLE) + """  ld.global.u64 %r1base, [%rec+16];
+  ld.global.u64 %r1off, [%rec+24];
+  add.u64 %r1base, %r1base, %r1off;
+  add.u64 %r1base, %r1base, %rows;
+  ld.global.u64 %r1lw1, [%rec+32];
+  ld.global.u64 %r1up1, [%rec+40];
+  ld.global.u64 %r1st1, [%rec+48];
+  ld.global.u64 %c2, [%rec+64];
+  ld.global.u64 %c2h, [%rec+72];
+PA_NEXT:
+  setp.ge.u64 %over, %j, %n;
+  @%over bra PA_DONE;
+  add.u64 %k, %first, %j;
+  mul.lo.s64 %ctl, %j, %by;
+  add.s64 %ctl, %ctl, %c0;
+  mov.b64 %l1, %r1base;
+  setp.lt.s64 %p1, %ctl, %r1lw1;
+  setp.gt.s64 %p2, %ctl, %r1up1;
+  or.pred %p3, %p1, %p2;
+  @%p3 bra PA_FLAG;
+  sub.s64 %l2, %ctl, %r1lw1;
+  mul.lo.s64 %l3, %l2, %r1st1;
+  add.s64 %l1, %l1, %l3;
+  ld.global.u64 %v1, [%l1];
+  ld.global.u64 %v1h, [%l1+8];
+  or.b64 %l4, %c2, %c2h;
+  setp.eq.s64 %p4, %l4, 0;
+  @%p4 bra PA_FLAG;
+  xor.b64 %l5, %v1h, 0x8000000000000000;
+  or.b64 %l6, %l5, %v1;
+  and.b64 %l7, %c2, %c2h;
+  setp.eq.s64 %p5, %l6, 0;
+  setp.eq.s64 %p6, %l7, -1;
+  and.pred %p7, %p5, %p6;
+  @%p7 bra PA_FLAG;
+  {
+    .param .align 8 .b8 pa_r[16];
+    call (pa_r), pa_wover, (%v1, %v1h, %c2, %c2h);
+    ld.param.b64 %v2, [pa_r+0];
+    ld.param.b64 %v2h, [pa_r+8];
+  }
+  add.u64 %v3, %v2, %v1;
+  add.u64 %v3h, %v2h, %v1h;
+  setp.lt.s64 %p8, %k, %first;
+  setp.gt.s64 %p9, %k, %last;
+  or.pred %p10, %p8, %p9;
+  @%p10 bra PA_FLAG;
+  sub.s64 %l8, %k, %first;
+  mul.lo.s64 %l9, %l8, 16;
+  add.s64 %l10, %res, %l9;
+  st.global.u64 [%l10], %v3;
+  st.global.u64 [%l10+8], %v3h;
+""" + "".join(("%s\n" if l.endswith(":") else "  %s\n") % l for l in ENDS) + "}\n"
+WIDE_CAPTURES = [(16, 40, "integer", 16, 1), (64, 16, "integer", 16, 0)]
+WIDE_WRONG = [("the high word read as the low one", "ld.global.u64 %v1h, [%l1+8]", "ld.global.u64 %v1h, [%l1]"), ("the high word read further on", "[%l1+8]", "[%l1+16]"),
+              ("the high word not read", "  ld.global.u64 %v1h, [%l1+8];\n", "  mov.b64 %v1h, 0;\n"), ("the high word not written", "  st.global.u64 [%l10+8], %v3h;\n", ""),
+              ("the high word written over the low one", "st.global.u64 [%l10+8], %v3h", "st.global.u64 [%l10], %v3h"), ("half a width as the result's", "mul.lo.s64 %l9, %l8, 16", "mul.lo.s64 %l9, %l8, 8"),
+              ("a scalar's high word elsewhere", "[%rec+72]", "[%rec+80]"), ("the divisor not tested", "  @%p4 bra PA_FLAG;\n", ""), ("one word of the divisor tested", "or.b64 %l4, %c2, %c2h", "or.b64 %l4, %c2, %c2"),
+              ("the least integer by -1", "  @%p7 bra PA_FLAG;\n", ""), ("a word of a call left out", "    ld.param.b64 %v2h, [pa_r+8];\n", ""), ("a call's words the other way", "[pa_r+0];\n    ld.param.b64 %v2h, [pa_r+8]", "[pa_r+8];\n    ld.param.b64 %v2h, [pa_r+0]"),
+              ("a call of too few words", "(%v1, %v1h, %c2, %c2h)", "(%v1, %v1h, %c2)"), ("a call of no function", "call (pa_r), pa_wover", "call (pa_r), pa_wmod"), ("the body calls the inner function", "call (pa_r), pa_wover, (%v1, %v1h, %c2, %c2h)", "call (pa_r), pa_wdivide, (%v1, %v1h, %c2)"),
+              ("a call's register of another type", "    ld.param.b64 %v2, [pa_r+0]", "    ld.param.b64 %p11, [pa_r+0]"), ("a call that writes what the head gave", "    ld.param.b64 %v2, [pa_r+0]", "    ld.param.b64 %first, [pa_r+0]"),
+              ("a block that does not end", "    ld.param.b64 %v2h, [pa_r+8];\n  }\n", "    ld.param.b64 %v2h, [pa_r+8];\n"), ("a function that is not called", "    call (q), pa_wdivide, (%a, %b, %c);", "    call (q), pa_wdivides, (%a, %b, %c);"),
+              ("a function that loads", "  min.u64 %n, %n, 64;", "  ld.global.u64 %n, [%n];"), ("a function that stores", "  min.u64 %n, %n, 64;", "  st.global.u64 [%n], %n;"), ("a function that asks for its thread", "  cvt.u32.u64 %d, %n;", "  mov.u32 %d, %tid.x;"),
+              ("a distance of 64 bits", "shr.u64 %h, %h, %d", "shr.u64 %h, %h, %n"), ("a distance beyond the width", "shr.u64 %h, %h, %d", "shr.u64 %h, %h, 64"), ("a word of a function's result left out", "  st.param.b64 [r+8], %h;\n", ""),
+              ("a parameter the function has not", "  ld.param.b64 %n, [p3];", "  ld.param.b64 %n, [p4];"), ("a branch out of a function", "@%p bra HIGH", "@%p bra PA_FLAG"), ("a division in the body", "  or.b64 %l4, %c2, %c2h;", "  or.b64 %l4, %c2, %c2h;\n  div.u64 %l11, %v1, %l4;")]
 def self_test():
     p = problems(GOOD, GOOD_CAPTURES, ("binary64", 8), 1)
     if p: print("ptxbody: self-test: the good text is refused: %s" % p); return 1
+    p = problems(WIDE, WIDE_CAPTURES, ("integer", 16), 1)
+    if p: print("ptxbody: self-test: the good text of 128 bits is refused: %s" % p); return 1
     wrong = [("the rounding dropped", "mul.rn.f64 %v2", "mul.f64 %v2"), ("a flush", "mul.rn.f64 %v2, %v1, 0d4000000000000000", "mul.rn.ftz.f64 %v2, %v1, 0d4000000000000000"),
              ("a fused operation", "mul.rn.f64 %v2, %v1, 0d4000000000000000", "fma.rn.f64 %v2, %v1, 0d4000000000000000, %v1"),
              ("an approximation", "mul.rn.f64 %v2, %v1, 0d4000000000000000", "rcp.approx.ftz.f64 %v2, %v1"),
@@ -412,7 +610,10 @@ def self_test():
     for name, old, new in wrong:
         if GOOD.count(old) != 1: print("ptxbody: self-test: %s: planted at %d places" % (name, GOOD.count(old))); missed += 1; continue
         if not problems(GOOD.replace(old, new), GOOD_CAPTURES, ("binary64", 8), 1): print("ptxbody: self-test: not found: %s" % name); missed += 1
-    print("ptxbody: self-test: %d of %d wrong texts found" % (len(wrong) - missed, len(wrong)))
+    for name, old, new in WIDE_WRONG:
+        if WIDE.count(old) != 1: print("ptxbody: self-test: %s: planted at %d places" % (name, WIDE.count(old))); missed += 1; continue
+        if not problems(WIDE.replace(old, new), WIDE_CAPTURES, ("integer", 16), 1): print("ptxbody: self-test: not found: %s" % name); missed += 1
+    n = len(wrong) + len(WIDE_WRONG); print("ptxbody: self-test: %d of %d wrong texts found" % (n - missed, n))
     return 1 if missed else 0
 
 def texts_of(out):

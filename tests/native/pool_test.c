@@ -195,6 +195,11 @@ int pa_x_vec_body(void *args, const void *dev, int64_t done, double ns_each, voi
   if (*count != done || *marks) die("the layer's answer begins as something else than nothing", fa->key);
   return with_device == 3 ? device_answer(a, fa, done, marks, count) : 0;
 }
+static _Atomic int64_t n_redone;   /* (V8b) told behind the join: as many iterations as were marked, and a time */
+void pa_x_vec_redone(const void *dev, int64_t count, int64_t ns) {
+  if (dev != &device_entry || count < 1 || ns < 0) die("the layer is told of a redo that was none", (uint64_t)count);
+  atomic_fetch_add(&n_redone, count);
+}
 static void for_body(pa_task *t) {   /* a chunk of a DPAR FOR as the compiled chunk routine runs it: the iterations t->index to t->last, the index of each written to pa_task_index, the control stepping by t->by, the value into its element of t->results */
   int64_t lo = t->index, hi = t->last, control = t->control, by = t->by; char *results = t->results;
   if (!placed_right(t)) die("a chunk runs with the wrong depth or jump pointer", 0);

@@ -8,6 +8,8 @@
    And behind such calls the main thread counts again: while it runs without a poll, a collection that a task wants
    waits for it (a pool that forgot to count it back in would collect under it).
    And inside a callback of such a call (X215) the main thread counts again, and behind it it is parked again.
+   And a thread's work is timed without the collections it stood still for (V8b): the task that collects has waited for the main
+   thread, and the main thread, arriving at a poll of its own, for the collection; each has counted that time.
    And a call that comes back while a collection runs waits for its end: the heap is made large (a list of blocks
    that are scanned word by word), a task starts a collection over it, a plain thread writes the byte a moment later,
    and the end of the call must not come before the collection's (a thread that went on at once would run compiled
@@ -29,6 +31,7 @@ extern void pa_x_session_begin(void);
 extern void pa68_gc_stats(int64_t *out);
 
 static int fds[2];
+extern int64_t pa_x_test_stood(void);
 static int64_t collections(void) { int64_t s[4]; pa68_gc_stats(s); return s[0]; }
 static void die(const char *what) { printf("BLOCK TEST FAIL: %s\n", what); fflush(stdout); _exit(1); }
 static inline void poll(void) { if (pa_gc_pending) pa_x_collect(); }   /* what compiled code does at a poll */
@@ -46,13 +49,17 @@ static void writer(pa_fut *t) {
   int64_t *slot = (int64_t *)pa_heap_raw(sizeof(int64_t)); *slot = n; t->value = slot;
 }
 
+static int64_t now_ns(void);
 /* the body of a future: blocks until a collection is wanted, then it says so and takes part at its poll */
 static _Atomic int wanted;
 static void wanter(pa_fut *t) {
   int64_t n = 0;
   while (!pa_gc_pending) { char *p = (char *)pa_heap_raw(1 << 16); p[0] = 1; if (++n > 400000) die("no collection became due in 24 GiB of blocks"); }
   wanted = 1;
+  int64_t from = now_ns(), stood = pa_x_test_stood();
   poll();   /* stops the world: comes back when the main thread has polled too */
+  from = now_ns() - from; stood = pa_x_test_stood() - stood;
+  if (stood > from || stood < from - from / 10 - 2000000) die("the thread that collected has not counted how long it stood still");
   int64_t *slot = (int64_t *)pa_heap_raw(sizeof(int64_t)); *slot = n; t->value = slot;
 }
 static int64_t now_ns(void) { struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); return (int64_t)ts.tv_sec * 1000000000 + ts.tv_nsec; }
@@ -170,6 +177,15 @@ int main(int argc, char **argv) {
   /* a call that comes back while a collection runs: a list of blocks scanned as words makes a collection long */
   void ***head = (void ***)pa_ds_alloc(sizeof *head); *head = NULL;
   for (long k = 0; k < 150000; k++) { void **b = (void **)pa_heap(4096); b[0] = (void *)*head; *head = b; }   /* 600 MiB */
+  /* (V8b) a poll at which another worker's collection is under way: the time until its end is counted by the thread that waits */
+  atomic_store(&t_about, 0); atomic_store(&t_done, 0);
+  { pa_fut **h = (pa_fut **)pa_ds_alloc(sizeof *h); *h = pa_x_async(slow_collector, NULL, NULL, 0, 9);
+    while (!atomic_load(&t_about)) { }
+    int64_t t1 = now_ns(); while (now_ns() - t1 < 20000000LL) { }   /* (the task has the collection, and waits for this thread) */
+    int64_t stood = pa_x_test_stood(); t1 = now_ns(); poll(); t1 = now_ns() - t1; stood = pa_x_test_stood() - stood;
+    if (stood > t1 || stood < t1 - t1 / 10 - 2000000) die("the thread that waited for another worker's collection has not counted it");
+    if (t1 < 10000000) die("no collection was waited for: the heap of the test is too small for this machine");
+    pa_x_await(*h, 10); pa_ds_top = (char *)h; }
   int64_t met = 0;
   for (long r = 0; r < 6 && met < 2; r++) {
     if (pipe(fds) != 0) die("no pipe");

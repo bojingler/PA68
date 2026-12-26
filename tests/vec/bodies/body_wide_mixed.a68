@@ -1,0 +1,29 @@
+COMMENT body_wide_mixed.a68 (V8b): variables of 128 bits in a swap, in choices, loops and jumps, beside captured scalars of a few bits;
+  a row of two dimensions, a trim, a loop that counts down.  The expected values were worked out apart COMMENT
+BEGIN
+  INT n = 5000;
+  SHORT SHORT SHORT INT c1 = SHORT SHORT SHORT 7; LONG INT c2 = LONG 98765432109876543210987; BOOL c3 = TRUE; LONG BITS c4 = LONG 16rf0f0f0f00000000ffffffff12345678; CHAR c5 = "x"; LONG INT c6 = - LONG 5; SHORT INT c7 = SHORT 3;
+  VEC [1 : n] LONG INT a; VEC [1 : n, 1 : 3] LONG BITS m;
+  FOR i TO n DO a[i] := LENG i * c2 - LONG 3000 * c2; FOR j TO 3 DO m[i, j] := BIN (a[i] * LENG j) XOR c4 OD OD;
+  PROC told = (STRING what, [] LONG INT r) VOID:
+    BEGIN LONG INT s := LONG 0; FOR i TO UPB r DO s := (s * LONG 31 + r[i] MOD LONG 1000000000000000003) MOD LONG 1000000000000000003 OD; print ((what, " ", whole (s, 0), " ", whole (r[1], 0), " ", whole (r[UPB r], 0), newline)) END;
+  told ("swap", DPAR FOR i TO n DO
+    LONG INT x := a[i], y := c6, t := LONG 0; INT k := 0;
+    WHILE k < 5 DO t := x; x := y; y := t; (ODD (k + i) | x +:= c2 |: k = 3 | y -:= LENG k | t := y); k +:= 1 OD;
+    x - y + (t > x | LONG 1 | LONG 0)
+  OD);
+  told ("choice", DPAR FOR i TO n DO
+    LONG INT x = (i MOD 3 = 0 | a[i] | (c3 | c2 | c6)); LONG INT z = (x > c2 | x OVER c6 |: x < LONG 0 | (x < - c2 | - x | x * c6) | x MOD LONG 1000000007);
+    (ABS c5 > 64 AND c7 = SHORT 3 AND c1 = SHORT SHORT SHORT 7 | z | LONG 0)
+  OD);
+  told ("jump", DPAR FOR i TO n DO
+    LONG INT x := a[i]; INT k := i MOD 70;
+    again: k -:= 1; x := ABS (BIN x SHR 1); (k > 0 AND x /= LONG 0 | GOTO again); x + LENG k
+  OD);
+  told ("matrix", DPAR FOR i TO n DO
+    LONG BITS b := m[i, 1]; FOR j FROM 2 TO 3 DO b := (b SHL j) XOR (m[i, j] SHR (i MOD 130)) OD;
+    ABS (b SHR 1) + (((i * 7) MOD 128 + 1) ELEM b | LONG 1 | LONG 0)
+  OD);
+  LONG INT least = - LONG 170141183460469231731687303715884105727 - LONG 1;
+  told ("trim", BEGIN [] LONG INT t = a[100 : 4000 @ 1]; DPAR FOR i FROM 3900 BY -1 TO 1 DO t[i] OVER (ODD i | c6 | t[1]) + (i = 7 | least | LONG 0) * LONG 1 OD END)
+END

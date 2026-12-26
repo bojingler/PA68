@@ -2,7 +2,8 @@
    promises, before any check leans on it: a right text computes the right values through the driver's entries, a text made
    wrong in one place, or a launch whose record, result, flag or marks lie elsewhere, ends the process (STRICT, SIGABRT).  Linked with the
    double itself (libcuda.so.1 of the build's fake directory).  Each case runs in a child process with a time limit.
-   The text is this test's own: r[k] = a[c - k] * 2.0 + n OVER m, over a row a of reals and the scalars c, n, m. */
+   The text is this test's own: r[k] = a[c - k] * 2.0 + n OVER m, over a row a of reals and the scalars c, n, m; the quotient
+   goes through a function in front of the kernel (V8b), which shifts it up and down again. */
 #define _GNU_SOURCE
 #include <signal.h>
 #include <stdint.h>
@@ -23,13 +24,16 @@ static const char *const text =
 "// result: 8 bytes an element\n"
 "// row: descriptor at 0 of the record, 1 dimensions, 8 bytes an element\n"
 ".version 6.0\n.target sm_60\n.address_size 64\n"
+".func (.param .align 8 .b8 r[16]) pa_same(.param .b64 p1, .param .b64 p2)\n"
+"{\n  .reg .b64 %x, %y, %z;\n  .reg .b32 %w;\n  ld.param.b64 %x, [p1];\n  ld.param.b64 %y, [p2];\n  cvt.u32.u64 %w, %y;\n"
+"  shl.b64 %z, %x, %w;\n  shr.s64 %z, %z, %w;\n  st.param.b64 [r+0], %z;\n  st.param.b64 [r+8], %y;\n  ret;\n}\n"
 ".visible .entry pa_vecbody(.param .u64 p_rec, .param .u64 p_rows, .param .u64 p_res, .param .u64 p_flag, .param .u64 p_marks, .param .u64 p_first, .param .u64 p_last, .param .u64 p_c0, .param .u64 p_by)\n"
 "{\n"
 "  .reg .b64 %rec, %rows, %res, %flag, %marks, %first, %last, %c0, %by, %n, %j, %stride, %tid64, %unit, %place;\n"
 "  .reg .b64 %k, %data, %off, %lw, %up, %st, %c, %m, %q;\n"
 "  .reg .b32 %block, %threads, %thread, %blocks, %one, %at, %least, %room;\n"
 "  .reg .pred %over, %full, %p<5>;\n"
-"  .reg .b64 %l<9>;\n"
+"  .reg .b64 %l<10>;\n"
 "  .reg .f64 %d<5>;\n"
 "  ld.param.u64 %rec, [p_rec];\n  ld.param.u64 %rows, [p_rows];\n  ld.param.u64 %res, [p_res];\n  ld.param.u64 %flag, [p_flag];\n  ld.param.u64 %marks, [p_marks];\n"
 "  ld.param.u64 %first, [p_first];\n  ld.param.u64 %last, [p_last];\n  ld.param.u64 %c0, [p_c0];\n  ld.param.u64 %by, [p_by];\n"
@@ -49,7 +53,9 @@ static const char *const text =
 "  ld.global.f64 %d0, [%l3];\n"
 "  mul.rn.f64 %d1, %d0, 0d4000000000000000;\n"
 "  setp.eq.s64 %p3, %m, 0;\n  @%p3 bra PA_FLAG;\n"
-"  div.s64 %l4, %q, %m;\n  cvt.rn.f64.s64 %d2, %l4;\n  add.rn.f64 %d3, %d1, %d2;\n"
+"  div.s64 %l4, %q, %m;\n"
+"  {\n    .param .align 8 .b8 pa_r[16];\n    call (pa_r), pa_same, (%l4, 3);\n    ld.param.b64 %l8, [pa_r+0];\n    ld.param.b64 %l9, [pa_r+8];\n  }\n"
+"  cvt.rn.f64.s64 %d2, %l8;\n  add.rn.f64 %d3, %d1, %d2;\n"
 "  sub.s64 %l5, %k, %first;\n  mul.lo.s64 %l6, %l5, 8;\n  add.s64 %l7, %res, %l6;\n"
 "  st.global.f64 [%l7], %d3;\n"
 "PA_STEP:\n  add.u64 %j, %j, %stride;\n  bra PA_NEXT;\n"
@@ -127,6 +133,8 @@ int main(void) {
   expect("the right text and launch", text, RIGHT, 0, NULL);
   expect("a subscript outside its bounds sets the flag", text, SUBSCRIPT_OUT, 3, NULL);
   expect("a divisor of 0 sets the flag", text, M_ZERO, 3, NULL);
+  expect("a shift by the width leaves nothing", edited("(%l4, 3)", "(%l4, 64)"), RIGHT, 2, NULL);   /* (V8b: the quotient is lost: PTX clamps a distance, and takes none modulo the width) */
+  expect("nor does one beyond it", edited("(%l4, 3)", "(%l4, 67)"), RIGHT, 2, NULL);
   expect("a record in no block of the driver's", text, RECORD_NOWHERE, -1, "arg 0:");
   expect("a record cut short", text, RECORD_SHORT, -1, "a row's descriptor beyond the record");
   expect("a row that begins before its block", text, ROW_BEFORE, -1, "arg 1:");
@@ -158,7 +166,7 @@ int main(void) {
     { "the result written before its place", "mul.lo.s64 %l6, %l5, 8", "mul.lo.s64 %l6, %l5, -8", 0, "outside the launch's part" },
     { "the result written into the rows", "add.s64 %l7, %res, %l6", "add.s64 %l7, %rows, %l6", 0, "outside the launch's part" },
     { "a division without its test", "  @%p3 bra PA_FLAG;\n", "", M_ZERO, "an integral division of 100 by 0" },
-    { "a register read before it is written", "  cvt.rn.f64.s64 %d2, %l4;\n", "", 0, "%d2 read before it is written" },
+    { "a register read before it is written", "  cvt.rn.f64.s64 %d2, %l8;\n", "", 0, "%d2 read before it is written" },
     { "a value kept from the iteration before", "  mul.rn.f64 %d1, %d0, 0d4000000000000000;\n", "  setp.eq.s64 %p4, %k, 11;\n  @%p4 mul.rn.f64 %d1, %d0, 0d4000000000000000;\n", 0,
       "%d1 read before it is written" },
     { "a mark counted outside the head", "atom.global.add.u32 %at, [%marks], %one", "atom.global.add.u32 %at, [%res], %one", SUBSCRIPT_OUT, "outside the head of the marks" },
@@ -167,6 +175,19 @@ int main(void) {
     { "a mark written over the head", "st.global.u64 [%place+16], %j", "st.global.u64 [%place+8], %j", SUBSCRIPT_OUT, "outside the launch's part" },
     { "another atomic operation", "atom.global.add.u32 %at", "atom.global.inc.u32 %at", 0, "does not know" },
     { "the bytes of the result left out", "// result: 8 bytes an element\n", "", 0, "the bytes of its result" },
+    /* (V8b) */
+    { "a call of a function that is not there", "call (pa_r), pa_same,", "call (pa_r), pa_other,", 0, "a call" },
+    { "a call with too few words", "(%l4, 3)", "(%l4)", 0, "a call" },
+    { "a call whose result has another size", ".b8 pa_r[16]", ".b8 pa_r[8]", 0, "a call" },
+    { "a word beyond the result", "[pa_r+8]", "[pa_r+16]", 0, "a call" },
+    { "a call's block left open", "[pa_r+8];\n  }\n", "[pa_r+8];\n", 0, "a call" },
+    { "a word of the result not written", "  st.param.b64 [r+8], %y;\n", "", 0, "returns before every word of its result is written" },
+    { "a word of the result beyond it", "st.param.b64 [r+8]", "st.param.b64 [r+16]", 0, "a word of the result" },
+    { "a function that reads memory", "  cvt.u32.u64 %w, %y;\n", "  ld.global.u32 %w, [%y];\n", 0, "an access of memory in a function" },
+    { "a function that asks which thread runs it", "  cvt.u32.u64 %w, %y;\n", "  mov.u32 %w, %tid.x;\n", 0, "a special register in a function" },
+    { "a function's register read before it is written", "  ld.param.b64 %y, [p2];\n", "", 0, "%y read before it is written" },
+    { "a parameter the function has not", "[p2]", "[p3]", 0, "a parameter's load" },
+    { "a shift by a register of 64 bits", "shl.b64 %z, %x, %w", "shl.b64 %z, %x, %y", 0, "a shift's distance" },
     { "another version", ".version 6.0", ".version 7.0", 0, "no directive of its head" } };
   for (size_t i = 0; i < sizeof t / sizeof t[0]; i++) expect(t[i].what, edited(t[i].old, t[i].new_), t[i].wrong, -1, t[i].says);
   printf("ptxbody_test: %d checks, %d failed\n", checks, failed);

@@ -1,0 +1,146 @@
+COMMENT body_forms_wide.a68: every operation that a device does on integers and bits of 128 bits (src/ir/devsubset.a68), and
+  the shifts, ELEM, BIN, LENG and SHORTEN of bits of every size, in the body of a DPAR FOR loop.  An iteration computes one
+  operation, chosen by its number, on operands whose pairs run through the ends of the words and of the size, or on a value
+  and a distance from -70 (-140) to 70 (140) and beyond.  The results are held by their bits: two sums of each loop and its
+  first results COMMENT
+BEGIN
+  PR check none PR
+  INT n = 20000;
+  LONG INT large = LONG 170141183460469231731687303715884105727, word = LONG 18446744073709551616;
+  PROC told = (STRING what, [] LONG INT r) VOID:   { the results of one loop }
+    BEGIN LONG INT s := LONG 0, t := LONG 0;
+          FOR i TO UPB r DO s := (s * LONG 31 + r[i] MOD LONG 1000000000000000003) MOD LONG 1000000000000000003; t +:= r[i] * LENG (i MOD 1009 + 1) OD;
+          print ((what, " ", whole (s, 0), " ", whole (t, 0), newline));
+          FOR i TO 60 DO print ((whole (r[i], 0), (i MOD 5 = 0 | newline | " "))) OD
+    END;
+  [] LONG INT ends = (LONG 0, LONG 1, - LONG 1, LONG 2, - LONG 3, LONG 7, - LONG 10, large, - large, - large - LONG 1, LONG 9223372036854775807,
+                      LONG 9223372036854775808, - LONG 9223372036854775809, word, - word, word - LONG 1, word + LONG 1, LONG 13043817825332782212, LONG 13043817825332782213,
+                      - LONG 4294967295, LONG 4294967296, LONG 1000000007, LONG 1000000000000000003, large OVER LONG 3, - large OVER LONG 7, LONG 123456789012345678901234567890);
+  INT ne = UPB ends;
+  VEC [1 : n] LONG INT a; VEC [1 : n] LONG INT b;
+  FOR i TO n DO a[i] := ends[i MOD ne + 1]; b[i] := ends[(i OVER 11) MOD (ne - 1) + 2] OD;
+  BEGIN   { LONG INT, a result for each iteration }
+  [] LONG INT r = DPAR FOR i TO n DO
+      CASE i MOD 27 + 1 IN
+        a[i] + b[i],
+        a[i] - b[i],
+        a[i] * b[i],
+        a[i] OVER b[i],
+        a[i] MOD b[i],
+        - a[i],
+        + a[i],
+        ABS a[i],
+        LENG SIGN a[i],
+        (ODD a[i] | LONG 1 | LONG 0),
+        (a[i] = b[i] | LONG 1 | LONG 2),
+        (a[i] /= b[i] | LONG 1 | LONG 2),
+        (a[i] < b[i] | LONG 1 | LONG 2),
+        (a[i] <= b[i] | LONG 1 | LONG 2),
+        (a[i] > b[i] | LONG 1 | LONG 2),
+        (a[i] >= b[i] | LONG 1 | LONG 2),
+        BEGIN LONG INT v := a[i]; v +:= b[i]; v END,
+        BEGIN LONG INT v := a[i]; v -:= b[i]; v END,
+        BEGIN LONG INT v := a[i]; v *:= b[i]; v END,
+        BEGIN LONG INT v := a[i]; v OVERAB b[i]; v END,
+        BEGIN LONG INT v := a[i]; v MODAB b[i]; v END,
+        LENG (SHORTEN a[i] - SHORTEN b[i]),
+        SHORTEN (LENG a[i] * LENG b[i]),
+        BEGIN LONG INT v := a[i]; (ODD i | v := b[i]); v END,
+        BEGIN LONG INT t := LONG 0; FOR j TO i MOD 7 DO t +:= t * LONG 3 + a[i] OD; t END,
+        BEGIN LONG INT v := a[i], w := b[i]; REF LONG INT x = (ODD i | v | w); x := LONG 5; v - w END,
+        (a[i] = a[1] | long_max_int | long_min_int + LENG i)
+      ESAC
+    OD;
+  told ("LONG INT", r);
+  [] LONG INT s = DPAR FOR i TO n DO (ODD i | a[i] | b[i]) OD;   { and as the result's elements }
+  [] LONG INT u = DPAR FOR i TO n DO s[i] OD;
+  told ("LONG INT, elements", (n > 0 | u | r));
+  [] INT signs = DPAR FOR i TO n DO SIGN a[i] - 2 * SIGN b[i] + long_int_width + long_bits_width OD;
+  told ("SIGN and the widths", BEGIN [1 : n] LONG INT x; FOR i TO n DO x[i] := LENG signs[i] OD; x END)
+  END;
+  BEGIN   { rows of two dimensions, a trim, a row read from its end, captured values }
+  INT m = 100; VEC [0 : m - 1, -3 : 2] LONG INT c; FOR i FROM 0 TO m - 1 DO FOR j FROM -3 TO 2 DO c[i, j] := ends[(i * 6 + j + 3) MOD ne + 1] OD OD;
+  LONG INT k = LONG 98765432109876543210987, INT k2 = 17; LONG BITS mask = LONG 16rffff00000000ffff0000000012345678;
+  SHORT SHORT SHORT INT small = SHORTEN SHORTEN SHORTEN (-5);
+  [] LONG INT r = DPAR FOR i FROM n BY -1 TO 1 DO
+      c[i MOD m, i MOD 6 - 3] + (ODD i | k | LENG k2) - LENG LENG LENG LENG small + ABS (mask AND BIN a[n + 1 - i]) OD;
+  told ("captures", r);
+  VEC [1 : n] LONG INT first := r; REF [] LONG INT part = first[101 : n - 100];
+  [] LONG INT t = DPAR FOR i TO UPB part DO part[i] - part[UPB part + 1 - i] OD;
+  told ("a trim", t)
+  END;
+  BEGIN   { LONG BITS }
+  VEC [1 : n] LONG BITS p; VEC [1 : n] LONG BITS q; VEC [1 : n] INT d;
+  [] INT far = (max_int, - max_int - 1, - max_int, 4294967296, -4294967296, 4294967297, 1000);
+  FOR i TO n DO p[i] := BIN a[i]; q[i] := BIN b[i]; d[i] := (i MOD 300 < 281 | i MOD 300 - 140 | far[i MOD 7 + 1]) OD;
+  [] LONG BITS r = DPAR FOR i TO n DO
+      CASE i MOD 20 + 1 IN
+        p[i] AND q[i],
+        p[i] OR q[i],
+        p[i] XOR q[i],
+        NOT p[i],
+        p[i] SHL d[i],
+        p[i] SHR d[i],
+        (d[i] ELEM p[i] | LONG 2r1 | LONG 2r0),
+        (p[i] = q[i] | LONG 2r1 | LONG 2r10),
+        (p[i] /= q[i] | LONG 2r1 | LONG 2r10),
+        (p[i] <= q[i] | LONG 2r1 | LONG 2r10),
+        (p[i] >= q[i] | LONG 2r1 | LONG 2r10),
+        ((p[i] AND q[i]) <= q[i] | LONG 2r1 | LONG 2r10),
+        ((p[i] OR q[i]) >= q[i] | LONG 2r1 | LONG 2r10),
+        p[i] SET d[i],
+        p[i] CLEAR d[i],
+        (p[i] TEST d[i] | LONG 2r1 | LONG 2r10),
+        LENG SHORTEN p[i],
+        SHORTEN LENG p[i],
+        BIN (ABS p[i] - LONG 1),
+        p[i] XOR long_max_bits
+      ESAC
+    OD;
+  told ("LONG BITS", BEGIN [1 : n] LONG INT x; FOR i TO n DO x[i] := ABS r[i] OD; x END)
+  END;
+  BEGIN   { BITS }
+  [] INT ends = (0, 1, -1, 2, -3, max_int, -max_int, - max_int - 1, 6148914691236517205, 4294967296, -4294967296, 1311768467463790320);
+  VEC [1 : n] INT v; VEC [1 : n] BITS p; VEC [1 : n] INT d;
+  FOR i TO n DO v[i] := ends[i MOD 12 + 1]; p[i] := BIN ends[(i OVER 5) MOD 12 + 1]; d[i] := (i MOD 150 < 141 | i MOD 150 - 70 | (ODD i | max_int | - max_int - 1) - 0 * i) OD;
+  [] BITS r = DPAR FOR i TO n DO
+      CASE i MOD 11 + 1 IN
+        p[i] SHL d[i], p[i] SHR d[i], (d[i] ELEM p[i] | 2r1 | 2r0), BIN v[i], p[i] SET d[i], p[i] CLEAR d[i], (p[i] TEST d[i] | 2r1 | 2r0),
+        LENG SHORTEN p[i], LENG LENG LENG SHORTEN SHORTEN SHORTEN p[i], LENG LENG SHORTEN SHORTEN p[i], SHORTEN (LENG p[i] SHR 3)
+      ESAC
+    OD;
+  told ("BITS", BEGIN [1 : n] LONG INT x; FOR i TO n DO x[i] := LENG ABS r[i] OD; x END)
+  END;
+  BEGIN   { SHORT BITS }
+  VEC [1 : n] SHORT INT v; VEC [1 : n] SHORT BITS p; VEC [1 : n] INT d;
+  FOR i TO n DO v[i] := SHORTEN (i * 214013 + 2531011 - i * i); p[i] := BIN (v[i] * SHORT 3); d[i] := (i MOD 90 < 81 | i MOD 90 - 40 | (ODD i | max_int | 4294967297)) OD;
+  [] SHORT BITS r = DPAR FOR i TO n DO
+      CASE i MOD 8 + 1 IN p[i] SHL d[i], p[i] SHR d[i], (d[i] ELEM p[i] | SHORT 2r1 | SHORT 2r0), BIN v[i], p[i] SET d[i], p[i] CLEAR d[i],
+                          (p[i] TEST d[i] | SHORT 2r1 | SHORT 2r0), LENG SHORTEN p[i] ESAC
+    OD;
+  told ("SHORT BITS", BEGIN [1 : n] LONG INT x; FOR i TO n DO x[i] := LENG LENG ABS r[i] OD; x END)
+  END;
+  BEGIN   { SHORT SHORT BITS }
+  VEC [1 : n] SHORT SHORT INT v; VEC [1 : n] SHORT SHORT BITS p; VEC [1 : n] INT d;
+  FOR i TO n DO v[i] := SHORTEN SHORTEN (i * 214013 + 2531011 - i * i); p[i] := BIN (v[i] * SHORT SHORT 3); d[i] := (i MOD 90 < 81 | i MOD 90 - 40 | (ODD i | - max_int | 65537)) OD;
+  [] SHORT SHORT BITS r = DPAR FOR i TO n DO
+      CASE i MOD 8 + 1 IN p[i] SHL d[i], p[i] SHR d[i], (d[i] ELEM p[i] | SHORT SHORT 2r1 | SHORT SHORT 2r0), BIN v[i], p[i] SET d[i], p[i] CLEAR d[i],
+                          (p[i] TEST d[i] | SHORT SHORT 2r1 | SHORT SHORT 2r0), LENG SHORTEN p[i] ESAC
+    OD;
+  told ("SHORT SHORT BITS", BEGIN [1 : n] LONG INT x; FOR i TO n DO x[i] := LENG LENG LENG ABS r[i] OD; x END)
+  END;
+  BEGIN   { SHORT SHORT SHORT BITS }
+  VEC [1 : n] SHORT SHORT SHORT INT v; VEC [1 : n] SHORT SHORT SHORT BITS p; VEC [1 : n] INT d;
+  FOR i TO n DO v[i] := SHORTEN SHORTEN SHORTEN (i * 214013 + 2531011 - i * i); p[i] := BIN (v[i] * SHORT SHORT SHORT 3); d[i] := i MOD 90 - 45 OD;
+  [] SHORT SHORT SHORT BITS r = DPAR FOR i TO n DO
+      CASE i MOD 7 + 1 IN p[i] SHL d[i], p[i] SHR d[i], (d[i] ELEM p[i] | SHORT SHORT SHORT 2r1 | SHORT SHORT SHORT 2r0), BIN v[i], p[i] SET d[i], p[i] CLEAR d[i],
+                          (p[i] TEST d[i] | SHORT SHORT SHORT 2r1 | SHORT SHORT SHORT 2r0) ESAC
+    OD;
+  told ("SHORT SHORT SHORT BITS", BEGIN [1 : n] LONG INT x; FOR i TO n DO x[i] := LENG LENG LENG LENG ABS r[i] OD; x END)
+  END;
+  BEGIN   { LONG LONG sizes: the same 128 bits }
+  VEC [1 : n] LONG LONG INT v; VEC [1 : n] LONG LONG BITS p; FOR i TO n DO v[i] := LENG a[i]; p[i] := BIN LENG b[i] OD;
+  [] LONG LONG INT r = DPAR FOR i TO n DO v[i] * LONG LONG 3 + ABS (p[i] SHL (i MOD 128)) MOD LONG LONG 1000000007 - LENG SHORTEN v[i] + ((i MOD 128 + 1) ELEM p[i] | long_long_max_int | LONG LONG 0) OD;
+  told ("LONG LONG", BEGIN [1 : n] LONG INT x; FOR i TO n DO x[i] := SHORTEN r[i] OD; x END)
+  END
+END

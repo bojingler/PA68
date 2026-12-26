@@ -36,7 +36,8 @@ The reference interpreter makes a task of every iteration.
 
 Nothing is known of what an iteration costs. So with more than one worker it is measured:
 
-1. The worker that creates the loop runs the first iterations itself, and looks at the clock between batches.
+1. The worker that creates the loop runs the first iterations itself, and looks at the clock between batches. The time
+   in which it stood still for a collection does not count.
 2. It cuts the rest into chunks that are worth a task.
 
 A loop too short to gain has ended by then, and queues nothing. With one worker the loop is one chunk, unless

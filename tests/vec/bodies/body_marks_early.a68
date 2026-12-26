@@ -1,0 +1,14 @@
+COMMENT body_marks_early.a68 (V8b): a loop of 200000 iterations, three turns; 100 of them are dear, and what no device gives comes
+  first in them, so that a device loses no time with them.  The host does, whoever computes the others.  Once it has, the model
+  knows that the device saves too little beside it to be asked at every turn COMMENT
+BEGIN
+  INT n = 200000; INT h := 0;
+  TO 3 DO
+    [] INT r = DPAR FOR i TO n DO
+      BOOL dear = i > 100000 AND i MOD 1000 = 0;
+      INT s := (dear | ENTIER (REAL (i) * 1.0e19) MOD 7 | i);
+      IF dear THEN FOR j TO 50000 DO s := (s * 31 + j) MOD 1000003 OD FI; s OD;
+    FOR i BY 100 TO n DO h := (h * 31 + r[i] MOD 1000003) MOD 1000003 OD; h := (h * 31 + r[n]) MOD 1000003
+  OD;
+  print ((whole (h, 0), newline))
+END

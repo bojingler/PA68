@@ -314,7 +314,7 @@ class Judge:
                 if "pa68 vec: the list " not in r[2] and r[0] == results["interpreter"][0]: wrong.append((n, "path", "the run wrote no report"))
                 wrong += [(n, "path", words) for words in launched(n, r[2], results["interpreter"][1], paths[n]) if r[0] == results["interpreter"][0]]
                 if UNKNOWN not in MAY.get(n, ()) and re.search("^pa68 vec: offers .* a rate not known;", r[2], re.M): wrong.append((n, "path", "an operation for which a rate is not known"))
-        wrong += self.compared(results) + apart(text, *results["interpreter"][:2], paths, seed)
+        wrong += self.compared(results) + promised(text, *results["interpreter"][::2]) + apart(text, *results["interpreter"][:2], paths, seed)
         if bodies: wrong += self.notes(text, src, flags, cwd, env); wrong += asked(text, results, paths, {n: self.needs[cwd].get(executable(n, seed) == "opt", {}) for n in paths}); del self.needs[cwd]
         return results, wrong, paths, exes
 
@@ -454,6 +454,15 @@ def asked(text, results, paths, needs):
         if n in HOSTED and d.get(DONE, 0) > count - raised: bad("%d of %d bodies done on the device where %d results hold a value that is no number" % (d.get(DONE, 0), count, raised))
         if back > free: bad("%d bodies with iterations given back where %d may be" % (back, free))
     return wrong
+
+
+def promised(text, status, err):
+    """(V8b) a program fails where its head says, in a loop, and no other program does: one that failed while its rows were filled had tried none of its loops"""
+    said = re.search(r"fails: (.*) COMMENT", text.split("\n", 1)[0])
+    if not said or status not in (0, 1): return []
+    if said.group(1) == "nothing": return [("interpreter", "promise", "the program fails, and its head says that nothing does")] if status else []
+    if status and "/DPAR FOR@" in (told(err) or [""])[0]: return []
+    return [("interpreter", "promise", "the head says that it fails (%s), and it %s" % (said.group(1), "fails outside its loops" if status else "does not"))]
 
 
 class Reducer:

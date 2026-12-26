@@ -3346,10 +3346,13 @@ DEF
       BEGIN r := bits_of (a1) >= bits_of (a2) END;
     PROC hole_bits_abs = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN r := int_of_bits (bits_of (a1)) END;
+    # (V8b) the distance of a shift, one beyond the width as the width: the first-stage host shifted by the distance modulo 2^32 to the right #
+    PROC distance = (Value v, INT width) INT:
+      BEGIN LONG INT n = int_of (v); (n > LENG width | width |: n < - LENG width | - width | SHORTEN n) END;
     PROC hole_bits_shl = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
-      BEGIN r := bits_of (a1) SHL SHORTEN int_of (a2) END;
+      BEGIN r := bits_of (a1) SHL distance (a2, host_bits) END;
     PROC hole_bits_shr = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
-      BEGIN r := bits_of (a1) SHR SHORTEN int_of (a2) END;
+      BEGIN r := bits_of (a1) SHR distance (a2, host_bits) END;
     PROC hole_bits_elem = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       { (X251, RR 10.2.3.8.k) a subscript of the row of truth values: outside the width the failure under the bounds check, else FALSE }
       BEGIN LONG INT place = int_of (a1); INT width = width_of_size (psize);
@@ -3986,7 +3989,7 @@ DEF
               wide_compare_unsigned (wide_or (x, y), y) = 0,                                                  # bits le: the subset relation of RR 10.2.3.8 #
               wide_compare_unsigned (wide_or (x, y), x) = 0,                                                  # bits ge #
               boxed_wide (x), boxed_wide (x), boxed_wide (x),                                                 # bits abs leng shorten #
-              boxed_wide (wide_shl (x, SHORTEN int_of (a2))), boxed_wide (wide_shr (x, SHORTEN int_of (a2))),   # bits shl shr #
+              boxed_wide (wide_shl (x, distance (a2, wide_bits))), boxed_wide (wide_shr (x, distance (a2, wide_bits))),   # bits shl shr #
               (LONG INT place = int_of (a1);                                                                  # bits elem (X251: hole_bits_elem) #
                IF place >= LENG 1 AND place <= LENG wide_bits THEN wide_elem (SHORTEN place, y) ELIF bounds_on (node) THEN failed ("bounds", outside_bits) ELSE FALSE FI),
               boxed_wide (wide_of_real (low_bits_of (whole_of (real_of (a1), FALSE), two_to_127))),          # real entier #

@@ -1,0 +1,25 @@
+COMMENT body_forms_wide_checked.a68: the operations of 128 bits and the places of bits under every check, on operands for which
+  none of them fails, some of them next to an end of the integers: a device gives no iteration of these loops back COMMENT
+BEGIN
+  INT n = 20000;
+  LONG INT large = LONG 170141183460469231731687303715884105727, half = large OVER LONG 2, root = LONG 13043817825332782212;
+  PROC told = (STRING what, [] LONG INT r) VOID:
+    BEGIN LONG INT s := LONG 0; FOR i TO UPB r DO s := (s * LONG 31 + r[i] MOD LONG 1000000000000000003) MOD LONG 1000000000000000003 OD;
+          print ((what, " ", whole (s, 0), newline)); FOR i TO 30 DO print ((whole (r[i], 0), (i MOD 5 = 0 | newline | " "))) OD
+    END;
+  [] LONG INT parts = (LONG 0, LONG 1, - LONG 1, half, - half, half - LONG 1, - half - LONG 1, LONG 18446744073709551616, - LONG 18446744073709551615, LONG 9223372036854775808, - LONG 7);
+  [] LONG INT factors = (LONG 1, - LONG 1, root, - root, root - LONG 1, LONG 18446744073709551615 OVER LONG 2, - LONG 4294967296, LONG 1000003);
+  VEC [1 : n] LONG INT a; VEC [1 : n] LONG INT b; VEC [1 : n] LONG INT c; VEC [1 : n] LONG INT d; VEC [1 : n] INT p; VEC [1 : n] LONG BITS q;
+  FOR i TO n DO a[i] := parts[i MOD 11 + 1]; b[i] := parts[(i OVER 7) MOD 11 + 1]; c[i] := factors[i MOD 8 + 1]; d[i] := factors[(i OVER 5) MOD 8 + 1];
+                p[i] := i MOD 128 + 1; q[i] := BIN a[i] OD;
+  [] LONG INT r = DPAR FOR i TO n DO
+      CASE i MOD 18 + 1 IN
+        a[i] + b[i], a[i] - b[i], c[i] * d[i], a[i] OVER d[i], b[i] MOD c[i], - a[i], ABS b[i],
+        BEGIN LONG INT v := a[i]; v +:= b[i]; v END, BEGIN LONG INT v := c[i]; v *:= d[i]; v END, BEGIN LONG INT v := a[i]; v OVERAB c[i]; v END, BEGIN LONG INT v := b[i]; v MODAB d[i]; v END,
+        LENG SHORTEN (a[i] MOD LONG 9223372036854775808), (p[i] ELEM q[i] | LONG 1 | LONG 0), ((p[i] - 1) MOD 64 + 1 = 64 | LONG 2 | LONG 3),
+        (ODD i | large | - large - LONG 1) OVER (ODD i | - LONG 1 | LONG 1), (- large - LONG 1) MOD (- LONG 1), ((p[i] MOD 64 + 1) ELEM SHORTEN q[i] | LONG 1 | LONG 0),
+        ((p[i] MOD 8 + 1) ELEM SHORTEN SHORTEN SHORTEN SHORTEN q[i] | LONG 1 | LONG 0)
+      ESAC
+    OD;
+  told ("checked", r)
+END

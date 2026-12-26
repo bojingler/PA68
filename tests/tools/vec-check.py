@@ -60,14 +60,18 @@ TEXT_BODIES = dict({p: "1: 1 done on a device;" for p in ["body_map", "body_shor
                    body_rows2d="3: 1 done on a device; 2 a row no device reaches;", body_rows3d="3: 1 done on a device; 2 a row no device reaches;",
                    # (V7d) every operation, size and mode a body may have, a loop each (gen_forms.py's; the second program with every check on)
                    body_forms="39: 39 done on a device;", body_forms_checked="8: 8 done on a device;",
+                   # (V8b) the operations of 128 bits, the shifts and places of bits of every size (a trim is asked for its bounds)
+                   body_forms_wide="12: 11 done on a device; 1 a row no device reaches;", body_forms_wide_checked="1: 1 done on a device;",
+                   body_wide_mixed="5: 4 done on a device; 1 a row no device reaches;",
                    body_names="7: 7 done on a device;", body_cancel=None,
                    body_blank="6: 6 done on a device;",   # (X259d) values nobody gave: the zero pattern, a blank for a character
                    # (X259b) without the optimiser and with it: a variable declared without a value has its pattern stored by the
                    # optimiser alone, and a device takes a body only where every path writes what it reads
                    body_afresh=("1: 1 done on a device;", "8: 8 done on a device;"))
-TEXT_BODIES_M0 = dict(TEXT_BODIES, body_rows2d="3: 3 done on a device;", body_rows3d="3: 3 done on a device;")
+TEXT_BODIES_M0 = dict(TEXT_BODIES, body_rows2d="3: 3 done on a device;", body_rows3d="3: 3 done on a device;", body_forms_wide="12: 12 done on a device;",
+                      body_wide_mixed="5: 5 done on a device;")
 def line_of_bodies(entry, opt): return entry[bool(opt)] if isinstance(entry, tuple) else entry   # (a pair: without the optimiser, with it)
-FORMS = ["body_forms", "body_forms_checked", "body_names", "body_blank", "body_afresh"]
+FORMS = ["body_forms", "body_forms_checked", "body_forms_wide", "body_forms_wide_checked", "body_wide_mixed", "body_names", "body_blank", "body_afresh"]
 def configs():   # ((V7c, the review's F3) the configurations of the text forms count every loop of their programs)
     cs = configs_listed()
     for c in cs:
@@ -113,7 +117,7 @@ def configs_listed():
         Config("marked iterations in the host's code", "body", ["body_marks", "body_marks_fail", "body_marks_beside"], tune="always", want={"native": [BODY_FLAG]},
                counts=dict(TEXT_BODIES, body_marks="12: 3 done on a device; 6 done but for marked iterations; 3 given back by the flag;"), paths=("native",), limit=600),
         Config("bodies by their text, marked iterations, the collector's stress", "body_oclc", ["body_marks_beside", "body_marks_fail"], tune="always",
-               env={"PA68_WORKERS": "4", "PA68_GC": "stress,poison"}, paths=("native",), limit=600),
+               env=dict(QUICK, PA68_WORKERS="4", PA68_GC="stress,poison"), paths=("native",), limit=600),   # (V8b: QUICK, for a collection makes no loop look dear)
         # (a unit's loop cancelled in the middle of its marked chunks, by another unit's failure)
         *[Config("a loop cancelled in its marked iterations, %s workers%s" % (w, ", the collector's stress" if g else ""), "body_oclc", ["body_marks_stop"], tune="always",
                  env=dict(QUICK, PA68_WORKERS=w, **({"PA68_GC": "stress,poison"} if g else {})), paths=("native",), limit=600) for w, g in (("4", 0), ("128", 0), ("4", 1))],
@@ -123,6 +127,9 @@ def configs_listed():
         # (in shared memory too: a loop kept for that reason alone still has its result made where the device reaches it)
         Config("the model and a loop that comes back, shared memory", "body_oclc", ["body_marks_model"], tune="model", env={"PA68_WORKERS": "1"}, paths=("native",),
                want={"native": [r"bodies 32: 1[2-6] done on a device; [1-8] given back by the flag; \d+ the model chose the host;"]}),
+        # (V8b) what a device has to do more of than the host for a value of 128 bits counts at the device's rates alone: the quotient stays
+        Config("the model and integers of 128 bits", "body_integers", ["body_wide_model"], tune="model", env={"PA68_WORKERS": "1"}, paths=("native",),
+               want={"native": [r"bodies 3: 2 done on a device; 1 the model chose the host;"]}),
         # (lost while the first of the three moves is under way, the next refused; and while the last is, which its wait alone tells)
         *[Config("a device lost when the marked parts of a result come home%s" % w, r, ["body_marks_lost"], tune="always", paths=("native",),
                want={"native": [r"bodies 1: 1 a device was lost;", r"iterations of bodies on a device 0, given back by it to the host 0;", r"rows of the host's given for a launch given up or lost 1\b"]}) for r, w in (("body_lost_home", ""), ("body_lost_home3", ", the last"))],
@@ -201,6 +208,20 @@ def configs_listed():
         # (F3) dear marked iterations that the first chunk did not foresee: their chunk is split among the workers
         Config("bodies: dear marked iterations behind a cheap first chunk", "body_oclc_copies", ["body_marks_unseen"], tune="always", env={"PA68_WORKERS": "4", "PA68_POOL_VERBOSE": "1"},
                want={"native": [r"bodies 4: 4 done but for marked iterations;", r"chunks split [1-9]"]}, paths=("native",)),
+        # (V8b) and the model knows from then on what the host's part takes: beside it the device saves too little to be asked at every turn
+        *[Config("bodies: the model and dear marked iterations, %s workers" % w, "body_fast", ["body_marks_unseen"], tune="model", env={"PA68_WORKERS": w},
+                 want={"native": [r"bodies 4: [1-3] done but for marked iterations; [1-3] the model chose the host;"]}, paths=("native",)) for w in ("1", "4")],
+        Config("bodies: the model and dear iterations marked at once", "body_fast", ["body_marks_early"], tune="model", env={"PA68_WORKERS": "1"},
+               want={"native": [r"bodies 3: [12] done but for marked iterations; [12] the model chose the host;"]}, paths=("native",)),
+        # (the second review of V8b) one dear iteration among more than a million counts too; and a collection that falls into the first iteration
+        # of a loop is no part of what its iterations cost: the loops are the host's, as without it
+        *[Config("bodies: the model and one dear marked iteration in a million, %s workers" % w, "body_fast", ["body_marks_rare"], tune="model", env={"PA68_WORKERS": w},
+                 want={"native": [r"bodies 8: [1-4] done but for marked iterations; [4-7] the model chose the host;"]}, paths=("native",)) for w in ("1", "4")],
+        *[Config("bodies: the model and a collection in the first iteration, %s workers" % w, "body_fast", ["body_collected"], tune="model", env={"PA68_WORKERS": w, "PA68_GC": "stress"},
+                 never={"native": [r"done on a device"]}, paths=("native",)) for w in ("1", "4")],
+        # (V8b) nor is what the device took for iterations it computed and then marked forgotten: here it is as much as all the loop saves
+        *[Config("bodies: the model and what marked iterations cost the device, %s workers" % w, "body_fast", ["body_marks_device"], tune="model", env={"PA68_WORKERS": w},
+                 want={"native": [r"bodies 6: [1-4] done but for marked iterations; [2-5] the model chose the host;"]}, paths=("native",)) for w in ("1", "4")],
         Config("bodies: the pool cuts nothing the device took", "body", ["body_map"], tune="always", env={"PA68_WORKERS": "4", "PA68_POOL_VERBOSE": "1"},
                want={"native": [BODY_DONE, r"; loops 1, cut into chunks 0;"]}, paths=("native",)),
         Config("bodies: a loop the model gave the host has its next results on the heap", "body_slow", ["body_twice"], tune="model",

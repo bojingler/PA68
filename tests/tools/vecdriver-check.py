@@ -173,7 +173,7 @@ def configs_listed(lib):
         Config("bodies by their text, marked iterations, 128 workers", BODIES_MARKS, tune="always,min_shared=0", env=dict(vec_check.QUICK, PA68_WORKERS="128"),
                want={"any": [BODY_BACK]}, never={"any": QUIET}, paths=("native",)),
         Config("bodies by their text, marked iterations, 4 workers, stress", [B + "body_marks_beside", B + "body_marks_fail"], tune="always,min_shared=0",
-               env={"PA68_GC": "stress,poison", "PA68_WORKERS": "4"}, want={"any": [BODY_BACK]}, never={"any": QUIET}, paths=("native",)),
+               env=dict(vec_check.QUICK, PA68_GC="stress,poison", PA68_WORKERS="4"), want={"any": [BODY_BACK]}, never={"any": QUIET}, paths=("native",)),
         # (work-items that have many iterations each: one goes on behind its mark)
         *[Config("bodies by their text, marked iterations, a grid of %d blocks%s" % (g, ", copies" if v else ""), BODIES_MARKS, fake="grid:%d" % g, tune="always,min_shared=0", lst=v, want={"any": [BODY_BACK]},
                  never={"any": QUIET}, paths=("native",), device=False) for g, v in ((1, None), (3, "cuda:copies"))],

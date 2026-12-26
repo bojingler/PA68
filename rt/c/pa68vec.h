@@ -33,8 +33,10 @@
 typedef struct pa_vecprofile {   /* (V7a) one pass through a body's routine: a mix of operations, not a cost */
   int32_t read_bytes, written_bytes;            /* the elements of captured rows read, the result's element written */
   int32_t binary64, binary32, integer;          /* operations by class */
-  int32_t conversions, branches, flags;         /* widenings and conversions; comparisons and branches; 1: a loop of its own */
+  int32_t conversions, branches, flags;         /* widenings and conversions; comparisons and branches; 1: a loop of its own, and doubled (V8b)
+                                                   the operations of integers that a device does beyond the host's: PA_VECPROF_EMULATED */
 } pa_vecprofile;
+#define PA_VECPROF_EMULATED(p) ((p)->flags >> 1)
 /* (V7b) the entry of an eligible body (plan/vec/v7_design.md 3.4): written by the native emitter beside the loop where the
    program is compiled with --vec (a list but none), in .data.rel.ro; pa_x_dpar_for_dev and pa_x_vec_new_row_d get it.
    The capture table says, for every value the body captures, where it lies in the argument record of a chunk (the
@@ -354,6 +356,22 @@ int64_t pa_x_vec_offer(int kind, int op, int checks, const char *a, const char *
    row (a launch given up, or lost), the layer gives the program a row of the host's: args->results and row->data name it (the
    review of V7b, F2, F3) */
 int pa_x_vec_body(void *args, const pa_vecbody *dev, int64_t done, double ns_each, void *row, const void *desc, int64_t **marks, int64_t *count);
+/* (V8b) whether a loop pays on a device: tb the launch as foreseen, marked the device's time for the iterations it will mark, redo the
+   host's for them, part their part of the loop, th the host's time for the whole at the loop's average (seconds) */
+static inline int pa_vec_loop_pays(double tb, double marked, double redo, double part, double th, double margin) {
+  return (tb + marked + redo) * margin < (1.0 - part) * th + redo;
+}
+/* (V8b) the part of a loop of n iterations that came back, in 2^52nds: not 0 where one did (a row has fewer than 2^47 elements), and what
+   is left of it behind a decision that kept the loop from the device */
+#define PA_VEC_WHOLE ((int64_t)1 << 52)
+static inline int64_t pa_vec_share(int64_t redone, int64_t n) { return (int64_t)((double)redone / (double)n * (double)PA_VEC_WHOLE); }
+static inline int64_t pa_vec_share_fades(int64_t was) { return was - (was + 3) / 4; }
+/* (V8b) seconds for `marked` iterations of the host's part: at ps picoseconds each as it was last, at the loop's average where that is not known (0) */
+static inline double pa_vec_redo_time(double marked, int64_t ps, double average) { return marked * (ps > 0 ? (double)ps * 1e-12 : average); }
+/* (V8b) what a launch took of the device: from when it was queued, or from the end of the one before it, to its own end (nanoseconds) */
+static inline int64_t pa_vec_took(int64_t queued, int64_t before, int64_t end) { return end - (queued > before ? queued : before); }
+/* (V8b) behind the join of such a loop: the host's `count` iterations took ns, by the clock and with all its workers */
+void pa_x_vec_redone(const pa_vecbody *dev, int64_t count, int64_t ns);
 /* (V8a) what a backend read of a launch's marks (head, list) put into the launch: l->failed, l->marks (rising), l->nmarks.
    Nothing is believed that contradicts itself: a head or a mark that no launch of n iterations writes, a mark that is there
    twice, a least mark that is not the head's: everything from the first iteration on is the host's then.  A list that is

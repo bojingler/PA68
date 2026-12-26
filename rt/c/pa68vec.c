@@ -968,6 +968,12 @@ typedef struct { pa_vec_launch *l; void *ba, *bb, *br; long comp; int planned, l
    device does (late: the launch is this piece's own, not work behind another's).  (G2) What the device has not been seen to
    end (the launch, copies queued before a refusal) keeps its record, buffers and blocks until it has, as the whole's path
    keeps them (keep_pending); the rest piece_free frees */
+/* (V8b) what a launch took of the device, as the layer sees it: its end is now (every launch has its waiter, who asks at once) */
+static _Atomic int64_t ended_at[VEC_DEVICES];   /* nanoseconds: when the last launch was seen to end */
+static double launch_took(int i, double queued_at) {
+  int64_t now = (int64_t)(now_s() * 1e9), was = atomic_exchange(&ended_at[i], now);
+  return (double)pa_vec_took((int64_t)(queued_at * 1e9), was, now) * 1e-9;
+}
 static int piece_wait(int best, piece_run *p, int64_t len, const char *res, const char *a, const char *b) {
   pa_vec_device *d = &devices[best]; const pa_vec_backend *be = backend_of[best];
   int w = PA_VEC_OK; p->waited = 1;
@@ -980,6 +986,7 @@ static int piece_wait(int best, piece_run *p, int64_t len, const char *res, cons
       if (began < 0 && __atomic_load_n(&p->l->state, __ATOMIC_ACQUIRE) >= 1) began = now_s();
       if (began >= 0 ? now_s() - began > launch_limit : __atomic_load_n(&d->set_aside, __ATOMIC_ACQUIRE) != 0) { p->late = began >= 0; break; }
     }
+    (void)launch_took(best, 0.0);
     pa_x_wait_end(); atomic_fetch_sub(&waiting, 1);
   }
   if (p->late) {
@@ -1545,6 +1552,7 @@ static int64_t offer_on(int slot, int kind, int op, int skeleton, int checks, co
       if (began < 0 && __atomic_load_n(&l->state, __ATOMIC_ACQUIRE) >= 1) began = now_s();
       if (began >= 0 ? now_s() - began > launch_limit : __atomic_load_n(&d->set_aside, __ATOMIC_ACQUIRE) != 0) { behind = began < 0; break; }
     }
+    (void)launch_took(best, 0.0);
     pa_x_wait_end(); atomic_fetch_sub(&waiting, 1);
     code = w;
   }
@@ -1719,11 +1727,12 @@ static int body_reaches(int i, const char *p, int64_t n) {
 }
 /* the time of n iterations on device i: its launch, the moves (mv), and the iterations at the profile's mix: the host's
    measured time of one scaled by the mix's time at the device's rates over its time at the host's where both are known,
-   else the mix's time at the device's rates; -1 not known */
-static double mix_time(const pa_vec_record *r, const pa_vecprofile *p, const char *bw_key) {
+   else the mix's time at the device's rates; -1 not known.  (V8b) An operation of 128 bits is more operations on a device
+   than on the host: those count at the device's rates alone */
+static double mix_time(const pa_vec_record *r, const pa_vecprofile *p, const char *bw_key, int device) {
   double bw = rate_of(r, bw_key), t = 0;
   struct { int32_t ops; const char *key; } c[4] = { { p->binary64, "rate.binary64" }, { p->binary32, "rate.binary32" },
-                                                     { p->integer + p->branches, "rate.int64" }, { p->conversions, "rate.conversion" } };
+                                                     { p->integer + p->branches + (device ? PA_VECPROF_EMULATED(p) : 0), "rate.int64" }, { p->conversions, "rate.conversion" } };
   for (int k = 0; k < 4; k++) if (c[k].ops > 0) { double v = rate_of(r, c[k].key); if (v <= 0) return -1.0; t += (double)c[k].ops / v; }
   if (bw <= 0) return -1.0;
   double mem = (double)(p->read_bytes + p->written_bytes) / bw;
@@ -1731,9 +1740,9 @@ static double mix_time(const pa_vec_record *r, const pa_vecprofile *p, const cha
 }
 static double body_time(int i, const pa_vecbody *dev, int64_t n, double ns_each, double mv) {
   const pa_vec_record *r = &devices[i].rec;
-  double lat = rate_of(r, "rate.launch_lat"), dm = mix_time(r, dev->profile, "rate.device_bw");
+  double lat = rate_of(r, "rate.launch_lat"), dm = mix_time(r, dev->profile, "rate.device_bw", 1);
   if (lat < 0 || dm < 0 || mv < 0) return -1.0;
-  double hm = have_host ? mix_time(&host_rates, dev->profile, "rate.device_bw") : -1.0;
+  double hm = have_host ? mix_time(&host_rates, dev->profile, "rate.device_bw", 0) : -1.0;
   double each = hm > 0 && ns_each > 0 ? ns_each * 1e-9 * dm / hm : dm;
   return lat + mv + (double)n * each;
 }
@@ -1750,12 +1759,14 @@ static double body_time(int i, const pa_vecbody *dev, int64_t n, double ns_each,
 #define DECLINED_PROBES 32
 static _Atomic(const pa_vecbody *) declined_at[DECLINED];
 static _Atomic int64_t declined_n[DECLINED];
-/* (V8a) the part of a loop that came back to the host behind its last launch, in 2^20ths.  The model charges that part of the
-   host's time to the device.  A loop the host keeps for that reason alone is not seen on the device again, so each such decision lets the part fade by a quarter
+/* (V8a) the part of a loop that came back to the host behind its last launch (pa_vec_share).  The host computes that part whoever
+   gets the rest, so the model has it on both sides, (V8b) at what each of its iterations took when the host had them last
+   (redone_ps; 0: not known, taken for the loop's average): a loop with a few dear ones is worth a device only where what
+   the device saves counts beside them.  The device has computed them too before it marked them: what its launch took beyond
+   what was foreseen (and the margin forgives) is theirs (marked_ps), and is the device's side alone.  A loop the host keeps for that reason alone is not seen on the device again, so each such decision lets the part fade by a quarter
    (part_fades), and the loop is not noted as declined: one whose iterations have become ones the device gives comes back to
    it after a few turns */
-static _Atomic int32_t redone_part[DECLINED];
-#define WHOLE_PART (1 << 20)
+static _Atomic int64_t redone_part[DECLINED], redone_ps[DECLINED], marked_ps[DECLINED];   /* (picoseconds an iteration, by the clock) */
 static _Atomic long declined_noted, declined_looked;   /* (the report: the loops noted, and the places their notes looked at) */
 static unsigned declined_home(const pa_vecbody *e) { return (unsigned)(((uint64_t)(uintptr_t)e * 0x9E3779B97F4A7C15ull) >> 54); }   /* (the top ten bits: 1024) */
 static int loop_place(const pa_vecbody *e, int take) {   /* the loop's place in the table, -1 none; take: a place taken where it has none (1: counted, a loop declined) */
@@ -1773,15 +1784,22 @@ static void note_declined(const pa_vecbody *e, int64_t count) {
   int k = loop_place(e, 1);
   if (k >= 0 && atomic_exchange(&declined_n[k], count) == 0) atomic_fetch_add(&declined_noted, 1);
 }
-static double part_redone(const pa_vecbody *e) { int k = loop_place(e, 0); return k < 0 ? 0.0 : (double)atomic_load(&redone_part[k]) / WHOLE_PART; }
-static void note_redone(const pa_vecbody *e, int64_t redone, int64_t n) {
-  int32_t part = (int32_t)((double)redone / (double)n * WHOLE_PART); int k = loop_place(e, part > 0 ? 2 : 0);
+static double part_redone(const pa_vecbody *e) { int k = loop_place(e, 0); return k < 0 ? 0.0 : (double)atomic_load(&redone_part[k]) / (double)PA_VEC_WHOLE; }
+static double time_marked(const pa_vecbody *e, double marked) { int k = loop_place(e, 0); return k < 0 ? 0.0 : marked * (double)atomic_load(&marked_ps[k]) * 1e-12; }
+static double time_redone(const pa_vecbody *e, double marked, double each) {   /* what the host's part takes: marked iterations, each of the loop's average where not known */
+  int k = loop_place(e, 0); return pa_vec_redo_time(marked, k < 0 ? 0 : atomic_load(&redone_ps[k]), each);
+}
+void pa_x_vec_redone(const pa_vecbody *e, int64_t count, int64_t ns) {
+  int k = loop_place(e, 0); if (k >= 0 && count > 0) atomic_store(&redone_ps[k], (int64_t)((double)ns * 1e3 / (double)count) + 1);
+}
+static void note_redone(const pa_vecbody *e, int64_t redone, int64_t n, double beyond) {   /* beyond: seconds of the launch that were not foreseen */
+  int64_t part = pa_vec_share(redone, n); int k = loop_place(e, part > 0 ? 2 : 0);
   if (k < 0) return;
-  atomic_store(&redone_part[k], part);
+  atomic_store(&redone_part[k], part); atomic_store(&marked_ps[k], redone > 0 && beyond > 0 ? (int64_t)(beyond * 1e12 / (double)redone) : 0);
 }
 static void part_fades(const pa_vecbody *e) {
   int k = loop_place(e, 0); if (k < 0) return;
-  int32_t was = atomic_load(&redone_part[k]); atomic_store(&redone_part[k], was - (was + 3) / 4);
+  atomic_store(&redone_part[k], pa_vec_share_fades(atomic_load(&redone_part[k])));
 }
 static int was_declined(const pa_vecbody *e, int64_t n) {
   int k = loop_place(e, 0);
@@ -1917,6 +1935,7 @@ static int vec_body(void *args, const pa_vecbody *dev, int64_t done, double ns_e
   /* (V7c) memory of its own: the rows packed into one buffer, each range at a multiple of 16 (packed_at), and their bytes */
   int64_t packed_at[PA_VECBODY_FIELDS], packed = 0;
   for (int f = 0; f < dev->nfields; f++) { packed_at[f] = packed; if (copies && bytes[f] > 0) packed += (bytes[f] + 15) & ~(int64_t)15; }
+  double foreseen = -1.0;   /* (V8b) the launch's time by the model */
   double patience = launch_limit;   /* (V7d) how long a text's load may wait for an idle device: by the model no longer than the host takes */
   if (offload == 0) {
     double home = 0, mv = sched ? pa_sched_moves(d, w, nw, &home) : 0.0;
@@ -1927,7 +1946,9 @@ static int vec_body(void *args, const pa_vecbody *dev, int64_t done, double ns_e
     double tb = body_time(i, dev, n, ns_each, mv), th = (double)n * ns_each * 1e-9 / (double)pa_x_pool_workers();
     if (tb < 0 || !(ns_each > 0)) return body_outcome(B_UNKNOWN);
     if (!(tb * margin < th)) { note_declined(dev, a->count); return body_outcome(B_HOST); }
-    if (!((tb + part_redone(dev) * th) * margin < th)) { part_fades(dev); return body_outcome(B_HOST); }   /* (V8a) what came back of it before */
+    double part = part_redone(dev), redo = time_redone(dev, part * (double)n, th / (double)n);   /* (V8a) what came back of it before */
+    foreseen = tb;
+    if (!pa_vec_loop_pays(tb, time_marked(dev, part * (double)n), redo, part, th, margin)) { part_fades(dev); return body_outcome(B_HOST); }
     if (th < patience) patience = th > 0.005 ? th : 0.005;
   }
   /* (V7c) the program of the body's text made ready at the first launch the model chose (never for a loop the model gives the
@@ -1999,6 +2020,7 @@ static int vec_body(void *args, const pa_vecbody *dev, int64_t done, double ns_e
     } else { bl->l.a = base; bl->l.r = res; }
   }
   pa_sched_note("body k=%ld n=%lld first=%lld site=%lld", comp, (long long)n, (long long)first, (long long)dev->node);
+  double queued_at = now_s(), took = 0.0;
   if (code == PA_VEC_OK) code = be->launch(d, &bl->l);
   int w2 = PA_VEC_OK, behind = 0, launched = code == PA_VEC_OK;
   if (launched) {
@@ -2010,6 +2032,7 @@ static int vec_body(void *args, const pa_vecbody *dev, int64_t done, double ns_e
       if (began < 0 && __atomic_load_n(&bl->l.state, __ATOMIC_ACQUIRE) >= 1) began = now_s();
       if (began >= 0 ? now_s() - began > launch_limit : __atomic_load_n(&d->set_aside, __ATOMIC_ACQUIRE) != 0) { behind = began < 0; break; }
     }
+    took = launch_took(i, queued_at);
     pa_x_wait_end(); atomic_fetch_sub(&waiting, 1);
     code = w2;
   }
@@ -2043,7 +2066,7 @@ static int vec_body(void *args, const pa_vecbody *dev, int64_t done, double ns_e
   if (code != PA_VEC_LOST) stress_point();
   switch (code) {
     case PA_VEC_OK:
-      note_redone(dev, back, n);
+      note_redone(dev, back, n, foreseen >= 0 ? took - margin * foreseen : 0.0);
       atomic_fetch_add(&body_iterations_device, n - back); atomic_fetch_add(&body_iterations_redone, back);
       if (failed >= 0 && nm <= 0) { *count = done + least; return body_outcome(B_FLAG); }
       atomic_fetch_add(&done_on[i], 1);

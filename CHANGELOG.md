@@ -7,6 +7,10 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-26
 
+- **V8b**: the bodies of `DPAR FOR` loops with integers and bits of 128 bits, with `SHL`, `SHR`, `ELEM`, `BIN`, `LENG` and
+  `SHORTEN` of bits run on devices, with the host's bits: 128 bits as two words, a carry by comparison, the product and
+  the quotient by functions in the loop's text. The model counts what such an operation costs a device beyond the
+  host. Found by its tests: the reference interpreter did not shift `BITS` and shorter ones by -2^32 and less at all.
 - **X272**: the processor's rates in `host.record`, by which the runtime decides whether work goes to a device, no longer depend on what
   ran beside the measurement. Beside programs that want the memory they came out fifty times too low and worse, the record
   stayed, and work could go to a device up to fifty times slower. The rates are the best of several passes now, the

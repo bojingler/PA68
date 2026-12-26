@@ -27,6 +27,12 @@ COMMENT OPENCLC - the OpenCL C text of a body of a DPAR FOR loop that a device c
   binary32 operands with a binary32 result in binary32 (the host's binary64 form rounded once gives the same bits for + - *
   / and sqrt), everything else in binary64 (cl_khr_fp64 where the text has a double).
 
+  A value of a 128-bit size is a pa_wide, two words of 64 bits (V8b; OpenCL C has no such integer).  Its operations are
+  functions of the text's head, there where the body applies one: a sum with the carry that the comparison of the low
+  words tells, the schoolbook product, quotients by the hardware where both magnitudes have one word, by digits of 32 bits
+  where the divisor has one, else by shift and subtraction; the sign is put on behind.  OpenCL C takes the distance of a
+  shift modulo the width: every shift of a body stands behind the test of its distance, as the host's helpers have it.
+
   The text's head: `#pragma OPENCL FP_CONTRACT OFF` first (no product and sum fused), the extension where a double stands
   in it; the build options are the library kernels' (pa_vec_opencl_options: -cl-fp32-correctly-rounded-divide-sqrt).
   COMMENT
@@ -47,28 +53,32 @@ DEF
     PROC cl_canon = (INT m) INT: (m >= 1 AND m <= nm OF t | canonical (t, m) | 0);
     PROC cl_kind = (INT m) INT: BEGIN INT cm = cl_canon (m); (cm > 0 | kind_of_mode (t, cm) | 0) END;
     PROC cl_size = (INT m) INT: BEGIN INT cm = cl_canon (m); (cm > 0 | INT raw = size OF (modes OF t)[cm]; (raw = 100 | 0 | raw) | 0) END;
-    PROC cl_bits = (INT m) INT: BEGIN INT s = cl_size (m); (s = -1 | 32 |: s = -2 | 16 |: s = -3 | 8 | 64) END;
+    PROC cl_bits = (INT m) INT: BEGIN INT s = cl_size (m); (s > 0 | 128 |: s = -1 | 32 |: s = -2 | 16 |: s = -3 | 8 | 64) END;
     PROC cl_referent = (INT m) INT: BEGIN INT cm = cl_canon (m); (cm > 0 | (kind_of_mode (t, cm) = mk_ref | child (t, cm, 1) | 0) | 0) END;
     COMMENT the OpenCL C type of a plain value of mode m ("" for any other): integers of 64, 32, 16 and 8 bits, bits of
-      those widths (unsigned), a truth value (uchar, 0 or 1), a character (uint), binary64 and binary32 COMMENT
+      those widths (unsigned), integers and bits of 128 bits (pa_wide), a truth value (uchar, 0 or 1), a character (uint),
+      binary64 and binary32 COMMENT
     PROC cl_vtype = (INT m) STRING:
       BEGIN INT s = cl_size (m);
             CASE cl_kind (m) IN
-              (s = 0 | "long" |: s = -1 | "int" |: s = -2 | "short" |: s = -3 | "char" | ""),
+              (s > 0 | "pa_wide" |: s = 0 | "long" |: s = -1 | "int" |: s = -2 | "short" |: s = -3 | "char" | ""),
               (s = 0 | "double" |: s = -1 | "float" | ""),
               "uchar", "uint",
-              (s = 0 | "ulong" |: s = -1 | "uint" |: s = -2 | "ushort" |: s = -3 | "uchar" | "")
+              (s > 0 | "pa_wide" |: s = 0 | "ulong" |: s = -1 | "uint" |: s = -2 | "ushort" |: s = -3 | "uchar" | "")
             OUT ""
             ESAC
       END;
     PROC cl_kind_type = (INT kind, INT width) STRING:   # a capture's type by DEVSUBSET's kind (dk_...) and its bytes #
       CASE kind IN
-        (width = 8 | "long" |: width = 4 | "int" |: width = 2 | "short" |: width = 1 | "char" | ""),
-        (width = 8 | "ulong" |: width = 4 | "uint" |: width = 2 | "ushort" |: width = 1 | "uchar" | ""),
+        (width = 16 | "pa_wide" |: width = 8 | "long" |: width = 4 | "int" |: width = 2 | "short" |: width = 1 | "char" | ""),
+        (width = 16 | "pa_wide" |: width = 8 | "ulong" |: width = 4 | "uint" |: width = 2 | "ushort" |: width = 1 | "uchar" | ""),
         "uchar", "uint", "double", "float"
       OUT ""
       ESAC;
     PROC is_real = (INT m) BOOL: cl_kind (m) = mk_real;
+    PROC is_wide = (INT m) BOOL: BEGIN INT k = cl_kind (m); (k = mk_int OR k = mk_bits) AND cl_size (m) > 0 END;
+    PROC wide_literal = (Wide v) STRING:   # a value of two words #
+      "pa_w(" + wide_digits (wide_shr (v, 64)) + "UL, " + wide_digits (wide_mask (v, 64)) + "UL)";
     PROC is_float = (INT m) BOOL: cl_kind (m) = mk_real AND cl_size (m) = -1;
 
     # ---- the constants of the environment, as the C emitter writes them (cgen.a68, raw_hole); "" where the name is none ---- #
@@ -85,7 +95,13 @@ DEF
                                "bytes shorths", "int lengths", "real lengths", "bits lengths", "int shorths", "real shorths",
                                "bits shorths", "max abs char", "null character", "blank", "max bits");
             INT code := 0; FOR q TO UPB names WHILE code = 0 DO (names[q] = name | code := q) OD;
-            IF psize > 0 THEN ""   # (a LONG constant: no device holds it) #
+            IF psize > 0 THEN   # (V8b) of a LONG size: a real is held by no device #
+              CASE code IN
+                "", "pa_w(0x7fffffffffffffffUL, 0xffffffffffffffffUL)", "pa_w(0x8000000000000000UL, 0UL)", "", "", "", "", "",
+                "39", "19", "4", "128", cl_w (bytes_width_of_size (psize)), "3", "3", "2", "2", "2", "4", "4", "4", "", "", "",
+                "pa_w(0UL, 0xffffffffffffffffUL)"   # (long max bits of the GNU prelude is what every engine yields: 64 bits set) #
+              OUT ""
+              ESAC
             ELSE
               CASE code IN
                 rl ("3.14159265358979323846"),
@@ -115,7 +131,12 @@ DEF
       Routine rt = routines[r];
       INT lo = first OF rt, hi = first OF rt + count OF rt - 1, np = nparams OF rt, ns = nslots OF rt;
       INT checks = checks OF v; BOOL ov = ODD (checks OVER 2), rc = ODD (checks OVER 4);
+      BOOL bc = ODD checks;
       BOOL ok := TRUE, dbl := FALSE; INT cur := 0, refused_at := 0;   # (the instruction being written, the first refused) #
+      # (V8b) the groups of functions the body applies: the shift, the place and the bit of a word; of 128 bits the type with
+        what is common, the product, the shift with the place and the bit, the quotient #
+      BOOL need_shift := FALSE, need_place := FALSE, need_bit := FALSE, need_wide := FALSE, need_product := FALSE, need_wide_shift := FALSE,
+           need_quotient := FALSE;
       PROC inside = (INT i) BOOL: i >= lo AND i <= hi;
       PROC refuse = VOID: (ok | refused_at := cur; ok := FALSE);
 
@@ -171,7 +192,7 @@ DEF
       [0 : 64] PROC (INT) VOID handler; FOR q FROM 0 TO 64 DO handler[q] := unexpected OD;
       PROC def = (INT i, [] STRING expr) VOID:   # instruction i's value, declared at the head #
         BEGIN STRING ty = type_of_value (i);
-              IF ty = "" THEN refuse ELSE (ty = "double" OR ty = "double *" | dbl := TRUE); declare (("  ", ty, " ", reg (i), ";"));
+              IF ty = "" THEN refuse ELSE (ty = "double" OR ty = "double *" | dbl := TRUE); (ty = "pa_wide" OR ty = "pa_wide *" | need_wide := TRUE); declare (("  ", ty, " ", reg (i), ";"));
                    append (code, code_n, code_cap, ("  ", reg (i), " = ")); append (code, code_n, code_cap, expr); line (";")
               FI
         END;
@@ -208,12 +229,14 @@ DEF
               FI
         END;
       # (X259d) the zero pattern of the mode, as the host has it: a character's is a blank #
-      handler[io_skip] := (INT i) VOID: (type_of_value (i) /= "" | def (i, (cl_kind (mode OF instrs[i]) = mk_char | "32" | "0")));
+      handler[io_skip] := (INT i) VOID: (type_of_value (i) /= "" | def (i, (cl_kind (mode OF instrs[i]) = mk_char | "32" |: is_wide (mode OF instrs[i]) | "pa_w(0UL, 0UL)" | "0")));
       handler[io_const] := (INT i) VOID:
         BEGIN Instr in = instrs[i]; INT m = mode OF in, a1 = a OF in; STRING ty = cl_vtype (m);
               STRING s = (a1 >= 1 AND a1 <= UPB symbols | symbols[a1] | "");
               PROC digits = (STRING x) STRING:   # the digits of an integral denotation, zeros before it dropped #
                 BEGIN STRING d := ""; FOR q FROM LWB x TO UPB x DO (x[q] /= " " AND (d /= "" OR x[q] /= "0") | d +:= x[q]) OD; (d = "" | "0" | d) END;
+              IF is_wide (m) THEN def (i, (a1 > 0 | wide_literal (wide_of_text (s)) | "pa_wof(" + cl_w (c OF in) + "L)"))
+              ELSE
               CASE cl_kind (m) IN
                 def (i, ("((", ty, ")as_long(", (a1 > 0 | digits (s) | cl_w (c OF in)), "UL))")),
                 BEGIN BOOL single = cl_size (m) = -1; (NOT single | dbl := TRUE); def (i, real_bits (s, single)) END,
@@ -222,6 +245,7 @@ DEF
                 def (i, ("((", ty, ")", wide_digits (wide_mask (wide_of_text (s), cl_bits (m))), "UL)"))
               OUT refuse
               ESAC
+              FI
         END;
       handler[io_widen] := (INT i) VOID:
         BEGIN Instr in = instrs[i]; INT m = mode OF in, am = mode OF instrs[a OF in];
@@ -329,6 +353,59 @@ DEF
               FI
         END;
 
+      COMMENT (V8b) the holes with an operand or a result of 128 bits: a1 and a2 the operands, w2 and wn whether the second is a
+        pa_wide, m the result's mode; the last word of the name says the operation (the functions stand in the head of the text, below) COMMENT
+      PROC wide_hole = (INT i, STRING lead, STRING last, STRING a1, STRING a2, INT m, INT m1, BOOL assigns) VOID:
+        BEGIN STRING words = lead + " " + last;
+              PROC done = (STRING e) VOID: (def (i, e); checked);
+              PROC both = (STRING op) STRING: "pa_w(" + a1 + ".hi " + op + " " + a2 + ".hi, " + a1 + ".lo " + op + " " + a2 + ".lo)";
+              PROC truth = (STRING e) VOID: def (i, "(uchar)(" + e + ")");
+              PROC int_op = (STRING w) STRING:   # an operation on two integers, "" none #
+                BEGIN (w = "times" | need_product := TRUE |: w = "over" OR w = "mod" | need_quotient := TRUE);
+                      (w = "plus" | "pa_wadd(" |: w = "minus" | "pa_wsub(" |: w = "times" | "pa_wmul(" |: w = "over" | "pa_wover(" |: w = "mod" | "pa_wmod(" | "")
+                END;
+              need_wide := TRUE;
+              IF assigns THEN
+                STRING f = (lead = "int" | int_op (last[1 : UPB last - 2]) | "");
+                IF f = "" THEN refuse ELSE line (("  *", a1, " = ", f, "*", a1, ", ", a2, ", &pa_bad);")); checked; def (i, a1) FI
+              ELIF last = "eq" OR last = "ne" THEN
+                truth ((last = "ne" | "!" | "") + "(" + a1 + ".lo == " + a2 + ".lo && " + a1 + ".hi == " + a2 + ".hi)")
+              ELIF words = "int lt" THEN truth ("pa_wless(" + a1 + ", " + a2 + ")")
+              ELIF words = "int gt" THEN truth ("pa_wless(" + a2 + ", " + a1 + ")")
+              ELIF words = "int le" THEN truth ("!pa_wless(" + a2 + ", " + a1 + ")")
+              ELIF words = "int ge" THEN truth ("!pa_wless(" + a1 + ", " + a2 + ")")
+              ELIF words = "bits le" THEN truth ("((" + a1 + ".lo & ~" + a2 + ".lo) | (" + a1 + ".hi & ~" + a2 + ".hi)) == 0UL")
+              ELIF words = "bits ge" THEN truth ("((" + a2 + ".lo & ~" + a1 + ".lo) | (" + a2 + ".hi & ~" + a1 + ".hi)) == 0UL")
+              ELIF lead = "int" AND a2 /= "" THEN
+                STRING f = int_op (last); (f = "" | refuse | done (f + a1 + ", " + a2 + ", &pa_bad)"))
+              ELIF words = "int neg" THEN done ("pa_wneg(" + a1 + ", &pa_bad)")
+              ELIF words = "int abs" THEN done ("pa_wabs(" + a1 + ", &pa_bad)")
+              ELIF words = "int id" OR words = "int bin" OR words = "bits abs" THEN def (i, a1)
+              ELIF words = "int sign" THEN def (i, "(as_long(" + a1 + ".hi) < 0L ? -1L : (long)((" + a1 + ".hi | " + a1 + ".lo) != 0UL))")
+              ELIF words = "int odd" THEN truth ("(" + a1 + ".lo & 1UL) != 0UL")
+              ELIF last = "leng" THEN
+                def (i, (is_wide (m1) | a1 |: lead = "int" | "pa_wof((long)" + a1 + ")" | "pa_w(0UL, (ulong)" + a1 + ")"))
+              ELIF last = "shorten" THEN
+                IF is_wide (m) THEN def (i, a1) ELIF cl_bits (m) /= 64 THEN refuse
+                ELIF lead = "int" THEN done ("pa_wfit(" + a1 + ", &pa_bad)") ELSE def (i, a1 + ".lo")
+                FI
+              ELIF words = "bits and" THEN def (i, both ("&"))
+              ELIF words = "bits or" THEN def (i, both ("|"))
+              ELIF words = "bits xor" THEN def (i, both ("^"))
+              ELIF words = "bits not" THEN def (i, "pa_w(~" + a1 + ".hi, ~" + a1 + ".lo)")
+              ELSE
+                need_wide_shift := TRUE;
+                IF words = "bits shl" THEN def (i, "pa_wshl(" + a1 + ", " + a2 + ")")
+                ELIF words = "bits shr" THEN def (i, "pa_wshl(" + a1 + ", as_long(0UL - (ulong)" + a2 + "))")
+                ELIF words = "bits elem" THEN done ("pa_welem(" + a1 + ", " + a2 + ", &pa_bad)")
+                ELIF words = "bits set" THEN def (i, "pa_wset(" + a1 + ", pa_wbit(" + a2 + "))")
+                ELIF words = "bits clear" THEN def (i, "pa_wclear(" + a1 + ", pa_wbit(" + a2 + "))")
+                ELIF words = "bits test" THEN truth ("pa_wtest(" + a1 + ", pa_wbit(" + a2 + "))")
+                ELSE refuse
+                FI
+              FI
+        END;
+
       COMMENT the holes of the device's list (DEVSUBSET), by their names without sizes: the C emitter's form of each, the
         helpers of the text's head where the host's helper may fail; a real result is judged by pa_rd or pa_rf (a NaN under
         every check set, a value that is not finite under the real check) COMMENT
@@ -370,6 +447,7 @@ DEF
               PROC done = (STRING e) VOID: (e = "" | refuse | (def (i, e); checked));
               IF na = 0 THEN
                 STRING value = constant_of (name, psize, m, dbl); (value = "" | refuse | def (i, value))
+              ELIF is_wide (m) OR is_wide (am (1)) OR is_wide (am (2)) OR is_wide (cl_referent (am (1))) THEN wide_hole (i, lead, last, a1, a2, m, am (1), ab > 0)
               ELIF cmp > 0 THEN   # comparisons: of integers, characters, truth values and bits as they are, of reals in their precision #
                 STRING x = (mixed OR (is_real (am (1)) AND NOT is_float (am (1))) | as_d (1) | a1),
                        y = (mixed OR (is_real (am (2)) AND NOT is_float (am (2))) | as_d (2) | a2);
@@ -405,6 +483,7 @@ DEF
                 ELIF last = "odd" THEN def (i, "(uchar)((" + a1 + " & 1) != 0)")
                 ELIF last = "leng" THEN def (i, "(" + ty + ")" + a1)
                 ELIF last = "shorten" THEN done (fit ("(long)" + a1))
+                ELIF last = "bin" THEN def (i, "(" + ty + ")" + a1)
                 ELSE refuse
                 FI
               ELIF lead = "real" OR mixed THEN
@@ -437,8 +516,19 @@ DEF
               ELIF lead = "bits" THEN
                 STRING e = (last = "and" | "(" + ty + ")(" + a1 + " & " + a2 + ")" |: last = "or" | "(" + ty + ")(" + a1 + " | " + a2 + ")"
                             |: last = "xor" | "(" + ty + ")(" + a1 + " ^ " + a2 + ")" |: last = "not" | "(" + ty + ")~" + a1
-                            |: last = "abs" | "(" + ty + ")" + a1 | "");
-                (e = "" | refuse | def (i, e))
+                            |: last = "abs" OR last = "leng" OR last = "shorten" | "(" + ty + ")" + a1 | "");
+                IF e /= "" THEN def (i, e)
+                ELIF last = "shl" THEN need_shift := TRUE; def (i, "(" + ty + ")pa_shl(" + a1 + ", " + a2 + ")")
+                ELIF last = "shr" THEN need_shift := TRUE; def (i, "(" + ty + ")pa_shl(" + a1 + ", as_long(0UL - (ulong)" + a2 + "))")
+                ELIF last = "elem" THEN need_place := TRUE; done ("pa_elem(" + a1 + ", " + cl_w (cl_bits (am (2))) + "UL, " + a2 + ", &pa_bad)")
+                ELSE   # SET, CLEAR and TEST of the GNU prelude: the bit of that number, none where the width has none #
+                  STRING bit = "pa_bit(" + a2 + ", " + cl_w (cl_bits (am (1))) + "L)"; need_bit := TRUE;
+                  IF last = "set" THEN def (i, "(" + ty + ")(" + a1 + " | " + bit + ")")
+                  ELIF last = "clear" THEN def (i, "(" + ty + ")(" + a1 + " & ~" + bit + ")")
+                  ELIF last = "test" THEN def (i, "(uchar)((" + a1 + " & " + bit + ") != 0UL)")
+                  ELSE refuse
+                  FI
+                FI
               ELSE refuse
               FI
         END;
@@ -448,8 +538,8 @@ DEF
         (o >= 0 AND o <= 64 | handler[o] (i) | refuse)
       OD;
 
-      FOR s TO ns DO (slot_type[s] = "double" OR slot_type[s] = "double *" | dbl := TRUE) OD;
-      FOR j TO ncap DO (kind OF caps[j] = dk_binary64 | dbl := TRUE) OD;
+      FOR s TO ns DO (slot_type[s] = "double" OR slot_type[s] = "double *" | dbl := TRUE |: slot_type[s] = "pa_wide" OR slot_type[s] = "pa_wide *" | need_wide := TRUE) OD;
+      FOR j TO ncap DO (kind OF caps[j] = dk_binary64 | dbl := TRUE); (dims OF caps[j] = 0 AND kind OF caps[j] /= dk_none AND width OF caps[j] = 16 | need_wide := TRUE) OD;
       IF NOT ok THEN "!" + cl_w (refused_at)   # (no text: the instruction it has no form for) #
       ELSE
         REF [] CHAR out := HEAP [1 : 8192] CHAR; INT out_n := 0, out_cap := 8192;
@@ -490,6 +580,98 @@ DEF
           emit (("static double pa_rd(double x, int *bad) { if (", nan_test, ") *bad = 1; return x; }"));
           emit ("static long pa_entier(double x, int *bad) { double f = floor(x); if (!(f >= -0x1p63 && f < 0x1p63)) { *bad = 1; return 0; } return (long)f; }");
           emit ("static long pa_round(double x, int *bad) { double f = trunc(x + copysign(0x1.fffffffffffffp-2, x)); if (!(f >= -0x1p63 && f < 0x1p63)) { *bad = 1; return 0; } return (long)f; }")
+        FI;
+        COMMENT (V8b) the functions of bits and of 128-bit values, each group where the body applies one of it (an unused one would
+          be compiled by every driver for nothing); the host's (rt/c/pa68rt.h: pa_shl, pa_elem, pa_bit, pa_wadd and the others) COMMENT
+        IF need_shift THEN
+          emit ("static ulong pa_shl(ulong b, long n) { return n >= 64L || n <= -64L ? 0UL : n >= 0L ? b << n : b >> (-n); }")
+        FI;
+        IF need_place THEN
+          emit (("static uchar pa_elem(long i, ulong width, ulong b, int *bad) { ulong at = width - (ulong)i; if (at >= width) { ", (bc | "*bad = 1; " | "(void)bad; "),
+                 "return 0; } return (uchar)((b >> at) & 1UL); }"))
+        FI;
+        IF need_bit THEN emit ("static ulong pa_bit(long n, long width) { return n >= 0L && n < width ? 1UL << n : 0UL; }") FI;
+        IF need_wide THEN
+          emit ("typedef struct { ulong lo, hi; } pa_wide;");
+          emit ("static pa_wide pa_w(ulong hi, ulong lo) { pa_wide r; r.lo = lo; r.hi = hi; return r; }");
+          emit ("static pa_wide pa_wof(long a) { return pa_w(a < 0L ? ~0UL : 0UL, (ulong)a); }");
+          emit ("static int pa_wless(pa_wide a, pa_wide b) { return as_long(a.hi) < as_long(b.hi) || (a.hi == b.hi && a.lo < b.lo); }");
+          emit ("static pa_wide pa_wadd(pa_wide a, pa_wide b, int *bad) {");
+          emit ("  ulong lo = a.lo + b.lo, hi = a.hi + b.hi + (lo < a.lo ? 1UL : 0UL);");
+          emit ((ov | "  if (as_long((a.hi ^ hi) & (b.hi ^ hi)) < 0L) *bad = 1;" | "  (void)bad;"));
+          emit ("  return pa_w(hi, lo);");
+          emit ("}");
+          emit ("static pa_wide pa_wsub(pa_wide a, pa_wide b, int *bad) {");
+          emit ("  ulong lo = a.lo - b.lo, hi = a.hi - b.hi - (a.lo < b.lo ? 1UL : 0UL);");
+          emit ((ov | "  if (as_long((a.hi ^ b.hi) & (a.hi ^ hi)) < 0L) *bad = 1;" | "  (void)bad;"));
+          emit ("  return pa_w(hi, lo);");
+          emit ("}");
+          emit ("static pa_wide pa_wneg(pa_wide a, int *bad) { return pa_wsub(pa_w(0UL, 0UL), a, bad); }");
+          emit ("static pa_wide pa_wabs(pa_wide a, int *bad) { return as_long(a.hi) < 0L ? pa_wneg(a, bad) : a; }");
+          emit (("static long pa_wfit(pa_wide a, int *bad) { ", (ov | "if (a.hi != (as_long(a.lo) < 0L ? ~0UL : 0UL)) *bad = 1; " | "(void)bad; "), "return as_long(a.lo); }"))
+        FI;
+        IF need_product THEN
+          emit ("static pa_wide pa_wmul(pa_wide a, pa_wide b, int *bad) {");
+          emit ("  ulong lo = a.lo * b.lo, hi = mul_hi(a.lo, b.lo) + a.lo * b.hi + a.hi * b.lo;");
+          IF ov THEN   # the product of the magnitudes (that of the least integer is 2^127) beyond 2^127 - 1, or beyond 2^127 below 0 #
+            emit ("  int none = 0;");
+            emit ("  pa_wide x = pa_wabs(a, &none), y = pa_wabs(b, &none);");
+            emit ("  ulong c = x.hi != 0UL ? x.hi : y.hi, d = x.hi != 0UL ? y.lo : x.lo, low = x.lo * y.lo, top = mul_hi(x.lo, y.lo), high = top + c * d;");
+            emit ("  int below = as_long(a.hi ^ b.hi) < 0L;");
+            emit ("  if ((x.hi != 0UL && y.hi != 0UL) || mul_hi(c, d) != 0UL || high < top || (as_long(high) < 0L && !(below && high == 0x8000000000000000UL && low == 0UL))) *bad = 1;")
+          ELSE emit ("  (void)bad;")
+          FI;
+          emit ("  return pa_w(hi, lo);");
+          emit ("}")
+        FI;
+        IF need_wide_shift THEN   # (a distance of 64 is two shifts, as none may reach the width) #
+          emit ("static pa_wide pa_wshl(pa_wide b, long n) {");
+          emit ("  if (n >= 128L || n <= -128L) return pa_w(0UL, 0UL);");
+          emit ("  if (n >= 64L) return pa_w(b.lo << (n - 64L), 0UL);");
+          emit ("  if (n >= 0L) return pa_w((b.hi << n) | (b.lo >> 1 >> (63L - n)), b.lo << n);");
+          emit ("  n = -n;");
+          emit ("  if (n >= 64L) return pa_w(0UL, b.hi >> (n - 64L));");
+          emit ("  return pa_w(b.hi >> n, (b.lo >> n) | (b.hi << 1 << (63L - n)));");
+          emit ("}");
+          emit (("static uchar pa_welem(long i, pa_wide b, int *bad) { ulong at = 128UL - (ulong)i; if (at >= 128UL) { ", (bc | "*bad = 1; " | "(void)bad; "),
+                 "return 0; } return (uchar)((at >= 64UL ? b.hi >> (at - 64UL) : b.lo >> at) & 1UL); }"));
+          emit ("static pa_wide pa_wbit(long n) { return n >= 0L ? pa_wshl(pa_w(0UL, 1UL), n) : pa_w(0UL, 0UL); }");
+          emit ("static pa_wide pa_wset(pa_wide a, pa_wide b) { return pa_w(a.hi | b.hi, a.lo | b.lo); }");
+          emit ("static pa_wide pa_wclear(pa_wide a, pa_wide b) { return pa_w(a.hi & ~b.hi, a.lo & ~b.lo); }");
+          emit ("static int pa_wtest(pa_wide a, pa_wide b) { return ((a.hi & b.hi) | (a.lo & b.lo)) != 0UL; }")
+        FI;
+        IF need_quotient THEN
+          emit ("static pa_wide pa_wdivide(pa_wide a, pa_wide b, pa_wide *rest) {   /* of magnitudes; b is not 0 */");
+          emit ("  if ((a.hi | b.hi) == 0UL) { *rest = pa_w(0UL, a.lo % b.lo); return pa_w(0UL, a.lo / b.lo); }");
+          emit ("  if (b.hi == 0UL && b.lo <= 0xffffffffUL) {   /* a digit of 64 bits, then two of 32: each rest is below b */");
+          emit ("    ulong q = a.hi / b.lo, r = ((a.hi % b.lo) << 32) | (a.lo >> 32), q1 = r / b.lo;");
+          emit ("    r = ((r % b.lo) << 32) | (a.lo & 0xffffffffUL);");
+          emit ("    *rest = pa_w(0UL, r % b.lo); return pa_w(q, (q1 << 32) | (r / b.lo));");
+          emit ("  }");
+          emit ("  int n = (int)((b.hi != 0UL ? clz(b.hi) : 64UL + clz(b.lo)) - (a.hi != 0UL ? clz(a.hi) : 64UL + clz(a.lo)));");
+          emit ("  pa_wide q = pa_w(0UL, 0UL), d = b;");
+          emit ("  if (n >= 64) d = pa_w(b.lo << (n - 64), 0UL);");
+          emit ("  else if (n > 0) d = pa_w((b.hi << n) | (b.lo >> (64 - n)), b.lo << n);");
+          emit ("  for (; n >= 0; n--) {   /* a = q * b * 2^(n+1) + the rest so far, which is below b * 2^(n+1) */");
+          emit ("    q = pa_w((q.hi << 1) | (q.lo >> 63), q.lo << 1);");
+          emit ("    if (a.hi > d.hi || (a.hi == d.hi && a.lo >= d.lo)) { a = pa_w(a.hi - d.hi - (a.lo < d.lo ? 1UL : 0UL), a.lo - d.lo); q.lo |= 1UL; }");
+          emit ("    d = pa_w(d.hi >> 1, (d.lo >> 1) | (d.hi << 63));");
+          emit ("  }");
+          emit ("  *rest = a; return q;");
+          emit ("}");
+          emit ("static pa_wide pa_wover(pa_wide a, pa_wide b, int *bad) {");
+          emit ("  int none = 0; pa_wide r;");
+          emit ("  if ((b.hi | b.lo) == 0UL) { *bad = 1; return b; }");
+          IF ov THEN emit ("  if (a.hi == 0x8000000000000000UL && a.lo == 0UL && (b.hi & b.lo) == ~0UL) *bad = 1;") FI;
+          emit ("  pa_wide q = pa_wdivide(pa_wabs(a, &none), pa_wabs(b, &none), &r);");
+          emit ("  return as_long(a.hi ^ b.hi) < 0L ? pa_wneg(q, &none) : q;");
+          emit ("}");
+          emit ("static pa_wide pa_wmod(pa_wide a, pa_wide b, int *bad) {");
+          emit ("  int none = 0; pa_wide r, y = pa_wabs(b, &none);");
+          emit ("  if ((b.hi | b.lo) == 0UL) { *bad = 1; return b; }");
+          emit ("  (void)pa_wdivide(pa_wabs(a, &none), y, &r);");
+          emit ("  return as_long(a.hi) < 0L && (r.hi | r.lo) != 0UL ? pa_wsub(y, r, &none) : r;");
+          emit ("}")
         FI;
         # the device function: the body routine, one iteration a call #
         emit ("static int pa_body(__constant uchar *rec, __global uchar *rows, __global uchar *res, long first, long last, long control, long k, long by) {");

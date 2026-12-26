@@ -27,7 +27,10 @@ static const char pa_oclc_head[] =
   "static long as_long(ulong u) { long l; memcpy(&l, &u, 8); return l; }\n"
   "static double as_double(ulong u) { double d; memcpy(&d, &u, 8); return d; }\n"
   "static float as_float(uint u) { float f; memcpy(&f, &u, 4); return f; }\n"
-  "static long mul_hi(long a, long b) { return (long)(((__int128)a * (__int128)b) >> 64); }\n"
+  "static long pa_oclc_mul_hi(long a, long b) { return (long)(((__int128)a * (__int128)b) >> 64); }\n"
+  "static ulong pa_oclc_mul_hu(ulong a, ulong b) { return (ulong)(((unsigned __int128)a * (unsigned __int128)b) >> 64); }\n"
+  "#define mul_hi(a, b) _Generic((a), long: pa_oclc_mul_hi, ulong: pa_oclc_mul_hu)((a), (b))\n"   /* (V8b: overloaded, as in OpenCL C) */
+  "static ulong clz(ulong a) { return a ? (ulong)__builtin_clzl(a) : 64UL; }\n"
   "#define convert_double_rte(x) ((double)(x))\n"
   "#define convert_float_rte(x) ((float)(x))\n"
   "static uint atomic_inc(volatile uint *p) { uint v = *p; *p = v + 1u; return v; }\n"   /* (V8a: the work-items run one after the other) */

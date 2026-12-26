@@ -26,6 +26,7 @@ ptxbody = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(ptxbo
 
 VALUES = {"INT": ("integer", 8), "SHORT INT": ("integer", 4), "SHORT SHORT INT": ("integer", 2), "SHORT SHORT SHORT INT": ("integer", 1),
           "BITS": ("bits", 8), "SHORT BITS": ("bits", 4), "SHORT SHORT BITS": ("bits", 2), "SHORT SHORT SHORT BITS": ("bits", 1),
+          "LONG INT": ("integer", 16), "LONG LONG INT": ("integer", 16), "LONG BITS": ("bits", 16), "LONG LONG BITS": ("bits", 16),   # (V8b)
           "REAL": ("binary64", 8), "SHORT REAL": ("binary32", 4), "BOOL": ("truth value", 1), "CHAR": ("character", 4)}
 REASONS = ["eligible", "not the body of a DPAR FOR", "no DPAR FOR makes this body", "the loops that make this body capture other modes",
            "a value of a mode no device holds", "a captured value of a mode no device holds", "a load of a frame further out",
@@ -47,7 +48,7 @@ REFUSED = {"nil": 20, "identity": 20, "heap": 11, "display": 11, "rowed": 11, "s
            "async": 24, "await": 24, "par": 24, "foreign": 25, "foreign-object": 25, "lend-row": 25, "c-clean": 25}
 # the holes (2.4), by their names without sizes
 HOLES = set("""int plus|int minus|int times|int over|int mod|int div|int eq|int ne|int lt|int le|int gt|int ge|int neg|int id|int abs|int sign|int odd
-int plusab|int minusab|int timesab|int overab|int modab|int leng|int shorten
+int plusab|int minusab|int timesab|int overab|int modab|int leng|int shorten|int bin
 real plus|real minus|real times|real div|real eq|real ne|real lt|real le|real gt|real ge|real neg|real id|real abs|real sign|real entier|real round
 real floor|real plusab|real minusab|real timesab|real divab|real leng|real shorten
 int real plus|int real minus|int real times|int real div|int real eq|int real ne|int real lt|int real le|int real gt|int real ge
@@ -56,6 +57,7 @@ real int plusab|real int minusab|real int timesab|real int divab
 bool or|bool and|bool not|bool eq|bool ne|bool abs|bool xor|bool andth|bool orel
 char abs|char repr|char eq|char ne|char lt|char le|char gt|char ge
 bits and|bits or|bits xor|bits not|bits eq|bits ne|bits le|bits ge|bits abs|sqrt|pi
+bits shl|bits shr|bits elem|bits leng|bits shorten|bits set|bits clear|bits test
 max int|min int|max real|min real|small real|int width|real width|exp width|bits width|bytes width|int lengths|int shorths|real lengths
 real shorths|bits lengths|bits shorths|bytes lengths|bytes shorths|max abs char|null character|blank|max bits|infinity|minus infinity"""
             .replace("\n", "|").split("|"))
@@ -176,7 +178,7 @@ def judge(routines, instrs, r, check_bits):
     rt = routines[r]; np, ns = rt["np"], rt["ns"]; ncap = np - 5
     makers = [i for i in sorted(instrs) if instrs[i]["op"] == "dpar-for" and instrs[i]["body"] == r]
     out = {"routine": r, "checks": check_bits}
-    def refused(why): out.update(reason=why, at=0, b64=False, b32=False, captures=[], result=("none", 0), profile=[0] * 7 + [False]); return out
+    def refused(why): out.update(reason=why, at=0, b64=False, b32=False, captures=[], result=("none", 0), profile=[0] * 8 + [False]); return out
     if not makers: return refused(2)
     capm = lambda mk: [instrs[v]["mode"] for v in instrs[mk]["ops"][3:]]
     if ncap < 0 or len(instrs[makers[0]]["ops"]) != 3 + ncap or any(capm(m) != capm(makers[0]) for m in makers[1:]): return refused(3)
@@ -293,7 +295,8 @@ def judge(routines, instrs, r, check_bits):
             nw = w if state[k2] is None else state[k2] & w
             if nw != state[k2]: state[k2] = nw; work.append(k2)
     bad_reads = {seq[k] for k in range(len(seq)) if state[k] is not None and unwritten_read(I(seq[k]), state[k])}
-    reason = at = 0; b64 = b32 = False; prof = [0] * 7; back = 0
+    reason = at = 0; b64 = b32 = False; prof = [0] * 7; back = emulated = 0
+    wide = lambda m: (value(m) or referent(m) or ("", 0))[0] in ("integer", "bits") and (value(m) or referent(m))[1] == 16
     label_at = {I(i)["label"]: i for i in body if I(i)["op"] == "label"}
     backward = lambda i, l: l in label_at and label_at[l] < i
     for i in body:
@@ -317,6 +320,9 @@ def judge(routines, instrs, r, check_bits):
                 short = kind_of(x["mode"]) == "binary32" or any(v in inside and kind_of(I(v)["mode"]) == "binary32" for v in x["ops"])
                 prof[3 if short else 2] += 1
             else: prof[4] += 1
+            if wide(x["mode"]) or any(v in inside and wide(I(v)["mode"]) for v in x["ops"]):   # (V8b) 128 bits: more operations of words, and those a device alone needs
+                more_of = (30, 200) if w in ("over", "mod", "overab", "modab") else (4, 20) if w in ("times", "timesab") else (1, 4)
+                prof[4] += more_of[0]; emulated += more_of[1]
         if o == "br" and backward(i, x["label"]): back += 1
         elif o == "brfalse" and backward(i, x["label"]): back += 1
         elif o == "brcase": back += sum(1 for l in x["labels"] if backward(i, l))
@@ -333,7 +339,7 @@ def judge(routines, instrs, r, check_bits):
         off += sa[0]
     res = row(instrs[makers[0]]["mode"])
     out.update(reason=reason, at=at, b64=b64, b32=b32, captures=captures, result=(res[1][0], res[1][1]) if res else ("none", 0),
-               profile=None if "unsized" in prof else prof[:7] + [back > 1])
+               profile=None if "unsized" in prof else prof[:7] + [emulated, back > 1])
     return out
 
 def render(v):
@@ -346,7 +352,7 @@ def render(v):
     for j, c in enumerate(v["captures"], 1): lines.append(None if c is None else "  capture %d: %s" % (j, c))
     p = v["profile"]
     if p is None: lines.append(None); return lines
-    lines.append("  profile: read %d, written %d, binary64 %d, binary32 %d, integer %d, conversions %d, branches %d, own loop %s" % (tuple(p[:7]) + ("yes" if p[7] else "no",)))
+    lines.append("  profile: read %d, written %d, binary64 %d, binary32 %d, integer %d, conversions %d, branches %d, emulated %d, own loop %s" % (tuple(p[:8]) + ("yes" if p[8] else "no",)))
     return lines
 
 def parse_bodies(text, texts=None, ptx=None):
@@ -368,6 +374,9 @@ def parse_bodies(text, texts=None, ptx=None):
 
 COMMENT_BOUNDS = "/* (a subscript: its bounds) */"
 FORBIDDEN = ("fma(", "mad(", "native_", "half_", "mad24(", "mul24(", "mad_sat(", "-cl-fast-relaxed-math", "-cl-unsafe-math", "-cl-mad-enable")
+# (V8b) the functions of a body's head that stand there only where it applies one of a group: the first of each, then the others
+GROUPS = [("ulong pa_shl",), ("uchar pa_elem",), ("ulong pa_bit",), ("pa_wide pa_w", "pa_wide", "pa_wof", "pa_wless", "pa_wadd", "pa_wsub", "pa_wneg", "pa_wabs", "pa_wfit"),
+          ("pa_wide pa_wmul",), ("pa_wide pa_wshl", "pa_welem", "pa_wbit", "pa_wset", "pa_wclear", "pa_wtest"), ("pa_wide pa_wdivide", "pa_wover", "pa_wmod")]
 # (V8a) how an iteration given up is marked, and the kernel around the body, word for word: they are the same in every text
 NOTE = "#define PA_NOTE(m, q) (*((__global ulong *)((m) + 4) + (q)))\n"
 MARKING = """static int pa_mark(__global int *flag, volatile __global uint *marks, ulong j, ulong n) {
@@ -388,13 +397,18 @@ def text_problems(text, subscripts):
     """(V7c, judge 2) what is wrong with one body's OpenCL C text, which the dump says has `subscripts` subscripts of captured
     rows: the pragma FP_CONTRACT OFF its first line; cl_khr_fp64 enabled exactly where a double stands in it; no function that
     fuses, approximates or is the device's own; a bounds test before every element read of a captured row and one read a
-    subscript (PA_LOAD: the macro a C reading checks); the result written through PA_STORE behind the test of its index"""
+    subscript (PA_LOAD: the macro a C reading checks); the result written through PA_STORE behind the test of its index; (V8b) the
+    functions of bits and of 128-bit values there where the body applies one of their group, and nowhere else"""
     probs = []
     lines = text.split("\n")
     if lines[0] != "#pragma OPENCL FP_CONTRACT OFF": probs.append("the first line is not the pragma FP_CONTRACT OFF: %r" % lines[0])
     fp64 = "#pragma OPENCL EXTENSION cl_khr_fp64 : enable" in lines
     double = re.search(r"\bdouble\b", text) is not None
     if fp64 != double: probs.append("cl_khr_fp64 %s, a double %s" % ("enabled" if fp64 else "not enabled", "stands in it" if double else "does not"))
+    at = text.find("static int pa_body("); head, body = text[:at], text[at:]
+    for group in GROUPS:
+        there, used = "static %s(" % group[0] in head, any(re.search(r"\b%s\b" % f.split(" ")[-1], body) for f in group)
+        if there != used: probs.append("the function %s is %s" % (group[0].split(" ")[-1], "there and not applied" if there else "applied and not there"))
     for f in FORBIDDEN:
         if f in text: probs.append("it has %s" % f)
     if text.count(NOTE) != 1: probs.append("the place of a mark's number is not behind the four words of the head")
@@ -534,7 +548,9 @@ def text_self_test():
            GOOD_TEXT.replace("  if (v4 < first || v4 > last) goto pa_flag;\n", ""), GOOD_TEXT.replace("v3 = PA_LOAD", "v3 = native_sqrt(2.0) + PA_LOAD"),
            # (V8a) a mark that is not counted, whose least is not kept, that ends its work-item, or whose number stands in the head
            GOOD_TEXT.replace("atomic_inc(marks)", "marks[0]++"), GOOD_TEXT.replace("  atomic_min(marks + 1, (uint)(j / ((n >> 32) + 1UL)));\n", ""),
-           GOOD_TEXT.replace("  return 0;\n}\n__kernel", "  return 1;\n}\n__kernel"), GOOD_TEXT.replace("((m) + 4)", "((m) + 2)")]
+           GOOD_TEXT.replace("  return 0;\n}\n__kernel", "  return 1;\n}\n__kernel"), GOOD_TEXT.replace("((m) + 4)", "((m) + 2)"),
+           # (V8b) a function that the body does not apply, and one it applies that is not there
+           GOOD_TEXT.replace("static int pa_body(", "static ulong pa_shl(ulong b, long n) { return b << n; }\nstatic int pa_body("), GOOD_TEXT.replace("v3 = PA_LOAD", "v3 = pa_welem(1L, s2, &pa_bad) + PA_LOAD")]
     found = sum(1 for t in bad if text_problems(t, 1))
     if found != len(bad): print("devtext: self-test: %d of %d wrong texts found" % (found, len(bad))); return 1
     print("devtext: self-test: %d of %d wrong texts found, the build options the kernels'" % (found, len(bad)))
@@ -543,10 +559,10 @@ def text_self_test():
 def self_test():
     """the comparison on verdicts made to differ: each must be found"""
     v = {"routine": 7, "checks": 5, "reason": 0, "at": 0, "b64": True, "b32": False, "result": ("binary64", 8),
-         "captures": ["slot 2, offset 8, 40 bytes, row of binary64, width 8, dimensions 1"], "profile": [8, 8, 1, 0, 2, 0, 3, False]}
+         "captures": ["slot 2, offset 8, 40 bytes, row of binary64, width 8, dimensions 1"], "profile": [8, 8, 1, 0, 2, 0, 3, 4, False]}
     good = render(v); found = 0
     variants = [["not eligible: a call of a routine (instruction 9)"] + good[1:], good[:1] + ["  needs nothing; checks bounds, real"] + good[2:],
-                good[:4] + [good[4].replace("read 8", "read 16")], good[:3] + good[4:], good[:-1]]
+                good[:4] + [good[4].replace("read 8", "read 16")], good[:4] + [good[4].replace("emulated 4", "emulated 5")], good[:3] + good[4:], good[:-1]]
     for g in variants:
         if compare(g, good): found += 1
         else: print("devtext: self-test: a difference not found: %s" % g)
@@ -554,11 +570,38 @@ def self_test():
     print("devtext: self-test: %d of %d differences found" % (found, len(variants)))
     return 0 if found == len(variants) else 1
 
+ENTRY = re.compile(r"^\S+p:\n\s+\.long (\d+(?:, \d+){7})$", re.M)
+PROFILE = re.compile(r"^  profile: read (\d+), written (\d+), binary64 (\d+), binary32 (\d+), integer (\d+), conversions (\d+), branches (\d+), emulated (\d+), own loop (yes|no)", re.M)
+def entry_profiles(text, dump):
+    """(V8b) the profiles in the entries of a native text and in the dump's verdicts, as the entry has them: eight words, the last the operations that a device alone
+    does, doubled, and whether the body has a loop of its own.  A wrong one changes only which loops the model gives a device, which no run shows"""
+    got = {tuple(int(x) for x in m.group(1).split(", ")) for m in ENTRY.finditer(text)}
+    want = {tuple(int(x) for x in m.groups()[:7]) + (2 * int(m.group(8)) + (m.group(9) == "yes"),) for m in PROFILE.finditer(dump)}
+    return got, want
+def entries(pa68c, pa68ir, program):
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        out = os.path.join(d, "p.s"); n = limited.run_limited(pa68c + ["-o", out, program], 300)
+        i = limited.run_limited(pa68ir + ["--all", "--vec-bodies", program], 300)
+        if n.returncode or i.returncode: return ["%s: a tool ended with %d and %d" % (program, n.returncode, i.returncode)], 0
+        text = open(out, errors="replace").read()
+    got, want = entry_profiles(text, i.stdout); bad = []
+    if not want: bad.append("%s: no body with a profile" % program)
+    if got != want: bad.append("%s: the native text's entries carry %s, the dump's bodies %s" % (program, sorted(got - want), sorted(want - got)))
+    if not bad and entry_profiles(re.sub(r"(p:\n\s+\.long .*, )(\d+)$", lambda m: m.group(1) + str(int(m.group(2)) + 2), text, flags=re.M), i.stdout)[0] == want: bad.append("%s: self-test: another last word is not told" % program)
+    return bad, len(want)
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--pa68ir", required=True); ap.add_argument("--self-test", action="store_true"); ap.add_argument("--jobs", type=int, default=1)
+    ap.add_argument("--entries", metavar="PA68C", help="hold the profiles in the entries of the programs' native texts, as this command writes them, to the dump's, and no more")
     ap.add_argument("programs", nargs="*")
     a = ap.parse_args()
+    if a.entries:
+        rs = [entries(a.entries.split(), a.pa68ir.split(), p) for p in a.programs]; bad = [f for r in rs for f in r[0]]
+        for f in bad: print("devtext: entries: " + f)
+        if not bad: print("devtext: entries: %d profiles of %d programs are the dump's in the native texts" % (sum(r[1] for r in rs), len(rs)))
+        return 1 if bad or not rs else 0
     if a.self_test and (self_test() or text_self_test() or ptxbody.self_test()): return 1
     def one(program):
         try: return check(a.pa68ir.split(), program)

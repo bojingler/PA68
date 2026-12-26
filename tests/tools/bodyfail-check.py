@@ -4,18 +4,19 @@
 Usage: bodyfail-check.py --build S0 --fakes RT/fake [--jobs N] [--keep DIR] [--only TEXT]
 
 A table of operations, each with an operand for which the host fails (an integer beyond its size, a division by zero, a real
-that is infinite or none, a conversion beyond the range, a code that is no character, a subscript outside its bounds, an
-assertion that does not hold) or, with the check off, computes what the device does not (or both cut alike). For each a
+that is infinite or none, a conversion beyond the range, a code that is no character, a subscript outside its bounds, a
+place outside the width of bits, an assertion that does not hold) or, with the check off, computes what the device does not (or both cut alike). For each a
 program is written: a DPAR FOR loop over a row in which one element late in the loop is that operand and every other one is
 harmless. On the host (PA68_VEC=none) the program must fail at that element (or run to its end, where the check is off); by
 the body's text, through the stand-ins of CUDA's library (managed memory and copies) and of OpenCL's, it must print the same,
 end with the same status and the same line of failure, and the report must say that the loop was done but for a marked
 iteration, and that the host computed that one alone (V8a): a text that lacks a test yields a value there. The programs are compiled with and without --opt in turn. The operands for which
-nothing fails are those of tests/vec/bodies/body_forms*.a68.
+nothing fails are those of tests/vec/bodies/body_forms*.a68; here stand those next to a failure, which the device must not
+give back (integers of 128 bits: a product that is just an integer, and the places at both ends of the width).
 
 Only through the stand-ins: a subscript outside its bounds is no shape for a device.
 """
-import argparse, os, re, shutil, sys, tempfile, threading
+import argparse, math, os, re, shutil, sys, tempfile, threading
 from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from limited import run_limited
@@ -30,10 +31,10 @@ def cases():
     """(name, the row's mode, the harmless operand, the other one, the result's mode, the unit, the checks, what the host and the device do)"""
     cs = []
     def case(name, m, near, far, r, unit, checks=CHECKED, does=FAILS): cs.append((name, m, near, far, r, unit, checks, does))
-    for k, w in enumerate((64, 32, 16, 8)):
-        s, top = "SHORT " * k, (1 << (w - 1)) - 1; m = s + "INT"
+    for k, w, s in ((0, 64, ""), (1, 32, "SHORT "), (2, 16, "SHORT SHORT "), (3, 8, "SHORT SHORT SHORT "), (-1, 128, "LONG ")):
+        top = (1 << (w - 1)) - 1; m = s + "INT"
         def lit(v): return "%s%d" % (s, v) if v >= 0 else "(- %s%d)" % (s, -v) if -v <= top else "(- %s%d - %s1)" % (s, top, s)
-        root = next(r for r in range(int(top ** 0.5) - 2, top) if r * r > top); half = 1 << (w // 2)
+        root = math.isqrt(top) + 1; half = 1 << (w // 2)
         for name, far, unit in (("plus, above", top, "a[i] + " + lit(1)), ("plus, below", -top - 1, "a[i] + " + lit(-1)),
                                 ("minus, below", -top - 1, "a[i] - " + lit(1)), ("minus, above", top, "a[i] - " + lit(-1)),
                                 ("times, by the sign", root, "a[i] * a[i]"), ("times, below", root, "a[i] * (- a[i])"),
@@ -47,8 +48,27 @@ def cases():
         case(m + " / 0", m, lit(1), lit(0), "REAL" if k == 0 else "SHORT REAL" if k == 1 else "", lit(1) + " / a[i]")
         if k < 3:
             t = (1 << (w // 2 - 1)) - 1
-            case(m + " SHORTEN, above", m, lit(1), lit(t + 1), "SHORT " + m, "SHORTEN a[i]"); case(m + " SHORTEN, below", m, lit(1), lit(-t - 2), "SHORT " + m, "SHORTEN a[i]")
+            r = "INT" if w == 128 else "SHORT " + m
+            case(m + " SHORTEN, above", m, lit(1), lit(t + 1), r, "SHORTEN a[i]"); case(m + " SHORTEN, below", m, lit(1), lit(-t - 2), r, "SHORTEN a[i]")
+            case(m + " SHORTEN, the last", m, lit(1), lit(t), r, "SHORTEN a[i]", does=DONE); case(m + " SHORTEN, the least", m, lit(1), lit(-t - 1), r, "SHORTEN a[i]", does=DONE)
         case(m + " OVER 0, unchecked", m, lit(1), lit(0), m, lit(1) + " OVER a[i]", UNCHECKED)
+        # (V8b) the ends themselves are no failure
+        for name, far, unit in () if w < 64 else (("times 2, the end", (top + 1) // 2, "a[i] * " + lit(-2)), ("times 2, beyond", (top + 1) // 2, "a[i] * " + lit(2)), ("times 3, the last", top // 3, "a[i] * " + lit(3)),
+                                ("times 3, beyond", top // 3 + 1, "a[i] * " + lit(3)), ("times -3, beyond", (top + 1) // 3 + 1, "a[i] * " + lit(-3)), ("times 1, the least", -top - 1, "a[i] * " + lit(1)),
+                                ("times -1, the least", -top - 1, "a[i] * " + lit(-1)), ("plus, the end", top - 1, "a[i] + " + lit(1)), ("minus, the least", -top, "a[i] - " + lit(1)),
+                                ("negation, the last", top, "- a[i]"), ("ABS, the least but one", -top, "ABS a[i]"), ("OVER 1, the least", -top - 1, "a[i] OVER " + lit(1)), ("MOD -1, the least", -top - 1, "a[i] MOD " + lit(-1))):
+            fails = "beyond" in name or name == "times -1, the least"; case(m + " " + name, m, lit(1), lit(far), m, unit, does=FAILS if fails else DONE)
+            if w == 128 and fails: case(m + " " + name + ", unchecked", m, lit(1), lit(far), m, unit, UNCHECKED, DONE)
+        if w == 128:   # (the ways a product of two words leaves 128 bits: both high words, a cross product, a carry, the sign alone)
+            for name, far, by in (("both high words", 1 << 64, 1 << 64), ("a cross product beyond a word", (1 << 100) + 1, (1 << 32) - 1), ("the carry of a cross product", (3 << 62 << 1) | 1, (1 << 62) * 3 // 2 * 2 + 1),
+                                  ("the last bit", (1 << 63) + 1, (1 << 64) - 1), ("a square of a word", (1 << 64) - 1, (1 << 64) - 1),
+                                  ("two words, an integer", 1 << 63, (1 << 64) - 1), ("two words, 2^127", 1 << 63, 1 << 64)):
+                over = far * by > top; case("%s times, %s" % (m, name), m, lit(1), lit(far), m, "a[i] * " + lit(by), does=FAILS if over else DONE)
+                case("%s times, %s, below 0" % (m, name), m, lit(1), lit(-far), m, "a[i] * " + lit(by), does=FAILS if far * by > top + 1 else DONE)
+        bits = s + "16r%x" % ((1 << w) // 3)
+        for name, far in (("0", "0"), ("beyond", str(w + 1)), ("below", "(- %d)" % w), ("far", "max_int"), ("far below", "(- max_int)"), ("2^32 + 1", "4294967297"))[:6 if w >= 64 else 2]:
+            case("a place of %sBITS, %s" % (s, name), "INT", "7", far, "BOOL", "a[i] ELEM " + bits); case("a place of %sBITS, %s, unchecked" % (s, name), "INT", "7", far, "BOOL", "a[i] ELEM " + bits, "overflow, no-bounds", DONE)
+        for far in ("1", str(w)): case("a place of %sBITS, the end %s" % (s, far), "INT", "7", far, "BOOL", "a[i] ELEM " + bits, does=DONE)
     for s, big, small, over, under in (("", "1.7e308", "1.0e-300", "9223372036854775808.0", "9223372036854777856.0"), ("SHORT ", "3.0e38", "1.0e-38", "2147483648.0", "2147483904.0")):
         m = s + "REAL"; one = s + "1.0"; z = s + "0.0"
         for name, far, unit in (("plus", s + big, "a[i] + a[i]"), ("minus", s + big, "(- a[i]) - a[i]"), ("times", s + big, "a[i] * a[i]"), ("quotient", s + small, s + big + " / a[i]"),
@@ -78,7 +98,7 @@ def text(c):
     rows = "  VEC [5 : 9] INT c; FOR j FROM 5 TO 9 DO c[j] := j OD; VEC [1 : 9, 1 : 9] INT m; FOR j TO 9 DO FOR k TO 9 DO m[j, k] := j * k OD OD;\n" if "subscript" in name else ""
     if rows and "c[" not in unit: rows = rows.replace("[1 : 9, 1 : 9]", "[%s, %s]" % (("5 : 9", "1 : 9") if "m[a" in unit else ("1 : 9", "5 : 9"))) \
         .replace("FOR j TO 9 DO FOR k TO 9", "FOR j FROM 1 LWB m TO 9 DO FOR k FROM 2 LWB m TO 9")
-    shown = "whole (r[%d], 0)" % LATE if r.endswith("INT") else '"to the end"'
+    shown = "whole (r[%d], 0)" % LATE if r.endswith("INT") else "r[%d]" % LATE if r == "BOOL" else '"to the end"'
     return ("BEGIN\n  PR check %s PR\n  INT n = %d;\n%s  VEC [1 : n] %s a; FOR i TO n DO a[i] := (i = %d | %s | %s) OD;\n  [] %s r = DPAR FOR i TO n DO %s OD;\n  print ((%s, newline))\nEND\n"
             % (checks, N, rows, m, LATE, far, near, r, unit, shown))
 

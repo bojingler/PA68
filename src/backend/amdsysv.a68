@@ -1130,7 +1130,9 @@ DEF
     { (V7b) what an entry takes of the verdicts, as plain rows: the handlers run in the emission's deterministic bodies, which
       capture values of shareable modes alone, and a Verdict holds the name of its capture table.  Per routine: whether it
       gets an entry; five words (the formats' bits, 1 binary64 and 2 binary32, the result's kind and bytes, the number of
-      captures, where their words begin in ent_caps: kind, width, dimensions a capture); eight words of its profile }
+      captures, where their words begin in ent_caps: kind, width, dimensions a capture); eight words of its profile, the last
+      (profile_flags) whether it has a loop of its own and, doubled, the operations of integers that a device alone does }
+    PROC profile_flags = (BodyProfile f) INT: 2 * emulated_ops OF f + (own_loop OF f | 1 | 0);
     [] BOOL ent_ok = BEGIN [1 : UPB verdicts] BOOL e; FOR r TO UPB verdicts DO e[r] := entries AND eligible OF verdicts[r] OD; e END;
     { (V7c) the OpenCL C text of every body with an entry (src/backend/openclc.a68): "!N" where it writes none }
     [] STRING ent_text = (entries | openclc_texts (instrs, routines, extra, symbols, t, verdicts) | BEGIN [1 : UPB verdicts] STRING none; FOR r TO UPB verdicts DO none[r] := "" OD; none END);
@@ -1162,7 +1164,7 @@ DEF
             FOR r TO UPB verdicts DO
               BodyProfile f = profile OF verdicts[r]; INT base = 8 * (r - 1);
               pr[base + 1] := read_bytes OF f; pr[base + 2] := written_bytes OF f; pr[base + 3] := binary64_ops OF f; pr[base + 4] := binary32_ops OF f;
-              pr[base + 5] := integer_ops OF f; pr[base + 6] := conversions OF f; pr[base + 7] := branches OF f; pr[base + 8] := (own_loop OF f | 1 | 0)
+              pr[base + 5] := integer_ops OF f; pr[base + 6] := conversions OF f; pr[base + 7] := branches OF f; pr[base + 8] := profile_flags (f)
             OD;
             pr
       END;
@@ -1299,7 +1301,7 @@ DEF
                 FOR q TO nprof DO
                   BodyProfile pf = profile OF verdicts[profiled[q]];
                   ro (("        .long ", w (read_bytes OF pf), ", ", w (written_bytes OF pf), ", ", w (binary64_ops OF pf), ", ", w (binary32_ops OF pf), ", ",
-                       w (integer_ops OF pf), ", ", w (conversions OF pf), ", ", w (branches OF pf), ", ", (own_loop OF pf | "1" | "0")))
+                       w (integer_ops OF pf), ", ", w (conversions OF pf), ", ", w (branches OF pf), ", ", w (profile_flags (pf))))
                 OD
               FI
             FI

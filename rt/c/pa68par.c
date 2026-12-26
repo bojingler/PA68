@@ -672,14 +672,19 @@ static void unpark_call(void) {
 void pa_x_test_stack_facts(uintptr_t *end, uintptr_t *ended_at, uintptr_t *room) { *end = own_end; *ended_at = stack_end_at; *room = STACK_ROOM; }
 void pa_x_test_park(int *parked, int *act) { lock(); *parked = parked_for_call; *act = active; unlock(); }
 int pa_x_test_asleep(int w) { lock(); int r = sleeping && w >= 0 && w < nworkers && sleeping[w] != NULL; unlock(); return r; }   /* (X206) worker w sleeps at a join or an await, parked (tests/native/pool_test.c) */
+/* (V8b) the clock of a thread's work: it stands while the thread stands still for a collection, its own or another worker's.  A loop is
+   measured by it, for its chunks and for a device: a collection that fell into the first iteration made all of them look as dear */
+static __thread int64_t stood_still = 0, stands_from = 0;
+static int64_t work_now(void) { return mem_now() - stood_still; }
+int64_t pa_x_test_stood(void) { return stood_still; }   /* for tests alone (tests/native/block_test.c) */
 static int stop_world(void);
 int pa_x_stop_world(void) { cb_serve_at_wait(); cancellation_point(); return stop_world(); }   /* (X215d) a poll of the user task serves requests of callbacks */
 int pa_x_stop_world_quiet(void) { return stop_world(); }   /* (X177f, F5) the same, no cancellation point (the layer's collections) */
 static int stop_world(void) {
-  if (!threads_started) return pa68_gc_due() || atomic_exchange(&gc_wanted, 0);   /* (the second review's F5) a world of one thread is stopped, but the flag may stand for a cancellation or a look at the callbacks: a collection only where one is due */
+  if (!threads_started) { stands_from = mem_now(); return pa68_gc_due() || atomic_exchange(&gc_wanted, 0); }   /* (the second review's F5) a world of one thread is stopped, but the flag may stand for a cancellation or a look at the callbacks: a collection only where one is due */
   if (!atomic_load(&collecting) && !pa68_gc_due() && !atomic_load(&gc_wanted)) return 0;   /* the poll was raised for a cancellation: nothing to stop for, and no lock (every poll of every task comes here while one is under way) */
-  lock();
-  if (collecting) { park_begin(); park_end(); unlock(); return 0; }
+  stands_from = mem_now(); lock();
+  if (collecting) { park_begin(); park_end(); unlock(); stood_still += mem_now() - stands_from; return 0; }
   if (!pa_gc_pending || !(pa68_gc_due() || atomic_load(&gc_wanted))) { unlock(); return 0; }   /* the collection this poll saw is over, or the poll was raised for a cancellation */
   collecting = 1; atomic_store(&gc_wanted, 0);
   while (active > 1) pthread_cond_wait(&gc_cv, &mu);
@@ -692,6 +697,7 @@ void pa_x_resume_world(void) {   /* the sweep cleared the flag: raised again whi
   collecting = 0; gc_took = mem_now() - gc_began; atomic_fetch_add(&collections, 1);
   if (cancelling > 0 || owed > 0 || (atomic_load(&cb_due) && main_serves)) __atomic_store_n(&pa_gc_pending, 1, __ATOMIC_RELEASE);
   pthread_cond_broadcast(&gc_cv); unlock();
+  stood_still += mem_now() - stands_from;
 }
 
 /* ---- failure outcomes ---- */
@@ -1041,14 +1047,14 @@ static void run_chunk(pa_task *t) {
   if (t->kind == 4) { run_marked(t); return; }
   if (t->kind == 2 && !t->group->inline_mode) { run_parts(t); return; }
   if (t->kind != 3) { t->run(t); return; }
-  int64_t first = t->index, last = t->last, control = t->control, start = mem_now(), batch = 1, k = first;
+  int64_t first = t->index, last = t->last, control = t->control, start = work_now(), batch = 1, k = first;
   for (;;) {
     int64_t end = last - k < batch ? last : k + batch - 1;
     t->index = k; t->last = end; t->control = control + (k - first) * t->by;
     t->run(t);
     cancellation_point();
     if (end == last) break;
-    int64_t ns = mem_now() - start, done = end - first + 1, rest = last - end;
+    int64_t ns = work_now() - start, done = end - first + 1, rest = last - end;
     if (ns >= measure_ns && (double)rest * (double)ns >= 4.0 * (double)chunk_ns * (double)done) break;   /* t->last is the last one run */
     batch = ns > 0 ? done * (measure_ns / 4) / ns : 2 * done;
     batch = batch < 1 ? 1 : batch > 4096 ? 4096 : batch;
@@ -2146,6 +2152,7 @@ static pa_task *chunk_task(pa_group *g, const pa_dpar_for_args *a, int kind, int
 static void dpar_for(pa_dpar_for_args *a, const void *dev, void *row, const void *desc);
 void pa_x_dpar_for(const pa_dpar_for_args *a) { dpar_for((pa_dpar_for_args *)a, NULL, NULL, NULL); }   /* (dev NULL: a is not written) */
 extern int pa_x_vec_body(void *args, const void *dev, int64_t done, double ns_each, void *row, const void *desc, int64_t **marks, int64_t *count) __attribute__((weak));   /* (V7b) the layer, where a program has it */
+extern void pa_x_vec_redone(const void *dev, int64_t count, int64_t ns) __attribute__((weak));
 uint8_t pa_vec_bodies = 0;   /* (V7b) a device that runs bodies is attached and ready (the layer raises it with pa_vec_on): only then
                                 does a loop with an entry measure its first chunk with one worker and ask the layer (a device
                                 that runs no bodies costs a loop nothing) */
@@ -2188,15 +2195,16 @@ static void dpar_for(pa_dpar_for_args *a, const void *dev, void *row, const void
   g->task_first[0] = 1;
   int measured = nworkers > 1 || dev;
   pa_task *first = chunk_task(g, a, measured ? 3 : 2, 0, 1, a->count);
-  int64_t begun = measured ? mem_now() : 0;
+  int64_t begun = measured ? work_now() : 0;
   run_task(first);
   int64_t done = first->last, rest = a->count - done;   /* (a first chunk that failed or was cancelled leaves no rest) */
+  int64_t marked = 0;   /* (V8b) the iterations a device left to the host, computed from `begun` on */
   int64_t from = done;   /* (V7b) the iterations whose results the row holds: the host computes from + 1 to the count */
   queues[pa_worker].loops++;
   if (dev && rest > 0 && atomic_load(&g->failed) == 0 && !stops(pa_cur_task)) {   /* (V7b) the rest to a device, where the layer takes it */
-    int64_t ns = mem_now() - begun, *marks = NULL, count = done;
+    int64_t ns = work_now() - begun, *marks = NULL, count = done;
     int r = pa_x_vec_body(a, dev, done, (double)ns / (double)done, row, desc, &marks, &count);   /* (the layer's report counts it) */
-    if (r == 2) { g->marks = marks; g->nmarks = count; if (!stops(pa_cur_task)) compute_marked(g, a, (double)ns / (double)done); }
+    if (r == 2) { g->marks = marks; g->nmarks = marked = count; begun = work_now(); if (!stops(pa_cur_task)) compute_marked(g, a, (double)ns / (double)done); }
     if (r > 0) rest = 0;
     else if (r < 0) { from = 0; rest = a->count; }   /* (a lost device: the whole loop again, into a row of the host's) */
     else { from = count; rest = a->count - count; }   /* (V8a: the row holds the first `count` iterations) */
@@ -2211,7 +2219,7 @@ static void dpar_for(pa_dpar_for_args *a, const void *dev, void *row, const void
     rest = 0;
   }
   if (rest > 0 && atomic_load(&g->failed) == 0 && !stops(pa_cur_task)) {
-    int64_t ns = mem_now() - begun, chunk = rest / (4 * (int64_t)nworkers);
+    int64_t ns = work_now() - begun, chunk = rest / (4 * (int64_t)nworkers);
     int64_t least = ns > 0 ? (int64_t)((double)chunk_ns * (double)done / (double)ns) + 1 : rest;   /* the iterations that take chunk_ns */
     if (chunk < least) chunk = least;
     if (chunk > rest) chunk = rest;
@@ -2229,6 +2237,7 @@ static void dpar_for(pa_dpar_for_args *a, const void *dev, void *row, const void
     wake_for(last);
   }
   joined(join(g));
+  if (marked > 0) pa_x_vec_redone(dev, marked, work_now() - begun);
 }
 
 /* ---- futures ---- */

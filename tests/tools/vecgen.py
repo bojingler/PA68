@@ -41,25 +41,25 @@ iterations are dealt out like cards (`deal`), so that a batch of consecutive see
 import contextlib, math, random, re, struct
 
 # ---- the modes ----
-INTS = {"i64": 64, "i32": 32, "i16": 16, "i8": 8}
-BITS = {"b64": 64, "b32": 32, "b16": 16, "b8": 8}
+INTS = {"i64": 64, "i32": 32, "i16": 16, "i8": 8, "i128": 128}
+BITS = {"b64": 64, "b32": 32, "b16": 16, "b8": 8, "b128": 128}
 REALS = {"r64": 64, "r32": 32}
 WIDTH = {**INTS, **BITS, **REALS}
 MODES = list(INTS) + list(REALS) + list(BITS) + ["bool", "char"]
-SHORTS = {64: 0, 32: 1, 16: 2, 8: 3}
+SIZES = {128: "LONG ", 64: "", 32: "SHORT ", 16: "SHORT SHORT ", 8: "SHORT SHORT SHORT "}
 FAR = 1 << 63
 
 
 def decl(t):
     if t == "bool": return "BOOL"
     if t == "char": return "CHAR"
-    return "SHORT " * SHORTS[WIDTH[t]] + {"i": "INT", "r": "REAL", "b": "BITS"}[t[0]]
+    return SIZES[WIDTH[t]] + {"i": "INT", "r": "REAL", "b": "BITS"}[t[0]]
 
 
-def prefix(t): return "SHORT " * SHORTS[WIDTH[t]]
-def shorten(t): return "SHORTEN " * SHORTS[WIDTH[t]]
-def lengthen(t): return "LENG " * SHORTS[WIDTH[t]]
-def named(t): return "short_" * SHORTS[WIDTH[t]]
+def prefix(t): return SIZES[WIDTH[t]]
+def shorten(t): return prefix(t).replace("LONG", "LENG").replace("SHORT", "SHORTEN")   # (from 64 bits to the size of t)
+def lengthen(t): return prefix(t).replace("LONG", "SHORTEN").replace("SHORT ", "LENG ")
+def named(t): return prefix(t).lower().replace(" ", "_")
 def low(t): return -(1 << (WIDTH[t] - 1))
 def high(t): return (1 << (WIDTH[t] - 1)) - 1
 def number(v): return str(v) if v >= 0 else "- %d" % -v if v > -FAR else "- 9223372036854775807 - 1"
@@ -80,6 +80,7 @@ INT_EDGES["i64"] += [2**31 - 1, 2**31, -2**31, 2**32, 2**53 + 1, -2**62, 3037000
 INT_EDGES["i32"] += [46341, -46341, 65536, 2**24 + 1, -2**30]
 INT_EDGES["i16"] += [181, 182, 255, -2**14]
 INT_EDGES["i8"] += [11, 12, 64, -64]
+INT_EDGES["i128"] += [2**63 - 1, 2**63, -2**63, -2**63 - 1, 2**64 - 1, 2**64, -2**64, 2**64 + 1, 2**32, 13043817825332782212, 13043817825332782213, 1000000007, 1000000000000000003, (2**127 - 1) // 3]
 REAL_EDGES = {
     "r64": [0.0, -0.0, 1.0, -1.0, 0.5, -0.5, 1.5, -2.5, 0.49999999999999994, 4503599627370495.5, 2.0**53, 2.0**53 + 2, 2.0**63,
             -2.0**63, 9223372036854774784.0, -9223372036854777856.0, 1.7976931348623157e308, 2.2250738585072014e-308, 5e-324, 0.1, 1 / 3, -3.5],
@@ -91,7 +92,7 @@ TAME = {"r64": 2.0**53 + 2, "r32": 2.0**24 + 2}   # the edges that a real under 
 LARGEST = {"r64": 1.0e300, "r32": 1.0e37}   # what a formula that is to stay finite may reach
 
 # ---- the classes that are dealt out ----
-RESULTS = ["i64", "r64", "i32", "r32", "i16", "r64", "i8", "bool", "char", "b64", "b32", "b16", "b8", "i64", "r32"]
+RESULTS = ["i64", "r64", "i32", "r32", "i16", "r64", "i8", "bool", "char", "b64", "b32", "b16", "b8", "i64", "r32", "i128", "b128", "i128"]
 SOURCES = ["vec", "heap", "loc", "flex", "yield", "vecname", "trimname", "trimvalue", "column", "special", "matrix", "field", "module", "fed", "special", "special"]
 PLACES = ["top", "block", "routine", "parameter", "name parameter", "pure parameter", "repeat", "future", "par", "unit", "nested", "inner routine"]
 RANGES = ["to", "to", "from", "by", "down", "last", "first", "bounds", "none", "few"]
@@ -102,6 +103,10 @@ FAILURES = ([("overflow " + o + " " + t, "overflow", t) for t in INTS for o in (
             + [("overflow minus i64", "overflow", "i64"), ("overflow neg i16", "overflow", "i16"), ("overflow abs i32", "overflow", "i32"), ("overflow neg i64", "overflow", "i64"),
                ("overflow plusab i8", "overflow", "i8"), ("overflow timesab i64", "overflow", "i64"), ("overflow minusab i32", "overflow", "i32"),
                ("overflow shorten i32", "overflow", "i32"), ("overflow shorten i16", "overflow", "i16"), ("overflow shorten i8", "overflow", "i8"),
+               ("overflow minus i128", "overflow", "i128"), ("overflow neg i128", "overflow", "i128"), ("overflow abs i128", "overflow", "i128"), ("overflow plusab i128", "overflow", "i128"),
+               ("overflow minusab i128", "overflow", "i128"), ("overflow timesab i128", "overflow", "i128"), ("overflow shorten i64", "overflow", "i64"), ("overflow over i128", "overflow", "i128"),
+               ("overflow overab i128", "overflow", "i128"), ("zero over i128", None, "i128"), ("zero mod i128", None, "i128"), ("zero modab i128", None, "i128"),
+               ("bounds place b64", "bounds", "bool"), ("bounds place b16", "bounds", "bool"), ("bounds place b128", "bounds", "bool"),
                ("overflow over i64", "overflow", "i64"), ("overflow overab i16", "overflow", "i16"), ("overflow entier", "overflow", "i64"), ("overflow round", "overflow", "i64"), ("overflow short entier", "overflow", "i32"), ("overflow short round", "overflow", "i32"),
                ("zero over i64", None, "i64"), ("zero mod i32", None, "i32"), ("zero over i8", None, "i8"), ("zero modab i64", None, "i64"), ("zero overab i16", None, "i16"),
                ("bounds one", "bounds", "r64"), ("bounds below", "bounds", "i64"), ("bounds first of two", "bounds", "r64"), ("bounds second of two", "bounds", "i64"), ("bounds far", "bounds", "i64"),
@@ -111,9 +116,9 @@ FAILURES = ([("overflow " + o + " " + t, "overflow", t) for t in INTS for o in (
                ("real short divide", "real", "r32"), ("real root", "real", "r64"), ("real leng", "real", "r32"), ("real shorten", "real", "r32"), ("real int divide", "real", "r64"), ("real divab", "real", "r64"),
                ("assert", None, "bool"), ("assert of the control", None, "bool")])
 # the bodies no device runs: (name, the reason the compiler gives)
-REFUSED = [("power", "an operation of the standard environment no device does"), ("shift", "an operation of the standard environment no device does"),
+REFUSED = [("power", "an operation of the standard environment no device does"),
            ("exponential", "an operation of the standard environment no device does"), ("text of a number", "a united value"),
-           ("structure", "a captured value of a mode no device holds"), ("long integer", "a value of a mode no device holds"), ("long real", "a value of a mode no device holds"),
+           ("structure", "a captured value of a mode no device holds"), ("long real", "a value of a mode no device holds"),
            ("complex", "a widening no device makes"), ("union", "a united value"), ("names compared", "a comparison of names"),
            ("local row", "a name made in the body that is no variable of a plain value"), ("heap", "storage made on the host"), ("display", "storage made on the host"),
            ("trim in the body", "a slice that is no subscript of a captured row"), ("task", "a task"), ("C", "a call of C"),
@@ -121,8 +126,7 @@ REFUSED = [("power", "an operation of the standard environment no device does"),
            ("read by a chosen name", "a variable or a slot of the body read where a path has not written it"), ("skip", "a value of a mode no device holds"), ("truth values of bits", "a widening no device makes"), ("small real", "a value of a mode no device holds"),
            ("routine value", "a load of a frame further out"), ("routine made in the body", "a call of a routine"), ("row held", "a value kept in a slot that a device does not hold"),
            ("standard environment", "a load of a frame further out"), ("written in a loop", "a variable or a slot of the body read where a path has not written it"),
-           ("written in a case clause", "a variable or a slot of the body read where a path has not written it"), ("text", "a value of a mode no device holds"), ("field of an element", "a captured value of a mode no device holds"),
-           ("bits leng", "an operation of the standard environment no device does"), ("bits shorten", "an operation of the standard environment no device does")]
+           ("written in a case clause", "a variable or a slot of the body read where a path has not written it"), ("text", "a value of a mode no device holds"), ("field of an element", "a captured value of a mode no device holds")]
 # variables that are declared without a value and read first
 REFUSED += [("no value given " + q, "a name made in the body that is no variable of a plain value" if q == "text" else "a variable or a slot of the body read where a path has not written it")
                         for q in ("i64", "i32", "i8", "r64", "r32", "b64", "b8", "bool", "in a loop", "text")]
@@ -136,6 +140,11 @@ HEAD = """  PROC (REF INT, REF REAL, INT) VOID bits_of_reals = NEST C "memcpy";
           print ((what, whole (at, 0), ":", whole (at + n - 1, 0), " ", whole (h, 0), (n >= 1 | " " + whole (e[1], 0) + " " + whole (e[n], 0) | ""), newline))
     END;"""
 TELL = {
+    # (of 128 bits the low and the high word of each)
+    "i128": """  PROC tell_i128 = (STRING what, [] LONG INT r) VOID:
+    BEGIN [1 : 2 * ELEMS r] INT e; FOR q TO ELEMS r DO LONG BITS b = BIN r[LWB r + q - 1]; e[2 * q - 1] := ABS SHORTEN b; e[2 * q] := ABS SHORTEN (b SHR 64) OD; tell (what, LWB r, e) END;""",
+    "b128": """  PROC tell_b128 = (STRING what, [] LONG BITS r) VOID:
+    BEGIN [1 : 2 * ELEMS r] INT e; FOR q TO ELEMS r DO LONG BITS b = r[LWB r + q - 1]; e[2 * q - 1] := ABS SHORTEN b; e[2 * q] := ABS SHORTEN (b SHR 64) OD; tell (what, LWB r, e) END;""",
     "i64": """  PROC tell_i64 = (STRING what, [] INT r) VOID: BEGIN [1 : ELEMS r] INT e := r[@ 1]; tell (what, LWB r, e) END;""",
     "bool": """  PROC tell_bool = (STRING what, [] BOOL r) VOID:
     BEGIN [1 : ELEMS r] INT e; FOR q TO UPB e DO e[q] := ABS r[LWB r + q - 1] OD; tell (what, LWB r, e) END;""",
@@ -158,7 +167,7 @@ TELL = {
 for _t in ("i32", "i16", "i8"):
     TELL[_t] = """  PROC tell_%s = (STRING what, [] %s r) VOID:
     BEGIN [1 : ELEMS r] INT e; FOR q TO UPB e DO e[q] := %sr[LWB r + q - 1] OD; tell (what, LWB r, e) END;""" % (_t, decl(_t), lengthen(_t))
-for _t in BITS:
+for _t in ("b64", "b32", "b16", "b8"):
     TELL[_t] = """  PROC tell_%s = (STRING what, [] %s r) VOID:
     BEGIN [1 : ELEMS r] INT e; FOR q TO UPB e DO %s b = r[LWB r + q - 1]; %s half = %s; e[q] := (b >= half | - 1 - %sABS (b AND NOT half) | %sABS b) OD; tell (what, LWB r, e) END;""" % (
         _t, decl(_t), decl(_t), decl(_t), "%s16r%x" % (prefix(_t), 1 << (WIDTH[_t] - 1)), lengthen(_t), lengthen(_t))
@@ -175,10 +184,12 @@ def certain(count):
             (100, ["%s %s" % (o, t) for t in ints for o in ("plus", "minus", "times", "mod", "neg", "assigning", "from max", "leng", "shorten")]
                   + ["%s %s" % (o, t) for t in ("i64", "i32") for o in ("entier", "round")] + ["%s i64" % o for o in ("sign", "abs char", "abs bool", "bounds", "id", "enquiry")]
                   + ["%s %s" % (o, t) for t in reals for o in ("plus", "minus", "times", "divide", "neg", "abs", "root", "constant", "widened", "ints divided", "leng or shorten", "id", "times and plus", "mixed", "assigning")]
-                  + ["%s %s" % (o, t) for t in BITS for o in ("AND", "OR", "XOR", "NOT")] + ["and", "or", "not", "andth", "odd", "included", "truths", "bits", "chars", "name held", "name chosen"]
+                  + ["%s %s" % (o, t) for t in BITS for o in ("AND", "OR", "XOR", "NOT", "SHL", "SHR", "BIN", "elem")] + ["and", "or", "not", "andth", "odd", "included", "truths", "bits", "chars", "name held", "name chosen"]
                   + ["two iterations fail", "many captures", "a dozen captures", "a record beyond a kilobyte", "a flag beside none", "reals without a check", "source flex", "source module", "chained"] + ["fails at the %s iteration" % p for p in POSITIONS]),
-            (180, ["%s %s" % (o, t) for t in ints for o in ("abs", "abs bits", "over")]), (1000, ["by -1 " + t for t in ints]),
-            (320, ["fails " + f[0] for f in FAILURES] + ["%s %s" % (o, t) for t in ints + reals for o in compare]
+            (180, ["%s %s" % (o, t) for t in ints for o in ("abs", "abs bits", "over")] + ["%s %s" % (o, t) for t in BITS for o in ("leng", "shorten")]),
+            (320, ["%s %s" % (o, t) for t in BITS for o in ("SET", "CLEAR", "test")]), (1000, ["by -1 " + t for t in ints]),
+            (400, ["fails " + f[0] for f in FAILURES]),
+            (320, ["%s %s" % (o, t) for t in ints + reals for o in compare]
                   + ["%s %s" % (o, t) for t in ints for o in ("overab", "modab")] + ["divab r64", "divab r32", "iterations fail from one on"]),
             (1000, ["bounds", "the bounds of a computed dimension", "a row without elements", "a step of zero"] + ["refused " + x[0] for x in REFUSED] + ["%s %s" % (o, u) for u in ("i64 r64", "r64 i64", "i32 r32", "r32 i32") for o in compare])):
         if count >= every: found += names
@@ -299,7 +310,7 @@ class Gen:
         if t == "char": return Value(r.choice(['"a"', '"Z"', '" "', '"7"', "blank", "null_character"]))
         w = WIDTH[t]
         if self.gnu and w > 8 and r.random() < 0.15: return Value(named(t) + "max_bits")
-        return Value("(%s16r%x)" % (prefix(t), r.choice([0, 1, (1 << w) - 1, 1 << (w - 1), 0xf0, 0xaaaaaaaaaaaaaaaa & ((1 << w) - 1), r.getrandbits(w)])))
+        return Value("(%s16r%x)" % (prefix(t), r.choice([0, 1, (1 << w) - 1, 1 << (w - 1), 0xf0, ((1 << w) - 1) // 3 * 2, r.getrandbits(w)])))
 
     # ---- fitting a value: within an interval, not zero ----
     def fit(self, v, t, a, b):
@@ -460,12 +471,12 @@ class Gen:
             if w == 8: return self.leaf(t)
             a = e("i%d" % (w // 2)); return Value("(LENG %s)" % a.par(), *self.span(a, "i%d" % (w // 2)))
         if o == "shorten":
-            if w == 64: return self.leaf(t)
+            if w == 128: return self.leaf(t)
             a = e("i%d" % (w * 2))
             if not self.wraps: a = self.fit(a, "i%d" % (w * 2), low(t), high(t))
             return self.settled("(SHORTEN %s)" % a.par(), t, *self.span(a, "i%d" % (w * 2)))
         if o == "sign":
-            ty = r.choice(["i64", "i32", "i16", "i8", "r64", "r32"]); a = e(ty)
+            ty = r.choice(["i64", "i32", "i16", "i8", "r64", "r32", "i128", "i128"]); a = e(ty)
             if ty[0] == "r" and a.lo is None: ty = "i64"; a = e(ty)
             return Value("(SIGN %s)" % a.par(), -1, 1)
         if o in ("entier", "round"):
@@ -552,7 +563,12 @@ class Gen:
 
     def truth(self, t, d):
         r = self.r; e = lambda ty: self.expr(ty, d - 1).par(); q = r.choice(["=", "/=", "<", "<=", ">", ">="])
-        o = r.choice(["ints", "ints", "reals", "reals", "mixed", "chars", "bits", "included", "and", "or", "not", "truths", "odd", "andth"])
+        o = r.choice(["ints", "ints", "reals", "reals", "mixed", "chars", "bits", "included", "and", "or", "not", "truths", "odd", "andth", "elem", "elem", "test"])
+        if o in ("elem", "test") and (o == "elem" or self.gnu):   # (a place outside the width: FALSE where nothing checks; the bit of TEST has no check)
+            ty = r.choice(list(BITS)); w = WIDTH[ty]; k = self.expr("i64", d - 1); self.did(o + " " + ty)
+            if o == "test": return Value("(%s TEST %s)" % (e(ty), (k if r.random() < 0.4 else self.fit(k, "i64", 0, w - 1)).par()))
+            return Value("(%s ELEM %s)" % ((k if "bounds" not in self.checks and r.random() < 0.5 else self.fit(k, "i64", 1, w)).par(), e(ty)))
+        if o in ("elem", "test"): o = "bits"
         if o in ("ints", "reals"): ty = r.choice(list(INTS if o == "ints" else REALS)); self.did("%s %s" % (q, ty)); return Value("(%s %s %s)" % (e(ty), q, e(ty)))
         if o == "mixed":
             w = r.choice(["64", "32"]); a, b = "r" + w, "i" + w
@@ -572,7 +588,14 @@ class Gen:
         return Value("(REPR %s)" % self.fit(a, "i64", lo, hi).par())
 
     def bits(self, t, d):
-        o = self.r.choice(["AND", "OR", "XOR", "NOT"]); self.did(o + " " + t); a = self.expr(t, d - 1).par()
+        r = self.r; w = WIDTH[t]; o = r.choice(["AND", "OR", "XOR", "NOT", "SHL", "SHR", "SHL", "SHR", "BIN", "leng", "shorten"] + ["SET", "CLEAR"] * self.gnu); self.did(o + " " + t)
+        if o == "BIN": return Value("(BIN %s)" % self.expr("i%d" % w, d - 1).par())
+        if o in ("leng", "shorten"):
+            u = w // 2 if o == "leng" else w * 2
+            return Value("(%s %s)" % ("LENG" if o == "leng" else "SHORTEN", self.expr("b%d" % u, d - 1).par())) if 8 <= u <= 128 else self.leaf(t)
+        a = self.expr(t, d - 1).par()
+        if o in ("SHL", "SHR", "SET", "CLEAR"):   # any distance: most of them about the width, on both sides of 0
+            k = self.expr("i64", d - 1); return Value("(%s %s %s)" % (a, o, (k if r.random() < 0.3 else self.fit(k, "i64", -w - 3, w + 3)).par()))
         return Value("(NOT %s)" % a if o == "NOT" else "(%s %s %s)" % (a, o, self.expr(t, d - 1).par()))
 
     # ---- the variables and statements of a body: a line a statement, so that a line can be dropped ----
@@ -650,8 +673,10 @@ class Gen:
         """a unit of mode t made from the INT unit k (0 <= k < 100000), and its interval"""
         r = self.r
         if t[0] == "i":
+            if t == "i128" and (wild and self.wraps or r.random() < 0.3):   # (both words: 2^126 and less where a check would find more)
+                return "(LENG (%s * 2654435761 MOD 9223372036854775783) * LONG %d - LONG %d)" % (k, 9223372036854775807, 2**125), -2**125, 2**126 + 2**125
             if wild and self.wraps: return "%s(%s * %d + %d)" % (shorten(t), k, r.choice([2654435761, 6364136223846793005, 1099511628211]), r.randint(0, 99)), low(t), high(t)
-            m = {64: 2000003, 32: 200003, 16: 251, 8: 61}[WIDTH[t]]; h = m // 2
+            m = {128: 2000003, 64: 2000003, 32: 200003, 16: 251, 8: 61}[WIDTH[t]]; h = m // 2
             return "%s(%s * %d MOD %d - %d)" % (shorten(t), k, r.choice([1, 7, 31, 7919]), m, h), -h, m - 1 - h
         if t[0] == "r":
             s, m = r.choice([("%s / 7.0", 1.5e4), ("(%s MOD 11 - 5) * 0.1", 1.0), ("%s * 1.0e-3 - 0.5", 101.0), ("(%s MOD 23) - 11.5", 12.0), ("(ODD %s | - 0.0 | 0.0)", 0.0), ("1.0e-41 * %s", 1.0),
@@ -659,6 +684,7 @@ class Gen:
             return "%s(%s)" % (shorten(t), s % k), -m, m
         if t == "bool": return "ODD (%s OVER %d)" % (k, r.randint(1, 5)), None, None
         if t == "char": return "REPR (%s * %d MOD 1000)" % (k, r.choice([1, 7, 97])), None, None
+        if t == "b128": return "(ODD %s | NOT BIN w | BIN w) SHR (%s MOD 67)".replace("w", "(LENG (%s * 2654435761 MOD 9223372036854775783) * LONG 18446744073709551557)" % k) % (k, k), None, None
         return "%s(ODD %s | NOT BIN (%s * 1099511628211) | BIN (%s * 1099511628211 MOD 1000003))" % (shorten(t), k, k, k), None, None
 
     def table(self, t):
@@ -778,6 +804,8 @@ class Gen:
             o = w[1].upper(); y = pick(t, "%s0" % p, seven)
             return ["%s %s := %s; %s %s %s;" % (D, z, seven, z, o, y)] if o.endswith("AB") else ["%s %s = %s %s %s;" % (D, z, seven, o, y)]
         if name.startswith("bounds"):
+            if "place" in name:   # (V8b: a place of ELEM outside the width)
+                u = w[-1]; v = WIDTH[u]; return ["BOOL %s = %s ELEM %s16r%x;" % (z, pick("i64", number(r.choice([0, v + 1, -v, FAR - 1, 1 - FAR, 2**32 + 1])), number(r.randint(1, v))), prefix(u), (1 << v) // 3)]
             if "dimension" in name:   # (a bound of a dimension the row has not)
                 row = next((q for q in self.rows if q.name not in self.away and all(u >= l for l, u in q.dims)), None) or self.source("heap", "i64", 9); m = len(row.dims)
                 s = pick("i64", number(r.choice([1000001, -1000001, 1 << 40, FAR - 1, 2 - FAR]) if "far" in name else r.choice([m + 1, 0, -1, m + 2, -m])), number(r.randint(1, m)))
@@ -814,8 +842,8 @@ class Gen:
         r = self.r; x = self.fit(self.leaf("i64"), "i64", -1000, 1000).par()
         rows = [q for q in self.rows if len(q.dims) == 1 and q.t == "r64" and q.lo is not None and q.dims[0][1] >= q.dims[0][0] and max(abs(q.lo), abs(q.hi)) < 1.0e5]
         y = "%s[%s]" % (rows[0].name, self.subscript(*rows[0].dims[0], 0)) if rows else "(%s / 7.0)" % x
-        s = {"power": ("i64", ["%s ** 2" % x]), "shift": ("b64", ["16rff SHL (%s MOD 9)" % x]), "exponential": ("r64", ["exp (%s MOD 5 / 8.0)" % x]), "text of a number": ("i64", ["ELEMS whole (%s, 0)" % x]),
-             "structure": ("r64", ["re OF pair_of * %s" % y]), "long integer": ("i64", ["SHORTEN (LENG %s * LENG 3)" % x]), "long real": ("r64", ["SHORTEN (LENG %s * LENG 2.0)" % y]),
+        s = {"power": ("i64", ["%s ** 2" % x]), "exponential": ("r64", ["exp (%s MOD 5 / 8.0)" % x]), "text of a number": ("i64", ["ELEMS whole (%s, 0)" % x]),
+             "structure": ("r64", ["re OF pair_of * %s" % y]), "long real": ("r64", ["SHORTEN (LENG %s * LENG 2.0)" % y]),
              "complex": ("r64", ["COMPL z = %s;" % y, "re OF z"]), "union": ("i64", ["UNION (INT, REAL) u = %s;" % x, "(u | (INT k): k | 0)"]),
              "names compared": ("i64", ["INT s := %s;" % x, "REF INT n = s;", "(n IS s | s | 0)"]), "local row": ("r64", ["[1 : 2] REAL t;", "t[1] := %s;" % y, "t[1]"]),
              "heap": ("i64", ["REF INT h = HEAP INT := %s;" % x, "h + 1"]), "display": ("i64", ["[] INT t = (%s, 5);" % x, "t[1] + t[2]"]),
@@ -826,8 +854,7 @@ class Gen:
              "standard environment": ("i64", ["(flip = \"T\" | %s | 0)" % x]), "written in a loop": ("i64", ["INT s;", "FOR j TO ABS %s MOD 4 + 1 DO s := j * 3 OD;" % x, "s"]),
              "written in a case clause": ("i64", ["INT s;", "CASE ABS %s MOD 2 + 1 IN s := 4, s := %s ESAC;" % (x, x), "s"]), "text": ("i64", ["CHAR c = \"some\"[ABS %s MOD 4 + 1];" % x, "ABS c"]),
              "small real": ("i64", ["SHORT SHORT REAL t = SHORTEN SHORTEN 1.5;", "(t > SHORT SHORT 1.0 | %s | 0)" % x]),
-             "field of an element": ("r64", ["re OF pairs_of[1 + ABS %s MOD 2]" % x]), "bits leng": ("b64", ["SHORT BITS t = (%s > 0 | SHORT 16rff | SHORT 16r1);" % x, "LENG t"]),
-             "bits shorten": ("b32", ["SHORTEN (%s > 0 | 16rff | 16r1)" % x]),
+             "field of an element": ("r64", ["re OF pairs_of[1 + ABS %s MOD 2]" % x]),
              "no value given i64": ("i64", ["INT s;", "s +:= %s;" % x, "s"]), "no value given i32": ("i32", ["SHORT INT s;", "s +:= SHORTEN %s;" % x, "s"]),
              "no value given i8": ("i8", ["SHORT SHORT SHORT INT s, t := SHORT SHORT SHORT 5;", "t -:= s;", "s := t;", "s"]), "no value given r64": ("r64", ["REAL s;", "s +:= %s;" % y, "s"]),
              "no value given r32": ("r32", ["SHORT REAL s;", "s := s + SHORT 1.5;", "s"]), "no value given b64": ("b64", ["BITS s;", "s := s XOR (%s > 0 | 16rff | 16r1);" % x, "s"]),

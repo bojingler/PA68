@@ -56,8 +56,14 @@ They are kept in a table by the entry's address. A loop that has become much lon
 
 ### Loops that came back
 
-With each loop the layer keeps the part of its iterations that the host had to compute behind the launch. The model adds
-that part of the host's time to the device's.
+With each loop the layer keeps the part of its iterations that the host had to compute behind the launch, and what these
+took.
+
+The host computes them whoever gets the rest, so the model has their time on both sides. A device is asked only where
+what it saves counts beside them.
+
+The device has computed such iterations too, before it marked them. What its last launch took beyond what the model had
+foreseen is charged to them, and to the device alone.
 
 A loop that the host keeps for this reason alone is not seen on a device. So each such decision makes the part smaller,
 and after some turns the loop is tried again.
@@ -174,6 +180,26 @@ A mark too many costs time and changes nothing. So a text marks at every doubt.
   and `-w`. `tests/tools/devtext-check.py` holds that.
 - In PTX every operation of reals names its rounding (`.rn`). No form is approximate, and none flushes small values to
   zero.
+
+### Bits
+
+A shift by the width or more leaves nothing, and one by a distance below 0 goes the other way.
+
+OpenCL C takes a distance modulo the width, and PTX clamps it. So a text tests or limits the distance first.
+
+A place of `ELEM` outside the width marks the iteration under the bounds check, and is `FALSE` without it.
+
+### Integers and bits of 128 bits
+
+A text keeps one as two words of 64 bits: in OpenCL C a structure `pa_wide`, in PTX two registers. So these modes ask for
+no format of a device.
+
+- A sum has the carry that the comparison of the low words tells.
+- A product is made of the words, and is no integer where that of the magnitudes is none.
+- A quotient is the hardware's where both magnitudes have one word. A divisor of 32 bits divides digit by digit, any
+  other by shift and subtraction.
+
+The product, the quotient and the shift are functions in front of the body. A text has only those that its body calls.
 
 ### The driver's messages
 

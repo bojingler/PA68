@@ -133,7 +133,7 @@ BEGIN
                 BodyProfile pf = profile OF v;
                 put_line (out, ("  profile: read ", whole (read_bytes OF pf, 0), ", written ", whole (written_bytes OF pf, 0), ", binary64 ", whole (binary64_ops OF pf, 0),
                                 ", binary32 ", whole (binary32_ops OF pf, 0), ", integer ", whole (integer_ops OF pf, 0), ", conversions ", whole (conversions OF pf, 0),
-                                ", branches ", whole (branches OF pf, 0), ", own loop ", (own_loop OF pf | "yes" | "no")));
+                                ", branches ", whole (branches OF pf, 0), ", emulated ", whole (emulated_ops OF pf, 0), ", own loop ", (own_loop OF pf | "yes" | "no")));
                 PROC text_out = (STRING what, STRING emitter, STRING tx, BOOL written) VOID:   { a text, a line a line }
                   IF NOT written THEN put_line (out, ("  ", what, ": none (instruction ", tx[2 : UPB tx], ", whose form ", emitter, " does not write)"))
                   ELSE put_line (out, ("  ", what, ": ", whole (UPB tx, 0), " bytes"));

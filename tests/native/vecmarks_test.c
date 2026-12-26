@@ -23,6 +23,26 @@ static int64_t *listed(const marks *m) {
   int64_t *l = malloc((k + 1) * sizeof *l); if (!l) abort();
   memcpy(l, m->at, k * sizeof *l); return l;
 }
+/* (V8b) the model's comparison, on numbers worked out by hand: without marks the launch against the host's time at the margin of 1.5; the
+   host's part of the loop stands on both sides, the device's own time for it on the device's alone */
+static void check_pays(void) {
+  static const struct { double tb, marked, redo, part, th; int pays; const char *what; } c[] = {
+    { 1, 0, 0, 0, 1.6, 1, "a launch shorter than the host's time by more than the margin" }, { 1, 0, 0, 0, 1.4, 0, "one shorter by less" },
+    { 1, 0, 9, 0.1, 10, 1, "15.0 against 18.0" },
+    { 1, 0, 3, 0.1, 5, 1, "6.0 against 7.5: with the host's part on the device's side alone 6.0 against 4.5 or 5" },
+    { 1, 0, 10, 0.1, 5, 0, "16.5 against 14.5: with the host's part on the host's side alone 1.5 against 14.5" },
+    { 1, 3, 2, 0.1, 5, 0, "9.0 against 6.5: without the device's time for the marked ones 4.5 against 6.5" },
+    { 1, 0, 0, 0.8, 5, 0, "1.5 against 1.0: the part that comes back is no gain" },
+  };
+  for (int k = 0; k < (int)(sizeof c / sizeof *c); k++) { checks++; if (pa_vec_loop_pays(c[k].tb, c[k].marked, c[k].redo, c[k].part, c[k].th, 1.5) != c[k].pays) { failed++; printf("FAIL pays %d: %s\n", k, c[k].what); } }
+  checks += 2; if (pa_vec_redo_time(200, 5000000, 0.25) != 200 * (5000000 * 1e-12)) { failed++; printf("FAIL redo: 200 iterations of 5 microseconds\n"); }
+  if (pa_vec_redo_time(8, 0, 0.25) != 2.0) { failed++; printf("FAIL redo: 8 iterations at the average\n"); }
+  checks += 5; if (pa_vec_share(1, 3000000) <= 0 || pa_vec_share(1, (int64_t)1 << 47) != 32) { failed++; printf("FAIL part: one mark in many is none\n"); }
+  if (pa_vec_share(1, 4) != PA_VEC_WHOLE / 4 || pa_vec_share(7, 7) != PA_VEC_WHOLE || pa_vec_share(0, 9) != 0) { failed++; printf("FAIL part: of a loop\n"); }
+  if (pa_vec_share_fades(PA_VEC_WHOLE) != PA_VEC_WHOLE / 4 * 3 || pa_vec_share_fades(1) != 0) { failed++; printf("FAIL part: fades by a quarter, to nothing\n"); }
+  static const int64_t t[][4] = { { 10, 4, 25, 15 }, { 10, 18, 25, 7 }, { 10, 0, 25, 15 }, { 10, 10, 10, 0 } };   /* queued, the end before, its end; what it took */
+  for (int k = 0; k < 4; k++) { checks++; if (pa_vec_took(t[k][0], t[k][1], t[k][2]) != t[k][3]) { failed++; printf("FAIL took %d\n", k); } }
+}
 int main(void) {
   static marks m; static int64_t s2[PA_VECBODY_MARKS]; static const uint32_t fresh[4] = PA_VECBODY_FRESH;
   static const int64_t sizes[] = { 1, 2, 7, 8190, 8191, 65536, ((int64_t)1 << 31) - 1, ((int64_t)1 << 32) - 1, (int64_t)1 << 32, ((int64_t)1 << 32) + 1, ((int64_t)1 << 33) - 1,
@@ -71,6 +91,7 @@ int main(void) {
     pa_vec_marked(&l, odd[i].head, list, odd[i].nlist);
     CHECK(l.failed == odd[i].from && l.nmarks == -1 && !l.marks, "%s: from %lld on, %lld listed", odd[i].what, (long long)l.failed, (long long)l.nmarks);
   }
+  check_pays();
   printf("vecmarks_test: %d checks, %d failed\n", checks, failed);
   return failed != 0;
 }

@@ -28,8 +28,9 @@ COMMENT DEVSUBSET - which bodies of DPAR FOR loops a device can run (V7a; plan/v
     routine's entry (the review of V7a, finding 1: else the host reads what the frame or the variable held, with the
     optimiser what the iteration before it in the same chunk left, and a device something else).
 
-  The modes a device holds (value kinds): integers of 64, 32, 16 and 8 bits, bits of those widths, truth values,
-  characters, REAL (binary64) and SHORT REAL (binary32); rows of these only as captured values.  A captured value of
+  The modes a device holds (value kinds): integers of 128, 64, 32, 16 and 8 bits, bits of those widths, truth values,
+  characters, REAL (binary64) and SHORT REAL (binary32); rows of these only as captured values.  The 128-bit sizes are two
+  words of 64 bits on every device (V8b), so they ask for no format.  A captured value of
   another mode is allowed where the body never loads it (the optimiser has put the routine a body was given in place and
   left the capture): a device does not read those bytes of the record.
 
@@ -37,7 +38,8 @@ COMMENT DEVSUBSET - which bodies of DPAR FOR loops a device can run (V7a; plan/v
   formats it needs, the checks of the body's unit, the capture table (each capture's offset in the record the native
   emitter makes for a chunk, args_record in amdsysv.a68: an int32, then each value at its alignment), the result's kind and
   bytes, and the profile of one pass through the routine (the bytes read from captured rows and written as the result,
-  the operations by class, whether it has a loop of its own: the chunk loop is one back edge, a loop of the body another).
+  the operations by class, those of integers that a device has to do more of than the host (an operation of 128 bits),
+  whether it has a loop of its own: the chunk loop is one back edge, a loop of the body another).
   The table of sites carries the eligibility and the formats as bits (`verdict_bits`) and the profile behind its header.
   COMMENT
 MODULE DEVSUBSET =
@@ -55,7 +57,7 @@ DEF
 
   PUB MODE BodyCapture = STRUCT (INT slot, INT offset, INT bytes, INT kind, INT width, INT dims);
   PUB MODE BodyProfile = STRUCT (INT read_bytes, INT written_bytes, INT binary64_ops, INT binary32_ops, INT integer_ops,
-                                 INT conversions, INT branches, BOOL own_loop);
+                                 INT conversions, INT branches, INT emulated_ops, BOOL own_loop);
   PUB MODE Verdict = STRUCT (INT routine, BOOL eligible, INT reason, INT at,   # at: the instruction of the reason, 0 none #
                              BOOL binary64, BOOL binary32,                      # the formats it needs #
                              INT checks,                                         # of the body's unit: 1 bounds, 2 overflow, 4 real #
@@ -94,7 +96,7 @@ DEF
     [] STRING device_holes = (
       "int plus", "int minus", "int times", "int over", "int mod", "int div", "int eq", "int ne", "int lt", "int le", "int gt",
       "int ge", "int neg", "int id", "int abs", "int sign", "int odd", "int plusab", "int minusab", "int timesab", "int overab",
-      "int modab", "int leng", "int shorten",
+      "int modab", "int leng", "int shorten", "int bin",
       "real plus", "real minus", "real times", "real div", "real eq", "real ne", "real lt", "real le", "real gt", "real ge",
       "real neg", "real id", "real abs", "real sign", "real entier", "real round", "real floor", "real plusab", "real minusab",
       "real timesab", "real divab", "real leng", "real shorten",
@@ -105,6 +107,7 @@ DEF
       "bool or", "bool and", "bool not", "bool eq", "bool ne", "bool abs", "bool xor", "bool andth", "bool orel",
       "char abs", "char repr", "char eq", "char ne", "char lt", "char le", "char gt", "char ge",
       "bits and", "bits or", "bits xor", "bits not", "bits eq", "bits ne", "bits le", "bits ge", "bits abs",
+      "bits shl", "bits shr", "bits elem", "bits leng", "bits shorten", "bits set", "bits clear", "bits test",
       "sqrt", "pi",
       "max int", "min int", "max real", "min real", "small real", "int width", "real width", "exp width", "bits width",
       "bytes width", "int lengths", "int shorths", "real lengths", "real shorths", "bits lengths", "bits shorths",
@@ -118,7 +121,7 @@ DEF
       BEGIN INT cm = canon (m);
             IF cm = 0 THEN dk_none
             ELSE INT raw = size OF (modes OF t)[cm]; INT size = (raw = 100 | 0 | raw);
-                 BOOL width = size >= -3 AND size <= 0;   # 64, 32, 16, 8 bits #
+                 BOOL width = size >= -3;   # 128 (every LONG size), 64, 32, 16, 8 bits #
                  CASE kind_of_mode (t, cm) IN
                    (width | dk_int | dk_none),                                  # INT #
                    (size = 0 | dk_binary64 |: size = -1 | dk_binary32 | dk_none),   # REAL: binary64, binary32 #
@@ -134,6 +137,8 @@ DEF
     PROC referent = (INT m) INT: BEGIN INT cm = canon (m); (cm > 0 | (kind_of_mode (t, cm) = mk_ref | child (t, cm, 1) | 0) | 0) END;
     PROC any_kind = (INT m) INT:   # what a mode holds of the kinds, for the formats a body needs #
       BEGIN INT k = value_kind (m); (k /= dk_none | k |: row_kind (m) /= dk_none | row_kind (m) | value_kind (referent (m))) END;
+    PROC wide_value = (INT m) BOOL:   # an integer or bits of 128 bits, or the name of one #
+      BEGIN INT vm = (value_kind (m) /= dk_none | m | referent (m)); INT k = value_kind (vm); ((k = dk_int OR k = dk_bits) | c_size_of (t, vm) = 16 | FALSE) END;
     PROC element_of = (INT m) INT: BEGIN INT cm = canon (m); (cm > 0 | (kind_of_mode (t, cm) = mk_row | child (t, cm, 1) | 0) | 0) END;
 
     # ---- holes ---- #
@@ -188,7 +193,7 @@ DEF
     OD;
 
     REF [] BodyCapture no_captures = HEAP [1 : 0] BodyCapture;
-    BodyProfile no_profile = (0, 0, 0, 0, 0, 0, 0, FALSE);
+    BodyProfile no_profile = (0, 0, 0, 0, 0, 0, 0, 0, FALSE);
     PROC refused = (INT r, INT why) Verdict:
       (r, FALSE, why, 0, FALSE, FALSE, checks_of (node OF routines[r]), dk_none, 0, no_captures, no_profile);
 
@@ -450,7 +455,7 @@ DEF
 
         # ---- the walk: the first reason, the formats, the profile ---- #
         INT reason := dr_eligible, at := 0; BOOL needs64 := FALSE, needs32 := FALSE;
-        INT read_bytes := 0, written_bytes := 0, f64 := 0, f32 := 0, ints := 0, conversions := 0, branches := 0, back := 0;
+        INT read_bytes := 0, written_bytes := 0, f64 := 0, f32 := 0, ints := 0, conversions := 0, branches := 0, emulated := 0, back := 0;
         # the labels of the routine where they stand, for the backward branches #
         [1 : count OF rt + 1] INT label_id, label_at; INT nlabels := 0;
         FOR i FROM lo TO hi DO IF op OF instrs[i] = io_label THEN nlabels +:= 1; label_id[nlabels] := a OF instrs[i]; label_at[nlabels] := i FI OD;
@@ -464,6 +469,20 @@ DEF
           BEGIN Instr in = instrs[i]; BOOL short := any_kind (mode OF in) = dk_binary32;
                 FOR q TO c OF in DO INT v = extra[b OF in + q - 1]; IF inside (v) THEN IF any_kind (mode OF instrs[v]) = dk_binary32 THEN short := TRUE FI FI OD;
                 (short | f32 +:= 1 | f64 +:= 1)
+          END;
+        COMMENT an operation with a value of 128 bits costs the host some operations of its words, and a device more: the numbers
+          of integral operations beyond the one that is counted for every hole (a quotient: the library's division on the
+          host, the steps of a long division on a device).  A mix for the model, no measured cost COMMENT
+        PROC wide_costs = (INT i, STRING name) VOID:
+          BEGIN Instr in = instrs[i]; BOOL wide := wide_value (mode OF in);
+                FOR q TO c OF in DO INT v = extra[b OF in + q - 1]; (inside (v) | (wide_value (mode OF instrs[v]) | wide := TRUE)) OD;
+                IF wide THEN
+                  STRING w = last_word (name);
+                  IF w = "over" OR w = "mod" OR w = "overab" OR w = "modab" THEN ints +:= 30; emulated +:= 200
+                  ELIF w = "times" OR w = "timesab" THEN ints +:= 4; emulated +:= 20
+                  ELSE ints +:= 1; emulated +:= 4
+                  FI
+                FI
           END;
         FOR i FROM lo TO hi DO
           Instr in = instrs[i]; INT o = op OF in;
@@ -486,7 +505,8 @@ DEF
             ELIF converting (name) THEN conversions +:= 1
             ELIF computing_reals (name) THEN real_class (i)
             ELSE ints +:= 1
-            FI
+            FI;
+            IF c OF in > 0 THEN wide_costs (i, name) FI
           FI;
           IF o = io_br THEN (backward (i, a OF in) | back +:= 1)
           ELIF o = io_brfalse THEN (backward (i, b OF in) | back +:= 1)
@@ -508,7 +528,7 @@ DEF
         OD;
         INT res_mode = element_of (mode OF instrs[mk]);
         INT res_kind = value_kind (res_mode);
-        BodyProfile prof = (read_bytes, written_bytes, f64, f32, ints, conversions, branches, back > 1);
+        BodyProfile prof = (read_bytes, written_bytes, f64, f32, ints, conversions, branches, emulated, back > 1);
         Verdict v = (r, reason = dr_eligible, reason, at, needs64, needs32, checks_of (node OF rt), res_kind,
                      (res_kind /= dk_none | c_size_of (t, res_mode) | 0), caps, prof);
         v
