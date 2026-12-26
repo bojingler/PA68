@@ -67,8 +67,8 @@ Where the device is far slower, everything goes to the host, and the instruction
 
 ### What a division costs
 
-`pa68devices` says it, for the device's record. Where other programs want the memory, the figure comes out far too large, and
-with it the model rightly divides nothing.
+`pa68devices` says it, for the device's record. Where other programs hold the processors, the figure can come out too large,
+and with it the model rightly divides nothing.
 
 So the check asks for the figure again, and bounds it in the record. Where it stays beyond the bound, the check says
 [NOT HAD](../validation/rules.md#a-figure-that-cannot-be-had).

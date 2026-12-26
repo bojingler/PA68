@@ -44,7 +44,9 @@ static const char help[] =
   "\n"
   "Environment: PA68_VEC (the list), PA68_VEC_CACHE=off (keep no facts' file), XDG_CACHE_HOME or HOME (where the\n"
   "facts' files lie: pa68/devices/UUID.record), PA68_VEC_TUNE=ITEM=VALUE,... for a run (attach=wait|async,\n"
-  "min_shared=BYTES, probe_limit=SECONDS), PA68_VEC_MEMORY=AMOUNT, PA68_VEC_VERBOSE=1, PA68_VEC_SITES=off.\n";
+  "min_shared=BYTES, probe_limit=SECONDS), PA68_VEC_MEMORY=AMOUNT, PA68_VEC_VERBOSE=1, PA68_VEC_SITES=off,\n"
+  "PA68_HOST_QUIET=PROCESSORS (how many processors other programs may keep busy while the host is measured,\n"
+  "1.5 unless set, for its record to be kept).\n";
 
 /* a command line it does not take: one line on the standard error and the status 2, as every tool (X93) */
 static int refuse(const char *fmt, const char *a) { fprintf(stderr, "pa68devices: "); fprintf(stderr, fmt, a); fprintf(stderr, " (pa68devices --help lists the switches)\n"); return 2; }
@@ -144,7 +146,8 @@ static int verify_all(const char *item) {
 }
 
 /* (X176c) --measure host: the host's rates for the cost model (plan/x177_design.md 5.1): per class, the elements a second of the runtime's vector kernels (pa68simd.c) at 1, 2, 4, ... threads up
-   to the processors this process may run on (its affinity mask; at most 64), the least time of three rounds each, every
+   to the processors this process may run on (its affinity mask; at most 64), the least time of all rounds, three in each
+   of the passes over all classes and counts (X272: at most HOST_PASSES within a second), every
    thread timed from one start before the threads are let go: binary64 (a + b, 24 bytes an element), int64 (a + b with its
    overflow test, 24), conversion (ROUND, 16) and the sum's tree (the kernel over pieces, 8).  The rows take a small fixed
    storage (2 Mi elements, 48 MB in all: the review of X176c, C1), so the rates are those of rows that the processors'
@@ -156,7 +159,19 @@ static int verify_all(const char *item) {
    the simulated device (rate.split_lat).
    It is written to host.record in the facts' directory first (unless PA68_VEC_CACHE=off), then to the standard output: a
    child whose program has ended goes on, writes the file and ends (C5).  One measurement at a time: a second finds the
-   lock of host.record taken and measures nothing (status 3), so no figure is taken under another measurement's load. */
+   lock of host.record taken and measures nothing (status 3), so no figure is taken under another measurement's load.
+
+   (X272) host.record stays until PA/68 changes, and every figure is one of time: beside 64 programs that go through the memory the
+   rates came out 20 to 50 times too low, and no number of rounds finds the machine's own rate there.  Nor does a figure
+   show it: such a load is steady.  So the measurement asks the system how many processors other programs kept busy
+   meanwhile (/proc/stat less this process's own time; the program that waits for the rates is one of them, with its one thread).  Where that is
+   more than HOST_QUIET (PA68_HOST_QUIET=PROCESSORS; a large number: whatever is measured is kept), however large the machine is (two programs that go
+   through the memory halve the rates of 128 processors, eight take three quarters of them; programs that only count do little below thirty), the figures are
+   right for the moment and not for good: they go to host.preliminary, and host.record, where there is one, stays as it is.  A program that
+   finds no host.record takes host.preliminary for a minute from the first time, two minutes from the second, twice as long
+   each time (HOST_TRIES: a day at the most), and behind that the machine is measured again, the best of all these
+   measurements kept figure by figure: whatever runs beside a measurement makes a rate lower and a cost higher.  So a machine that is never
+   quiet is measured some ten times and not at every program's start. */
 #include <fcntl.h>
 #include <math.h>
 #include <pthread.h>
@@ -232,62 +247,104 @@ static double host_rate(int cls, const char *a, const char *b, char *r, size_t n
   pthread_barrier_destroy(&g.go); pthread_cond_destroy(&g.cv); pthread_mutex_destroy(&g.mu);
   return made == w ? (double)n / best : -1.0;
 }
+enum { HOST_PASSES = 12, HOST_TRIES = 11, HOST_COUNTS = 8 };
+#define HOST_QUIET 1.5
+static const char *const host_lists[] = { "rate.binary64_at", "rate.int64_at", "rate.conversion_at", "rate.tree_at", "rate.help_at" };
+typedef struct { int n, counts[HOST_COUNTS], tries; long v[5][HOST_COUNTS]; double split; } host_figures;   /* (v: the lists above, in tens of millions a second and in microseconds) */
+typedef struct { double busy, own, at; } host_mark;
+static host_mark host_marked(void) {   /* the processor time used on the machine, and by this process, until now */
+  host_mark m = { 0, 0, host_now() }; double v[8] = { 0 }; struct timespec t; FILE *f = fopen("/proc/stat", "r");
+  if (f) { if (fscanf(f, "cpu %lf %lf %lf %lf %lf %lf %lf %lf", v, v + 1, v + 2, v + 3, v + 4, v + 5, v + 6, v + 7) == 8) m.busy = (v[0] + v[1] + v[2] + v[5] + v[6] + v[7]) / (double)sysconf(_SC_CLK_TCK); fclose(f); }
+  clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &t); m.own = (double)t.tv_sec + (double)t.tv_nsec * 1e-9; return m;
+}
+/* host.preliminary of this processor, version and count of threads into g; the seconds since it was written, -1 where there is none */
+static double host_before(const char *path, const char *brand, host_figures *g) {
+  struct stat st; pa_vec_record none[1], h; host_figures got = *g; memset(&h, 0, sizeof h);
+  if (stat(path, &st) != 0 || !S_ISREG(st.st_mode) || pa_vec_read_records(path, none, 1, &h, 0, NULL) != 0) return -1;
+  if (strcmp(pa_vec_get_text(&h, "name", ""), brand) || strcmp(pa_vec_get_text(&h, "pa68.version", ""), PA68_VERSION) || pa_vec_get_number(&h, "limits.compute_units", 0) != g->counts[g->n - 1]) return -1;
+  if (sscanf(pa_vec_get_text(&h, "state.measured_with", ""), "%*[^,], preliminary %d", &got.tries) != 1 || got.tries < 1) return -1;
+  for (int k = 0; k < 5; k++) {
+    const char *p = pa_vec_get_text(&h, host_lists[k], "");
+    for (int i = 0; i < g->n; i++) { char *e; got.v[k][i] = strtol(p, &e, 10); if (e == p || got.v[k][i] < (k < 4) || got.v[k][i] > (k < 4 ? 10000 : 1000000)) return -1; p = e; }
+  }
+  got.split = pa_vec_get_number(&h, "rate.split_lat", -1.0); if (!(got.split >= 0 && got.split < 1)) return -1;
+  *g = got; double age = difftime(time(NULL), st.st_mtime); return age < 0 ? 0 : age;
+}
+/* the measurement: into g, over the figures of host.preliminary where `before` (the better of the two of each); a status, 0 where all is there */
+static int host_measure(host_figures *g, int before) {
+  size_t n = (size_t)2 << 20;
+  double *a = malloc(n * 8), *b = malloc(n * 8), t0 = host_now(); int64_t *ia = (int64_t *)a, *ib = (int64_t *)b; char *res = malloc(n * 8);
+  if (!a || !b || !res) { fprintf(stderr, "pa68devices: no storage to measure the host\n"); return 1; }
+  int failed = 0, stop = 0;   /* (a thread refused in the first pass: no record; in a later one: the passes before count) */
+  for (int pass = 0; pass < HOST_PASSES && !stop && (pass == 0 || host_now() - t0 < 1.0); pass++)
+    for (int cls = 0; cls < 4 && !stop; cls++) {
+      if (cls == 1) for (size_t i = 0; i < n; i++) { ia[i] = (int64_t)i; ib[i] = 7; }
+      else for (size_t i = 0; i < n; i++) { a[i] = (double)i * 0.25; b[i] = 0.5; }
+      memset(res, 0, n * 8);
+      for (int i = 0; i < g->n; i++) {
+        double rw = host_rate(cls, (const char *)a, (const char *)b, res, n, g->counts[i]);
+        if (rw < 0 && pass == 0 && cls == 0 && i > 0) { g->n = i; break; }   /* (the first class sets the counts: those before the refusal, a limit of tasks) */
+        long units = rw > 0 ? lround(rw / 1e7) : 0;
+        if (units < 1) { failed = pass == 0; stop = 1; break; }
+        if (units > g->v[cls][i]) g->v[cls][i] = units > 10000 ? 10000 : units;
+      }
+    }
+  free(a); free(b); free(res);
+  if (failed) { fprintf(stderr, "pa68devices: the host's threads could not be made\n"); return 1; }
+  /* (X177f) the co-execution terms, behind the rates (the pool's threads are made here) */
+  char hl[PA_VEC_VALUE]; double sl;
+  if (pa_devices_help_at(g->counts[g->n - 1], hl, sizeof hl) < 0 || (sl = pa_devices_split_lat()) < 0) { fprintf(stderr, "pa68devices: the co-execution terms could not be measured\n"); return 1; }
+  const char *p = hl; for (int i = 0; i < g->n; i++) { char *e; long us = strtol(p, &e, 10); p = e; if (!before || us < g->v[4][i]) g->v[4][i] = us; }
+  if (!before || sl < g->split) g->split = sl;
+  return 0;
+}
 static int measure_host(void) {
   signal(SIGPIPE, SIG_IGN);   /* (C5: the program that started it may have ended: the file is written all the same) */
   pa_vec_record r; memset(&r, 0, sizeof r);
-  char brand[96], v[PA_VEC_VALUE], path[600] = "", lock[640]; cpu_brand(brand, sizeof brand);
-  const char *c = getenv("PA68_VEC_CACHE"); int keep = !(c && !strcmp(c, "off")), lfd = -1;
-  if (keep && facts_file("host", path, sizeof path, 1)) {
+  char brand[96], v[PA_VEC_VALUE], path[600] = "", early[600] = "", lock[640]; cpu_brand(brand, sizeof brand);
+  cpu_set_t set; int most = 1, lfd = -1, busy = 0;
+  if (sched_getaffinity(0, sizeof set, &set) == 0) most = CPU_COUNT(&set);
+  if (most < 1) most = 1; if (most > 64) most = 64;
+  host_figures g; memset(&g, 0, sizeof g);
+  for (int w = 1; g.n < HOST_COUNTS; w = w * 2 > most ? most : w * 2) { g.counts[g.n++] = w; if (w == most) break; }
+  const char *c = getenv("PA68_VEC_CACHE"), *q = getenv("PA68_HOST_QUIET"); int keep = !(c && !strcmp(c, "off")) && facts_file("host", path, sizeof path, 1);
+  double age = -1;
+  if (keep) { snprintf(early, sizeof early, "%.*spreliminary", (int)(strlen(path) - 6), path); age = host_before(early, brand, &g); }
+  int again = !(getenv("PA68_VEC_PARENT") && age >= 0 && age < 60.0 * (double)(1 << (g.tries < HOST_TRIES ? g.tries - 1 : HOST_TRIES - 1)));   /* (a program's child; by hand it is always measured) */
+  if (again && keep) {
     snprintf(lock, sizeof lock, "%s.lock", path);
     lfd = open(lock, O_RDWR | O_CREAT | O_CLOEXEC, 0644);
     if (lfd >= 0 && flock(lfd, LOCK_EX | LOCK_NB) != 0) { fprintf(stderr, "pa68devices: the host is being measured by another program\n"); return 3; }
   }
-  cpu_set_t set; int most = 1;
-  if (sched_getaffinity(0, sizeof set, &set) == 0) most = CPU_COUNT(&set);
-  if (most < 1) most = 1; if (most > 64) most = 64;
-  size_t n = (size_t)2 << 20;
-  double *a = malloc(n * 8), *b = malloc(n * 8); int64_t *ia = (int64_t *)a, *ib = (int64_t *)b; char *res = malloc(n * 8);
-  if (!a || !b || !res) { fprintf(stderr, "pa68devices: no storage to measure the host\n"); return 1; }
-  static const char *keys[] = { "rate.binary64_at", "rate.int64_at", "rate.conversion_at", "rate.tree_at" };
-  int failed = 0, made = most;   /* (made: the counts of threads every class was measured at; fewer where a thread was refused) */
-  for (int cls = 0; cls < 4 && !failed; cls++) {
-    if (cls == 1) for (size_t i = 0; i < n; i++) { ia[i] = (int64_t)i; ib[i] = 7; }
-    else for (size_t i = 0; i < n; i++) { a[i] = (double)i * 0.25; b[i] = 0.5; }
-    memset(res, 0, n * 8);
+  if (again) {
+    host_mark m0 = host_marked(); int r1 = host_measure(&g, age >= 0); if (r1) return r1;
+    host_mark m1 = host_marked();
+    double beside = (m1.busy - m0.busy - (m1.own - m0.own)) / (m1.at - m0.at);
+    busy = beside > (q && *q ? atof(q) : HOST_QUIET);
+    if (busy) { g.tries++; fprintf(stderr, "pa68devices: other programs kept %.1f of %ld processors busy meanwhile: a preliminary record, measured again later (--measure host on a quiet machine makes one that is kept)\n", beside, sysconf(_SC_NPROCESSORS_ONLN)); }
+  } else busy = 1;
+  for (int k = 0; k < 5; k++) {
     char list[PA_VEC_VALUE] = ""; size_t at = 0;
-    for (int w = 1, prev = 0; !failed; ) {   /* 1, 2, 4, ..., and the processors, as far as threads are given (a limit of tasks) */
-      if (w > made) break;
-      double rw = host_rate(cls, (const char *)a, (const char *)b, res, n, w);
-      if (rw < 0 && cls == 0 && prev > 0) { made = prev; break; }   /* (the first class sets the counts: those before the refusal) */
-      long units = rw > 0 ? lround(rw / 1e7) : 0;
-      prev = w;
-      if (rw < 0 || units < 1 || at + 8 >= sizeof list) { failed = 1; break; }
-      at += (size_t)snprintf(list + at, sizeof list - at, "%s%ld", at ? " " : "", units);
-      if (w == most) break;
-      w = w * 2 > most ? most : w * 2;
-    }
-    if (!failed) pa_vec_set(&r, pa_vec_key_index(keys[cls]), list, PA_VF_MEASURED);
+    for (int i = 0; i < g.n; i++) at += (size_t)snprintf(list + at, sizeof list - at, "%s%ld", i ? " " : "", g.v[k][i]);
+    pa_vec_set(&r, pa_vec_key_index(host_lists[k]), list, PA_VF_MEASURED);
   }
-  free(a); free(b); free(res);
-  if (failed) { fprintf(stderr, "pa68devices: the host's threads could not be made\n"); return 1; }
-  { char hl[PA_VEC_VALUE]; double sl;   /* (X177f) the co-execution terms, behind the rates (the pool's threads are made here) */
-    if (pa_devices_help_at(made, hl, sizeof hl) < 0 || (sl = pa_devices_split_lat()) < 0) { fprintf(stderr, "pa68devices: the co-execution terms could not be measured\n"); return 1; }
-    pa_vec_set(&r, pa_vec_key_index("rate.help_at"), hl, PA_VF_MEASURED);
-    snprintf(v, sizeof v, "%.6g", sl); pa_vec_set(&r, pa_vec_key_index("rate.split_lat"), v, PA_VF_MEASURED); }
+  snprintf(v, sizeof v, "%.6g", g.split); pa_vec_set(&r, pa_vec_key_index("rate.split_lat"), v, PA_VF_MEASURED);
   pa_vec_set(&r, pa_vec_key_index("name"), brand, PA_VF_ASKED);
   pa_vec_set(&r, pa_vec_key_index("kind"), "cpu", PA_VF_ASKED);
   pa_vec_set(&r, pa_vec_key_index("backend.version"), "host 2", PA_VF_ASKED);
   pa_vec_set(&r, pa_vec_key_index("pa68.version"), PA68_VERSION, PA_VF_VERIFIED);
-  snprintf(v, sizeof v, "%d", made); pa_vec_set(&r, pa_vec_key_index("limits.compute_units"), v, PA_VF_MEASURED);
+  snprintf(v, sizeof v, "%d", g.counts[g.n - 1]); pa_vec_set(&r, pa_vec_key_index("limits.compute_units"), v, PA_VF_MEASURED);
   char with[PA_VEC_VALUE]; snprintf(with, sizeof with, "pa68devices %s", PA68_VERSION);
+  if (busy) snprintf(with + strlen(with), sizeof with - strlen(with), ", preliminary %d", g.tries);
   pa_vec_set(&r, pa_vec_key_index("state.measured_with"), with, PA_VF_MEASURED);
   pa_vec_set(&r, pa_vec_key_index("state.verification"), "passed", PA_VF_VERIFIED);
-  if (keep && path[0]) {
-    char tmp[640]; snprintf(tmp, sizeof tmp, "%s.%d.tmp", path, (int)getpid());
+  if (keep && again) {
+    char tmp[640]; const char *to = busy ? early : path; snprintf(tmp, sizeof tmp, "%s.%d.tmp", to, (int)getpid());
     FILE *f = fopen(tmp, "w");
     int ok = f && fprintf(f, "pa68 device record 1\n") > 0;
-    if (f) { pa_vec_write_record(f, &r, "[host]"); ok = fclose(f) == 0 && ok && rename(tmp, path) == 0; }
-    if (!ok) { unlink(tmp); fprintf(stderr, "pa68devices: cannot write %s\n", path); }
+    if (f) { pa_vec_write_record(f, &r, "[host]"); ok = fclose(f) == 0 && ok && rename(tmp, to) == 0; }
+    if (!ok) { unlink(tmp); fprintf(stderr, "pa68devices: cannot write %s\n", to); }
+    else if (!busy) unlink(early);
   }
   if (lfd >= 0) close(lfd);
   printf("pa68 device record 1\n"); pa_vec_write_record(stdout, &r, "[host]"); fflush(stdout);

@@ -381,6 +381,7 @@ def main():
     devices = os.path.join(s0, "pa68devices")
     scratch = tempfile.mkdtemp(prefix="vecdriver-check.", dir=os.environ.get("TMPDIR"))
     base = {k: v for k, v in os.environ.items() if not k.startswith("PA68_") and k != "LD_LIBRARY_PATH"}
+    base["PA68_HOST_QUIET"] = "1000000"   # (X272: the host's record is kept whatever runs beside the check)
     want_lib = {"opencl": ["libOpenCL.so.1"], "cuda": ["libcuda.so.1"], "both": ["libOpenCL.so.1", "libcuda.so.1"]}[lib]
     if a.fake:
         fakes = [os.path.abspath(d) for d in a.fake.split(":")]
@@ -586,6 +587,13 @@ def main():
             time.sleep(0.1)
         q = run_limited([exe], 120, env=e5, cwd=tempfile.mkdtemp(dir=scratch))
         if q.returncode != 0 or not re.search(r"the host's rates from \S*/host\.record", q.stderr): fail(f"the host's measurement beyond a short program: the second run: status {q.returncode}: {q.stderr[-400:]!r}")
+        # (X272) a machine that is never quiet: the record goes to host.preliminary, and the next program takes that one
+        os.remove(hr); early = hr.replace("host.record", "host.preliminary"); wrote = []
+        for k in range(2):
+            q = run_limited([exe], 120, env=dict(e5, PA68_HOST_QUIET="-1000", PA68_VEC_TUNE="attach=wait,probe_limit=30,offload=model"), cwd=tempfile.mkdtemp(dir=scratch))
+            if q.returncode != 0 or "the host's rates measured now" not in q.stderr or os.path.exists(hr) or not os.path.exists(early): fail(f"a machine that is never quiet, run {k + 1}: status {q.returncode}, host.record {os.path.exists(hr)}, host.preliminary {os.path.exists(early)}: {q.stderr[-400:]!r}"); break
+            wrote.append(os.stat(early).st_mtime_ns)
+        if len(wrote) == 2 and wrote[0] != wrote[1] and wrote[1] - wrote[0] < 55e9: fail("a machine that is never quiet: the second program measured the host again within a minute")
         # C6: a host.record that is a named pipe holds no program
         d6 = os.path.join(scratch, "facts_fifo"); shutil.copytree(facts, d6); h6 = os.path.join(d6, "pa68", "devices", "host.record"); os.remove(h6); os.mkfifo(h6)
         q = run_limited([exe], 60, env=dict(senv, XDG_CACHE_HOME=d6, PA68_VEC_TUNE="attach=wait,probe_limit=2,offload=model"), cwd=tempfile.mkdtemp(dir=scratch))

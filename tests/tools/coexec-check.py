@@ -10,9 +10,9 @@ forced at half on a device that takes no time), and the co-execution terms (rate
 pa68devices' measurement of this machine, at most HELP_MOST and SPLIT_MOST.
 
 The terms are some microseconds, and with them the model divides every offer of the first two cases, also where the host has
-become many times faster than when its record was made.  The division's own cost is measured as the difference of two times of the
-memory, though, and where other programs want the memory that is half a millisecond or two: a quarter of what the host takes for a
-map, and with such a record nothing is divided, rightly.  So a term beyond its bound is measured again, five times at the
+become many times faster than when its record was made.  Beside programs that hold the processors they come out larger, though
+(until X272 a division's own cost was half a millisecond or two beside programs that want the memory: a quarter of what the host takes for a
+map, and with such a record nothing is divided, rightly).  So a term beyond its bound is measured again, five times at the
 beginning and once in every round; the record has the least, or the bound where that is still beyond it.  Where it never comes
 below its bound the term is told as not had: a pa68devices that measures it wrongly looks the same.
 

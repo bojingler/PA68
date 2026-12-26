@@ -204,7 +204,8 @@ class Judge:
         env = {k: v for k, v in os.environ.items() if not k.startswith("PA68_") or k in ("PA68_PREREQ", "PA68_STACK_KB", "PA68_CHECK_MEM_GIB", "PA68_CHECK_RESERVE_GIB")}
         env.pop("LD_LIBRARY_PATH", None); env.pop("LD_PRELOAD", None)
         env.update({"PA68_MEASURE_NS": "1", "PA68_CHUNK_NS": "1", "PA68_VEC_CACHE": "off", "PA68_VEC_MEMORY": "64M", "PA68_DEVICES": os.path.join(self.s0, "pa68devices"),
-                    "PA68_VEC_VERBOSE": "1", "XDG_CACHE_HOME": os.path.join(work, "cache")})
+                    "PA68_VEC_VERBOSE": "1", "XDG_CACHE_HOME": os.path.join(work, "cache"),
+                    "PA68_HOST_QUIET": "1000000"})   # (X272: the host's rates are kept whatever runs beside the check, and the measuring child has nothing to say)
         env.update(AWAY); os.makedirs(os.path.join(work, "no_vendors")); env["OCL_ICD_VENDORS"] = os.path.join(work, "no_vendors"); self.env = env
 
     def record(self, name):

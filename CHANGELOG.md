@@ -7,7 +7,12 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-26
 
-- **X270**: three checks no longer fail because other programs want the machine's memory. `schedscale-check` counts the
+- **X272**: the processor's rates in `host.record`, by which the runtime decides whether work goes to a device, no longer depend on what
+  ran beside the measurement. Beside programs that want the memory they came out fifty times too low and worse, the record
+  stayed, and work could go to a device up to fifty times slower. The rates are the best of several passes now, the
+  costs of a division are formed within a round, and a record measured on a busy machine is preliminary: it is taken for a
+  minute, and then the processor is measured again. `pa68devices --measure host` on a quiet machine makes one that is kept.
+- **X270** `3c3cb0f`: three checks no longer fail because other programs want the machine's memory. `schedscale-check` counts the
   instructions that the scheduler of shared memory adds to an operation, and `watchcost-check` those of some values and
   returns at the bottom of a deep recursion; both compared times. `coexec-check` measures the cost of a division again, and
   bounds it in the record of its device: beside such programs that figure was up to a thousand times too large, and the

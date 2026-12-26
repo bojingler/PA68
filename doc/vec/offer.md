@@ -160,6 +160,28 @@ They come from the first of these that there is:
 Otherwise `pa68devices --measure host` makes the file in a child that may outlive the program. It is not started where
 the control group's memory limit leaves no room.
 
+### How the host is measured
+
+Every rate is the best of several passes over all of them, within about a second. What runs beside a measurement only
+ever makes a rate lower and a cost higher.
+
+The two costs of [co-execution](#the-model) are formed within a round, from runs one behind the other.
+
+A division's own cost is that of the hand-over between two threads, not of the memory. So it is taken on short rows. It is
+at least the time of the launch.
+
+### A record that is not kept
+
+A steady load shows in no figure. So the tool reads from the system how many processors other programs kept busy
+meanwhile. The program that waits for the rates is one of them.
+
+Above the bound, the record goes to `host.preliminary`. A child that a program starts answers from there while it holds:
+a minute at first, and longer behind each further attempt.
+
+Each attempt keeps the best figures of all before it. `tests/native/hostfacts_test.c` holds all this on a planted clock.
+
+### At a number of threads
+
 The rate used is that for the pool's number of workers, between two measured numbers on the line between them.
 
 The first offer of a program whose pool has not started yet finds no idle worker.

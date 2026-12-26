@@ -169,6 +169,7 @@ The first program that meets a device has `pa68devices` verify and measure it, a
 | `UUID-LIBRARY.record` | a device, as one library shows it |
 | `UUID.record` | a simulated device |
 | `host.record` | the processor |
+| `host.preliminary` | the processor, while other programs kept it busy |
 
 They are measured again when the driver or PA/68 changes. `PA68_VEC_CACHE=off` keeps no file.
 
@@ -185,7 +186,20 @@ used in that run.
 
 ### Measuring again
 
-What is found depends on what else the machine does at that moment. Remove the file to have it measured again.
+What a device takes depends on what else the machine does at that moment. Remove its file to have it measured again.
+
+### The processor on a busy machine
+
+Beside programs that keep the machine busy, the processor comes out slower than it is, and work would go to a device
+that is slower. So `host.record` is written only where hardly another program ran meanwhile.
+
+Otherwise the figures go to `host.preliminary`. The programs that start next take them from there, for a minute at first
+and for a day at most. Behind that the processor is measured again.
+
+`PA68_HOST_QUIET=NUMBER` sets how many processors others may keep busy. With a large one, whatever is measured is kept.
+
+`pa68devices --measure host`, once on a quiet machine, is the best way to a good record. A program that computes on every
+processor from its start disturbs its own measurement.
 
 ## Budgets
 
@@ -208,7 +222,7 @@ A program's `VEC` storage may take a part of a device's memory: `PA68_VEC_MEMORY
 |---|---|
 | `pa68devices LIST` | lists the devices, their records, and the facts kept; without LIST those of `PA68_VEC` |
 | `pa68devices --verify ITEM` | compares every operation with the processor on long rows, and says what differs |
-| `pa68devices --measure host` | measures the processor |
+| `pa68devices --measure host` | measures the processor, and says where it was too busy for the record to be kept |
 | `pa68devices --measure ITEM --uuid UUID` | verifies and measures one device, and keeps its facts; `--limit SECONDS` ends it there |
 | `pa68devices --set UUID KEY=VALUE` | writes a value into the facts as given |
 | `pa68devices --show FILE` | writes a record file in its canonical form |

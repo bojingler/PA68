@@ -2081,6 +2081,10 @@ check-vec: runtime $(S0)/pa68run $(S0)/pa68i $(S0)/pa68ir $(RT)/fake/opencl/libO
 # cache of their own)
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c tests/native/vec_sim_test.c $(RT)/pa68vec_sim.o $(RT)/pa68vecrec.o $(RT)/pa68simd.o $(RT)/pa68platform.o $(RT)/libpa68sys.a -lpthread -ldl -lm -o $(RT)/vec_sim_test
 > $(RT)/vec_sim_test
+# (X272) how the host's rates, the helpers' and a division's cost come out of times, and which of its two files the record goes to: the tool's own text on
+# a planted clock, with a planted account of what other programs do (the objects of the tool's recipe but the start check)
+> $(CC) $(PA68_RT_CFLAGS) -I rt/c tests/native/hostfacts_test.c $(RT)/pa68vecrec.o $(RT)/pa68vec_sim.o $(RT)/pa68vec_opencl.o $(RT)/pa68vec_cuda.o $(RT)/pa68vec_kernels.o $(RT)/pa68vecverify.o $(RT)/pa68simd.o $(RT)/pa68platform.o $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lpthread -ldl -lm -o $(RT)/hostfacts_test
+> $(RT)/hostfacts_test
 # (the review of X177d, O1, O2) the scheduler's lines of a loss: two losses at once, one block each; none for a device it does not plan
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c tests/native/sched_lost_test.c $(RT)/pa68vec_sched.o $(RT)/pa68vecrec.o -lpthread -lm -o $(RT)/sched_lost_test
 > $(RT)/sched_lost_test $(RT)/sched_lost_test.log
