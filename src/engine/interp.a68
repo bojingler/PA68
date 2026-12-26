@@ -783,8 +783,11 @@ DEF
             FI
       END;
     PROC cell_of = (Value v) REF Cell: CASE v IN (REF Cell c): c, (REF ForeignName n): cell OF n OUT nil_cell ESAC;
-    # (X215) a name C gave, as the name of its cell: every use but the scope check (scope_of) takes it so #
+    # (X215) a name with a scope of its own, as the name of its cell: every use but the scope check (scope_of) takes it so #
     PROC plain_name = (Value v) Value: CASE v IN (REF ForeignName n): Value (cell OF n) OUT v ESAC;
+    # (X264) the name of a cell that the name `from` leads to, an element or a field, with the scope of that name, whatever the cell's is #
+    PROC subname = (Value from, REF Cell cell) Value:
+      BEGIN INT scope = scope_of (from); IF env OF cell = scope THEN Value (cell) ELSE Value (HEAP ForeignName := (cell, scope)) FI END;
     # (a nil name has no row and no structure: the caller reports it; the interpreter itself died here on `(c | ra | NIL)[2]`) #
     PROC row_of = (Value v) REF RowVal: CASE v IN (REF RowVal r): r, (REF Cell c): (c IS nil_cell | NIL | CASE v OF c IN (REF RowVal r): r OUT NIL ESAC), (REF ForeignName n): row_of (Value (cell OF n)) OUT NIL ESAC;
     PROC struct_of = (Value v) REF StructVal:
@@ -1047,12 +1050,12 @@ DEF
                 (REF StructVal s): set_reg (act, pc, v OF (fields OF s)[b]),
                 (REF Cell cell): IF cell IS nil_cell THEN fail (task, "nil dereference", node OF in, "selection from NIL")
                                  ELSE CASE v OF cell IN
-                                        (REF StructVal s): set_reg (act, pc, (fields OF s)[b]),
-                                        (REF RowVal r): set_reg (act, pc, select_from_row (act, r, b, TRUE))
+                                        (REF StructVal s): set_reg (act, pc, subname (v, (fields OF s)[b])),
+                                        (REF RowVal r): set_reg (act, pc, select_from_row (act, r, b, TRUE, scope_of (v)))
                                       OUT fail (task, "implementation", node OF in, "selection from a name of a value that is not a structure")
                                       ESAC
                                  FI,
-                (REF RowVal r): set_reg (act, pc, select_from_row (act, r, b, FALSE))
+                (REF RowVal r): set_reg (act, pc, select_from_row (act, r, b, FALSE, 0))
               OUT fail (task, "implementation", node OF in, "selection from a value that is not a structure")
               ESAC
       END;
@@ -2332,10 +2335,10 @@ DEF
               CASE plain_name (v) IN
                 (REF Cell cell):
                   IF cell IS nil_cell THEN Value (nil_cell)
-                  ELSE REF RowVal inner = row_of (v OF cell);
-                       IF (dims > 1 | inner ISNT REF RowVal (NIL) | FALSE) THEN new_cell (add_dimension (inner, elem), env OF cell)
+                  ELSE REF RowVal inner = row_of (v OF cell); INT scope = scope_of (v);   # (the name's, not the cell's: X264) #
+                       IF (dims > 1 | inner ISNT REF RowVal (NIL) | FALSE) THEN new_cell (add_dimension (inner, elem), scope)
                        ELSE [1 : 2] INT b; b[1] := b[2] := 1; REF RowVal r = new_row (1, b, elem, env);
-                            (cells OF r)[1] := cell; new_cell (r, env OF cell)
+                            (cells OF r)[1] := cell; new_cell (r, scope)
                        FI
                   FI
               OUT Value (nil_cell)
@@ -2375,8 +2378,9 @@ DEF
                  FI
             FI
       END;
-    # a selection from a row of structures (RR 5.3.1.1.b): a row of the fields, sharing cells for names #
-    PROC select_from_row = (REF Act act, REF RowVal r, INT field, BOOL named) Value:
+    # a selection from a row of structures (RR 5.3.1.1.b): a row of the fields, sharing cells for names, whose name has the
+      scope of the name selected from (X264: it had that of the newest value in the row, which is none for plain values) #
+    PROC select_from_row = (REF Act act, REF RowVal r, INT field, BOOL named, INT scope) Value:
       BEGIN INT n = row_elements (r); [1 : 2 * dims OF r] INT b;
             FOR d TO dims OF r DO b[2 * d - 1] := (lwb OF r)[d]; b[2 * d] := (upb OF r)[d] OD;
             REF RowVal out = new_row (dims OF r, b, 0, current_env (act));
@@ -2386,18 +2390,18 @@ DEF
                 IF named THEN (cells OF out)[k] := (fields OF s)[field] ELSE v OF (cells OF out)[k] := v OF (fields OF s)[field] FI
               FI
             OD;
-            (named | Value (new_cell (out, scope_of (r))) | Value (out))
+            (named | Value (new_cell (out, scope)) | Value (out))
       END;
     PROC slice = (REF Task task, REF Act act, INT pc, Instr in) VOID:
-      BEGIN Value pv = plain_name (reg (act, a OF in)); BOOL named = CASE pv IN (REF Cell c): TRUE OUT FALSE ESAC;
-            REF RowVal r = row_of (pv);
+      BEGIN Value nv = reg (act, a OF in); BOOL named = CASE nv IN (UNION (REF Cell, REF ForeignName) c): TRUE OUT FALSE ESAC;
+            REF RowVal r = row_of (nv);
             IF r IS REF RowVal (NIL) THEN fail (task, "nil dereference", node OF in, "slicing NIL")
             ELIF (dims OF r = 1 AND c OF in = 2 | extra[b OF in] = 1 | FALSE) THEN
               # (X179b) one subscript of a row of one dimension, as the general path below takes it, without its local rows #
               LONG INT sub = int_of (reg (act, extra[b OF in + 1])); INT lw = (lwb OF r)[1];
               IF sub < LENG lw OR sub > LENG (upb OF r)[1] THEN fail (task, "bounds", node OF in, "index outside the bounds of the row")
               ELSE REF Cell cell = (cells OF r)[offset OF r + (SHORTEN sub - lw) * (stride OF r)[1] + 1];
-                   set_reg (act, pc, (named | Value (cell) | v OF cell))
+                   set_reg (act, pc, (named | subname (nv, cell) | v OF cell))
               FI
             ELSE # read the indexers #
                  # (in the language's integers, X86: what lies outside the row is said by the row's bounds.  An index beyond the host's
@@ -2425,7 +2429,7 @@ DEF
                  ELIF NOT trims THEN
                    [1 : d] INT index; FOR i TO d DO index[i] := SHORTEN sub[i] OD;   # (inside the row: integers of the host) #
                    REF Cell cell = element_cell (r, index);
-                   set_reg (act, pc, (named | Value (cell) | v OF cell))
+                   set_reg (act, pc, (named | subname (nv, cell) | v OF cell))
                  ELSE # a new descriptor over the same cells: its bounds are at and at + (hi - lo), where the integers hold them (trim_up) #
                    INT nd := 0; FOR i TO d DO IF kindof[i] = 2 THEN nd +:= 1 FI OD;
                    REF [] INT lw = HEAP [1 : nd] INT, up = HEAP [1 : nd] INT, st = HEAP [1 : nd] INT;
@@ -2438,7 +2442,7 @@ DEF
                      FI
                    OD;
                    REF RowVal sr = HEAP RowVal := (nd, lw, up, st, off, cells OF r, elem OF r);   # (where a bound could not be had the instruction fails: step) #
-                   set_reg (act, pc, (named | Value (new_cell (sr, scope_of (pv))) | Value (sr)))
+                   set_reg (act, pc, (named | Value (new_cell (sr, scope_of (nv))) | Value (sr)))
                  FI
             FI
       END;
@@ -3703,7 +3707,8 @@ DEF
     PROC hole_file_of_handle = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN r := new_cell (a1, 0) END;
     PROC hole_primal_name = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
-      BEGIN REF Cell cell = cell_of (a1); IF cell ISNT nil_cell THEN env OF cell := 0 FI; r := a1 END;
+      # (X264) the name the file keeps counts as primal, not the cell: the program goes on with its own name of it #
+      BEGIN REF Cell cell = cell_of (a1); IF cell IS nil_cell THEN r := a1 ELSE r := HEAP ForeignName := (cell, 0) FI END;
     PROC hole_primal_routine = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN
         CASE a1 IN (REF Closure cl): r := HEAP Closure := (routine OF cl, env OF cl, 0) OUT r := a1 ESAC

@@ -535,7 +535,7 @@ X215_MANY := tests/ffi/callbacks_durable_many.a68
 # (X215) the tests of the first review of X215a and X215b (build/validation/x215/review/REPORT.md): on every engine, on the
 # compiled engines (a constituent halted inside a callback; a constituent's fin held), at two, four and 128 workers (a future
 # beside the call), on the reference engines (what they cannot hold: their documented F-implementation)
-X215_R1_ALL := tests/ffi/callbacks_posix_exit.a68 tests/ffi/callbacks_regs.a68 tests/ffi/callbacks_regs_stack.a68 tests/ffi/callbacks_alias.a68 tests/ffi/callbacks_other_task.a68 tests/ffi/callbacks_quarantine.a68 tests/ffi/callbacks_truths.a68 tests/ffi/callbacks_fin.a68 tests/ffi/callbacks_stop_revoke.a68 tests/ffi/callbacks_pending_units.a68 tests/ffi/callbacks_name_kept.a68 tests/ffi/callbacks_name_own.a68
+X215_R1_ALL := tests/ffi/callbacks_posix_exit.a68 tests/ffi/callbacks_regs.a68 tests/ffi/callbacks_regs_stack.a68 tests/ffi/callbacks_alias.a68 tests/ffi/callbacks_other_task.a68 tests/ffi/callbacks_quarantine.a68 tests/ffi/callbacks_truths.a68 tests/ffi/callbacks_fin.a68 tests/ffi/callbacks_stop_revoke.a68 tests/ffi/callbacks_pending_units.a68 tests/ffi/callbacks_name_kept.a68 tests/ffi/callbacks_name_own.a68 tests/ffi/callbacks_name_rowed.a68 tests/ffi/callbacks_name_element.a68 tests/ffi/callbacks_name_field.a68
 X215_R1_COMPILED := tests/ffi/callbacks_stale_fiber.a68 tests/ffi/callbacks_other_fiber.a68 tests/ffi/callbacks_par_fin.a68
 X215_R1_WORKERS := tests/ffi/callbacks_other_worker.a68 tests/ffi/callbacks_cancel_values.a68
 X215_R1_REF := tests/ffi/callbacks_par_fin_ref.a68

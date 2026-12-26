@@ -236,7 +236,7 @@ program's outcome comes after it.
 | B1 | "a routine that the function calls once and one that it calls many times, whose results the function uses" | `tests/ffi/callbacks.a68`, `tests/ffi/callbacks_more.a68` | `check-ffi` | ref aot jit opt workers |
 | B2 | "parameters and results of every class of the platform's convention" | `tests/ffi/callbacks.a68`, `tests/ffi/callbacks_more.a68` | `check-ffi` | ref aot jit opt workers |
 | B3 | "a name that C gives, read and written by the routine" | `tests/ffi/callbacks.a68`, `tests/ffi/callbacks_more.a68` | `check-ffi` | ref aot jit opt workers |
-| B4 | "such a name kept beyond the callback, which fails with `F-scope`, whether it names C's storage or storage the call was lent": and the program's own name of that storage, which stays | `tests/ffi/callbacks_scope.a68`, `tests/ffi/callbacks_name_kept.a68`, `tests/ffi/callbacks_name_own.a68` | `check-ffi` | ref aot jit opt |
+| B4 | "such a name kept beyond the callback, which fails with `F-scope`, whether it names C's storage or storage the call was lent": also what is made from it; the program's own name of that storage stays | `tests/ffi/callbacks_scope.a68`, `tests/ffi/callbacks_name_kept.a68`, `tests/ffi/callbacks_name_rowed.a68`, `tests/ffi/callbacks_name_element.a68`, `tests/ffi/callbacks_name_field.a68`, `tests/ffi/sessions/names_made.in`, `tests/ffi/callbacks_name_own.a68` | `check-ffi` | ref aot jit opt |
 | B5 | "two names of one storage, which are one name" | `tests/ffi/callbacks_alias.a68` | `check-ffi` | ref aot jit opt |
 | B6 | "a truth value that C passes as another byte than 0 or 1, by itself and as a field of a structure" | `tests/ffi/callbacks_more.a68`, `tests/ffi/callbacks_truths.a68` | `check-ffi` | ref aot jit opt |
 

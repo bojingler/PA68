@@ -1,0 +1,19 @@
+COMMENT Names made from a name that C gives a callback: the name itself, a row by rowing, an element, a trim, a field, a row of
+  fields.  Each has the scope of the callback's call, whatever storage it names, and is not kept in a variable of an
+  earlier input (F-scope); the program's own name of the same element is COMMENT
+PR link "pa68ffitest" PR PROC (REF INT, INT, PROC (REF INT, INT) INT) INT elem = NEST C "ffitest_elem"
+MODE IntReal = STRUCT (INT n, REAL x); PROC (REF IntReal, REF IntReal, INT, INT, PROC (REF IntReal, REF IntReal) INT32) FOREIGN search = NEST C "bsearch"
+REF IntReal pair = NEST C "&ffitest_o_pair"; [1 : 3] INT row := (10, 20, 30)
+REF INT one := NIL; REF [] INT line := NIL; REF REAL part := NIL; REF [] REAL parts := NIL
+elem (row[1], 3, (REF INT e, INT n) INT: BEGIN one := e; n END)
+elem (row[1], 3, (REF INT e, INT n) INT: BEGIN line := e; n END)
+elem (row[1], 3, (REF INT e, INT n) INT: BEGIN REF [] INT here = e; one := here[1]; n END)
+elem (row[1], 3, (REF INT e, INT n) INT: BEGIN REF [,] INT here = e; one := here[1, 1]; n END)
+elem (row[1], 3, (REF INT e, INT n) INT: BEGIN REF [] INT here = e; line := here[1 : 1]; n END)
+elem (row[1], 3, (REF INT e, INT n) INT: BEGIN REF [,] INT here = e; line := here[1, ]; n END)
+VOID (search (pair, pair, 1, 16, (REF IntReal p, q) INT32: BEGIN part := x OF p; SHORT 0 END))
+VOID (search (pair, pair, 1, 16, (REF IntReal p, q) INT32: BEGIN REF [] IntReal here = p; part := x OF here[1]; SHORT 0 END))
+VOID (search (pair, pair, 1, 16, (REF IntReal p, q) INT32: BEGIN REF [] IntReal here = p; parts := x OF here; SHORT 0 END))
+print ((one IS REF INT (NIL), line IS REF [] INT (NIL), part IS REF REAL (NIL), parts IS REF [] REAL (NIL), newline))
+elem (row[1], 3, (REF INT e, INT n) INT: BEGIN one := row[2]; REF [,] INT here = e; here[1, 1] := 25; n END)
+one

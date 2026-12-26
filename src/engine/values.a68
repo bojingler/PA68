@@ -32,8 +32,10 @@ DEF
     base: the depth of the calls and creations that led to the task, its creator's where it was made; path: the task's own
     segment of its path, the whole one made from the parents' (`task_path` in INTERP); (X241c) origin: the node of the
     transput call the task is inside (Foundation 3.8), 0 for none }
-  { (X215) a name C gave a callback into storage the interpreter mirrors already: that storage's cell, with the scope of the
-    callback's call (env), which a name C gives has on every engine (spec/foreign_interface.md 4.4) }
+  { a name whose scope is not its cell's.  (X215) A name C gave a callback into storage the interpreter mirrors already:
+    that storage's cell, with the scope of the callback's call (env), which a name C gives has on every engine
+    (spec/foreign_interface.md 4.4).  (X264) The name of a text that a file keeps, which counts as primal there: the
+    program's own name of the text keeps its scope }
   PUB MODE ForeignName = STRUCT (REF Cell cell, INT env);
   PUB MODE Value = UNION (VOID, LONG INT, LONG REAL, BOOL, CHAR, LONG BITS, REF Wide, REF Cell, REF RowVal, REF StructVal, REF Closure,
                           REF United, REF Future, REF Task, Undef, REF ForeignName);

@@ -1,0 +1,17 @@
+> > input 2:1:64: warning W-scope: a value of scope = clause@1:7 is assigned to a name of scope = primal (RR 5.2.1.2.b)
+input 2:1:64: error F-scope: a value is assigned to a name of an older scope in task main
+> T
+> input 3:1:80: warning W-scope: a value of scope = clause@1:7 is assigned to a name of scope = primal (RR 5.2.1.2.b)
+input 3:1:80: error F-scope: a value is assigned to a name of an older scope in task main
+> input 3:1:84: warning W-scope: a value of scope = clause@1:7 is assigned to a name of scope = primal (RR 5.2.1.2.b)
+input 3:1:84: error F-scope: a value is assigned to a name of an older scope in task main
+> input 3:1:97: warning W-scope: a value of scope = clause@1:7 is assigned to a name of scope = primal (RR 5.2.1.2.b)
+input 3:1:97: error F-scope: a value is assigned to a name of an older scope in task main
+> rt/prelude/standard.a68:1294:31: error F-scope: a value is assigned to a name of an older scope in task main
+> input 3:1:83: warning W-scope: a value of scope = clause@1:7 is assigned to a name of scope = primal (RR 5.2.1.2.b)
+input 3:1:83: error F-scope: a value is assigned to a name of an older scope in task main
+> input 3:1:59: warning W-scope: a value of scope = clause@1:7 is assigned to a name of scope = primal (RR 5.2.1.2.b)
+input 3:1:59: error F-scope: a value is assigned to a name of an older scope in task main
+> 46 56 T>                    +4 one
+> > kept
+> 

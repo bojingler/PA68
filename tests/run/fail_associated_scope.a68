@@ -1,0 +1,21 @@
+COMMENT The name of a string that a file is associated with keeps the scope of its generator: what the file does with the
+  string is the file's affair.  The program goes on using the name where the string lives, a string from the heap is
+  given to an older name, and a local one is not (RR 5.2.1.2.b): F-scope.  Fields and rows of fields likewise COMMENT
+BEGIN
+  REF STRING older := NIL; REF [] STRING names := NIL;
+  MODE Entry = STRUCT (STRING name, INT count);
+  BEGIN
+    HEAP STRING kept := "heap"; HEAP [1 : 2] Entry entries := (("one", 1), ("two", 2)); FILE f, g;
+    associate (f, kept); older := kept;
+    associate (g, name OF entries[2]); names := name OF entries
+  END;
+  print ((older, " ", names[1], " ", names[2], new_line));
+  BEGIN
+    STRING text := "12 34"; FILE f; INT m, n;
+    associate (f, text); get (f, (m, n));
+    REF STRING same = text; same := "local";
+    print ((whole (m + n, 0), " ", text, " ", (same IS text | "one name" | "two names"), new_line));
+    older := text
+  END;
+  print (("not reached", new_line))
+END

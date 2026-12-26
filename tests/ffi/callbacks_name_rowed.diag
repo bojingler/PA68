@@ -1,0 +1,1 @@
+callbacks_name_rowed.a68:10:70: error F-scope: a value is assigned to a name of an older scope in task main

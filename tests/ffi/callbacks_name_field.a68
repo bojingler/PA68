@@ -1,0 +1,15 @@
+COMMENT A name C gives a routine of a structure that is a C object, a field of which the routine keeps in a variable outside
+  the callback: the field's name has the scope of the name it is selected from, the callback's call, though the object
+  lasts as long as the program.  The field of the program's own name of the object is kept.  F-scope at the second
+  assignation COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE IntReal = STRUCT (INT n, REAL x);
+  PROC (REF IntReal, REF IntReal, INT, INT, PROC (REF IntReal, REF IntReal) INT32) FOREIGN search = NEST C "bsearch";
+  REF IntReal pair = NEST C "&ffitest_o_pair";
+  REF REAL keep := NIL;
+  VOID (search (pair, pair, 1, 16, (REF IntReal p, q) INT32: BEGIN keep := x OF pair; x OF p := 2.5; SHORT 0 END));
+  print ((fixed (keep, 0, 1), newline));
+  VOID (search (pair, pair, 1, 16, (REF IntReal p, q) INT32: BEGIN print (((p IS pair | "one name" | "two names"), newline)); keep := x OF p; SHORT 0 END));
+  print (("not here", newline))
+END

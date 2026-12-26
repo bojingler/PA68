@@ -1,0 +1,13 @@
+REF STRING older := NIL; REF [] STRING old_row := NIL; REF [] [] [] CHAR old_book := NIL; FILE first
+BEGIN STRING text := "abc"; FILE f; associate (f, text); older := text END
+older IS REF STRING (NIL)
+BEGIN [1 : 1] [1 : 1] [1 : 3] CHAR text; FILE f; associate (f, text); old_book := text END
+BEGIN [1 : 2] STRING texts := ("ab", "cd"); FILE f; associate (f, texts[2]); older := texts[2] END
+BEGIN STRUCT (STRING s, INT n) record := ("ab", 1); FILE f; associate (f, s OF record); old_row := s OF record END
+BEGIN STRING text := "abc"; FILE f; associate (f, text); associate (first, text) END
+BEGIN [1 : 2] STRUCT (STRING s, INT n) records := (("ab", 1), ("cd", 2)); old_row := s OF records END
+BEGIN [1 : 3] STRING texts := ("ab", "cd", "ef"); old_row := texts[1 : 2] END
+BEGIN STRING text := "12 34"; FILE f; associate (f, text); INT m, n; get (f, (m, n)); REF STRING same = text; same := "56"; print ((whole (m + n, 0), " ", text, " ", same IS text)) END
+BEGIN STRING text; FILE f; associate (f, text); put (f, ("one", newline)); close (f); print ((UPB text, " ", text)) END
+BEGIN HEAP STRING text := "kept"; FILE f; associate (f, text); older := text END
+older

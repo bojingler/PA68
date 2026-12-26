@@ -5,109 +5,116 @@ sentences, those of the days before a line, older work a line for a work package
 the message of its commit (`git show <hash>`; a subject begins with the slice's name, so `git log --grep='^X34:'`
 finds one), and what stays true is in `doc/` and `spec/`. What comes next is in `ROADMAP.md`.
 
+## 2026-12-26
+
+- **X264a**: under the reference interpreter a name had another scope than on the compiled engines in three places, and was given to
+  an older name where they fail with `F-scope`: the name of a string or a book of three rows that a file was associated
+  with, which counted as made on the heap from then on; the row of the fields of a row of structures (`names OF
+  records`), which had the scope of its values; and the row, the element or the field made from a name that C gives a callback.
+
 ## 2026-12-25
 
-- **V7e**: `make fuzz PROFILE=vec SEED=n COUNT=n` runs generated programs whose `DPAR FOR` bodies devices compute: the
+- **V7e** `3d0ae23`: `make fuzz PROFILE=vec SEED=n COUNT=n` runs generated programs whose `DPAR FOR` bodies devices compute: the
   simulated device in its forms and the stand-ins for the drivers of CUDA and OpenCL. The interpreter's values are the
   authority, bit by bit; every line that a run writes and what became of each body are held as well, and a class of loops
   or an outcome that a batch lacks is a failure. `make check` has a fixed batch (`check-vecfuzz`), the nightly matrix
   others by its date. `make fuzz-vec-device` runs programs that end on the machine's own graphics processor, on demand
   only. The stand-in for OpenCL and the strict simulated device now tell a read beyond a launch's arguments. The
   published skill says what makes a loop eligible, how to see it, and what gives a body back.
-- **X257i**: the owner has decided the twelve points where a companion of `spec/` and the build disagree. The texts say now what is there: a dump tool
+- **X257i** `a127f5f`: the owner has decided the twelve points where a companion of `spec/` and the build disagree. The texts say now what is there: a dump tool
   for every stage, the first of two places for a module, six intrinsics, integers that wrap with the check off. Four things are still to be built
   before 1.0 and named so: the record of an artifact, the message at a fault in C, C's `errno`, and debug information for native programs.
-- **X261c**: a bold choice clause has the words of its own kind: `ELSE` and `ELIF` in a case or a conformity clause, `OUT`
+- **X261c** `efd10ed`: a bold choice clause has the words of its own kind: `ELSE` and `ELIF` in a case or a conformity clause, `OUT`
   and `OUSE` in a conditional clause are refused, `E-SYN-10`, with the word that is due. They were taken for one another.
   A program that has one writes the other word: `CASE k IN a, b OUT c ESAC`.
-- **X261b**: a comma between units where a series is due is refused, `E-SYN-100`: in an enquiry, in a `THEN`, `ELSE`, `OUT`,
+- **X261b** `51a448f`: a comma between units where a series is due is refused, `E-SYN-100`: in an enquiry, in a `THEN`, `ELSE`, `OUT`,
   `WHILE` or `DO` part, and in the brief forms. Every engine took it for a semicolon, in the releases too, so that
   `IF b THEN 6, 5 ELSE 7 FI` yielded 5; the Report has no such text. In a program that has one, write a semicolon, which
   does what the comma did, or parentheses where a display was meant: `THEN (6, 5)`.
-- **X261**: a clause that stands alone in the parentheses of a general pattern is one width whatever commas it has:
+- **X261** `89f7934`: a clause that stands alone in the parentheses of a general pattern is one width whatever commas it has:
   `$ g (INT a = 1, b = 5; a + b) $`, `$ g (k | 5, 7) $`, `$ g (ACCESS A, B (five)) $`. The text of the format counted
   every comma of the outermost level as one between two widths. The widths that were not there were taken from the
   replicators that follow, a wrong output without a word, or the value failed with "a format lacks the routine of a
   replicator". A choice clause beside another width, `$ g (b | 5 | 6, 2) $`, did so too and is refused now.
-- **X260b**: whoever prints lets an end that waits go first. Without that an `exit` called by another thread took effect,
+- **X260b** `913f8c1`: whoever prints lets an end that waits go first. Without that an `exit` called by another thread took effect,
   in a program that prints on and on, only when it happened to find the lines' lock free.
-- **X260a**: the end of a program waits for a write of its output that another thread is in. A worker with a future that
+- **X260a** `beed150`: the end of a program waits for a write of its output that another thread is in. A worker with a future that
   nobody awaits writes the program's lines out before it calls a C function; where the program ended meanwhile, by its
   last unit, a jump to `stop` or an exhausted stack, those lines were lost, with status 0, and a refusal of that
   write was not told. The end now takes as long as that write, as in a program with one thread, and of two ends the first decides.
-- **X262d**: reading into a name of a row or a structure that is `NIL` went on without a word on every engine, and the items
+- **X262d** `f091427`: reading into a name of a row or a structure that is `NIL` went on without a word on every engine, and the items
   behind it got its values: `get (f, (nowhere, n))`. It is `F-nil-dereference` now, before anything of the list is read.
   And the compiled engines passed over names of rows and structures that a row, a structure or a united value holds
   (`[] REF Point corners = (a, b); get (f, corners)` read nothing); they read into them as the reference interpreter does.
-- **X262c**: an event routine that nobody gave (`PROC (REF FILE) BOOL p; on_line_end (f, p)`) is `F-undefined-value` where it is
+- **X262c** `8faf0fa`: an event routine that nobody gave (`PROC (REF FILE) BOOL p; on_line_end (f, p)`) is `F-undefined-value` where it is
   set, on every engine. The compiled engines took it: the file had no routine then, or failed at the event with a message
   about the position.
-- **X262b**: in an interpreting session an assignation of a structure, or of a row of structures, that was refused at one field
+- **X262b** `ecb8ac5`: in an interpreting session an assignation of a structure, or of a row of structures, that was refused at one field
   still assigned the fields behind it. It assigns nothing behind the refusal now, as in a compiled session.
-- **X262a**: natively a name that is `NIL` ended the program with a segmentation fault, and what it had printed was lost, in
+- **X262a** `57be82a`: natively a name that is `NIL` ended the program with a segmentation fault, and what it had printed was lost, in
   two cases: where the bounds of its row were asked (`UPB a`, also at the head of a loop), and wherever a name taken out
   of a row or structure value was used, such as the end of a list walked by its values. Both are `F-nil-dereference`
   now, behind the output. A variable's bounds are asked without a test. Through C the message is "bounds of NIL", as on
   the other engines; a file that is `NIL` is told as such by the reference interpreter too.
-- **X257g2**: `make check-docs` follows the sections that the documents of `doc/` and `spec/` name by a number without a file's name (“manifest §7”,
+- **X257g2** `a92df69`: `make check-docs` follows the sections that the documents of `doc/` and `spec/` name by a number without a file's name (“manifest §7”,
   “§3.4”), asks the contents of `spec/` for their numbered sections of the second level too, holds a row's “below” to a heading behind it, and tells
   a word of history or measurement at the head of a sentence.
-- **X257h**: the roadmap names what the companions ask for, the build does not have and nobody has decided; `CONTRIBUTING.md` says how the
+- **X257h** `95029bf`: the roadmap names what the companions ask for, the build does not have and nobody has decided; `CONTRIBUTING.md` says how the
   conformance statement marks what is not there.
-- **X257f2**: the conformance statement names what the companions ask for and the build does not have: the record of an artifact, `pa68 --dump`, parts
+- **X257f2** `54b17a4`: the conformance statement names what the companions ask for and the build does not have: the record of an artifact, `pa68 --dump`, parts
   of the dumps and of the debug information, the diagnostic of a fault in C. Rows on `errno`, the search path and the first stage's functions.
-- **X257f**: the conformance statement (`spec/conformance.md`) written anew with its contents, its statuses and its numbers unchanged: a table of
+- **X257f** `68e7e54`: the conformance statement (`spec/conformance.md`) written anew with its contents, its statuses and its numbers unchanged: a table of
   contents, small tables by subject, the long cells under headings of their own, no history.
-- **X257e3**: the manifest has the lines on devices that section 8 of `spec/vec.md` had ready for it: arithmetic, memory, and which work goes to a
+- **X257e3** `18e6a7f`: the manifest has the lines on devices that section 8 of `spec/vec.md` had ready for it: arithmetic, memory, and which work goes to a
   device.
-- **X257e2**: the manifest says what the build does where its text had fallen behind: how wide values are stored, where a parallel clause changes,
+- **X257e2** `65ab6ec`: the manifest says what the build does where its text had fallen behind: how wide values are stored, where a parallel clause changes,
   how many workers a program has, which engines check overflow, what a compiled program needs, which codes have no test. New are the zero
   pattern of storage that nobody has written, mode by mode, and three depths at which the coercer refuses a program.
-- **X257e**: the baseline manifest (`spec/manifest.md`) written anew with its contents and its numbers unchanged: a table of contents, the long
+- **X257e** `ef4e6c2`: the baseline manifest (`spec/manifest.md`) written anew with its contents and its numbers unchanged: a table of contents, the long
   cells of its tables under headings of their own, no history and no measurement.
-- **X257d4**: the companion on the foreign interface says in 5.4 what the Foundation's 4.3 has: a constituent inside a call of foreign code is
+- **X257d4** `4219150`: the companion on the foreign interface says in 5.4 what the Foundation's 4.3 has: a constituent inside a call of foreign code is
   terminated when that call returns, one marked `BLOCKING` included.
-- **X257d3**: in the companion on the foreign interface two references lead to the bootstrap subset again, the examples run as they
+- **X257d3** `4c509ed`: in the companion on the foreign interface two references lead to the bootstrap subset again, the examples run as they
   stand, `E-FFI-17` has its row, and what an interface records of `PURE` and of libraries is said as it is. A C function sees the zero
   pattern of what the program has not written, a blank for a character.
-- **X257d2**: the companion on the foreign interface lists the tests of the callbacks (its section 10.2, which the Foundation cites);
+- **X257d2** `016b724`: the companion on the foreign interface lists the tests of the callbacks (its section 10.2, which the Foundation cites);
   `doc/testlists.md` answers every item, `make check-testlists` holds the two together, and five tests that the list asks for are new.
-- **X257d**: the companion on the foreign interface (`spec/foreign_interface.md`) written anew with its contents and its numbers unchanged; the rule
+- **X257d** `ae726f7`: the companion on the foreign interface (`spec/foreign_interface.md`) written anew with its contents and its numbers unchanged; the rule
   that a jump, a failure or a stop out of a callback waits for the call's return has the section 5.6 that the Foundation cites.
-- **X257c2**: the companion on modules: a session elaborates the postludes at its end, the example of a module runs, and where the bootstrap
+- **X257c2** `8c79bd1`: the companion on modules: a session elaborates the postludes at its end, the example of a module runs, and where the bootstrap
   compiler looks for a module is said as it does.
-- **X257c**: the companion on modules (`spec/modules.md`) written anew with its contents and its numbers unchanged: a table of contents, the
+- **X257c** `ed204c8`: the companion on modules (`spec/modules.md`) written anew with its contents and its numbers unchanged: a table of contents, the
   rules of the extensions and the implementation status under numbers of their own (7.1 to 7.9, 10.1 to 10.12).
-- **X257b3**: units whose records disagree on the manifest version or the memory-model mode have a code of their own, `E-MOD-23` (reserved). The
+- **X257b3** `c74a03d`: units whose records disagree on the manifest version or the memory-model mode have a code of their own, `E-MOD-23` (reserved). The
   companion on observability gave them `E-MOD-10`, which Companion M has for a trust status that is not permitted; that companion's table names
   the new code too.
-- **X257b2**: the companion on observability says what PA/68 provides of it today: its last section stood as at the first stage (no check
+- **X257b2** `3b8a8ac`: the companion on observability says what PA/68 provides of it today: its last section stood as at the first stage (no check
   selection, one task, no debug information). Two failure classes, what `bounds` and `undefined` cover and three kinds of the token dump are named.
-- **X257b**: the companion on observability (`spec/observability.md`) written anew with its contents and its numbers unchanged: a table of
+- **X257b** `6c199eb`: the companion on observability (`spec/observability.md`) written anew with its contents and its numbers unchanged: a table of
   contents, a heading for every topic, tables where a sentence listed what each part is; dates, stages and decisions are gone.
-- **X257a2**: Companion V said four things of the build that did not hold: where the items of `PA68_VEC_TUNE` are listed, that whole-row work
+- **X257a2** `e276dab`: Companion V said four things of the build that did not hold: where the items of `PA68_VEC_TUNE` are listed, that whole-row work
   is always done on one side, that `:hmm` reaches the host's pages, and how the files of facts are kept.
-- **X257a**: Companion V (`spec/vec.md`) written anew with its contents and its numbers unchanged: an item of a section is a subsection of its
+- **X257a** `f1ca824`: Companion V (`spec/vec.md`) written anew with its contents and its numbers unchanged: an item of a section is a subsection of its
   own, what PA/68 provides stands at the end of each section, and dates, releases, decisions and slices are gone.
-- **X257g**: `make check-docs` holds the documents of `spec/` beside the Foundation and the assessments by the rules of `doc/`: paragraphs
+- **X257g** `57872b6`: `make check-docs` holds the documents of `spec/` beside the Foundation and the assessments by the rules of `doc/`: paragraphs
   of one thought, a heading for every topic, no name of a slice, no decision, date or measurement; every numbered section is linked from
   a table of contents, and their examples are run.
-- **X258f**: a routine text called as a unit of a `DPAR` where a pure routine is wanted, `DPAR (PURE PROC INT: (INT w = v; ...), 2)`,
+- **X258f** `b0a132b`: a routine text called as a unit of a `DPAR` where a pure routine is wanted, `DPAR (PURE PROC INT: (INT w = v; ...), 2)`,
   applies the value that a `DPAR FOR`, `DPAR` or `ASYNC` around it holds of a variable `v`. Since 0.2.0 it took the variable
   itself: another result on each engine without a word, and through C the C compiler refused the text. Such a unit may
   also yield a routine over what the routine around declares, which was `E-IR-4`.
-- **X258c**: the rules of pure routine texts and deterministic bodies look through an access clause as through
+- **X258c** `57ebe67`: the rules of pure routine texts and deterministic bodies look through an access clause as through
   parentheses: a routine of the text's own may be called behind one (`ACCESS M (f) (x)` was `E-EFF-4`). A routine that calls
   itself out of an access clause is no longer tested for its declaration, and an interface marks what stands in one as it
   marks what stands in parentheses.
-- **X258b**: an access clause around a display, an empty display or a `DPAR FOR` takes the mode of its position also as an
+- **X258b** `c91b54f`: an access clause around a display, an empty display or a `DPAR FOR` takes the mode of its position also as an
   alternative of a choice clause and as the last unit of a range (`(b | ACCESS M (1, 2) | (3, 4))`,
   `BEGIN INT k = 5; ACCESS M (k, 2) END`), as that clause does. It was refused with `E-MODE-128`, `E-MODE-118` or
   `E-EFF-7`.
-- **X258e**: a routine text that is called where it stands may apply what the routine around it declares
+- **X258e** `a81db23`: a routine text that is called where it stands may apply what the routine around it declares
   (`PROC p = (INT d) INT: (INT y = (INT: d + 1); y)` was `E-IR-4`) and what a module invoked on the stack publicizes
   (`E-IR-7`): the scope of its yield was read for the environ of the text.
-- **X258d**: a routine text without parameters that is called where it stands (`INT x = (INT: x + 1)`) is no longer taken for
+- **X258d** `f6d8c96`: a routine text without parameters that is called where it stands (`INT x = (INT: x + 1)`) is no longer taken for
   the routine of the declaration it stands in: such an application of `x` is warned and fails (it printed 1), what the
   declared routine yields is checked for its scope (a name outlived its range), and a module compiled apart may declare one
   (the link found no such symbol). A pure routine declared so is no member of a recursive group: one that calls itself,
@@ -117,7 +124,7 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   that calls itself, or is applied before its definition, where a neighbour in the same declaration calls a text
   (`f = (INT n) INT: ... f (n - 1) ..., g = PURE PROC (INT) INT: ...`): every member of a group is a pure routine text
   (Foundation 6.2.3), as was asked of any other neighbour (`g = sq`). A semicolon or a declarer of its own for `g` avoids it.
-- **X258a**: an access clause may be the clause of a cast (`INT ACCESS M (one)`, `REF INT ACCESS M (x) := 3`,
+- **X258a** `7d6a2e3`: an access clause may be the clause of a cast (`INT ACCESS M (one)`, `REF INT ACCESS M (x) := 3`,
   `VOID ACCESS M (...)`), which was `E-SYN-29`, and stand without parentheses as the clause of a format's replicator,
   format pattern or width (`$ n ACCESS M (one) d $`), which was `E-LEX-107`: it is an enclosed clause (Lindsey and Boom
   1.2.2.A). The mode in front of it is looked up around the clause, not in the module. The parser asks one question
@@ -125,14 +132,14 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 - **X263** `b80678c`: `make check-septime` finds the C compiler's switches in `pa68cc` again and times the programs through C. Since
   X256c the wrapper calls the compiler in a routine of its own, and the tool stopped before its first program there; the
   quick checks ask for the switches now (`--show-flags`).
-- **X259b**: with `--opt` a variable declared without a value starts afresh at every elaboration of its declaration. It kept
+- **X259b** `f65bdd2`: with `--opt` a variable declared without a value starts afresh at every elaboration of its declaration. It kept
   what the last turn of a loop, a jump back, or another iteration of a parallel loop had left there, on every engine: the
   optimiser replaces the variable by a place in the frame, which is cleared once a call. A flexible row with bounds of its
   own keeps its generator, and with it its bounds and the failure of a row that cannot be had. Such bodies may run on a
   device now.
-- **X259d**: a character that nobody gave a value is a blank in the body of a parallel loop on a device too, as on the host: a
+- **X259d** `93fd19d`: a character that nobody gave a value is a blank in the body of a parallel loop on a device too, as on the host: a
   `SKIP`, or a choice clause without the part that would yield. It was the character with the code 0.
-- **X259a**: storage that nobody has written holds the zero pattern of its mode under the reference interpreter too, wherever
+- **X259a** `deb1883`: storage that nobody has written holds the zero pattern of its mode under the reference interpreter too, wherever
   it is read. It held a mark that each reader had to translate: a row of characters came as `???` where it was printed,
   joined, compared or searched, a C function saw a null character for a blank, and an unwritten `LONG BITS` taken as a
   row of truth values ended the first-stage interpreter. The pattern is written where the storage is made.

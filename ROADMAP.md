@@ -231,8 +231,6 @@ One to three lines each, what is open and where its details are. What has been d
   Report calls it again (RR 10.3.5.b), PA/68 fails with "the format is exhausted".
 - [0.6.0] The failure of an event routine or a format's routine whose environ has ended names where the routine was set,
   as the jump's failure does (D127); it says only that the environ has ended.
-- [Beta 1] Under the reference interpreter a string that `associate` has been given counts as made on the heap from then
-  on: its name assigned to an older name is taken, where the compiled engines fail with `F-scope`.
 - [Beta 2] The reference interpreter's reads of a pipe or a terminal hold the other constituents of a parallel clause,
   where the compiled runtime's reads let them go on (X151); at the first stage it reads a byte a system call.
 - [Beta 2] A string's book is quadratic in its lines: every newline hands the whole text to the string

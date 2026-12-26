@@ -245,6 +245,9 @@ BEGIN
 END
 ```
 
+The program's own name of the text keeps its scope, whatever the file does with it. Assigned to an older name it is
+`F-scope`, as it would be without the file.
+
 ## Books on the stand back channel
 
 A book on the stand back channel is in memory while a file is linked with it. At other times it lies in the file of its
@@ -346,4 +349,5 @@ The modes of a key and its book have no names. Their selectors
 
 - `tests/transput`: `moods`, `char_moods`, `pages`, `establish_pages`, `named_book_bounds`, `compressed_lines`,
   `associate`, `books`, `conversion_key` and the failing programs beside them.
-- `tests/run`: `backbook`, `file_copies`, `files_shared`. A session is `tests/repl/backbook.in`.
+- `tests/run`: `backbook`, `file_copies`, `files_shared`, `fail_associated_scope`. Sessions are `tests/repl/backbook.in` and
+  `tests/repl/associated_scope.in`.
