@@ -149,13 +149,16 @@ DEF
     PROC omitted = INT: new_node (nk_omitted, tok, 0, 0);
 
     # ---- diagnostics ---- #
-    FLEX [1 : 0] DIAGNOSTIC diags; INT ndiag := 0; INT nerrors := 0;
+    FLEX [1 : 0] DIAGNOSTIC diags; INT ndiag := 0; INT nerrors := 0, nwarned := 0;
     PROC diagnose = (INT severity, INT p, STRING code, STRING message) VOID:
       BEGIN IF ndiag = UPB diags THEN
               [1 : 2 * UPB diags + 8] DIAGNOSTIC bigger; bigger[1 : ndiag] := diags[1 : ndiag]; diags := bigger
             FI;
-            TOKEN t = toks[tok_at (p)];
-            IF ndiag < 100 THEN diags[ndiag +:= 1] := (severity, line OF t, column OF t, code, message, tok_at (p)) FI
+            TOKEN t = toks[tok_at (p)]; BOOL warned = severity = severity_warning;
+            # at most 100 errors and 100 warnings, counted apart (X264: 100 warnings left no room for an error, and the program was compiled) #
+            IF (warned | nwarned | ndiag - nwarned) < 100 THEN
+              diags[ndiag +:= 1] := (severity, line OF t, column OF t, code, message, tok_at (p)); (warned | nwarned +:= 1)
+            FI
       END;
     PROC warning = (INT p, STRING code, STRING message) VOID: diagnose (severity_warning, p, code, message);
     PROC error = (INT p, STRING code, STRING message) VOID:

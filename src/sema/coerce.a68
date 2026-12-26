@@ -74,11 +74,15 @@ DEF
       IF NOT transient[n] OR transient_said[n] THEN SKIP
       ELSE transient_said[n] := TRUE; error (n, "E-MODE-145", "the name of a part of a flexible row is transient (RR 2.1.3.6.c): it is used where it stands (assigned to, sliced, selected from, dereferenced) and is not kept: not ascribed, assigned, passed, yielded, united or compared")
       FI;
-    FLEX [1 : 0] DIAGNOSTIC diags; INT nd := 0;
+    COMMENT at most 200 errors and 200 warnings.  (X264) They are counted apart: an error behind 200 warnings was dropped with
+      them, and the program was compiled COMMENT
+    FLEX [1 : 0] DIAGNOSTIC diags; INT nd := 0, nwarned := 0;
     PROC diagnose = (INT severity, INT node, STRING code, STRING message) VOID:
       BEGIN IF nd = UPB diags THEN [1 : 2 * UPB diags + 8] DIAGNOSTIC bigger; bigger[1 : nd] := diags[1 : nd]; diags := bigger FI;
-            INT tk = tok OF nodes[node]; TOKEN tt = toks[tk];
-            IF nd < 200 THEN diags[nd +:= 1] := (severity, line OF tt, column OF tt, code, message, tk) FI
+            INT tk = tok OF nodes[node]; TOKEN tt = toks[tk]; BOOL warning = severity = severity_warning;
+            IF (warning | nwarned | nd - nwarned) < 200 THEN
+              diags[nd +:= 1] := (severity, line OF tt, column OF tt, code, message, tk); (warning | nwarned +:= 1)
+            FI
       END;
     PROC error = (INT node, STRING code, STRING message) VOID: diagnose (severity_error, node, code, message);
     PROC warn = (INT node, STRING code, STRING message) VOID: diagnose (severity_warning, node, code, message);
@@ -353,9 +357,16 @@ DEF
 
     # ---- coercion derivations ---- #
     COMMENT derive the steps turning mode a into mode m at strength s; steps are appended to a
-      scratch list; yields the resulting mode or 0 when impossible COMMENT
-    [1 : 64] INT scratch; INT sn := 0;
-    PROC put = (INT s) VOID: (sn < 64 | scratch[sn +:= 1] := s);
+      scratch list; yields the resulting mode or 0 when impossible.  (X264) The list grows: forty steps, which `derive` lets
+      through, are up to eighty entries (a rowing, a widening and a uniting take two), and what stands behind names is
+      reached by as many steps as there are names.  It held 64 entries and dropped the rest without a word COMMENT
+    REF [] INT scratch := HEAP [1 : 64] INT; INT scratch_cap := 64; INT sn := 0;
+    PROC put = (INT s) VOID:
+      BEGIN IF sn = scratch_cap THEN
+              REF [] INT bigger = HEAP [1 : 2 * scratch_cap] INT; FOR q TO sn DO bigger[q] := scratch[q] OD; scratch := bigger; scratch_cap *:= 2
+            FI;
+            scratch[sn +:= 1] := s
+      END;
     PROC derive = (INT a, INT m, INT s, INT depth) INT:
       IF depth > 40 OR a < 1 OR m < 1 THEN 0
       ELIF same (a, m) THEN m
@@ -1391,8 +1402,24 @@ DEF
                  a
             FI
       END;
+    COMMENT (X264) whether a mode leads to itself through names and routines without parameters alone (MODE R = REF R): it is
+      not well formed, the mode pass has said so (E-MODE-2), and what follows names and calls to their end finds none
+      there.  Such a unit has the error mode in this pass.  A chain that ends has every mode once COMMENT
+    PROC endless = (INT m) BOOL:
+      IF modes_whole THEN FALSE
+      ELSE INT x := m, met := 0; BOOL more := TRUE;
+           WHILE more AND met <= nm OF t DO
+             INT k = kind (x);
+             IF k = mk_ref THEN x := referent (x); met +:= 1
+             ELIF (k = mk_proc | proc_params (x) = 0 | FALSE) THEN x := proc_result (x); met +:= 1
+             ELSE more := FALSE
+             FI
+           OD;
+           more
+      FI;
     PROC apriori_of = (INT n, INT s, INT m) Yield:
-      BEGIN Yield a = apriori_by_kind[kind OF nodes[n]] (n, s, m);
+      BEGIN Yield found = apriori_by_kind[kind OF nodes[n]] (n, s, m);
+            Yield a = CASE found IN (INT am): (endless (am) | error_mode | am) OUT found ESAC;
             apriori[n] := a;
             CASE a IN (Balance b): add_carrier (b, n), (INT): SKIP ESAC;
             a
@@ -1666,11 +1693,12 @@ DEF
                   OD;
                   settle_carriers (b, error_mode); result_mode[operand] := error_mode; apriori[operand] := error_mode; 2
                 ELIF NOT differ THEN 0
-                ELSE [1 : nl * 8 + 1] INT members; INT nm := 0;   # (a united row brings its modes; eight a leaf is room enough or the rest is left to the conversion) #
+                ELSE INT room := 0;   # (a united row brings its modes) #
+                     FOR i TO nl DO room +:= (kind (reached[i]) = mk_row | 1 | arity (t, canonical (t, reached[i]))) OD;
+                     [1 : room] INT members; INT nm := 0;
                      FOR i TO nl DO
-                       IF kind (reached[i]) = mk_row THEN IF nm < UPB members THEN nm +:= 1; members[nm] := reached[i] FI
-                       ELSE INT cm = canonical (t, reached[i]);
-                            FOR j TO arity (t, cm) DO IF nm < UPB members THEN nm +:= 1; members[nm] := child (t, cm, j) FI OD
+                       IF kind (reached[i]) = mk_row THEN members[nm +:= 1] := reached[i]
+                       ELSE INT cm = canonical (t, reached[i]); FOR j TO arity (t, cm) DO members[nm +:= 1] := child (t, cm, j) OD
                        FI
                      OD;
                      INT united = intern_union (t, (INT s) STRING: symbols[s], members[1 : nm]);
@@ -1687,8 +1715,8 @@ DEF
             FOR q FROM cand_first[n] TO cand_first[n] + cand_count[n] - 1 WHILE NOT hidden DO
               INT rm = mode_of_decl (cands[q]);
               IF (rm /= error_mode | (is_proc (rm) | proc_params (rm) = nops | FALSE) | FALSE) THEN
-                INT m := proc_param (rm, nops); BOOL more := TRUE;
-                TO 40 WHILE more DO
+                INT m := proc_param (rm, nops); BOOL more := NOT endless (m);
+                WHILE more DO
                   INT k = kind (m);
                   IF k = mk_ref THEN m := referent (m) ELIF k = mk_proc AND proc_params (m) = 0 THEN m := proc_result (m) ELSE more := FALSE FI
                 OD;

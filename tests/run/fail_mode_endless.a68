@@ -1,0 +1,9 @@
+COMMENT fail_mode_endless - modes that lead to themselves through names and routines without parameters alone are not well
+  formed (RR 7.4), and that is all there is to say: the front end comes to its end at every use of a value of theirs COMMENT
+BEGIN
+  MODE Name = REF Name, Call = PROC Call, Both = PROC REF Both;
+  Name a := NIL; Call b = SKIP; Both c := SKIP;
+  a; b; c; a[1]; b (1); count OF c; a := 1; c := c;
+  print ((UPB a, b, newline));
+  INT k = (TRUE | a | 1); PROC taken = (Name x) INT: 1; taken (a)
+END

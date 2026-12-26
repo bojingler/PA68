@@ -2364,8 +2364,11 @@ check-scope: $(S0)/pa68scope
 > python3 tests/tools/corpus-check.py --tool $(S0)/pa68scope --prereq $(PREREQ) --flags "--standard rt/prelude/standard.a68" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/scope/corpus-allow.txt --jobs $(CHECK_JOBS)
 
-check-coerce: $(S0)/pa68coerce
+check-coerce: runtime $(S0)/pa68coerce $(S0)/pa68run
 > python3 tests/tools/golden-check.py --tool $(S0)/pa68coerce --ext .coerce --flags "--standard rt/prelude/standard.a68" tests/coerce
+# (X264) nothing is dropped because a table is full: the steps of a coercion, modes behind many names, a union's modes, an error
+# behind many warnings; and modes that lead to themselves
+> python3 tests/tools/room-check.py --interpreter "$(S0)/pa68run" --compiler "$(S0)/pa68nrun" --jobs 12
 > python3 tests/tools/corpus-check.py --tool $(S0)/pa68coerce --prereq $(PREREQ) --flags "--standard rt/prelude/standard.a68" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/coerce/corpus-allow.txt --jobs $(CHECK_JOBS)
 

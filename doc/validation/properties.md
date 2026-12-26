@@ -55,6 +55,21 @@ The work is [a count](rules.md#count-what-can-be-counted), so the check says the
 A new table of the front end gets its shape there. Its key holds everything that one lookup asks, as the word and the
 range for a mode indication, and nothing that changes while the table grows.
 
+## Tables of the front end that are full
+
+`tests/tools/room-check.py` writes programs of every size around the room that a table of the front end has or had. What
+does not fit is never dropped without a word: the program means what the language says, or it is refused.
+
+| What is made larger | What is due |
+|---|---|
+| the steps of one coercion, of every kind | done up to [the limit](../../spec/manifest.md#the-steps-of-a-coercion), refused behind it |
+| the names in front of what is called, sliced or selected from | no limit |
+| the modes of a union asked for its bounds | no limit |
+| the warnings before an error | the error is told, the program refused |
+
+It also uses values of modes that lead to themselves (`MODE A = REF A`) in every way. The front end refuses the mode and
+comes to its end.
+
 ## Limits that end a program
 
 ### Recursion and allocation without end

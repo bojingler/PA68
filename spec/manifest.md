@@ -1417,7 +1417,7 @@ A recursion with large activations takes more memory before it reaches the limit
 
 | Resource | Limit | Exhaustion behaviour |
 |---|---|---|
-| the steps of one coercion: dereferencings, calls, rowings, a widening, a uniting (see below) | 40 | static error (`E-MODE-110`) |
+| the steps of one coercion: dereferencings, calls, rowings, widenings (see below) | 40 | static error (`E-MODE-110`) |
 | structures and rows inside one another in a value that is transput | 21 | static error (`E-MODE-110`) |
 | clauses inside one another whose yields are balanced, in a position that is not strong (see below) | 40 | static error (`E-MODE-127` for an operand, else `E-MODE-113`) |
 
@@ -1427,7 +1427,10 @@ The message is that of a coercion or an operator that does not exist. It does no
 
 A `REF REF ... INT` with 40 `REF`s becomes an integer in one coercion; with 41 it is refused.
 
-At most 31 of the 40 steps are rowings. More of them are not told: the row has lost its value, or the compiler ends.
+A uniting, a voiding or a straightening ends a coercion and is not counted.
+
+A value that is called, sliced, selected from or asked for its bounds may stand behind any number of names, and so may a
+routine that is called as a statement.
 
 #### Balanced clauses inside one another
 
@@ -1442,6 +1445,15 @@ An operand always comes under the limit. In a meek, weak or soft position some t
 depth.
 
 In a strong position (the source of an identity declaration, an actual parameter) there is no such limit.
+
+### Warnings
+
+| Resource | Limit | Exhaustion behaviour |
+|---|---|---|
+| the warnings of the parser about one unit | 100 | the rest is not told |
+| the warnings of each later pass | 200 | the rest is not told |
+
+An error is told however many warnings stand before it.
 
 ### Device memory
 

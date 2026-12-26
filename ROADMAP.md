@@ -217,8 +217,8 @@ One to three lines each, what is open and where its details are. What has been d
   its time at every level.
 - [Beta 2] The coercer's depths (`spec/manifest.md` 10, "Depths the coercer reaches") are told as a coercion or an operator
   that does not exist: a message of their own, or no limit.
-- [Beta 2] A value rowed 32 times and more by one coercion loses its value, or the compiler ends: the list of steps
-  (`scratch` in `src/sema/coerce.a68`) holds 64 entries and drops what is beyond, while 40 steps of two entries are let through.
+- [Beta 2] A coercion that is refused takes the front end three times as long with every further name and rowing that can be
+  taken in any order (a name of a name ... of an integer for `[] [] ... CHAR`, eleven of each: a second).
 - [later] `E-MOD-3` is said twice for one clash where a head reveals two clashing modules and an access clause then
   reveals that module; identifiers do the same.
 

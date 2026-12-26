@@ -96,7 +96,7 @@ DEF
       an operator are formal declarers, 4.6.1.b): `[] STRING` and `[] [] CHAR` are one mode there (X128) COMMENT
     PROC firm_to = (INT x0, INT y) BOOL:
       BEGIN INT x := canonical (t, x0); INT cy = canonical (t, y); INT dy = deflex (t, cy); BOOL found := FALSE, more := TRUE; INT steps := 0;
-            WHILE more AND NOT found AND steps < 64 DO
+            WHILE more AND NOT found AND steps <= nm OF t DO   # (X264: a chain that ends has every mode once; it was left after 64) #
               steps +:= 1;
               IF deflex (t, x) = dy THEN found := TRUE
               ELIF kind OF (modes OF t)[cy] = mk_union AND kind OF (modes OF t)[x] = mk_union THEN   # (a union unites into one that has all its modes) #

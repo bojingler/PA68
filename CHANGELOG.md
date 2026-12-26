@@ -7,6 +7,12 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-26
 
+- **X264c**: nothing is dropped because a table of the front end is full. Two of the losses gave a wrong result without a word, on every
+  engine. An error behind 100 warnings of the parser (100 semicolons before an `END`), or behind 200 of the coercer, was not
+  told, and the program was compiled and run. A routine called as a statement behind 63 names or more (`REF REF ... PROC
+  VOID p`; `p;`) was not called. Besides, a coercion of 32 rowings or more lost its value or ended the compiler; a choice between
+  unions of many row modes was refused under `UPB`; two related operators, one of them behind 64 names or more, were taken;
+  and the front end did not come to its end where a value of `MODE A = REF A` was used.
 - **X264b**: a module compiled apart can publicize a variable whose mode has a row without bounds: `REF [] INT`, `PROC ([] INT)
   INT`, a structure, a union or a future with one inside. Its interface had bounds there, and every program that accesses
   the module was refused with `E-MODE-137` or `E-SYN-55`. `publics-gen.py` writes such variables.
