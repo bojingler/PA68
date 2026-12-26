@@ -20,7 +20,7 @@ A change of one of the following is a compatibility-affecting change and require
 - the inseparability width or the default memory-model mode (§8);
 - the floating-point policy (§9).
 
-The compilation artifact records the manifest version it was produced under.
+The compilation artifact records the manifest version it was produced under (`spec/observability.md` O-4.2).
 
 ### Reading conventions
 
@@ -659,6 +659,8 @@ The compiler records the profile in its text: a line `/* pa68 profile: report */
 (assembly) behind the lines of the link pragmats.
 
 A text without it is of the extended profile.
+
+The object and the program name the profile in their record (`spec/observability.md` O-4.2).
 
 #### No reserved word comes from a module
 
@@ -1792,7 +1794,6 @@ for the limits of single engines that `spec/conformance.md` lists in its section
 | §2.1 integral sizes | 8, 16, 32, 64, 128, 128 | as specified (`tests/run/sizes.a68`, `wide.a68`): the reference engine keeps the 128-bit values in a software word of 16-bit limbs (`src/engine/widenum.a68`), the C backend in `__int128` |
 | §2.2 bits, bytes | 8, 16, 32, 64, 128, 128; bytes of 8 to 128 characters | as specified; `L BYTES` is the Report's structure in every engine (`tests/run/bytes.a68`, `tests/transput/bytes.a68`, `tests/modes/bytes.a68`) |
 | §2.3 reals | FP4, FP8, binary32, binary64, FP80, FP80 | as specified in compiled code (`long double`); the reference engine: below |
-| the version of the manifest (head of this document) | recorded by the compilation artifact | not recorded (`spec/conformance.md` section 10) |
 | §2.4 enquiries | derived | as specified; the stage-0 reference engine reports its host's `long max real` and `long small real` |
 | §10 limits | as in §10 | the data stack of a program is 1 GiB (`doc/cabi/storage.md`) |
 

@@ -25,21 +25,25 @@
 #   it (the second review's F3).
 # A library's need of a name of PA/68's runtime (pa68ffinames.txt) is refused on every engine (the third review's F3):
 # foreign code against the runtime's own names is not supported, the engines that load cannot meet it alike.
+# Usage: pa68link --tool NAME --record FILE: the record of an object, an interface or a program (X268; spec/observability.md O-4.2) on
+#   the standard output, as the program itself answers --pa68-record (rt/c/pa68start.c); the program is not run.  Status 2
+#   where FILE has none.
 # Status 0 linked, 1 refused (the lines said why), 2 a usage error.  PA68_LINK_CC names another C compiler (the checks
 # give one that is not there); PA68_LINK_MARK puts a mark behind the tool's name in every line it writes (the checks
 # show so that every engine's line came from here).  make instantiates @CC@.
 cc_cmd=${PA68_LINK_CC:-@CC@}
 # the names the runtime exports, where --reserved names no list: the list beside the runtime
 reserved_here="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/@RTREL@/pa68ffinames.txt"
-tool=pa68link; out=""; shared=0; reserved=""; dirs=(); kinds=(); names=(); args=(); cobjs=()
+tool=pa68link; out=""; shared=0; reserved=""; dirs=(); kinds=(); names=(); args=(); cobjs=(); shown=""
 while [ $# -gt 0 ]; do
   case "$1" in
-    --tool|-o|-L|-l|-u|--reserved|--c-object) [ $# -ge 2 ] || { echo "pa68link: the switch $1 needs a value" >&2; exit 2; };;&
+    --tool|-o|-L|-l|-u|--reserved|--c-object|--record) [ $# -ge 2 ] || { echo "pa68link: the switch $1 needs a value" >&2; exit 2; };;&
     --tool) tool="$2"; shift 2;;
     -o) out="$2"; shift 2;;
     --shared) shared=1; shift;;
     --reserved) reserved="$2"; shift 2;;
     --c-object) cobjs+=("$2"); shift 2;;
+    --record) shown="$2"; shift 2;;
     -L) dirs+=("$2"); shift 2;;
     -l) kinds+=(l); names+=("$2"); shift 2;;
     -u) kinds+=(u); names+=("$2"); shift 2;;
@@ -50,6 +54,15 @@ while [ $# -gt 0 ]; do
     *) echo "pa68link: unknown switch $1" >&2; exit 2;;
   esac
 done
+if [ -n "$shown" ]; then
+  [ -f "$shown" ] && [ -r "$shown" ] || { echo "$tool: $shown: no such file, or it cannot be read" >&2; exit 2; }
+  if [ "$(head -c 15 -- "$shown" | tr -d '\0')" = "PA68 INTERFACE " ]; then sed -n -e '/^declarations /q' -e '/^record /p' -- "$shown"
+  else LC_ALL=C readelf -p pa68_record -- "$shown" 2> /dev/null | sed -n 's/^ *\[ *[0-9a-f]*\] *\(record \)/\1/p'
+  fi | awk '{ print } /^record checks / { if (n++ == 0) first = $0; else if ($0 != first) differ = 1 }
+            END { if (differ) print "the units have different checks"; exit NR == 0 }' ||
+    { echo "$tool: $shown has no record: it is no object, interface or program of PA/68, or an earlier compiler made it" >&2; exit 2; }
+  exit 0
+fi
 [ -n "$out" ] || { echo "pa68link: -o OUTPUT is needed" >&2; exit 2; }
 mark=""; [ -z "${PA68_LINK_MARK:-}" ] || mark="[pa68link] "
 say () { echo "$tool: $mark$*" >&2; }

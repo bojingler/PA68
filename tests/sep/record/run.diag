@@ -1,0 +1,103 @@
+-- an object, and its interface
+record unit module SHADE
+record manifest 0.1
+record profile extended
+record memory-model SC-IA
+record checks overflow
+record dynamic-isolation none
+record engine AS-ASKED
+record optimised AS-ASKED
+the interface says the same
+-- a program of three units, one of other checks
+9
+status 0
+record unit program
+record manifest 0.1
+record profile extended
+record memory-model SC-IA
+record checks bounds,real
+record dynamic-isolation none
+record engine AS-ASKED
+record optimised AS-ASKED
+record unit module LAMP
+record manifest 0.1
+record profile extended
+record memory-model SC-IA
+record checks bounds,real
+record dynamic-isolation none
+record engine AS-ASKED
+record optimised AS-ASKED
+record unit module SHADE
+record manifest 0.1
+record profile extended
+record memory-model SC-IA
+record checks overflow
+record dynamic-isolation none
+record engine AS-ASKED
+record optimised AS-ASKED
+the units have different checks
+read from the file, the same
+stripped, the same
+-- the word is the program's own beside another word, and in every other spelling
+9
+9
+9
+9
+-- an answer that cannot be written
+pa68: error F-transput: the standard output cannot be written: No space left on device
+status 1
+-- the link alone, in another order: the units in the order of the link; units of the same checks say nothing of them
+module LAMP
+program
+module SHADE
+20
+record unit program
+record checks bounds,real
+record unit module LAMP
+record checks bounds,real
+record unit module ABOVE
+record checks bounds,real
+-- the profile, and a program without a check
+3
+record unit program
+record manifest 0.1
+record profile report
+record memory-model SC-IA
+record checks none
+record dynamic-isolation none
+record engine AS-ASKED
+record optimised AS-ASKED
+-- two builds in two directories: the same bytes, and no name of a place
+the same
+0
+-- files that have no record
+WRAP: main.a68 has no record: it is no object, interface or program of PA/68, or an earlier compiler made it
+status 2
+WRAP: not_there: no such file, or it cannot be read
+status 2
+WRAP: the switch --pa68-record takes one object, interface or program (WRAP --help lists the switches)
+status 2
+WRAP: the switch --pa68-record takes one object, interface or program (WRAP --help lists the switches)
+status 2
+-- the link refuses an object of another manifest, of another memory model, and one without a record
+WRAP: error E-MOD-23: the object lamp9.o was made under manifest 9.9 and memory model SC-IA, and this installation links under manifest 0.1 and memory model SC-IA: compile it again
+status 1
+WRAP: error E-MOD-23: the object bare.o has no record of the manifest it was made under, and this installation links under manifest 0.1 and memory model SC-IA: compile it again
+WRAP: error E-MOD-23: the object shade9.o was made under manifest 0.1 and memory model relaxed, and this installation links under manifest 0.1 and memory model SC-IA: compile it again
+status 1
+WRAP: error E-MOD-23: the object whole9.o was made under manifest 9.9 and memory model SC-IA, and this installation links under manifest 0.1 and memory model SC-IA: compile it again
+status 1
+nothing is linked
+-- an object of C has no record, and is linked
+9
+-- a compilation refuses an interface of another manifest or memory model, before it asks for the compiler's version
+main.a68:2:8: error E-MOD-23: the object of interface lamp.pa68i was made under manifest 9.9 and memory model SC-IA, and this compiler is of manifest 0.1 and memory model SC-IA: compile the module again
+status 3
+above.a68:2:23: error E-MOD-23: the object of interface lamp.pa68i was made under manifest 9.9 and memory model SC-IA, and this compiler is of manifest 0.1 and memory model SC-IA: compile the module again
+status 3
+main.a68:2:8: error E-MOD-23: the object of interface lamp.pa68i was made under manifest 0.1 and memory model relaxed, and this compiler is of manifest 0.1 and memory model SC-IA: compile the module again
+status 3
+-- an engine that runs the source the interface holds links nothing of the other manifest
+main.a68:2:8: error E-MOD-23: the object of interface lamp.pa68i was made under manifest 0.1 and memory model relaxed, and this compiler is of manifest 0.1 and memory model SC-IA: compile the module again
+status 3 (prog main.a68)
+no program

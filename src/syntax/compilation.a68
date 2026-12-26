@@ -857,20 +857,22 @@ DEF
     format 1 is refused (E-MOD-20), and the ABI digest, which holds the format, moves with it.  (X252) 3: a value has the
     fact call only where its source is a routine text, and the scope of what its module takes from the modules it accesses.  (X248) 4: the header has
     a line `pure` for every pure routine (INTERFACES), without which a module that accesses this one could not tell a
-    routine that was checked from one that was taken on trust #
-  PUB STRING interface_format = "PA68 INTERFACE 4";
+    routine that was checked from one that was taken on trust.  (X268) 5: the header has the record of its object #
+  PUB STRING interface_format = "PA68 INTERFACE 5";
   # (M3) what the writer decides for the emitter of a packet compiled for linking: the place of every slot of the packet's
     module routine (0: not carried), and the interface's digest #
   PUB FLEX [1 : 0] INT link_places; PUB STRING link_digest := "";
   PUB STRING standard_fingerprint := "";   # the standard environment's of the latest link #
   # the key of a module, its base name, and the number of the key in its object's positions (1 to 1023) #
-  PUB PROC head_key_of = ([] Unit units, [] Node nodes, [] STRING symbols, INT un) STRING:
-    BEGIN STRING key := "";
+  PUB PROC head_key_of = ([] Unit units, [] Node nodes, [] STRING symbols, INT un) STRING: base_name (module_indication (units, nodes, symbols, un));
+  # the indication of the module that a unit defines, "" where it defines none #
+  PUB PROC module_indication = ([] Unit units, [] Node nodes, [] STRING symbols, INT un) STRING:
+    BEGIN STRING name := "";
           IF un >= 1 AND un <= UPB units THEN
             INT c := first OF nodes[root OF units[un]];
-            WHILE c /= 0 DO IF kind OF nodes[c] = nk_module_def THEN key := (sym OF nodes[c] > 0 | base_name (symbols[sym OF nodes[c]]) | "") FI; c := next OF nodes[c] OD
+            WHILE c /= 0 DO IF kind OF nodes[c] = nk_module_def THEN name := (sym OF nodes[c] > 0 | symbols[sym OF nodes[c]] | "") FI; c := next OF nodes[c] OD
           FI;
-          key
+          name
     END;
   COMMENT (M3) paths of files, lexically: the components of a path (empty ones and . left out, .. taking the one before
     it where there is one), a path made of them again, a path read from a directory, and the path from a directory to a
@@ -1031,6 +1033,29 @@ DEF
     BEGIN [1 : UPB units] INT c;
           FOR u TO UPB units DO INT h = (u <= UPB heads | head_checks (heads[u]) | -1); c[u] := (h >= 0 | h | bits) OD;
           c
+    END;
+  COMMENT (X268) what every record says of the language: the version of the baseline manifest and the mode of its memory model
+    (spec/manifest.md: its head, 8.2).  Written here alone: the Makefile gives them to the wrappers, which hold the objects
+    of a link to them (E-MOD-23), and make check-version holds them to the manifest COMMENT
+  PUB STRING pa68_manifest = "0.1";
+  PUB STRING pa68_memory_model = "SC-IA";
+  COMMENT (X268) the record of an artifact, a line a fact: under what an object, its interface or a program was made
+    (spec/observability.md O-4.2).  The one place that knows the facts: the compiler asks it once, and the text and the
+    interface have the same lines.  unit is `program` or `module NAME`; the checks are those that are on, by the names
+    parse_checks takes.  No path, no time, no version of a tool: one source and one set of switches make one record COMMENT
+  PUB PROC artifact_record = (STRING unit, STRING engine, BOOL report, BOOL optimised, CheckSet checks) [] STRING:
+    BEGIN STRING on = (bounds OF checks | ",bounds" | "") + (overflow OF checks | ",overflow" | "") + (real OF checks | ",real" | "");
+          [1 : 8] STRING lines;
+          lines[1] := "unit " + unit;
+          lines[2] := "manifest " + pa68_manifest;
+          lines[3] := "profile " + (report | "report" | "extended");
+          lines[4] := "memory-model " + pa68_memory_model;
+          lines[5] := "checks " + (on = "" | "none" | on[2 : UPB on]);
+          lines[6] := "dynamic-isolation none";   # (Foundation 5.14: not provided) #
+          lines[7] := "engine " + engine;
+          lines[8] := "optimised " + (optimised | "yes" | "no");
+          FOR q TO UPB lines DO lines[q] := "record " + lines[q] OD;
+          lines
     END;
   COMMENT (X210, D117) the stacks the units of a program ask for: head_stacks reads the line `stack main=KIB task=KIB`
     of an interface's head (INTERFACES writes it), stack_needs the largest of each kind over the units from .. to, among
@@ -1324,6 +1349,10 @@ DEF
                                  FOR q TO UPB digest DO IF (digest[q] < "0" OR digest[q] > "9") AND (digest[q] < "a" OR digest[q] > "f") THEN as_written := FALSE FI OD;
                                  IF NOT as_written THEN   # (both are parts of symbols, which an assembler or a linker would complain of) #
                                    note_interface_fault ("E-MOD-20", "the interface " + file + " is not as the compiler wrote it (its key or its digest): compile the module again")
+                                 # (X268) asked before the version of the compiler: another manifest comes with another version, and is the reason #
+                                 ELIF NOT interface_sources AND interface_abi /= "" AND (head_field (h, "record manifest") /= pa68_manifest OR head_field (h, "record memory-model") /= pa68_memory_model) THEN
+                                   note_interface_fault ("E-MOD-23", "the object of interface " + file + " was made under manifest " + head_field (h, "record manifest") + " and memory model " + head_field (h, "record memory-model")
+                                                                     + ", and this compiler is of manifest " + pa68_manifest + " and memory model " + pa68_memory_model + ": compile the module again")
                                  ELIF NOT interface_sources AND interface_abi /= "" AND abi /= interface_abi THEN   # (a tool that makes no object asks nothing of it) #
                                    note_interface_fault ("E-MOD-20", "the interface " + file + " was written by another compiler (" + abi + ", this one is " + interface_abi + "): compile the module again")
                                  ELIF NOT interface_sources AND interface_engine /= "" AND engine /= interface_engine THEN

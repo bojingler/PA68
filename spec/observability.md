@@ -344,18 +344,64 @@ defines. The program remains category 4 (§10.4).
 
 ### O-4.2 Recording in artifacts
 
-Every artifact shall record, in a form the toolchain can read back,
+Every artifact, that is every object, interface and program, shall say under what it was made, in a form the toolchain can
+read back. The **record** is eight lines of text, a fact a line, in this order:
 
-- the manifest version (§0.2) and the profile (§0.3);
-- the memory-model mode (§4.4.5);
-- the active check set and the dynamic-isolation selection (§5.14);
-- the engine and optimisation level that produced it.
+| Line | What it says |
+|---|---|
+| `record unit program`, `record unit module NAME` | what was compiled: a particular program, or a packet for linking |
+| `record manifest NUMBER` | the version of the baseline manifest (§0.2) |
+| `record profile extended`, `report` | the profile (§0.3); a module is extended-profile text and records that |
+| `record memory-model SC-IA` | the memory-model mode (§4.4.5; manifest §8.2) |
+| `record checks bounds,real` | the checks that are on, of those that have a name (O-4.1), or `none` |
+| `record dynamic-isolation none` | the selection of dynamic isolation (§5.14) |
+| `record engine native x86_64-linux-gnu` | the engine, `native` or `c`, and its target |
+| `record optimised yes`, `no` | whether the optimiser has run; it has no levels |
 
-Object files and interfaces carry the record in a named section (`.pa68.record`, analogous to the module exports
-section). Executables answer `--pa68-record` on the command line by printing it.
+One source and one set of switches make one record. It has no path, no time, no name of a user and no version of a tool.
 
-Linking units whose records disagree on manifest version or memory-model mode is an error `E-MOD-23`. Disagreement on
-check sets is permitted and reported by `--pa68-record`.
+#### Where the record stands
+
+In an object and in a program it stands in the section `pa68_record`, a zero byte behind every line. A program has the
+records of all its units, in the order of linking.
+
+The section is loaded with the program, so `strip` leaves it. Its name is an identifier of C, because only then does the
+linker tell a program where the section begins and ends.
+
+In an interface the same lines stand in the header.
+
+The runtime is part of an installation and no unit of a program. It has no record.
+
+#### The answer of a program
+
+A program that is given `--pa68-record` as its first and only argument prints its record and ends with status 0. Nothing
+of it is elaborated.
+
+Where the checks of its units differ, a last line says so: `the units have different checks`.
+
+With another argument beside it the word belongs to the program, as every argument does.
+
+#### Asking a file
+
+`pa68nc --pa68-record FILE`, or `pa68cc` in its place, prints the record of an object, an interface or a program. The
+program is not run.
+
+An engine that makes no artifact has nothing to answer with. The switch is unknown to it, as to the tools that show a
+pass.
+
+An engine that PA/68 has built, as an installation's are, is a program of PA/68 itself: given the word alone, it prints
+the record under which it was made.
+
+#### Records that disagree
+
+Linking units whose records disagree on the manifest version or the memory-model mode is an error, `E-MOD-23`. The
+runtime they are linked with counts among them: it was made under the installation's.
+
+- The wrappers ask every object of PA/68 that a link names. An object without a record agrees with none.
+- A compilation asks every interface whose object is to be linked.
+- An engine that runs the source which an interface holds asks nothing: it links nothing that was made elsewhere.
+
+Disagreement on the check sets is permitted, and reported by `--pa68-record`.
 
 ### O-4.3 Assertions
 
@@ -545,7 +591,8 @@ names, `DW_LNAME_Algol68` (0x2e).
 The C backend reaches this through `#line` directives naming the PA/68 source, and by passing the language code to the C
 compiler where it allows it.
 
-Otherwise the generated C carries the PA/68 positions, and the language is recorded in `.pa68.record` (O-4.2).
+Otherwise the generated C carries the PA/68 positions, and the section `pa68_record` (O-4.2) marks the object as one of
+PA/68.
 
 #### When it is written
 
@@ -685,7 +732,7 @@ ignores.
 | O-2.4 | every family but `E-SCOPE`, of which no code is given, and `E-RT`, whose code is never issued; the failure classes of O-3.1 but `isolation` |
 | O-3.1 to O-3.3 | the failure outcome report with the logical task path and the `AWAIT` propagation notes |
 | O-4.1 | the check set but `isolation`; `undefined` where the representation shows it; the names `bounds`, `overflow` and `real` by the option and by the pragmat |
-| O-4.2 | in an object and in an executable, in the section `.pa68`: the kind, the engine, the libraries and the C functions taken for pure; in an interface, in its header: the engine, the profile and the checks |
+| O-4.2 | the record in every object, interface and program, `--pa68-record`, and `E-MOD-23`; beside it, in the section `.pa68` of an object and a program, the libraries and the C functions taken for pure |
 | O-4.3 | `assert`; its check has no name and is always made |
 | O-5.1 to O-5.3 | a dump a stage, each by a tool of its own: `pa68lex`, `pa68skel`, `pa68parse`, `pa68modes`, `pa68ident`, `pa68coerce`, `pa68scope`, `pa68effects`, `pa68ir`; the C text by `pa68c` |
 | O-5.4 | the stage ladder fixpoint, of the native text too: `make check-fixpoint`, `make check-fixpoint-c`, for every driver of the toolchain |
@@ -703,8 +750,6 @@ ignores.
 | O-2.2, O-2.5 | `-Werror` and `--diagnostics=json`: unknown switches |
 | O-3.5 | the listing of abandoned failures; `PA68_DIAGNOSTICS` is not read |
 | O-4.1 | the check `isolation` |
-| O-4.2 | the section `.pa68.record`, and most of what it is to hold: the manifest version, the memory-model mode, the selection of dynamic isolation, the optimisation level; in an object also the profile and the checks |
-| O-4.2 | `--pa68-record`, and the error for records that disagree |
 | O-5.3 | in the `coerced` dump the strengths and the balancing productions; in the `ir` dump the sharing classification and the effect class |
 | O-6 | every variable but `PA68_WORKERS`: none of them is read; `--explore` |
 | O-7.1 | the language code through C |

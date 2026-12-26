@@ -1,0 +1,2 @@
+{ prints 9 }
+ACCESS Lamp, Shade BEGIN print ((whole (dim (shine (base)), 0), newline)) END

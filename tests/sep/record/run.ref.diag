@@ -1,0 +1,9 @@
+-- a compilation refuses an interface of another manifest or memory model, before it asks for the compiler's version
+main.a68:2:8: error E-MOD-23: the object of interface lamp.pa68i was made under manifest 9.9 and memory model SC-IA, and this compiler is of manifest 0.1 and memory model SC-IA: compile the module again
+status 3
+above.a68:2:23: error E-MOD-23: the object of interface lamp.pa68i was made under manifest 9.9 and memory model SC-IA, and this compiler is of manifest 0.1 and memory model SC-IA: compile the module again
+status 3
+main.a68:2:8: error E-MOD-23: the object of interface lamp.pa68i was made under manifest 0.1 and memory model relaxed, and this compiler is of manifest 0.1 and memory model SC-IA: compile the module again
+status 3
+-- an engine that runs the source the interface holds links nothing of the other manifest
+9

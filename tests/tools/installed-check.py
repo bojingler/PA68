@@ -11,7 +11,10 @@ tried (the bootstrap one through src/sysio/wholefile.c, PA/68's through readlink
   2. a copy in a directory whose name goes beyond ASCII (an o with two dots, a blank, a snowman), with an
      installation beside it (share/pa68/prelude and share/pa68/lib, links to the tree's rt/prelude and rt/lib), runs a
      program; so does a link to it from elsewhere (the link's place is not the installation's); it finds a module of
-     the library beside its standard prelude; with --gnu it takes the GNU names too."""
+     the library beside its standard prelude; with --gnu it takes the GNU names too;
+  3. (X268) given --pa68-record alone, a tool that PA/68 built answers as every program of it does, with the record under
+     which it was made itself (spec/observability.md O-4.2), and one of the bootstrap stage, which has none, refuses the
+     switch; both refuse it before a file."""
 import argparse, os, shutil, sys, tempfile
 from limited import run_limited, tool_crashed, flake, report_flakes
 
@@ -58,6 +61,14 @@ def main():
             p = run(cmd)
             if p.returncode != 0 or p.stdout.strip() != want or p.stderr.strip():
                 bad.append("a copy %s: status %s, %r %r (%s is expected)" % (how, p.returncode, p.stdout[:40], p.stderr.strip()[:240], want))
+        # ---- 3. the record ----
+        made = b"record unit program\0" in open(tool, "rb").read()
+        for cmd, answers in (([installed, "--pa68-record"], made), ([installed, "--pa68-record", "program.a68"], False)):
+            p = run(cmd)
+            told = p.returncode == 0 and p.stdout.startswith("record unit program\nrecord manifest ") and p.stdout.count("\n") == 8 and not p.stderr
+            refused = p.returncode == 2 and not p.stdout and "unknown switch --pa68-record" in p.stderr
+            if not (told if answers else refused):
+                bad.append("%s: status %s, %r %r (%s is expected)" % (" ".join(cmd[1:]), p.returncode, p.stdout[:60], p.stderr.strip()[:160], "its record" if answers else "a refusal"))
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
     report_flakes()

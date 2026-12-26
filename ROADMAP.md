@@ -395,9 +395,6 @@ One to three lines each, what is open and where its details are. What has been d
 
 ### Checks, tools, documents
 
-- [1.0] The record of an artifact (`spec/observability.md` O-4.2, D140): the manifest version, the memory model, the
-  profile, the checks and the optimisation level in every object, interface and program, `--pa68-record` to print it, and
-  `E-MOD-23` where units disagree.
 - [later] Measurements a platform: one tool, one file a platform, the same tables, so that platforms can be compared.
   Behind the first round of optimisations; `doc/` itself states no figure.
 - [later] `pa68parse` alone refuses a program that applies a monadic operator an access clause reveals: without the

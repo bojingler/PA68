@@ -11,12 +11,17 @@ for a in "$@"; do   # (wherever they stand before a lone --; X93)
   case "$a" in
     --) break;;
     --version) "$here/pa68c" --version | sed "s/^pa68c /pa68nc /"; exit 0;;
-    --help) echo "Usage: pa68nc [switch]... FILE [OBJECT]... -o PROGRAM"; echo; echo "Compiles a PA/68 program natively, assembles it and links it with the runtime and the objects of the modules it accesses that were compiled separately. -o names the program (a.out unless given); -c compiles FILE into the object named by -o (a packet for linking, with its interface beside it); the other switches are the compiler's."; echo
+    --help) echo "Usage: pa68nc [switch]... FILE [OBJECT]... -o PROGRAM"; echo; echo "Compiles a PA/68 program natively, assembles it and links it with the runtime and the objects of the modules it accesses that were compiled separately. -o names the program (a.out unless given); -c compiles FILE into the object named by -o (a packet for linking, with its interface beside it); the other switches are the compiler's. pa68nc --pa68-record FILE shows the record of an object, an interface or a program: under what it was made."; echo
             "$here/pa68c" --help | sed -n '/^Switches:/,$p'; exit 0;;
   esac
 done
 # given nothing: this wrapper's own usage line (X94)
 [ $# -gt 0 ] || { echo "usage: pa68nc [switch]... FILE -o PROGRAM (pa68nc --help lists the switches)" >&2; exit 2; }
+# (X268) the record of one file, a question like --version: the first word, and nothing is compiled
+if [ "$1" = --pa68-record ]; then
+  [ $# = 2 ] || { echo "pa68nc: the switch --pa68-record takes one object, interface or program (pa68nc --help lists the switches)" >&2; exit 2; }
+  exec "$here/pa68link" --tool pa68nc --record "$2"
+fi
 set -e
 # the stage-0 compiler's stack grows with its input, so the default of 8 MiB is too little; no limit at all let a
 # recursion without an end take the machine's memory. PA68_STACK_KB sets it (8 GiB unless set; the compiler on
@@ -53,29 +58,41 @@ mark () {
 }
 tune=$(cat "$here/cpu.tune" 2>/dev/null || true)
 # (M3) the facts of an object the wrappers made: its kind, its engine, its libraries (a section .pa68, not loaded)
-facts () { readelf -p .pa68 "$1" 2>/dev/null | sed -n 's/^ *\[ *[0-9a-f]*\] *pa68 //p' || true; }
+# (X268) and its record, the lines `record ...` of the section pa68_record
+facts () { readelf -p .pa68 -p pa68_record "$1" 2>/dev/null | sed -n -e 's/^ *\[ *[0-9a-f]*\] *pa68 //p' -e 's/^ *\[ *[0-9a-f]*\] *\(record \)/\1/p' || true; }
 # (M3) the objects of the program and of the modules compiled separately, each once, with the runtime and the libraries;
 # a failed link that names a digest's symbol, a module's registration or a module's names is told as the error of the
 # module's objects (E-MOD-9, E-MOD-2)
 link () {   # link OUT OBJECT... (the program's object first)
   local o="$1"; shift
-  local -a list=() all=(); local -A seen=(); local f r m programs=0
+  local -a list=() all=(); local -A seen=(); local f r m programs=0 ours manifest memory apart=0
   for f in "$@"; do
     [ -f "$f" ] || { echo "pa68nc: $f: no such object" >&2; return 2; }
     r=$(readlink -f "$f"); [ -z "${seen[$r]:-}" ] || continue; seen[$r]=1; list+=("$f")
   done
   all=($libs "${ulibs[@]}")
   for f in "${list[@]}"; do
+    ours=0; manifest=""; memory=""
     while IFS= read -r m; do
       case "$m" in
+        "kind "*) ours=1;;&
         "kind program") programs=$((programs + 1));;
+        "record manifest "*) manifest=${m#record manifest };;
+        "record memory-model "*) memory=${m#record memory-model };;
         "engine c") echo "pa68nc: $f was compiled through C (pa68cc): link it with pa68cc" >&2; return 2;;
         link\ *) all+=("-l${m#link }");;
       esac
     done < <(facts "$f")
+    # (X268) every object of PA/68's was made under the manifest and the memory model of this installation, whose runtime was;
+    # an object without a record is of a compiler that wrote none
+    if [ $ours = 1 ] && [ "$manifest $memory" != "@MANIFEST@ @MEMORY@" ]; then
+      m="was made under manifest $manifest and memory model $memory"; [ -n "$manifest$memory" ] || m="has no record of the manifest it was made under"
+      echo "pa68nc: error E-MOD-23: the object $f $m, and this installation links under manifest @MANIFEST@ and memory model @MEMORY@: compile it again" >&2; apart=1
+    fi
   done
   [ $programs -ge 1 ] || { echo "pa68nc: no object of a particular program among the objects given (${list[*]}): give the program's object, or its text" >&2; return 2; }
   [ $programs -le 1 ] || { echo "pa68nc: the objects of $programs particular programs given (${list[*]}): a program is linked with one" >&2; return 2; }
+  [ $apart = 0 ] || return 1
   # (X235) the link through pa68link, the one link of every engine with the libraries of a program: the libraries named
   # (link pragmats, the interfaces read: -l; given with -lNAME: -u), each once in the order named, as needed whatever
   # the program's own text needs of them, and what the linker refuses in the words every engine uses; the names the

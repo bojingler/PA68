@@ -14,7 +14,13 @@
    the program 1).  It writes through write (2) and ends through _exit: before main nothing of the C library's buffered
    output is ready, and nothing of the program may run.  PA68_ISA below the build's level makes it fire on any
    processor, for its test (tests/tools/floor-check.py); tests/tools/baseline-check.py holds its functions (pa_start_...) to the baseline
-   in every object and program that links it. */
+   in every object and program that links it.
+   (X268) The same constructor answers `PROGRAM --pa68-record`, the word being the first and only argument: the record of every unit the
+   program is linked of, in the order of linking (spec/observability.md O-4.2; pa68c writes them into the section
+   pa68_record, whose bounds the linker gives).  Here, because here nothing of the program or its runtime has begun, and
+   because a program for another processor can say so too.  A start without the word costs one comparison; a tool of the
+   bootstrap stage has no such section and gets the word itself. */
+#include <errno.h>
 #include <unistd.h>
 #ifndef PA68_FLOOR
 #define PA68_FLOOR 3              /* the level the build is made for: x86-64-v4 3, x86-64-v3 2, x86-64 0 */
@@ -41,7 +47,31 @@ static void pa_start_say(const char *s) {
   size_t n = strlen(s);
   while (n > 0) { ssize_t k = write(2, s, n); if (k <= 0) break; s += k; n -= (size_t)k; }
 }
-__attribute__((constructor(101))) static void pa_start_check(void) {
+/* a refused write is a failure of the run, as the end of every program tells it (pa_x_end_output) */
+static void pa_start_put(const char *s) {
+  size_t n = strlen(s);
+  while (n > 0) {
+    ssize_t k = write(1, s, n);
+    if (k >= 0) { s += k; n -= (size_t)k; continue; }
+    if (errno == EINTR) continue;
+    pa_start_say("pa68: error F-transput: the standard output cannot be written: "); pa_start_say(strerror(errno)); pa_start_say("\n");
+    _exit(1);
+  }
+}
+extern const char __start_pa68_record[] __attribute__((weak)), __stop_pa68_record[] __attribute__((weak));
+static void pa_start_record(void) {   /* a line behind another, a zero byte behind each (an empty one: the byte C puts behind a text) */
+  const char *checks = NULL; int differ = 0;
+  for (const char *s = __start_pa68_record; s < __stop_pa68_record; s += strlen(s) + 1) {
+    if (!*s) continue;
+    pa_start_put(s); pa_start_put("\n");
+    if (strncmp(s, "record checks ", 14)) continue;
+    if (!checks) checks = s; else if (strcmp(s, checks)) differ = 1;
+  }
+  if (differ) pa_start_put("the units have different checks\n");   /* (pa68link --record says so too) */
+  _exit(0);
+}
+__attribute__((constructor(101))) static void pa_start_check(int argc, char **argv) {   /* (the C library gives a constructor what it gives main) */
+  if (argc == 2 && __start_pa68_record && !strcmp(argv[1], "--pa68-record")) pa_start_record();
   pa_isa_facts f; pa_start_read(&f);
   const char *v = getenv("PA68_ISA");
   int found = pa_start_decide(&f), asked = pa_start_asked(v), level = asked >= 0 && asked < found ? asked : found;

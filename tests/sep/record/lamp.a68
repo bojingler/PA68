@@ -1,0 +1,9 @@
+{ two lines of this source are written like lines of an interface's header, which ends before the source it holds:
+record manifest 8.8
+record checks none
+}
+MODULE Lamp = DEF
+  PUB PROC shine = (INT n) INT: n * 2;
+  PUB INT base := 5;
+  SKIP
+FED

@@ -11,6 +11,7 @@ Every switch of every tool, what the tools read and write, and the status they e
 | What do the checks do, and which are on? | [below](#the-checks) |
 | What does a status mean? | [below](#the-status-a-tool-ends-with) |
 | How is a program made, run and linked? | [options/programs.md](options/programs.md) |
+| Under which checks and which engine was a program made? | [options/programs.md](options/programs.md#under-what-a-program-was-made) |
 | What can a program's text ask for? | [options/pragmats.md](options/pragmats.md) |
 | Which environment variables are there? | [options/variables.md](options/variables.md) |
 

@@ -882,6 +882,7 @@ an interface `base.pa68i` beside it. The interface has
 #### What the header says
 
 - the format, the compiler, the engine and target, the standard environment's fingerprint, the profile;
+- the record of its object (`spec/observability.md` O-4.2);
 - the module, its key, the packet's file, the object, the digest;
 - the interfaces it requires with their digests;
 - how many values it has;
@@ -941,6 +942,9 @@ The digest covers what an accessor compiles and where it stands:
 
 The `abi` line is a hash of the interface's format, the compiler's version and the runtime's header.
 
+The record is not covered. What an accessor's compilation takes from it, the engine, the profile and the checks, stands in
+lines of its own.
+
 #### What changes the digest, and what a failure names
 
 A change of the private part that moves no carried text leaves it, and an accessor compiled before links with the new
@@ -977,6 +981,7 @@ in the particular program is `E-MOD-14`.
 | an interface that the compilation cannot use | `E-MOD-20` |
 | a declaration that an interface cannot describe | `E-MOD-21` |
 | objects that do not belong together, at compile time from the requirements, at the link by the digest's symbol | `E-MOD-9` |
+| an object made under another manifest version or memory-model mode, at compile time from its interface, at the link from its record | `E-MOD-23` |
 | a missing object | `E-MOD-2` |
 
 #### The checks

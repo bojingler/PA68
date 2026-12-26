@@ -1,0 +1,5 @@
+{ compiled with other checks than the rest: none by the switch, and what the pragmat adds }
+MODULE Shade = DEF PR check overflow PR
+  PUB PROC dim = (INT n) INT: n - 1;
+  SKIP
+FED

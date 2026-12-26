@@ -7,6 +7,11 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-26
 
+- **X268**: every object, interface and program says under what it was made: the version of the baseline manifest, the
+  profile, the memory model, the checks, the engine, and whether the optimiser has run. `PROGRAM --pa68-record` prints it,
+  for each unit of the program, and `pa68nc --pa68-record FILE` reads it from a file. A link refuses an object of another
+  manifest or memory model, or without a record, with `E-MOD-23`: until now objects of an earlier release were linked with
+  the runtime of this one without a word. Objects and interfaces made before must be compiled again.
 - **X266a**: `pa68nc -g` describes a native program to a debugger: `gdb` shows parameters, variables and identities with their
   modes, rows with their bounds, strings as text, structures by their fields, and says of a variable without a value
   that it has none. The program's code and data are the same with and without the switch. Unions, routine values and

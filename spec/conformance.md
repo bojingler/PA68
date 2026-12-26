@@ -758,7 +758,7 @@ There is no isolation check (section 7).
 
 | Construct | Status | Where a program meets it |
 |---|---|---|
-| a record in every artifact, asked with `--pa68-record`, and compared (O-4.2) | not provided | a part of it is there under another name (below); `E-MOD-23` is never issued |
+| a record in every artifact, asked with `--pa68-record`, and compared (O-4.2) | yes | `PROGRAM --pa68-record`, `pa68nc --pa68-record FILE`; `E-MOD-23` (`tests/sep/record/run.sh`; below) |
 | a dump of every stage, by a tool of its own (O-5.1 to O-5.3) | yes | `pa68lex`, `pa68skel`, `pa68parse`, `pa68modes`, `pa68ident`, `pa68coerce`, `pa68scope`, `pa68effects`, `pa68ir`; the C text by `pa68c` |
 | in the `coerced` dump the strengths and the balancing productions, in the `ir` dump the sharing classification and the effect class (O-5.3) | excluded | not in 1.0: the dumps show the coercions and the instructions without them |
 | the language code of the debug information, `#line` directives in the C text; for native programs the entities of the constructs, and the package for gdb (O-7) | otherwise | with `-g`: in the native text all but the values of `UNION`, `PROC` and `FUT` and of identifiers of routines around; in the C text the directives alone (`doc/native/debugging.md`); no package |
@@ -768,12 +768,16 @@ There is no isolation check (section 7).
 
 | Artifact | What it records |
 |---|---|
-| an object, an executable | its kind, its engine, its libraries and the C functions taken for pure, in the section `.pa68` |
-| an interface | the engine, the profile and the checks, in its header |
+| an object, an executable | the record, in the section `pa68_record`; its kind, its engine, its libraries and the C functions taken for pure, in the section `.pa68` |
+| an interface | the record of its object, in its header |
 
-None records the manifest version, the memory-model mode, the selection of dynamic isolation or the optimisation level.
+The record names the manifest version, the profile, the memory-model mode, the checks, the selection of dynamic isolation,
+the engine, and whether the optimiser has run.
 
-`--pa68-record` is an unknown switch of the tools (status 2), and an executable takes it for an argument of the program.
+`--pa68-record` is a switch of `pa68nc` and `pa68cc`. To every other tool it is unknown (status 2).
+
+An installation's `pa68run` and `pa68i` are programs of PA/68 themselves: given the word alone, they answer with their own
+record.
 
 ### Sessions and separate compilation
 

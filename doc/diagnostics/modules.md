@@ -84,6 +84,18 @@ A packet that is compiled apart is one module text. What its interface cannot de
 - a second name for a routine whose mode cannot be written as a declarer, because it holds itself;
 - more nodes than the positions in an object can tell apart.
 
+### `E-MOD-23`
+
+Every object says under which version of the baseline manifest it was made, and under which memory model. The objects of a
+program and the runtime they are linked with must agree on both.
+
+| Told | What does not fit |
+|---|---|
+| by the compiler | the interface of a module, whose object the program would be linked with |
+| at the link | an object, or one that has no record: an earlier compiler made it |
+
+Compile it again. [`--pa68-record`](../options/programs.md#under-what-a-program-was-made) shows what an object says.
+
 ## C functions
 
 ### `E-FFI-2`

@@ -173,6 +173,11 @@ def main():
             for switch in (("-o", "-L") if tool in ("pa68nc", "pa68cc") else ("-L",)):
                 p = ask(tool, "--standard", prelude, "probe.a68", switch) if tool in ("pa68nc", "pa68cc") else ask(tool, "--standard", prelude, switch)
                 if not refused(p, "the switch %s needs a value" % switch): bad.append("%s %s last: status %s, %r (status 2 and \"needs a value\" are expected)" % (tool, switch, p.returncode, p.stderr[:160]))
+        # (X268) the record of a file: a switch of the wrappers that make one, their first word, with one file; no other tool has it
+        for tool in sorted(takes) + sorted(behind):
+            p = ask(tool, "--pa68-record") if tool in ("pa68nc", "pa68cc") else ask(tool, "--pa68-record", "probe.a68")
+            want = "the switch --pa68-record takes one object, interface or program" if tool in ("pa68nc", "pa68cc") else "unknown switch --pa68-record"
+            if not refused(p, want): bad.append("%s --pa68-record: status %s, %r %r (status 2 and one line, %s, are expected)" % (tool, p.returncode, p.stdout[:40], p.stderr[:160], want))
         # (X143) every engine that runs a program hands it the words behind its file, switches of its own among them
         gnu = os.path.join(repo, "rt/prelude/ga68compat.a68")
         open(os.path.join(scratch, "words.a68"), "w").write('BEGIN FOR i FROM 2 TO argc DO puts ("[" + argv (i) + "]" + REPR 10) OD;\n'

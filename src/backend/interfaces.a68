@@ -225,7 +225,7 @@ DEF
     END;
   COMMENT (M3, plan/m3_design.md 4) the interface of a packet compiled for linking: the header, the declarations packet, the
     source.  The places go to the emitter through link_places (slot of the module's routine to place) and link_digest COMMENT
-  PUB PROC write_interface = (Program p, ModeTable mt, IrUnit u, IdentResult id, ScopeResult sc, [] INT lend_facts, [] INT source_modes, [] INT operators, STRING file, STRING src, STRING output, BOOL native, STRING triple, BOOL gnu, INT check_bits) STRING:
+  PUB PROC write_interface = (Program p, ModeTable mt, IrUnit u, IdentResult id, ScopeResult sc, [] INT lend_facts, [] INT source_modes, [] INT operators, STRING file, STRING src, STRING output, BOOL native, STRING triple, BOOL gnu, INT check_bits, [] STRING record) STRING:
     BEGIN [] TOKEN toks = tokens OF p; [] INT match = match OF p; [] Node nodes = nodes OF p; [] STRING syms = symbols OF p;
           [] Unit units = units OF p; [] Routine routines = routines OF u; [] Instr instrs = instrs OF u;
           [] Decl decls = decls OF id; [] INT env_of_node = env_of_node OF sc, env_of_decl = env_of_decl OF sc;
@@ -638,7 +638,7 @@ DEF
           [] STRING decl_lines = text_lines (decl_text); [] STRING src_lines = text_lines (src);
           STRING head := interface_format + newline_char + "module " + module + newline_char + "key " + key + newline_char + "file " + file_seen + newline_char
                           + "digest " + digest + newline_char + "abi " + interface_abi + newline_char + "engine " + engine + newline_char
-                          + "standard " + standard_fingerprint + newline_char + "options " + options_line + newline_char + "checks " + checks_line + newline_char + "object " + on_a_line (object) + newline_char
+                          + "standard " + standard_fingerprint + newline_char + "options " + options_line + newline_char + "checks " + checks_line + newline_char + lines_text (record, 1, UPB record, 0) + "object " + on_a_line (object) + newline_char
                           + requires + "values " + whole (nplaces, 0) + newline_char + (link = "" | "" | "link " + link + newline_char) + (stack = "" | "" | "stack " + stack + newline_char)
                           + (uses = "" | "" | "uses " + uses + newline_char)
                           + (markdown | "markdown yes" + newline_char | "")

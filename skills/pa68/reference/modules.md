@@ -251,6 +251,11 @@ A module in a file of its own may be compiled by itself: `pa68nc -c` writes its 
 links the object; the program runs as fast as one compiled whole, and its access clause invokes the module once.
 What is not built yet for such modules is in `spec/modules.md`, section 10.
 
+`pa68nc --pa68-record scale.o` shows under what an object, an interface or a program was made: the checks, the engine,
+whether the optimiser has run. A program answers `./prog --pa68-record` itself, for each of its units. Where the checks
+of the units differ, the last line says so. That is the first thing to look at when a module fails a check, or misses one,
+in one program and not in another.
+
 ```algol68 module scale.a68
 MODULE Scale =
 DEF

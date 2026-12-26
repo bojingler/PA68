@@ -142,7 +142,9 @@ BEGIN
     declares, and the runtime's helpers ask them by node.  A program of one compilation: one set }
   apply_unit_pragmats (units OF p, nodes OF p, symbols OF p, heads OF p, 1, UPB units OF p, checks);
   [] INT unit_checks = units_checks_of (units OF p, heads OF p, check_bits_of (checks));
-  STRING interface_text = (module_unit | write_interface (p, t, u, id, sc, lend_facts OF e, mode_of_unit OF c, operator_of OF c, program, read_or_die (program, 2), output, native, name OF tg, gnu OF options, check_bits_of (checks)) | "");
+  # (X268) the record of what this compilation makes: in its text (below), and in the interface #
+  [] STRING record = artifact_record ((module_unit | "module " + module_indication (units OF p, nodes OF p, symbols OF p, UPB units OF p) | "program"), interface_engine, report_profile, optimising, checks);
+  STRING interface_text = (module_unit | write_interface (p, t, u, id, sc, lend_facts OF e, mode_of_unit OF c, operator_of OF c, program, read_or_die (program, 2), output, native, name OF tg, gnu OF options, check_bits_of (checks), record) | "");
   [1 : 0] STRING no_unit_prefixes;   # (a whole program: every routine under the one prefix) #
   IF for_debugging THEN   { (X266) the names as the sources spell them, the program before its modules }
     [] Unit us = units OF p; REF [] TOKEN toks = HEAP [1 : UPB tokens OF p] TOKEN := tokens OF p;
@@ -236,6 +238,13 @@ BEGIN
           FI
         FI
   END;
+  COMMENT (X268) the record in the section pa68_record: a line a fact, a zero byte behind each.  Loaded, so that a program answers
+    --pa68-record from its own storage (rt/c/pa68start.c), and named as a C identifier, so that the linker gives the
+    bounds of the section: the records of all units, in the order of linking.  The runtime's core is no unit of a program COMMENT
+  IF NOT runtime_unit THEN
+    head +:= (native | lines_of ("        .pushsection pa68_record," + REPR 34 + "a" + REPR 34 + ",@progbits" + newline_char, "        .asciz " + REPR 34, record, REPR 34 + newline_char, "        .popsection" + newline_char)
+              | lines_of ("static const char pa_record[] __attribute__((section(" + REPR 34 + "pa68_record" + REPR 34 + "), used, aligned(1))) =", " " + REPR 34, record, REPR 92 + "0" + REPR 34, ";" + newline_char))
+  FI;
   IF NOT module_unit AND NOT runtime_unit THEN
     IF vec_given THEN head +:= recorded ("pa_vec_default", vec_list) FI;
     IF vec_memory_given THEN head +:= recorded ("pa_vec_memory_default", vec_memory) FI;

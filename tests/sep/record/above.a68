@@ -1,0 +1,5 @@
+{ a module over Lamp, compiled apart }
+MODULE Above = ACCESS Lamp DEF
+  PUB PROC twice = INT: shine (base) * 2;
+  SKIP
+FED

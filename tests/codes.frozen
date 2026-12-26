@@ -245,7 +245,7 @@ end
 block 1.0.0-beta.1
 E-EFF-100        told      -   a mode declared outside an `ASYNC` clause or a pure routine text and applied inside it, a bound of which is elaborated as a routine of its own
 E-IR-100         guard     -   a value of a module compiled apart whose place in the interface is not the place the lowering gives it
-E-MOD-23         reserved  -   linked units whose records disagree on the manifest version or the memory-model mode
+E-MOD-23         told      -   linked units whose records disagree on the manifest version or the memory-model mode
 E-MODE-148       told      -   a value, or values that stand together, too large for an engine to lay out
 E-SYN-100        told      -   units separated by commas where a series is due
 end

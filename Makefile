@@ -1249,7 +1249,7 @@ install: all $(addprefix $(S1)/,$(SHIPPED_S1))
 >   $(PREFIX)/share/doc/pa68
 > install -m 755 $(addprefix $(S0)/,$(filter-out $(SHIPPED_S1),$(PROGRAMS))) $(addprefix $(S1)/,$(SHIPPED_S1)) $(S0)/pa68devices $(PREFIX)/bin/
 > for w in $(INSTALL_WRAPPERS); do \
->   sed -e 's|@RTREL@|../lib/pa68|g' -e 's|@CC@|$(CC)|g' -e 's|@TARGET@|$(PA68_TARGET)|g' -e 's|@CFLAGS@|$(PA68_CFLAGS)|g' tools/$$w.in > $(PREFIX)/bin/$$w.new \
+>   sed $(RECORD_WORDS) -e 's|@RTREL@|../lib/pa68|g' -e 's|@CC@|$(CC)|g' -e 's|@TARGET@|$(PA68_TARGET)|g' -e 's|@CFLAGS@|$(PA68_CFLAGS)|g' tools/$$w.in > $(PREFIX)/bin/$$w.new \
 >   && chmod 755 $(PREFIX)/bin/$$w.new && mv $(PREFIX)/bin/$$w.new $(PREFIX)/bin/$$w || exit 1; done
 > if [ -f $(S0)/cpu.tune ]; then install -m 644 $(S0)/cpu.tune $(PREFIX)/bin/; fi
 > install -m 644 $(RT)/libpa68rt.a $(RT)/libpa68sys.a $(RT)/pa68main.o $(RT)/pa68start.o $(RT)/pa68ffinames.txt $(PREFIX)/lib/pa68/
@@ -1435,11 +1435,13 @@ endif
 # (X135) the runtime from the tools of the build directory (the wrappers name no directory: they find theirs)
 RTREL := ../rt
 # the compile-and-link driver and the compile-run-remove engine wrapper, instantiated from tools/*.in
-$(S0)/pa68cc: tools/pa68cc.in Makefile | $(S0)
-> sed -e 's|@RTREL@|$(RTREL)|g' -e 's|@CC@|$(CC)|g' -e 's|@TARGET@|$(PA68_TARGET)|g' -e 's|@CFLAGS@|$(PA68_CFLAGS)|g' $< > $@
+# (X268) what the wrappers hold the objects of a link to: the manifest and the memory model of this build (MANIFEST and MEMORY_MODEL, below)
+RECORD_WORDS = -e 's|@MANIFEST@|$(MANIFEST)|g' -e 's|@MEMORY@|$(MEMORY_MODEL)|g'
+$(S0)/pa68cc: tools/pa68cc.in Makefile src/syntax/compilation.a68 | $(S0)
+> sed $(RECORD_WORDS) -e 's|@RTREL@|$(RTREL)|g' -e 's|@CC@|$(CC)|g' -e 's|@TARGET@|$(PA68_TARGET)|g' -e 's|@CFLAGS@|$(PA68_CFLAGS)|g' $< > $@
 > chmod +x $@
-$(S0)/pa68nc: tools/pa68nc.in Makefile | $(S0)
-> sed -e 's|@RTREL@|$(RTREL)|g' -e 's|@CC@|$(CC)|g' -e 's|@TARGET@|$(PA68_TARGET)|g' -e 's|@CFLAGS@|$(PA68_CFLAGS)|g' $< > $@
+$(S0)/pa68nc: tools/pa68nc.in Makefile src/syntax/compilation.a68 | $(S0)
+> sed $(RECORD_WORDS) -e 's|@RTREL@|$(RTREL)|g' -e 's|@CC@|$(CC)|g' -e 's|@TARGET@|$(PA68_TARGET)|g' -e 's|@CFLAGS@|$(PA68_CFLAGS)|g' $< > $@
 > chmod +x $@
 $(S0)/pa68nrun: tools/pa68nrun.in Makefile | $(S0)
 > sed -e 's|@RTREL@|$(RTREL)|g' $< > $@
@@ -1477,10 +1479,15 @@ $(S0)/pa68crun: tools/pa68crun.in Makefile | $(S0)
 # wrapper answers --version with its own name, that version and the release of the specification it implements
 VERSION := $(shell sed -n 's/.*PUB STRING pa68_version = "\([^"]*\)".*/\1/p' src/sysio/sysio.a68)
 SPECIFICATION := $(shell sed -n 's/.*PUB STRING pa68_specification = "\([^"]*\)".*/\1/p' src/sysio/sysio.a68)
+# (X268) the manifest's version and the memory model, which every record names (spec/observability.md O-4.2)
+MANIFEST := $(shell sed -n 's/.*PUB STRING pa68_manifest = "\([^"]*\)".*/\1/p' src/syntax/compilation.a68)
+MEMORY_MODEL := $(shell sed -n 's/.*PUB STRING pa68_memory_model = "\([^"]*\)".*/\1/p' src/syntax/compilation.a68)
 version:
 > @echo $(VERSION)
 check-version: stage0 runtime
 > test -n "$(VERSION)" && grep -q "^## Release $(SPECIFICATION) " spec/foundation_specification.md
+> test -n "$(MANIFEST)" && grep -q '^\*\*Manifest version:\*\* $(MANIFEST) ' spec/manifest.md || { echo "VERSION FAIL: the records say manifest $(MANIFEST), and spec/manifest.md is of another version"; exit 1; }
+> test -n "$(MEMORY_MODEL)" && sed -n '/^### 8.2 /,/^### 8.3 /p' spec/manifest.md | grep -q '^The default mode is $(MEMORY_MODEL) ' || { echo "VERSION FAIL: the records say memory model $(MEMORY_MODEL), and section 8.2 of spec/manifest.md has another"; exit 1; }
 > for t in $(PROGRAMS) pa68cc pa68nc pa68crun pa68nrun pa68jrun pa68tune pa68devices; do \
 >   got=$$($(S0)/$$t --version); [ "$$got" = "$$t (PA/68) $(VERSION), Foundation Specification $(SPECIFICATION)" ] || { echo "VERSION FAIL: $$t says: $$got"; exit 1; }; done
 > echo "version: $(VERSION), every tool says so"

@@ -57,6 +57,7 @@ Without `-o` the program is `a.out`.
 | `-L DIR` | a directory for the linker, and for modules |
 | `-lNAME` | a library for the linker |
 | `*.o` | an object to link |
+| `--pa68-record FILE` | prints [under what FILE was made](#under-what-a-program-was-made); it stands alone |
 
 They give everything else to the compiler. `pa68nc` reads `--target=` as well, for the assembler and the linker.
 
@@ -108,6 +109,54 @@ Each is one line on the standard error.
 | a module's object that is named and is not there, or is not given (`E-MOD-2`) | 1 |
 | an object compiled against another interface than the one there is (`E-MOD-9`) | 1 |
 | the object of a module that the program does not use (`E-MOD-9`) | 1 |
+| an object made under another version of the baseline manifest, or without a record of it (`E-MOD-23`) | 1 |
+
+## Under what a program was made
+
+Every program, object and interface has a record of it. A program that is given `--pa68-record` and nothing else prints its
+own and ends:
+
+```algol68 program greet.a68
+BEGIN print (("Hello", newline)) END
+```
+```output
+Hello
+```
+
+```sh run
+"$PA68"/pa68nc --check=all greet.a68 -o greet
+./greet --pa68-record
+```
+```output
+record unit program
+record manifest 0.1
+record profile extended
+record memory-model SC-IA
+record checks bounds,overflow,real
+record dynamic-isolation none
+record engine native x86_64-linux-gnu
+record optimised no
+```
+
+`spec/observability.md` O-4.2 says what each line means.
+
+### Several units
+
+A program that was linked with modules prints the lines of each unit, in the order of linking. Where their checks differ,
+the last line is `the units have different checks`.
+
+### Files
+
+`pa68nc --pa68-record FILE`, or `pa68cc`, prints the record of an object, an interface or a program without running it. A
+file that has none is told, with status 2.
+
+### A program with such an argument of its own
+
+With any other argument beside it, the word is the program's own. The engines that run a text (`pa68run`, `pa68i`,
+`pa68jrun`) hand it over in any case, because they make no program.
+
+`pa68run` and `pa68i` of an installation are programs of PA/68 themselves. Given the word alone, they say under what they
+were made.
 
 ## Measuring the machine
 

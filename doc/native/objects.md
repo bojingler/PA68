@@ -33,6 +33,22 @@ in small letters.
 The section `.pa68` is not loaded. It says whether the object is a program or a module, of which engine, with which
 libraries, and which C functions its text takes for pure. The wrappers read it at the link.
 
+### The record
+
+The section `pa68_record` has the record of the unit (`spec/observability.md` O-4.2). `artifact_record` in
+`src/syntax/compilation.a68` makes its lines once a compilation, for the text and for the interface.
+
+The linker puts the records of all units behind one another. It names both ends of the section, `__start_pa68_record` and
+`__stop_pa68_record`.
+
+The constructor in `rt/c/pa68start.c` answers `--pa68-record` from there, before anything of the runtime begins. Another
+start pays one comparison.
+
+`pa68link --record` reads the section of a file. The wrappers hand their `--pa68-record` to it.
+
+The compiler, for an interface, and the wrappers, for every object of a link, compare the manifest version and the memory
+model with the installation's (`E-MOD-23`). `make check-version` holds the installation's to `spec/manifest.md`.
+
 ### Places
 
 The definitions of the module's outermost range are ranked by position, in the object as in the interface. They are the
