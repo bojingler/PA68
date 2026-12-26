@@ -483,6 +483,7 @@ pub extern "C" fn pa68_sys_flush_end(code: *mut i32) -> i32 {
 #[no_mangle]
 pub extern "C" fn pa68_sys_flush_done() {
     if pa68_out_held.load(Ordering::Relaxed) == 0 { return; }          // nothing held: no lock is taken
+    let _errno = gc::KeptErrno::here();   // (X267) the write stands before a call of a C function, which may be the read of errno
     let mut ls = lines();
     write_done(&mut ls);
     count_pending(&ls);

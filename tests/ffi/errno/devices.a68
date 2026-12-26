@@ -1,0 +1,26 @@
+COMMENT The number a C function has left in errno, read behind its call by c_errno (spec/foreign_interface.md 5.5), where
+  rows lie on a device: between the call and the read the program reads such a row, which comes home by a fault or a
+  copy, a device computes, and rows are copied; what lies on the device comes home before a call of a C function, which
+  finds errno as clear_c_errno has left it.  Run with a simulated device by tests/tools/errno-check.py COMMENT
+PR link "pa68ffierrno" PR
+ACCESS CTEXTS, ROWS, PARALLEL
+BEGIN
+  PROC (INT) INT c_fail = NEST C "errno_fail"; PROC INT c_found = NEST C "errno_found";
+  PROC (INT) INT c_found_late = NEST BLOCKING C "errno_found_late";
+  INT n = 200000; INT right := 0, zeros := 0, late := 0, faults := 0; REAL s := 0.0;
+  FOR turn TO 10 DO
+    REF [] REAL a = VEC [1 : n] REAL, b = VEC [1 : n] REAL;
+    FOR i TO n DO a[i] := i; b[i] := turn OD;
+    REF [] REAL c = VEC [1 : n] REAL; c := a + b;
+    VOID (c_fail (60 + turn)); s +:= c[n] + c[1];
+    IF c_errno = 60 + turn THEN right +:= 1 FI;
+    VOID (c_fail (80 + turn)); c := b * b; REF [] REAL d = VEC [1 : n] REAL; d := c;
+    IF c_errno = 80 + turn THEN right +:= 1 FI;
+    VOID (c_fail (100 + turn)); [] REAL made = a * b; REAL there = made[n % 2];   # (the row as the device has made it, no copy) #
+    IF c_errno = 100 + turn AND there = (n % 2) * turn THEN faults +:= 1 FI;
+    c := a * b; clear_c_errno; IF c_found = 0 THEN zeros +:= 1 FI;
+    c := a - b; clear_c_errno; IF c_found_late (0) = 0 AND c_errno = 1 THEN late +:= 1 FI;
+    s +:= sum_real (c) + c[2]
+  OD;
+  print (("right ", whole (right, 0), " zeros ", whole (zeros, 0), " late ", whole (late, 0), " by a fault ", whole (faults, 0), " sum ", fixed (s, 0, 1), newline))
+END

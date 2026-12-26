@@ -102,6 +102,24 @@ use std::os::raw::c_void;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Mutex;
 
+/// (X267, D140) C's `errno` as the program's last call of a C function left it, over work of the runtime's own that may
+/// change it: read where the value is made, written back where it goes (`KEEP_ERRNO` in rt/c/pa68par.c is the same for C).
+pub struct KeptErrno(i32);
+#[cfg(target_os = "linux")]
+extern "C" { fn __errno_location() -> *mut i32; }
+impl KeptErrno {
+    #[cfg(target_os = "linux")]
+    pub fn here() -> KeptErrno { KeptErrno(unsafe { *__errno_location() }) }
+    #[cfg(not(target_os = "linux"))]
+    pub fn here() -> KeptErrno { KeptErrno(0) }
+}
+impl Drop for KeptErrno {
+    #[cfg(target_os = "linux")]
+    fn drop(&mut self) { unsafe { *__errno_location() = self.0; } }
+    #[cfg(not(target_os = "linux"))]
+    fn drop(&mut self) {}
+}
+
 const SPAN_SHIFT: usize = 18;
 const SPAN_SIZE: usize = 1 << SPAN_SHIFT;
 const HEADER: usize = 16;
@@ -980,6 +998,7 @@ impl Gc {
     /// otherwise a new one, which is a mapping beyond the domain's first and raises the reserve as a new arena does
     /// (the review of X172a: F5, F6).
     fn new_span(&mut self, d: usize, bytes: usize, block: usize, class: usize) -> *mut Span {
+        let _errno = KeptErrno::here();   // (memory asked of the system between a call of a C function and c_errno)
         let s = source_of(d);
         let library = self.dr(s).library;
         let mapped = class == LARGE && bytes >= MAP_MIN;
@@ -1055,6 +1074,12 @@ impl Gc {
             if unsafe { (*sp).fresh < (*sp).nblocks } { return sp; }
             self.dm(d).tails[c].pop();
         }
+        self.tail_made(d, c)
+    }
+    #[cold]
+    #[inline(never)]
+    fn tail_made(&mut self, d: usize, c: usize) -> *mut Span {   // (X267: apart, so that the way of every block stays short)
+        let _errno = KeptErrno::here();   // (the span's memory, and the list's)
         let sp = self.new_span(d, SPAN_SIZE, CLASSES[c], c);
         if !sp.is_null() { self.dm(d).tails[c].push(sp); }
         sp
@@ -1315,7 +1340,10 @@ impl Gc {
             CACHE.with(|cell| {
                 let cache = unsafe { &mut *cell.get() };
                 if cache.free[c] == 0 && cache.next[c] == cache.paid[c] {
-                    if cache.paid[c] < cache.end[c] { self.pay(cache, c); } else { let _g = LOCK.lock().unwrap(); self.refill(cache, c); }
+                    if cache.paid[c] < cache.end[c] { self.pay(cache, c); } else {
+                        let _errno = KeptErrno::here();   // (a lock another thread holds is waited for by a call of the system)
+                        let _g = LOCK.lock().unwrap(); self.refill(cache, c);
+                    }
                 }
                 let b = if cache.free[c] != 0 {
                     let b = cache.free[c];
@@ -1330,6 +1358,7 @@ impl Gc {
             })
         } else {
             if !takes_part() { not_taking_part(); }   // (X229)
+            let _errno = KeptErrno::here();
             let _g = LOCK.lock().unwrap();
             self.alloc(0, size, layout, count)
         }

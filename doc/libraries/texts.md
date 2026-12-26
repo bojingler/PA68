@@ -241,9 +241,36 @@ good day
 
 `spec/foreign_interface.md` describes the calls of C functions.
 
+### The error number behind a call
+
+Many C functions say by their result that they have failed, and leave the reason in `errno`.
+
+| Routine | What it does |
+|---|---|
+| `c_errno` | yields the number that the program's last call of a C function left |
+| `clear_c_errno` | sets it to 0, for a function whose result alone does not tell an error, such as `strtol` |
+| `c_error_text (n)` | yields the C library's text for a number |
+
+```algol68 program
+ACCESS CTEXTS
+BEGIN
+  PROC (REF BITS8) INT32 c_chdir = NEST C "chdir";   { int chdir (const char *) }
+  IF c_chdir (c_string ("/no/such/directory")[1]) < SHORT 0 THEN
+    INT error = c_errno;
+    print ((whole (error, 0), ": ", c_error_text (error), newline))
+  FI
+END
+```
+```output
+2: No such file or directory
+```
+
+Read it before the next call of a C function, before transput, and before the program waits for a task: [how long the
+number holds](../foreign.md#when-a-c-function-reports-an-error).
+
 ### Which of them are pure
 
-`text_in` is. The other three are not, so a deterministic body cannot call them.
+`text_in` is. The others are not, so a deterministic body cannot call them.
 
 ## Using them well
 

@@ -45,6 +45,9 @@ CHARTABLES identifier upperranges
 CHARTABLES identifier upperto
 CHARTABLES identifier xdigitranges
 CTEXTS identifier bytesat
+CTEXTS identifier cerrno
+CTEXTS identifier cerrortext
+CTEXTS identifier clearcerrno
 CTEXTS identifier cstring
 CTEXTS identifier textat
 CTEXTS identifier textin

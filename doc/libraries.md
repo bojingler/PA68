@@ -49,7 +49,7 @@ green
 What a module publicizes is a `PURE PROC` or a `PURE OP`. So it may be used in a `DPAR`, a `DPAR FOR`, an `ASYNC` clause
 and a pure routine.
 
-The exceptions are three routines of `CTEXTS` that call C or make storage for it.
+The exceptions are the routines of `CTEXTS` but `text_in`: they call C or make storage for it.
 
 ### Results do not depend on engine or workers
 

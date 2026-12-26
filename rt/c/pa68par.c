@@ -18,6 +18,7 @@
    parked or has stopped at a poll with its roots published, scans them all (pa_x_collect in rt/c/pa68main.c) and
    releases them. */
 #define _GNU_SOURCE
+#include <errno.h>
 #include <fcntl.h>
 #include <time.h>
 #include <pthread.h>
@@ -87,6 +88,17 @@ static __thread sigjmp_buf device_jb;   /* (V7b) below: where a failure on that 
 static int may_unwind(uintptr_t pc);                       /* (X203b) below: 1 to the running task's entry, 2 to the session's input's, 0 not at all */
 static void unwind_exhausted(int target) __attribute__((noreturn));
 static pa_task *pa_cur_task_now(void);                     /* (X203b) below: the task the thread runs, NULL none */
+/* (X267, D140) C's errno is the program's between a call of a C function and the read of it (c_errno of the library's module
+   CTEXTS; spec/foreign_interface.md 5.5): where the runtime works between the two on its own account, a poll with its
+   collection, the ends of a call marked BLOCKING, a trampoline's, a fault that a device's memory causes, it leaves the
+   value as it found it.  KEEP_ERRNO at the head of a block does that.  The value lies on the stack in use, a fiber's where
+   a constituent runs, and goes with it: a block that begins on a helper thread and ends on the main thread gives the main
+   thread the helper's value.  So each thread's errno is asked by a call (never by an address kept over a switch), and
+   an ordinary call pays nothing: the emitted text has no part in it */
+__attribute__((noinline)) int pa_x_errno_here(void) { return errno; }
+__attribute__((noinline)) void pa_x_errno_back(int kept) { errno = kept; }
+static inline __attribute__((always_inline)) void errno_goes_back(const int *kept) { pa_x_errno_back(*kept); }   /* (in place, so that the value needs no address: a frame with one is guarded at every entry) */
+#define KEEP_ERRNO __attribute__((cleanup(errno_goes_back))) const int errno_kept = pa_x_errno_here()
 void pa_x_poll_room(void);                                 /* (X203b) below: a poll near the end of a stack is its end */
 static __thread int stack_ended = 0;                       /* (X203b) for the landing: 1 the thread's own stack ended, 2 a fiber's */
 static __thread uintptr_t stack_end_at = 0, stack_end_top = 0;   /* (X203b) where it ended, and the top of that stack */
@@ -250,7 +262,7 @@ extern int pa_x_vec_fault(void *address) __attribute__((weak));   /* (X172c) the
 static void foreign_fault(int sig, siginfo_t *si, void *context);   /* (X267) below: a fault that is not the stack's end */
 static void stack_fault(int sig, siginfo_t *si, void *context) {
   if (sig != SIGSEGV) { foreign_fault(sig, si, context); return; }
-  if (pa_x_vec_fault && pa_x_vec_fault(si->si_addr)) return;   /* (X172c) shared memory a device held: brought home, the instruction runs again */
+  { KEEP_ERRNO; if (pa_x_vec_fault && pa_x_vec_fault(si->si_addr)) return; }   /* (X172c) shared memory a device held: brought home, the instruction runs again */
   uintptr_t at = (uintptr_t)si->si_addr, sp = (uintptr_t)((ucontext_t *)context)->uc_mcontext.gregs[REG_RSP];
   /* (X203) the stack in use: the thread's own, a fiber's, or none known (the main thread's without a limit: Q6) */
   int fiber = 0, end, mapped = 0;
@@ -615,7 +627,7 @@ static void look(void) {
   ack();
 }
 static void cancellation_point(void) { look(); if (stops(pa_cur_task)) { abandon_open(); pa_longjmp(pa_task_jb, 2); } }   /* never in the user task: it is no child */
-void pa_x_cancel_poll(void) { pa_x_poll_room(); cb_serve_at_wait(); cancellation_point(); }   /* the C backend's poll at loop heads (no collection there); (X203b) the room first */
+void pa_x_cancel_poll(void) { KEEP_ERRNO; pa_x_poll_room(); cb_serve_at_wait(); cancellation_point(); }   /* the C backend's poll at loop heads (no collection there); (X203b) the room first */
 /* a call of a C function that may wait (NEST BLOCKING C, spec/foreign_interface.md 5.3; F6b): only the user task makes
    one (its routine is an unqualified PROC, which no deterministic body may call), on the main thread.  For the call
    the thread is no active worker: its roots are published as at a wait in the pool, so that a collection another
@@ -628,12 +640,13 @@ extern _Atomic int32_t pa_vec_away;  /* below (X172d) */
 void pa_x_vec_home(void);
 static int fiber_call_home(void);   /* below: 1 on a helper thread: the constituent goes back to the main thread, on which this returns */
 static int parked_for_call = 0;     /* the main thread has left the count for a call it makes in place (main thread only) */
+static __attribute__((noinline)) void park_call(void) { KEEP_ERRNO; lock(); park_begin(); unlock(); parked_for_call = 1; }   /* (X267: apart, so that a program of one thread pays nothing for the frame) */
+static __attribute__((noinline)) void park_call_end(void) { KEEP_ERRNO; parked_for_call = 0; lock(); park_end(); unlock(); }
 void pa_x_block_begin(void) {
   if (pa68_out_held) pa68_sys_flush_done();   /* (X76) what the program wrote before the function writes or waits: here, since nothing stands between this and the function */
   if (pa_vec_away) pa_x_vec_home();           /* (X172d) what lies on a device comes home before the function may give it to the system */
   if (fiber_call_out()) return;
-  if (!threads_started) return;
-  lock(); park_begin(); unlock(); parked_for_call = 1;
+  if (threads_started) park_call();
 }
 /* (X172d) a wait for a device as a computation (the layer of devices, plan/x172_design.md 7.4): the thread leaves the active
    workers, its roots published, so that a collection another worker starts goes on; coming back it waits out a collection
@@ -644,8 +657,7 @@ void pa_x_wait_begin(void) { if (!threads_started) return; lock(); park_begin();
 void pa_x_wait_end(void) { if (!parked_for_wait) return; parked_for_wait = 0; lock(); park_end(); unlock(); }
 void pa_x_block_end(void) {
   if (fiber_call_home()) { cut_check(); return; }   /* (X215d: on the main thread again) */
-  if (!parked_for_call) return;
-  parked_for_call = 0; lock(); park_end(); unlock();
+  if (parked_for_call) park_call_end();
 }
 /* (X203b, F2) the handler of a fault, before it unwinds the main thread (an input of a compiled session) out of compiled
    code between pa_x_block_begin and the call: the park is given back as pa_x_block_end gives it back, while the frames
@@ -684,6 +696,7 @@ void pa_x_resume_world(void) {   /* the sweep cleared the flag: raised again whi
 
 /* ---- failure outcomes ---- */
 static pa_failure *new_failure(int status, const char *text, const char *note) {
+  KEEP_ERRNO;
   pa_failure *f = (pa_failure *)malloc(sizeof *f); size_t a = strlen(text), b = note ? strlen(note) : 0;
   f->status = status; f->text = (char *)malloc(a + b + 1); memcpy(f->text, text, a); if (note) memcpy(f->text + a, note, b); f->text[a + b] = 0;
   return f;
@@ -698,6 +711,7 @@ uint8_t pa_native_collects = 0;   /* (V7b, the review's F7) set where native cod
                                      C, whatever objects of the runtime it links.  The layer of devices collects only where it is set */
 __thread int pa_device_thread;   /* (V7b) this thread runs a body as a device would (pa_x_device_run): no worker's state is its own */
 static void raise_failure(pa_failure *f) {
+  const int left = errno;   /* (X267) a session's next input reads it (input_errno in rt/c/pa68jit.c) */
   /* (X215, D120) a failure that would leave a callback through the C frames waits for the call's return, the program's too: the
      reference engine cannot leave a C function in the middle, and no engine does */
   if (cb_bound && cb_bound->task == (void *)pa_cur_task) cb_hold(cb_bound, CB_FAIL, NULL, NULL, 0, f);
@@ -706,7 +720,7 @@ static void raise_failure(pa_failure *f) {
   if (pa_cur_task) { free_failure(pa_cur_task->failure); pa_cur_task->failure = f; pa_longjmp(pa_task_jb, 1); }
   if (session && pa_worker == 0) cb_left_inside();   /* (F8) the C functions the input is inside complete first: what they write comes before the failure */
   pa68_sys_flush(1); pa_write_cstr(2, f->text);
-  if (session) { if (pa_worker == 0) { cb_answer_left(); calls_at_an_end(f->status); } pa_status = f->status; free_failure(f); pa_longjmp(pa_stop_jb, 1); }   /* (F4: the threads it served go on first) */   /* (F6b-2: no function is left writing into the input's frames) */
+  if (session) { if (pa_worker == 0) { cb_answer_left(); calls_at_an_end(f->status); } pa_status = f->status; free_failure(f); errno = left; pa_longjmp(pa_stop_jb, 1); }   /* (F4: the threads it served go on first) */   /* (F6b-2: no function is left writing into the input's frames) */
   pa68_sys_exit(f->status);
 }
 void pa_x_raise_text(int status, const char *text) {
@@ -1445,7 +1459,9 @@ static int copy_work(void *ctx, int64_t i) {
 void pa_x_long_copy(void *dst, const void *src, size_t n) {   /* n bytes; the ranges do not overlap */
   copy_job job = { (char *)dst, (const char *)src, n, mem_slab, n >= mem_past_cache };
   int64_t nslabs = (int64_t)((n + mem_slab - 1) / mem_slab);
-  if (n < mem_long || !help_begin(copy_work, &job, nslabs, 1)) { memcpy(dst, src, n); return; }
+  if (n < mem_long) { memcpy(dst, src, n); return; }
+  KEEP_ERRNO;
+  if (!help_begin(copy_work, &job, nslabs, 1)) { memcpy(dst, src, n); return; }
   int fixed = mem_fixed > 0;
   int settled = fixed ? (mem_fixed < nworkers ? mem_fixed : nworkers) : mem_workers;   /* the participants this copy holds */
   int trying = 0, tried_up = 0, tried_down = 0, waited = 0, rounds = 0, first = settled;
@@ -2217,6 +2233,7 @@ static void dpar_for(pa_dpar_for_args *a, const void *dev, void *row, const void
 
 /* ---- futures ---- */
 pa_fut *pa_x_async(void (*run)(pa_fut *), pa_frame *env, void *args, int64_t scope, int64_t node) {
+  KEEP_ERRNO;
   pa_task *t = new_task(0, run, env, args, scope, node);
   t->path = path_of_future(node);
   if (nworkers > 1) spawn(t);   /* an idle worker may run it before it is awaited */
@@ -2609,7 +2626,7 @@ uint8_t pa_vec_on = 0;   /* (X172b) a device is attached and ready (rt/c/pa68vec
                             both paths, so that the native helpers and the C text ask it without bringing in the layer */
 _Atomic int32_t pa_vec_away = 0;          /* (X172d) granules of shared memory that lie on a device (the backends count them) */
 void (*pa_vec_home_hook)(void) = NULL;    /* (X172d) the layer's: every granule home (set where a device's shared memory is adopted) */
-void pa_x_vec_home(void) { void (*h)(void) = pa_vec_home_hook; if (h) h(); }   /* asked by native code before a C function is called, where pa_vec_away is not 0 */
+void pa_x_vec_home(void) { KEEP_ERRNO; void (*h)(void) = pa_vec_home_hook; if (h) h(); }   /* asked by native code before a C function is called, where pa_vec_away is not 0 */
 _Atomic int pa_calls_beside = 0;   /* calling constituents the main thread will run again (changed under mu): their functions run beside the program.
                                        Compiled code asks it before it lends a row to a parallel loop (X82: such a function may write into the row) */
 static pthread_cond_t home_cv = PTHREAD_COND_INITIALIZER;   /* a call has come home (under mu): the main thread may wait for it in the idle context */
@@ -2689,19 +2706,27 @@ static void to_idle(pa_fiber *start) {   /* the running fiber leaves the main th
   /* here again when this fiber runs again: on the main thread, or, handed over, on its helper */
   if (!helper_here()) cut_check();
 }
-static int fiber_call_out(void) {   /* on the main thread, at the begin of a call that may wait */
-  pa_fiber *me = cur_fiber;
-  if (me == &root_fiber ? atomic_load(&cb_live) == 0 : nfibers == 1) return 0;   /* no other constituent: the call is made in place (F6b-1); (X215d) but the
-                                                                                  root's goes to a helper while a trampoline lives, so that the main thread serves callbacks */
+static __attribute__((noinline)) int fiber_goes_out(pa_fiber *me) {
+  KEEP_ERRNO;
   lock(); me->state = FB_CALLING; pa_calls_beside++; unlock();
   handoff = me;
   to_idle(me->next ? me->next : all_fibers);
   return helper_here() != NULL;
 }
+static int fiber_call_out(void) {   /* on the main thread, at the begin of a call that may wait */
+  pa_fiber *me = cur_fiber;
+  if (me == &root_fiber ? atomic_load(&cb_live) == 0 : nfibers == 1) return 0;   /* no other constituent: the call is made in place (F6b-1); (X215d) but the
+                                                                                  root's goes to a helper while a trampoline lives, so that the main thread serves callbacks */
+  return fiber_goes_out(me);
+}
+static __attribute__((noinline)) void fiber_comes_home(pa_helper *h) {
+  KEEP_ERRNO;   /* (the function's, from the helper to the main thread) */
+  pa_fiber_switch(&h->job->sp, h->sp);
+}
 static int fiber_call_home(void) {   /* at the end of such a call: a helper leaves the fiber's stack, and the main thread goes on from here */
   pa_helper *h = helper_here();
   if (!h) return 0;
-  pa_fiber_switch(&h->job->sp, h->sp);
+  fiber_comes_home(h);
   return 1;
 }
 /* A constituent is not ended while its function has not returned (the review of this slice): the function writes into what
@@ -3028,13 +3053,15 @@ static pthread_mutex_t cb_mu = PTHREAD_MUTEX_INITIALIZER;
 static cb_chunk *_Atomic cb_chunks = NULL;           /* every chunk of records, for the collector */
 static __thread pa_cb_record *cb_free_list = NULL;   /* this thread's records not in use */
 extern void *pa_x_stub_take(void *record, void *entry); extern void pa_x_stub_end(void *stub); extern void *pa_x_stub_record(void *stub);
+static __attribute__((noinline)) void cb_records_made(void) {   /* (X267: errno kept, apart, so that the way of an ordinary callback stays short) */
+  KEEP_ERRNO;
+  cb_chunk *c = (cb_chunk *)calloc(1, sizeof *c);
+  if (!c) pa68_sys_exit(71);
+  for (int k = CB_CHUNK - 1; k >= 0; k--) { c->recs[k].next = cb_free_list; cb_free_list = &c->recs[k]; }
+  pthread_mutex_lock(&cb_mu); c->next = atomic_load(&cb_chunks); atomic_store(&cb_chunks, c); pthread_mutex_unlock(&cb_mu);
+}
 static pa_cb_record *cb_take(void) {
-  if (!cb_free_list) {
-    cb_chunk *c = (cb_chunk *)calloc(1, sizeof *c);
-    if (!c) pa68_sys_exit(71);
-    for (int k = CB_CHUNK - 1; k >= 0; k--) { c->recs[k].next = cb_free_list; cb_free_list = &c->recs[k]; }
-    pthread_mutex_lock(&cb_mu); c->next = atomic_load(&cb_chunks); atomic_store(&cb_chunks, c); pthread_mutex_unlock(&cb_mu);
-  }
+  if (!cb_free_list) cb_records_made();
   pa_cb_record *r = cb_free_list; cb_free_list = r->next; r->next = NULL;
   atomic_fetch_add(&cb_live, 1);
   return r;
@@ -3069,14 +3096,17 @@ void *pa_x_cb_for_call(const pa_proc *routine, void *adapter, int32_t bridged, c
    trampoline's.  Then it goes back */
 #define CB_RETIRED 1024
 static __thread pa_cb_record **cb_retired = NULL; static __thread int64_t cb_retired_head = 0, cb_retired_count = 0, cb_retired_cap = 0;
+static __attribute__((noinline)) int cb_retired_grown(void) {   /* (X267: errno kept, apart) */
+  KEEP_ERRNO;
+  int64_t cap = cb_retired_cap ? 2 * cb_retired_cap : CB_RETIRED + 1;
+  pa_cb_record **ring = malloc((size_t)cap * sizeof *ring);
+  if (!ring) return 0;
+  for (int64_t k = 0; k < cb_retired_count; k++) ring[k] = cb_retired[(cb_retired_head + k) % cb_retired_cap];
+  free(cb_retired); cb_retired = ring; cb_retired_cap = cap; cb_retired_head = 0;
+  return 1;
+}
 static int cb_retired_push(pa_cb_record *r) {   /* (a ring that grows: a held record waits behind the others again) */
-  if (cb_retired_count == cb_retired_cap) {
-    int64_t cap = cb_retired_cap ? 2 * cb_retired_cap : CB_RETIRED + 1;
-    pa_cb_record **ring = malloc((size_t)cap * sizeof *ring);
-    if (!ring) return 0;
-    for (int64_t k = 0; k < cb_retired_count; k++) ring[k] = cb_retired[(cb_retired_head + k) % cb_retired_cap];
-    free(cb_retired); cb_retired = ring; cb_retired_cap = cap; cb_retired_head = 0;
-  }
+  if (cb_retired_count == cb_retired_cap && !cb_retired_grown()) return 0;
   cb_retired[(cb_retired_head + cb_retired_count) % cb_retired_cap] = r; cb_retired_count++;
   return 1;
 }
@@ -3142,6 +3172,7 @@ static __attribute__((noinline)) int32_t cb_enter_here(pa_cb_record *rec, pa_cb_
 /* (X215c) a durable trampoline (callback, NEST PA68): a record that lives until release callback ends it, with the witness of
    its routine's environ (D74's rule: a call after the environ has ended is F-scope at the call) */
 void *pa_x_cb_durable(const pa_proc *routine, void *adapter, int32_t flags, const void *pending, int64_t size, int64_t node) {
+  KEEP_ERRNO;
   pa_cb_record *r = cb_take();
   r->routine = *routine; r->adapter = adapter; memset(r->pending, 0, sizeof r->pending);
   if (pending && size > 0) memcpy(r->pending, pending, (size_t)(size < (int64_t)sizeof r->pending ? size : (int64_t)sizeof r->pending));
@@ -3153,6 +3184,7 @@ void *pa_x_cb_durable(const pa_proc *routine, void *adapter, int32_t flags, cons
 }
 extern int32_t pa_x_stub_owned(const void *p);
 void pa_x_cb_release(uint64_t stub, int64_t node) {
+  KEEP_ERRNO;
   pa_cb_record *r = pa_x_stub_owned((const void *)(uintptr_t)stub) ? (pa_cb_record *)pa_x_stub_record((void *)(uintptr_t)stub) : NULL;
   if (!r || __atomic_load_n(&r->state, __ATOMIC_ACQUIRE) != CB_DURABLE || r->stub != (void *)(uintptr_t)stub)
     pa_fail("implementation", node, "release callback is given no durable callback that lives (released already, made by no callback, or the trampoline of a call)");
@@ -3275,11 +3307,13 @@ void pa_x_cb_leave(pa_cb_bound *b) {
    lie on the fiber's stack; nothing of a thread's own is read across the switches but through calls */
 static __attribute__((noinline)) void cb_come_home(pa_helper *h) {
   pa_fiber *f = h->job;
+  KEEP_ERRNO;
   lock(); h->held = 1; unlock();
   pa_fiber_switch(&f->sp, h->sp);   /* to helper_main, which makes the fiber runnable and keeps the helper for it */
 }
 static __attribute__((noinline)) void cb_go_back(pa_helper *h) {   /* on the main thread, in the fiber */
   pa_fiber *me = cur_fiber;
+  KEEP_ERRNO;
   lock(); me->state = FB_CALLING; pa_calls_beside++; unlock();
   handoff = me; handoff_to = h;
   to_idle(me->next ? me->next : all_fibers);   /* returns on the helper */
@@ -3410,8 +3444,10 @@ static inline int c_ours(const void *p, int64_t scope) {
 void *pa_x_c_copy_row(int64_t *words, int64_t esize) {
   const char *first = (const char *)(intptr_t)words[0]; int64_t n = words[1], st = words[2];
   if (n <= 0 || esize <= 0) return NULL;
+  int *err = &errno, kept = *err;                                               /* (X267) the function finds errno as the program left it */
   char *copy = (char *)malloc((size_t)n * (size_t)esize);
   if (!copy) { pa_write_cstr(2, "pa68: error F-resource-exhaustion: out of memory\n"); pa68_sys_exit(71); }
+  *err = kept;
   if (st == 1) memcpy(copy, first, (size_t)n * (size_t)esize);                  /* (X153: one copy where the elements follow each other) */
   else switch (esize) {   /* (X153, the second review) moves of a size the C compiler sees; memcpy is fortified (a call of
                              __memcpy_chk an element, the copy's size being known at run time only) */

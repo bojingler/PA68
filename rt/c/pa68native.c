@@ -285,7 +285,13 @@ static void pa_scan_chain(const char *from, const char *to) {   /* the frames of
 }
 extern void pa_x_vec_after_collection(void) __attribute__((weak));   /* (X172c) the layer takes the blocks freed in shared memory */
 static void collect_with(int (*stop)(void));
-void pa_x_collect(void) { extern void pa_x_poll_room(void); pa_x_poll_room(); collect_with(pa_x_stop_world); }   /* (X203b) the room on the stack first: rt/c/pa68par.c */
+extern int pa_x_errno_here(void); extern void pa_x_errno_back(int kept);   /* (X267: rt/c/pa68par.c, KEEP_ERRNO) */
+void pa_x_collect(void) {
+  extern void pa_x_poll_room(void);
+  int kept = pa_x_errno_here();   /* C's errno is the program's: a poll may stand between a call and the read of it */
+  pa_x_poll_room(); collect_with(pa_x_stop_world);
+  pa_x_errno_back(kept);
+}   /* (X203b) the room on the stack first: rt/c/pa68par.c */
 extern int pa_x_stop_world_quiet(void);   /* (X177f, F5: rt/c/pa68par.c) */
 void pa_x_collect_quiet(void) { collect_with(pa_x_stop_world_quiet); }   /* the layer's: no cancellation point */
 extern __thread int pa_device_thread;   /* (V7b: rt/c/pa68par.c) */

@@ -560,10 +560,15 @@ static void count(const pa_vecsite *site, int which, size_t bytes) {
   pthread_mutex_unlock(&counts_mu);
 }
 
+/* (X267, D140) C's errno is the program's: a generator, or the library's work on a row, may stand between a call of a C
+   function and the read of it, and neither the layer's calls of the system nor a driver's are the program's */
+static inline void errno_as_it_was(const int *kept) { errno = *kept; }
+#define KEEP_ERRNO __attribute__((cleanup(errno_as_it_was))) const int errno_kept = errno
 /* a block of a vector generator, natively: count values of the descriptor's mode, which may be placed (the caller asks
    for plain blocks only: pa_n_init_at, the emitter for a plain referent) */
 void *pa_x_vec_d(const void *desc, size_t count_, size_t elem_size, const pa_vecsite *site) {
   if (!pa_vec_on) return pa_heap_d(desc, count_, elem_size);   /* nothing attached: VEC is HEAP */
+  KEEP_ERRNO;
   if (!atomic_load(&adopted)) adopt(1);
   size_t n; if (__builtin_mul_overflow(count_, elem_size, &n)) n = ~(size_t)0;
   /* a site whose elements the compiler found no part to place (its elem_bytes 0: a row of structures with a FILE, a
@@ -592,6 +597,7 @@ void *pa_x_vec_d(const void *desc, size_t count_, size_t elem_size, const pa_vec
 /* the same through C (a program that does not collect: domain 1, as words) */
 void *pa_x_vec_c(size_t n, const pa_vecsite *site) {
   if (!pa_vec_on) return pa_heap(n);
+  KEEP_ERRNO;
   if (!atomic_load(&adopted)) adopt(0);
   count(site, 0, n);
   return pa68_gc_alloc_in(1, n, 2, 0);
@@ -1575,6 +1581,7 @@ static _Atomic long in_flight;
 long pa_vec_offers_in_flight(void) { return atomic_load(&in_flight); }
 static int64_t offer_counted(int kind, int op, int checks, const char *a, const char *b, double s, int64_t si, int64_t n, char **out);
 int64_t pa_x_vec_offer(int kind, int op, int checks, const char *a, const char *b, double s, int64_t si, int64_t n, char **out) {
+  KEEP_ERRNO;
   if (verbose_level < 2) return offer_counted(kind, op, checks, a, b, s, si, n, out);
   atomic_fetch_add(&in_flight, 1);
   int64_t r = offer_counted(kind, op, checks, a, b, s, si, n, out);

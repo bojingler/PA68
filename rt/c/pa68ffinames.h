@@ -320,6 +320,8 @@ static const char *const pa_ffi_runtime_names[] = {
   "pa_x_elems",
   "pa_x_end_output",
   "pa_x_entier",
+  "pa_x_errno_back",
+  "pa_x_errno_here",
   "pa_x_event_lives",
   "pa_x_event_witness",
   "pa_x_fail",

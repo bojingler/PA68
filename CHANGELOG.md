@@ -7,6 +7,11 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-26
 
+- **X267b**: C's `errno` can be read behind a call: `INT error = c_errno` of the library module `CTEXTS`, with `c_error_text (error)`
+  for the C library's words and `clear_c_errno` for functions such as `strtol`. It holds until the next call of a C function,
+  transput or a wait, on every engine, also for a call marked `BLOCKING` that ran on a thread apart: the runtime keeps
+  the value over its own work (memory, collections, callbacks of other threads, devices). Other calls pay nothing. A program that
+  accesses `CTEXTS` and declares one of the three names outside the access clause gets the module's inside it.
 - **X267a**: a C function that ends the program by a signal is told: `prog.a68:12:7: error E-RT-2: a segmentation fault (SIGSEGV) while the
   C function strcpy ran in task main`, behind everything the program has printed, which was lost before. The process still ends by
   the signal, so a shell, a debugger and a core file see what they saw. A callback, a task, a constituent's call on a thread

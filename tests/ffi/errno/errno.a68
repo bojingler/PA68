@@ -1,0 +1,122 @@
+COMMENT The number a C function has left in errno, read behind its call by c_errno of the library's module CTEXTS (spec/foreign_interface.md 5.5): behind
+  calls of every kind, with work of the program and of the runtime between the call and the read (memory, collections,
+  callbacks of another thread that a poll serves), after a wait on a thread apart while other constituents and tasks run;
+  and errno set to nothing before a call.  Every line has the numbers expected in its text COMMENT
+PR link "pa68ffierrno" PR PR check no-real PR
+ACCESS CTEXTS
+BEGIN
+  MODE Handler = PROC (INT) INT, Both = STRUCT (INT code, REAL half);
+  PROC (INT) INT c_fail = NEST C "errno_fail", c_found_late = NEST BLOCKING C "errno_found_late", c_other = NEST C "labs";
+  PROC (INT, INT) INT c_late = NEST BLOCKING C "errno_late";
+  PROC INT c_found = NEST C "errno_found", c_asked = NEST BLOCKING C "errno_asked";
+  PROC (Handler, INT) INT c_before = NEST C "errno_before";
+  PROC (Handler, INT, INT) INT c_before_late = NEST BLOCKING C "errno_before_late";
+  PROC ([] INT, INT) INT c_row = NEST C "errno_row";
+  PROC (Handler) INT c_calls = NEST C "errno_calls";
+  PROC ([] INT) INT c_row_found = NEST C "errno_row_found";
+  PROC (INT) Both c_both = NEST C "errno_both";
+  PROC (FOREIGN) INT c_ask = NEST C "errno_ask";
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback";
+  PROC undurable = (FOREIGN f) VOID: NEST PA68 "release callback";
+  PROC shown = (STRING what, [] INT got) VOID:
+    BEGIN print (what); FOR i TO UPB got DO print ((" ", whole (got[i], 0))) OD; print (newline) END;
+  # storage enough for new memory of the system and for collections, and what it holds read again #
+  PROC work = (INT turns) INT:
+    BEGIN INT s := 0;
+          FOR i TO turns DO
+            REF [] INT r = HEAP [1 : 20000] INT; r[i] := i;
+            [] INT copy = r; s +:= copy[i]
+          OD;
+          s
+    END;
+
+  INT a = c_fail (5);
+  shown ("at once 5:", (c_errno, c_errno, a));
+  INT b = c_fail (6); INT sum = work (400);
+  shown ("behind work 6:", (c_errno, sum));
+  INT c = c_late (7, 1); INT after_wait = c_errno;
+  shown ("behind a wait 7:", (after_wait, c));
+  INT d = c_late (8, 1); INT more = work (50); INT behind_both = c_errno;
+  shown ("behind a wait and work 8:", (behind_both, d, more));
+  Both both = c_both (9); INT of_both = c_errno;
+  shown ("a structure 9:", (of_both, code OF both, ENTIER half OF both));
+  INT of_row = c_row ((1, 2, 3), 10); INT row_error = c_errno;
+  shown ("a row 10:", (row_error, of_row));
+
+  # the first call that is given a routine makes the storage for all of them, between clear_c_errno and the function #
+  VOID (c_fail (46)); clear_c_errno; INT with_routine = c_calls ((INT k) INT: c_errno); INT behind_routine = c_errno;
+  shown ("cleared before a call that is given a routine 0 0:", (with_routine, behind_routine));
+
+  # what the program computes itself is no call of a C function: roots, storage of new sizes, a future and a trampoline made and given back #
+  REAL below := -1.0; LONG REAL long_below := - LONG 1.0; VOID (c_fail (51)); BOOL no_root = (LENG sqrt (below) = long_sqrt (long_below)); INT behind_roots = c_errno;
+  shown ("behind roots of what has none 51:", behind_roots); (no_root | print (("they are equal", newline)));
+  INT texts := 0; FOR i TO 60 DO VOID (c_fail (i)); STRING s = (97 * i) * "ab"; IF c_errno = i AND UPB s = 194 * i THEN texts +:= 1 FI OD;
+  shown ("behind texts 60:", texts);
+  INT begun := 0; [1 : 60] FUT INT made; FOR i TO 60 DO VOID (c_fail (i)); made[i] := ASYNC (i + i); IF c_errno = i THEN begun +:= 1 FI OD;
+  INT all := 0; FOR i TO 60 DO all +:= AWAIT made[i] OD;
+  shown ("behind futures made 60 3660:", (begun, all));
+  VOID (c_fail (52)); FOREIGN kept_routine = durable ((INT k) INT: k); INT behind_made = c_errno; VOID (c_fail (53)); undurable (kept_routine); INT behind_released = c_errno;
+  shown ("behind a trampoline made and given back 52 53:", (behind_made, behind_released));
+  INT in_environs := 0;   # routines that need the environ they are made in, each in one of its own: the runtime keeps a list of these #
+  PROC deep = (INT n) VOID:
+    IF n > 0 THEN
+      INT own := n; VOID (c_fail (n)); FOREIGN made_here = durable ((INT k) INT: k + own); IF c_errno = n THEN in_environs +:= 1 FI;
+      deep (n - 1); undurable (made_here); own := 0
+    FI;
+  deep (40);
+  shown ("behind trampolines made in environs 40:", in_environs);
+
+  # callbacks: the function's number stays where the routine calls no C function, and the routine finds it; what a call of the routine's leaves stays too #
+  INT found := 0;
+  INT e = c_before ((INT k) INT: BEGIN found := c_errno; work (30) END, 11); INT behind = c_errno;
+  shown ("a callback that works 11 11:", (found, behind, e));
+  INT f = c_before ((INT k) INT: c_fail (k + 1), 11); INT behind_call = c_errno;
+  shown ("a callback that calls 12:", (behind_call, f));
+  INT g = c_before_late ((INT k) INT: BEGIN found := c_errno; work (30) END, 13, 1); INT behind_late = c_errno;
+  shown ("a callback of a call that waits 13 13:", (found, behind_late, g));
+
+  # constituents, each with a call on a thread apart; the others run, print and call meanwhile #
+  [1 : 4] INT got; SEMA mutex = LEVEL 1;
+  PAR (BEGIN VOID (c_late (21, 40)); got[1] := c_errno; VOID (work (20)) END,
+       BEGIN VOID (c_late (22, 5)); INT n = work (20); got[2] := c_errno END,
+       BEGIN VOID (c_fail (23)); got[3] := c_errno; DOWN mutex; print (("meanwhile", newline)); UP mutex; VOID (work (20)); VOID (c_late (24, 20)); got[4] := c_errno END);
+  shown ("constituents 21 22 23 24:", got);
+  PAR (BEGIN VOID (c_before_late ((INT k) INT: BEGIN found := c_errno; c_fail (k + 1) END, 25, 5)); got[1] := c_errno END,
+       BEGIN VOID (c_late (27, 10)); got[2] := c_errno END);
+  shown ("a callback on such a thread 25 26 27:", (found, got[1], got[2]));
+
+  PAR (BEGIN VOID (c_fail (28)); INT n = c_found_late (5); got[1] := n; got[2] := c_errno END, BEGIN VOID (c_late (30, 10)); got[3] := c_errno END);
+  shown ("what a function finds on such a thread 28 29 30:", got[1 : 3]);
+
+  # a line that another constituent has written is held when the call comes home, and goes out before the read, which is a call of C functions #
+  PAR (BEGIN VOID (c_late (29, 1)); got[1] := c_errno END, BEGIN print (("beside", newline)); VOID (work (400)) END);
+  shown ("behind a line of another constituent 29:", got[1]);
+
+  # tasks at work beside the call and the read: their collections and the program's #
+  FUT INT beside = ASYNC (BEGIN INT s := 0; FOR i TO 300 DO [1 : 5000] INT r; r[1 + i] := i; [] INT q = r; s +:= q[1 + i] OD; s END);
+  INT right := 0;
+  FOR i TO 30 DO VOID (c_fail (100 + i)); VOID (work (3)); IF c_errno = 100 + i THEN right +:= 1 FI; VOID (c_late (200 + i, 0)); IF c_errno = 200 + i THEN right +:= 1 FI OD;
+  shown ("beside a future 60:", (right, AWAIT beside));
+
+  # a thread of the library's calls a routine back while the program is between the call and the read #
+  BOOL served := FALSE; INT its := 0;
+  FOREIGN handle = durable ((INT k) INT: BEGIN its := c_errno; VOID (c_fail (99)); served := TRUE; k END);
+  VOID (c_ask (handle)); VOID (c_fail (31));
+  FOR i TO 100000 WHILE NOT served DO VOID (work (1)) OD;
+  INT mine = c_errno;
+  INT thread_found = c_asked; undurable (handle);
+  shown ("a routine served meanwhile 31 77 99:", (mine, its, thread_found));
+
+  # errno set to nothing before a call: what the function finds #
+  VOID (c_fail (41)); clear_c_errno; INT nothing = c_found;
+  shown ("cleared 0:", nothing);
+  VOID (c_fail (42)); clear_c_errno; print ("held "); INT still_nothing = c_found;
+  shown ("cleared 0:", still_nothing);
+  VOID (c_fail (43)); clear_c_errno; VOID (work (100)); INT nothing_late = c_found_late (1), one = c_errno;
+  shown ("cleared before a call that waits 0 1:", (nothing_late, one));
+  VOID (c_fail (45)); clear_c_errno; [] INT three = (4, 5, 6); INT with_row = c_row_found (three);
+  shown ("cleared before a call that is given a row 600:", with_row);
+  VOID (c_fail (44)); VOID (c_other (-3));
+  shown ("a function that succeeds leaves it 44:", c_errno);
+  print ((c_error_text (2), "; ", c_error_text (13), newline))
+END

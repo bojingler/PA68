@@ -315,7 +315,7 @@ END
 ## The library
 
 Every module of `rt/lib` is found by its name (no switch needed), and what it exports is pure, so it may be used in
-deterministic bodies (but `c_string`, `text_at` and `bytes_at` of `CTEXTS`). The chapters of `doc/libraries.md` list
+deterministic bodies (but those of `CTEXTS`; `text_in` may). The chapters of `doc/libraries.md` list
 every routine with what it yields.
 
 | Module | What it has |
@@ -327,7 +327,7 @@ every routine with what it yields.
 | `TEXTS` | `find_char`, `find_text`, `find_in_set`, `count_char`, `count_text`, `compare`, `first_difference`, their `last` forms; `split`, `split_text`, `lines`, `words`, `join`, `replace_char`, `replace_text`, `translate`, `places_of_char`, `places_of_text` |
 | `CHARS` | `is_alpha`, `is_digit`, `is_space`, ... for every code point of Unicode; `to_upper`, `to_lower`; `upper`, `lower` of a text (the full case mapping) |
 | `ENCODINGS` | UTF-8: `utf8_of`, `utf8_length`, `text_of_utf8` (ill-formed bytes become U+FFFD), `utf8_characters`, `is_utf8`, `ill_formed_at` |
-| `CTEXTS` | texts as a C function takes and gives them: `c_string`, `text_at`, `bytes_at`, `text_in` (`reference/foreign.md`) |
+| `CTEXTS` | texts as a C function takes and gives them: `c_string`, `text_at`, `bytes_at`, `text_in`; the error number behind a call: `c_errno`, `clear_c_errno`, `c_error_text` (`reference/foreign.md`) |
 
 Without the access clause, what a module of the library publicizes is not declared, and the message names the
 module: `identifier islower is not declared; the library module CHARS publicizes it (ACCESS CHARS)` (also for a mode

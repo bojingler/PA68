@@ -29,7 +29,7 @@ END
 - Required as a value (`INT32 n = NEST C "optind"`), it is the value of the C object when the hole is elaborated;
   `"&optind"` with a name mode (`REF INT32 p = NEST C "&optind"`) is the object's name, through which the program
   reads and writes the object itself. A hole as the body of a routine text (`PROC now = INT32: NEST C "optind"`)
-  reads at every call. A thread's own object (`errno`) is no symbol and cannot be reached.
+  reads at every call. A thread's own object is no symbol and cannot be reached; `errno` has a routine, `c_errno` below.
 - The denotation is a C identifier, with `&` before it for a name (`E-FFI-9` otherwise).
 - The compiler checks that the modes map, not that they are the function's types: a mismatch is undefined, outside
   the language. Declare the C type in a comment beside the hole.
@@ -115,6 +115,23 @@ END
 ```output
 hello 0
 T
+```
+
+A C function that fails leaves the reason in `errno`. `c_errno` of `CTEXTS` reads it: `INT error = c_errno` right behind the
+call, before the next C function, transput or a wait. `c_error_text (error)` is the C library's text for it, and
+`clear_c_errno` sets it to 0 before a function that tells an error by `errno` alone (`strtol`).
+
+```algol68 program
+ACCESS CTEXTS
+BEGIN
+  PROC (REF BITS8) INT32 c_chdir = NEST C "chdir";   { int chdir (const char *) }
+  IF c_chdir (c_string ("/no/such/directory")[1]) < SHORT 0 THEN
+    INT error = c_errno; print ((whole (error, 0), " ", c_error_text (error), newline))
+  FI
+END
+```
+```output
+2 No such file or directory
 ```
 
 ## Pure and blocking functions
@@ -240,7 +257,7 @@ the run wrappers and the interpreters load it before the program runs, and a ses
 those of the units given with `--standard` and `--prelude` before its first prompt, those of an input before the
 input runs. A library that is not found is a link error: nothing is run. So is a C function or object of a hole that no
 library of the program has (the libraries of its link pragmats, the C library and its companions), also where the
-hole stands in a routine that is never called, and a thread-local object (`errno`), which a hole cannot name. The
+hole stands in a routine that is never called, and a thread-local object (`errno`), which a hole cannot name (`c_errno`, above). The
 system's linker decides on every engine (the interpreters ask it too, so they need the C compiler for such a
 program): the libraries may be named in any order, a symbol two libraries define is the first one's, and each library
 is part of the program whether or not the program calls a function of it.

@@ -557,8 +557,11 @@ static __thread struct { int active; int64_t ints; double reals; } taken;
 
 /* (X267) a call of the C function: while it runs, ffi_at names it */
 static void watch_faults(void);
-#define ENTER_C (watch_faults(), ffi_at = ffi_next)
-#define LEAVE_C (ffi_at = NULL)
+/* (X267, D140) and with C's errno as the program's last call left it: the interpreter works on this thread between two calls,
+   and its own calls of the system are not the program's.  A call that is out has the value with it (struct started) */
+static __thread int ffi_errno = 0;
+#define ENTER_C (watch_faults(), ffi_at = ffi_next, errno = ffi_errno)
+#define LEAVE_C (ffi_errno = errno, ffi_at = NULL)
 
 /* the call of a function with an integral result or none; kind names the C type of the result: 0 none, 1 to 4 the
    signed integers of 8, 16, 32 and 64 bits, 5 to 8 the unsigned ones, 9 bool. The register holds the result in its
@@ -708,7 +711,7 @@ struct started {
   struct lent *blocks;
   const struct place *place; char *path;   /* (X267) the call's, for a fault in it */
   int64_t ints, high; double reals; long double long_result;
-  int done, dropped;
+  int done, dropped, err;                  /* (err: errno before the call, and behind it) */
 };
 static pthread_mutex_t started_mu = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t started_cv = PTHREAD_COND_INITIALIZER;
@@ -755,7 +758,7 @@ static __thread int64_t ffi_in_started = 0;   /* (X215d) this thread runs a call
 static void *started_main(void *arg) {
   struct started *s = (struct started *)arg;
   if (pa_x_thread_known) pa_x_thread_known();
-  ffi_in_started = s->id; ffi_next = s->place; ffi_path = s->path;
+  ffi_in_started = s->id; ffi_next = s->place; ffi_path = s->path; ffi_errno = s->err;
   stack_t ss; ss.ss_sp = malloc(64 << 10); ss.ss_size = 64 << 10; ss.ss_flags = 0;
   if (ss.ss_sp) sigaltstack(&ss, NULL);
   pthread_attr_t self; void *low = NULL; size_t size = 0;
@@ -769,7 +772,7 @@ static void *started_main(void *arg) {
     case 4: s->ints = pa_x_ffi_call_aggregate(s->function, s->address, s->class1, s->class2); break;
     default: s->ints = pa_x_ffi_call_long_real(s->function); break;
   }
-  s->high = call.high; s->long_result = call.long_result;
+  s->high = call.high; s->long_result = call.long_result; s->err = ffi_errno;
   pthread_mutex_lock(&started_mu);
   s->done = 1;
   if (s->dropped) forget_started(s);
@@ -781,7 +784,7 @@ int64_t pa_x_ffi_start(int64_t function, int64_t form, int64_t kind, int64_t add
   struct started *s = calloc(1, sizeof *s);
   if (!s) return 0;
   s->function = function; s->form = form; s->kind = kind; s->address = address; s->class1 = class1; s->class2 = class2;
-  s->image = call; s->place = ffi_next; s->path = strdup(ffi_task);
+  s->image = call; s->err = ffi_errno; s->place = ffi_next; s->path = strdup(ffi_task);
   pthread_attr_t attr; pthread_attr_init(&attr); pthread_attr_setstacksize(&attr, STARTED_STACK); pthread_attr_setguardsize(&attr, STARTED_GUARD);
   pthread_mutex_lock(&started_mu);
   s->id = ++started_ids; s->next = started_calls; started_calls = s;
@@ -815,7 +818,7 @@ int64_t pa_x_ffi_take(int64_t id) {
   pthread_mutex_lock(&started_mu);
   struct started *s = started_of(id);
   if (!s || !s->done) { pthread_mutex_unlock(&started_mu); return 0; }
-  taken.active = 1; taken.ints = s->ints; taken.reals = s->reals; call.high = s->high; call.long_result = s->long_result;
+  taken.active = 1; taken.ints = s->ints; taken.reals = s->reals; call.high = s->high; call.long_result = s->long_result; ffi_errno = s->err;
   struct lent **end = &lent_blocks; while (*end) end = &(*end)->next;
   *end = s->blocks; s->blocks = NULL;
   forget_started(s);
@@ -1629,11 +1632,18 @@ static unsigned char *stub_new(void) {   /* under stub_mu */
   stub_fresh_left--;
   return st;
 }
+/* (X267) what is rare stands apart, here and below: errno is the program's (a call of a C function follows, or has just returned) and is
+   kept there, and the way of an ordinary callback has no part in it */
+static __attribute__((noinline)) unsigned char *stub_made(void) {
+  int kept = errno;
+  pthread_mutex_lock(&stub_mu); unsigned char *st = stub_new(); pthread_mutex_unlock(&stub_mu);
+  errno = kept; return st;
+}
 /* a stub of this thread's for the record and the entry; NULL when the system gives no executable page */
 void *pa_x_stub_take_in(void *record, void *entry, int ring) {
   unsigned char *st;
   if (stub_count[ring] > STUB_QUARANTINE) { st = stub_ring[ring][stub_head[ring]]; stub_head[ring] = (stub_head[ring] + 1) % stub_cap[ring]; stub_count[ring]--; }
-  else { pthread_mutex_lock(&stub_mu); st = stub_new(); pthread_mutex_unlock(&stub_mu); if (!st) return NULL; }
+  else { st = stub_made(); if (!st) return NULL; }
   stub_slot *slot = (stub_slot *)(st + STUB_PAGE);
   slot->record = record; __atomic_store_n(&slot->entry, entry, __ATOMIC_RELEASE);
   return st;
@@ -1649,6 +1659,15 @@ int32_t pa_x_stub_owned(const void *p) {
   pthread_mutex_unlock(&stub_mu);
   return found;
 }
+static __attribute__((noinline)) int stub_ring_grown(int r) {   /* (X267: errno kept, apart) */
+  int kept = errno;
+  int64_t cap = stub_cap[r] ? 2 * stub_cap[r] : 2 * STUB_QUARANTINE;
+  unsigned char **ring = malloc((size_t)cap * sizeof *ring);
+  if (!ring) return 0;
+  for (int64_t k = 0; k < stub_count[r]; k++) ring[k] = stub_ring[r][(stub_head[r] + k) % stub_cap[r]];
+  free(stub_ring[r]); stub_ring[r] = ring; stub_cap[r] = cap; stub_head[r] = 0;
+  errno = kept; return 1;
+}
 /* the stub ends: a call through it is the diagnostic; it waits behind the stubs this thread ended before */
 void pa_x_stub_end_in(void *stub, int r) {
   stub_slot *slot = (stub_slot *)((unsigned char *)stub + STUB_PAGE);
@@ -1656,13 +1675,7 @@ void pa_x_stub_end_in(void *stub, int r) {
   /* (the second review's F1) the slot keeps naming the record until the stub is given out again: a call on its way, which has
      taken the entry from the slot and reads the record behind it, reads the record that ended (kept: pa_x_cb_end,
      pa_x_ffi_cb_end), never NULL */
-  if (stub_count[r] == stub_cap[r]) {
-    int64_t cap = stub_cap[r] ? 2 * stub_cap[r] : 2 * STUB_QUARANTINE;
-    unsigned char **ring = malloc((size_t)cap * sizeof *ring);
-    if (!ring) return;   /* (the stub is lost, not taken again: never a wrong reuse) */
-    for (int64_t k = 0; k < stub_count[r]; k++) ring[k] = stub_ring[r][(stub_head[r] + k) % stub_cap[r]];
-    free(stub_ring[r]); stub_ring[r] = ring; stub_cap[r] = cap; stub_head[r] = 0;
-  }
+  if (stub_count[r] == stub_cap[r] && !stub_ring_grown(r)) return;   /* (the stub is lost, not taken again: never a wrong reuse) */
   stub_ring[r][(stub_head[r] + stub_count[r]) % stub_cap[r]] = stub; stub_count[r]++;
 }
 void pa_x_stub_end(void *stub) { pa_x_stub_end_in(stub, 0); }
@@ -1685,7 +1698,7 @@ void pa_x_stub_retire(void *stub) {
 #include <time.h>
 typedef struct pa_cb_request {
   void (*run)(void *arg); void *arg;
-  int done, unrun; pthread_mutex_t mu; pthread_cond_t cv;   /* (unrun: answered without running, the second review's F4) */
+  int done, unrun, err; pthread_mutex_t mu; pthread_cond_t cv;   /* (unrun: answered without running, the second review's F4; (X267) err: the asking thread's errno, which the routine finds, and what it leaves) */
   struct pa_cb_request *next;
 } pa_cb_request;
 /* two queues: the compiled runtime's (its adapters' inner parts) and the reference interpreter's (its generic entry), which
@@ -1699,7 +1712,7 @@ static int64_t req_now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC,
 /* on the calling thread: the request goes to the main thread, and comes back when it has run (a little spinning first: a
    main thread that is at a poll answers within microseconds, and a condition variable costs a few) */
 static int req_post(req_queue *q, void (*run)(void *), void *arg) {
-  pa_cb_request r; r.run = run; r.arg = arg; r.done = 0; r.unrun = 0; r.next = NULL;
+  pa_cb_request r; r.run = run; r.arg = arg; r.done = 0; r.unrun = 0; r.err = errno; r.next = NULL;
   pthread_mutex_init(&r.mu, NULL); pthread_cond_init(&r.cv, NULL);
   pthread_mutex_lock(&q->mu);
   if (q->tail) q->tail->next = &r; else q->head = &r;
@@ -1712,6 +1725,7 @@ static int req_post(req_queue *q, void (*run)(void *), void *arg) {
   while (!r.done) pthread_cond_wait(&r.cv, &r.mu);
   pthread_mutex_unlock(&r.mu);
   pthread_cond_destroy(&r.cv); pthread_mutex_destroy(&r.mu);
+  errno = r.err;
   return !r.unrun;
 }
 static void *req_take(req_queue *q) {   /* on the main thread: the oldest request, NULL where none waits */
@@ -1724,7 +1738,7 @@ static void *req_take(req_queue *q) {   /* on the main thread: the oldest reques
 }
 int32_t pa_x_cb_request(void (*run)(void *), void *arg) { return req_post(&rq_compiled, run, arg); }
 void *pa_x_cb_request_take(void) { return req_take(&rq_compiled); }
-void pa_x_cb_request_run(void *req) { pa_cb_request *r = (pa_cb_request *)req; r->run(r->arg); }
+void pa_x_cb_request_run(void *req) { pa_cb_request *r = (pa_cb_request *)req; errno = r->err; r->run(r->arg); r->err = errno; }
 void pa_x_cb_request_answer(void *req) {   /* the request has run: its thread goes on (its request lives on that thread's stack) */
   pa_cb_request *r = (pa_cb_request *)req;
   pthread_mutex_lock(&r->mu); __atomic_store_n(&r->done, 1, __ATOMIC_RELEASE); pthread_cond_signal(&r->cv); pthread_mutex_unlock(&r->mu);
@@ -1843,7 +1857,9 @@ static int64_t ffi_served_call = 0;   /* the call that is out whose thread asked
 static void ffi_served(void *p) {
   struct ffi_served_arg *a = (struct ffi_served_arg *)p;
   int64_t was = ffi_served_call; ffi_served_call = a->call;
+  int kept = ffi_errno;   /* (X267) the program's own stays as it is (errno here is the asking thread's: the request has it) */
   (void)pa_x_ffi_cb_dispatch(a->r, a->cb);
+  ffi_errno = kept;
   ffi_served_call = was;
 }
 int64_t pa_x_ffi_served_call(void) { return ffi_served_call; }
@@ -1861,6 +1877,7 @@ int64_t pa_x_ffi_cb_dispatch(ffi_regs *r, ffi_cb *cb) {
     if (write(2, lost, sizeof lost - 1) < 0) { }
     _exit(70);
   }
+  ffi_errno = errno;   /* (X267) as in C: the routine finds the function's errno, and the function what the routine's calls leave */
   char *block = alloca((size_t)cb->block);
   memset(block, 0, (size_t)cb->block);
   int ni = 0, ns = 0; const char *stk = r->stack; int64_t hidden = 0;
@@ -1888,7 +1905,7 @@ int64_t pa_x_ffi_cb_dispatch(ffi_regs *r, ffi_cb *cb) {
   (void)entry((int64_t)cb->id, (int64_t)(intptr_t)block);
   ffi_next = next; ffi_at = at;
   while (lent_blocks) { struct lent *b = lent_blocks; lent_blocks = b->next; free(b); }
-  lent_blocks = outer; call = saved;
+  lent_blocks = outer; call = saved; errno = ffi_errno;
   char *res = block + cb->at[0]; int64_t rs = cb->size[0]; int c1 = cb->c1[0], c2 = cb->c2[0];
   r->form = 0;
   if (c1 == 4) { memcpy((void *)(intptr_t)hidden, res, (size_t)rs); r->rax = hidden; }

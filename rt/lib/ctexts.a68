@@ -2,8 +2,11 @@ COMMENT CTEXTS - texts as C has them (spec/foreign_interface.md 3.1, 4.2; doc/li
   pointer to its bytes, which end with a zero, and gives one back as such a pointer into memory of its own; the bytes
   are UTF-8 here.  c_string makes the bytes of a text for a parameter of that kind; text_at reads the text at a
   handle the C side gave (FOREIGN, the standard prelude), bytes_at so many bytes there; text_in reads the text in
-  a row of bytes that a C function was lent to fill.  The conversions are those of ENCODINGS, our own text; the two
-  functions of the C library that read the C side's memory are called under their own names. COMMENT
+  a row of bytes that a C function was lent to fill.  The conversions are those of ENCODINGS, our own text; the
+  functions of the C library that read the C side's memory are called under their own names.
+  c_errno is the number that a C function has left in errno, for a program that reads it behind the call; clear_c_errno
+  sets errno to 0 before a call whose result alone does not tell an error; c_error_text is the C library's text for
+  a number (spec/foreign_interface.md 5.5). COMMENT
 
 MODULE CTEXTS =
 ACCESS ENCODINGS
@@ -37,6 +40,19 @@ DEF
           FOR i FROM LWB bytes TO UPB bytes WHILE NOT found DO IF bytes[i] = zero THEN found := TRUE; end := i - 1 FI OD;
           (end < LWB bytes | "" | text_of_utf8 (bytes[LWB bytes : end]))   { (no bytes are not trimmed: their bounds may lie far apart) }
     END;
+
+  { C's errno.  Every thread of the C library has its own, behind a function that yields its address: no hole can name the
+    object, and a hole onto the function reads it as any other storage of C's.  What the program's last call of a C function
+    left is there until the program calls the next one, uses transput or waits: the runtime's own work between keeps it
+    (KEEP_ERRNO in rt/c/pa68par.c), also where the call ran on a thread apart.  The three calls below leave it as it is }
+  PROC FOREIGN c_errno_location = NEST C "__errno_location";                     { int *__errno_location (void) }
+  PROC (REF INT32, FOREIGN, INT) FOREIGN c_read_errno = NEST C "memcpy";
+  PROC (FOREIGN, REF INT32, INT) FOREIGN c_write_errno = NEST C "memcpy";
+  PROC (INT32) FOREIGN c_strerror = NEST C "strerror";                           { char *strerror (int) }
+  PUB PROC c_errno = INT: BEGIN INT32 e; c_read_errno (e, c_errno_location, 4); LENG e END;
+  PUB PROC clear_c_errno = VOID: BEGIN INT32 e := SHORT 0; c_write_errno (c_errno_location, e, 4) END;
+  { the text for such a number, in the words of the C library }
+  PUB PROC c_error_text = (INT error) STRING: text_at (c_strerror (SHORTEN error));
 
   SKIP
 FED

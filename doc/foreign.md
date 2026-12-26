@@ -76,7 +76,6 @@ An interpreter has begun with the C library before it loads the program's librar
 | was linked with `-Bsymbolic` and asks `dlsym (RTLD_DEFAULT, ...)` for a name that an earlier library defines too | it finds its own | it finds the earlier library's |
 | has a name of its own spelled `_start`, `_end`, `_edata`, `__bss_start`, `data_start` or `_IO_stdin_used` | it finds the start and the ends of the program instead, as in C | it finds its own |
 | has destructors and functions given to `atexit` | they run library by library | all functions given to `atexit` run before all destructors |
-| leaves a value in `errno` for its next call | it is there, unless the runtime has called the C library meanwhile | the interpreter may have changed it |
 
 ### A library with an allocator
 
@@ -131,7 +130,7 @@ into a library.
 |---|---|
 | of the form the compilers give a program's own routines and tables, such as `pa_r1` or `r1` | `E-FFI-17`; [the forms](diagnostics/modules.md#e-ffi-17) |
 | `main` | `E-FFI-17`: a compiled program has a `main` of its own, which the hole would call |
-| of a thread-local object, such as `errno` | refused, because it has no single address |
+| of a thread-local object, such as `errno` | refused, because it has no single address; [`c_errno`](#when-a-c-function-reports-an-error) reads that one |
 
 A library may have a function called `main` and call it. To reach it from a program, give it another name in C.
 
@@ -174,6 +173,45 @@ The program is refused with status 3, and nothing of it runs.
 | the linker ran out of file descriptors | raise the limit of open files (`ulimit -n`) |
 | no directory can be made for the link | let `TMPDIR` name a directory that can be written |
 | the link failed; the linker says: | the linker's own words follow |
+
+## When a C function reports an error
+
+A C function that cannot do its work yields a value that says so, and leaves the reason in `errno`. The routine `c_errno` of
+the library module [`CTEXTS`](libraries/texts.md#the-error-number-behind-a-call) reads it:
+
+```algol68 fragment
+IF c_chdir (c_string (name)[1]) < SHORT 0 THEN
+  INT error = c_errno;
+  print ((name, ": ", c_error_text (error), newline))
+FI
+```
+
+### How long the number holds
+
+`c_errno` yields what the program's last call of a C function left. Between the two the program may compute, make rows and
+names, and call its own routines.
+
+Nothing that PA/68 does by itself meanwhile changes the number: no collection, no work of a device, no callback that it
+serves for another thread.
+
+It holds for a call marked `BLOCKING` too, and in each constituent of a parallel clause for that constituent's own call.
+
+### What ends it
+
+- the next call of a C function, also one in a library module, such as `c_string`'s neighbours `text_at` and `bytes_at`;
+- transput;
+- a wait: `AWAIT`, `DOWN`, a parallel clause, a `DPAR` clause or loop.
+
+So take the number into an identity at once, as above. A function that succeeds need not set it: ask only where the
+result says that there is an error.
+
+### Before a call
+
+Some functions, such as `strtol`, tell an error by `errno` alone. `clear_c_errno` sets it to 0 before the call.
+
+### Not in a body
+
+A function that reports by `errno` is not pure, and `c_errno` is not either. So neither is called in a deterministic body.
 
 ## When a C function fails
 

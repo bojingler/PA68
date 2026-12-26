@@ -40,7 +40,7 @@ Section 12 says what of this document is implemented.
 | [9](#9-worked-examples) | four examples | [9.1](#91-a-system-call-through-the-c-library), [9.2](#92-a-function-meant-to-write-into-a-text), [9.3](#93-a-callback), [9.4](#94-an-intrinsic) |
 | [10](#10-diagnostics) | the diagnostic codes, and the tests of the callbacks | [10.1](#101-the-codes), [10.2](#102-the-tests-of-the-callbacks) |
 | [11](#11-bootstrap-subset) | what GNU Algol 68 implements | [11.1](#111-what-gnu-algol-68-implements), [11.2](#112-what-stage-0-sources-do) |
-| [12](#12-implementation-status) | what PA/68 provides, and how | [12.1](#121-intrinsics), [12.2](#122-calls-of-c-functions), [12.3](#123-the-bytes-that-are-no-value), [12.4](#124-the-mark-pure), [12.5](#125-the-mark-blocking), [12.6](#126-a-constituent-inside-a-call-marked-blocking), [12.7](#127-the-wait-for-the-standard-input), [12.8](#128-output-and-c-functions), [12.9](#129-libraries-the-link-of-a-compiled-program), [12.10](#1210-libraries-an-engine-that-loads), [12.11](#1211-libraries-data-and-the-allocator), [12.12](#1212-libraries-what-stays-different-under-an-engine-that-loads), [12.13](#1213-libraries-what-they-see-of-pa68), [12.14](#1214-libraries-the-interactive-engine-and-its-sessions), [12.15](#1215-libraries-their-own-dependencies), [12.16](#1216-libraries-the-names-of-the-runtime), [12.17](#1217-libraries-the-lines-of-a-refused-link), [12.18](#1218-the-compiler-as-a-client), [12.19](#1219-texts), [12.20](#1220-c-objects), [12.21](#1221-routines-as-parameters), [12.22](#1222-not-provided), [12.23](#1223-a-trap-in-a-c-function) |
+| [12](#12-implementation-status) | what PA/68 provides, and how | [12.1](#121-intrinsics), [12.2](#122-calls-of-c-functions), [12.3](#123-the-bytes-that-are-no-value), [12.4](#124-the-mark-pure), [12.5](#125-the-mark-blocking), [12.6](#126-a-constituent-inside-a-call-marked-blocking), [12.7](#127-the-wait-for-the-standard-input), [12.8](#128-output-and-c-functions), [12.9](#129-libraries-the-link-of-a-compiled-program), [12.10](#1210-libraries-an-engine-that-loads), [12.11](#1211-libraries-data-and-the-allocator), [12.12](#1212-libraries-what-stays-different-under-an-engine-that-loads), [12.13](#1213-libraries-what-they-see-of-pa68), [12.14](#1214-libraries-the-interactive-engine-and-its-sessions), [12.15](#1215-libraries-their-own-dependencies), [12.16](#1216-libraries-the-names-of-the-runtime), [12.17](#1217-libraries-the-lines-of-a-refused-link), [12.18](#1218-the-compiler-as-a-client), [12.19](#1219-texts), [12.20](#1220-c-objects), [12.21](#1221-routines-as-parameters), [12.22](#1222-not-provided), [12.23](#1223-a-trap-in-a-c-function), [12.24](#1224-errno-behind-a-call) |
 
 ---
 
@@ -2354,3 +2354,47 @@ Where several calls fail at one moment, one of them is told.
 A session ends with the process, on both engines, and a second line says so.
 
 What C itself holds in the buffers of its streams is lost, as in a C program.
+
+### 12.24 `errno` behind a call
+
+The library module `CTEXTS` has the routine:
+
+| Routine | Mode | Yields |
+|---|---|---|
+| `c_errno` | `PROC INT` | C's `errno` as the logical task's last call of a C function left it |
+| `clear_c_errno` | `PROC VOID` | nothing; the next C function finds 0 there |
+| `c_error_text` | `PROC (INT) STRING` | the C library's text for a number (`strerror`) |
+
+#### From when to when
+
+The next C function finds the value as it stands, 0 behind `clear_c_errno`. For the program it holds from the return of the
+call to the first of
+
+- the next call of a C function by the same logical task;
+- an operation of transput;
+- a scheduling point: an `AWAIT`, a `DOWN`, a parallel clause, a `DPAR` clause or loop.
+
+#### What does not change it
+
+What the implementation does between them on its own account:
+
+- storage for the program, a collection, a copy of a long row, the work of a device on a row;
+- a future that is begun, a durable callback that is made or released;
+- the end of a call marked `BLOCKING`, with its way back from another thread;
+- a callback served for a thread that is not the program's (§12.21).
+
+#### Where a callback comes between
+
+A routine that a C function calls back finds what the function has left. What the routine's own calls leave, the function
+finds, as in C.
+
+#### Who may ask
+
+The user task, with its constituents and callbacks. The routines are not pure, so a deterministic body applies none of them
+(Foundation §5.3).
+
+An ordinary call executes nothing for this rule.
+
+#### Sessions
+
+The value of the last call of an input is there for the next input, also where the input has failed behind the call.

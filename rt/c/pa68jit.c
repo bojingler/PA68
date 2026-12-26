@@ -88,10 +88,11 @@ static void cstr_of(char *dst, size_t cap, const uint32_t *s, size_t len, size_t
 static void (*input_entry)(void); static void *input_frame_top; static int input_path_len;
 static int input_units;   /* (X237) the units registered before the input: its attempt's come behind them (rt/c/pa68native.c) */
 extern int pa_x_units_count(void); extern void pa_x_units_cut(int from);
+static int input_errno = 0;   /* (X267, D140) C's errno as the last input left it: the next one may read it (c_errno of CTEXTS), whatever the session did between */
 static void input_body(void) {
   extern void pa_x_input_exhausted(void);
   int how = setjmp(pa_stop_jb);
-  if (how == 0) input_entry(); else { if (how == 3) pa_x_input_exhausted(); pa_x_session_reset(input_frame_top, input_path_len); pa_x_units_cut(input_units); }
+  if (how == 0) { errno = input_errno; input_entry(); input_errno = errno; } else { input_errno = errno; if (how == 3) pa_x_input_exhausted(); pa_x_session_reset(input_frame_top, input_path_len); pa_x_units_cut(input_units); }
 }
 static int64_t run_entry(void (*entry)(void), int last) {
   jmp_buf saved; memcpy(&saved, &pa_stop_jb, sizeof(jmp_buf));   /* a PA/68-compiled host has its own */

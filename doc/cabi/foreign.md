@@ -41,6 +41,21 @@ Natively and through C these are the same two instructions, which address the wo
 Through C they are statements of the assembler. So the C compiler carries no address of the thread's over the switch in a
 call marked `BLOCKING`, and leaves no store out.
 
+### C's `errno`
+
+What a function leaves in `errno` is the program's until its next call of one ([how long](../foreign.md#how-long-the-number-holds)).
+The runtime works in between, and its own calls of the system may change the value. So every such place keeps it:
+
+- in C, `KEEP_ERRNO` at the head of a block (`rt/c/pa68par.c`, `rt/c/pa68vec.c`);
+- in the system layer, a `KeptErrno` (`rt/sys/src/gc.rs`);
+- in the interpreter, `ffi_errno`, which goes with a call that is out.
+
+The kept value lies on the stack in use. So it goes with a constituent whose call ran on another thread.
+
+The root of a negative number is made without the C library, whose `sqrt` would change it.
+
+A new place that asks the system keeps it too.
+
 ### In the interpreter
 
 It has neither declaration nor sequence, and goes through the generic caller `rt/c/pa68ffi.c`:
@@ -207,6 +222,8 @@ The interpreter and the interactive engine load the libraries before the program
 
 ## How this is checked
 
+- `tests/tools/errno-check.py`, with `tests/ffi/errno`: C's `errno` behind a call, with functions of the C library that
+  change it whenever they succeed.
 - `make check-ffi`: the programs of `tests/ffi` on every engine, and generated calls whose C driver gives the expected
   output.
 - `tests/native/ffi_test.c`: the generic caller.

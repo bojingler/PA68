@@ -707,15 +707,15 @@ Interfaces, their digests and the mark of trust are there (section 7, and separa
 | an unknown intrinsic name inside those units (`E-FFI-7` by F §10) | otherwise | a failure where it is reached, not a refusal (F §12) |
 | the intrinsics `callback`, `release callback`, `stdin`, `stdout`, `stderr` and `errno` (F §6.1) | yes | a program declares the first two (F §6.2); the others are identifiers under `--gnu` |
 | the diagnostic of a fault inside a C function, with the position of the call (F §5.5) | yes | `E-RT-2` behind the program's output, on every engine; the process ends by the fault's own signal |
-| C's `errno` read behind a call, by a routine of the library (F §5.5) | not provided | the library has no such routine (below) |
+| C's `errno` read behind a call, by a routine of the library (F §5.5) | yes | `c_errno` of the module `CTEXTS`; `clear_c_errno` and `c_error_text` beside it (below) |
 
 #### `errno`
 
 The intrinsic `errno` serves the GNU compatibility prelude, whose identifier `errno` it is under `--gnu`. It yields the
 last error of the runtime's own calls of the system, not C's. In PA/68's dialect no program names it (`E-FFI-8`).
 
-What was tried for the C library's own: a hole onto `__errno_location` that yields `FOREIGN`, read with `memmove`. PA/68
-does not promise that this holds, because its own work between the two calls can change C's `errno`.
+C's own is read by `c_errno`, on every engine. It holds from the return of the call to the next call of a C function, to
+transput or to a wait (`spec/foreign_interface.md` §12.24).
 
 ### What has no mapping
 

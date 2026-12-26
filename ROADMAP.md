@@ -340,8 +340,6 @@ One to three lines each, what is open and where its details are. What has been d
 ### Foreign interface (`spec/foreign_interface.md` section 12)
 
 - [Beta 1] The chapter as a revision candidate (callbacks are built: X215, D119, D120).
-- [1.0] C's `errno` behind a call, as a routine of the library (5.5, D140): kept for the calling task before the
-  runtime's own work can change it, also where the call ran on a helper thread.
 - [later] A hole onto a thread-local object of a C library is refused; lifting the refusal keeps the promise of Beta 1.
 - [Beta 2] What the engines that load a program's libraries cannot do as a linked program does (`doc/foreign.md`, "Where the
   engines differ"): a library's `write` or `strlen` does not serve the runtime, what it loads itself (`dlopen`) finds the
