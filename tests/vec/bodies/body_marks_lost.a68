@@ -1,0 +1,9 @@
+COMMENT body_marks_lost.a68 (V8a): a body that captures nothing and marks three iterations.  Under
+  tests/vec/records/body_lost_home.rec the device is lost when the parts of the result that the host is to write come home:
+  nothing of the program lay on it alone but the loop's own result, so the host computes the whole loop again (D88) COMMENT
+BEGIN
+  INT n = 200000;
+  [] REAL b = DPAR FOR i TO n DO (i = 120000 OR i = 160000 OR i = 200000 | REAL (i - i) / REAL (i - i) | REAL (i) * 0.5) OD;
+  REAL s := 0.0; INT none := 0; FOR i TO n DO IF b[i] = b[i] THEN s +:= b[i] ELSE none +:= 1 FI OD;
+  print ((fixed (s, 0, 1), " ", whole (none, 0), " ", fixed (b[1], 0, 1), " ", fixed (b[n - 1], 0, 1), newline))
+END

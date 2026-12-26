@@ -1,0 +1,8 @@
+COMMENT body_marks_fail.a68 (V8a): among 400 marked iterations whose values are no numbers, which the host computes without
+  a failure (--check=no-real), three divide by zero: the failure is that of the least of them, 150001, whichever is met first COMMENT
+BEGIN
+  INT n = 200000;
+  VEC [1 : n] INT a; FOR i TO n DO a[i] := (i = 150001 OR i = 150003 OR i = 199999 | 0 | i) OD;
+  [] REAL r = DPAR FOR i TO n DO (i <= 100000 | 1.0 |: i MOD 250 = 0 | REAL (a[i] - a[i]) / REAL (a[i] - a[i]) | 7 * n OVER a[i]) OD;
+  print ((fixed (r[1], 0, 1), newline))
+END

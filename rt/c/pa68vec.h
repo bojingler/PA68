@@ -6,6 +6,7 @@
 #include <stdint.h>
 #include <stddef.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <errno.h>
 #include <pthread.h>
 #include <time.h>
@@ -42,7 +43,7 @@ typedef struct pa_vecprofile {   /* (V7a) one pass through a body's routine: a m
    never loads), the bytes of a scalar or of a row's element, and a row's dimensions (0 for a scalar) */
 typedef struct pa_vecfield { int32_t offset, kind, width, dims; } pa_vecfield;
 typedef struct pa_vecbody {
-  int32_t format, nfields;             /* 1; the captures */
+  int32_t format, nfields;             /* 2 (V8a: the texts' kernels take the marks; 1 before); the captures */
   int64_t node;                        /* the loop's position */
   const char *ptx, *openclc;           /* the texts: NULL where not written (V7c, V7d) */
   int64_t ptx_bytes, openclc_bytes;
@@ -52,8 +53,17 @@ typedef struct pa_vecbody {
   const pa_vecprofile *profile;        /* one pass through the body (5.1) */
   const char *layer;                   /* pa_vec_layer: the entry brings the layer into the link */
 } pa_vecbody;
-#define PA_VECBODY_FORMAT 1
+#define PA_VECBODY_FORMAT 2
 #define PA_VECBODY_FIELDS 64           /* the captures a launch takes (more: the host runs the body) */
+/* (V8a) the marks of a body's launch: where the device tells which iterations it would not give.  A block of the device's
+   memory: a head of four words of 32 bits (how many iterations were marked; the least of them, counted from the launch's first
+   and divided by (n >> 32) + 1; the room for them; nothing), and behind it as many marked iterations as there is room for,
+   64 bits each, in the order in which they were met.  An iteration that finds no room ends its work-item: what it leaves lies
+   behind the least mark, where the host then computes everything.  The text's flag word says whether anything was marked */
+#define PA_VECBODY_MARKS 8190
+#define PA_VECBODY_MARK_HEAD 16        /* bytes */
+#define PA_VECBODY_MARK_BYTES (PA_VECBODY_MARK_HEAD + 8 * PA_VECBODY_MARKS)
+#define PA_VECBODY_FRESH { 0u, 0xffffffffu, PA_VECBODY_MARKS, 0u }   /* the head before a launch */
 /* (V7b) what a launch of a body carries (skeleton PA_VEC_BODY): the chunk routine and its static link, the argument
    record, the iterations first..last with the control of the first and the step, the result's elements, the entry, and
    for each capture the element range of a row the device reads (0 bytes for a scalar or a row without elements) */
@@ -158,6 +168,9 @@ typedef struct pa_vec_launch {
   int64_t from, to;
   void *out; const void *out_src; size_t out_n;   /* (memory of its own) where the result goes behind the work, and from where */
   int64_t failed;                   /* (the device's) the first element it would not give, -1 none */
+  int64_t *marks, nmarks;           /* (V8a; a body's launch, where failed is not -1) the iterations it would not give, counted
+                                       from the launch's first, rising (malloc's: the layer's from the wait on); nmarks -1:
+                                       more than there was room for, and everything from `failed` on is the host's */
   int state;                        /* (the device's) 0 queued, 1 running, 2 ended: read with __atomic_load_n */
   void *be;                         /* (X176a) the backend's own: a real device's events, flag word and buffers of the launch,
                                        from the launch to the wait that sees it end (or the device's detach); the sim's none */
@@ -189,7 +202,7 @@ typedef struct pa_vec_launch {
 #define PA_VK_UUID 5
 #define PA_VK_KINDS 6
 typedef struct { const char *name; int kind; const char *values; } pa_vec_key;
-#define PA_VEC_KEYS 84
+#define PA_VEC_KEYS 88
 #define PA_VEC_VALUE 48
 #define PA_VEC_LIES 8
 extern const pa_vec_key pa_vec_keys[];
@@ -275,7 +288,16 @@ typedef struct pa_vec_backend {
   int (*body_prepare)(pa_vec_device *d, const pa_vecbody *e, double limit);
   /* (V7c) optional: n bytes of the program's at src into memory of the device's own, buf, from its byte at on */
   int (*copy_at)(pa_vec_device *d, void *buf, size_t at, const void *src, size_t n);
+  /* (V8a) optional, the two together: a move of shared memory home behind a launch of the caller's that has ended, and the wait for
+     it: beside what else the device has to do, not behind it (a prefetch and a wait for everything made a loop with one marked
+     iteration wait for every launch that other tasks queued meanwhile).  *mark, NULL at the caller's first, names all its moves
+     so far; `moved` waits for them at most limit seconds and ends the mark, whatever it yields.  PA_VEC_ALL_MOVES where the
+     backend could make no mark: the caller waits for the device.  A backend that has `where` runs such a move before any launch
+     queued behind it: the scheduler takes it to have run when that launch has ended (`settled`), and believes the answers then */
+  int (*move_home)(pa_vec_device *d, void *p, size_t n, void **mark);
+  int (*moved)(pa_vec_device *d, double limit, void *mark);
 } pa_vec_backend;
+#define PA_VEC_ALL_MOVES ((void *)(intptr_t)-1)
 /* (V7d) a wait that ends at a time: a condition on the monotonic clock, which nobody sets, and a wait on it until `at`, seconds of
    that clock; 0 where the time has come */
 static inline void pa_vec_cond_init(pthread_cond_t *cv) {
@@ -324,11 +346,29 @@ int64_t pa_x_vec_offer(int kind, int op, int checks, const char *a, const char *
 /* (V7b) the body of a DPAR FOR loop offered (pa68par.c, pa_x_dpar_for_dev): the loop's arguments (rt/c/pa68rt.h,
    pa_dpar_for_args), its entry, the iterations the host has run (the first chunk) and what one cost it (nanoseconds), the
    descriptor of the result row the program holds (row: a pa_row1 in the creator's frame) and its elements' descriptor; 1
-   where the device has computed the rest (the results are in the row), 0 where the host is to compute the rest into
-   args->results (none taken, or the flag: the host computes them again), -1 where the host is to compute the whole loop
-   again into args->results (a device was lost).  Where the device may still write into the row (a launch given up, or
-   lost), the layer gives the program a row of the host's: args->results and row->data name it (the review of V7b, F2, F3) */
-int pa_x_vec_body(void *args, const pa_vecbody *dev, int64_t done, double ns_each, void *row, const void *desc);
+   where the device has computed the rest (the results are in the row), 0 where the host is to compute what is left into
+   args->results, -1 where the host is to compute the whole loop again into args->results (a device was lost); (V8a) with 0,
+   *count is how many iterations the row holds: done, or more where a device did some before the first it would not give; 2
+   where the device has computed the rest but for the iterations it marked, which the host computes alone: *marks has their
+   numbers in the loop, rising (malloc's, the caller's from here), *count how many.  Where the device may still write into the
+   row (a launch given up, or lost), the layer gives the program a row of the host's: args->results and row->data name it (the
+   review of V7b, F2, F3) */
+int pa_x_vec_body(void *args, const pa_vecbody *dev, int64_t done, double ns_each, void *row, const void *desc, int64_t **marks, int64_t *count);
+/* (V8a) what a backend read of a launch's marks (head, list) put into the launch: l->failed, l->marks (rising), l->nmarks.
+   Nothing is believed that contradicts itself: a head or a mark that no launch of n iterations writes, a mark that is there
+   twice, a least mark that is not the head's: everything from the first iteration on is the host's then.  A list that is
+   wrong and agrees with its head (a count one too low, its mark left out) cannot be told */
+static inline int pa_vec_rising(const void *x, const void *y) { int64_t a = *(const int64_t *)x, b = *(const int64_t *)y; return (a > b) - (a < b); }
+static inline void pa_vec_marked(pa_vec_launch *l, const uint32_t head[4], int64_t *list, int64_t nlist) {
+  int64_t n = l->to - l->from + 1, unit = (int64_t)((uint64_t)n >> 32) + 1; int sound = head[0] > 0 && (int64_t)head[1] <= (n - 1) / unit;
+  l->marks = NULL; l->nmarks = -1; l->failed = l->from + (sound ? (int64_t)head[1] * unit : 0);
+  if (!sound || !list || head[0] > PA_VECBODY_MARKS || nlist != (int64_t)head[0]) { free(list); return; }
+  qsort(list, (size_t)nlist, sizeof *list, pa_vec_rising);
+  int right = list[0] >= 0 && list[nlist - 1] < n && list[0] / unit == (int64_t)head[1];
+  for (int64_t k = 1; k < nlist && right; k++) right = list[k] > list[k - 1];
+  if (!right) { l->failed = l->from; free(list); return; }
+  l->marks = list; l->nmarks = nlist;
+}
 /* (X172d) a wait for a device as a computation (pa68par.c): the thread leaves the active workers, so that another worker's
    collection does not wait for the device */
 void pa_x_wait_begin(void);
@@ -367,6 +407,9 @@ int pa_sched_done(const pa_vec_device *d, const pa_sched_range *w, int nw, long 
 int pa_sched_done_mode(const pa_vec_device *d, const pa_sched_range *w, int nw, long comp, int ok, int mode, long cut, int64_t piece,
                        int64_t keep, int shared);
 int pa_sched_home(const pa_sched_range *w, int nw, long *comp);
+/* (V8a) pa_sched_done and pa_sched_home_part whose moves home are the caller's own: move_home's, *own their mark (NULL as given: none was queued) */
+int pa_sched_done_own(const pa_vec_device *d, const pa_sched_range *w, int nw, long comp, int ok, void **own);
+int pa_sched_home_own(const pa_sched_range *w, int nw, long *comp, void **own);
 int pa_sched_home_part(const pa_sched_range *w, int nw, long *comp);   /* (X177f) of each range only its own granules (a division's host part) */
 void pa_sched_offered_on_host(const void *p);
 int pa_sched_lost(const pa_vec_device *d, int (*live)(const void *p, size_t n));

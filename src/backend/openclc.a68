@@ -5,17 +5,20 @@ COMMENT OPENCLC - the OpenCL C text of a body of a DPAR FOR loop that a device c
   other routine, and for an eligible one where an instruction has a form this module does not write: that body then has
   no text, and no device that runs OpenCL C takes it).
 
-  The text holds the body routine as a device function (pa_body) and a kernel around it (pa_vecbody) whose eight parameters
+  The text holds the body routine as a device function (pa_body) and a kernel around it (pa_vecbody) whose nine parameters
   are the same for every body: the launch's copy of the argument record (__constant: the captures as the host's chunk
   receives them, each captured row's descriptor with its data field rewritten as the byte offset of the row's elements from
   the base `rows`), the base of the captured rows' elements, the result's elements of the iterations first..last (res, the
-  element of iteration k at (k - first) elements), the flag word, the iterations first and last, the control of the
-  first iteration and the step.  Each work-item takes iterations by the grid's stride and calls pa_body with lo = hi = k:
-  the body's own chunk loop runs one iteration a call.
+  element of iteration k at (k - first) elements), the flag word, the launch's marks (V8a: rt/c/pa68vec.h), the iterations
+  first and last, the control of the first iteration and the step.  Each work-item takes iterations by the grid's stride
+  and calls pa_body with lo = hi = k: the body's own chunk loop runs one iteration a call.  An iteration that the text gives
+  up is marked (pa_mark: the flag word raised, the marks counted, the least of them kept, the iteration's number written
+  where there is room), and the work-item goes on with its next; one that finds no room ends its work-item, whose other
+  iterations lie behind the least mark, where the host then computes everything.
 
   What the text computes is the host's value where the host's value is a plain value of its own formula (the C emitter's
-  form of each hole, rt/c/pa68rt.h's helpers), and the flag elsewhere: flagging more is always sound (the host computes the
-  rest again, 4.3).  So it flags every check of the verdict's check set that fails (overflow: a sum by the signs, a product
+  form of each hole, rt/c/pa68rt.h's helpers), and a mark elsewhere: marking more is always sound (the host computes the
+  marked iterations itself, V8a).  So it marks every check of the verdict's check set that fails (overflow: a sum by the signs, a product
   by mul_hi, a narrower size by its range; the real check: a result that is not finite), a division by zero, min / -1, a
   modulo by the least integer, ENTIER, ROUND and SHORTEN beyond the result's integers, REPR beyond the characters, a failing
   ASSERT, a fail; a subscript outside its bounds under every check set (Q30: before any address is formed, so no
@@ -459,6 +462,7 @@ DEF
         emit ("#ifndef PA_LOAD");
         emit ("#define PA_LOAD(T, b, o) (*(__global const T *)((b) + (o)))");
         emit ("#define PA_STORE(T, b, o) (*(__global T *)((b) + (o)))");
+        emit ("#define PA_NOTE(m, q) (*((__global ulong *)((m) + 4) + (q)))");
         emit ("#endif");
         # the helpers: the host's (rt/c/pa68rt.h) where it may fail, with the flag in the place of the failure; the checks of the
           body's check set written in or left out (no test of a constant: a driver may warn of one, on the program's error stream) #
@@ -509,10 +513,20 @@ DEF
         emit ("pa_flag:");
         emit ("  return 1;");
         emit ("}");
-        emit ("__kernel void pa_vecbody(__constant uchar *rec, __global uchar *rows, __global uchar *res, __global int *flag, long first, long last, long c0, long by) {");
+        # (V8a) iteration j of n marked: 1 where the marks have no room for it (rt/c/pa68vec.h: the head's words count, least, room) #
+        emit ("static int pa_mark(__global int *flag, volatile __global uint *marks, ulong j, ulong n) {");
+        emit ("  *flag = 1;");
+        emit ("  uint at = atomic_inc(marks);");
+        emit ("  atomic_min(marks + 1, (uint)(j / ((n >> 32) + 1UL)));");
+        emit ("  if (at >= marks[2]) return 1;");
+        emit ("  PA_NOTE(marks, at) = j;");
+        emit ("  return 0;");
+        emit ("}");
+        emit (("__kernel void pa_vecbody(__constant uchar *rec, __global uchar *rows, __global uchar *res, __global int *flag, ",
+               "volatile __global uint *marks, long first, long last, long c0, long by) {"));
         emit ("  ulong n = (ulong)(last - first) + 1UL;");
         emit ("  for (ulong j = get_global_id(0); j < n; j += get_global_size(0))");
-        emit ("    if (pa_body(rec, rows, res, first, last, as_long((ulong)c0 + j * (ulong)by), first + (long)j, by)) { *flag = 1; return; }");
+        emit ("    if (pa_body(rec, rows, res, first, last, as_long((ulong)c0 + j * (ulong)by), first + (long)j, by) && pa_mark(flag, marks, j, n)) return;");
         emit ("}");
         out[1 : out_n]
       FI

@@ -1,0 +1,13 @@
+COMMENT body_marks_wait.a68 (V8a's review): a loop with one marked iteration runs on a device; before it has ended, a future's turn of
+  the same loop is queued behind it, and never ends.  The marked iteration is the host's as soon as the first launch has
+  ended: nothing of it waits for the other, which nobody awaits.  (A wait for everything the device has to do would last a
+  launch's limit; one loop for both, so that no text has to be made ready behind the first launch) COMMENT
+BEGIN
+  PURE PROC (INT32) INT32 usleep = NEST PURE C "usleep";
+  PURE PROC turn = (INT marked) INT:
+    BEGIN [] INT r = DPAR FOR i TO 20000 DO (i = marked | ENTIER (REAL (i) * 1.0e19) MOD 7 | i) OD;
+          INT s := 0; FOR i TO 20000 DO s +:= r[i] OD; s
+    END;
+  FUT INT other = ASYNC (turn (LENG usleep (SHORTEN 900000)));
+  print ((whole (turn (4000), 0), newline))
+END

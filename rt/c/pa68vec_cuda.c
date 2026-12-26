@@ -168,12 +168,15 @@ typedef struct {
   pthread_mutex_t bmu; pthread_cond_t bcv;
   struct cu_body { const pa_vecbody *e; int state; double since; void *image, *module, *kernel; char why[160]; } *body; int nbody, capbody;   /* (grows by doubling; since: when its making began) */
   double body_ms; _Atomic long body_launches, body_nomem, body_busy;
+  /* (V8a) memory of the device's own for the marks of the bodies' launches (rt/c/pa68vec.h), taken by a launch and given back by the
+     wait that sees its end (under mu): fresh where no iteration of its last launch wrote to it (its head as it was given) */
+  struct cu_marks { CUdeviceptr p; int fresh; } *marks; int nmarks, capmarks;
   _Atomic long launches, flagged, copies, refused, broken, late_seen, maps, unmaps;
 } cu_dev;
 #define CU_DEVICES 16
 static cu_dev devs[CU_DEVICES];
 static cu_dev *dev_of(pa_vec_device *d) { return (cu_dev *)d->backend_device; }
-typedef struct { void *begin, *end; int slot, queued; CUdeviceptr scratch; } cu_launch;   /* a launch's own state, at l->be */
+typedef struct { void *begin, *end; int slot, queued, unmarked; CUdeviceptr scratch, marks; } cu_launch;   /* a launch's own state, at l->be (V8a: unmarked: it ended well, and wrote no mark) */
 
 static double now_s(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (double)t.tv_sec + (double)t.tv_nsec * 1e-9; }
 static int answer(CUresult e) {   /* what the driver's error tells the layer */
@@ -290,6 +293,8 @@ static const char *make(cu_dev *c) {
 static void unmake(cu_dev *c) {   /* (only where nothing ran: cu_detach) */
   for (int j = 0; j < c->nbody; j++) { if (c->body[j].module) cuModuleUnload(c->body[j].module); free(c->body[j].image); }
   free(c->body); c->body = NULL; c->nbody = c->capbody = 0;
+  for (int j = 0; j < c->nmarks; j++) cuMemFree(c->marks[j].p);
+  free(c->marks); c->marks = NULL; c->nmarks = c->capmarks = 0;
   if (c->flags) cuMemFreeHost(c->flags);
   if (c->module) cuModuleUnload(c->module);
   if (c->copied) cuEventDestroy(c->copied);
@@ -353,6 +358,32 @@ static int cu_prefetch(pa_vec_device *d, void *p, size_t n, int to_device) {
   push(c); pthread_mutex_lock(&c->qmu); CUresult e = cuMemPrefetchAsync((CUdeviceptr)(uintptr_t)p, n, loc, 0, c->stream); pthread_mutex_unlock(&c->qmu); pop();
   return answer(e);
 }
+/* (V8a) a move home behind a launch of the caller's that has ended goes to the copies' stream: no kernel stands there, so another
+   task's launch, one that never ends among them, does not hold it up.  The mark is an event recorded behind the caller's last
+   (recorded again behind each: it stands for all of them, the stream keeps their order) */
+static int cu_move_home(pa_vec_device *d, void *p, size_t n, void **mark) {
+  cu_dev *c = dev_of(d); CUmemLocation loc = { LOC_HOST, 0 };
+  if (!cuMemPrefetchAsync) return PA_VEC_REFUSED;
+  push(c); pthread_mutex_lock(&c->qmu);
+  CUresult e = cuMemPrefetchAsync((CUdeviceptr)(uintptr_t)p, n, loc, 0, c->xstream);
+  if (e == CUDA_SUCCESS && *mark != PA_VEC_ALL_MOVES) {
+    CUresult m = *mark ? CUDA_SUCCESS : cuEventCreate(mark, CU_EVENT_DISABLE_TIMING);
+    if (m != CUDA_SUCCESS) *mark = PA_VEC_ALL_MOVES;
+    else if (cuEventRecord(*mark, c->xstream) != CUDA_SUCCESS) { cuEventDestroy(*mark); *mark = PA_VEC_ALL_MOVES; }
+  }
+  pthread_mutex_unlock(&c->qmu); pop();
+  return answer(e);
+}
+static CUresult poll_until(CUresult (*query)(void *), void *what, void *begin_ev, pa_vec_launch *l, double limit);
+static int cu_moved(pa_vec_device *d, double limit, void *mark) {
+  cu_dev *c = dev_of(d); push(c);
+  CUresult s = poll_until(cuEventQuery, mark, NULL, NULL, limit);
+  cuEventDestroy(mark);   /* (one still under way too: the driver gives it back behind it) */
+  pop();
+  if (s == (CUresult)-2) { atomic_fetch_add(&c->late_seen, 1); atomic_store(&c->troubled, 1); return PA_VEC_LATE; }
+  int r = answer(s); if (r == PA_VEC_LOST) atomic_store(&c->lost, 1); else if (r == PA_VEC_BROKEN) atomic_store(&c->troubled, 1);
+  return r;
+}
 static int64_t cu_resident(pa_vec_device *d, const void *p, size_t n) { (void)d; (void)p; (void)n; return 0; }
 
 /* ---- memory of its own (entries 7 to 9) ---- */
@@ -411,17 +442,48 @@ static CUresult tree(cu_dev *c, cu_launch *st, int integral, CUdeviceptr x, int6
     in = roots; at = 0; n = (int64_t)1 << L; at_roots = roots + ((CUdeviceptr)8 << L);
   }
 }
+/* (V8a) memory for a launch's marks, its head as a launch finds it: one given back, or a new one; the head is copied on the copy
+   stream, which the launch waits for as for its operands' copies (the context current, qmu held).  Device memory, and not the
+   pinned words of the flags: an atomic operation on the host's memory is one for the device alone, by the driver's grace */
+static CUresult marks_take(cu_dev *c, CUdeviceptr *p) {
+  static const uint32_t head[4] = PA_VECBODY_FRESH; int fresh = 0; *p = 0;
+  pthread_mutex_lock(&c->mu);
+  if (c->nmarks > 0) { *p = c->marks[--c->nmarks].p; fresh = c->marks[c->nmarks].fresh; }
+  pthread_mutex_unlock(&c->mu);
+  if (!*p) { CUresult e = cuMemAlloc(p, PA_VECBODY_MARK_BYTES); if (e != CUDA_SUCCESS) { *p = 0; return e; } }
+  if (fresh) return CUDA_SUCCESS;
+  CUresult e = cuMemcpyHtoDAsync(*p, head, sizeof head, c->xstream);
+  return e == CUDA_SUCCESS ? cuEventRecord(c->copied, c->xstream) : e;
+}
+static void marks_give(cu_dev *c, CUdeviceptr p, int fresh) {   /* (what the device wrote of a launch that has ended is read) */
+  if (!p) return;
+  pthread_mutex_lock(&c->mu);
+  if (c->nmarks == c->capmarks) { int cap = c->capmarks > 0 ? 2 * c->capmarks : 16; struct cu_marks *t = realloc(c->marks, (size_t)cap * sizeof *t); if (t) { c->marks = t; c->capmarks = cap; } }
+  int kept = c->nmarks < c->capmarks; if (kept) c->marks[c->nmarks++] = (struct cu_marks){ p, fresh };
+  pthread_mutex_unlock(&c->mu);
+  if (!kept) later_free(c, p);
+}
+/* the marks of a launch that has ended, copied home (the context current; the copy waits behind nothing but what has ended) */
+static CUresult marks_read(pa_vec_launch *l, CUdeviceptr p) {
+  uint32_t head[4] = { 0, 0, 0, 0 }; int64_t *list = NULL; size_t k = 0;
+  CUresult e = cuMemcpyDtoH(head, p, sizeof head);
+  if (e == CUDA_SUCCESS && head[0] > 0 && head[0] <= PA_VECBODY_MARKS && (list = malloc((size_t)head[0] * sizeof *list)) != NULL) {
+    k = head[0]; e = cuMemcpyDtoH(list, p + PA_VECBODY_MARK_HEAD, k * sizeof *list);
+  }
+  if (e != CUDA_SUCCESS) { free(list); return e; }
+  pa_vec_marked(l, head, list, (int64_t)k); return e;
+}
 /* (V7d) a body's launch: its module's kernel over the iterations, every pointer one of the launch's: the record's buffer, the
-   base of the rows' elements (0 where the body reads none), the result's part, the flag word */
+   base of the rows' elements (0 where the body reads none), the result's part, the flag word, the marks */
 static CUresult body_run(cu_dev *c, cu_launch *st, pa_vec_launch *l, CUdeviceptr flag) {
   const pa_vec_body_run *b = l->body; void *k = NULL;
   pthread_mutex_lock(&c->bmu);
   for (int j = 0; j < c->nbody && !k; j++) if (c->body[j].e == b->dev && c->body[j].state == 2) k = c->body[j].kernel;
   pthread_mutex_unlock(&c->bmu);
   if (!k || !l->b || !l->r) return -1;   /* (the layer made it ready before) */
-  CUdeviceptr rec = (CUdeviceptr)(uintptr_t)l->b, rows = (CUdeviceptr)(uintptr_t)l->a, res = (CUdeviceptr)(uintptr_t)l->r;
+  CUdeviceptr rec = (CUdeviceptr)(uintptr_t)l->b, rows = (CUdeviceptr)(uintptr_t)l->a, res = (CUdeviceptr)(uintptr_t)l->r, marks = st->marks;
   int64_t first = b->first, last = b->last, control = b->control, by = b->by;
-  void *args[] = { &rec, &rows, &res, &flag, &first, &last, &control, &by };
+  void *args[] = { &rec, &rows, &res, &flag, &marks, &first, &last, &control, &by };
   CUresult e = run(c, st, k, last - first + 1, args);
   if (e == CUDA_SUCCESS) atomic_fetch_add(&c->body_launches, 1);
   return e;
@@ -468,6 +530,7 @@ static void forget(cu_dev *c, cu_launch *st) {   /* (the context current; the la
   if (st->begin) cuEventDestroy(st->begin);
   if (st->end) cuEventDestroy(st->end);
   later_free(c, st->scratch);
+  marks_give(c, st->marks, st->unmarked);
   if (st->slot >= 0) give_flag(c, st->slot);
   free(st);
 }
@@ -484,6 +547,7 @@ static int cu_launch_(pa_vec_device *d, pa_vec_launch *l) {
   give_back_idle(c);
   CUresult e = cuEventCreate(&st->begin, CU_EVENT_DISABLE_TIMING);
   if (!e) e = cuEventCreate(&st->end, CU_EVENT_DISABLE_TIMING);
+  if (!e && l->skeleton == PA_VEC_BODY) e = marks_take(c, &st->marks);   /* (V8a) */
   if (!e) e = cuStreamWaitEvent(c->stream, c->copied, 0);   /* (the copies of its operands, queued before it on the copy stream) */
   if (!e) e = cuEventRecord(st->begin, c->stream);
   if (!e) e = kernels(c, st, l, flag);
@@ -497,7 +561,7 @@ static int cu_launch_(pa_vec_device *d, pa_vec_launch *l) {
     if (st->begin) { cuEventDestroy(st->begin); st->begin = NULL; }
     if (st->queued) later_flag(c, st->slot); else give_flag(c, st->slot);
     st->slot = -1;
-    later_free(c, st->scratch); st->scratch = 0;
+    later_free(c, st->scratch); later_free(c, st->marks); st->scratch = st->marks = 0;
     pop(); free(st);
     if (r == PA_VEC_REFUSED) atomic_fetch_add(&c->refused, 1); else { atomic_fetch_add(&c->broken, 1); atomic_store(&c->troubled, 1); }
     if (r == PA_VEC_LOST) atomic_store(&c->lost, 1);
@@ -548,8 +612,10 @@ static int cu_wait(pa_vec_device *d, double limit, pa_vec_launch *l) {
   /* the kernels have ended: the flag word, and a result of memory of its own home by a copy that waits (behind nothing
      but what has ended) */
   if (s == CUDA_SUCCESS && l->out) s = cuMemcpyDtoH(l->out, (CUdeviceptr)(uintptr_t)l->out_src, l->out_n);
-  int r = answer(s);
-  if (r == PA_VEC_OK) { l->failed = c->flags[st->slot] ? l->from : -1; if (c->flags[st->slot]) atomic_fetch_add(&c->flagged, 1); }
+  int flagged = c->flags[st->slot] != 0, marked = flagged && st->marks;
+  if (s == CUDA_SUCCESS && marked) s = marks_read(l, st->marks);   /* (V8a) */
+  int r = answer(s); st->unmarked = r == PA_VEC_OK && !flagged;
+  if (r == PA_VEC_OK) { if (!marked) l->failed = flagged ? l->from : -1; if (flagged) atomic_fetch_add(&c->flagged, 1); }
   else if (r == PA_VEC_REFUSED) atomic_fetch_add(&c->refused, 1);
   else { atomic_fetch_add(&c->broken, 1); atomic_store(&c->troubled, 1); if (r == PA_VEC_LOST) atomic_store(&c->lost, 1); }
   forget(c, st); l->be = NULL;
@@ -793,4 +859,5 @@ const pa_vec_backend pa_vec_cuda_backend = {
   "cuda", cu_attach, cu_verify, cu_shared_map, cu_shared_unmap, cu_fill, cu_discard, cu_dev_alloc, cu_dev_free,
   cu_copy, cu_prefetch, cu_wait, NULL, cu_detach, cu_report, NULL, cu_launch_, cu_resident, cu_lost,
   .why_none = cu_why_none, .body_prepare = cu_body_prepare, .copy_at = cu_copy_at,
+  .move_home = cu_move_home, .moved = cu_moved,
 };

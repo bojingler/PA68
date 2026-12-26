@@ -40,16 +40,23 @@ SPLIT_OK = ["split_maps", "split_sums", "split_tasks", "split_history"]; SPLIT_F
 ELEMENT = r"offers \d+:.* [1-9]\d* an element the device would not give"   # (X177f)
 ALL = ["ops", "noreal", "fail_overflow", "fail_division", "fail_sum", "fail_late", "model", "notvec", "rewrite", "par", "home_offer", "tree"]
 # (V7b) the bodies of DPAR FOR loops (tests/vec/bodies): taken by a device that runs them (sim.bodies = host), given back by the flag
-BODIES_OK = ["body_map", "body_rows", "body_short", "body_int", "body_nest", "body_short_mixed"]; BODIES_FLAG = ["body_fail_last", "body_fail_mid", "body_fail_on", "body_nan", "body_overflow"]
+BODIES_OK = ["body_map", "body_rows", "body_short", "body_int", "body_nest", "body_short_mixed"]
+MARKS = ["body_marks", "body_marks_lie", "body_marks_fail", "body_marks_dear", "body_marks_beside", "body_marks_lost", "body_marks_home", "body_marks_slow"]   # (V8a)
+BODIES_FLAG = ["body_fail_last", "body_fail_mid", "body_fail_on", "body_nan", "body_overflow"]
 # (V7c, the review of V7c: F3) what becomes of every loop of a program run by its text: the report's line "bodies N: ...", whole.
 # In shared memory a row named otherwise than by subscripts (a bound, a trim held by an identity) is the body's copy on the heap,
 # which no shared domain holds (X82): those loops are "a row no device reaches" there and done where the layer copies (M0)
 TEXT_BODIES = dict({p: "1: 1 done on a device;" for p in ["body_map", "body_short", "body_int", "body_round32"]}, body_short_mixed="2: 2 done on a device;",
-                   **{p: "1: 1 given back by the flag;" for p in BODIES_FLAG + ["body_bounds", "body_short_overflow", "body_short_product", "body_leng_inf",
-                                                                                 "body_leng_bits"]},
+                   # (V8a) the iterations a text would not give: the host computes these alone where a launch has room for them all
+                   **{p: "1: 1 given back by the flag;" for p in ["body_fail_on", "body_nan", "body_leng_bits"]},
+                   **{p: "1: 1 done but for marked iterations;" for p in ["body_fail_last", "body_fail_mid", "body_overflow", "body_bounds", "body_short_overflow",
+                                                                          "body_short_product", "body_leng_inf", "body_marks_fail", "body_marks_dear", "body_marks_lost",
+                                                                          "body_marks_home", "body_marks_slow", "body_marks_lie"]},
+                   body_marks="12: 1 done on a device; 8 done but for marked iterations; 3 given back by the flag;",
+                   body_marks_beside="24: 12 done on a device; 12 done but for marked iterations;",
                    body_rows="2: 2 done on a device;", body_rows_empty="2: 2 done on a device;", body_nest="4: 4 done on a device;",
                    body_over_min="3: 3 done on a device;", body_short_wrap="3: 3 done on a device;",
-                   body_over_checked="3: 2 done on a device; 1 given back by the flag;", body_entries="70: 70 done on a device;",
+                   body_over_checked="3: 2 done on a device; 1 done but for marked iterations;", body_entries="70: 70 done on a device;",
                    body_rows2d="3: 1 done on a device; 2 a row no device reaches;", body_rows3d="3: 1 done on a device; 2 a row no device reaches;",
                    # (V7d) every operation, size and mode a body may have, a loop each (gen_forms.py's; the second program with every check on)
                    body_forms="39: 39 done on a device;", body_forms_checked="8: 8 done on a device;",
@@ -68,7 +75,7 @@ def configs():   # ((V7c, the review's F3) the configurations of the text forms 
             c.counts = TEXT_BODIES_M0 if c.record == "body_oclc_copies" else TEXT_BODIES
     return cs
 QUICK = {"PA68_MEASURE_NS": "1", "PA68_CHUNK_NS": "1"}   # (the review of V7b: a first chunk that ends at once, so that every loop offers its rest)
-BODY_DONE = r"bodies \d+:.* [1-9]\d* done on a device"; BODY_FLAG = r"bodies \d+:.* [1-9]\d* given back by the flag"; BODIES = r"pa68 vec: bodies \d+:"
+BODY_DONE = r"bodies \d+:.* [1-9]\d* done on a device"; BODY_FLAG = r"bodies \d+:.* [1-9]\d* (?:given back by the flag|done but for marked iterations)"; BODIES = r"pa68 vec: bodies \d+:"
 LOST = (71, r"error F-resource-exhaustion: the device that held these values was lost")
 def configs_listed():
     return [
@@ -88,6 +95,37 @@ def configs_listed():
                log_want={"native": [r"^pa68 sched: body k=[1-9]"]}),
         Config("bodies by their text, given back by the flag", "body_oclc", BODIES_FLAG + ["body_bounds", "body_short_overflow", "body_short_product", "body_leng_inf", "body_leng_bits"], tune="always",
                want={"native": [BODY_FLAG]}, never={"native": [BODY_DONE]}),
+        # (V8a) the marks: one, none, the last, as many as there is room for and one more, near each other and scattered over the
+        # result's granules, the counts of what the device did and the host whatever the grid, the workers and the chunks (QUICK: a
+        # first chunk of one iteration, the marked ones in as many chunks as there may be); the host finds what it writes at home
+        *[Config("bodies by their text%s, marked iterations%s" % (", copies" if r != "body_oclc" else "", ", %s workers" % w if w else ""), r, MARKS, tune="always",
+                 env=dict(QUICK, PA68_WORKERS=w) if w else None, want={"native": [BODY_FLAG]}, paths=("native",), limit=600,
+                 log_want={"native": [r"^pa68 sched: redo k=[1-9]"]} if r == "body_oclc" else None)
+          for r in ("body_oclc", "body_oclc_copies") for w in (None, "1", "4", "128")],
+        Config("bodies by their text, marked iterations counted", "body_oclc", ["body_marks"], tune="always", env=QUICK, paths=("native",),
+               want={"native": [r"iterations of bodies on a device 2083726, given back by it to the host 316262;"]}, self_test="marks: "),
+        # (what the host writes of a result comes home by prefetches: none of its writes meets a page on the device)
+        Config("bodies by their text, the marked parts of a result come home", "body_oclc", ["body_marks_home"], tune="always", paths=("native",),
+               want={"native": [r"offers 1: 1 done on a device;", r"host faults 0 ", r"prefetches [1-9]\d* in, [1-9]\d* home", r"given back by it to the host 25;"]}),
+        Config("bodies by their text, the marked parts of a result come home, slow moves", "body_slowmove", ["body_marks_home"], tune="always", paths=("native",),
+               want={"native": [r"offers 1: 1 done on a device;", r"host faults 0 ", r"given back by it to the host 25;"]}, counts=TEXT_BODIES),
+        Config("bodies by their text, strict, marked iterations", "body_strict", MARKS, tune="always", env={"PA68_WORKERS": "4"}, paths=("native",), limit=600),
+        Config("marked iterations in the host's code", "body", ["body_marks", "body_marks_fail", "body_marks_beside"], tune="always", want={"native": [BODY_FLAG]},
+               counts=dict(TEXT_BODIES, body_marks="12: 3 done on a device; 6 done but for marked iterations; 3 given back by the flag;"), paths=("native",), limit=600),
+        Config("bodies by their text, marked iterations, the collector's stress", "body_oclc", ["body_marks_beside", "body_marks_fail"], tune="always",
+               env={"PA68_WORKERS": "4", "PA68_GC": "stress,poison"}, paths=("native",), limit=600),
+        # (a unit's loop cancelled in the middle of its marked chunks, by another unit's failure)
+        *[Config("a loop cancelled in its marked iterations, %s workers%s" % (w, ", the collector's stress" if g else ""), "body_oclc", ["body_marks_stop"], tune="always",
+                 env=dict(QUICK, PA68_WORKERS=w, **({"PA68_GC": "stress,poison"} if g else {})), paths=("native",), limit=600) for w, g in (("4", 0), ("128", 0), ("4", 1))],
+        # a loop that has come back is not offered again at once, and is on the device to stay when nothing comes back any more
+        Config("the model and a loop that comes back", "body_fast", ["body_marks_model"], tune="model", env={"PA68_WORKERS": "1"}, paths=("native",),
+               want={"native": [r"bodies 32: 1[2-6] done on a device; [1-8] given back by the flag; \d+ the model chose the host;"]}),
+        # (in shared memory too: a loop kept for that reason alone still has its result made where the device reaches it)
+        Config("the model and a loop that comes back, shared memory", "body_oclc", ["body_marks_model"], tune="model", env={"PA68_WORKERS": "1"}, paths=("native",),
+               want={"native": [r"bodies 32: 1[2-6] done on a device; [1-8] given back by the flag; \d+ the model chose the host;"]}),
+        # (lost while the first of the three moves is under way, the next refused; and while the last is, which its wait alone tells)
+        *[Config("a device lost when the marked parts of a result come home%s" % w, r, ["body_marks_lost"], tune="always", paths=("native",),
+               want={"native": [r"bodies 1: 1 a device was lost;", r"iterations of bodies on a device 0, given back by it to the host 0;", r"rows of the host's given for a launch given up or lost 1\b"]}) for r, w in (("body_lost_home", ""), ("body_lost_home3", ", the last"))],
         # (V7c) OVER and MOD at the ends under the overflow check: the two loops of MOD done on the device, the loop of OVER
         # given back by its flag late in the loop (the host fails at the same iteration as every engine)
         Config("bodies by their text, the overflow late", "body_oclc", ["body_over_checked"], tune="always", want={"native": [BODY_DONE, BODY_FLAG]}, paths=("native",)),
@@ -150,6 +188,19 @@ def configs_listed():
         Config("bodies: a launch that does not end", "body_late", ["body_map"], tune="always,launch_limit=1",
                want={"native": [r"bodies \d+:.* 1 a device did not end in time;", r"set aside: the body of a loop of \d+ iterations did not end within 1 s"]},
                never={"native": [BODY_DONE]}),
+        # (V8a's review, F2) the marked iterations of a loop beside another's launch, queued meanwhile, that never ends: its own
+        # moves home alone are waited for (a wait for the device would last the launch's limit)
+        Config("bodies: marked iterations beside a launch that never ends", "body_busy_late", ["body_marks_wait"], tune="always,launch_limit=1000", env=dict(QUICK, PA68_WORKERS="4"),
+               want={"native": [r"bodies 1: 1 done but for marked iterations;"]}, never={"native": [r"set aside: "]}, paths=("native",), limit=60, log_want={"native": [r"^pa68 sched: prefetch .* why=host_part"]}),
+        # (the same for a row that the program writes again, which goes home as soon as a loop's launch has ended; and it is waited
+        # for: under slow moves the host faults the one element of the result it reads, and nothing of that row)
+        Config("bodies: a row that goes home beside a launch that never ends", "body_busy_late", ["body_return_wait"], tune="always,launch_limit=1000", env=dict(QUICK, PA68_WORKERS="4"),
+               want={"native": [r"bodies 1: 1 done on a device;"]}, never={"native": [r"set aside: "]}, paths=("native",), limit=60, log_want={"native": [r"^pa68 sched: prefetch .* why=return"]}),
+        Config("bodies: a row that goes home, slow moves", "body_slowmove", ["body_return_home"], tune="always", env={"PA68_WORKERS": "4"},
+               want={"native": [r"bodies 1: 1 done on a device;", r"host faults 1 "]}, paths=("native",), limit=60),
+        # (F3) dear marked iterations that the first chunk did not foresee: their chunk is split among the workers
+        Config("bodies: dear marked iterations behind a cheap first chunk", "body_oclc_copies", ["body_marks_unseen"], tune="always", env={"PA68_WORKERS": "4", "PA68_POOL_VERBOSE": "1"},
+               want={"native": [r"bodies 4: 4 done but for marked iterations;", r"chunks split [1-9]"]}, paths=("native",)),
         Config("bodies: the pool cuts nothing the device took", "body", ["body_map"], tune="always", env={"PA68_WORKERS": "4", "PA68_POOL_VERBOSE": "1"},
                want={"native": [BODY_DONE, r"; loops 1, cut into chunks 0;"]}, paths=("native",)),
         Config("bodies: a loop the model gave the host has its next results on the heap", "body_slow", ["body_twice"], tune="model",

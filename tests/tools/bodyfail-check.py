@@ -9,8 +9,8 @@ assertion that does not hold) or, with the check off, computes what the device d
 program is written: a DPAR FOR loop over a row in which one element late in the loop is that operand and every other one is
 harmless. On the host (PA68_VEC=none) the program must fail at that element (or run to its end, where the check is off); by
 the body's text, through the stand-ins of CUDA's library (managed memory and copies) and of OpenCL's, it must print the same,
-end with the same status and the same line of failure, and the report must say that the loop was given back by the flag: a
-text that lacks a test yields a value there. The programs are compiled with and without --opt in turn. The operands for which
+end with the same status and the same line of failure, and the report must say that the loop was done but for a marked
+iteration, and that the host computed that one alone (V8a): a text that lacks a test yields a value there. The programs are compiled with and without --opt in turn. The operands for which
 nothing fails are those of tests/vec/bodies/body_forms*.a68.
 
 Only through the stand-ins: a subscript outside its bounds is no shape for a device.
@@ -107,8 +107,9 @@ def main():
             p = run_limited([exe], 60, env=env(way)); m = re.search(r"^pa68 vec: (bodies \d+: .*)$", p.stderr, re.M)
             if (p.returncode, p.stdout, told(p)) != (h.returncode, h.stdout, line):
                 bad.append("%s%s, %s: status %s, %r, %r; on the host status %s, %r, %r" % (name, " (--opt)" if opt else "", way, p.returncode, p.stdout[:80], told(p)[:2], h.returncode, h.stdout[:80], line[:2]))
-            elif not m or m.group(1) != "bodies 1: 1 " + ("done on a device;" if does == DONE else "given back by the flag;"):
+            elif not m or m.group(1) != "bodies 1: 1 " + ("done on a device;" if does == DONE else "done but for marked iterations;"):
                 bad.append("%s%s, %s: %s" % (name, " (--opt)" if opt else "", way, m.group(1) if m else "no line of the bodies"))
+            elif "given back by it to the host %d;" % (does != DONE) not in p.stderr: bad.append("%s%s, %s: not one iteration came back" % (name, " (--opt)" if opt else "", way))
         if os.path.exists(exe): os.remove(exe)
         return bad
     cs = [c for c in cases() if a.only in c[0]]

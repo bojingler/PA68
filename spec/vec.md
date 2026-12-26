@@ -461,8 +461,11 @@ names.
 
 The same holds for bodies of `DPAR FOR`, on both kinds of device.
 
-Where an operation of a body gives a NaN, fails, or yields what the `real` check refuses, the loop's rest goes to the
-host, which computes it or fails there.
+Where an operation of a body gives a NaN, fails, or yields what the `real` check refuses, the host computes that
+iteration, or fails there. The device's results of the others stay.
+
+A launch names a bounded number of such iterations. Where there are more, the host computes the loop from the first of
+them on.
 
 ## 8. Manifest additions
 

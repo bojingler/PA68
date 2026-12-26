@@ -3471,7 +3471,7 @@ DEF
                     the descriptors; the offsets are the record's as args_record laid it out above }
                   INT eb = 5 * (a - 1), pb = 8 * (a - 1); INT nf = ent_head[eb + 4], c0 = ent_head[eb + 5];
                   ro ("        .balign 8"); ro ((entry, ":"));
-                  ro (("        .long 1, ", w (nf)));
+                  ro (("        .long 2, ", w (nf)));   { the format: PA_VECBODY_FORMAT }
                   STRING ctext = (a >= 1 AND a <= UPB ent_text | (openclc_written (ent_text[a]) | ent_text[a] | "") | "");   { (V7c) the OpenCL C text: openclc, openclc_bytes }
                   STRING ptext = (a >= 1 AND a <= UPB ent_ptx | (ptx_written (ent_ptx[a]) | ent_ptx[a] | "") | "");   { (V7d) the PTX text: ptx, ptx_bytes }
                   ro (("        .quad ", w (node OF in + (node OF in > 0 | node_key | 0)), ", ", (ptext /= "" | entry + "x" | "0"), ", ", (ctext /= "" | entry + "t" | "0"), ", ", w (UPB ptext), ", ", w (UPB ctext)));

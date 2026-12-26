@@ -5,8 +5,8 @@
    IEEE (SSE) and rounds every conversion to the nearest, so a value that differs from the reference engine's is the
    emitter's.  The text is compiled behind this header (pa_oclc_head) and before the runner (pa_oclc_tail), which calls the
    kernel for every work-item one after the other.  Under PA_OCLC_CHECK (the double's checking configuration) every element
-   access of the text is held to the ranges of the launch's buffers, and every read of the argument record to the record
-   (pa_oclc_write_text): an access outside them aborts.  The functions of the
+   access of the text is held to the ranges of the launch's buffers (its marks among them), and every read of the argument
+   record to the record (pa_oclc_write_text): an access outside them aborts.  The functions of the
    text (trunc, copysign, floor, sqrt, fabs) are those of <tgmath.h>, as OpenCL C's are overloaded: an argument of binary32
    takes the binary32 form (behind <math.h> C would take the binary64 one, and binary32 ROUND at a half, which adds
    copysign (0x1.fffffep-2f, x) before trunc, rounded towards zero: the review of V7c, F1). */
@@ -30,9 +30,11 @@ static const char pa_oclc_head[] =
   "static long mul_hi(long a, long b) { return (long)(((__int128)a * (__int128)b) >> 64); }\n"
   "#define convert_double_rte(x) ((double)(x))\n"
   "#define convert_float_rte(x) ((float)(x))\n"
+  "static uint atomic_inc(volatile uint *p) { uint v = *p; *p = v + 1u; return v; }\n"   /* (V8a: the work-items run one after the other) */
+  "static uint atomic_min(volatile uint *p, uint x) { uint v = *p; if (x < v) *p = x; return v; }\n"
   "#ifdef PA_OCLC_CHECK\n"
   "#include <unistd.h>\n"
-  "static ulong pa_oclc_lim[2];\n"
+  "static ulong pa_oclc_lim[3];\n"
   "static void *pa_oclc_in(const uchar *b, ulong o, ulong n, int w) {\n"
   "  if (o > pa_oclc_lim[w] || n > pa_oclc_lim[w] - o) { static const char m[] = \"STRICT: a body's text reached beyond the buffers of its launch\\n\"; (void)!write(2, m, sizeof m - 1); abort(); }\n"
   "  return (void *)(b + o); }\n"
@@ -42,16 +44,17 @@ static const char pa_oclc_head[] =
   "  return p; }\n"
   "#define PA_LOAD(T, b, o) (*(const T *)pa_oclc_in((b), (ulong)(o), sizeof(T), 0))\n"
   "#define PA_STORE(T, b, o) (*(T *)pa_oclc_in((b), (ulong)(o), sizeof(T), 1))\n"
+  "#define PA_NOTE(m, q) (*(ulong *)pa_oclc_in((const uchar *)(m), 16ul + 8ul * (ulong)(q), 8ul, 2))\n"
   "#endif\n";
 /* the runner: the kernel for work-items 0 to n - 1 of a grid of n, one after the other */
 static const char pa_oclc_tail[] =
-  "void pa_oclc_run(const uchar *rec, uchar *rows, uchar *res, int *flag, long first, long last, long c0, long by, ulong n,\n"
-  "                 ulong rows_bytes, ulong res_bytes, ulong rec_bytes) {\n"
+  "void pa_oclc_run(const uchar *rec, uchar *rows, uchar *res, int *flag, uint *marks, long first, long last, long c0, long by, ulong n,\n"
+  "                 ulong rows_bytes, ulong res_bytes, ulong rec_bytes, ulong marks_bytes) {\n"
   "#ifdef PA_OCLC_CHECK\n"
-  "  pa_oclc_lim[0] = rows_bytes; pa_oclc_lim[1] = res_bytes; pa_oclc_rec = rec; pa_oclc_rec_n = rec_bytes;\n"
+  "  pa_oclc_lim[0] = rows_bytes; pa_oclc_lim[1] = res_bytes; pa_oclc_lim[2] = marks_bytes; pa_oclc_rec = rec; pa_oclc_rec_n = rec_bytes;\n"
   "#endif\n"
   "  pa_oclc_gsize = n;\n"
-  "  for (pa_oclc_gid = 0; pa_oclc_gid < n; pa_oclc_gid++) pa_vecbody(rec, rows, res, flag, first, last, c0, by);\n"
+  "  for (pa_oclc_gid = 0; pa_oclc_gid < n; pa_oclc_gid++) pa_vecbody(rec, rows, res, flag, marks, first, last, c0, by);\n"
   "}\n";
 /* the options the C compiler is given, as the OpenCL driver is given -cl-fp32-correctly-rounded-divide-sqrt and the
    pragma FP_CONTRACT OFF: no contraction, no fast arithmetic, a library function's result as the C library gives it */
@@ -74,8 +77,9 @@ static const char pa_oclc_tail[] =
 #include <time.h>
 #include <unistd.h>
 extern char **environ;
-typedef void (*pa_oclc_runner)(const unsigned char *rec, unsigned char *rows, unsigned char *res, int *flag, long first, long last,
-                               long c0, long by, unsigned long n, unsigned long rows_bytes, unsigned long res_bytes, unsigned long rec_bytes);
+typedef void (*pa_oclc_runner)(const unsigned char *rec, unsigned char *rows, unsigned char *res, int *flag, unsigned int *marks, long first,
+                               long last, long c0, long by, unsigned long n, unsigned long rows_bytes, unsigned long res_bytes, unsigned long rec_bytes,
+                               unsigned long marks_bytes);
 static int pa_oclc_write_all(int fd, const char *p, size_t n) { while (n > 0) { ssize_t w = write(fd, p, n); if (w <= 0) return 0; p += w; n -= (size_t)w; } return 1; }
 /* the text; in the checking build every read of the argument record, (__constant T *)(PLACE), as pa_oclc_at(sizeof(T), PLACE) */
 static int pa_oclc_write_text(int fd, const char *t, size_t n, int check) {

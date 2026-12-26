@@ -1,0 +1,14 @@
+COMMENT body_marks_stop.a68 (V8a): the second unit's loop has 1200 marked iterations of 20000 steps each, which the host
+  computes in chunks; the first unit fails meanwhile, and the program with it: the second is cancelled in the middle COMMENT
+BEGIN
+  INT n = 40000;
+  PURE PROC steps = (INT m) INT: BEGIN INT s := 1; FOR j TO m DO s := (s * 31 + j) MOD 1000003 OD; s END;
+  PURE PROC dear = INT:
+    BEGIN [] INT r = DPAR FOR i TO n DO
+            INT s := i;
+            IF i > 10000 AND i MOD 25 = 0 THEN FOR j TO 20000 DO s := (s * 31 + j) MOD 1000003 OD; s + ENTIER (REAL (s) * 1.0e19) ELSE s FI OD;
+          r[n]
+    END;
+  STRUCT (INT a, INT b) both = DPAR (1 OVER (steps (3000000) - steps (3000000)), dear);
+  print ((whole (a OF both, 0), newline))
+END

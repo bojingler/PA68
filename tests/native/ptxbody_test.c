@@ -1,6 +1,6 @@
 /* ptxbody_test.c - the CUDA driver double's interpreter of a body's PTX (tests/native/ptxrun.h, fakecuda.c) held to what it
    promises, before any check leans on it: a right text computes the right values through the driver's entries, a text made
-   wrong in one place, or a launch whose record, result or flag lies elsewhere, ends the process (STRICT, SIGABRT).  Linked with the
+   wrong in one place, or a launch whose record, result, flag or marks lie elsewhere, ends the process (STRICT, SIGABRT).  Linked with the
    double itself (libcuda.so.1 of the build's fake directory).  Each case runs in a child process with a time limit.
    The text is this test's own: r[k] = a[c - k] * 2.0 + n OVER m, over a row a of reals and the scalars c, n, m. */
 #define _GNU_SOURCE
@@ -23,15 +23,15 @@ static const char *const text =
 "// result: 8 bytes an element\n"
 "// row: descriptor at 0 of the record, 1 dimensions, 8 bytes an element\n"
 ".version 6.0\n.target sm_60\n.address_size 64\n"
-".visible .entry pa_vecbody(.param .u64 p_rec, .param .u64 p_rows, .param .u64 p_res, .param .u64 p_flag, .param .u64 p_first, .param .u64 p_last, .param .u64 p_c0, .param .u64 p_by)\n"
+".visible .entry pa_vecbody(.param .u64 p_rec, .param .u64 p_rows, .param .u64 p_res, .param .u64 p_flag, .param .u64 p_marks, .param .u64 p_first, .param .u64 p_last, .param .u64 p_c0, .param .u64 p_by)\n"
 "{\n"
-"  .reg .b64 %rec, %rows, %res, %flag, %first, %last, %c0, %by, %n, %j, %stride, %tid64;\n"
+"  .reg .b64 %rec, %rows, %res, %flag, %marks, %first, %last, %c0, %by, %n, %j, %stride, %tid64, %unit, %place;\n"
 "  .reg .b64 %k, %data, %off, %lw, %up, %st, %c, %m, %q;\n"
-"  .reg .b32 %block, %threads, %thread, %blocks, %one;\n"
-"  .reg .pred %over, %p<5>;\n"
+"  .reg .b32 %block, %threads, %thread, %blocks, %one, %at, %least, %room;\n"
+"  .reg .pred %over, %full, %p<5>;\n"
 "  .reg .b64 %l<9>;\n"
 "  .reg .f64 %d<5>;\n"
-"  ld.param.u64 %rec, [p_rec];\n  ld.param.u64 %rows, [p_rows];\n  ld.param.u64 %res, [p_res];\n  ld.param.u64 %flag, [p_flag];\n"
+"  ld.param.u64 %rec, [p_rec];\n  ld.param.u64 %rows, [p_rows];\n  ld.param.u64 %res, [p_res];\n  ld.param.u64 %flag, [p_flag];\n  ld.param.u64 %marks, [p_marks];\n"
 "  ld.param.u64 %first, [p_first];\n  ld.param.u64 %last, [p_last];\n  ld.param.u64 %c0, [p_c0];\n  ld.param.u64 %by, [p_by];\n"
 "  sub.s64 %n, %last, %first;\n  add.s64 %n, %n, 1;\n"
 "  mov.u32 %block, %ctaid.x;\n  mov.u32 %threads, %ntid.x;\n  mov.u32 %thread, %tid.x;\n  mov.u32 %blocks, %nctaid.x;\n"
@@ -54,12 +54,17 @@ static const char *const text =
 "  st.global.f64 [%l7], %d3;\n"
 "PA_STEP:\n  add.u64 %j, %j, %stride;\n  bra PA_NEXT;\n"
 "PA_FLAG:\n  mov.b32 %one, 1;\n  st.global.u32 [%flag], %one;\n"
+"  atom.global.add.u32 %at, [%marks], %one;\n  shr.u64 %unit, %n, 32;\n  add.u64 %unit, %unit, 1;\n  div.u64 %unit, %j, %unit;\n"
+"  cvt.u32.u64 %least, %unit;\n  red.global.min.u32 [%marks+4], %least;\n  ld.global.u32 %room, [%marks+8];\n"
+"  setp.ge.u32 %full, %at, %room;\n  @%full bra PA_DONE;\n"
+"  mul.wide.u32 %place, %at, 8;\n  add.u64 %place, %place, %marks;\n  st.global.u64 [%place+16], %j;\n  bra PA_STEP;\n"
 "PA_DONE:\n  ret;\n}\n";
 
 enum { N = 3000, FIRST = 11 };
 typedef struct { int64_t data, off, lw, up, st, c, q; int32_t m, pad; } record;
 /* one launch: what is wrong with it (0: nothing); 0 the values right, 2 wrong values, 3 the flag set, another a call that failed */
-enum { RIGHT, RECORD_NOWHERE, ROW_BEFORE, ROW_BEYOND, STRIDE_BEYOND, RESULT_SHORT, FLAG_NOWHERE, NO_ITERATION, M_ZERO, SUBSCRIPT_OUT, RECORD_SHORT };
+enum { RIGHT, RECORD_NOWHERE, ROW_BEFORE, ROW_BEYOND, STRIDE_BEYOND, RESULT_SHORT, FLAG_NOWHERE, NO_ITERATION, M_ZERO, SUBSCRIPT_OUT, RECORD_SHORT, MARKS_NOWHERE, MARKS_SHORT, MARKS_USED, MARKS_FULL };
+enum { ROOM = 6 };
 static int launch(const char *t, int wrong) {
   void *ctx, *mod, *f, *s, *fp; CUdeviceptr rec, rows, res;
   if (cuInit(0) || cuDevicePrimaryCtxRetain(&ctx, 0) || cuCtxPushCurrent_v2(ctx)) return 10;
@@ -75,14 +80,26 @@ static int launch(const char *t, int wrong) {
   if (wrong == M_ZERO) w.m = 0;
   if (wrong == SUBSCRIPT_OUT) w.c += 1;
   *(uint32_t *)fp = 0;
+  /* (V8a) the marks: a head and room for ROOM numbers; every iteration fails where the divisor is 0, the last alone where c is one more */
+  CUdeviceptr marks; uint32_t head[4] = { wrong == MARKS_USED ? 1u : 0u, 0xffffffffu, wrong == MARKS_FULL ? 1u << 20 : ROOM, 0 }; int64_t got[ROOM + 2];
+  if (cuMemAlloc_v2(&marks, wrong == MARKS_SHORT ? 16 + 8 * ROOM - 8 : 16 + 8 * ROOM) || cuMemcpyHtoDAsync_v2(marks, head, 16, s)) return 18;
+  static uint32_t elsewhere[4 + 2 * ROOM]; memcpy(elsewhere, head, 16);
   if (cuMemcpyHtoDAsync_v2(rec, &w, wrong == RECORD_SHORT ? 32 : sizeof w, s) || cuMemcpyHtoDAsync_v2(rows, a, sizeof a, s)) return 14;
   static record host; host = w; static uint32_t nowhere;
-  uint64_t v[8] = { wrong == RECORD_NOWHERE ? (uint64_t)(uintptr_t)&host : rec, rows, res, wrong == FLAG_NOWHERE ? (uint64_t)(uintptr_t)&nowhere : (uint64_t)(uintptr_t)fp,
+  uint64_t v[9] = { wrong == RECORD_NOWHERE ? (uint64_t)(uintptr_t)&host : rec, rows, res, wrong == FLAG_NOWHERE ? (uint64_t)(uintptr_t)&nowhere : (uint64_t)(uintptr_t)fp,
+                    wrong == MARKS_NOWHERE ? (uint64_t)(uintptr_t)elsewhere : marks,
                     FIRST, wrong == NO_ITERATION ? FIRST - 1 : FIRST + N - 1, 1, 1 };
-  void *args[8]; for (int i = 0; i < 8; i++) args[i] = &v[i];
+  void *args[9]; for (int i = 0; i < 9; i++) args[i] = &v[i];
   if (cuLaunchKernel(f, 5, 1, 1, 32, 1, 1, 0, s, args, NULL)) return 15;
   if (cuStreamSynchronize(s)) return 16;
-  if (*(uint32_t *)fp) return 3;
+  if (cuMemcpyDtoH_v2(head, marks, 16) || cuMemcpyDtoH_v2(got, marks + 16, 8 * ROOM)) return 19;
+  if (*(uint32_t *)fp && wrong == M_ZERO) {   /* every iteration marked: each of the 5 * 32 threads ends at the first that finds no room */
+    if (head[0] < ROOM + 1 || head[0] > ROOM + 5 * 32 || head[1] != 0) return 4;
+    for (int i = 0; i < ROOM; i++) if (got[i] < 0 || got[i] >= N) return 5;
+    return 3;
+  }
+  if (*(uint32_t *)fp) return head[0] == 1 && head[1] == 0 && got[0] == 0 ? 3 : 6;   /* (the first iteration alone) */
+  if (head[0] != 0 || head[1] != 0xffffffffu) return 7;
   if (cuMemcpyDtoH_v2(r, res, sizeof r)) return 17;
   for (int i = 0; i < N; i++) if (r[i] != a[N - 1 - i] * 2.0 + 14.0) return 2;
   return 0;
@@ -118,6 +135,10 @@ int main(void) {
   expect("a result shorter than the iterations", text, RESULT_SHORT, -1, "arg 2:");
   expect("a flag in no block of the driver's", text, FLAG_NOWHERE, -1, "arg 3:");
   expect("a launch of no iteration", text, NO_ITERATION, -1, "no iteration");
+  expect("marks in no block of the driver's", text, MARKS_NOWHERE, -1, "arg 4:");
+  expect("marks with less room than their head says", text, MARKS_SHORT, -1, "arg 4:");
+  expect("marks that hold another launch's", text, MARKS_USED, -1, "the marks of a body's launch hold those of another");
+  expect("marks whose head says more room than they have", text, MARKS_FULL, -1, "arg 4:");
   static const struct { const char *what, *old, *new_; int wrong; const char *says; } t[] = {
     { "a product without its rounding", "mul.rn.f64 %d1", "mul.f64 %d1", 0, "does not know" },
     { "a sum that flushes", "add.rn.f64 %d3", "add.rn.ftz.f64 %d3", 0, "does not know" },
@@ -140,6 +161,11 @@ int main(void) {
     { "a register read before it is written", "  cvt.rn.f64.s64 %d2, %l4;\n", "", 0, "%d2 read before it is written" },
     { "a value kept from the iteration before", "  mul.rn.f64 %d1, %d0, 0d4000000000000000;\n", "  setp.eq.s64 %p4, %k, 11;\n  @%p4 mul.rn.f64 %d1, %d0, 0d4000000000000000;\n", 0,
       "%d1 read before it is written" },
+    { "a mark counted outside the head", "atom.global.add.u32 %at, [%marks], %one", "atom.global.add.u32 %at, [%res], %one", SUBSCRIPT_OUT, "outside the head of the marks" },
+    { "the least mark outside the head", "red.global.min.u32 [%marks+4], %least", "red.global.min.u32 [%marks+16], %least", SUBSCRIPT_OUT, "outside the head of the marks" },
+    { "a mark written where there is no room", "  @%full bra PA_DONE;\n", "", M_ZERO, "outside the launch's part" },
+    { "a mark written over the head", "st.global.u64 [%place+16], %j", "st.global.u64 [%place+8], %j", SUBSCRIPT_OUT, "outside the launch's part" },
+    { "another atomic operation", "atom.global.add.u32 %at", "atom.global.inc.u32 %at", 0, "does not know" },
     { "the bytes of the result left out", "// result: 8 bytes an element\n", "", 0, "the bytes of its result" },
     { "another version", ".version 6.0", ".version 7.0", 0, "no directive of its head" } };
   for (size_t i = 0; i < sizeof t / sizeof t[0]; i++) expect(t[i].what, edited(t[i].old, t[i].new_), t[i].wrong, -1, t[i].says);

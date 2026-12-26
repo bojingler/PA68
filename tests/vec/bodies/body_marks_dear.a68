@@ -1,0 +1,12 @@
+COMMENT body_marks_dear.a68 (V8a): 1600 marked iterations of which each takes a turn of 3000 steps: the host computes them in
+  several chunks of the list, by several workers where there are some; each iteration's value tells which it was COMMENT
+BEGIN
+  INT n = 60000;
+  VEC [1 : n] INT a; FOR i TO n DO a[i] := i OD;
+  [] INT r = DPAR FOR i TO n DO
+    INT s := a[i];
+    IF i > 20000 AND i MOD 25 < 1 THEN FOR j TO 3000 DO s := (s * 31 + j) MOD 1000003 OD; s + ENTIER (REAL (s) * 1.0e19) ELSE s FI OD;
+  INT dear := 0, cheap := 0, out := 0;
+  FOR i TO n DO IF i > 20000 AND i MOD 25 < 1 THEN dear := (dear * 7 + r[i] MOD 1000003) MOD 1000003 ELSE cheap +:= r[i]; (r[i] /= i | out +:= 1) FI OD;
+  print ((whole (dear, 0), " ", whole (cheap, 0), " ", whole (out, 0), newline))
+END

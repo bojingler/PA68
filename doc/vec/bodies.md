@@ -34,7 +34,7 @@ The creator of the loop does the first iterations and measures them, as always. 
 2. Is there a device that runs bodies and is not set aside?
 3. Does it do every format of the body exactly?
 4. Does it reach every captured row and the result?
-5. Is it faster than the host's workers, by the measured cost of an iteration?
+5. Is it faster than the host's workers, by the measured cost of an iteration and by what came back of the loop before?
 6. Is there room for the working set? A loop is never cut into pieces.
 
 A launch takes a bounded number of captures. A loop with more stays on the host, and the report counts it.
@@ -54,6 +54,14 @@ Fresh pages of shared memory would make a loop on the host slower.
 
 They are kept in a table by the entry's address. A loop that has become much longer is offered again.
 
+### Loops that came back
+
+With each loop the layer keeps the part of its iterations that the host had to compute behind the launch. The model adds
+that part of the host's time to the device's.
+
+A loop that the host keeps for this reason alone is not seen on a device. So each such decision makes the part smaller,
+and after some turns the loop is tried again.
+
 ### The launch
 
 The task that launches waits parked. In a parallel clause, the other constituents do not go on meanwhile, as when it
@@ -63,8 +71,44 @@ computes on the host.
 
 ### An iteration that the device would not give
 
-The launch sets its flag. The host then computes the rest over again, and writes over what the device wrote. So the
-values, and which failure the program sees, are the host's.
+The text *marks* it, and goes on with the others. Behind the launch the host computes the marked iterations alone, by the
+program's own code, and writes over what the device wrote there.
+
+So the values are the host's, and so are a failure's class, position and message. Of several failures the least index
+counts, as in every loop: an iteration without a mark has the host's value, and did not fail.
+
+A few marked iterations are computed where the loop's creator stands. Many dear ones are cut into chunks for the workers
+(`compute_marked` in `rt/c/pa68par.c`).
+
+A chunk is split while it runs where its iterations turn out dearer than the loop's first ones, as any chunk of a loop.
+
+#### The marks
+
+A launch has a block of the device's memory for them (`rt/c/pa68vec.h`):
+
+- how many there are;
+- the least of them;
+- the room for their numbers, and the numbers in the order in which they were met.
+
+The flag word says whether there is any mark. Without one, nothing more is read.
+
+A list that contradicts itself or its head is not believed: a mark there twice, or a least one that is not the head's. The
+host then computes the whole launch.
+
+A driver that errs without contradicting itself cannot be told.
+
+#### More marks than there is room for
+
+A work-item that finds no room ends. The host then computes the loop from the least mark on.
+
+That is enough: whatever the work-item leaves lies behind its own mark.
+
+#### In shared memory
+
+The parts of the result that the host will write come home first, by prefetches. The loop waits for these alone, and not
+for what other tasks have queued on the device meanwhile.
+
+A device that is lost then is one lost [during the loop](#a-lost-device).
 
 ### A launch that is given up
 
@@ -84,6 +128,9 @@ A captured row whose only copy lay on the device ends the program.
 
 The line `bodies N:` says what became of every loop offered.
 
+The next counts the iterations that a device did, and those it gave back to the host. A loop that fails, or is cancelled,
+may end before the host has computed all of these.
+
 ## The text for a device
 
 | Text | Written by | For |
@@ -96,7 +143,7 @@ The line `bodies N:` says what became of every loop offered.
 ### Its shape
 
 The text has a kernel `pa_vecbody` with the same parameters for every body: the launch's copy of the captures, the base
-of the rows, the result, the flag, and the range of iterations.
+of the rows, the result, the flag, the marks, and the range of iterations.
 
 In OpenCL C the body is a function beside the kernel, in PTX it stands in the kernel's loop.
 
@@ -107,15 +154,17 @@ Each work-item takes iterations by the stride of the grid.
 A captured row is its descriptor. The text forms the place of an element as the host does, behind a test of every
 subscript against its bounds under every set of checks. So no launch reads outside its rows.
 
-### Values and the flag
+### Values and marks
 
-The text computes the host's value where that is a plain value. In every other case it sets the flag:
+The text computes the host's value where that is a plain value. In every other case it marks the iteration:
 
 - a check that fails, or a subscript outside its bounds;
 - a division by zero;
 - a conversion that the result's mode cannot hold;
 - every NaN;
 - under the real check, every value that is not finite.
+
+A mark too many costs time and changes nothing. So a text marks at every doubt.
 
 ### Exact arithmetic
 
@@ -200,7 +249,7 @@ The limit is for waiting. The time that the driver's compiler takes counts neith
 ### What each shows
 
 With `host`, the values are the host's by construction. So that form tests the path: the reach, the plan, the wait, the
-flag. The other two test the text.
+marks. The other two test the text.
 
 ### Compiling a text
 
@@ -211,8 +260,8 @@ A short real takes the short form of a function there too, as in OpenCL C: the t
 
 ### The thread
 
-It has a machine stack with a guard, and a data stack. Every failure on it is the launch's flag, also the end of either
-stack. Nothing there ends the program.
+It has a machine stack with a guard, and a data stack. Every failure on it marks the iteration, also the end of either
+stack, and the thread goes on behind it. Nothing there ends the program.
 
 ### At the end of the program
 

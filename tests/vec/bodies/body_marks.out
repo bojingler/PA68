@@ -1,0 +1,12 @@
+one: 1 no numbers, from 150001 to 150001; the others make 20000049998.5
+none: 0 no numbers, from 0 to 0; the others make 20000400000.0
+the last: 1 no numbers, from 200000 to 200000; the others make 20000399997.5
+8190 neighbours: 8190 no numbers, from 100002 to 108191; the others make 19148221000.0
+8191 neighbours: 8191 no numbers, from 100001 to 108191; the others make 19148312804.5
+4000 scattered: 4000 no numbers, from 100025 to 200000; the others make 19401128000.0
+8333 scattered: 8333 no numbers, from 100012 to 199996; the others make 18751362503.5
+integers: 17797383 and 19994050000
+truth values: 147999
+the second half: 100000 no numbers, from 100001 to 200000; the others make 5000800000.0
+counting down: 40 no numbers, from 100001 to 197501; the others make 59992149990.0
+one again: 1 no numbers, from 100001 to 100001; the others make 20001699990.5

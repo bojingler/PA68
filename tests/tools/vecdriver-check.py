@@ -47,8 +47,9 @@ def fail(what):
 
 class Config:
     def __init__(self, name, programs, tune="always", fake=None, facts=True, env=None, want=None, never=None, paths=("native", "c"), device=True, lst=None, expect=None, named=True,
-                 sched=False, log_want=None, log_never=None, counts=None):
+                 sched=False, log_want=None, log_never=None, counts=None, limit=300):
         self.name, self.programs, self.tune, self.fake, self.facts, self.env, self.named = name, programs, tune, fake, facts, env or {}, named
+        self.limit = limit   # (seconds a run may take)
         self.sched, self.log_want, self.log_never = sched, log_want or {}, log_never or {}   # (X176e) the scheduler's log, judged
         self.counts = counts   # ((V7c, the review's F3) a program's whole line of bodies, natively: vec-check's TEXT_BODIES_M0)
         self.want, self.never, self.paths, self.device, self.lst, self.expect = want or {}, never or {}, paths, device, lst, expect or {}
@@ -60,8 +61,10 @@ LOST = (71, r"error F-resource-exhaustion: the device that held these values was
 # (V7d) the bodies of DPAR FOR loops by their PTX: the programs whose every loop a device does, those it gives back by the flag
 B = "../bodies/"
 BODIES_DONE = [B + p for p in vec_check.BODIES_OK + ["body_over_min", "body_short_wrap", "body_round32", "body_rows2d", "body_rows3d", "body_rows_empty"]]
+BODIES_MARKS = [B + p for p in vec_check.MARKS]   # (V8a)
 BODIES_BACK = [B + p for p in vec_check.BODIES_FLAG + ["body_over_checked", "body_short_overflow", "body_short_product", "body_leng_inf", "body_leng_bits"]]
 BODIES_BESIDE = [B + p for p in ["body_map", "body_cancel", "body_beside", "body_collect", "body_grow", "body_twice", "body_locs", "body_fail_mid"]]   # (beside other tasks)
+BODY_BACK = vec_check.BODY_FLAG; BODY_ONE = r"bodies 1: 1 done but for marked iterations;"
 BODY_DONE = r"bodies \d+:.* [1-9]\d* done on a device"; BODY_BUILT = r"  cuda: bodies' programs built [1-9]"; QUIET = [r"set aside: ", r"a device failed", r"a text the driver did not take"]
 AT_WORK = r"bodies 2: 1 a device did not end in time; 1 (its device was set aside while it waited|a text not loaded on a busy device);"
 def configs(lib):   # ((V7c, the review's F3) the double's configurations of bodies' texts count every loop, memory of its own)
@@ -159,15 +162,46 @@ def configs_listed(lib):
                never={"any": QUIET}, paths=("native",)),
         Config("bodies by their text, copies, every operation", [B + f for f in vec_check.FORMS], lst="cuda:copies", env=vec_check.QUICK, want={"any": [BODY_DONE]},
                never={"any": QUIET}, paths=("native",)),
-        Config("bodies by their text, given back by the flag", BODIES_BACK, tune="always,min_shared=0", want={"any": [r"bodies \d+:.* [1-9]\d* given back by the flag"]},
+        Config("bodies by their text, given back by the flag", BODIES_BACK, tune="always,min_shared=0", want={"any": [BODY_BACK]},
                never={"any": QUIET}, paths=("native",)),
-        Config("bodies by their text, copies, given back by the flag", BODIES_BACK, lst="cuda:copies", want={"any": [r"bodies \d+:.* [1-9]\d* given back by the flag"]},
+        Config("bodies by their text, copies, given back by the flag", BODIES_BACK, lst="cuda:copies", want={"any": [BODY_BACK]},
                never={"any": QUIET}, paths=("native",)),
+        # (V8a) the marks of the launches: their buffer taken again by the next one, clean or written over, beside other tasks too
+        Config("bodies by their text, marked iterations", BODIES_MARKS, tune="always,min_shared=0", want={"any": [BODY_BACK]}, never={"any": QUIET}, paths=("native",), sched=True,
+               log_want={"native": [r"^pa68 sched: redo k=[1-9]"]}),
+        Config("bodies by their text, copies, marked iterations", BODIES_MARKS, lst="cuda:copies", want={"any": [BODY_BACK]}, never={"any": QUIET + [r", refused [1-9]"]}, paths=("native",)),
+        Config("bodies by their text, marked iterations, 128 workers", BODIES_MARKS, tune="always,min_shared=0", env=dict(vec_check.QUICK, PA68_WORKERS="128"),
+               want={"any": [BODY_BACK]}, never={"any": QUIET}, paths=("native",)),
+        Config("bodies by their text, marked iterations, 4 workers, stress", [B + "body_marks_beside", B + "body_marks_fail"], tune="always,min_shared=0",
+               env={"PA68_GC": "stress,poison", "PA68_WORKERS": "4"}, want={"any": [BODY_BACK]}, never={"any": QUIET}, paths=("native",)),
+        # (work-items that have many iterations each: one goes on behind its mark)
+        *[Config("bodies by their text, marked iterations, a grid of %d blocks%s" % (g, ", copies" if v else ""), BODIES_MARKS, fake="grid:%d" % g, tune="always,min_shared=0", lst=v, want={"any": [BODY_BACK]},
+                 never={"any": QUIET}, paths=("native",), device=False) for g, v in ((1, None), (3, "cuda:copies"))],
+        # (the review, F1) answers about the marks that contradict themselves, each way on its own: the host computes the loop
+        *[Config("nonsense about the marks of a body's launch, %d%s" % (k, ", copies" if v else ""), [B + "body_marks_lie"], fake="marks:%d" % k, tune="always,min_shared=0", lst=v, env=vec_check.QUICK,
+                 want={"any": [r"bodies 1: 1 given back by the flag;"]}, never={"any": QUIET}, paths=("native",), device=False) for k in range(1, 13) for v in (None, "cuda:copies")],
+        # (the review, F2) the loop's own moves home alone are waited for: another launch, queued meanwhile, never ends
+        Config("marked iterations beside a launch that never ends", ["../late/body_marks_wait"], fake="slow:1,late:2", tune="always,min_shared=0,launch_limit=1000", env=dict(vec_check.QUICK, PA68_WORKERS="4"),
+               want={"any": [r"bodies 1: 1 done but for marked iterations;"]}, never={"any": [r"set aside: "]}, paths=("native",), device=False, limit=60,
+               sched=True, log_want={"any": [r"^pa68 sched: prefetch .* why=host_part", r"^pa68 sched: log-end why=exit offers=1$"]}),   # (F5: the end says that a loop is in the layer)
+        Config("a row that goes home beside a launch that never ends", ["../late/body_return_wait"], fake="slow:1,late:2", tune="always,min_shared=0,launch_limit=1000", env=dict(vec_check.QUICK, PA68_WORKERS="4"),
+               want={"any": [r"bodies 1: 1 done on a device;"]}, never={"any": [r"set aside: "]}, paths=("native",), device=False, limit=60, sched=True, log_want={"any": [r"^pa68 sched: prefetch .* why=return"]}),
+        # (no memory for a launch's marks, the last it asks for; and the device lost while their head, and their numbers, are read)
+        Config("no memory for the marks of a body's launch", [B + "body_marks_lost"], fake="alloc:3", tune="always,min_shared=0", want={"any": [r"bodies 1: 1 memory refused;"]},
+               never={"any": [r"set aside: "]}, paths=("native",), device=False),
+        Config("no memory for the marks of a body's launch, copies", [B + "body_marks_fail"], fake="alloc:4", lst="cuda:copies", want={"any": [r"bodies 1: 1 memory refused;"]},
+               never={"any": [r"set aside: "]}, paths=("native",), device=False),
+        *[Config("the device lost while the marks of a body's launch are read, copy %d home" % k, [B + "body_marks_lost"], fake="home:%d" % k, tune="always,min_shared=0",
+                 want={"any": [r"bodies 1: 1 a device was lost;"]}, paths=("native",), device=False) for k in (1, 2)],
+        *[Config("the device lost while the marks of a body's launch are read, copies, copy %d home" % k, [B + "body_marks_fail"], fake="home:%d" % k, lst="cuda:copies",
+                 want={"any": [r"bodies 1: 1 a device was lost;"]}, paths=("native",), device=False) for k in (2, 3)],
+        *[Config("the device lost while a loop's marked parts come home, move %d" % k, [B + "body_marks_lost"], fake="move_lost:%d" % k, tune="always,min_shared=0",
+                 want={"any": [r"bodies 1: 1 a device was lost;"]}, paths=("native",), device=False) for k in (1, 3)],
         # (a subscript of the program's beyond its row: tested before a place is formed; never on a card all the same, where an
         # address beyond a buffer lies in the host's range)
-        Config("bodies by their text, a subscript beyond the row", [B + "body_bounds"], tune="always,min_shared=0", want={"any": [r"bodies 1: 1 given back by the flag;"]},
+        Config("bodies by their text, a subscript beyond the row", [B + "body_bounds"], tune="always,min_shared=0", want={"any": [BODY_ONE]},
                never={"any": QUIET}, paths=("native",), device=False),
-        Config("bodies by their text, copies, a subscript beyond the row", [B + "body_bounds"], lst="cuda:copies", want={"any": [r"bodies 1: 1 given back by the flag;"]},
+        Config("bodies by their text, copies, a subscript beyond the row", [B + "body_bounds"], lst="cuda:copies", want={"any": [BODY_ONE]},
                never={"any": QUIET}, paths=("native",), device=False),
         Config("bodies by their text, seventy entries", [B + "body_entries"], tune="always,min_shared=0", env={"PA68_MEASURE_NS": "1", "PA68_CHUNK_NS": "1"},
                want={"any": [r"bodies' programs built 70 in "]}, never={"any": QUIET}, paths=("native",)),
@@ -300,7 +334,14 @@ def configs_listed(lib):
                                                                "../bodies/body_overflow", "../bodies/body_bounds", "../bodies/body_over_checked",
                                                                "../bodies/body_short_overflow", "../bodies/body_short_product",
                                                                "../bodies/body_leng_inf", "../bodies/body_leng_bits"],
-               want={"any": [r"bodies \d+:.* [1-9]\d* given back by the flag"]}, never={"any": [r"set aside: "]}, paths=("native",)),
+               want={"any": [BODY_BACK]}, never={"any": [r"set aside: "]}, paths=("native",)),
+        Config("bodies by their text, marked iterations", BODIES_MARKS, want={"any": [BODY_BACK]}, never={"any": [r"set aside: ", r"a device failed", r", refused [1-9]"]}, paths=("native",)),   # (V8a)
+        Config("bodies by their text, marked iterations, 128 workers", BODIES_MARKS, env=dict(vec_check.QUICK, PA68_WORKERS="128"), want={"any": [BODY_BACK]},
+               never={"any": [r"set aside: ", r"a device failed"]}, paths=("native",)),
+        Config("bodies by their text, marked iterations, a grid of 7 work-items", BODIES_MARKS, fake="grid:7", want={"any": [BODY_BACK]}, never={"any": [r"set aside: ", r"a device failed"]},
+               paths=("native",), device=False),
+        Config("no memory for the marks of a body's launch", [B + "body_marks_fail"], fake="alloc:5", want={"any": [r"bodies 1: 1 memory refused;"]},
+               never={"any": [r"set aside: "]}, paths=("native",), device=False),
         Config("bodies by their text, every operation", [B + f for f in vec_check.FORMS], env=vec_check.QUICK, want={"any": [r"bodies \d+:.* [1-9]\d* done on a device"]},
                never={"any": [r"set aside: ", r"a device failed"]}, paths=("native",)),   # (V7d)
         # (V7d) NVIDIA's build of a program waits for every kernel of the context: begun only where nothing runs, within a limit
@@ -476,7 +517,7 @@ def main():
             if not logs or any(not c for c in counts) or any(int(x) for c in counts for x in c):
                 first = [l for t in texts for l in t.splitlines() if re.match(r"=========\s+\S", l) and "COMPUTE-SANITIZER" not in l and "SUMMARY" not in l][:4]
                 fail(f"{where}: memcheck: {len(logs)} logs, errors {[c for c in counts]}: {' | '.join(first)} (kept in {run_dir})"); return
-        else: q = run_limited([exe], 300, env=env, cwd=run_dir)
+        else: q = run_limited([exe], c.limit, env=env, cwd=run_dir)
         out = open(os.path.join(progs, n + ".out")).read()
         status = int(open(os.path.join(progs, n + ".status")).read()) if os.path.exists(os.path.join(progs, n + ".status")) else 0
         diag = open(os.path.join(progs, n + ".diag")).read() if os.path.exists(os.path.join(progs, n + ".diag")) else ""

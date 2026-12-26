@@ -150,13 +150,39 @@ typedef struct { uint64_t magic, key; int64_t depth; int fail_at, n; inst *in; p
 /* (V7b) HARNESS_DEVICE=1: every loop goes through pa_x_dpar_for_dev with an entry and a device attached (pa_vec_on), whose
    layer (this double) is asked for the rest behind the measured first chunk and declines: it holds that it is asked only
    with the first chunk ended and nothing of the rest begun (every iteration up to done ran once, none behind it ran), with
-   no failure in the group, and counts the asks; the host then runs the rest (with one worker as one chunk in place) */
-static int with_device; static _Atomic int64_t n_device_asked; static const char device_entry = 1;   /* HARNESS_DEVICE=2: the entry, no device attached (pa_vec_on 0): the layer is never asked */
+   no failure in the group, and counts the asks; the host then runs the rest (with one worker as one chunk in place).
+   (V8a) HARNESS_DEVICE=3: the double computes iterations itself, each answer of the layer in turn: nothing; all of the rest; all
+   but the marked ones, which the pool then runs alone (the one that must fail and all behind it, whose bodies may never end, are
+   always marked, others at random); the iterations up to one, the pool the rest from there; or everything lost, and the pool the
+   whole loop again.  An iteration the device computed counts as run once, so a marked one left out, or another run by the pool, ends
+   the harness, and so does a failure that is not the least one's */
+static int with_device; static _Atomic int64_t n_device_asked, n_device_answer[5], n_device_marks; static const char device_entry = 1;   /* HARNESS_DEVICE=2: the entry, no device attached (pa_vec_on 0): the layer is never asked */
 extern uint8_t pa_vec_on, pa_vec_bodies;
 extern void pa_x_dpar_for_dev(pa_dpar_for_args *a, const void *dev, void *row, const void *desc);
-int pa_x_vec_body(void *args, const void *dev, int64_t done, double ns_each, void *row, const void *desc) {
+static void mc_body(pa_task *t); static void ms_body(pa_task *t); static int mc_answer(const pa_dpar_for_args *a, int64_t done, int64_t **marks, int64_t *count);   /* check_marked_cancelled's, check_marked_split's */
+static int64_t device_value(const for_args *fa, int i) {   /* what the body of iteration i yields, worked out apart */
+  int st; if (!fa->shared) return eval(sub(fa->key, (uint64_t)i), (int)fa->depth + 1, SUCCEED, &st);
+  return (eval(sub(fa->key, 0), (int)fa->depth + 1, SUCCEED, &st) + leaf_value(sub(fa->key, (uint64_t)i))) % P;
+}
+static int device_answer(const pa_dpar_for_args *a, const for_args *fa, int64_t done, int64_t **marks, int64_t *count) {
+  uint64_t r = mix(fa->key ^ 0xdef1ce); int how = (int)(r % 5), n = fa->n, last = fa->fail_at ? fa->fail_at - 1 : n;   /* (last: the last the device can compute) */
+  if (how == 1 && fa->fail_at) how = 2;
+  if (how == 3 && last <= done) how = 0;
+  atomic_fetch_add(&n_device_answer[how], 1);
+  int64_t *m = (int64_t *)malloc((size_t)n * sizeof *m), k = 0, to = how == 3 ? done + 1 + (int64_t)(mix(r) % (uint64_t)(last - done)) : how == 1 || how == 2 ? n : done;
+  if (!m) abort();
+  if (how == 4) { for (int i = 1; i <= done; i++) atomic_store(&fa->in->ran[i], 0); free(m); return -1; }   /* (the first chunk's results are lost with the row) */
+  for (int64_t i = done + 1; i <= to; i++)
+    if (i > last || (how == 2 && mix(r + (uint64_t)i) % 3 == 0)) m[k++] = i;
+    else { atomic_store(&fa->in->ran[i], 1); *(int64_t *)(a->results + (i - 1) * (int64_t)sizeof(int64_t)) = device_value(fa, (int)i); }
+  if (how == 2 && k > 0) { *marks = m; *count = k; atomic_fetch_add(&n_device_marks, k); return 2; }
+  free(m); if (how == 3) *count = to;
+  return how == 1 || how == 2;
+}
+int pa_x_vec_body(void *args, const void *dev, int64_t done, double ns_each, void *row, const void *desc, int64_t **marks, int64_t *count) {
   (void)row; (void)desc;
   const pa_dpar_for_args *a = (const pa_dpar_for_args *)args;
+  if (a->run == mc_body || a->run == ms_body) return mc_answer(a, done, marks, count);
   const for_args *fa = (const for_args *)a->args;
   if (dev != &device_entry) die("the layer was asked with another entry", fa->key);
   if (!pa_vec_on) die("the layer was asked with no device attached (the default path must not reach it)", fa->key);
@@ -166,7 +192,8 @@ int pa_x_vec_body(void *args, const void *dev, int64_t done, double ns_each, voi
     if (i <= done ? r != 1 : r != 0) die("the layer was asked before the first chunk ended or after the rest began", fa->key);
   }
   atomic_fetch_add(&n_device_asked, 1);
-  return 0;
+  if (*count != done || *marks) die("the layer's answer begins as something else than nothing", fa->key);
+  return with_device == 3 ? device_answer(a, fa, done, marks, count) : 0;
 }
 static void for_body(pa_task *t) {   /* a chunk of a DPAR FOR as the compiled chunk routine runs it: the iterations t->index to t->last, the index of each written to pa_task_index, the control stepping by t->by, the value into its element of t->results */
   int64_t lo = t->index, hi = t->last, control = t->control, by = t->by; char *results = t->results;
@@ -769,6 +796,99 @@ static void check_split_published(int workers) {
   printf("check_split_published: the part was cancelled (attempts %d)\n", attempt);
 }
 
+/* ---- (V8a's review) a loop cancelled among its marked iterations begins none of them any more: each chunk of marks looks
+   between two of them, as a chunk of a loop does between two parts, and a chunk not begun is dropped.  No program can tell
+   the look from its absence but by the time.  Two units of a DPAR: the second's loop has 200 marks, no two neighbours;
+   those begun wait until the first unit has failed, and 20 ms more, in which its failure cancels the second.  Behind that
+   none may begin; an attempt in which one did (the failing worker lost its processor meanwhile) is repeated */
+enum { MC_N = 401, MC_MARKS = 200 };
+static _Atomic int mc_begun; static _Atomic int64_t mc_over, mc_late; static int64_t mc_measure;
+static void mc_body(pa_task *t) {
+  if (t->kind != 4) { sf_still(mc_measure); return; }   /* the creator's first chunk: the one iteration it measures */
+  for (int64_t k = t->index; k <= t->last; k++) {
+    pa_task_index = k;
+    if (atomic_load(&mc_over) && ip_now() >= atomic_load(&mc_over)) atomic_fetch_add(&mc_late, 1);
+    atomic_store(&mc_begun, 1);
+    for (int64_t e = ip_now(); (!atomic_load(&mc_over) || ip_now() < atomic_load(&mc_over)) && ip_now() - e < 4000000000; ) sf_still(1000);   /* (no poll: a body need not have one) */
+  }
+}
+static int mc_answer(const pa_dpar_for_args *a, int64_t done, int64_t **marks, int64_t *count) {
+  int64_t *m = (int64_t *)malloc(MC_MARKS * sizeof *m), k = 0; if (!m) abort();
+  for (int64_t i = a->count + 1 - 2 * MC_MARKS + (a->count & 1 ? 0 : 1); i <= a->count; i += 2) if (i > done) m[k++] = i;   /* (the last MC_MARKS even ones) */
+  if (k < 2) { free(m); return 0; }
+  *marks = m; *count = k; return 2;
+}
+static void mc_unit(pa_task *t) {
+  if (t->index == 1) {   /* fails when the other's marked iterations have begun */
+    /* (no poll here either: a collection begun at one waits for the other's iterations, and those for this unit) */
+    for (int64_t e = ip_now(); !atomic_load(&mc_begun) && ip_now() - e < 4000000000; ) sf_still(1000);
+    atomic_store(&mc_over, ip_now() + 20000000);
+    pa_x_raise_text(78, "pool_test: a unit beside a loop's marked iterations fails\n");
+  }
+  int64_t *results = (int64_t *)t->args;
+  pa_dpar_for_args a = { mc_body, NULL, NULL, 1, 1, MC_N, (char *)results, sizeof(int64_t), 58 };
+  pa_x_dpar_for_dev(&a, &device_entry, NULL, NULL);
+}
+static void check_marked_cancelled(int workers) {
+  if (workers < 2) return;   /* (one worker runs the first unit before the second) */
+  int64_t chunk = getenv("PA68_CHUNK_NS") ? atoll(getenv("PA68_CHUNK_NS")) : 20000, measure = getenv("PA68_MEASURE_NS") ? atoll(getenv("PA68_MEASURE_NS")) : 5000;
+  mc_measure = 2 * (chunk > measure ? chunk : measure) + 20000;
+  uint8_t on = pa_vec_on, bodies = pa_vec_bodies; pa_vec_on = pa_vec_bodies = 1;
+  int64_t *results = (int64_t *)calloc(MC_N, sizeof *results), units[2]; int right = 0, built = 0, attempt = 0; char *ds0 = pa_ds_top;
+  for (; attempt < 10 && !right; attempt++) {
+    mc_begun = 0; mc_over = mc_late = 0;
+    if (setjmp(pa_stop_jb) == 0) {
+      pa_group *g = pa_x_group_begin("DPAR", 59, 2);
+      for (int i = 1; i <= 2; i++) pa_x_spawn(g, mc_unit, NULL, results, i, &units[i - 1], 59);
+      pa_x_group_join(g);
+      die("check_marked_cancelled: a clause whose unit fails did not fail", 0);
+    }
+    pa_ds_top = ds0;
+    if (pa_status != 78) die("check_marked_cancelled: the clause failed otherwise", 0);
+    if (!atomic_load(&mc_begun)) continue;   /* (the second unit had not begun its marks: no case) */
+    built = 1; right = atomic_load(&mc_late) == 0;
+  }
+  free(results); pa_vec_on = on; pa_vec_bodies = bodies;
+  if (!built) die("check_marked_cancelled: the case was not built in 10 attempts", 0);
+  if (!right) die("check_marked_cancelled: marked iterations began in a loop cancelled long before, in each of 10 attempts", 0);
+  printf("check_marked_cancelled: none began behind the cancellation (attempts %d)\n", attempt);
+}
+/* a chunk of marks is split where its iterations turn out dear, by the rule of the loop's other chunks: each marked iteration
+   runs once, with its own control value, and none without a mark does (it has the device's result).  A program has the same
+   values where an iteration runs twice, or an unmarked one too.  The creator's first chunk is cheap, so the marks are its
+   alone; each then takes 100 microseconds, and the workers have nothing else to do */
+enum { MS_N = 100000 };
+static _Atomic int ms_ran[MS_N + 1], ms_parts; static _Atomic(pa_task *) ms_first;
+static void ms_body(pa_task *t) {
+  int64_t control = t->control;
+  for (int64_t k = t->index; k <= t->last; k++, control += t->by) {
+    pa_task_index = k; atomic_fetch_add(&ms_ran[k], 1);
+    if (control != 7 - 3 * (k - 1)) die("check_marked_split: an iteration has another's control value", (uint64_t)k);
+    if (t->kind == 3) continue;
+    pa_task *none = NULL; if (!atomic_compare_exchange_strong(&ms_first, &none, t) && none != t) atomic_store(&ms_parts, 1);
+    sf_still(100000);
+  }
+}
+static void check_marked_split(int workers) {
+  if (workers < 2) return;
+  uint8_t on = pa_vec_on, bodies = pa_vec_bodies; pa_vec_on = pa_vec_bodies = 1;
+  int64_t *results = (int64_t *)calloc(MS_N, sizeof *results); int attempt = 0; atomic_store(&ms_parts, 0);
+  for (; attempt < 10 && !atomic_load(&ms_parts); attempt++) {
+    for (int k = 0; k <= MS_N; k++) atomic_store(&ms_ran[k], 0);
+    atomic_store(&ms_first, NULL);
+    pa_dpar_for_args a = { ms_body, NULL, NULL, 7, -3, MS_N, (char *)results, sizeof(int64_t), 60 };
+    pa_x_dpar_for_dev(&a, &device_entry, NULL, NULL);
+    int done = 1; while (done <= MS_N && atomic_load(&ms_ran[done])) done++;   /* (the first chunk's end) */
+    for (int k = done; k <= MS_N; k++) {
+      int ran = atomic_load(&ms_ran[k]), marked = k % 2 == 0 && k > MS_N - 2 * MC_MARKS;
+      if (ran != marked) die(marked ? "check_marked_split: a marked iteration ran not once" : "check_marked_split: an iteration ran that the device had computed", (uint64_t)k);
+    }
+  }
+  free(results); pa_vec_on = on; pa_vec_bodies = bodies;
+  if (!atomic_load(&ms_parts)) die("check_marked_split: no other task took a part of twenty milliseconds of marks in 10 attempts", 0);
+  printf("check_marked_split: each ran once, in parts (attempts %d)\n", attempt);
+}
+
 /* ---- (X206) a sleeper more than sixteen levels above the task queued (the review of X206, P8): the main thread sleeps
    at the join of a group whose other unit goes down a chain of groups of one unit on the other worker; forty levels
    below, two units are queued, and the creator runs the first, which waits for the second: the main thread alone can
@@ -819,7 +939,7 @@ int main(int argc, char **argv) {
   if (getenv("HARNESS_FOREVER")) forever_limit = atoll(getenv("HARNESS_FOREVER"));
   if (getenv("HARNESS_FINITE")) finite_limit = atoll(getenv("HARNESS_FINITE"));
   if (getenv("HARNESS_NO_LEAVE")) with_leave = 0;
-  if (getenv("HARNESS_DEVICE")) { with_device = 1; pa_vec_on = pa_vec_bodies = atoi(getenv("HARNESS_DEVICE")) == 1; }   /* (V7b) */
+  if (getenv("HARNESS_DEVICE")) { with_device = atoi(getenv("HARNESS_DEVICE")); pa_vec_on = pa_vec_bodies = with_device != 2; if (!with_device) die("HARNESS_DEVICE is 1, 2 or 3", 0); }   /* (V7b) */
   if (!getenv("PA68_WORKERS") || atoi(getenv("PA68_WORKERS")) == 1) unit_mode_of_left = ANY_FINITE;
   pa_init(); pa_pos_hook = hook_pos; pa_x_session_begin(); pa_x_pool_collects();   /* (X158: the harness collects at its polls, so the pool may ask for collections) */
   if (getenv("PA68_WORKERS") && atoi(getenv("PA68_WORKERS")) != 1 && !getenv("HARNESS_NO_ORDER")) check_order();   /* (one worker runs a future at its await) */
@@ -832,6 +952,7 @@ int main(int argc, char **argv) {
   if (getenv("PA68_WORKERS") && !getenv("HARNESS_NO_REACH")) check_settle(atoi(getenv("PA68_WORKERS")));
   if (getenv("PA68_WORKERS") && !getenv("HARNESS_NO_REACH")) check_waitcost(atoi(getenv("PA68_WORKERS")));
   if (getenv("PA68_WORKERS") && !getenv("HARNESS_NO_SPLIT")) check_split_published(atoi(getenv("PA68_WORKERS")));
+  if (getenv("PA68_WORKERS") && !getenv("HARNESS_NO_SPLIT")) { check_marked_cancelled(atoi(getenv("PA68_WORKERS"))); check_marked_split(atoi(getenv("PA68_WORKERS"))); }   /* (V8a) */
   if (getenv("PA68_WORKERS") && !getenv("HARNESS_NO_SLEEPER")) check_far_sleeper(atoi(getenv("PA68_WORKERS")));   /* (X206) */
   static volatile long round; static volatile int expected; static volatile int64_t value; static inst *volatile round_inst;
   long fails = 0, oks = 0;
@@ -856,6 +977,8 @@ int main(int argc, char **argv) {
     poll();
   }
   dup2(saved_err, 2);
+  if (with_device == 3) printf("pool_test: the device answered: nothing %lld, all %lld, marked %lld (%lld iterations), a part %lld, lost %lld\n", (long long)n_device_answer[0], (long long)n_device_answer[1],
+                                (long long)n_device_answer[2], (long long)n_device_marks, (long long)n_device_answer[3], (long long)n_device_answer[4]);
   printf("pool_test ok: seed %llu rounds %ld: %ld values, %ld failures; groups %lld leaves %lld futures %lld waiting-for-cancellation %lld (gave up %lld) device-asked %lld\n", (unsigned long long)seed, rounds, oks, fails,
          (long long)n_groups, (long long)n_leaves, (long long)n_futures, (long long)n_forever, (long long)n_cancel_seen, (long long)atomic_load(&n_device_asked));
   printf("  groups left by a failing task %lld, tasks waiting for cancellation with a group begun %lld\n", (long long)n_left, (long long)n_open_forever);

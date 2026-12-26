@@ -53,6 +53,13 @@ An element that the device would not give raises the launch's flag word:
 
 The library's text then does the computation.
 
+### The marks of a loop's body
+
+A body's text also [marks the iteration](bodies.md#the-marks). The backend keeps blocks for the marks of its launches.
+One that no iteration wrote to serves the next launch as it is, any other gets a new head first.
+
+Behind a launch whose flag is raised the wait reads the head, then as many numbers as it names.
+
 ## The verification
 
 One routine serves every real backend, through the backend's own entries. So what is verified is what the layer will
@@ -170,6 +177,8 @@ discarded page costs a fresh fault on either side.
 
 - The copies have a stream of their own, which a launch waits for by an event.
 - The flag is a word of pinned memory that the kernels write.
+- The marks lie in the device's own memory: an atomic operation on the host's is not one for the host.
+- What a loop has moved home behind its launch goes by the copies' stream, where no kernel stands before it.
 - An event before the kernels and one behind them say when a launch began and ended.
 
 ### The text of a body
@@ -221,13 +230,16 @@ and with a granule that is split.
 - They abort with `STRICT` where a kernel, a copy or a prefetch is given an address that they did not hand out.
 - They abort where a buffer is released too early, or a context is not given back.
 - They abort where a body reads or writes outside the captures, the rows these describe, the launch's part of the result,
-  and the flag.
+  the flag and the marks.
+- They abort where a launch is given marks that hold those of another.
 - The CUDA stand-in aborts where a body is loaded while something runs.
 
 ### What can be asked of them
 
 `PA68_FAKE_DRIVER` makes them do what real drivers do now and then: no device, no binary64, refused memory, a kernel
 that fails or never ends, wrong arithmetic, a lost device.
+
+They can also run a loop's body over few work-items, so that each has many iterations.
 
 Without the pragma, the option or the `.rn` forms, they fuse and approximate as NVIDIA's compilers do.
 

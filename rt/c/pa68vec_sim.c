@@ -80,6 +80,8 @@ typedef struct {
   int b64_none, flush, div_approx, sleeps;   /* (X172d) how it computes: binary32 for binary64, denormals flushed, division by a reciprocal; time slept */
   long launch_fail, lost_at, late;           /* (X172d) faults injected at the k-th launch */
   long lost_at_move; _Atomic long move_calls;   /* (X177b) the device lost at the k-th move to it */
+  long lost_at_home; _Atomic long home_calls;   /* (V8a) and at the k-th move home */
+  sim_job *home_head, *home_tail; long home_queued, home_ran;   /* (V8a) the moves home of ended launches: how many were queued, how many have run (under mu) */
   int lost_exact;                               /* (X177c) its `lost` answers exactly (else -1: the scheduler's belief decides) */
   _Atomic int lose_asked;                       /* (the review of X177b+c, F4) a loss asked for at a move or a launch: a job of the queue */
   _Atomic int lose_done;                        /* the loss has taken what lay on the device (lost is set as it begins) */
@@ -181,6 +183,7 @@ static int sim_attach(const char *file, pa_vec_device *out, int max, int *found)
     s->launch_fail = (long)pa_vec_get_number(t, "sim.launch_fail", 0);
     s->lost_at = (long)pa_vec_get_number(t, "sim.lost_at", 0);
     s->lost_at_move = (long)pa_vec_get_number(t, "sim.lost_at_move", 0);   /* (X177b) */
+    s->lost_at_home = (long)pa_vec_get_number(t, "sim.lost_at_home", 0);   /* (V8a) */
     s->lost_exact = pa_vec_get_bool(t, "sim.lost_exact", 1);
     s->where_off = !pa_vec_get_bool(t, "sim.where", 1);
     s->late = (long)pa_vec_get_number(t, "sim.late", 0);
@@ -403,6 +406,9 @@ static int enqueue(sim_dev *s, int kind, void *dst, const void *src, size_t n) {
   pthread_mutex_unlock(&s->mu);
   return PA_VEC_OK;
 }
+/* (V8a) a move home behind a launch of its caller's that has ended: a queue of its own, served before the next job of the other,
+   and beside a launch that does not end (sim.late); *mark the number of the caller's last */
+static int sim_move_home(pa_vec_device *d, void *p, size_t n, void **mark);
 static void run_launch(sim_dev *s, pa_vec_launch *l);   /* (X172d) below */
 static void run_job(sim_dev *s, sim_job *j) {
   if (j->kind == 1 || j->kind == 6) {   /* (X177b) a copy: on the move engine, home behind the last launch */
@@ -563,9 +569,32 @@ static void mark_used(sim_dev *s, const void *p, size_t n, double end) {   /* (X
   size_t gran = (size_t)s->granule, off = (size_t)((const unsigned char *)p - r->prog);
   for (size_t g = off / gran; g < (off + n + gran - 1) / gran; g++) r->used[g] = end;
 }
+/* (V8a) the marks of a body's launch (rt/c/pa68vec.h), kept as a real device keeps them in its memory: an iteration, counted from
+   the launch's first, marked; 0 where there was no room for it.  What was marked goes into the launch */
+typedef struct { uint32_t head[4]; int64_t at[PA_VECBODY_MARKS]; } sim_marks;
+_Static_assert(sizeof(sim_marks) == PA_VECBODY_MARK_BYTES && offsetof(sim_marks, at) == PA_VECBODY_MARK_HEAD, "the marks of a body's launch");
+static sim_marks *fresh_marks(void) {
+  sim_marks *m = malloc(sizeof *m); static const uint32_t fresh[4] = PA_VECBODY_FRESH;
+  if (m) memcpy(m->head, fresh, sizeof fresh);
+  return m;
+}
+static int mark(sim_marks *m, int64_t j, int64_t n) {
+  uint32_t at = m->head[0]++, least = (uint32_t)(j / ((int64_t)((uint64_t)n >> 32) + 1));
+  if (least < m->head[1]) m->head[1] = least;
+  if (at >= m->head[2]) return 0;
+  m->at[at] = j; return 1;
+}
+static void take_marks(sim_dev *s, pa_vec_launch *l, sim_marks *m) {   /* (the list in a block of its own: the layer's) */
+  uint32_t k = m->head[0];
+  int64_t *list = k > 0 && k <= PA_VECBODY_MARKS ? malloc((size_t)k * sizeof *list) : NULL;
+  if (list) memcpy(list, m->at, (size_t)k * sizeof *list);
+  pa_vec_marked(l, m->head, list, list ? (int64_t)k : 0);
+  atomic_fetch_add(&s->declined_launches, 1);
+}
 /* (V7b) a body's launch in the host form: the pool's runner, on the device's view (the granules of its rows and its result
-   moved there first); the flag where an iteration failed or a real result is no number; the modelled time: the launch,
-   the moves, the iterations at the profile's mix at its rates */
+   moved there first); a mark where an iteration failed or a real result is no number (V8a: the runner goes on behind the
+   iteration that failed, until the marks are full); the modelled time: the launch, the moves, the iterations at the profile's
+   mix at its rates */
 extern int pa_x_device_run(void (*run)(void *task), void *env, const char *args, int64_t first, int64_t last, int64_t control, int64_t by,
                            char *results, int64_t es, int64_t *failed_at, int64_t data_stack) __attribute__((weak));   /* (pa68par.c: pa68devices links no runtime) */
 static void run_body(sim_dev *s, pa_vec_launch *l) {
@@ -575,7 +604,8 @@ static void run_body(sim_dev *s, pa_vec_launch *l) {
   l->failed = -1;
   if (s->lag > 0) { struct timespec ts = { (time_t)s->lag, (long)((s->lag - (double)(time_t)s->lag) * 1e9) }; nanosleep(&ts, NULL); }   /* (sim.lag: the layer may give it up meanwhile) */
   char *rec = malloc((size_t)rb + 1);
-  if (!rec || !pa_x_device_run) { free(rec); l->failed = b->first; atomic_fetch_add(&s->declined_launches, 1); return; }   /* (the layer offers a body
+  sim_marks *marks = fresh_marks();
+  if (!rec || !marks || !pa_x_device_run) { free(rec); free(marks); l->failed = b->first; l->nmarks = -1; atomic_fetch_add(&s->declined_launches, 1); return; }   /* (the layer offers a body
      only to a sim whose record says sim.bodies = host, with one iteration or more) */
   if (rb > 0) memcpy(rec, b->args, (size_t)rb);
   for (int f = 0; f < dev->nfields && f < PA_VECBODY_FIELDS; f++) {
@@ -585,16 +615,22 @@ static void run_body(sim_dev *s, pa_vec_launch *l) {
   }
   char *lo = b->results + (b->first - 1) * b->es; size_t rbytes = (size_t)(n * b->es);
   char *rv = device_view(s, lo, rbytes, 1, &tc);
-  int64_t at = -1;
-  int r = pa_x_device_run(b->run, b->env, rec, b->first, b->last, b->control, b->by, b->results + (rv - lo), b->es, &at, s->data_stack);
-  if (r != 0) l->failed = r > 0 ? at : b->first;
-  else if (dev->result_kind == 5 || dev->result_kind == 6)
-    for (int64_t k = 0; k < n && l->failed < 0; k++) {
-      double v; if (dev->result_kind == 5) memcpy(&v, rv + k * b->es, 8); else { float g; memcpy(&g, rv + k * b->es, 4); v = g; }
-      if (isnan(v)) l->failed = b->first + k;
+  int room = 1, real = dev->result_kind == 5 || dev->result_kind == 6;
+  for (int64_t k = b->first; k <= b->last && room; ) {   /* (the iterations up to the next that fails, their results judged, that one marked) */
+    int64_t at = -1;
+    int r = pa_x_device_run(b->run, b->env, rec, k, b->last, b->control + (k - b->first) * b->by, b->by, b->results + (rv - lo), b->es, &at, s->data_stack);
+    int64_t end = r == 0 ? b->last + 1 : r > 0 && at >= k && at <= b->last ? at : k;   /* (not run: nothing is known of any from k on) */
+    for (int64_t i = k; real && i < end && room; i++) {
+      double v; if (dev->result_kind == 5) memcpy(&v, rv + (i - b->first) * b->es, 8); else { float g; memcpy(&g, rv + (i - b->first) * b->es, 4); v = g; }
+      if (isnan(v)) room = mark(marks, i - b->first, n);
     }
+    if (room && end <= b->last) room = mark(marks, end - b->first, n);
+    if (r < 0) { marks->head[0] = PA_VECBODY_MARKS + 1; room = 0; }
+    k = end + 1;
+  }
   free(rec);
-  if (l->failed >= 0) atomic_fetch_add(&s->declined_launches, 1);
+  if (marks->head[0] > 0) take_marks(s, l, marks);
+  free(marks);
   const pa_vecprofile *p = dev->profile;
   double ops = (s->rate64 > 0 ? (double)(p->binary64 + p->binary32) / s->rate64 : 0.0) + (s->rate_int > 0 ? (double)(p->integer + p->branches) / s->rate_int : 0.0)
                + (s->rate_conv > 0 ? (double)p->conversions / s->rate_conv : 0.0);
@@ -613,7 +649,7 @@ static void run_body(sim_dev *s, pa_vec_launch *l) {
    access held to the launch's places and a signed overflow trapping), run as three work-items one after the other.  With memory of
    its own the launch's buffers are the layer's (l->a the packed rows, l->b the record, l->r the result's part, copied home behind);
    in shared memory the sim makes its view as for the host form: the record copied, each captured row's data field rewritten as
-   its offset from the least of the rows' views, the result's part its view.  The flag is the text's: no test of its own here.  A
+   its offset from the least of the rows' views, the result's part its view.  The flag and the marks are the text's: no test of its own here.  A
    text is compiled at the first launch of its entry the model chose (sim_body_prepare, the creator parked: the review of V7c,
    F4), once a text in a table that grows by doubling (F5).  A text the C compiler refuses is NOT_TAKEN there and a count of
    the report, which names the first refusal: nothing of it reaches the program's streams; memory refused for the table is
@@ -666,17 +702,18 @@ static void run_body_text(sim_dev *s, pa_vec_launch *l) {
   l->failed = -1;
   if (s->lag > 0) { struct timespec ts = { (time_t)s->lag, (long)((s->lag - (double)(time_t)s->lag) * 1e9) }; nanosleep(&ts, NULL); }
   char why[240]; int nomem = 0; pa_oclc_runner run = text_runner(s, dev, why, sizeof why, &nomem);   /* (found: prepared before) */
-  if (!run) { if (!nomem) note_refusal(s, dev, why); l->failed = b->first; atomic_fetch_add(&s->declined_launches, 1); return; }
+  sim_marks *marks = run ? fresh_marks() : NULL;
+  if (!marks) { if (!run && !nomem) note_refusal(s, dev, why); l->failed = b->first; l->nmarks = -1; atomic_fetch_add(&s->declined_launches, 1); return; }
   int flag = 0;
   char *lo = b->results + (b->first - 1) * b->es; size_t rbytes = (size_t)(n * b->es);
   if (b->copied) {
-    run((const unsigned char *)l->b, (unsigned char *)l->a, (unsigned char *)l->r, &flag, (long)b->first, (long)b->last, (long)b->control, (long)b->by,
-        3, (unsigned long)b->rows_bytes, (unsigned long)rbytes, (unsigned long)(dev->record_bytes > 0 ? dev->record_bytes : 0));
-    if (!flag && l->out) { memcpy(l->out, l->out_src, l->out_n); atomic_fetch_add(&s->copies, 1); }
+    run((const unsigned char *)l->b, (unsigned char *)l->a, (unsigned char *)l->r, &flag, marks->head, (long)b->first, (long)b->last, (long)b->control, (long)b->by,
+        3, (unsigned long)b->rows_bytes, (unsigned long)rbytes, (unsigned long)(dev->record_bytes > 0 ? dev->record_bytes : 0), sizeof *marks);
+    if (l->out) { memcpy(l->out, l->out_src, l->out_n); atomic_fetch_add(&s->copies, 1); }   /* (V8a: also with marks: what is not marked is the device's) */
   } else {
     int64_t rb = dev->record_bytes > 0 ? dev->record_bytes : 0;
     unsigned char *rec = malloc((size_t)rb + 1);
-    if (!rec) { l->failed = b->first; atomic_fetch_add(&s->declined_launches, 1); return; }
+    if (!rec) { free(marks); l->failed = b->first; l->nmarks = -1; atomic_fetch_add(&s->declined_launches, 1); return; }
     if (rb > 0) memcpy(rec, b->args, (size_t)rb);
     const char *v[PA_VECBODY_FIELDS]; uintptr_t base = 0, end = 0;
     for (int f = 0; f < dev->nfields && f < PA_VECBODY_FIELDS; f++) {
@@ -693,11 +730,12 @@ static void run_body_text(sim_dev *s, pa_vec_launch *l) {
       memcpy(rec + dev->field[f].offset, &moved, 8);
     }
     char *rv = device_view(s, lo, rbytes, 1, &tc);
-    run(rec, (unsigned char *)base, (unsigned char *)rv, &flag, (long)b->first, (long)b->last, (long)b->control, (long)b->by, 3,
-        (unsigned long)(end - base), (unsigned long)rbytes, (unsigned long)rb);
+    run(rec, (unsigned char *)base, (unsigned char *)rv, &flag, marks->head, (long)b->first, (long)b->last, (long)b->control, (long)b->by, 3,
+        (unsigned long)(end - base), (unsigned long)rbytes, (unsigned long)rb, sizeof *marks);
     free(rec);
   }
-  if (flag) { l->failed = b->first; atomic_fetch_add(&s->declined_launches, 1); }
+  if (flag) take_marks(s, l, marks);
+  free(marks);
   const pa_vecprofile *p = dev->profile;
   double ops = (s->rate64 > 0 ? (double)(p->binary64 + p->binary32) / s->rate64 : 0.0) + (s->rate_int > 0 ? (double)(p->integer + p->branches) / s->rate_int : 0.0)
                + (s->rate_conv > 0 ? (double)p->conversions / s->rate_conv : 0.0);
@@ -771,11 +809,18 @@ static void run_launch(sim_dev *s, pa_vec_launch *l) {
   atomic_fetch_add(&s->launches, 1);
 }
 static void lose(sim_dev *s);   /* (below: the loss) */
+static void serve_home(sim_dev *s) {   /* (V8a) the first of the moves home of ended launches run (the lock held before and behind) */
+  sim_job *j = s->home_head; s->home_head = j->next; if (!s->home_head) s->home_tail = NULL;
+  pthread_mutex_unlock(&s->mu);
+  run_job(s, j);
+  pthread_mutex_lock(&s->mu); s->home_ran++; free(j); pthread_cond_broadcast(&s->idle);
+}
 static void *sim_thread(void *arg) {
   sim_dev *s = arg;
   pthread_mutex_lock(&s->mu);
   for (;;) {
-    while (!s->head && !s->stop) pthread_cond_wait(&s->cv, &s->mu);
+    while (!s->head && !s->home_head && !s->stop) pthread_cond_wait(&s->cv, &s->mu);
+    if (s->home_head) { s->busy = 1; serve_home(s); s->busy = 0; pthread_cond_broadcast(&s->idle); continue; }
     if (!s->head && s->stop) break;
     sim_job *j = s->head; s->head = j->next; if (!s->head) s->tail = NULL; s->busy = 1;
     { struct timespec m; clock_gettime(CLOCK_MONOTONIC, &m); s->job_mark = (double)m.tv_sec + (double)m.tv_nsec * 1e-9; }
@@ -783,7 +828,7 @@ static void *sim_thread(void *arg) {
     if (j->kind == 5) {   /* (X172d) sim.late: it ends with the device's thread, having done nothing; (the review of X177b+c, F4) a loss
                              asked for ends it unended: its wait sees the loss */
       s->late_held = 1;   /* (X195: the report does not wait behind it; set under the lock the job was taken under) */
-      while (!s->stop && !atomic_load(&s->lose_asked)) pthread_cond_wait(&s->cv, &s->mu);
+      while (!s->stop && !atomic_load(&s->lose_asked)) if (s->home_head) serve_home(s); else pthread_cond_wait(&s->cv, &s->mu);
       s->late_held = 0;
       if (s->stop) __atomic_store_n(&j->l->state, 2, __ATOMIC_RELEASE);
       free(j); s->busy = 0; pthread_cond_broadcast(&s->idle); continue;
@@ -794,7 +839,7 @@ static void *sim_thread(void *arg) {
     }
     int body = j->kind == 4 && j->l->skeleton == PA_VEC_BODY;   /* (V7b) */
     if (body && s->stop) {   /* (the review of V7b, F5) the run ends: a body queued behind is not run (nobody waits for it) */
-      j->l->failed = j->l->from; __atomic_store_n(&j->l->state, 2, __ATOMIC_RELEASE);
+      j->l->failed = j->l->from; j->l->nmarks = -1; __atomic_store_n(&j->l->state, 2, __ATOMIC_RELEASE);
       free(j); s->busy = 0; pthread_cond_broadcast(&s->idle); continue;
     }
     if (body) { s->body_running = 1; pthread_cond_broadcast(&s->idle); }   /* (the report does not wait behind it) */
@@ -817,7 +862,7 @@ static int sim_copy(pa_vec_device *d, void *dst, const void *src, size_t n, int 
   return enqueue(s, to_device ? 1 : 6, dst, src, n);
 }
 /* entry 10: a move of shared memory to the device or home, queued; (X177b) a lost device takes none; the device is lost at
-   the k-th move to it (sim.lost_at_move), after what was queued before it has run */
+   the k-th move to it (sim.lost_at_move) or home (sim.lost_at_home), after what was queued before it has run */
 static int sim_wait(pa_vec_device *d, double limit, pa_vec_launch *l);
 static void lose(sim_dev *s);
 static void ask_lose(sim_dev *s);
@@ -825,20 +870,43 @@ static int sim_prefetch(pa_vec_device *d, void *p, size_t n, int to_device) {
   sim_dev *s = sim_of(d);
   if (atomic_load(&s->lost) || atomic_load(&s->lose_asked)) return PA_VEC_LOST;
   if (to_device && s->lost_at_move && atomic_fetch_add(&s->move_calls, 1) + 1 == s->lost_at_move) { ask_lose(s); return PA_VEC_LOST; }
+  if (!to_device && s->lost_at_home && atomic_fetch_add(&s->home_calls, 1) + 1 == s->lost_at_home) { ask_lose(s); return PA_VEC_LOST; }
   return enqueue(s, to_device ? 2 : 3, p, NULL, n);
+}
+static int sim_move_home(pa_vec_device *d, void *p, size_t n, void **mark) {
+  sim_dev *s = sim_of(d);
+  if (atomic_load(&s->lost) || atomic_load(&s->lose_asked)) return PA_VEC_LOST;
+  int lose = s->lost_at_home && atomic_fetch_add(&s->home_calls, 1) + 1 == s->lost_at_home;   /* (taken, and the device lost while it is under way: `moved` says so) */
+  sim_job *j = calloc(1, sizeof *j); if (!j) return PA_VEC_REFUSED;
+  j->kind = 3; j->dst = p; j->n = n;
+  pthread_mutex_lock(&s->mu);
+  if (s->home_tail) s->home_tail->next = j; else s->home_head = j;
+  s->home_tail = j; *mark = (void *)(intptr_t)++s->home_queued; pthread_cond_signal(&s->cv);
+  pthread_mutex_unlock(&s->mu);
+  if (lose) ask_lose(s);
+  return PA_VEC_OK;
+}
+static struct timespec sim_until(double limit) {
+  struct timespec until; clock_gettime(CLOCK_REALTIME, &until);
+  double end = (double)until.tv_sec + (double)until.tv_nsec * 1e-9 + (limit > 0 ? limit : 1e9);
+  until.tv_sec = (time_t)end; until.tv_nsec = (long)((end - (double)(time_t)end) * 1e9); return until;
+}
+static int sim_moved(pa_vec_device *d, double limit, void *mark) {
+  sim_dev *s = sim_of(d); int late = 0; struct timespec until = sim_until(limit); long own = (long)(intptr_t)mark;
+  pthread_mutex_lock(&s->mu);
+  while (s->home_ran < own && !late && !atomic_load(&s->lost)) late = pthread_cond_timedwait(&s->idle, &s->mu, &until) != 0 && s->home_ran < own;
+  pthread_mutex_unlock(&s->mu);
+  return atomic_load(&s->lost) || atomic_load(&s->lose_asked) ? PA_VEC_LOST : late ? PA_VEC_LATE : PA_VEC_OK;
 }
 /* entry 12: what was queued has run */
 static int sim_wait(pa_vec_device *d, double limit, pa_vec_launch *l) {
-  sim_dev *s = sim_of(d); int late = 0;
-  struct timespec until; clock_gettime(CLOCK_REALTIME, &until);
-  double end = (double)until.tv_sec + (double)until.tv_nsec * 1e-9 + (limit > 0 ? limit : 1e9);
-  until.tv_sec = (time_t)end; until.tv_nsec = (long)((end - (double)(time_t)end) * 1e9);
+  sim_dev *s = sim_of(d); int late = 0; struct timespec until = sim_until(limit);
   pthread_mutex_lock(&s->mu);
   if (l)   /* (review of X172d, F3) the launch l and what stands before it in the queue, not what came behind it */
     while (__atomic_load_n(&l->state, __ATOMIC_ACQUIRE) != 2 && !atomic_load(&s->lost) && !late)
       late = pthread_cond_timedwait(&s->idle, &s->mu, &until) != 0 && __atomic_load_n(&l->state, __ATOMIC_ACQUIRE) != 2;
   else
-    while ((s->head || s->busy) && !late) late = pthread_cond_timedwait(&s->idle, &s->mu, &until) != 0 && (s->head || s->busy);   /* (X172d) the limit */
+    while ((s->head || s->home_head || s->busy) && !late) late = pthread_cond_timedwait(&s->idle, &s->mu, &until) != 0 && (s->head || s->home_head || s->busy);   /* (X172d) the limit */
   pthread_mutex_unlock(&s->mu);
   return atomic_load(&s->lost) && !(l && __atomic_load_n(&l->state, __ATOMIC_ACQUIRE) == 2) ? PA_VEC_LOST : late ? PA_VEC_LATE : PA_VEC_OK;
 }
@@ -978,7 +1046,7 @@ static void sim_report(pa_vec_device *d, void (*say)(const char *line)) {
   if (s->started) {   /* (V7b, the review's F1, F5) never behind a body it runs, nor from its own thread */
     pthread_mutex_lock(&s->mu);
     if (!pthread_equal(pthread_self(), s->thread))
-      while (!s->late_held && !s->body_running && (s->busy || (s->head && s->head->kind != 5))) pthread_cond_wait(&s->idle, &s->mu);
+      while (!s->late_held && !s->body_running && (s->busy || s->home_head || (s->head && s->head->kind != 5))) pthread_cond_wait(&s->idle, &s->mu);
     running = s->body_running;
     pthread_mutex_unlock(&s->mu);
   }
@@ -1108,5 +1176,5 @@ static int sim_verify(pa_vec_device *d, pa_vec_record *found, double limit) {
 const pa_vec_backend pa_vec_sim_backend = {
   "sim", sim_attach, sim_verify, sim_shared_map, sim_shared_unmap, sim_fill, sim_discard, sim_dev_alloc, sim_dev_free,
   sim_copy, sim_prefetch, sim_wait, sim_fault, sim_detach, sim_report, sim_home, sim_launch, sim_resident, sim_lost,
-  .where = sim_where, .advise = sim_advise, .copy_at = sim_copy_at, .body_prepare = sim_body_prepare,
+  .where = sim_where, .advise = sim_advise, .copy_at = sim_copy_at, .body_prepare = sim_body_prepare, .move_home = sim_move_home, .moved = sim_moved,
 };

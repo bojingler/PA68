@@ -1,0 +1,12 @@
+COMMENT body_return_wait.a68 (V8a's review): a loop without a marked iteration reads a row that the program writes again behind
+  it, so the row goes home as soon as the launch has ended.  Before it has, a future's turn of a loop is queued behind it,
+  and never ends; the row's way home does not wait for that.  Nobody awaits the future COMMENT
+BEGIN
+  INT n = 20000;
+  PURE PROC (INT32) INT32 usleep = NEST PURE C "usleep";
+  VEC [1 : n] INT z; FOR i TO n DO z[i] := i OD;
+  FUT INT other = ASYNC BEGIN INT k = LENG usleep (SHORTEN 900000); [] INT q = DPAR FOR i TO n DO i + k OD; q[n] END;
+  [] INT r = DPAR FOR i TO n DO z[i] * 3 OD;
+  INT s := 0; FOR i TO n DO z[i] +:= 1; s +:= z[i] OD;
+  print ((whole (s + r[n], 0), newline))
+END

@@ -5,18 +5,21 @@ COMMENT NVPTX - the PTX text of a body of a DPAR FOR loop that a device can run 
   takes it).  It is written apart from OPENCLC, from the same IR and the same rules (that module's head: what a text
   computes, and what it flags); neither asks the other.
 
-  The text is one kernel, pa_vecbody, with the eight parameters of the OpenCL C kernel, each of 64 bits: the launch's copy
+  The text is one kernel, pa_vecbody, with the nine parameters of the OpenCL C kernel, each of 64 bits: the launch's copy
   of the argument record in the device's memory (rec: the captures as the host's chunk receives them, each captured row's
   descriptor with its data field rewritten as the byte offset of the row's elements from the base rows), the base of the
   captured rows' elements, the result's elements of the iterations first..last (res, the element of iteration k at (k -
-  first) elements), the flag word, the iterations first and last, the control of the first iteration and the step.  A thread
-  takes iterations by the grid's stride; an iteration is the body's routine written in place with lo = hi = k (its own
-  chunk loop runs once; its return goes to the thread's next iteration).
+  first) elements), the flag word, the launch's marks (V8a: rt/c/pa68vec.h), the iterations first and last, the control of
+  the first iteration and the step.  A thread takes iterations by the grid's stride; an iteration is the body's routine
+  written in place with lo = hi = k (its own chunk loop runs once; its return goes to the thread's next iteration).  An
+  iteration that the text gives up goes to PA_FLAG: the flag word raised, the marks counted, the least of them kept, the
+  iteration's number written where there is room, and on to the thread's next; where there is no room the thread ends (its
+  other iterations lie behind the least mark, where the host then computes everything).
 
   Registers: every value of the IR, every slot of the routine and every variable of the body (a loc) is a virtual register,
-  so the text touches memory in three places only, each of them written here: the record (read), an element of a captured row
+  so the text touches memory in five places only, each of them written here: the record (read), an element of a captured row
   (read, behind the test of every subscript against the row's bounds under every check set), the iteration's element of the
-  result (written, behind the test that k is one of first..last), and the flag word.  Integers and bits of every width stand
+  result (written, behind the test that k is one of first..last), the flag word and the marks.  Integers and bits of every width stand
   in 64-bit registers, an integer sign extended and bits zero extended (PTX computes on no 8-bit register): an operation in 64
   bits is brought back to its width by a conversion of its low bits.  Truth values (0, 1) and characters stand in 32-bit
   registers, reals in .f64 and .f32.  A name of a variable is the number of the instruction that made it: where every way to a use
@@ -675,15 +678,16 @@ DEF
           FI
         OD;
         emit (".version 6.0"); emit (".target sm_60"); emit (".address_size 64");
-        emit (".visible .entry pa_vecbody(.param .u64 p_rec, .param .u64 p_rows, .param .u64 p_res, .param .u64 p_flag, .param .u64 p_first, .param .u64 p_last, .param .u64 p_c0, .param .u64 p_by)");
+        emit ((".visible .entry pa_vecbody(.param .u64 p_rec, .param .u64 p_rows, .param .u64 p_res, .param .u64 p_flag, .param .u64 p_marks, ",
+               ".param .u64 p_first, .param .u64 p_last, .param .u64 p_c0, .param .u64 p_by)"));
         emit ("{");
-        [] STRING params = ("rec", "rows", "res", "flag", "first", "last", "c0", "by");
-        emit ("  .reg .b64 %rec, %rows, %res, %flag, %first, %last, %c0, %by, %n, %j, %stride, %tid64, %k, %ctl;");
-        emit ("  .reg .b32 %block, %threads, %thread, %blocks, %one;");
-        emit ("  .reg .pred %over;");
+        [] STRING params = ("rec", "rows", "res", "flag", "marks", "first", "last", "c0", "by");
+        emit ("  .reg .b64 %rec, %rows, %res, %flag, %marks, %first, %last, %c0, %by, %n, %j, %stride, %tid64, %k, %ctl, %unit, %place;");
+        emit ("  .reg .b32 %block, %threads, %thread, %blocks, %one, %at, %least, %room;");
+        emit ("  .reg .pred %over, %full;");
         FOR q TO 5 DO IF used[q] > 0 THEN emit (("  .reg ", reg_type (q), " ", families[q], "<", px_w (used[q] + 1), ">;")) FI OD;
         append (out, out_n, out_cap, decl[1 : decl_n]);
-        FOR q TO 8 DO emit (("  ld.param.u64 %", params[q], ", [p_", params[q], "];")) OD;
+        FOR q TO UPB params DO emit (("  ld.param.u64 %", params[q], ", [p_", params[q], "];")) OD;
         emit ("  sub.s64 %n, %last, %first;");
         emit ("  add.s64 %n, %n, 1;");
         emit ("  mov.u32 %block, %ctaid.x;");
@@ -702,9 +706,23 @@ DEF
         emit ("PA_STEP:");
         emit ("  add.u64 %j, %j, %stride;");
         emit ("  bra PA_NEXT;");
+        # (V8a) iteration %j of %n marked (rt/c/pa68vec.h: the head's words count, least, room; the numbers from byte 16 on) #
         emit ("PA_FLAG:");
         emit ("  mov.b32 %one, 1;");
         emit ("  st.global.u32 [%flag], %one;");
+        emit ("  atom.global.add.u32 %at, [%marks], %one;");
+        emit ("  shr.u64 %unit, %n, 32;");
+        emit ("  add.u64 %unit, %unit, 1;");
+        emit ("  div.u64 %unit, %j, %unit;");
+        emit ("  cvt.u32.u64 %least, %unit;");
+        emit ("  red.global.min.u32 [%marks+4], %least;");
+        emit ("  ld.global.u32 %room, [%marks+8];");
+        emit ("  setp.ge.u32 %full, %at, %room;");
+        emit ("  @%full bra PA_DONE;");
+        emit ("  mul.wide.u32 %place, %at, 8;");
+        emit ("  add.u64 %place, %place, %marks;");
+        emit ("  st.global.u64 [%place+16], %j;");
+        emit ("  bra PA_STEP;");
         emit ("PA_DONE:");
         emit ("  ret;");
         emit ("}");

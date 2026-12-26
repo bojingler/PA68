@@ -99,7 +99,7 @@ rows and another value. So a launch that keeps something of the one before yield
 The constituents of a parallel clause and the units of a `DPAR` are different loops over different rows. So are a future
 and what the program does before it awaits it.
 
-Where the real check is off, one of the two may make a value that is no number, and the other none. The flag of one
+Where the real check is off, one of the two may make a value that is no number, and the other none. The marks of one
 launch must not become the other's.
 
 ### Loops that no device runs
@@ -130,8 +130,8 @@ No text is known that makes an element put elsewhere than into the result, or an
 
 ### Iterations that fail
 
-In the last loop of some programs one iteration fails, or two, by any check, at the beginning, in the middle or at the
-end. Of two, the one with the least index counts.
+In the last loop of some programs one iteration fails, or two, or every one from some iteration on, by any check, at the
+beginning, in the middle or at the end. The one with the least index counts.
 
 Subscripts lie outside their row, and dimensions outside those of the row.
 
@@ -177,7 +177,7 @@ That the values agree does not show that a device computed them. The judge reads
 - Every loop that must ask for a device does.
 - Where the device has memory of its own, every such loop reaches it whose rows are not on the stack. Where it shares
   the host's, every such loop reaches it whose rows are `VEC` storage.
-- Without a failing iteration, only a loop that may make a value that is no number raises its flag. On the simulated
+- Without a failing iteration, only a loop that may make a value that is no number has marks. On the simulated
   device that enters the host's code, every loop does whose result holds one.
 
 #### Held to the configuration
@@ -192,7 +192,7 @@ That the values agree does not show that a device computed them. The judge reads
 
 The report counts bodies and does not name them.
 
-That configurations agree needs no knowledge of the program. It finds a text that raises its flag too often, and a body
+That configurations agree needs no knowledge of the program. It finds a text that marks too often, and a body
 that one backend refuses. The others find what goes wrong on every device alike.
 
 ### What a batch must have

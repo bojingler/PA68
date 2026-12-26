@@ -79,11 +79,23 @@ decision D105).
   since their entries became smaller.
 - [later] The report of a driver's backend has no count of the device's buffers in use at its end, as the simulated
   device's has: buffers that are never given back are told by no generated program, nor by the checks of bodies.
-- [0.6.0] V8: the precision of every mode on devices: 128-bit integers and bits, FP8 and FP4, `**` of reals and the
-  correctly rounded functions; the failure word with the least failing index, the host's redo of marked elements only.
+- [0.6.0] V8: the precision of every mode on devices: shifts and `ELEM` of bits, 128-bit integers and bits, `**` and the
+  correctly rounded functions, FP8 and FP4. (The host computes the iterations a device marks, and those alone.)
 - [0.6.0] V9: several devices: division with budgets, joining, read copies, moves and eviction across devices, two
   libraries at once, a device lost among several (the scheduler's part, D90). V10: the documents, the conformance
   statement's rows of `VEC`, the skill, the nightly's configurations.
+- [0.6.0] Loops whose body calls a routine that it captures as a value (a `PURE PROC` declared around the loop, or a
+  parameter of the routine that has the loop): the largest single reason that a body of our tests stays on the host (132
+  of 283 without `--opt`, 72 of 245 with it). It needs, for the device's text alone, a copy of the body with the known
+  routine put in place (`copy_for` in `src/ir/opt.a68` makes such copies for the host under `--opt`), a text for each
+  routine that calls hand to the loop, and at the launch the test that the routine captured is that text's.
+- [later] An operation of the library with one element that a device would not give is computed whole by the host: a part
+  redone would pay only under `--check=no-real`, where a program goes on behind such an element.
+- [0.6.0] An operation of the library, and a loop beyond the budget, wait until the device has nothing to do before the
+  host reads a small result or rows that come home for it. They could wait for their own moves alone, as a loop's marked
+  iterations do (`move_home` and `moved` of a backend).
+- [0.6.0] The model charges a loop with the part of its iterations that came back, not with what these cost, nor with the
+  device's time for the ones it computed and then marked: a loop with a few dear ones is offered at every turn.
 - [Beta 2] Bodies beyond V7: pieces of a body whose working set exceeds the budget (it reads every captured row whole),
   co-execution of a body, device functions for pure routines not put in place, `COMPL` and structures as value modes.
 - [Beta 2] Texts of bodies on devices: equal texts of several loops are built once each; the model does not count the

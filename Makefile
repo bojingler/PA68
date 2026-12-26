@@ -1120,6 +1120,9 @@ check-workers: runtime
 # worker, the layer asked only behind it (the double in pool_test.c holds that), the rest the host's (one chunk in place
 # with one worker); the count of the asks must not be 0
 > for w in 1 2 4 128; do for s in 1 2 3; do PA68_WORKERS=$$w HARNESS_DEVICE=1 timeout 300 $(RT)/pool_test $$s 300 > $(RT)/pool_test.out 2>&1 && grep -q "^pool_test ok.* device-asked [1-9]" $(RT)/pool_test.out || { echo "POOL TEST FAIL: $$w workers, seed $$s, a device attached"; tail -n 3 $(RT)/pool_test.out; exit 1; }; done; echo "pool_test: $$w workers, 3 seeds of 300 rounds, a device attached"; done
+# (V8a) and a device that computes: all of the rest, all but the iterations it marks, a part, nothing, or it is lost; with the
+# pool's own chunks, and with as many as there may be (the rounds alone: the harness's cases of one shape have no loops)
+> for c in 1 ""; do for w in 1 2 4 128; do for s in 1 2 3; do PA68_CHUNK_NS=$$c PA68_MEASURE_NS=$$c PA68_WORKERS=$$w HARNESS_NO_ORDER=1 HARNESS_NO_REACH=1 HARNESS_DEVICE=3 timeout 300 $(RT)/pool_test $$s 300 > $(RT)/pool_test.out 2>&1 && grep -q "^pool_test ok" $(RT)/pool_test.out && grep -q "marked [1-9]" $(RT)/pool_test.out || { echo "POOL TEST FAIL: $$w workers, seed $$s, a device that computes"; tail -n 3 $(RT)/pool_test.out; exit 1; }; done; done; echo "pool_test: 4 numbers of workers, 3 seeds of 300 rounds, a device that computes"; done
 # (V7b) the loops with an entry and no device attached: the layer is never asked (the default path stays as it was)
 > for w in 1 4; do PA68_WORKERS=$$w HARNESS_DEVICE=2 timeout 300 $(RT)/pool_test 1 300 > $(RT)/pool_test.out 2>&1 && grep -q "^pool_test ok.* device-asked 0$$" $(RT)/pool_test.out || { echo "POOL TEST FAIL: $$w workers, an entry and no device"; tail -n 3 $(RT)/pool_test.out; exit 1; }; done
 > for w in 2 4 16; do PA68_WORKERS=$$w PA68_GC=stress timeout 600 $(RT)/pool_test 9 8 > $(RT)/pool_test.out 2>&1 && grep -q "^pool_test ok" $(RT)/pool_test.out || { echo "POOL TEST FAIL: $$w workers, the collector's stress mode"; tail -n 3 $(RT)/pool_test.out; exit 1; }; done
@@ -2082,6 +2085,9 @@ check-vec: runtime $(S0)/pa68run $(S0)/pa68i $(S0)/pa68ir $(RT)/fake/opencl/libO
 # in it natively and in copies through C, the injections, a lost device; one device reached through both libraries; and
 # the collector's managed domain (the double's managed memory is the host's) under stress and poison at 1 and 4 workers
 # (V7d) and first the double's interpreter of a body's PTX: a right text gives the right values, a wrong text or launch ends the run
+# (V8a) the marks of a body's launch as the layer takes them, over launches of more than 2^32 iterations and heads no launch writes
+> $(CC) $(PA68_RT_CFLAGS) -I rt/c tests/native/vecmarks_test.c -o $(RT)/vecmarks_test
+> $(RT)/vecmarks_test
 > $(CC) $(PA68_RT_CFLAGS) tests/native/ptxbody_test.c $(RT)/fake/cuda/libcuda.so.1 -o $(RT)/ptxbody_test
 > LD_LIBRARY_PATH=$(RT)/fake/cuda $(RT)/ptxbody_test
 > python3 tests/tools/vecdriver-check.py --build $(S0) --library cuda --fake $(RT)/fake/cuda --jobs 8
@@ -2091,8 +2097,8 @@ check-vec: runtime $(S0)/pa68run $(S0)/pa68i $(S0)/pa68ir $(RT)/fake/opencl/libO
 > LD_LIBRARY_PATH=$(RT)/fake/cuda PA68_VEC_CACHE=off $(RT)/fakecuda_test
 > LD_LIBRARY_PATH=$(RT)/fake/cuda PA68_VEC_CACHE=off PA68_FAKE_DRIVER=advise:2 $(RT)/fakecuda_test
 > python3 tests/tools/vecdriver-check.py --build $(S0) --library both --fake $(RT)/fake/opencl:$(RT)/fake/cuda --jobs 8
-# (V7d) the operations of a body whose operands leave what the host computes plainly, a program each: given back by the flag, and
-# the failure is the host's
+# (V7d) the operations of a body whose operands leave what the host computes plainly, a program each: the iteration is
+# marked, the host computes it alone, and the failure is the host's
 > python3 tests/tools/bodyfail-check.py --build $(S0) --fakes $(RT)/fake --jobs 8
 > for w in 1 4; do LD_LIBRARY_PATH=$(RT)/fake/cuda PA68_WORKERS=$$w PA68_GC=stress,poison PA68_VEC=cuda PA68_VEC_MEMORY=2M \
 >   PA68_VEC_TUNE=attach=wait,min_shared=0 PA68_VEC_CACHE=off PA68_DEVICES=$(S0)/pa68devices python3 tests/tools/run-check.py --engine $(S0)/pa68nrun \
@@ -2129,11 +2135,11 @@ check-vec: runtime $(S0)/pa68run $(S0)/pa68i $(S0)/pa68ir $(RT)/fake/opencl/libO
 >   && grep -qE 'pa68 vec: bodies 4: 4 done on a device' $(RT)/vecbody_cuda.out \
 >   || { echo "VEC SESSION: the loops of tests/repl/vecbody.in on $$v: not the transcript, or not done on the device"; tail -n 5 $(RT)/vecbody_cuda.out; exit 1; }; done
 # (the review of V7b, F1) the device's data stack ends in a session's loop (tests/repl/vecbody_ds.in under a record with a
-# data stack of 256 KiB): the flag, the host computes the rest, and the session goes on to its last input
+# data stack of 256 KiB): the iteration is marked, the device goes on behind it, and the session has its transcript
 > env $$(cat tests/repl/vecbody_ds.env) PA68_VEC_VERBOSE=1 PA68_DEVICES=$(S0)/pa68devices $(S0)/pa68i --native --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68 \
->   $$(cat tests/repl/vecbody_ds.flags) < tests/repl/vecbody_ds.in > $(RT)/vecbody_ds.out 2>&1; st=$$?; [ $$st = 0 ] && grep -q 'still here' $(RT)/vecbody_ds.out \
->   && grep -qE 'pa68 vec: bodies [0-9]+:.* [1-9][0-9]* given back by the flag' $(RT)/vecbody_ds.out \
->   || { echo "VEC SESSION: the device's data stack ended a session's loop otherwise than by the flag (status $$st)"; tail -n 5 $(RT)/vecbody_ds.out; exit 1; }
+>   $$(cat tests/repl/vecbody_ds.flags) < tests/repl/vecbody_ds.in > $(RT)/vecbody_ds.out 2>&1; st=$$?; [ $$st = 0 ] && grep -v -e '^pa68 vec: ' -e '^pa68: vector kernels ' $(RT)/vecbody_ds.out | cmp -s - tests/repl/vecbody_ds.out \
+>   && grep -qE 'pa68 vec: bodies [0-9]+:.* [1-9][0-9]* done but for marked iterations' $(RT)/vecbody_ds.out \
+>   || { echo "VEC SESSION: the device's data stack ended a session's loop otherwise than by a mark (status $$st)"; tail -n 5 $(RT)/vecbody_ds.out; exit 1; }
 # (the review of V7b, F7) a program through C linked with rt/pa68entry.o, which brings rt/c/pa68native.o and its pa_x_collect
 # in: the layer collects only where native code collects (pa_native_collects), and the values under the collector's stress
 # are the values without a device (the layer collected there before, and freed rows in use); in a directory of its own (the

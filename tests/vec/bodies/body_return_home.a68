@@ -1,0 +1,9 @@
+COMMENT body_return_home.a68 (V8a's review): a row that a loop reads and the program writes again behind it goes home when the
+  loop's launch has ended, and the loop waits for that: the host meets nothing of it on the device COMMENT
+BEGIN
+  INT n = 20000;
+  VEC [1 : n] INT z; FOR i TO n DO z[i] := i OD;
+  [] INT r = DPAR FOR i TO n DO z[i] * 3 OD;
+  INT s := 0; FOR i TO n DO z[i] +:= 1; s +:= z[i] OD;
+  print ((whole (s + r[n], 0), newline))
+END

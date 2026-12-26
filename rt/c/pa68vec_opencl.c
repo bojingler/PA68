@@ -147,6 +147,9 @@ typedef struct {
   pthread_mutex_t bmu; pthread_cond_t bcv;
   struct ocl_body { const pa_vecbody *e; int state, waited; double since; void *program, *kernel; char why[160]; } *body; int nbody, capbody;   /* (grows by doubling) */
   double body_ms; _Atomic long body_launches, body_nomem, body_busy;
+  /* (V8a) buffers for the marks of the bodies' launches (rt/c/pa68vec.h), taken by a launch and given back by the wait that sees
+     its end (under smu): one that no iteration of its last launch wrote to has its head as it was given (fresh) */
+  struct ocl_marks { void *mem; int fresh; } *marks; int nmarks, capmarks;
 } ocl_dev;
 #define OCL_DEVICES 16
 static ocl_dev devs[OCL_DEVICES];
@@ -158,7 +161,7 @@ typedef struct { void *mem; size_t bytes; } ocl_buf;   /* memory of a device's o
    queued; so a launch's flag word and result are read into staging with the launch, behind its kernels on its queue */
 typedef struct ocl_stage { void *mem; unsigned char *ptr; size_t size; int taken; } ocl_stage;
 #define OCL_STAGES 64
-typedef struct { void *begin, *end, *flag_mem, *reads; void *pass[OCL_PASSES]; int npass; int32_t flag; ocl_stage *stg; size_t flag_at; } ocl_launch;   /* a launch's own state, at l->be */
+typedef struct { void *begin, *end, *flag_mem, *reads, *marks; void *pass[OCL_PASSES]; int npass; int32_t flag; ocl_stage *stg; size_t flag_at; } ocl_launch;   /* a launch's own state, at l->be */
 
 static double now_s(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (double)t.tv_sec + (double)t.tv_nsec * 1e-9; }
 static int answer(cl_int e) {   /* what the driver's error tells the layer */
@@ -270,6 +273,8 @@ static void unmake(ocl_dev *o) {   /* releases what was made (the buffers, the k
   free(o->later); o->later = NULL; o->nlater = o->caplater = 0;
   for (int i = 0; o->stage && i < o->nstage; i++) clReleaseMemObject(o->stage[i].mem);
   free(o->stage); o->stage = NULL; o->nstage = 0;
+  for (int i = 0; i < o->nmarks; i++) clReleaseMemObject(o->marks[i].mem);
+  free(o->marks); o->marks = NULL; o->nmarks = o->capmarks = 0;
   for (int k = 0; k < K_N; k++) if (o->kernel[k]) clReleaseKernel(o->kernel[k]);
   if (o->program) clReleaseProgram(o->program);
   if (o->queue) clReleaseCommandQueue(o->queue);
@@ -294,7 +299,7 @@ static int ocl_attach(const char *selector, pa_vec_device *out, int max, int *fo
       pthread_mutex_init(&o->mu, NULL); pthread_mutex_init(&o->emu, NULL);
       pthread_mutex_init(&o->lmu, NULL); o->later = NULL; o->nlater = o->caplater = 0;
       pthread_mutex_init(&o->bmu, NULL); pa_vec_cond_init(&o->bcv);
-      pthread_mutex_init(&o->smu, NULL); o->stage = NULL; o->nstage = 0;
+      pthread_mutex_init(&o->smu, NULL); o->stage = NULL; o->nstage = 0; o->marks = NULL; o->nmarks = o->capmarks = 0;
       o->platform = ps[p]; o->device = ds[k];
       pa_vec_device *d = &out[*found]; memset(d, 0, sizeof *d);
       strcpy(d->library, "opencl"); d->ordinal = ordinal; d->backend_device = o; o->rec = d;
@@ -458,31 +463,62 @@ static cl_int tree(ocl_dev *o, ocl_launch *st, int integral, void *x, int64_t of
   return e;
 }
 /* the kernels of a launch, queued (under the device's mutex); the last kernel's event in *ev */
-/* (V7c) a body's launch: its program's kernel and the eight arguments, all of them the launch's own buffers (the record, the
-   packed rows or none, the result's part, the flag word) and its numbers */
+/* (V8a) a buffer for a launch's marks, its head as a launch finds it: one given back, or a new one; the head is written on the
+   launches' queue, behind what stands there and before the kernel queued next (under the device's mutex) */
+static cl_int marks_take(ocl_dev *o, void **mem) {
+  static const uint32_t head[4] = PA_VECBODY_FRESH; int fresh = 0; cl_int e = 0; *mem = NULL;
+  pthread_mutex_lock(&o->smu);
+  if (o->nmarks > 0) { *mem = o->marks[--o->nmarks].mem; fresh = o->marks[o->nmarks].fresh; }
+  pthread_mutex_unlock(&o->smu);
+  if (!*mem) *mem = clCreateBuffer(o->context, CL_MEM_READ_WRITE, PA_VECBODY_MARK_BYTES, NULL, &e);
+  if (!*mem || e) return e ? e : CL_OUT_OF_RESOURCES;
+  return fresh ? 0 : clEnqueueFillBuffer(o->queue, *mem, head, sizeof head, 0, sizeof head, 0, NULL, NULL);
+}
+static void marks_give(ocl_dev *o, void *mem, int fresh) {   /* (what the device wrote of a launch that has ended is read) */
+  if (!mem) return;
+  pthread_mutex_lock(&o->smu);
+  if (o->nmarks == o->capmarks) { int cap = o->capmarks > 0 ? 2 * o->capmarks : 16; struct ocl_marks *t = realloc(o->marks, (size_t)cap * sizeof *t); if (t) { o->marks = t; o->capmarks = cap; } }
+  int kept = o->nmarks < o->capmarks; if (kept) o->marks[o->nmarks++] = (struct ocl_marks){ mem, fresh };
+  pthread_mutex_unlock(&o->smu);
+  if (!kept) later_release(o, mem);
+}
+/* the marks of a launch that has ended, read behind it on the transfer queue */
+static cl_int marks_read(ocl_dev *o, pa_vec_launch *l, void *mem) {
+  uint32_t head[4] = { 0, 0, 0, 0 }; int64_t *list = NULL; size_t k = 0;
+  cl_int e = clEnqueueReadBuffer(o->xqueue, mem, 1, 0, sizeof head, head, 0, NULL, NULL);
+  if (!e && head[0] > 0 && head[0] <= PA_VECBODY_MARKS && (list = malloc((size_t)head[0] * sizeof *list)) != NULL) {
+    k = head[0]; e = clEnqueueReadBuffer(o->xqueue, mem, 1, PA_VECBODY_MARK_HEAD, k * sizeof *list, list, 0, NULL, NULL);
+  }
+  if (e) { free(list); return e; }
+  pa_vec_marked(l, head, list, (int64_t)k); return 0;
+}
+/* (V7c) a body's launch: its program's kernel and the nine arguments, all of them the launch's own buffers (the record, the
+   packed rows or none, the result's part, the flag word, the marks) and its numbers */
 static void *body_kernel(ocl_dev *o, const pa_vecbody *e) {
   void *k = NULL; pthread_mutex_lock(&o->bmu);
   for (int j = 0; j < o->nbody && !k; j++) if (o->body[j].e == e && o->body[j].state == 2) k = o->body[j].kernel;
   pthread_mutex_unlock(&o->bmu); return k;
 }
-static cl_int body_launch_(ocl_dev *o, pa_vec_launch *l, void *flag, void **ev) {
+static cl_int body_launch_(ocl_dev *o, ocl_launch *st, pa_vec_launch *l, void *flag, void **ev) {
   const pa_vec_body_run *b = l->body; void *k = body_kernel(o, b->dev);
   if (!k || !b->copied) return -9999;   /* (prepared before, and always copied here: never queued otherwise) */
   long first = (long)b->first, last = (long)b->last, c0 = (long)b->control, by = (long)b->by;
-  cl_int e = argmem(k, 0, l->b);
+  cl_int e = marks_take(o, &st->marks);
+  if (!e) e = argmem(k, 0, l->b);
   if (!e) e = argmem(k, 1, l->a);
   if (!e) e = argmem(k, 2, l->r);
   if (!e) e = clSetKernelArg(k, 3, sizeof flag, &flag);
-  if (!e) e = arg(k, 4, 8, &first);
-  if (!e) e = arg(k, 5, 8, &last);
-  if (!e) e = arg(k, 6, 8, &c0);
-  if (!e) e = arg(k, 7, 8, &by);
+  if (!e) e = clSetKernelArg(k, 4, sizeof st->marks, &st->marks);
+  if (!e) e = arg(k, 5, 8, &first);
+  if (!e) e = arg(k, 6, 8, &last);
+  if (!e) e = arg(k, 7, 8, &c0);
+  if (!e) e = arg(k, 8, 8, &by);
   if (!e) atomic_fetch_add(&o->body_launches, 1);
   return e ? e : run(o, k, (size_t)(last - first + 1), ev);
 }
 static cl_int kernels(ocl_dev *o, ocl_launch *st, pa_vec_launch *l, void *flag, void **ev) {
   int64_t from = l->from, to = l->to; cl_int e = 0;
-  if (l->skeleton == PA_VEC_BODY) return body_launch_(o, l, flag, ev);
+  if (l->skeleton == PA_VEC_BODY) return body_launch_(o, st, l, flag, ev);
   switch (l->kind) {
     case PA_VEC_REAL: case PA_VEC_INT: {
       if (l->skeleton == PA_VEC_TREE_SUM) return tree(o, st, l->kind == PA_VEC_INT, ((const ocl_buf *)l->a)->mem, from, to - from, ((ocl_buf *)l->r)->mem, l->checks, flag, ev);
@@ -565,7 +601,7 @@ static int ocl_launch_(pa_vec_device *d, pa_vec_launch *l) {
     for (int i = 0; i < st->npass; i++) clReleaseEvent(st->pass[i]);
     /* (st->stg stays in use: a read queued may still write it) */
     if (st->reads) clReleaseEvent(st->reads);
-    later_release(o, st->flag_mem); free(st);
+    later_release(o, st->flag_mem); later_release(o, st->marks); free(st);
     int r = answer(e);
     if (r == PA_VEC_REFUSED) atomic_fetch_add(&o->refused, 1); else { atomic_fetch_add(&o->broken, 1); atomic_store(&o->troubled, 1); }
     return r;
@@ -635,13 +671,15 @@ static int ocl_wait(pa_vec_device *d, double limit, pa_vec_launch *l) {
     s = poll_event(st->reads, NULL, NULL, left > 0 ? left : 1e-9);
     if (s == 1) { if (!poll) { atomic_fetch_add(&o->late_seen, 1); atomic_store(&o->troubled, 1); } return PA_VEC_LATE; }   /* (the next wait looks again) */
   }
+  if (s == CL_COMPLETE && st->flag && st->marks) s = marks_read(o, l, st->marks);   /* (V8a) */
   int r = s == CL_COMPLETE ? PA_VEC_OK : answer(s);
-  if (r == PA_VEC_OK) { l->failed = st->flag ? l->from : -1; if (st->flag) atomic_fetch_add(&o->flagged, 1); }
+  if (r == PA_VEC_OK) { if (!(st->flag && st->marks)) l->failed = st->flag ? l->from : -1; if (st->flag) atomic_fetch_add(&o->flagged, 1); }
   else if (r == PA_VEC_BROKEN) { atomic_fetch_add(&o->broken, 1); atomic_store(&o->troubled, 1); }
   else atomic_fetch_add(&o->refused, 1);
   clReleaseEvent(st->begin); clReleaseEvent(st->end); if (st->reads) clReleaseEvent(st->reads);
   for (int i = 0; i < st->npass; i++) clReleaseEvent(st->pass[i]);
   stage_give(o, st->stg);   /* (its reads have ended, what they read is taken) */
+  marks_give(o, st->marks, r == PA_VEC_OK && !st->flag);
   later_release(o, st->flag_mem); free(st); l->be = NULL;
   __atomic_store_n(&l->state, 2, __ATOMIC_RELEASE);
   return r;

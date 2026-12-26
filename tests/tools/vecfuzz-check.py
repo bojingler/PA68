@@ -14,14 +14,14 @@ a second: a busy machine moves it, and a launch that is given up has its outcome
 standard error is compared with the interpreter's, so a line nobody expects is a disagreement, whichever part wrote it; the
 compilers write none.
 
-The path.  The report says what became of every body that asked for a device: done on it, given back by the flag, kept on the
-host and why.  It is held to four rules.
+The path.  The report says what became of every body that asked for a device: done on it, done but for the iterations it marked,
+given back by the flag (more of them than a launch has room for), kept on the host and why.  It is held to four rules.
   - The names: a configuration has a list of what may become of a body there (MAY); any other name is told.
   - The program's text (NOTE): which loops the compiler must call eligible, which not and why not (pa68ir --vec-bodies, with
     and without --opt, held to the checks and to the formats a body computes in); how often a loop runs that must ask for a
     device; where the rows lie that its body reads.  Where the memory is the device's own, every such loop without a row on the
-    stack must be done or flagged; where it is shared, every such loop whose rows are VEC storage.
-  - The flag: without a failing iteration only a loop in which a value may arise that is no number is given back; and on the
+    stack must be done, marked or flagged; where it is shared, every such loop whose rows are VEC storage.
+  - The marks and the flag: without a failing iteration only a loop in which a value may arise that is no number is marked; and on the
     simulated device that enters the host's code a loop is whose result holds one behind the first element (the line of the
     result that begins with ~ says how many; a device's text raises the flag where it makes one, not where it copies one).
   - The groups (GROUPS): configurations that offer every body alike and run the same executable count the same outcomes in a run.
@@ -110,12 +110,12 @@ NOTE = re.compile(r"\{ loop (?P<k>\d+): (?P<what>eligible|opt|no(?:, [^}]*?)?)(?
 OFFERS = re.compile(r"^pa68 vec: offers \d+: (.*)$", re.M)
 LAUNCHES = re.compile(r"^pa68 vec:   (?:cuda|opencl): bodies' programs built .*; body launches (\d+)$", re.M)
 FORMATS = re.compile(r"^  (?:needs (?P<needs>.*?); checks (?P<checks>.*)|profile: .*?binary64 (?P<b64>\d+), binary32 (?P<b32>\d+),)", re.M)
-DONE, FLAG, UNREACHED, INEXACT = "done on a device", "given back by the flag", "a row no device reaches", "no device does it exactly"
+DONE, MARK, FLAG, UNREACHED, INEXACT = "done on a device", "done but for marked iterations", "given back by the flag", "a row no device reaches", "no device does it exactly"
 MORE, MODEL, NEVER = "more captures than a launch takes", "the model chose the host", "offload=never"
 BUSY, UNKNOWN = "a text not loaded on a busy device", "a rate not known"
 # what may become of a body: under offload=always it stays on the host for a row on the stack or too many captures alone.  The model of a
 # device that is measured when the program starts can lack a rate, and waits for a text's load no longer than the host would take: both on a busy machine
-STAYS = (DONE, FLAG, UNREACHED, MORE)
+STAYS = (DONE, MARK, FLAG, UNREACHED, MORE)
 MAY = {"sim without binary64": STAYS + (INEXACT,), "sim slow by the model": (UNREACHED, MORE, MODEL), "cuda by the model": STAYS + (MODEL, BUSY, UNKNOWN), "sim never": (NEVER,), "sim without bodies": ()}
 LACKS = {"sim without binary64": "binary64"}
 # what the optimiser may take out of a body: a routine put in place, a slot replaced by its value, a variable's first value written where it is declared
@@ -160,7 +160,7 @@ pa68 vec: granules that lie on a device (the word asked before a C function): #
 pa68 vec: not adopted: no vector generator ran while the devices were attached
 pa68 vec: offers #:{ # done on a device;}{ # no operand in VEC storage;}{ # offload=never;}{ # no device does it exactly;}{ # a rate not known;}{ # the model chose the host;}{ # an element the device would not give;}
 pa68 vec:   done on device {sim|cuda|opencl} #: #
-pa68 vec:   iterations of bodies on a device #, computed again on the host behind the flag #; results made in shared memory #, rows of the host's given for a launch given up or lost 0; loops the model gave the host noted # (places looked at #); collections beside the build of a text #
+pa68 vec:   iterations of bodies on a device #, given back by it to the host #; results made in shared memory #, rows of the host's given for a launch given up or lost 0; loops the model gave the host noted # (places looked at #); collections beside the build of a text #
 pa68 vec: scheduler: units # (at most #), listed at most #, steps # (the treap #, the lists #, granules #, the dead #)
 pa68 vec: collections while an offer waited: #; asked for by a domain over its budgets: #
 pa68 vec: the offer's settings: offload={model|always|never}, margin #, launch_limit # s, the host's rates not known
@@ -373,7 +373,7 @@ def outcomes(s):
 def launched(n, err, ran, path):
     """what the report's other counts say against its line of the bodies: a driver counts a launch for every body that reached it; and
     where every operation is offered, all those of the library are done on the device, one at the least for every result they gave"""
-    wrong = []; m = LAUNCHES.search(err); reached = path[1].get(DONE, 0) + path[1].get(FLAG, 0)
+    wrong = []; m = LAUNCHES.search(err); reached = sum(path[1].get(k, 0) for k in (DONE, MARK, FLAG))
     if m and int(m.group(1)) != reached: wrong.append("%d launches of bodies, and %d bodies reached the device" % (int(m.group(1)), reached))
     if n in OWN + SHARED + TABLED:
         d = outcomes(OFFERS.search(err).group(1)) if OFFERS.search(err) else {}; least = len(re.findall(r"^library ", ran, re.M)); other = [k for k in d if k not in (DONE, "an element the device would not give")]
@@ -416,7 +416,7 @@ def apart(text, status, ran, paths, seed):
     if status and (failing(notes) != 1 or {int(m["k"]) for _, m, _ in notes if not m["fails"]} - printed(ran)): return []
     def said(n, merged):
         d = dict(paths[n][1])
-        if merged: d[DONE] = d.get(DONE, 0) + d.pop(FLAG, 0)
+        if merged: d[DONE] = d.get(DONE, 0) + d.pop(MARK, 0) + d.pop(FLAG, 0)
         return repr(sorted((k, c) for k, c in d.items() if c))
     for g, merged in [(g, False) for g in (OWN, SHARED, [n for n in TABLED if n not in HOSTED], HOSTED)] + [(TABLED, free > 0)]:
         here = [n for n in g if n in paths]; usual = collections.Counter(said(n, merged) for n in here).most_common(1)
@@ -438,7 +438,7 @@ def asked(text, results, paths, needs):
     raised = sum(min(none[int(m["k"])], runs) for _, m, runs in must)
     want = sum(runs for _, _, runs in must); own = sum(runs for _, m, runs in must if m["rows"] != "LOC"); shared = sum(runs for _, m, runs in must if m["rows"] == "VEC")
     for n, (count, d) in paths.items():
-        bad = lambda words: wrong.append((n, "path", words)); reached = d.get(DONE, 0) + d.get(FLAG, 0)
+        bad = lambda words: wrong.append((n, "path", words)); back = d.get(MARK, 0) + d.get(FLAG, 0); reached = d.get(DONE, 0) + back
         other = [k for k in d if k not in MAY.get(n, STAYS)]
         if other: bad("what may not become of a body here: %s" % "; ".join("%d %s" % (d[k], k) for k in other))
         if sum(d.values()) != count: bad("%d bodies asked for the device, and the outcomes are of %d" % (count, sum(d.values())))
@@ -451,7 +451,7 @@ def asked(text, results, paths, needs):
         if (n in SHARED or n in TABLED and plain) and reached < shared: bad("%d bodies reached the device where %d loops must, whose rows are VEC storage" % (reached, shared))
         if (n in SHARED and vector or n in TABLED and plain) and d.get(UNREACHED): bad("%d bodies had a row no device reaches in a program whose rows are all of VEC storage" % d[UNREACHED])
         if n in HOSTED and d.get(DONE, 0) > count - raised: bad("%d of %d bodies done on the device where %d results hold a value that is no number" % (d.get(DONE, 0), count, raised))
-        if d.get(FLAG, 0) > free: bad("%d bodies given back by the flag where %d may be" % (d[FLAG], free))
+        if back > free: bad("%d bodies with iterations given back where %d may be" % (back, free))
     return wrong
 
 
@@ -465,7 +465,7 @@ class Reducer:
         # the configurations a text is tried on: the one that differs, and those it is compared with
         self.names = ([self.name] + (["host", "host opt"] if self.kind == "no numbers" else [n for n in names if n != self.name and CONFIGS[n][1] not in (None, "none")] if self.kind == "apart" else [])
                       if self.name in CONFIGS else {"compile opt": ["host opt"], "compile C": ["C"]}.get(self.name, ["host"]))
-        self.path = sum(paths.get(self.name, (0, {}))[1].get(k, 0) for k in (DONE, FLAG)) > 0
+        self.path = sum(paths.get(self.name, (0, {}))[1].get(k, 0) for k in (DONE, MARK, FLAG)) > 0
 
     def holds(self, text):
         """the same configuration differs in the same way, no subscript leaves its row unseen, and a body still reaches the device"""
@@ -480,7 +480,7 @@ class Reducer:
             elif st not in (0, 1) or "F-bounds" in err and "none,bounds" not in text.split("\n", 2)[1]: return False
             results, wrong, paths, _ = self.j.program(text, self.seed, self.names, cwd, self.name == "bodies" or self.kind == "path")
             if not any(w[0] == self.name and w[1] == self.kind for w in wrong): return False
-            return not self.path or sum(paths.get(self.name, (0, {}))[1].get(q, 0) for q in (DONE, FLAG)) > 0
+            return not self.path or sum(paths.get(self.name, (0, {}))[1].get(q, 0) for q in (DONE, MARK, FLAG)) > 0
         finally: shutil.rmtree(cwd, ignore_errors=True)
 
     def first(self, texts):
@@ -583,7 +583,7 @@ def on_the_card(j, a, agreed, kinds, before):
         for k in there:
             n = {"cuda": "cuda", "cuda:copies": "cuda copies", "opencl": "opencl"}[k]; mine = n + " (the machine's)"
             if bad or stopped: break
-            if results["interpreter"][0] != 0 and not (a.failing_on_device and paths[n][1].get(FLAG)): KEPT[n] += 1; continue
+            if results["interpreter"][0] != 0 and not (a.failing_on_device and (paths[n][1].get(MARK) or paths[n][1].get(FLAG))): KEPT[n] += 1; continue
             r = j.run([exes[executable(n, seed)]], cwd, {**own, "TMPDIR": cwd, **{q: v for q, v in j.settings(n, seed).items() if q != "LD_LIBRARY_PATH"}})
             stopped = quiet(); ran[n] += 1; m = REPORT.search(r[2]); there_too = (int(m.group(1)), outcomes(m.group(2))) if m else (0, {}); found = ATTACHED.findall(r[2])
             wrong = [] if len(found) == 1 and found[0][0] == k.split(":")[0] and found[0][2] == "attached" else [(mine, "path", "no device attached: %s" % (found or "none"))]
@@ -681,7 +681,7 @@ def judged(a, j, work, todo, one, whole, kinds, agreed, again, before, began):
             for n in paths: t = total.setdefault(n, collections.Counter()); t["programs"] += 1; t.update(paths[n][1])
             first = text.split("\n", 1)[0]; f = re.findall(r"([a-z]+)([a-z0-9 ]*) at \d+", first.partition("fails: ")[2])
             # (of two failures either may have raised the flag; without the real check a value that is no number may have, in any loop)
-            if len(f) == 1 and REAL_CHECKED.search(text) and any(d.get(FLAG) for _, d in paths.values()): flagged.update([f[0][0]] + ["dimension"] * ("dimension" in f[0][1]))
+            if len(f) == 1 and REAL_CHECKED.search(text) and any(d.get(MARK) or d.get(FLAG) for _, d in paths.values()): flagged.update([f[0][0]] + ["dimension"] * ("dimension" in f[0][1]))
             if wrong:
                 if found is None: found = todo.index(r[0]) + 1
                 bad += 1; print("DISAGREE %s (seed %d, size %d)" % (name, seed, a.size))
@@ -721,7 +721,7 @@ def missing(count, shapes, ops, total, flagged, every_check):
         if n in SURE and t["programs"] >= SURE[n] and not t[DONE]: lack.append("path: no body done on a device in %d programs under %s" % (t["programs"], n))
         if n in LACKS and t["programs"] >= 4 and not t[INEXACT]: lack.append("path: no body kept from a device without a format in %d programs under %s" % (t["programs"], n))
     if (every_check or count >= 60) and not SEEN["opt: eligible with --opt"]: lack.append("verdict: no body that calls a routine was eligible with --opt in %d programs" % count)
-    if count >= 30 and not sum(t[FLAG] for n, t in total.items()): lack.append("path: no body given back by the flag in %d programs" % count)
+    if count >= 30 and not sum(t[MARK] for n, t in total.items()): lack.append("path: no body done but for marked iterations in %d programs" % count)
     return lack + ["path: no failure of the kind `%s' found on a device in %d programs" % (k, count) for k, every in FAILS.items() if (every_check or count >= every) and not flagged[k]]
 
 

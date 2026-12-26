@@ -690,7 +690,7 @@ static void give_back(int k) {   /* (under pending_mu) */
     if (b->results && !pa68_gc_in_use(b->results)) atomic_fetch_add(&freed_early, 1);
     for (int f = 0; f < b->dev->nfields && f < PA_VECBODY_FIELDS; f++) if (b->bytes[f] > 0 && !pa68_gc_in_use(b->lo[f])) { atomic_fetch_add(&rows_freed_early, 1); break; }
   }
-  be->dev_free(d, e->ba); be->dev_free(d, e->bb); be->dev_free(d, e->br); free(e->l);
+  be->dev_free(d, e->ba); be->dev_free(d, e->bb); be->dev_free(d, e->br); if (e->l) free(e->l->marks); free(e->l);
   memset(e, 0, sizeof *e); pending_refs[k][0] = pending_refs[k][1] = pending_refs[k][2] = NULL; atomic_fetch_sub(&npending, 1); atomic_fetch_add(&given_back, 1);
 }
 static void reap(void) {   /* what the devices have ended is given back: at every offer and behind every collection */
@@ -1607,8 +1607,14 @@ static int64_t offer_counted(int kind, int op, int checks, const char *a, const 
    block it reaches (4.4: a row whose descriptor reaches further, as one a foreign call built, is not launched); and by
    the model (the host's measured cost scaled by the profile's mix at the two sides' rates) or offload=always.  The
    scheduler plans the working set (the rows read, the result's part written) and the log names the launch (body k=);
-   the creator waits parked; an iteration the device would not give sets the flag, and the host computes the rest again,
-   writing over what the device wrote (4.3): the outcome, the failure and which one it is, are the host's.
+   the creator waits parked.
+   (V8a) An iteration the device would not give is marked, and the host computes the marked ones alone, in their order,
+   writing over what the device wrote there: the outcome, the failure and which one it is, are the host's (an iteration
+   that is not marked has the host's value, so none of them failed).  More of them than a launch has room for: the host
+   computes everything from the least mark on (what stands before it is the device's).  In shared memory the granules of
+   the result that the host is to write come home first (bring_marked): a device lost meanwhile is met there, while the
+   loop can still be computed again whole.  How large a part of a loop came back is kept with the loop (below), and the
+   model adds its cost to the device's side.
    (The review of V7b, F2, F3) A launch the layer gives up (late, or set aside while it waited) keeps everything it reads
    until the device has ended it: its record and its copy of the argument record (the launch's block), the blocks of the
    captured rows and the result row (in a root: keep_body), as X172d keeps an offer's; the frames it reads by name are
@@ -1619,10 +1625,10 @@ static int64_t offer_counted(int kind, int op, int checks, const char *a, const 
    loop again (-1): the bodies are pure, so D88's fallback holds for the loop's own result, which is no value the program
    held before the loop ended (the coordinator's reading of D89); a captured row that lay only on the lost device ends
    the program as D89 says (met_loss) */
-enum { B_DONE, B_FLAG, B_NO_RUNNER, B_INEXACT, B_UNREACHABLE, B_UNKNOWN, B_HOST, B_NEVER, B_BUDGET, B_REFUSED, B_BROKEN, B_LATE, B_ASIDE,
+enum { B_DONE, B_MARKED, B_FLAG, B_NO_RUNNER, B_INEXACT, B_UNREACHABLE, B_UNKNOWN, B_HOST, B_NEVER, B_BUDGET, B_REFUSED, B_BROKEN, B_LATE, B_ASIDE,
        B_LOST, B_FIELDS, B_NO_TEXT, B_TEXT, B_PLACES, B_BUSY, B_N };
 static const char *const body_names[B_N] = {
-  "done on a device", "given back by the flag", "no device runs bodies", "no device does it exactly", "a row no device reaches",
+  "done on a device", "done but for marked iterations", "given back by the flag", "no device runs bodies", "no device does it exactly", "a row no device reaches",
   "a rate not known", "the model chose the host", "offload=never", "beyond the budget", "memory refused",
   "a device failed", "a device did not end in time", "its device was set aside while it waited", "a device was lost",
   "more captures than a launch takes", "no device takes its text", "a text the driver did not take", "places the layer refused",
@@ -1736,25 +1742,42 @@ static double body_time(int i, const pa_vecbody *dev, int64_t n, double ns_each,
 #define DECLINED_PROBES 32
 static _Atomic(const pa_vecbody *) declined_at[DECLINED];
 static _Atomic int64_t declined_n[DECLINED];
+/* (V8a) the part of a loop that came back to the host behind its last launch, in 2^20ths.  The model charges that part of the
+   host's time to the device.  A loop the host keeps for that reason alone is not seen on the device again, so each such decision lets the part fade by a quarter
+   (part_fades), and the loop is not noted as declined: one whose iterations have become ones the device gives comes back to
+   it after a few turns */
+static _Atomic int32_t redone_part[DECLINED];
+#define WHOLE_PART (1 << 20)
 static _Atomic long declined_noted, declined_looked;   /* (the report: the loops noted, and the places their notes looked at) */
 static unsigned declined_home(const pa_vecbody *e) { return (unsigned)(((uint64_t)(uintptr_t)e * 0x9E3779B97F4A7C15ull) >> 54); }   /* (the top ten bits: 1024) */
-static void note_declined(const pa_vecbody *e, int64_t count) {
+static int loop_place(const pa_vecbody *e, int take) {   /* the loop's place in the table, -1 none; take: a place taken where it has none (1: counted, a loop declined) */
   unsigned k = declined_home(e);
   for (int p = 0; p < DECLINED_PROBES; p++, k = (k + 1) & (DECLINED - 1)) {
-    atomic_fetch_add(&declined_looked, 1);
+    if (take == 1) atomic_fetch_add(&declined_looked, 1);
     const pa_vecbody *x = atomic_load(&declined_at[k]);
-    if (!x && atomic_compare_exchange_strong(&declined_at[k], &x, e)) { x = e; atomic_fetch_add(&declined_noted, 1); }
-    if (x == e) { atomic_store(&declined_n[k], count); return; }
+    if (!x && take && atomic_compare_exchange_strong(&declined_at[k], &x, e)) x = e;
+    if (x == e) return (int)k;
+    if (!x) return -1;
   }
+  return -1;
+}
+static void note_declined(const pa_vecbody *e, int64_t count) {
+  int k = loop_place(e, 1);
+  if (k >= 0 && atomic_exchange(&declined_n[k], count) == 0) atomic_fetch_add(&declined_noted, 1);
+}
+static double part_redone(const pa_vecbody *e) { int k = loop_place(e, 0); return k < 0 ? 0.0 : (double)atomic_load(&redone_part[k]) / WHOLE_PART; }
+static void note_redone(const pa_vecbody *e, int64_t redone, int64_t n) {
+  int32_t part = (int32_t)((double)redone / (double)n * WHOLE_PART); int k = loop_place(e, part > 0 ? 2 : 0);
+  if (k < 0) return;
+  atomic_store(&redone_part[k], part);
+}
+static void part_fades(const pa_vecbody *e) {
+  int k = loop_place(e, 0); if (k < 0) return;
+  int32_t was = atomic_load(&redone_part[k]); atomic_store(&redone_part[k], was - (was + 3) / 4);
 }
 static int was_declined(const pa_vecbody *e, int64_t n) {
-  unsigned k = declined_home(e);
-  for (int p = 0; p < DECLINED_PROBES; p++, k = (k + 1) & (DECLINED - 1)) {
-    const pa_vecbody *x = atomic_load(&declined_at[k]);
-    if (x == e) return n <= 2 * atomic_load(&declined_n[k]);
-    if (!x) return 0;
-  }
-  return 0;
+  int k = loop_place(e, 0);
+  return k >= 0 && n <= 2 * atomic_load(&declined_n[k]);
 }
 /* (4.4) every captured row's elements within one block device i reaches: 1, with their ranges in lo and bytes (0 bytes for
    a scalar or a row without elements); 0 where one is not (a local row, a row a foreign call built, a heap row on a device
@@ -1823,7 +1846,36 @@ static void host_row(pa_dpar_for_args *a, void *row, const void *desc, int64_t k
   a->results = p; if (row) memcpy(row, &p, sizeof p);
   atomic_fetch_add(&body_host_rows, 1);
 }
-int pa_x_vec_body(void *args, const pa_vecbody *dev, int64_t done, double ns_each, void *row, const void *desc) {
+/* (V8a) the granules of a result in shared memory that the host is to write come home before it does, by prefetches: the marked
+   iterations m[0..nm) of the part at res (rising, counted from its first), or everything from m[0] to the n-th where all is set.
+   Marks near each other are one range, the nearer the more there are, so that a launch's marks are never more than RANGES of
+   them.  PA_SCHED_LOST where the device was lost: nothing of the result has been written yet, and the loop is computed again */
+#define BRING_RANGES 32
+/* the moves home that a loop queued behind its launch have run (r: what the scheduler said of them, mark: theirs, NULL none); not what
+   other tasks have queued.  PA_SCHED_LOST where the device was lost, else 0 */
+static int own_moves_end(pa_vec_device *d, const pa_vec_backend *be, void *mark, int r) {
+  if (mark) {
+    pa_x_wait_begin(); int w = mark == PA_VEC_ALL_MOVES ? be->wait(d, launch_limit, NULL) : be->moved(d, launch_limit, mark); pa_x_wait_end();
+    if (w == PA_VEC_LOST) r = PA_SCHED_LOST;
+  }
+  return r == PA_SCHED_LOST ? r : 0;
+}
+static int bring_marked(pa_vec_device *d, const pa_vec_backend *be, long comp, const char *res, int64_t es, const int64_t *m, int64_t nm, int64_t n, int all) {
+  pa_sched_range w[BRING_RANGES]; int nw;
+  if (es <= 0) return 0;   /* (nothing is written) */
+  for (int64_t gap = d->granule > es ? d->granule / es : 1; ; gap *= 4) {
+    nw = 0; int64_t first = m[0], last = all ? n - 1 : m[0], k = 1;
+    for (; !all && k <= nm && nw < BRING_RANGES; k++)
+      if (k < nm && m[k] - last <= gap) last = m[k];
+      else { w[nw++] = (pa_sched_range){ res + first * es, (size_t)((last - first + 1) * es), 1 }; if (k < nm) first = last = m[k]; }
+    if (all) w[nw++] = (pa_sched_range){ res + first * es, (size_t)((last - first + 1) * es), 1 };
+    if (all || k > nm) break;
+  }
+  void *mark = NULL; int r = pa_sched_home_own(w, nw, &comp, &mark);   /* (under the computation's own number: sched-check holds the ranges to its result) */
+  return own_moves_end(d, be, mark, r);
+}
+static int vec_body(void *args, const pa_vecbody *dev, int64_t done, double ns_each, void *row, const void *desc, int64_t **marks, int64_t *count) {
+  *marks = NULL; *count = done;
   pa_dpar_for_args *a = (pa_dpar_for_args *)args;
   if (!atomic_load(&adopted) || !dev || dev->format != PA_VECBODY_FORMAT) return 0;
   reap();
@@ -1867,6 +1919,7 @@ int pa_x_vec_body(void *args, const pa_vecbody *dev, int64_t done, double ns_eac
     double tb = body_time(i, dev, n, ns_each, mv), th = (double)n * ns_each * 1e-9 / (double)pa_x_pool_workers();
     if (tb < 0 || !(ns_each > 0)) return body_outcome(B_UNKNOWN);
     if (!(tb * margin < th)) { note_declined(dev, a->count); return body_outcome(B_HOST); }
+    if (!((tb + part_redone(dev) * th) * margin < th)) { part_fades(dev); return body_outcome(B_HOST); }   /* (V8a) what came back of it before */
     if (th < patience) patience = th > 0.005 ? th : 0.005;
   }
   /* (V7c) the program of the body's text made ready at the first launch the model chose (never for a loop the model gives the
@@ -1956,7 +2009,8 @@ int pa_x_vec_body(void *args, const pa_vecbody *dev, int64_t done, double ns_eac
     pa_x_wait_begin(); w2 = be->wait(d, launch_limit, NULL); pa_x_wait_end();
   }
   int ended = (!launched && !queued) || w2 == PA_VEC_OK;
-  int64_t failed = ended && launched ? bl->l.failed : -1;
+  int64_t failed = ended && launched ? bl->l.failed : -1, nm = 0; int64_t *m = NULL;   /* (V8a) the iterations the device would not give, m from its first on */
+  if (failed >= 0) { nm = bl->l.nmarks; m = bl->l.marks; }
   if (!ended) {
     /* (the review of V7b, F2) a launch the device has not been seen to end: it keeps its block, the result row and the
        captured rows' blocks until it has (keep_body; where the table is full, the creator waits for it), and the program
@@ -1965,17 +2019,28 @@ int pa_x_vec_body(void *args, const pa_vecbody *dev, int64_t done, double ns_eac
     char *kept = a->results;
     host_row(a, row, desc, code == PA_VEC_LOST ? 0 : done);
     if (!keep_body(i, bl, kept, dev, lo, bytes, ba, bb, br, launched)) {
-      pa_x_wait_begin(); be->wait(d, 0, launched ? &bl->l : NULL); pa_x_wait_end(); free(bl); be->dev_free(d, ba); be->dev_free(d, bb); be->dev_free(d, br);
+      pa_x_wait_begin(); be->wait(d, 0, launched ? &bl->l : NULL); pa_x_wait_end(); free(bl->l.marks); free(bl); be->dev_free(d, ba); be->dev_free(d, bb); be->dev_free(d, br);
     }
   } else { free(bl); be->dev_free(d, ba); be->dev_free(d, bb); be->dev_free(d, br); }
-  int dr = planned ? pa_sched_done(d, w, nw, comp, code == PA_VEC_OK && failed < 0) : 0;
-  if (dr == 1) { pa_x_wait_begin(); if (be->wait(d, launch_limit, NULL) == PA_VEC_LOST) dr = PA_SCHED_LOST; pa_x_wait_end(); }
-  if (dr == PA_SCHED_LOST) code = PA_VEC_LOST;
+  if (planned) {   /* (V8a: with marks too, the result's part lies on the device; what goes home at once is waited for, and nothing else) */
+    void *mark = NULL; int dr = pa_sched_done_own(d, w, nw, comp, code == PA_VEC_OK, &mark);
+    if (own_moves_end(d, be, mark, dr) == PA_SCHED_LOST) code = PA_VEC_LOST;
+  }
+  int64_t least = failed >= 0 ? failed - first : 0, back = failed < 0 ? 0 : nm > 0 ? nm : n - least;   /* (V8a) how many come back to the host */
+  if (code == PA_VEC_OK && failed >= 0) {
+    pa_sched_note("redo k=%ld n=%lld es=%lld marks=%lld least=%lld", planned ? comp : 0, (long long)n, (long long)a->es, (long long)(nm > 0 ? nm : -1), (long long)(nm > 0 ? m[0] : least));
+    if (planned && bring_marked(d, be, comp, res, a->es, nm > 0 ? m : &least, nm, n, nm <= 0) == PA_SCHED_LOST) code = PA_VEC_LOST;
+  }
+  if (code != PA_VEC_OK) { free(m); m = NULL; }
   if (code != PA_VEC_LOST) stress_point();
   switch (code) {
     case PA_VEC_OK:
-      if (failed >= 0) { atomic_fetch_add(&body_iterations_redone, n); return body_outcome(B_FLAG); }
-      atomic_fetch_add(&body_outcomes[B_DONE], 1); atomic_fetch_add(&body_iterations_device, n); atomic_fetch_add(&done_on[i], 1); return 1;
+      note_redone(dev, back, n);
+      atomic_fetch_add(&body_iterations_device, n - back); atomic_fetch_add(&body_iterations_redone, back);
+      if (failed >= 0 && nm <= 0) { *count = done + least; return body_outcome(B_FLAG); }
+      atomic_fetch_add(&done_on[i], 1);
+      if (failed >= 0) { for (int64_t k = 0; k < nm; k++) m[k] += first; *marks = m; *count = nm; body_outcome(B_MARKED); return 2; }
+      body_outcome(B_DONE); return 1;
     case PA_VEC_REFUSED: return body_outcome(B_REFUSED);
     case PA_VEC_BROKEN: set_aside(i, "a computation failed on it"); return body_outcome(B_BROKEN);
     case PA_VEC_LATE:
@@ -1986,6 +2051,12 @@ int pa_x_vec_body(void *args, const pa_vecbody *dev, int64_t done, double ns_eac
       if (ended) host_row(a, row, desc, 0);
       body_outcome(B_LOST); met_loss(i, -1); return -1;
   }
+}
+/* (V8a's review, F5) counted while it is in the layer, as an offer is: a run that a failure of another task ends then says so in
+   the last line of the scheduler's log, whose judge knows by it that the lines of this one are cut */
+int pa_x_vec_body(void *args, const pa_vecbody *dev, int64_t done, double ns_each, void *row, const void *desc, int64_t **marks, int64_t *count) {
+  if (verbose_level < 2) return vec_body(args, dev, done, ns_each, row, desc, marks, count);
+  atomic_fetch_add(&in_flight, 1); int r = vec_body(args, dev, done, ns_each, row, desc, marks, count); atomic_fetch_sub(&in_flight, 1); return r;
 }
 /* the end of every collection, also while an offer waits (counted: tests/tools/vec-check.py reads that the waiting thread
    did not hold a collection up) */
@@ -2057,7 +2128,7 @@ static void report(void) {
     int k = snprintf(b, sizeof b, "pa68 vec: bodies %ld:", bodies);
     for (int o = 0; o < B_N && k < (int)sizeof b; o++) if (atomic_load(&body_outcomes[o])) k += snprintf(b + k, sizeof b - (size_t)k, " %ld %s;", atomic_load(&body_outcomes[o]), body_names[o]);
     say(b);
-    snprintf(b, sizeof b, "pa68 vec:   iterations of bodies on a device %ld, computed again on the host behind the flag %ld; results made in shared memory %ld, "
+    snprintf(b, sizeof b, "pa68 vec:   iterations of bodies on a device %ld, given back by it to the host %ld; results made in shared memory %ld, "
              "rows of the host's given for a launch given up or lost %ld; loops the model gave the host noted %ld (places looked at %ld); "
              "collections beside the build of a text %ld",
              atomic_load(&body_iterations_device), atomic_load(&body_iterations_redone), atomic_load(&body_shared_results), atomic_load(&body_host_rows),

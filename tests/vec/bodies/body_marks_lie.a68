@@ -1,0 +1,10 @@
+COMMENT body_marks_lie.a68 (V8a's review): five marked iterations of 200000.  A driver that answers nonsense about them (the CUDA
+  stand-in's marks:K: a mark twice, the least one gone, zeros, a count that is another) is not believed: the host
+  computes the loop, and every value is right COMMENT
+BEGIN
+  INT n = 200000;
+  VEC [1 : n] INT a; FOR i TO n DO a[i] := i OD;
+  [] INT r = DPAR FOR i TO n DO IF i MOD 40000 = 0 THEN a[i] + ENTIER (REAL (i) * 1.0e19) MOD 1000003 ELSE a[i] FI OD;
+  FOR i FROM 40000 BY 40000 TO n DO print ((whole (r[i], 0), " ")) OD;
+  INT s := 0; FOR i TO n DO s +:= r[i] OD; print ((whole (s, 0), newline))
+END

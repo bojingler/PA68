@@ -9,7 +9,8 @@ FOR loop (src/backend/nvptx.a68, as `pa68ir --vec-texts` prints it), without a d
       * the record is read at the captures' places alone;
       * an element of a captured row is read at rows + data + off + the sum over its dimensions of (subscript - lw) * st, with
         the type of the row's elements, behind both tests of every subscript; as many reads as the dump has slices;
-      * the result is written at res + (k - first) * its bytes behind both tests of k; the flag word gets a 1 at one place;
+      * the result is written at res + (k - first) * its bytes behind both tests of k; the flag word gets a 1 at one place,
+        where an iteration given up is marked too (V8a: rt/c/pa68vec.h), and nowhere else is anything counted;
       * a division's divisor is not 0, and not -1 where the dividend may be the least integer; a real becomes an integer
         behind the test that it lies among them; a real result is tested (finite, or a number) before anything else uses it;
   - ptxas and nvdisasm of the CUDA Toolkit (--cuda DIR, else as ptx-check.py finds them): every distinct text is valid PTX for
@@ -23,14 +24,15 @@ import limited
 
 ARCHS = ["sm_75", "sm_89"]
 SIGNATURE = (".visible .entry pa_vecbody(.param .u64 p_rec, .param .u64 p_rows, .param .u64 p_res, .param .u64 p_flag, "
-             ".param .u64 p_first, .param .u64 p_last, .param .u64 p_c0, .param .u64 p_by)")
-PARAMS = ("rec", "rows", "res", "flag", "first", "last", "c0", "by")
+             ".param .u64 p_marks, .param .u64 p_first, .param .u64 p_last, .param .u64 p_c0, .param .u64 p_by)")
+PARAMS = ("rec", "rows", "res", "flag", "marks", "first", "last", "c0", "by")
 BYTES = {"s8": 1, "u8": 1, "s16": 2, "u16": 2, "s32": 4, "u32": 4, "f32": 4, "s64": 8, "u64": 8, "f64": 8}
 B64, B32, F64, F32, PRED, IMM = "b64", "b32", "f64", "f32", "pred", "imm"   # (a register's type; imm: a number written)
 # the forms, {mnemonic: (type of the destination, types of the sources)}: "b64" takes a register or a number of its type
 FORMS = {"mov.b64": (B64, (B64,)), "mov.b32": (B32, (B32,)), "mov.f64": (F64, (F64,)), "mov.f32": (F32, (F32,)), "mov.u32": (B32, ("special",)),
          "mul.wide.u32": (B64, (B32, B32)), "neg.s64": (B64, (B64,)), "not.b64": (B64, (B64,)), "not.pred": (PRED, (PRED,)),
          "selp.b64": (B64, (B64, B64, PRED)), "selp.b32": (B32, (B32, B32, PRED)), "shl.b64": (B64, (B64, IMM)), "shr.s64": (B64, (B64, IMM)),
+         "shr.u64": (B64, (B64, IMM)), "div.u64": (B64, (B64, B64)),
          "cvt.rn.f64.s64": (F64, (B64,)), "cvt.rn.f32.s64": (F32, (B64,)), "cvt.f64.f32": (F64, (F32,)), "cvt.rn.f32.f64": (F32, (F64,)),
          "cvt.rzi.s64.f64": (B64, (F64,)), "cvt.rzi.s64.f32": (B64, (F32,)), "cvt.u64.u32": (B64, ("b32 or b64",)), "cvt.u32.u64": (B32, (B64,))}
 for o in ("add.s64", "add.u64", "sub.s64", "mul.lo.s64", "mul.hi.s64", "div.s64", "rem.s64", "and.b64", "or.b64", "xor.b64"): FORMS[o] = (B64, (B64, B64))
@@ -52,9 +54,18 @@ KINDS = {("integer", 8): "s64", ("integer", 4): "s32", ("integer", 2): "s16", ("
          ("bits", 1): "u8", ("truth value", 1): "u8", ("character", 4): "u32", ("binary64", 8): "f64", ("binary32", 4): "f32"}
 LEAST = -2 ** 63
 PREAMBLE = """ld.param.u64 %rec, [p_rec]|ld.param.u64 %rows, [p_rows]|ld.param.u64 %res, [p_res]|ld.param.u64 %flag, [p_flag]
-ld.param.u64 %first, [p_first]|ld.param.u64 %last, [p_last]|ld.param.u64 %c0, [p_c0]|ld.param.u64 %by, [p_by]
+ld.param.u64 %marks, [p_marks]|ld.param.u64 %first, [p_first]|ld.param.u64 %last, [p_last]|ld.param.u64 %c0, [p_c0]|ld.param.u64 %by, [p_by]
 sub.s64 %n, %last, %first|add.s64 %n, %n, 1|mov.u32 %block, %ctaid.x|mov.u32 %threads, %ntid.x|mov.u32 %thread, %tid.x|mov.u32 %blocks, %nctaid.x
 mul.wide.u32 %j, %block, %threads|cvt.u64.u32 %tid64, %thread|add.u64 %j, %j, %tid64|mul.wide.u32 %stride, %blocks, %threads""".replace("\n", "|").split("|")
+
+# the text's end: the thread's next iteration; one given up (V8a): the flag word raised, the marks counted, the least kept, the number
+# written where there is room and the thread's next; where there is none, the thread's end
+ENDS = """PA_STEP:|add.u64 %j, %j, %stride;|bra PA_NEXT;|PA_FLAG:|mov.b32 %one, 1;|st.global.u32 [%flag], %one;|atom.global.add.u32 %at, [%marks], %one;
+shr.u64 %unit, %n, 32;|add.u64 %unit, %unit, 1;|div.u64 %unit, %j, %unit;|cvt.u32.u64 %least, %unit;|red.global.min.u32 [%marks+4], %least;
+ld.global.u32 %room, [%marks+8];|setp.ge.u32 %full, %at, %room;|@%full bra PA_DONE;|mul.wide.u32 %place, %at, 8;|add.u64 %place, %place, %marks;
+st.global.u64 [%place+16], %j;|bra PA_STEP;|PA_DONE:|ret;""".replace("\n", "|").split("|")
+NE = len(ENDS)
+OWN = {"%at", "%least", "%room", "%unit", "%place", "%full", "%one"}   # (registers of the end alone)
 
 def captures_of(block):
     """[(offset, bytes, kind, width, dims)] of a verdict's lines as pa68ir prints them (dims 0: a scalar)"""
@@ -132,6 +143,8 @@ def problems(text, captures, result, slices):
             if a: bad("ret with operands: %r" % line)
         elif op.startswith("ld.param."):
             if line not in PREAMBLE: pass   # (told below: the preamble is compared whole)
+        elif op in ("atom.global.add.u32", "red.global.min.u32"):
+            if line not in ENDS: bad("no atomic operation of a body's text: %r" % line)
         elif op.startswith("ld.global.") or op.startswith("st.global."):
             ty = op[len("ld.global."):]; load = op.startswith("ld.")
             place = a[1 if load else 0] if len(a) == 2 else ""; other = a[0 if load else 1] if len(a) == 2 else ""
@@ -151,19 +164,18 @@ def problems(text, captures, result, slices):
     # ---- the frame of the text: the preamble, the grid's loop, the ends ----
     n = len(PREAMBLE)
     if [i[3].rstrip(";") for i in ins[:n]] != PREAMBLE: bad("the preamble is not the eight parameters and the grid's numbers"); return t.probs
-    if "PA_NEXT" not in t.labels or [i[3] for i in ins[-8:]] != ["PA_STEP:", "add.u64 %j, %j, %stride;", "bra PA_NEXT;", "PA_FLAG:", "mov.b32 %one, 1;", "st.global.u32 [%flag], %one;", "PA_DONE:", "ret;"]:
-        bad("the end is not the step, the flag and the return"); return t.probs
+    if "PA_NEXT" not in t.labels or [i[3] for i in ins[-NE:]] != ENDS: bad("the end is not the step, the flag, the marks and the return"); return t.probs
     top = t.labels["PA_NEXT"]
     if [i[3] for i in ins[top + 1:top + 6]] != ["setp.ge.u64 %over, %j, %n;", "@%over bra PA_DONE;", "add.u64 %k, %first, %j;", "mul.lo.s64 %ctl, %j, %by;", "add.s64 %ctl, %ctl, %c0;"]:
         bad("an iteration does not begin with its number and its control"); return t.probs
     written = [i[2][0] for i in ins[:top] if i[1] not in ("label", "bra", "ret") and not i[1].startswith("st.")]
     kept = set(written) - {"%j"}   # (what the head gives and the loop reads)
-    for i in ins[top:-8]:
-        if i[1] not in ("label", "bra", "ret") and not i[1].startswith("st.") and i[2][0] in kept | {"%j", "%over", "%one"} and i[3] != "setp.ge.u64 %over, %j, %n;":
+    for i in ins[top:-NE]:
+        if i[1] not in ("label", "bra", "ret") and not i[1].startswith("st.") and i[2][0] in kept | {"%j", "%over"} | OWN and i[3] != "setp.ge.u64 %over, %j, %n;":
             bad("the loop writes what the head gave: %r" % i[3])
     for i in ins[n:top]:
         if i[0] is not None or i[1] in ("label", "bra", "ret") or i[1].startswith("st."): bad("the head does more than load the record: %r" % i[3])
-        elif i[2][0] in ("%rec", "%rows", "%res", "%flag", "%first", "%last", "%c0", "%by", "%n", "%j", "%stride"): bad("the head writes %s again" % i[2][0])
+        elif i[2][0] in ("%rec", "%rows", "%res", "%flag", "%marks", "%first", "%last", "%c0", "%by", "%n", "%j", "%stride"): bad("the head writes %s again" % i[2][0])
     if t.probs: return t.probs
     # ---- values followed through each stretch between labels: what the head loaded stands for all of them ----
     rows = {c[0]: c for c in captures if c[4] > 0}; scalars = {c[0]: c for c in captures if c[4] == 0}
@@ -227,7 +239,7 @@ def problems(text, captures, result, slices):
                             if (("lt", d, ("n", 1)), False) not in facts or (("gt", d, ("n", r[4])), False) not in facts: bad("a bound read without the tests of its dimension: %r" % line)
                             return
         bad("a load from no place of the launch: %r" % line)
-    for i, (g, op, a, line) in enumerate(ins[:-8]):
+    for i, (g, op, a, line) in enumerate(ins[:-NE]):
         if op == "label":
             if i >= top: env = {}; facts = set()
             for r, l in judged.items(): bad("a real result not tested before a label: %r" % l)
@@ -307,9 +319,9 @@ GOOD = """// PA/68: the self-test's body: (i <= n | a[i] * 2.0 / k + 1 % 3 | ...
 .address_size 64
 """ + SIGNATURE + """
 {
-  .reg .b64 %rec, %rows, %res, %flag, %first, %last, %c0, %by, %n, %j, %stride, %tid64, %k, %ctl;
-  .reg .b32 %block, %threads, %thread, %blocks, %one;
-  .reg .pred %over;
+  .reg .b64 %rec, %rows, %res, %flag, %marks, %first, %last, %c0, %by, %n, %j, %stride, %tid64, %k, %ctl, %unit, %place;
+  .reg .b32 %block, %threads, %thread, %blocks, %one, %at, %least, %room;
+  .reg .pred %over, %full;
   .reg .b64 %l<12>;
   .reg .pred %p<15>;
   .reg .f64 %d<5>;
@@ -367,16 +379,7 @@ L7:
   mul.lo.s64 %l8, %l7, 8;
   add.s64 %l9, %res, %l8;
   st.global.f64 [%l9], %v2;
-PA_STEP:
-  add.u64 %j, %j, %stride;
-  bra PA_NEXT;
-PA_FLAG:
-  mov.b32 %one, 1;
-  st.global.u32 [%flag], %one;
-PA_DONE:
-  ret;
-}
-"""
+""" + "".join(("%s\n" if l.endswith(":") else "  %s\n") % l for l in ENDS) + "}\n"
 GOOD_CAPTURES = [(8, 40, "binary64", 8, 1), (48, 8, "integer", 8, 0)]
 def self_test():
     p = problems(GOOD, GOOD_CAPTURES, ("binary64", 8), 1)
@@ -400,6 +403,9 @@ def self_test():
              ("a register of another type", "  .reg .f64 %v1, %v2, %v3;", "  .reg .b64 %v1, %v2, %v3;"), ("a guard on an operation", "  add.s64 %l1, %l1, %l3;", "  @%p3 add.s64 %l1, %l1, %l3;"), ("a branch to no label", "@%p14 bra L7", "@%p14 bra L8"),
              ("the flag elsewhere", "st.global.u32 [%flag], %one", "st.global.u32 [%res], %one"), ("the head's register written in the loop", "  mov.b64 %l1, %r1base;", "  mov.b64 %l1, %r1base;\n  mov.b64 %first, %k;"),
              ("another kernel", "pa_vecbody(", "pa_vecbodyx("), ("another version", ".version 6.0", ".version 8.0"), ("the grid's step", "add.u64 %j, %j, %stride", "add.u64 %j, %j, 1"),
+             ("the least mark left out", "  red.global.min.u32 [%marks+4], %least;\n", ""), ("the marks not counted", "atom.global.add.u32 %at, [%marks], %one", "mov.b32 %at, 0"),
+             ("a mark written without its room", "  @%full bra PA_DONE;\n", ""), ("a mark that ends its thread", "st.global.u64 [%place+16], %j;\n  bra PA_STEP", "st.global.u64 [%place+16], %j;\n  bra PA_DONE"),
+             ("something counted beside the marks", "  sub.s64 %l7, %k, %first;", "  atom.global.add.u32 %at, [%marks], 1;\n  sub.s64 %l7, %k, %first;"),
              ("a store in the head", "PA_NEXT:\n", "  st.global.u64 [%res], %c2;\nPA_NEXT:\n"), ("a second read of the element", "  ld.global.f64 %v1, [%l1];\n", "  ld.global.f64 %v1, [%l1];\n  ld.global.f64 %v3, [%l1];\n"),
              ("facts carried over a label", "  sub.s64 %l2, %ctl, %r1lw1;", "L9:\n  sub.s64 %l2, %ctl, %r1lw1;")]
     missed = 0

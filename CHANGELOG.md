@@ -7,6 +7,11 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-26
 
+- **V8a**: an iteration of a `DPAR FOR` loop that a device does not vouch for (a check that fails, a value that is no
+  number) is marked, and the host computes the marked iterations alone, with the program's own code: the values and the
+  failure with the least index are the host's, and the device's other results stay. Before, the whole rest of the loop was
+  computed twice. A loop with more of them than a launch can name is computed from the first of them on, and the model
+  counts what came back of a loop before it offers the loop again. The simulated device can be lost at a move home.
 - **V8a0**: `pa68devices` ended with "free(): double free detected" on the program's error stream where a device refused
   memory at the beginning of its verification; the device's record says now that it was refused.
 - **X268**: every object, interface and program says under what it was made: the version of the baseline manifest, the

@@ -300,6 +300,7 @@ struct pa_group {
   int64_t spawned;             /* the units of a DPAR spawned so far (the creator's alone) */
   struct pa_group *outer;      /* the group the creator had begun before this one and not joined yet */
   int64_t depth;               /* (X206) one below its creator's: its tasks lie there (all are made by the creator) */
+  int64_t *marks; int64_t nmarks;   /* (V8a) the iterations of a loop that a device has left to the host, rising: its marked chunks run these alone */
   _Atomic int64_t refs;        /* the tasks and the joiner */
 };
 
@@ -852,7 +853,7 @@ static pa_task *new_task(int kind, void (*run)(pa_task *), pa_frame *env, void *
 }
 static void fix_outcome(pa_group *g);
 static void release_group(pa_group *g) {
-  if (atomic_fetch_sub(&g->refs, 1) == 1) { free(g->task_done); free(g->task_first); free(g->tasks); free(g->path); free_failure(g->failure); free(g); }
+  if (atomic_fetch_sub(&g->refs, 1) == 1) { free(g->task_done); free(g->task_first); free(g->tasks); free(g->marks); free(g->path); free_failure(g->failure); free(g); }
 }
 static _Atomic int32_t *sleeper_of(pa_task *t) { return (_Atomic int32_t *)&t->sleeper; }
 /* under mu: the worker sleeping at a join or an await of task a, if one does and has not been woken yet, is woken.  The
@@ -911,9 +912,44 @@ static int64_t mem_now(void);
    last iteration it ran, once measure_ns have passed and the rest of the loop is estimated at four chunks of chunk_ns
    or more; a loop that never gets there is run here to its end */
 static void run_parts(pa_task *t);
+/* (V8a) a chunk of the iterations a device has marked (kind 4): those of the group's list from t->index to t->last, neighbours in
+   one call of the routine, each call a chunk of its own.  The indices rise as in every chunk, so the least that fails is the
+   chunk's failure; and what the list leaves out has the device's result, so the least of the group is the loop's.
+   (V8a's review, F3) The clock is looked at as in run_parts, and the rest of the chunk's marks split in two by the same
+   rule: which iterations a device leaves to the host says nothing of what they cost, and the loop's first chunk need not have
+   met any like them */
+static int worth_splitting(int64_t rest, double each, int64_t ns); static double cost_of(int64_t ns, int64_t done, int64_t part, int64_t n); static int64_t batch_of(double each, int64_t n);
+static int hungry(void); static void split_at(pa_task *t, int64_t mid, int64_t control); static void ensure_threads(void);
+static int64_t mark_at(const pa_group *g, int64_t k) {   /* the place in the list of the first iteration not below k */
+  int64_t lo = 0, hi = g->nmarks;
+  while (lo < hi) { int64_t mid = lo + (hi - lo) / 2; if (g->marks[mid] < k) lo = mid + 1; else hi = mid; }
+  return lo;
+}
+static void run_marked(pa_task *t) {
+  const pa_group *g = t->group; int64_t first = t->index, control = t->control, i = mark_at(g, first), to = mark_at(g, t->last + 1);   /* (marks i .. to - 1 are left) */
+  int looks = nworkers > 1 && !g->inline_mode; int64_t batch = looks ? 1 : INT64_MAX, n = 0, done = 0, start = looks ? mem_now() : 0, part_start = start;
+  while (i < to) {
+    int64_t last = t->last, k = g->marks[i], end = k; n++;
+    while (++i < to && n < batch && g->marks[i] == end + 1) end++, n++;
+    t->index = k; t->last = end; t->control = control + (k - first) * t->by;
+    t->run(t);
+    t->last = last;
+    cancellation_point();
+    if (n < batch || i == to) continue;
+    int64_t now = mem_now(), ns = now - start; done += n;
+    double each = cost_of(ns, done, now - part_start, n);
+    if (worth_splitting(to - i, each, ns)) {
+      ensure_threads();   /* (few cheap marks are the creator's alone: the others may not be there yet) */
+      if (hungry()) { int64_t mid = i + (to - i) / 2; split_at(t, g->marks[mid], control + (g->marks[mid] - first) * t->by); to = mark_at(g, t->last + 1); }
+    }
+    batch = batch_of(each, n); n = 0; part_start = now;
+  }
+  t->index = first; t->control = control;
+}
 static void run_chunk(pa_task *t) {
   set_child_path(t->group, t->node); pa_task_index_base = pa_task_path_len;   /* the index is written when the path is read (pa_task_path_sync) */
   pa_task_index = t->index;
+  if (t->kind == 4) { run_marked(t); return; }
   if (t->kind == 2 && !t->group->inline_mode) { run_parts(t); return; }
   if (t->kind != 3) { t->run(t); return; }
   int64_t first = t->index, last = t->last, control = t->control, start = mem_now(), batch = 1, k = first;
@@ -935,7 +971,7 @@ static void run_chunk(pa_task *t) {
    quarter of chunk_ns, as the creator's first chunk measures them), and the rest split in two where a worker is
    hungry (idle, looking for a task, or asleep at a join: the joiner of this loop may be one) and the rest is worth two
    chunks by what the iterations here cost.  The upper half becomes a new chunk of the group, queued where the loop's
-   other chunks were (split_rest), and this one goes on with the lower half.  So iterations that turn out dearer than
+   other chunks were (split_at), and this one goes on with the lower half.  So iterations that turn out dearer than
    the first ones the creator measured no longer leave one worker with a long chunk while the others wait at the
    join.  What an iteration costs is taken as the larger of the average so far and the last part's, and nothing is
    split before the chunk has run as long as a chunk should (chunk_ns): a chunk of even iterations is about done
@@ -945,15 +981,22 @@ static void run_chunk(pa_task *t) {
    fixed, a chunk that is to stop and tables without room split nothing.  With one worker a chunk is the whole loop
    and runs in one call, as before */
 static void queue_push_on(pa_queue *q, pa_task *t); static void wake_for(pa_task *t);
-static void split_rest(pa_task *t, int64_t from, int64_t control, int64_t first) {
-  pa_group *g = t->group;
-  int64_t last = t->last, mid = from + (last - from + 1) / 2;   /* from .. mid - 1 stay, mid .. last go */
+static double cost_of(int64_t ns, int64_t done, int64_t part, int64_t n) {   /* what an iteration costs: the larger of the average so far and the last part's */
+  double each = (double)ns / (double)done, recent = (double)part / (double)n; return recent > each ? recent : each;
+}
+static int worth_splitting(int64_t rest, double each, int64_t ns) { return rest >= 2 && ns >= chunk_ns && (double)rest * each >= 2.0 * (double)chunk_ns; }
+static int64_t batch_of(double each, int64_t n) {   /* the iterations of the next part */
+  int64_t batch = each > 0 ? (int64_t)((double)(chunk_ns / 4) / each) : 2 * n;
+  return batch < 1 ? 1 : batch > 4096 ? 4096 : batch;
+}
+static void split_at(pa_task *t, int64_t mid, int64_t control) {   /* the iterations up to mid - 1 stay, those from mid (its control value given) go */
+  pa_group *g = t->group; int64_t last = t->last;
   if (atomic_load(&g->ntasks) >= g->cap) return;
-  pa_task *n = new_task(2, t->run, t->env, t->args, 0, t->node);   /* (a sibling of t, not its child) */
+  pa_task *n = new_task(t->kind, t->run, t->env, t->args, 0, t->node);   /* (a sibling of t, not its child) */
   n->parent = t->parent; n->of_run = t->of_run; n->owner = t->owner; n->env_seed = g->env_seed;
   n->flags = (n->flags & ~PA_TASK_INCB) | (t->flags & PA_TASK_INCB);   /* (X215, the first review's F5) where t was made inside its creator's callback, so was n */
   place_task(n);   /* (X206) among the parents it was given */
-  n->group = g; n->index = n->at = mid; n->last = last; n->control = control + (mid - first) * t->by; n->by = t->by; n->es = t->es; n->results = t->results;
+  n->group = g; n->index = n->at = mid; n->last = last; n->control = control; n->by = t->by; n->es = t->es; n->results = t->results;
   lock();
   int ok = !__atomic_load_n(&g->fixed, __ATOMIC_ACQUIRE) && !stops(t) && atomic_load(&g->ntasks) < g->cap;
   if (ok) {
@@ -986,10 +1029,9 @@ static void run_parts(pa_task *t) {
     if (end == last) break;
     int64_t now = mem_now(), ns = now - start, part = now - part_start, n = end - k + 1, rest = last - end;
     done += n; part_start = now;
-    double each = (double)ns / (double)done, recent = (double)part / (double)n; if (recent > each) each = recent;
-    if (rest >= 2 && ns >= chunk_ns && hungry() && (double)rest * each >= 2.0 * (double)chunk_ns) split_rest(t, end + 1, control, first);
-    batch = each > 0 ? (int64_t)((double)(chunk_ns / 4) / each) : 2 * n;
-    batch = batch < 1 ? 1 : batch > 4096 ? 4096 : batch;
+    double each = cost_of(ns, done, part, n);
+    if (worth_splitting(rest, each, ns) && hungry()) { int64_t mid = end + 1 + rest / 2; split_at(t, mid, control + (mid - first) * t->by); }
+    batch = batch_of(each, n);
     k = end + 1;
   }
   t->index = first; t->control = control;
@@ -2004,20 +2046,50 @@ static pa_task *chunk_task(pa_group *g, const pa_dpar_for_args *a, int kind, int
    worker, 2 s with 16 and 18 s with 128).
    (V7b) A loop whose body a device may run (dev, an entry the native emitter wrote: plan/vec/v7_design.md 4.2) is
    measured so also with one worker where a device is attached, and the layer is asked for the rest with what an
-   iteration cost the host (pa_x_vec_body): where it has computed it, the loop is done; else (the model, a device that
-   runs no bodies, the flag of an iteration the device would not give) the rest is the host's, cut as it would have
-   been, and with one worker one chunk; and where a device was lost, the whole loop again (from 0), into the row of the
-   host's the layer has given the program (the review of V7b, F3: the first chunk's elements may have lain on the lost
-   device).  Without a device the loop is what it is without an entry */
+   iteration cost the host (pa_x_vec_body): where it has computed it, the loop is done; (V8a) where it has computed it but
+   for some iterations, the host computes these alone, in chunks of the list of them; else (the model, a device that
+   runs no bodies, more iterations the device would not give than it can name) the rest is the host's, from the first
+   iteration the row does not hold, cut as it would have been, and with one worker one chunk; and where a device was lost,
+   the whole loop again (from 0), into the row of the host's the layer has given the program (the review of V7b, F3: the
+   first chunk's elements may have lain on the lost device).  Without a device the loop is what it is without an entry */
 static void dpar_for(pa_dpar_for_args *a, const void *dev, void *row, const void *desc);
 void pa_x_dpar_for(const pa_dpar_for_args *a) { dpar_for((pa_dpar_for_args *)a, NULL, NULL, NULL); }   /* (dev NULL: a is not written) */
-extern int pa_x_vec_body(void *args, const void *dev, int64_t done, double ns_each, void *row, const void *desc) __attribute__((weak));   /* (V7b) the layer, where a program has it */
+extern int pa_x_vec_body(void *args, const void *dev, int64_t done, double ns_each, void *row, const void *desc, int64_t **marks, int64_t *count) __attribute__((weak));   /* (V7b) the layer, where a program has it */
 uint8_t pa_vec_bodies = 0;   /* (V7b) a device that runs bodies is attached and ready (the layer raises it with pa_vec_on): only then
                                 does a loop with an entry measure its first chunk with one worker and ask the layer (a device
                                 that runs no bodies costs a loop nothing) */
 /* (V7b) a loop with an entry: its arguments (the record in the creator's frame, which the layer may give a row of the
    host's: results), the entry, the descriptor of the result row the program holds and its elements' descriptor */
 void pa_x_dpar_for_dev(pa_dpar_for_args *a, const void *dev, void *row, const void *desc) { dpar_for(a, dev && pa_vec_bodies && pa_x_vec_body ? dev : NULL, row, desc); }
+/* the group grows by m tasks: so far it had the one, which has ended, and nothing else holds it; room: for chunks split from
+   them (X159: run_parts) */
+static void grow_group(pa_group *g, int64_t m, int64_t room) {
+  g->task_done = (_Atomic uint8_t *)realloc(g->task_done, (size_t)(1 + m + room)); memset(g->task_done + 1, 0, (size_t)(m + room));
+  g->task_first = (int64_t *)realloc(g->task_first, (size_t)(1 + m + room) * sizeof(int64_t)); memset(g->task_first + 1, 0, (size_t)(m + room) * sizeof(int64_t));
+  g->tasks = (pa_task **)realloc(g->tasks, (size_t)(1 + m + room) * sizeof *g->tasks); memset(g->tasks + 1, 0, (size_t)(m + room) * sizeof *g->tasks);
+  g->cap = 1 + m + room;
+}
+/* (V8a) the marked iterations of a loop: where all of them take less than four chunks' time, or with one worker, one chunk that
+   the creator runs here; else at most four chunks a worker, each worth chunk_ns by what an iteration cost (each: nanoseconds),
+   queued as the chunks of a loop are.  Either is split where the marked iterations turn out dearer (run_marked) */
+static void compute_marked(pa_group *g, const pa_dpar_for_args *a, double each) {
+  int64_t n = g->nmarks, chunk = n / (4 * (int64_t)nworkers), least = each > 0 ? (int64_t)((double)chunk_ns / each) + 1 : n;
+  if (chunk < least) chunk = least;
+  if (nworkers == 1 || (double)n * each < 4.0 * (double)chunk_ns || chunk > n) chunk = n;
+  int64_t m = (n + chunk - 1) / chunk;
+  grow_group(g, m, nworkers == 1 ? 0 : m + 8 * (int64_t)nworkers);
+  for (int64_t c = 1; c <= m; c++) g->task_first[c] = g->marks[(c - 1) * chunk];   /* all of them before the first chunk can run and fail */
+  g->ntasks = 1 + m; atomic_fetch_add(&g->refs, m);
+  if (m == 1) { run_task(chunk_task(g, a, 4, 1, g->marks[0], g->marks[n - 1])); return; }
+  queues[pa_worker].loops_cut++;
+  ensure_threads();
+  pa_task *last = NULL;
+  for (int64_t c = m; c >= 1; c--) {
+    int64_t lo = (c - 1) * chunk, hi = lo + chunk - 1; if (hi > n - 1) hi = n - 1;
+    last = chunk_task(g, a, 4, c, g->marks[lo], g->marks[hi]); queue_push(last);
+  }
+  wake_for(last);
+}
 static void dpar_for(pa_dpar_for_args *a, const void *dev, void *row, const void *desc) {
   if (a->count <= 0) return;
   room_check();   /* (X203b) the creator runs the first chunk on this stack, and (V7b) the layer's offer of the rest */
@@ -2031,10 +2103,12 @@ static void dpar_for(pa_dpar_for_args *a, const void *dev, void *row, const void
   int64_t from = done;   /* (V7b) the iterations whose results the row holds: the host computes from + 1 to the count */
   queues[pa_worker].loops++;
   if (dev && rest > 0 && atomic_load(&g->failed) == 0 && !stops(pa_cur_task)) {   /* (V7b) the rest to a device, where the layer takes it */
-    int64_t ns = mem_now() - begun;
-    int r = pa_x_vec_body(a, dev, done, (double)ns / (double)done, row, desc);   /* (the layer's report counts it) */
+    int64_t ns = mem_now() - begun, *marks = NULL, count = done;
+    int r = pa_x_vec_body(a, dev, done, (double)ns / (double)done, row, desc, &marks, &count);   /* (the layer's report counts it) */
+    if (r == 2) { g->marks = marks; g->nmarks = count; if (!stops(pa_cur_task)) compute_marked(g, a, (double)ns / (double)done); }
     if (r > 0) rest = 0;
     else if (r < 0) { from = 0; rest = a->count; }   /* (a lost device: the whole loop again, into a row of the host's) */
+    else { from = count; rest = a->count - count; }   /* (V8a: the row holds the first `count` iterations) */
   }
   if (rest > 0 && nworkers == 1 && atomic_load(&g->failed) == 0 && !stops(pa_cur_task)) {   /* (V7b) a measured loop with one worker: the rest is
                                                                                                 one chunk, run here as the first was (no queue) */
@@ -2051,13 +2125,7 @@ static void dpar_for(pa_dpar_for_args *a, const void *dev, void *row, const void
     if (chunk < least) chunk = least;
     if (chunk > rest) chunk = rest;
     int64_t m = (rest + chunk - 1) / chunk;
-    /* the group grows by the chunks: so far it had the one task, which has ended, and nothing else holds it; and it has
-       room for chunks split from them (X159: run_parts) */
-    int64_t room = m + 8 * (int64_t)nworkers;
-    g->task_done = (_Atomic uint8_t *)realloc(g->task_done, (size_t)(1 + m + room)); memset(g->task_done + 1, 0, (size_t)(m + room));
-    g->task_first = (int64_t *)realloc(g->task_first, (size_t)(1 + m + room) * sizeof(int64_t)); memset(g->task_first + 1, 0, (size_t)(m + room) * sizeof(int64_t));
-    g->tasks = (pa_task **)realloc(g->tasks, (size_t)(1 + m + room) * sizeof *g->tasks); memset(g->tasks + 1, 0, (size_t)(m + room) * sizeof *g->tasks);
-    g->cap = 1 + m + room;
+    grow_group(g, m, m + 8 * (int64_t)nworkers);
     for (int64_t c = 1; c <= m; c++) g->task_first[c] = from + (c - 1) * chunk + 1;   /* all of them before the first chunk can run and fail */
     g->ntasks = 1 + m; atomic_fetch_add(&g->refs, m);
     queues[pa_worker].loops_cut++;

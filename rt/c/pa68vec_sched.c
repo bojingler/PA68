@@ -726,9 +726,11 @@ static int evictable(int dev, const sunit *u, const pa_sched_range *w, int nw) {
   return 0;
 }
 /* a run of granules [g0, g1) of an arena moved by a prefetch, the belief following it, the move numbered */
-static int move(int dev, sarena *r, size_t g0, size_t g1, int to_device, uint8_t as, long comp, const char *why) {
+static int move(int dev, sarena *r, size_t g0, size_t g1, int to_device, uint8_t as, long comp, const char *why, void **own) {   /* own: (V8a) home for the caller alone, its mark; else NULL */
   if (g1 <= g0) return PA_VEC_OK;
-  int st = devs[dev].be->prefetch(devs[dev].d, (void *)(r->base + g0 * gran_of(dev)), (g1 - g0) * gran_of(dev), to_device);
+  const pa_vec_backend *be = devs[dev].be; void *at = (void *)(r->base + g0 * gran_of(dev)); size_t bytes = (g1 - g0) * gran_of(dev); int st;
+  if (own && be->move_home) st = be->move_home(devs[dev].d, at, bytes, own);
+  else { st = be->prefetch(devs[dev].d, at, bytes, to_device); if (own && st == PA_VEC_OK) *own = PA_VEC_ALL_MOVES; }
   uint64_t q = ++devs[dev].qseq;
   if (st == PA_VEC_OK) for (size_t g = g0; g < g1; g++) { believe(dev, r, g, to_device ? as : 0); r->qseq[g] = q; }
   if (st == PA_VEC_OK) list_units_on(dev, r, g0, g1, to_device);   /* (N3) */
@@ -739,21 +741,21 @@ static int move(int dev, sarena *r, size_t g0, size_t g1, int to_device, uint8_t
 /* the granules [g0, g1) that lie on the device home (whole runs), but those a computation in flight pins and those W needs.
    (N2) Where a read copy is among them, the unit's advice ends first: its copies are dropped by the withdrawal, no move; a
    granule still believed on the device behind it (the device's alone, or a copy whose advice another unit keeps) moves */
-static int send_granules(int dev, sunit *u, sarena *r, size_t g0, size_t g1, const pa_sched_range *w, int nw, long comp, const char *why) {
+static int send_granules(int dev, sunit *u, sarena *r, size_t g0, size_t g1, const pa_sched_range *w, int nw, long comp, const char *why, void **own) {
   int st = PA_VEC_OK, copies = 0; size_t run = g1;
   for (size_t g = g0; g < g1 && !copies; g++) copies = r->belief[g] == 2 && !r->pins[g] && !(w && in_w_granule(dev, r, g, w, nw));
   if (copies) end_advice(u, why);
   for (size_t g = g0; g <= g1 && st != PA_VEC_LOST; g++) {
     int take = g < g1 && r->belief[g] && !r->pins[g] && !(w && in_w_granule(dev, r, g, w, nw));
     if (take && run == g1) run = g;
-    if (!take && run != g1) { st = move(dev, r, run, g, 0, 0, comp, why); run = g1; }
+    if (!take && run != g1) { st = move(dev, r, run, g, 0, 0, comp, why, own); run = g1; }
   }
   return st;
 }
-static int send_home(int dev, sunit *u, const pa_sched_range *w, int nw, long comp, const char *why) {
+static int send_home(int dev, sunit *u, const pa_sched_range *w, int nw, long comp, const char *why, void **own) {
   sarena *r; size_t g0, g1;
   if (!granules(dev, u->base, u->bytes, &r, &g0, &g1)) return PA_VEC_OK;
-  int st = send_granules(dev, u, r, g0, g1, w, nw, comp, why);
+  int st = send_granules(dev, u, r, g0, g1, w, nw, comp, why, own);
   if (!unit_on_device(u)) lru_remove(u);
   return st;
 }
@@ -877,7 +879,7 @@ int pa_sched_plan(const pa_vec_device *d, const pa_sched_range *w, int nw, int c
       for (size_t q = 0; q < npop; ) {
         size_t e = q + 1;
         while (e < npop && pop[e].a == pop[q].a && pop[e].g == pop[e - 1].g + 1) e++;
-        if (move(dev, &arenas[pop[q].a], pop[q].g, pop[e - 1].g + 1, 0, 0, k, "dead") == PA_VEC_LOST) { free(pop); unlock_mu(); return PA_SCHED_LOST; }
+        if (move(dev, &arenas[pop[q].a], pop[q].g, pop[e - 1].g + 1, 0, 0, k, "dead", NULL) == PA_VEC_LOST) { free(pop); unlock_mu(); return PA_SCHED_LOST; }
         q = e;
       }
     }
@@ -904,7 +906,7 @@ int pa_sched_plan(const pa_vec_device *d, const pa_sched_range *w, int nw, int c
            asks again whether the plan still lacks room before it sends the candidate home */
         if (u->in_lru && evictable(dev, u, w, nw) && need > s->budget / gb - s->on_g) {
           say("evict k=%ld u=%d last=%llu kind=%s", k, u->id, (unsigned long long)u->last, u->kind == 1 ? "name" : u->kind == 3 ? "sum" : "value");
-          if (send_home(dev, u, w, nw, k, "evict") == PA_VEC_LOST) { unlock_mu(); return PA_SCHED_LOST; }
+          if (send_home(dev, u, w, nw, k, "evict", NULL) == PA_VEC_LOST) { unlock_mu(); return PA_SCHED_LOST; }
         }
         u = lt_after(s->lru_tree[c], u);
       }
@@ -925,7 +927,7 @@ int pa_sched_plan(const pa_vec_device *d, const pa_sched_range *w, int nw, int c
     for (size_t g = g0; g <= g1; g++) {
       int take = g < g1 && !r->belief[g];
       if (take && run == g1) run = g;
-      if (!take && run != g1) { if (move(dev, r, run, g, 1, as, k, "operand") == PA_VEC_LOST) { unlock_mu(); return PA_SCHED_LOST; } run = g1; }
+      if (!take && run != g1) { if (move(dev, r, run, g, 1, as, k, "operand", NULL) == PA_VEC_LOST) { unlock_mu(); return PA_SCHED_LOST; } run = g1; }
     }
   }
   /* (N2) a granule a range of W writes holds no read copy behind the launch: believed the device's alone already (a loss while
@@ -980,7 +982,7 @@ static int return_pays(int dev, size_t moved, size_t runs, size_t spared) {
   if (s->move_out_bw <= 0 || s->fault_out_bw <= 0) return 1;
   return (double)runs * s->move_lat + (double)moved * g / s->move_out_bw < (double)spared * g / s->fault_out_bw;
 }
-static int return_unit(int dev, sunit *u, long comp, const char *why) {
+static int return_unit(int dev, sunit *u, long comp, const char *why, void **own) {
   sarena *r; size_t g0, g1;
   if (!granules(dev, u->base, u->bytes, &r, &g0, &g1)) return PA_VEC_OK;
   size_t ng = g1 - g0, nt = 0, nb = (u->ntouched + 7) / 8;
@@ -996,7 +998,7 @@ static int return_unit(int dev, sunit *u, long comp, const char *why) {
   }
   if (u->retset) for (size_t g = 0; g < ng && g < u->ntouched; g++) nt += (u->retset[g / 8] >> (g % 8)) & 1;
   if (!nt) {
-    if (!u->returned && ng <= RETURN_FIRST) { u->returned = 1; return send_home(dev, u, NULL, 0, comp, why); }   /* (the first guess) */
+    if (!u->returned && ng <= RETURN_FIRST) { u->returned = 1; return send_home(dev, u, NULL, 0, comp, why, own); }   /* (the first guess) */
     say("return-none k=%ld u=%d granules=%zu", comp, u->id, ng); return PA_VEC_OK;
   }
   u->returned = 1;
@@ -1010,12 +1012,12 @@ static int return_unit(int dev, sunit *u, long comp, const char *why) {
   if (2 * nt <= ng) {   /* the host's part: those granules alone */
     int st = PA_VEC_OK;
     for (size_t g = 0; g < ng && st != PA_VEC_LOST; g++)
-      if (g < u->ntouched && ((u->retset[g / 8] >> (g % 8)) & 1)) st = send_granules(dev, u, r, g0 + g, g0 + g + 1, NULL, 0, comp, why);
+      if (g < u->ntouched && ((u->retset[g / 8] >> (g % 8)) & 1)) st = send_granules(dev, u, r, g0 + g, g0 + g + 1, NULL, 0, comp, why, own);
     say("return-part k=%ld u=%d granules=%zu of=%zu", comp, u->id, nt, ng);
     if (!unit_on_device(u)) lru_remove(u);
     return st;
   }
-  return send_home(dev, u, NULL, 0, comp, why);
+  return send_home(dev, u, NULL, 0, comp, why, own);
 }
 /* (X177d) a piece of a computation cut into pieces ends: its pins go, its units' last uses, the moves settled and what it
    wrote as for a whole computation; then its granules stay (mode 1, the kept part) or go home (mode 2, streamed: a piece
@@ -1024,9 +1026,12 @@ static int return_unit(int dev, sunit *u, long comp, const char *why) {
    the rules behind a computation (results, the return rule, advice) wait for the end of the whole (mode 3, comp 0: its own
    number, its working set the whole's in the log) */
 static const char *const mode_name[5] = { "", "keep", "stream", "finish", "edge" };
-int pa_sched_done(const pa_vec_device *d, const pa_sched_range *w, int nw, long comp, int ok) { return pa_sched_done_mode(d, w, nw, comp, ok, 0, 0, 0, 0, 0); }
+static int done_mode(const pa_vec_device *d, const pa_sched_range *w, int nw, long comp, int ok, int mode, long cut, int64_t piece, int64_t keep, int shared, void **own);
+int pa_sched_done(const pa_vec_device *d, const pa_sched_range *w, int nw, long comp, int ok) { return done_mode(d, w, nw, comp, ok, 0, 0, 0, 0, 0, NULL); }
+int pa_sched_done_own(const pa_vec_device *d, const pa_sched_range *w, int nw, long comp, int ok, void **own) { return done_mode(d, w, nw, comp, ok, 0, 0, 0, 0, 0, own); }
 int pa_sched_done_mode(const pa_vec_device *d, const pa_sched_range *w, int nw, long comp, int ok, int mode, long cut, int64_t piece,
-                       int64_t keep, int shared) {
+                       int64_t keep, int shared) { return done_mode(d, w, nw, comp, ok, mode, cut, piece, keep, shared, NULL); }
+static int done_mode(const pa_vec_device *d, const pa_sched_range *w, int nw, long comp, int ok, int mode, long cut, int64_t piece, int64_t keep, int shared, void **own) {
   lock_mu();
   int dev = sched_dev_of(d), moved = 0, lost = 0;
   if (dev < 0) { unlock_mu(); return 0; }
@@ -1067,7 +1072,7 @@ int pa_sched_done_mode(const pa_vec_device *d, const pa_sched_range *w, int nw, 
     if (!u || u->dev != dev || !granules(dev, (uintptr_t)w[j].p, w[j].n, &r, &g0, &g1)) continue;
     if (mode == 4 && shared && (uintptr_t)w[j].p % gran_of(dev)) g0++;   /* (the granule the piece before shares stays) */
     if (mode == 4) { size_t k = left < (int64_t)(g1 - g0) ? (size_t)left : g1 - g0; g0 += k; left -= (int64_t)k; }   /* (up to the bound) */
-    if (g0 < g1) lost = send_granules(dev, u, r, g0, g1, NULL, 0, comp, "stream") == PA_VEC_LOST;   /* (a unit left with nothing on the
+    if (g0 < g1) lost = send_granules(dev, u, r, g0, g1, NULL, 0, comp, "stream", own) == PA_VEC_LOST;   /* (a unit left with nothing on the
                                                    device leaves its list in the move: list_units_on) */
   }
   if (mode == 1 || mode == 2 || mode == 4) goto end;
@@ -1079,7 +1084,7 @@ rules:
     ssite *st = site_of(u->site);
     if (w[j].writes && u->kind != 1 && (int64_t)u->bytes < s->ret) {   /* a result the layer reads at once: home */
       say("return k=%ld u=%d why=result", comp, u->id); moved |= unit_on_device(u) > 0;
-      lost = send_home(dev, u, NULL, 0, comp, "result") == PA_VEC_LOST;
+      lost = send_home(dev, u, NULL, 0, comp, "result", own) == PA_VEC_LOST;
       /* a map's result is a row the program holds: its unit lives on until the collector frees its block, in no list while it
          lies at home (the second review, N1: a loss must count it, and its next use is planned); a sum's value the layer
          reads now and the program never holds: no unit any more */
@@ -1089,7 +1094,7 @@ rules:
     if (u->kind == 1 && st && ((st->known && (st->writes == 2 || st->reads == 2)) || st->back_and_forth > 0)) {
       say("return k=%ld u=%d why=%s", comp, u->id, st->back_and_forth > 0 ? "history" : "site");
       int64_t before = unit_on_device(u);
-      lost = return_unit(dev, u, comp, "return") == PA_VEC_LOST;
+      lost = return_unit(dev, u, comp, "return", own) == PA_VEC_LOST;
       moved |= unit_on_device(u) < before;
       continue;
     }
@@ -1111,14 +1116,15 @@ int pa_sched_home(const pa_sched_range *w, int nw, long *comp) {
     sunit *u = w[j].p ? unit_at((uintptr_t)w[j].p) : NULL;
     if (!u || u->dev < 0 || u->seen_home == k) continue;
     u->seen_home = k;
-    if (unit_on_device(u)) { say("home k=%ld u=%d", k, u->id); lost = send_home(u->dev, u, NULL, 0, k, "host_work") == PA_VEC_LOST; moved = 1; }
+    if (unit_on_device(u)) { say("home k=%ld u=%d", k, u->id); lost = send_home(u->dev, u, NULL, 0, k, "host_work", NULL) == PA_VEC_LOST; moved = 1; }
   }
   unlock_mu();
   return lost ? PA_SCHED_LOST : moved;
 }
 /* (X177f; the review's F2) a division's host part: of each range only the granules it covers come home (the unit's
    others stay where they lie: the device's part, planned behind, needs them there); 1 where a move was queued */
-int pa_sched_home_part(const pa_sched_range *w, int nw, long *comp) {
+int pa_sched_home_part(const pa_sched_range *w, int nw, long *comp) { return pa_sched_home_own(w, nw, comp, NULL); }
+int pa_sched_home_own(const pa_sched_range *w, int nw, long *comp, void **own) {
   lock_mu();
   long k = *comp ? *comp : next_comp++; *comp = k; int moved = 0, lost = 0;
   if (logging) { char ws[W_TEXT]; w_text(ws, sizeof ws, w, nw); say("host-part k=%ld w=%s", k, ws); }
@@ -1130,7 +1136,7 @@ int pa_sched_home_part(const pa_sched_range *w, int nw, long *comp) {
     for (size_t g = g0; g < g1 && !any; g++) any = r->belief[g] && !r->pins[g];
     if (!any) continue;
     say("home-part k=%ld u=%d base=%#lx bytes=%zu", k, u->id, (unsigned long)(uintptr_t)w[j].p, w[j].n);
-    lost = send_granules(u->dev, u, r, g0, g1, NULL, 0, k, "host_part") == PA_VEC_LOST; moved = 1;
+    lost = send_granules(u->dev, u, r, g0, g1, NULL, 0, k, "host_part", own) == PA_VEC_LOST; moved = 1;
     if (!unit_on_device(u)) lru_remove(u);
   }
   unlock_mu();

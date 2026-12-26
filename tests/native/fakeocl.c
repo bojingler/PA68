@@ -25,6 +25,8 @@
      broken:K         the K-th kernel's event ends with an error (-9999: the device is broken)
      late:K           the K-th kernel never ends (its event stays queued; what follows it in the queue is not done either,
                       a read that waits behind it never returns, and the queue's release never returns)
+     grid:K           (V8a) a body's kernel runs with at most K work-items (the layer asks for one an iteration where it can):
+                      every one has many iterations then, as in a loop longer than the largest grid
      arith            a binary64 quotient is one unit in the last place off for every eighth element
      wrong_int        an integral sum is one off
      lazy             an event is seen ended only 2 ms after its command was queued (as NVIDIA's markers and events are
@@ -64,6 +66,7 @@ static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
 static int ready; static long at_alloc = -1, at_first_kernel = -1, at_broken = -1, at_late = -1;
 static int no_device, no_fp64, build_fail, arith, wrong_int, lazy;
 static int body_build_fail, body_build_nomem; static long slow_build_ms;   /* (V7c) a body's text refused; no memory for its build; a build that takes so long */
+static long most_items;   /* (V8a) */
 static long n_alloc, n_kernel;
 static void read_env(void) {
   if (ready) return;
@@ -78,7 +81,7 @@ static void read_env(void) {
     else if (!strcmp(w, "alloc")) at_alloc = k; else if (!strcmp(w, "first_kernel")) at_first_kernel = k;
     else if (!strcmp(w, "broken")) at_broken = k; else if (!strcmp(w, "late")) at_late = k;
     else if (!strcmp(w, "body_build_fail")) body_build_fail = 1; else if (!strcmp(w, "slow_build")) slow_build_ms = k;
-    else if (!strcmp(w, "body_build_nomem")) body_build_nomem = 1;
+    else if (!strcmp(w, "body_build_nomem")) body_build_nomem = 1; else if (!strcmp(w, "grid")) most_items = k;
   }
 }
 static int hit(long at, long count) { return at == 0 || (at > 0 && at == count); }
@@ -307,10 +310,13 @@ static void execute(kernel *x) {
   switch (x->which) {
     case 8: {   /* (V7c) pa_vecbody: the body's text, every work-item of the grid one after the other */
       mem *rec = ARG(mem *, 0), *rows = ARG(mem *, 1), *res = ARG(mem *, 2); int32_t *flag = MEMP(int32_t, 3);
-      int64_t first = ARG(int64_t, 4), last = ARG(int64_t, 5), c0 = ARG(int64_t, 6), by = ARG(int64_t, 7);
+      mem *marks = ARG(mem *, 4); int64_t first = ARG(int64_t, 5), last = ARG(int64_t, 6), c0 = ARG(int64_t, 7), by = ARG(int64_t, 8);
+      uint32_t *head = (uint32_t *)marks->p;   /* (V8a: rt/c/pa68vec.h) */
+      if (marks->bytes < 16 || head[0] != 0 || head[1] != 0xffffffffu || head[2] < 1 || 16 + 8 * (size_t)head[2] > marks->bytes)
+        violation("a body's launch whose marks hold those of another (their head is not a launch's beginning),", 4, marks);
       if (x->prog && x->prog->run)
-        x->prog->run(rec->p, rows ? rows->p : NULL, res->p, flag, (long)first, (long)last, (long)c0, (long)by, (unsigned long)x->global,
-                     (unsigned long)(rows ? rows->bytes : 0), (unsigned long)res->bytes, (unsigned long)rec->bytes);
+        x->prog->run(rec->p, rows ? rows->p : NULL, res->p, flag, head, (long)first, (long)last, (long)c0, (long)by, (unsigned long)x->global,
+                     (unsigned long)(rows ? rows->bytes : 0), (unsigned long)res->bytes, (unsigned long)rec->bytes, (unsigned long)marks->bytes);
       break;
     }
     case 0: {   /* pa_real_op */
@@ -400,7 +406,7 @@ static void execute(kernel *x) {
 /* the buffer arguments of each kernel (by its number in names[]); a NULL buffer only where the kernel takes none */
 static void check_buffers(kernel *x) {
   static const signed char bufs[9][5] = { { 1, 2, 4, 8, -1 }, { 1, 2, 4, 8, -1 }, { 0, 1, -1 }, { 1, 2, 5, -1 }, { 0, 4, 7, -1 }, { 0, 4, 7, -1 }, { 1, 2, 3, -1 }, { 1, -1 },
-                                          { 0, 1, 2, 3, -1 } };
+                                          { 0, 1, 2, 3, 4 } };
   for (int j = 0; j < 5 && bufs[x->which][j] >= 0; j++) {
     int i = bufs[x->which][j]; void *m = *(void **)x->args[i];
     if (m == NULL && (x->which == 0 || x->which == 1) && i == 2) continue;   /* (b of a map that has none) */
@@ -411,6 +417,7 @@ static void check_buffers(kernel *x) {
 cl_int clEnqueueNDRangeKernel(void *qu, void *k, cl_uint dims, const size_t *off, const size_t *g, const size_t *l, cl_uint nw, void *const *wl, void **ev) {
   (void)dims; (void)off; (void)g; (void)l; (void)nw; (void)wl; queue *q = qu;
   LOCK; read_env(); check_buffers(k); ((kernel *)k)->global = g ? g[0] : 1;
+  if (((kernel *)k)->which == 8 && most_items > 0 && ((kernel *)k)->global > (size_t)most_items) ((kernel *)k)->global = (size_t)most_items;   /* (V8a) */
   long c = ++n_kernel;
   if (hit(at_first_kernel, c)) { UNLOCK; return CL_MEM_OBJECT_ALLOCATION_FAILURE; }
   cl_int st = 0;

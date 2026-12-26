@@ -179,7 +179,7 @@ def certain(count):
                   + ["two iterations fail", "many captures", "a dozen captures", "a record beyond a kilobyte", "a flag beside none", "reals without a check", "source flex", "source module", "chained"] + ["fails at the %s iteration" % p for p in POSITIONS]),
             (180, ["%s %s" % (o, t) for t in ints for o in ("abs", "abs bits", "over")]), (1000, ["by -1 " + t for t in ints]),
             (320, ["fails " + f[0] for f in FAILURES] + ["%s %s" % (o, t) for t in ints + reals for o in compare]
-                  + ["%s %s" % (o, t) for t in ints for o in ("overab", "modab")] + ["divab r64", "divab r32"]),
+                  + ["%s %s" % (o, t) for t in ints for o in ("overab", "modab")] + ["divab r64", "divab r32", "iterations fail from one on"]),
             (1000, ["bounds", "the bounds of a computed dimension", "a row without elements", "a step of zero"] + ["refused " + x[0] for x in REFUSED] + ["%s %s" % (o, u) for u in ("i64 r64", "r64 i64", "i32 r32", "r32 i32") for o in compare])):
         if count >= every: found += names
     return list(dict.fromkeys(found))
@@ -756,7 +756,7 @@ class Gen:
         """the lines of the body that fail at the at-th iteration only: the operand is taken from a row or from a choice"""
         r = self.r; z = self.fresh("z"); a, b, by, _ = self.turn; i = self.start + (at - 1) * by
         def pick(t, bad, good):   # bad at the iteration, good elsewhere
-            if self.pure or self.no_rows or r.random() < 0.5 or n < 2: return "(i = %s | %s | %s)" % (number(i), bad, good)
+            if self.pure or self.no_rows or r.random() < 0.5 or n < 2: self.many_fail = self.from_there; return "(i %s %s | %s | %s)" % ("=" if not self.from_there else ">=" if by > 0 else "<=", number(i), bad, good)
             f = self.fresh("a"); self.out.append("  VEC [1 : %d] %s %s; FOR q TO %d DO %s[q] := %s OD; %s[%d] := %s;" % (n, decl(t), f, n, f, good, f, at, bad))
             row = Row(f, t, [(1, n)], storage="vec", near=True); self.captured.append(row)
             return "%s[%s]" % (f, "i - %s" % ("(%s)" % number(self.start - 1) if self.start < 1 else number(self.start - 1)) if by == 1 else ("(i - %s) OVER %d + 1" % ("(%s)" % number(self.start) if self.start < 0 else number(self.start), by) if by > 0 else "(%s - i) OVER %d + 1" % (number(self.start), -by)))
@@ -901,7 +901,8 @@ class Gen:
             body[-1:] = ["INT %s = (%s) MOD 1000;" % (c, " + ".join("%s%s" % (c, "x" * q) for q in range(1, 71))), "INT %sn := %s;" % (c, c)] + body[-1:]; self.classes.append("many captures")
         if what == "captures": body = self.captures(t, body, place)
         if failing:
-            at = {"first": 1, "second": 2, "middle": n // 2 + 1, "last but one": n - 1, "last": n}; f = self.ordinal; where = position(f); k1 = max(1, min(n, at[where])); lines = self.failing(self.fail[0], k1, n)
+            at = {"first": 1, "second": 2, "middle": n // 2 + 1, "last but one": n - 1, "last": n}; f = self.ordinal; where = position(f); k1 = max(1, min(n, at[where])); self.from_there, self.many_fail = f % 6 == 1, False; lines = self.failing(self.fail[0], k1, n); self.from_there = False   # (V8a: every iteration from that one on: a loop with many marks)
+            self.classes += ["iterations fail from one on"] * self.many_fail
             self.classes += ["fails " + self.fail[0], "fails at the %s iteration" % where]
             if f % 3 == 0:   # a second one, by another check: of the two the least counts
                 c = [q for q in FAILURES if (q[1] is None or q[1] in self.checks) and q[0] != self.fail[0] and (self.gnu or not q[0].startswith("assert")) and not ((self.no_rows or self.pure) and q[0].startswith("bounds")) and not (self.vector and "dimension" in q[0])]; q = r.choice(c); k2 = r.choice([z for z in (1, 2, 5, n // 2, n // 2 + 2, n - 1, n) if z != k1 and 1 <= z <= n])
@@ -1088,7 +1089,7 @@ class Gen:
 
     # ---- the program ----
     def program(self):
-        r = self.r; self.edged, self.tables, self.lengths, self.yields, self.favoured, self.note_fail, self.calls, self.asks = set(), {}, {}, [], set(), "nothing", False, False; self.constants = set()
+        r = self.r; self.edged, self.tables, self.lengths, self.yields, self.favoured, self.note_fail, self.calls, self.asks = set(), {}, {}, [], set(), "nothing", False, False; self.constants = set(); self.from_there = self.many_fail = False
         for _ in range(r.randint(1, 3)): self.small_routine()
         for _ in range(r.randint(1, 2)):
             self.source(r.choice(["vec", "matrix"] if self.vector else ["vec", "heap", "loc", "matrix"]), r.choice(MODES), r.randint(1, 40))

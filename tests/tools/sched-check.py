@@ -47,7 +47,10 @@ such: before X198 a stop on a worker wrote over an offer's frame on the main thr
   the workers idle at the decision and the pool's count); the whole times, the terms, the share, the cut (a map at a
   granule boundary of every operand and of the result in shared memory, else not divided; a sum at a node of the
   tree), the decision, the run's nodes and the corrections must be what the lines say, and every division decided must
-  end.  Of a division's host part only the granules of its ranges come home (host-part, home-part), none of them goes
+  end.  (V8a) Of a body's launch that marked iterations (redo: their number and the least) only the granules of its result that
+  the host writes come home, behind the computation's end and under its number, by the same lines: 32 ranges at most, rising,
+  within the result, from the least mark on, with room for every mark; all of the rest, where the marks were too many.
+  Of a division's host part only the granules of its ranges come home (host-part, home-part), none of them goes
   back to the device by the division's plan, and the pool's helped computation is claimed behind both (split-claim).
 
   --self-test LOG [KIND]   the log is altered (a placement turned, an eviction dropped, a move added, an eviction's unit
@@ -90,6 +93,8 @@ class Checker:
         self.splits = {}       # (X177f) the divisions decided and not ended: tag -> what their run and end are judged by
         self.split_corr = {}   # (X177f) the history: (0 device / 1 host, skeleton, kind) -> the correction of the class
         self.comp_moves = {}   # (X177f; the review's F2) the moves made, by the number of their computation
+        self.redos = {}        # (V8a) the marked launches whose ranges are to come home, by the computation's number
+        self.ended_ok = set()  # (V8a) the computations whose end was read well
         self.comp_seen = set() # (X177f; the review's F4) the numbers of the host parts' moves home and of the plans seen
         self.comp_w = {}       # (X177f; the review's F2) the ranges of the host parts' moves home and of the plans, by number
     def fail(self, what): raise Fail("line %d: %s" % (self.line_no, what))
@@ -255,8 +260,27 @@ class Checker:
     # the moves of each computation are noted by its number, and at a division's end no granule its host part sent home
     # may have gone back to the device by its plan
     def host_part(self, f):
+        if f["k"] in self.redos: self.redo_ranges(f)
         self.no_pending("host-part"); self.comp_seen.add(f["k"]); self.comp_w[int(f["k"])] = self.ranges(f.get("w", ""))
         self.host_w = {"k": f["k"], "w": self.ranges(f.get("w", "")), "next": 0, "seen": set(), "part": True}
+    # (V8a) the marked iterations of a body's launch, n of them in its result of es bytes each: marks of them (-1: more than
+    # there was room for), least the first; where the computation was planned, its end was read well, and the ranges come next
+    def redo(self, f):
+        k, n, es, marks, least = f["k"], int(f["n"]), int(f["es"]), int(f["marks"]), int(f["least"])
+        if not 0 <= least < n or not (marks == -1 or 1 <= marks <= min(n - least, 8190)): self.fail("redo k=%s: %d marks of %d iterations from %d on" % (k, marks, n, least))
+        if k == "0": return
+        if k not in self.ended_ok: self.fail("redo k=%s: no computation of that number has ended well" % k)
+        res = [r for r in self.comp_w[int(k)] if r[2]]
+        if len(res) != 1 or res[0][1] != n * es: self.fail("redo k=%s: %d iterations of %d bytes are not its result %s" % (k, n, es, self.ranges_text(res)))
+        if es: self.redos[k] = (res[0][0], n, es, marks, least)
+    def redo_ranges(self, f):
+        p, n, es, marks, least = self.redos.pop(f["k"]); w = self.ranges(f["w"]); at = p + least * es
+        if not 1 <= len(w) <= 32 or w[0][0] != at: self.fail("host-part k=%s: %d ranges from %#x on, the least mark is at %#x" % (f["k"], len(w), w[0][0] if w else 0, at))
+        for q, nq, wr in w:
+            if q < at or not nq or nq % es or q + nq > p + n * es or not wr: self.fail("host-part k=%s: %#x:%d:%d is no part of the result that its marks leave" % (f["k"], q, nq, wr))
+            at = q + nq
+        room = sum(r[1] for r in w) // es
+        if room < marks or (marks == -1 and room != n - least): self.fail("host-part k=%s: room for %d iterations, %d marks from %d of %d on" % (f["k"], room, marks, least, n))
     def next_home_part(self):
         h = self.host_w
         if h.get("lost"): return None   # (X226) a move met the lost device: the units after it stay
@@ -1108,6 +1132,7 @@ class Checker:
         self.after_rest(); self.no_pending("done"); self.end_after_unit()
         if a["rest"]: kind, u, why = a["rest"][0]; self.fail("done k=%s: the rules %s unit %d (%s) first" % (f["k"], kind, u["id"], why))
         if int(f["ok"]) != a["ok"]: self.fail("done k=%s: ok %s after %d" % (f["k"], f["ok"], a["ok"]))
+        if a["ok"]: self.ended_ok.add(f["k"])   # (V8a)
         self.after = None
     # ---- the host's work ----
     def host(self, f):
@@ -1206,6 +1231,8 @@ def check_lines(lines):
         c.line_no += 1; n += 1; body = line[len("pa68 sched: "):].rstrip("\n"); ev = body.split(" ", 1)[0]; f = fields(body)
         if "w" not in f and re.search(r"(?:^| )w=(?: |$)", body): f["w"] = ""   # (the review of X226, F1: an empty working set is named too)
         try:
+            if ev == "log-end" and f["why"] == "exit" and int(f["offers"]) > 0: c.ended = (f["why"], int(f["offers"])); continue   # (V8a's review, F5: a failure ends the run
+                #   while another task's offer or loop is in the layer: its lines are cut where it stood, in the middle of its moves too)
             c.expand()   # (the moves of a unit sent home are made when the withdrawals before them have been read)
             if c.beyond_due is not None and ev != "beyond-check": c.fail("a plan beyond the room without its beyond-check")
             if c.plan is not None and c.plan.get("phase") == "evict" and ev not in ("prefetch", "evict", "refresh", "case", "unadvise"): c.after_eviction()
@@ -1260,6 +1287,7 @@ def check_lines(lines):
             elif ev == "home-part": c.home_part(f)
             elif ev == "split-claim": c.split_claim(f)
             elif ev == "body": c.body_line(f)   # (V7b)
+            elif ev == "redo": c.redo(f)   # (V8a)
             elif ev == "log-end":   # (X196) the log's last line, written by the run's end: why, and the offers in flight then
                 if f["why"] not in ("exit", "lost", "abort"): c.fail("log-end: why=%s" % f["why"])
                 c.ended = (f["why"], int(f["offers"]))
@@ -1281,6 +1309,7 @@ def check_lines(lines):
     c.end_host(); c.no_pending("the end of the log")
     if c.after is not None: raise Fail("the log ends inside the after-phase of computation %s" % c.after["k"])
     if c.cuts: raise Fail("the log ends with computation %s cut into pieces and not ended (no finish)" % sorted(c.cuts)[0])   # (S1)
+    if c.redos: raise Fail("the log ends with the marks of computation %s and no move home for them" % sorted(c.redos)[0])   # (V8a)
     if c.splits: raise Fail("the log ends with division %s decided and not ended" % sorted(c.splits)[0])   # (X177f)
     return n
 
@@ -1307,6 +1336,17 @@ def self_test(path, only=None):   # (only: the alterations whose name begins so,
     if i is not None: variants.append(("a return dropped", lines[:i] + lines[i + 1:]))
     i = first(lambda l: l.startswith("body k=") and not l.startswith("body k=0 "))
     if i is not None: variants.append(("a body's launch of a computation never planned (V7b)", lines[:i] + [re.sub(r"body k=\d+", "body k=999999", lines[i], count=1)] + lines[i + 1:]))
+    i = first(lambda l: l.startswith("redo k=") and not l.startswith("redo k=0 "))   # (V8a)
+    if i is not None:
+        h = next(k for k in range(i, len(lines)) if lines[k].startswith("pa68 sched: host-part "))
+        variants += [("marks: the moves home of a launch's dropped (V8a)", lines[:h] + [l for l in lines[h:] if not l.startswith(("pa68 sched: host-part ", "pa68 sched: home-part ")) and "why=host_part" not in l]),
+                     ("marks: the least a later one (V8a)", lines[:i] + [re.sub(r"least=(\d+)", lambda m: "least=%d" % (int(m.group(1)) + 1), lines[i])] + lines[i + 1:]),
+                     ("marks: of another number of iterations (V8a)", lines[:i] + [re.sub(r" n=(\d+)", lambda m: " n=%d" % (int(m.group(1)) + 1), lines[i])] + lines[i + 1:]),
+                     ("marks: a range home beyond the result (V8a)", lines[:h] + [re.sub(r":(\d+):1$", lambda m: ":%d:1" % (int(m.group(1)) + (1 << 30)), lines[h])] + lines[h + 1:])]
+        g = next((k for k in range(h, len(lines)) if lines[k].startswith("pa68 sched: home-part ")), None)
+        if g is not None:   # (the review, F5) a run that ends in the middle of a loop's moves home: with an offer in flight, and with none
+            cut = lines[:g + 1] + ["pa68 sched: log-end why=exit offers=1", ""]; check_lines(cut)
+            variants.append(("marks: a run that ends in the middle of the moves home, with nothing in the layer (V8a)", cut[:-2] + ["pa68 sched: log-end why=exit offers=0", ""]))
     j = [k for k, l in enumerate(lines) if l.startswith("pa68 sim: where ") and "refused" not in l and re.search(r"map=\d*0", l)]
     if j:
         k = j[0]; variants.append(("a sim's answer turned", lines[:k] + [re.sub(r"map=(\d*?)0", lambda m: "map=" + m.group(1) + "1", lines[k], count=1)] + lines[k + 1:]))

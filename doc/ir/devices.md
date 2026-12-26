@@ -102,7 +102,10 @@ The verdict is for the checks in force, from `--check=LIST` and the pragmats.
 `OPENCLC` (`src/backend/openclc.a68`) writes OpenCL C for every eligible body, from the same IR, and `NVPTX`
 (`src/backend/nvptx.a68`) writes PTX. `pa68ir --vec-texts` prints both.
 
-An operation that may fail on the host sets a flag in the text. A form that a module cannot write leaves the body
+An operation that may fail on the host gives the iteration up in the text, which
+[marks it](../vec/bodies.md#an-iteration-that-the-device-would-not-give).
+
+A form that a module cannot write leaves the body
 without its text, and then no device that takes this text runs it.
 
 Neither module decides what is eligible. That is `DEVSUBSET`'s alone.

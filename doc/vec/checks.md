@@ -9,12 +9,13 @@ For whoever changes the layer of devices. [Validation](../validation.md) has the
 | `tests/native/vec_sim_test.c` | the simulated device by itself |
 | `tests/native/sched_lost_test.c`, `sched_lostmove_test.c` | the scheduler at a loss, and at a move that meets one |
 | `tests/native/devthread_test.c` | a loop's body on the thread of the simulated device |
+| `tests/native/vecmarks_test.c` | what the layer takes from a launch's marks, over more iterations than a program of the tests has |
 | `tests/native/vec_log_test.c` | that the log has whole lines and its last one |
 | `tests/tools/devices-check.py` | attaching, selectors, facts' files, budgets, placement, refusals, lies; no process is left behind, and no driver's library is opened |
 | `tests/tools/vec-check.py` | the programs of `tests/vec` under many records and settings: the output of the reference interpreter, and the report says where the work went |
 | `tests/tools/vecdriver-check.py` | the same with [the stand-ins for the drivers](backends.md#drivers-for-the-tests) |
 | `tests/tools/devtext-check.py` | the texts of loops' bodies |
-| `tests/tools/bodyfail-check.py` | the operations of a body that fail on the host for some operand: the device gives such a loop back, and the failure is the host's |
+| `tests/tools/bodyfail-check.py` | the operations of a body that fail on the host for some operand: the device marks that iteration and no other, and the failure is the host's |
 | `tests/tools/sched-check.py` | [every decision of the scheduler](scheduler.md#the-judge-of-the-log), made again from the log |
 | `tests/tools/schedscale-check.py`, `schedcost-check.py` | the scheduler's own work, and what it gains on the simulated clock |
 | `tests/tools/readycost-check.py` | what an operation pays with nothing attached |

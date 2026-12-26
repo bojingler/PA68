@@ -1,0 +1,9 @@
+COMMENT body_marks_home.a68 (V8a): a result that the device alone reads behind the loop.  Where the memory is shared, the parts
+  of it that the host writes, for 25 marked iterations far from each other, come home before the host writes them: none of
+  its writes meets a page that lies on the device COMMENT
+ACCESS PARALLEL
+BEGIN
+  INT n = 200000;
+  [] INT r = DPAR FOR i TO n DO (i <= 100000 | i |: i MOD 4000 = 0 | ENTIER (i * 1.0e19) MOD 1000003 | i) OD;
+  print ((whole (sum_int (r), 0), newline))
+END

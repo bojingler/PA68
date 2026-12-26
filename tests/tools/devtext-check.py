@@ -368,6 +368,22 @@ def parse_bodies(text, texts=None, ptx=None):
 
 COMMENT_BOUNDS = "/* (a subscript: its bounds) */"
 FORBIDDEN = ("fma(", "mad(", "native_", "half_", "mad24(", "mul24(", "mad_sat(", "-cl-fast-relaxed-math", "-cl-unsafe-math", "-cl-mad-enable")
+# (V8a) how an iteration given up is marked, and the kernel around the body, word for word: they are the same in every text
+NOTE = "#define PA_NOTE(m, q) (*((__global ulong *)((m) + 4) + (q)))\n"
+MARKING = """static int pa_mark(__global int *flag, volatile __global uint *marks, ulong j, ulong n) {
+  *flag = 1;
+  uint at = atomic_inc(marks);
+  atomic_min(marks + 1, (uint)(j / ((n >> 32) + 1UL)));
+  if (at >= marks[2]) return 1;
+  PA_NOTE(marks, at) = j;
+  return 0;
+}
+__kernel void pa_vecbody(__constant uchar *rec, __global uchar *rows, __global uchar *res, __global int *flag, volatile __global uint *marks, long first, long last, long c0, long by) {
+  ulong n = (ulong)(last - first) + 1UL;
+  for (ulong j = get_global_id(0); j < n; j += get_global_size(0))
+    if (pa_body(rec, rows, res, first, last, as_long((ulong)c0 + j * (ulong)by), first + (long)j, by) && pa_mark(flag, marks, j, n)) return;
+}
+"""
 def text_problems(text, subscripts):
     """(V7c, judge 2) what is wrong with one body's OpenCL C text, which the dump says has `subscripts` subscripts of captured
     rows: the pragma FP_CONTRACT OFF its first line; cl_khr_fp64 enabled exactly where a double stands in it; no function that
@@ -381,6 +397,8 @@ def text_problems(text, subscripts):
     if fp64 != double: probs.append("cl_khr_fp64 %s, a double %s" % ("enabled" if fp64 else "not enabled", "stands in it" if double else "does not"))
     for f in FORBIDDEN:
         if f in text: probs.append("it has %s" % f)
+    if text.count(NOTE) != 1: probs.append("the place of a mark's number is not behind the four words of the head")
+    if not text.endswith(MARKING) or text.count("pa_mark") != 2 or text.count("atomic_") != 2: probs.append("the marking of an iteration, or the kernel, is not the one every text has")
     tests = text.count(COMMENT_BOUNDS)
     if tests != subscripts: probs.append("%d bounds tests for %d subscripts of captured rows" % (tests, subscripts))
     body_loads = len(re.findall(r"= PA_LOAD\(", text))
@@ -495,7 +513,7 @@ GOOD_TEXT = """#pragma OPENCL FP_CONTRACT OFF
 #ifndef PA_LOAD
 #define PA_LOAD(T, b, o) (*(__global const T *)((b) + (o)))
 #define PA_STORE(T, b, o) (*(__global T *)((b) + (o)))
-#endif
+""" + NOTE + """#endif
 static int pa_body(void) {
   double v3;
   if (v2 < (*(__constant long *)(rec + 24)) || v2 > (*(__constant long *)(rec + 32))) goto pa_flag;   /* (a subscript: its bounds) */
@@ -504,7 +522,7 @@ static int pa_body(void) {
   PA_STORE(double, res, (ulong)(v4 - first) * sizeof(double)) = v3;
   return 0;
 }
-"""
+""" + MARKING
 def text_self_test():
     """(V7c) the reader of the texts on a good text and on texts made wrong: each wrong one found, the good one clean"""
     if text_problems(GOOD_TEXT, 1): print("devtext: self-test: the good text is refused: %s" % text_problems(GOOD_TEXT, 1)); return 1
@@ -513,7 +531,10 @@ def text_self_test():
     bad = [GOOD_TEXT.replace("#pragma OPENCL FP_CONTRACT OFF\n", ""), GOOD_TEXT.replace("#pragma OPENCL EXTENSION cl_khr_fp64 : enable\n", ""),
            GOOD_TEXT.replace("double v3;", "long v3;").replace("PA_LOAD(double", "PA_LOAD(long").replace("PA_STORE(double", "PA_STORE(long").replace("sizeof(double)", "sizeof(long)"),
            GOOD_TEXT.replace("   /* (a subscript: its bounds) */", ""), GOOD_TEXT.replace("v3 = PA_LOAD", "v3 = fma(1.0, 1.0, 0.0) + PA_LOAD"),
-           GOOD_TEXT.replace("  if (v4 < first || v4 > last) goto pa_flag;\n", ""), GOOD_TEXT.replace("v3 = PA_LOAD", "v3 = native_sqrt(2.0) + PA_LOAD")]
+           GOOD_TEXT.replace("  if (v4 < first || v4 > last) goto pa_flag;\n", ""), GOOD_TEXT.replace("v3 = PA_LOAD", "v3 = native_sqrt(2.0) + PA_LOAD"),
+           # (V8a) a mark that is not counted, whose least is not kept, that ends its work-item, or whose number stands in the head
+           GOOD_TEXT.replace("atomic_inc(marks)", "marks[0]++"), GOOD_TEXT.replace("  atomic_min(marks + 1, (uint)(j / ((n >> 32) + 1UL)));\n", ""),
+           GOOD_TEXT.replace("  return 0;\n}\n__kernel", "  return 1;\n}\n__kernel"), GOOD_TEXT.replace("((m) + 4)", "((m) + 2)")]
     found = sum(1 for t in bad if text_problems(t, 1))
     if found != len(bad): print("devtext: self-test: %d of %d wrong texts found" % (found, len(bad))); return 1
     print("devtext: self-test: %d of %d wrong texts found, the build options the kernels'" % (found, len(bad)))

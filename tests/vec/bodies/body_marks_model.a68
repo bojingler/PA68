@@ -1,0 +1,14 @@
+COMMENT body_marks_model.a68 (V8a): one loop, sixteen times with values that are no numbers in four fifths of it and sixteen
+  times without any.  Under the model a loop that has come back is not offered again at once; each turn the host keeps it for
+  that reason brings it nearer to the device, where it stays when nothing comes back any more COMMENT
+BEGIN
+  INT n = 30000, turns = 16;
+  VEC [1 : n] REAL z; INT none := 0; REAL s := 0.0;
+  FOR t TO 2 * turns DO
+    IF t = 1 THEN FOR i TO n DO z[i] := (i > 6000 | 0.0 | 1.0) OD
+    ELIF t = turns + 1 THEN FOR i TO n DO z[i] := 1.0 OD FI;
+    [] REAL r = DPAR FOR i TO n DO (i * z[i]) / (z[i] * z[i]) + z[i] OD;
+    FOR i FROM t BY 997 TO n DO IF r[i] = r[i] THEN s +:= r[i] ELSE none +:= 1 FI OD
+  OD;
+  print ((whole (none, 0), " ", fixed (s, 0, 1), newline))
+END

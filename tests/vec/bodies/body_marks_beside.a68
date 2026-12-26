@@ -1,0 +1,16 @@
+COMMENT body_marks_beside.a68 (V8a): loops with marks and without any offered from six tasks at once, four turns each: every
+  launch finds the marks of its device as they are at a launch's beginning, whoever had them before COMMENT
+BEGIN
+  INT n = 40000;
+  PURE PROC work = (INT u) REAL:
+    BEGIN REAL s := 0.0;
+          FOR t TO 4 DO
+            INT step = u * 10 + t;
+            [] REAL r = DPAR FOR i TO n DO (u > 3 | REAL (i) + u |: i > 20000 AND i MOD step = 0 | REAL (i - i) / REAL (i - i) | REAL (i) + u) OD;
+            FOR i TO n DO s +:= (r[i] = r[i] | r[i] | 0.25) OD
+          OD;
+          s
+    END;
+  [] REAL s = DPAR FOR u TO 6 DO work (u) OD;
+  FOR u TO 6 DO print ((fixed (s[u], 0, 2), newline)) OD
+END

@@ -9,7 +9,8 @@
    While it runs, every access must lie in what the launch gave the body:
    - a load in the record (inside the driver's block it was given in), or in the elements of a captured row as the record's
      descriptor gives them (the text's comments "// row: ..." say where the descriptors lie), at a multiple of its size;
-   - a store in the elements first..last of the result, or the flag word;
+   - a store in the elements first..last of the result, the flag word, or the launch's marks (V8a: rt/c/pa68vec.h), whose head
+     is read too; an atomic operation in the marks' head alone;
    - a register is read only where it was written in the same iteration, or before the loop over the iterations; what is
      written before the loop is not written in it (but %j): nothing of an iteration reaches the next one of its thread;
    - an integral division by 0, the least integer by -1, and a real beyond the integers converted to one do not occur: the
@@ -28,7 +29,7 @@ enum { PX_L = 1, PX_W, PX_D, PX_F, PX_P };   /* the types of registers: .b64, .b
   X(MOV_L, "mov.b64", "ll") X(MOV_W, "mov.b32", "ww") X(MOV_D, "mov.f64", "dd") X(MOV_F, "mov.f32", "ff") \
   X(ADD_S, "add.s64", "lll") X(ADD_U, "add.u64", "lll") X(SUB_S, "sub.s64", "lll") X(MUL_LO, "mul.lo.s64", "lll") X(MUL_HI, "mul.hi.s64", "lll") \
   X(MUL_WIDE, "mul.wide.u32", "lww") X(DIV_S, "div.s64", "lll") X(REM_S, "rem.s64", "lll") X(NEG_S, "neg.s64", "ll") \
-  X(AND_L, "and.b64", "lll") X(OR_L, "or.b64", "lll") X(XOR_L, "xor.b64", "lll") X(NOT_L, "not.b64", "ll") X(SHL_L, "shl.b64", "lli") X(SHR_S, "shr.s64", "lli") \
+  X(AND_L, "and.b64", "lll") X(OR_L, "or.b64", "lll") X(XOR_L, "xor.b64", "lll") X(NOT_L, "not.b64", "ll") X(SHL_L, "shl.b64", "lli") X(SHR_S, "shr.s64", "lli") X(SHR_U, "shr.u64", "lli") X(DIV_U, "div.u64", "lll") \
   X(AND_W, "and.b32", "www") X(OR_W, "or.b32", "www") X(XOR_W, "xor.b32", "www") \
   X(AND_P, "and.pred", "ppp") X(OR_P, "or.pred", "ppp") X(NOT_P, "not.pred", "pp") X(SELP_L, "selp.b64", "lllp") X(SELP_W, "selp.b32", "wwwp") \
   X(EQ_S, "setp.eq.s64", "pll") X(NE_S, "setp.ne.s64", "pll") X(LT_S, "setp.lt.s64", "pll") X(LE_S, "setp.le.s64", "pll") X(GT_S, "setp.gt.s64", "pll") X(GE_S, "setp.ge.s64", "pll") \
@@ -50,7 +51,7 @@ enum {
 #define X(n, s, t) PX_##n,
   PX_ALU(X)
 #undef X
-  PX_SPECIAL, PX_PARAM, PX_LOAD, PX_STORE, PX_BRA, PX_RET };
+  PX_SPECIAL, PX_PARAM, PX_LOAD, PX_STORE, PX_ATOM, PX_RED, PX_BRA, PX_RET };   /* (V8a: atom.global.add.u32, red.global.min.u32) */
 static const struct { const char *name, *sig; } px_forms[] = {
   { "", "" },
 #define X(n, s, t) { s, t },
@@ -119,8 +120,9 @@ static int px_split(const char *s, size_t n, px_word *w, int max) {
   }
   return k;
 }
-static const char *const px_entry = ".visible .entry pa_vecbody(.param .u64 p_rec, .param .u64 p_rows, .param .u64 p_res, .param .u64 p_flag, .param .u64 p_first, .param .u64 p_last, .param .u64 p_c0, .param .u64 p_by)";
-static const char *const px_params[8] = { "[p_rec]", "[p_rows]", "[p_res]", "[p_flag]", "[p_first]", "[p_last]", "[p_c0]", "[p_by]" };
+static const char *const px_entry = ".visible .entry pa_vecbody(.param .u64 p_rec, .param .u64 p_rows, .param .u64 p_res, .param .u64 p_flag, .param .u64 p_marks, .param .u64 p_first, .param .u64 p_last, .param .u64 p_c0, .param .u64 p_by)";
+#define PX_PARAMS 9
+static const char *const px_params[PX_PARAMS] = { "[p_rec]", "[p_rows]", "[p_res]", "[p_flag]", "[p_marks]", "[p_first]", "[p_last]", "[p_c0]", "[p_by]" };
 static const char *const px_specials[4] = { "%ctaid.x", "%ntid.x", "%tid.x", "%nctaid.x" };
 /* the text read: 1, or 0 with the reason */
 static int px_read(px_text *t, const char *text) {
@@ -166,7 +168,7 @@ static int px_read(px_text *t, const char *text) {
       if (tn == 4 && !memcmp(p, ".b64", 4)) ty = PX_L; else if (tn == 4 && !memcmp(p, ".b32", 4)) ty = PX_W; else if (tn == 4 && !memcmp(p, ".f64", 4)) ty = PX_D;
       else if (tn == 4 && !memcmp(p, ".f32", 4)) ty = PX_F; else if (tn == 5 && !memcmp(p, ".pred", 5)) ty = PX_P;
       if (!ty) { ok = px_bad(t, line, "a register's type", l, n); break; }
-      px_word w[16]; int k = px_split(p + tn, left - tn, w, 16);
+      px_word w[32]; int k = px_split(p + tn, left - tn, w, 32);
       for (int i = 0; i < k && ok; i++) {
         const char *a = memchr(w[i].p, '<', w[i].n); int members = a ? atoi(a + 1) : 0; size_t len = a ? (size_t)(a - w[i].p) : w[i].n; char b[40];
         if (len == 0 || len > 14 || *w[i].p != '%' || (a && members < 1)) { ok = px_bad(t, line, "a register's name", w[i].p, w[i].n); break; }
@@ -198,7 +200,7 @@ static int px_read(px_text *t, const char *text) {
       in.op = PX_SPECIAL; in.special = -1; for (int i = 0; i < 4 && k == 2; i++) if (w[1].n == strlen(px_specials[i]) && !memcmp(w[1].p, px_specials[i], w[1].n)) in.special = (short)i;
       in.r[0] = k == 2 && w[0].n && *w[0].p == '%' ? px_operand(t, w[0].p, w[0].n, PX_W) : 0; if (!in.r[0] || in.special < 0) ok = px_bad(t, line, "a special register", l, n);
     } else if (on == 12 && !memcmp(p, "ld.param.u64", 12)) {
-      in.op = PX_PARAM; in.special = -1; for (int i = 0; i < 8 && k == 2; i++) if (w[1].n == strlen(px_params[i]) && !memcmp(w[1].p, px_params[i], w[1].n)) in.special = (short)i;
+      in.op = PX_PARAM; in.special = -1; for (int i = 0; i < PX_PARAMS && k == 2; i++) if (w[1].n == strlen(px_params[i]) && !memcmp(w[1].p, px_params[i], w[1].n)) in.special = (short)i;
       in.r[0] = k == 2 && *w[0].p == '%' ? px_operand(t, w[0].p, w[0].n, PX_L) : 0; if (!in.r[0] || in.special < 0) ok = px_bad(t, line, "a parameter's load", l, n);
     } else if (on > 10 && (!memcmp(p, "ld.global.", 10) || !memcmp(p, "st.global.", 10))) {
       in.op = *p == 'l' ? PX_LOAD : PX_STORE; const px_word *v = &w[in.op == PX_LOAD ? 0 : 1], *a = &w[in.op == PX_LOAD ? 1 : 0];
@@ -208,6 +210,15 @@ static int px_read(px_text *t, const char *text) {
       in.r[1] = a->p[1] == '%' ? px_operand(t, a->p + 1, bn, PX_L) : 0; if (plus) in.offset = strtoll(plus + 1, NULL, 10);
       if (v->n && *v->p == '%') for (const char *c = px_mem[in.mem].regs; *c && !in.r[0]; c++) in.r[0] = px_operand(t, v->p, v->n, px_type_of(*c));
       if (!in.r[0] || !in.r[1]) ok = px_bad(t, line, "an access", l, n);
+    } else if (on == 19 && !memcmp(p, "atom.global.add.u32", 19)) {
+      in.op = PX_ATOM; if (k != 3 || w[1].n < 4 || w[1].p[0] != '[' || w[1].p[w[1].n - 1] != ']') { ok = px_bad(t, line, "an access", l, n); break; }
+      in.r[0] = *w[0].p == '%' ? px_operand(t, w[0].p, w[0].n, PX_W) : 0; in.r[1] = px_operand(t, w[1].p + 1, w[1].n - 2, PX_L); in.r[2] = px_operand(t, w[2].p, w[2].n, PX_W);
+      if (!in.r[0] || !in.r[1] || !in.r[2]) ok = px_bad(t, line, "an access", l, n);
+    } else if (on == 18 && !memcmp(p, "red.global.min.u32", 18)) {
+      in.op = PX_RED; if (k != 2 || w[0].n < 6 || w[0].p[0] != '[' || w[0].p[w[0].n - 1] != ']') { ok = px_bad(t, line, "an access", l, n); break; }
+      const char *plus = memchr(w[0].p, '+', w[0].n); if (plus) in.offset = strtoll(plus + 1, NULL, 10);
+      in.r[1] = px_operand(t, w[0].p + 1, plus ? (size_t)(plus - w[0].p) - 1 : w[0].n - 2, PX_L); in.r[2] = px_operand(t, w[1].p, w[1].n, PX_W);
+      if (!in.r[1] || !in.r[2]) ok = px_bad(t, line, "an access", l, n);
     } else {
       for (int i = 1; i < (int)(sizeof px_forms / sizeof *px_forms) && !in.op; i++) if (strlen(px_forms[i].name) == on && !memcmp(px_forms[i].name, p, on)) in.op = (short)i;
       if (!in.op) { ok = px_bad(t, line, "an instruction the interpreter does not know", l, n); break; }
@@ -239,12 +250,12 @@ static int px_read(px_text *t, const char *text) {
     t->head = calloc((size_t)t->nreg, 1); if (!t->head) abort();
     int j = px_find(t, "%j", 2);
     for (int i = 0; i < t->loop; i++) {
-      const px_ins *x = &t->ins[i]; if (x->op == PX_BRA || x->op == PX_RET || x->op == PX_STORE || x->guard) { ok = px_bad(t, x->line, "before the loop", "a branch, a store or a guard", 27); break; }
+      const px_ins *x = &t->ins[i]; if (x->op == PX_BRA || x->op == PX_RET || x->op == PX_STORE || x->op == PX_ATOM || x->op == PX_RED || x->guard) { ok = px_bad(t, x->line, "before the loop", "a branch, a store or a guard", 27); break; }
       t->head[x->r[0]] = 1;
     }
     for (int i = t->loop; i < t->nins && ok; i++) {
       const px_ins *x = &t->ins[i];
-      if (x->op != PX_BRA && x->op != PX_RET && x->op != PX_STORE && t->head[x->r[0]] && x->r[0] != j) ok = px_bad(t, x->line, "written in the loop and before it", t->reg[x->r[0]].name, strlen(t->reg[x->r[0]].name));
+      if (x->op != PX_BRA && x->op != PX_RET && x->op != PX_STORE && x->op != PX_RED && t->head[x->r[0]] && x->r[0] != j) ok = px_bad(t, x->line, "written in the loop and before it", t->reg[x->r[0]].name, strlen(t->reg[x->r[0]].name));
     }
     for (int i = t->nnamed; i < t->nreg; i++) t->head[i] = 1;   /* (the immediate operands) */
   }
@@ -257,8 +268,9 @@ static inline float px_f(uint64_t v) { uint32_t w = (uint32_t)v; float x; memcpy
 static inline uint64_t px_ud(double x) { uint64_t v; memcpy(&v, &x, 8); return v; }
 static inline uint64_t px_uf(float x) { uint32_t w; memcpy(&w, &x, 4); return w; }
 /* the kernel over a grid of blocks of threads, one thread after the other: 1, or 0 with the reason (a rule broken).  read[] are
-   the ranges a load may lie in (the record first, then the rows), written[] those a store may (the result, the flag word) */
-static int px_run(px_text *t, const uint64_t args[8], unsigned blocks, unsigned threads, const px_range *read, int nread, const px_range *written, int nwritten) {
+   the ranges a load may lie in (the record first, then the rows), written[] those a store may (the result, the flag word); head:
+   that of the marks' head (V8a), also one of read[] */
+static int px_run(px_text *t, const uint64_t args[PX_PARAMS], unsigned blocks, unsigned threads, const px_range *read, int nread, const px_range *written, int nwritten, px_range head) {
   uint64_t *r = malloc((size_t)t->nreg * sizeof *r); uint8_t *def = malloc((size_t)t->nreg), *was = malloc((size_t)t->nreg); int ok = 1;
   if (!r || !def || !was) abort();
   memcpy(r, t->fixed, (size_t)t->nreg * sizeof *r);
@@ -293,7 +305,7 @@ static int px_run(px_text *t, const uint64_t args[8], unsigned blocks, unsigned 
           const px_range *g = x->op == PX_LOAD ? read : written; int ng = x->op == PX_LOAD ? nread : nwritten;
           if (p % n) BREAKS("%s of %zu bytes at %#lx, which is no multiple of its size", x->op == PX_LOAD ? "a load" : "a store", n, (unsigned long)p);
           for (int i = 0; i < ng && !q; i++) if (p >= g[i].p && g[i].n >= n && p - g[i].p <= g[i].n - n) q = (char *)(p + (uintptr_t)g[i].view);
-          if (!q) BREAKS("%s of %zu bytes at %#lx, outside %s", x->op == PX_LOAD ? "a load" : "a store", n, (unsigned long)p, x->op == PX_LOAD ? "the record and the rows it describes" : "the launch's part of the result and the flag");
+          if (!q) BREAKS("%s of %zu bytes at %#lx, outside %s", x->op == PX_LOAD ? "a load" : "a store", n, (unsigned long)p, x->op == PX_LOAD ? "the record and the rows it describes" : "the launch's part of the result, the flag and the marks");
           if (x->op == PX_LOAD) switch (x->mem) {
             case PXM_U8: { uint8_t v; memcpy(&v, q, 1); TO = v; break; } case PXM_S8: { int8_t v; memcpy(&v, q, 1); TO = (uint64_t)(int64_t)v; break; }
             case PXM_U16: { uint16_t v; memcpy(&v, q, 2); TO = v; break; } case PXM_S16: { int16_t v; memcpy(&v, q, 2); TO = (uint64_t)(int64_t)v; break; }
@@ -301,6 +313,14 @@ static int px_run(px_text *t, const uint64_t args[8], unsigned blocks, unsigned 
             default: { uint64_t v; memcpy(&v, q, 8); TO = v; }
           } else { uint64_t v = r[x->r[0]]; memcpy(q, &v, n); continue; }   /* (the low bytes) */
           break;
+        }
+        case PX_ATOM: case PX_RED: {
+          uintptr_t p = (uintptr_t)(A + (uint64_t)x->offset); uint32_t v, y = (uint32_t)B;
+          if (p % 4 || p < head.p || p - head.p > head.n - 4) BREAKS("an atomic operation at %#lx, outside the head of the marks", (unsigned long)p);
+          char *q = (char *)(p + (uintptr_t)head.view); memcpy(&v, q, 4);
+          uint32_t z = x->op == PX_ATOM ? v + y : y < v ? y : v; memcpy(q, &z, 4);
+          if (x->op == PX_RED) continue;
+          TO = v; break;
         }
         case PX_MOV_L: case PX_MOV_W: case PX_MOV_D: case PX_MOV_F: TO = A; break;
         case PX_ADD_S: case PX_ADD_U: TO = A + B; break;
@@ -319,6 +339,8 @@ static int px_run(px_text *t, const uint64_t args[8], unsigned blocks, unsigned 
         case PX_NOT_P: TO = !A; break;
         case PX_SHL_L: TO = A << x->offset; break;
         case PX_SHR_S: TO = (uint64_t)(SA >> x->offset); break;
+        case PX_SHR_U: TO = A >> x->offset; break;
+        case PX_DIV_U: if (B == 0) BREAKS("an integral division of %llu by 0", (unsigned long long)A); TO = A / B; break;
         case PX_SELP_L: case PX_SELP_W: TO = r[x->r[3]] ? A : B; break;
         case PX_EQ_S: case PX_EQ_U: case PX_EQ_W: TO = A == B; break;
         case PX_NE_S: case PX_NE_U: case PX_NE_W: TO = A != B; break;

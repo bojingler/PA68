@@ -6,7 +6,9 @@ assembled and linked with the runtime, and the program is run with the simulated
 say that it reads the table as no data and place the block as it places one without a table (in the device's shared
 memory, D89's default), not by a field of the table it does not know (element bytes 0 would keep it on the host).  And
 the same with the format word left at 2, and made 3 (V7a: format 2 with the bodies' verdicts, read as 2): its element bytes
-0 do keep the block on the host (the field is read where the format is known)."""
+0 do keep the block on the host (the field is read where the format is known).
+(V8a) And the entry of a loop's body, which an object made by another release brings with a text of other parameters: of the
+format this runtime knows the loop is done on the device, of any other the host does it and the layer does not count it."""
 import argparse, os, re, shutil, sys, tempfile, threading
 threading.stack_size(16 << 20)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -18,6 +20,14 @@ BEGIN
   VEC [1 : 65536] REAL a;
   FOR i TO 65536 DO a[i] := i OD;
   print ((fixed (sum_real (a), 0, 1), newline))
+END
+"""
+
+BODY = """COMMENT vecformat-check.py: one loop that a device computes COMMENT
+BEGIN
+  [] REAL r = DPAR FOR i TO 200000 DO i * 0.5 OD;
+  REAL s := 0.0; FOR i TO 200000 DO s +:= r[i] OD;
+  print ((fixed (s, 0, 1), newline))
 END
 """
 
@@ -82,10 +92,25 @@ def main():
         places = re.findall(r"pa68 sched: place site=\S+ known=(\d+) ", p.stderr)
         if not places or any(int(k) != known for k in places):
             failures.append("format %d, bytes kept: the scheduler places with known=%s, %d expected" % (fmt, ",".join(places) or "(no place line)", known))
+    src = os.path.join(scratch, "b.a68"); open(src, "w").write(BODY); s = os.path.join(scratch, "b.s")
+    p = run_limited([os.path.join(s0, "pa68c"), "--native", "--vec=sim:/dev/null", "-o", s, src], 600, cwd=scratch); text = open(s).read() if p.returncode == 0 else ""
+    head = re.compile(r"^( *\.long )2(, 0\n *\.quad [^\n]*\n *\.long [^\n]*\n *\.quad [^\n]*pa_vec_layer$)", re.M); known = len(head.findall(text))
+    if known != 1: failures.append("the entry of a body: %d of format 2 in the text, 1 expected (status %d)" % (known, p.returncode))
+    for fmt in (2, 1, 3) if known == 1 else ():
+        exe = os.path.join(scratch, "b%d" % fmt); open(exe + ".s", "w").write(head.sub(r"\g<1>%d\2" % fmt, text))
+        p = run_limited(["bash", "-c", 'cc -c "$1" -o "$2.o" && cc "$2.o" "$3/pa68main.o" "$3/libpa68rt.a" "$3/libpa68sys.a" "$3/pa68start.o" -lm -lpthread -ldl -o "$2"',
+                         "x", exe + ".s", exe, rt], 600, cwd=scratch)
+        if p.returncode != 0: failures.append("a body's entry of format %d: the link ended with %d: %s" % (fmt, p.returncode, (p.stderr or "")[-300:])); continue
+        env = {k: v for k, v in os.environ.items() if not k.startswith("PA68_")}
+        env.update({"PA68_VEC": "sim:" + os.path.join(os.path.dirname(os.path.abspath(a.record)), "body_oclc.rec"), "PA68_VEC_TUNE": "attach=wait,offload=always", "PA68_VEC_CACHE": "off",
+                    "PA68_VEC_VERBOSE": "1", "PA68_VEC_MEMORY": "32M", "PA68_DEVICES": os.path.join(s0, "pa68devices")})
+        p = run_limited([exe], 120, env=env, cwd=scratch); line = re.findall(r"^pa68 vec: bodies (.*)$", p.stderr, re.M)
+        if p.returncode != 0 or p.stdout != "10000050000.0\n": failures.append("a body's entry of format %d: status %d, output %r" % (fmt, p.returncode, p.stdout[:80]))
+        elif line != (["1: 1 done on a device;"] if fmt == 2 else []): failures.append("a body's entry of format %d: the layer says %r" % (fmt, line))
     shutil.rmtree(scratch, ignore_errors=True)
     if failures:
         print("\n".join(failures)); print("vecformat: %d failures" % len(failures)); return 1
-    print("vecformat: a table of an unknown format is no data (the block placed as without a table), one of format 2 or 3 is read")
+    print("vecformat: a table of an unknown format is no data (the block placed as without a table), one of format 2 or 3 is read; a body's entry of another format is passed over")
     return 0
 
 if __name__ == "__main__":

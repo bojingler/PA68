@@ -125,10 +125,11 @@ Where the device shares the program's memory (`cuda`), it reaches a row that lie
 in place. A row variable is copied to the heap, out of its reach, where the loop stands in an `ASYNC` clause or a unit
 of a `DPAR`, and where the body asks `LWB`, `UPB` or `ELEMS` of it: take the bounds outside.
 
-What gives a loop back to the processor, which then computes it whole: an iteration that fails, one that makes a value
-that is no number, and under the real check one whose real is not finite. The failure is the one without a device. The
-report's line `bodies N:` counts the loops by what became of them (`done on a device`, `given back by the flag`,
-`a row no device reaches`).
+What a device does not give, and the processor then computes: an iteration that fails, one that makes a value that is no
+number, and under the real check one whose real is not finite. The failure is the one without a device. The other
+iterations stay the device's; only where a loop has thousands of such iterations does the processor compute it from the
+first of them on. The report's line `bodies N:` counts the loops by what became of them (`done on a device`, `done but
+for marked iterations`, `given back by the flag`, `a row no device reaches`).
 
 ## Keeping a row in `VEC` storage
 

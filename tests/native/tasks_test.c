@@ -1,7 +1,7 @@
 /* tasks_test.c: (X206) the answers of rt/c/pa68tasks.h against the walks they replace, on random trees of task records
    (records made here, not by the pool): every walk is written out below as the pool had it before X206.
    - where a task stands: its depth, the depth of the nearest future at or above it and the ancestor at every depth
-     (ancestor_at), also for a task placed again among other parents (split_rest);
+     (ancestor_at), also for a task placed again among other parents (split_at);
    - needed_by against the walk from t up to root;
    - wake_choice against the walk from a task up to the first announced sleeper or future, with workers announced at
      tasks, announcements withdrawn (a negative or zero word while the row still names the task: the moments of
@@ -71,7 +71,7 @@ static void build(int future_percent, int root_future, int branch_percent) {
     t->kind = chance(future_percent) ? 0 : (int)(1 + below(2));
     t->parent = chance(branch_percent) ? &rec[below(i)] : &rec[i - 1];
     place_task(t);
-    if (chance(3)) { t->parent = &rec[below(i)]; place_task(t); }   /* placed again among other parents (split_rest) */
+    if (chance(3)) { t->parent = &rec[below(i)]; place_task(t); }   /* placed again among other parents (split_at) */
     t->owner = (uintptr_t)(t->kind == 0 ? NULL : computation(t->parent)) | PA_HIDDEN;   /* as new_task makes it */
     if (chance(2)) t->flags |= PA_TASK_INCB;   /* (X215) made inside a callback of its creator: a boundary of the cancellation */
   }

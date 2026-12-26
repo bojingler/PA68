@@ -1,0 +1,13 @@
+COMMENT body_marks_unseen.a68 (V8a's review): a loop of 20000 iterations, four turns; 200 of them are dear, a turn of 60000 steps each, and
+  are the host's: no device gives their values.  The host's first chunk meets cheap ones alone, so what it measures says that
+  one worker does the marked ones at once: the others take their part when it turns out otherwise COMMENT
+BEGIN
+  INT n = 20000; INT h := 0;
+  TO 4 DO
+    [] INT r = DPAR FOR i TO n DO
+      INT s := i;
+      IF i > 10000 AND i MOD 50 = 0 THEN FOR j TO 60000 DO s := (s * 31 + j) MOD 1000003 OD; s + ENTIER (REAL (s + 1) * 1.0e19) ELSE s FI OD;
+    FOR i TO n DO h := (h * 31 + r[i] MOD 1000003) MOD 1000003 OD
+  OD;
+  print ((whole (h, 0), newline))
+END
