@@ -32,6 +32,201 @@
 #define REAL_REGS 8
 #define STACK_WORDS 32
 
+/* ---- (X267, D140) a fault inside a C function that a program calls (spec/foreign_interface.md 5.5) ----
+   What the compiled runtime (foreign_fault, rt/c/pa68par.c) and the reference interpreter share: which signals are a
+   fault's, whether one was sent by somebody, and the end: the line, behind what the program has written, and then
+   the signal's own effect.  So the status is the signal's, a core file shows the instruction, and whoever waits for the
+   process sees what it would see of a C program: foreign code has no failure outcomes, and no status of ours stands
+   for one.  All of it runs in a signal's handler: no lock of ours, no storage taken, the system's own calls alone. */
+#include <errno.h>
+#include <signal.h>
+#include <stdatomic.h>
+#include <time.h>
+#include <unistd.h>
+#include <sys/syscall.h>
+#include <sys/uio.h>
+/* the kernel's own call: the C library's sigaction takes a lock where the signal is SIGABRT and holds every signal back
+   meanwhile, which neither a handler nor a program that counts its own steps (tests/native/steps.c) can bear */
+struct kernel_action { void *handler; unsigned long flags; void *restorer; uint64_t mask; };
+static int fault_action(int sig, const struct kernel_action *to, struct kernel_action *was) { return (int)syscall(SYS_rt_sigaction, sig, to, was, sizeof to->mask); }
+static pid_t fault_process;   /* the process that watches: the child of a fork is another one */
+void pa_x_fault_watch(void (*handler)(int, siginfo_t *, void *)) {   /* where nobody has set a handler: a library keeps its own */
+  static const int faults[] = { SIGSEGV, SIGBUS, SIGILL, SIGFPE };
+  struct sigaction sa, old; memset(&sa, 0, sizeof sa);
+  sa.sa_sigaction = handler; sa.sa_flags = SA_SIGINFO | SA_ONSTACK; sigemptyset(&sa.sa_mask);
+  fault_process = getpid();
+  for (size_t k = 0; k < sizeof faults / sizeof faults[0]; k++)
+    if (sigaction(faults[k], &sa, &old) == 0 && ((old.sa_flags & SA_SIGINFO) || old.sa_handler != SIG_DFL)) sigaction(faults[k], &old, NULL);
+  struct kernel_action ours, was;   /* for SIGABRT the action as the C library writes it for another signal: the way back from a handler is its own */
+  if (fault_action(SIGABRT, NULL, &was) != 0 || was.handler != (void *)SIG_DFL) return;
+  sigaction(SIGSYS, &sa, &old);
+  if (fault_action(SIGSYS, NULL, &ours) == 0) fault_action(SIGABRT, &ours, NULL);
+  sigaction(SIGSYS, &old, NULL);
+}
+/* 1 where the signal is no fault of this process's own code: another process sent it, or the program itself by kill; or
+   where the process is a child the program has forked, whose output is its parent's.  A signal that a function raises for
+   its thread (abort, raise) is its own */
+int pa_x_fault_sent(const siginfo_t *si) {
+  if (getpid() != fault_process) return 1;
+  return si->si_code <= 0 && !(si->si_code == SI_TKILL && si->si_pid == fault_process);
+}
+/* the signal has its own effect as soon as the handler returns: sent again as it was, to this thread */
+void pa_x_fault_leave(int sig, siginfo_t *si) {
+  struct kernel_action none; memset(&none, 0, sizeof none);   /* (SIG_DFL is 0) */
+  fault_action(sig, &none, NULL);
+  if (syscall(SYS_rt_tgsigqueueinfo, getpid(), (pid_t)syscall(SYS_gettid), sig, si) != 0) raise(sig);
+}
+static const char *fault_words(int sig, const siginfo_t *si) {
+  switch (sig) {
+    case SIGSEGV: return "a segmentation fault (SIGSEGV) ";
+    case SIGBUS: return "a bus error (SIGBUS) ";
+    case SIGILL: return "an illegal instruction (SIGILL) ";
+    case SIGFPE: return si->si_code == FPE_INTDIV ? "an integral division by zero (SIGFPE) " : "an arithmetic fault (SIGFPE) ";
+    default: return "an abort (SIGABRT) ";
+  }
+}
+extern void pa68_sys_end_now(const uint8_t *message, size_t length) __attribute__((weak));   /* the runtime's: what it holds is written first */
+static int held_stands(void); static void held_out(void);   /* below: what the reference interpreter holds */
+static int ffi_session;                                      /* below: it runs an input of a session */
+static void piece(struct iovec *v, int *n, const char *t, size_t most) {
+  size_t k = 0; while (k < most && t[k]) k++;
+  v[*n].iov_base = (void *)(uintptr_t)t; v[*n].iov_len = k; ++*n;
+}
+static void put_pieces(struct iovec *v, int n) {   /* on the standard error, in one write where the system takes them so */
+  while (n > 0) {
+    ssize_t w = writev(2, v, n);
+    if (w < 0) { if (errno == EINTR) continue; return; }
+    for (; n > 0 && (size_t)w >= v->iov_len; v++, n--) w -= (ssize_t)v->iov_len;
+    if (n > 0) { v->iov_base = (char *)v->iov_base + w; v->iov_len -= (size_t)w; }
+  }
+}
+/* What the process still says when it ends in a signal's handler.  One thread says it: another that fails meanwhile writes
+   nothing and gives it the time (ten seconds, so that it does not wait for good), and a fault inside the end itself ends it.  The signal stack in use may be
+   a small one of a library's: nothing here needs a large place on it.  A pipe that nobody reads any more is no end of its own */
+#define END_WAITS 1000   /* of ten milliseconds */
+static int end_begins(void) {   /* 1: this thread says it */
+  static _Atomic pid_t ender = 0;
+  pid_t none = 0, self = (pid_t)syscall(SYS_gettid);
+  if (!atomic_compare_exchange_strong(&ender, &none, self)) {
+    if (none != self) for (int k = 0; k < END_WAITS; k++) { struct timespec t = { 0, 10000000 }; nanosleep(&t, NULL); }
+    return 0;
+  }
+  sigset_t s; sigemptyset(&s); sigaddset(&s, SIGPIPE); sigaddset(&s, SIGXFSZ); pthread_sigmask(SIG_BLOCK, &s, NULL);
+  static const uint8_t nothing = 0;
+  int held = held_stands();   /* (first: what the interpreter gives out until then the layer below still takes) */
+  if (pa68_sys_end_now) pa68_sys_end_now(&nothing, 0);
+  if (held) held_out();
+  return 1;
+}
+/* the line: place the position of the call, name the function, path the task's; no name: a thread that a C library began.  in_session:
+   a compiled session's input runs; of the interpreting one this file knows itself, whichever handler has come here */
+void pa_x_fault_end(int sig, siginfo_t *si, const char *place, const char *name, const char *path, int in_session) {
+  if (end_begins()) {
+    struct iovec v[16]; int n = 0; const size_t all = SIZE_MAX;
+    piece(v, &n, place && strcmp(place, "?") != 0 ? place : "pa68", all); piece(v, &n, ": error ", all); piece(v, &n, "E-RT-2", all); piece(v, &n, ": ", all);
+    piece(v, &n, fault_words(sig, si), all);
+    if (name) { piece(v, &n, "while the C function ", all); piece(v, &n, name, all); piece(v, &n, " ran", all); }
+    else piece(v, &n, "in a thread that a C library began", all);
+    if (path) { piece(v, &n, " in task ", all); piece(v, &n, path, 2000); if (path[v[n - 1].iov_len]) piece(v, &n, "...", all); }   /* (as every path is written: PA_PATH_CUT) */
+    piece(v, &n, "\n", all);
+    if (in_session || ffi_session) piece(v, &n, "pa68i: the session ends: a C function has failed in its process\n", all);
+    put_pieces(v, n);
+  }
+  pa_x_fault_leave(sig, si);
+}
+
+/* The reference interpreter knows where it is when it makes a call: it names the call that follows (pa_x_ffi_place: the
+   place's node, answered with 0 where the texts of that node are not here yet: pa_x_ffi_place_at and _name take them), and
+   while the function runs ffi_at says so, in the thread that runs it (a callback sets it aside), as the word of the compiled
+   engines does (pa_c_call, rt/c/pa68par.c).  It hands over besides the path of the task that calls, where it is another than
+   the last. */
+struct place { int64_t node; char *at, *name; };
+static struct place **places = NULL; static size_t places_cap = 0, places_n = 0;   /* by node: open addressing, grown at three quarters */
+static __thread const struct place *ffi_next = NULL;              /* the call in the making */
+static __thread const struct place *volatile ffi_at = NULL;       /* the function that runs in this thread */
+static __thread const char *volatile ffi_path = NULL;             /* of the task whose call it is; NULL: ffi_task */
+static char ffi_task[2100] = "main";
+static int ffi_session = 0;                                       /* the interpreter runs an input of a session */
+/* The text that the interpreter holds of each descriptor (the unfinished line, and finished ones that wait), as it stands at
+   every moment from the first call of a C function on: the interpreter hands over what it writes, takes back what it
+   steps back over, and what it writes out itself it takes away before it does.  Meanwhile the gate is its own (1), so
+   that a thread that fails then writes neither twice nor nothing; a thread that ends the process keeps the gate (2), and
+   the interpreter comes no further */
+struct held_text { struct held_text *next; int fd; uint32_t *text; size_t cap, from, to; };   /* the characters [from, to) */
+static struct held_text *held_texts = NULL, *held_now = NULL;
+static _Atomic int held_gate = 0;
+static void gate_in(void) {
+  for (int was = 0; !atomic_compare_exchange_weak(&held_gate, &was, 1); was = 0) if (was == 2) for (;;) pause();
+}
+static void gate_out(void) { atomic_store(&held_gate, 0); }
+static int held_stands(void) {   /* the end takes the gate: 1, or 0 where the interpreter does not leave it (a pipe that is full) */
+  int was = 0;
+  for (int k = 0; !atomic_compare_exchange_strong(&held_gate, &was, 2); k++, was = 0) {
+    if (was == 2 || k == END_WAITS) return 0;
+    struct timespec t = { 0, 10000000 }; nanosleep(&t, NULL);
+  }
+  return 1;
+}
+static void held_out(void) {
+  for (const struct held_text *h = held_texts; h; h = h->next) {
+    unsigned char b[256]; size_t k = 0;
+    for (size_t i = h->from; i <= h->to; i++) {
+      if (i == h->to || k > sizeof b - 4) { for (size_t at = 0; at < k; ) { ssize_t w = write(h->fd, b + at, k - at); if (w > 0) at += (size_t)w; else if (w == 0 || errno != EINTR) break; } k = 0; }
+      if (i == h->to) break;
+      uint32_t c = h->text[i];
+      if (c < 0x80) b[k++] = (unsigned char)c;
+      else if (c < 0x800) { b[k++] = (unsigned char)(0xC0 | (c >> 6)); b[k++] = (unsigned char)(0x80 | (c & 0x3F)); }
+      else if (c < 0x10000) { b[k++] = (unsigned char)(0xE0 | (c >> 12)); b[k++] = (unsigned char)(0x80 | ((c >> 6) & 0x3F)); b[k++] = (unsigned char)(0x80 | (c & 0x3F)); }
+      else { b[k++] = (unsigned char)(0xF0 | (c >> 18)); b[k++] = (unsigned char)(0x80 | ((c >> 12) & 0x3F)); b[k++] = (unsigned char)(0x80 | ((c >> 6) & 0x3F)); b[k++] = (unsigned char)(0x80 | (c & 0x3F)); }
+    }
+  }
+}
+static struct held_text *held_of(int64_t fd) {   /* under the gate; NULL where there is no storage */
+  struct held_text *h = held_texts; while (h && h->fd != (int)fd) h = h->next;
+  if (!h && (h = calloc(1, sizeof *h)) != NULL) { h->fd = (int)fd; h->next = held_texts; held_texts = h; }
+  return h;
+}
+/* the interpreter hands over the text of descriptor fd behind its first `keep` characters: pa_x_ffi_held_char each of them, pa_x_ffi_held_done */
+int64_t pa_x_ffi_held(int64_t fd, int64_t keep) {
+  gate_in(); held_now = held_of(fd);
+  if (held_now && (size_t)keep < held_now->to - held_now->from) held_now->to = held_now->from + (size_t)keep;
+  return 0;
+}
+int64_t pa_x_ffi_held_char(int64_t c) {
+  struct held_text *h = held_now;
+  if (!h) return 0;
+  if (h->to == h->cap) {   /* what has gone out makes room; else twice the place */
+    size_t n = h->to - h->from; uint32_t *t = h->text;
+    if (2 * n >= h->cap) { h->cap = h->cap ? 2 * h->cap : 256; t = malloc(h->cap * sizeof *t); if (!t) { h->cap = h->from = h->to = 0; h->text = NULL; held_now = NULL; return 0; } }
+    if (n) memmove(t, h->text + h->from, n * sizeof *t);
+    if (t != h->text) { free(h->text); h->text = t; }
+    h->from = 0; h->to = n;
+  }
+  h->text[h->to++] = (uint32_t)c; return 0;
+}
+int64_t pa_x_ffi_held_done(int64_t unused) { (void)unused; held_now = NULL; gate_out(); return 0; }
+/* the first n characters of descriptor fd go to the host now: the interpreter writes them and says pa_x_ffi_held_done */
+int64_t pa_x_ffi_held_goes(int64_t fd, int64_t n) {
+  gate_in(); struct held_text *h = held_of(fd);
+  if (h) { size_t m = h->to - h->from; h->from += (size_t)n < m ? (size_t)n : m; if (h->from == h->to) h->from = h->to = 0; }
+  return 0;
+}
+/* a run begins (in_session: an input of a session): the nodes are its own */
+int64_t pa_x_ffi_places_begin(int64_t in_session) {
+  if (places_n) memset(places, 0, places_cap * sizeof *places);   /* (their texts stay: a call that an input has left may still be out) */
+  places_n = 0; ffi_next = NULL; ffi_session = in_session != 0; memcpy(ffi_task, "main", 5);
+  return 0;
+}
+static struct place **place_of(int64_t node) {   /* where node stands or would stand */
+  size_t j = ((uint64_t)node * 0x9E3779B97F4A7C15ull >> 20) & (places_cap - 1);
+  while (places[j] && places[j]->node != node) j = (j + 1) & (places_cap - 1);
+  return &places[j];
+}
+int64_t pa_x_ffi_place(int64_t node) {
+  ffi_next = places_n ? *place_of(node) : NULL;
+  return ffi_next != NULL;
+}
+
 /* one call in the making, per thread: a worker hands a call over and makes it without a switch between */
 static __thread struct call_state {
   char name[NAME_MAX_CHARS];
@@ -183,7 +378,7 @@ int64_t pa_x_ffi_path(int64_t c) {
    the engine has none; any other name among the symbols of the process (what a test of this file looks up); 0 when
    there is none */
 static void *map_get(const char *name);
-static int runtime_name(const char *s);
+extern int pa_x_runtime_name(const char *s);
 static int in_executable(const void *at);
 int64_t pa_x_ffi_lookup(int64_t unused) {
   (void)unused;
@@ -192,8 +387,42 @@ int64_t pa_x_ffi_lookup(int64_t unused) {
   void *at = map_get(call.name);
   if (at) return (int64_t)(intptr_t)at;
   at = dlsym(RTLD_DEFAULT, call.name);
-  if (at && runtime_name(call.name) && !in_executable(at)) at = NULL;
+  if (at && pa_x_runtime_name(call.name) && !in_executable(at)) at = NULL;
   return (int64_t)(intptr_t)at;
+}
+
+/* (X267) the texts of a node that pa_x_ffi_place did not know, each handed over as a path is: its position, then the name of
+   the function, with which the call that follows is named */
+static char *text_taken(void) { call.name[call.name_chars] = 0; return call.too_much ? NULL : strdup(call.name); }
+static char *place_text = NULL;
+int64_t pa_x_ffi_place_at(int64_t unused) { (void)unused; free(place_text); place_text = text_taken(); return 0; }
+int64_t pa_x_ffi_place_name(int64_t node) {
+  struct place *p = calloc(1, sizeof *p); char *name = text_taken();
+  if (!p || !name || !place_text) { free(p); free(name); return 0; }
+  if (4 * (places_n + 1) > 3 * places_cap) {
+    size_t cap = places_cap ? 2 * places_cap : 64, old = places_cap; struct place **more = calloc(cap, sizeof *more), **were = places;
+    if (!more) { free(p); free(name); return 0; }
+    places = more; places_cap = cap;
+    for (size_t k = 0; k < old; k++) if (were[k]) *place_of(were[k]->node) = were[k];
+    free(were);
+  }
+  p->node = node; p->at = place_text; p->name = name; place_text = NULL;
+  *place_of(node) = p; places_n++; ffi_next = p;
+  return 0;
+}
+int64_t pa_x_ffi_task(int64_t unused) {   /* the path of the task that makes the calls that follow */
+  (void)unused;
+  size_t n = (size_t)call.name_chars; if (n > sizeof ffi_task - 1) n = sizeof ffi_task - 1;
+  memcpy(ffi_task, call.name, n); ffi_task[n] = 0;
+  return 0;
+}
+/* the handler's question: a function that the interpreter has called failed in this thread; 1 where that was the end */
+int pa_x_ffi_fault(int sig, siginfo_t *si) {
+  const struct place *p = ffi_at;
+  if (!p || pa_x_runtime_name(p->name)) return 0;   /* (a function of the runtime's own is no foreign code) */
+  ffi_at = NULL;
+  pa_x_fault_end(sig, si, p->at, p->name, ffi_path ? ffi_path : ffi_task, 0);
+  return 1;
 }
 
 static void stack_word(int64_t w) {
@@ -326,12 +555,17 @@ static __thread ffi_entry_fn ffi_entry = NULL;
    pa_x_ffi_call_... of this thread yields it and calls nothing */
 static __thread struct { int active; int64_t ints; double reals; } taken;
 
+/* (X267) a call of the C function: while it runs, ffi_at names it */
+static void watch_faults(void);
+#define ENTER_C (watch_faults(), ffi_at = ffi_next)
+#define LEAVE_C (ffi_at = NULL)
+
 /* the call of a function with an integral result or none; kind names the C type of the result: 0 none, 1 to 4 the
    signed integers of 8, 16, 32 and 64 bits, 5 to 8 the unsigned ones, 9 bool. The register holds the result in its
    low bits only: it is extended here as its type says */
 int64_t pa_x_ffi_call_int(int64_t function, int64_t kind) {
   if (taken.active) { taken.active = 0; return taken.ints; }
-  int64_t r = ((int64_t (*)(PARAMETERS))(intptr_t)function)(ARGUMENTS);
+  ENTER_C; int64_t r = ((int64_t (*)(PARAMETERS))(intptr_t)function)(ARGUMENTS); LEAVE_C;
   switch (kind) {
     case 1: return (int8_t)r;
     case 2: return (int16_t)r;
@@ -354,8 +588,11 @@ int64_t pa_x_ffi_call_int_e(int64_t function, int64_t kind, int64_t entry) {   /
 /* the call of a function with a double (kind 0) or a float (kind 1) as its result */
 double pa_x_ffi_call_real(int64_t function, int64_t kind) {
   if (taken.active) { taken.active = 0; return taken.reals; }
-  if (kind == 1) return ((float (*)(PARAMETERS))(intptr_t)function)(ARGUMENTS);
-  return ((double (*)(PARAMETERS))(intptr_t)function)(ARGUMENTS);
+  double r;
+  ENTER_C;
+  if (kind == 1) r = ((float (*)(PARAMETERS))(intptr_t)function)(ARGUMENTS);
+  else r = ((double (*)(PARAMETERS))(intptr_t)function)(ARGUMENTS);
+  LEAVE_C; return r;
 }
 double pa_x_ffi_call_real_e(int64_t function, int64_t kind, int64_t entry) {   /* (X215) with the interpreter's entry for the call */
   ffi_entry_fn saved = ffi_entry; ffi_entry = (ffi_entry_fn)(intptr_t)entry;
@@ -366,7 +603,7 @@ double pa_x_ffi_call_real_e(int64_t function, int64_t kind, int64_t entry) {   /
 /* the call of a function with a 128-bit integral result: its low word; pa_x_ffi_high yields the high one */
 int64_t pa_x_ffi_call_wide(int64_t function) {
   if (taken.active) { taken.active = 0; return taken.ints; }   /* (call.high is the taken call's) */
-  unsigned __int128 r = ((unsigned __int128 (*)(PARAMETERS))(intptr_t)function)(ARGUMENTS);
+  ENTER_C; unsigned __int128 r = ((unsigned __int128 (*)(PARAMETERS))(intptr_t)function)(ARGUMENTS); LEAVE_C;
   call.high = (int64_t)(r >> 64);
   return (int64_t)r;
 }
@@ -390,6 +627,7 @@ int64_t pa_x_ffi_call_aggregate(int64_t function, int64_t address, int64_t class
   struct int_real { int64_t a; double b; };
   struct real_int { double a; int64_t b; };
   int64_t w[2] = {0, 0};
+  ENTER_C;
   if (class1 == 1 && class2 != 2) {
     struct two_ints r = ((struct two_ints (*)(PARAMETERS))(intptr_t)function)(ARGUMENTS);
     w[0] = r.a;
@@ -407,6 +645,7 @@ int64_t pa_x_ffi_call_aggregate(int64_t function, int64_t address, int64_t class
     memcpy(&w[0], &r.a, sizeof w[0]);
     w[1] = r.b;
   }
+  LEAVE_C;
   memcpy((void *)(intptr_t)address, w, sizeof w);
   return 0;
 }
@@ -421,7 +660,7 @@ int64_t pa_x_ffi_call_aggregate_e(int64_t function, int64_t address, int64_t cla
    it is negative, 1 and 2 the halves of the significand, 3 the exponent) */
 int64_t pa_x_ffi_call_long_real(int64_t function) {
   if (taken.active) { taken.active = 0; return taken.ints; }   /* (call.long_result is the taken call's) */
-  long double r = ((long double (*)(PARAMETERS))(intptr_t)function)(ARGUMENTS);
+  ENTER_C; long double r = ((long double (*)(PARAMETERS))(intptr_t)function)(ARGUMENTS); LEAVE_C;
   call.long_result = r;
   return !(r != r || (long double)(double)r == r);
 }
@@ -458,8 +697,7 @@ int64_t pa_x_ffi_long_part(int64_t which) {
    next begin, after the caller has read it).  pa_x_ffi_drop: nobody will take the call (0: any call that is out);
    its storage lasts until the function has returned. */
 #include <pthread.h>
-#include <signal.h>
-#include <unistd.h>
+#include <stdatomic.h>
 #define STARTED_STACK ((size_t)256 << 20)   /* a constituent's stack on the compiled engines where the program asks for no other
                                                (X210: PR task stack SIZE PR, PA68_TASK_STACK; this thread keeps 256 MiB) */
 #define STARTED_GUARD ((size_t)1 << 20)
@@ -468,6 +706,7 @@ struct started {
   int64_t id, function, form, kind, address, class1, class2;
   struct call_state image;
   struct lent *blocks;
+  const struct place *place; char *path;   /* (X267) the call's, for a fault in it */
   int64_t ints, high; double reals; long double long_result;
   int done, dropped;
 };
@@ -480,39 +719,43 @@ static void forget_started(struct started *s) {   /* under started_mu: out of th
   while (*q && *q != s) q = &(*q)->next;
   if (*q) *q = s->next;
   while (s->blocks) { struct lent *b = s->blocks; s->blocks = b->next; free(b); }
-  free(s);
+  free(s->path); free(s);
 }
 /* the end of a started thread's stack is the failure of a constituent's stack on the compiled engines, not a fault without
    a word: the handler is installed where the process has none (from stage 1 on the runtime has its own, which asks
    the same of every thread), and every started thread has a stack of its own for it to run on */
+static __thread int ffi_calls = 0;       /* (X267) this thread makes the interpreter's calls */
 static __thread uintptr_t started_low;   /* the lowest address of this thread's stack; 0 in every other thread */
-static void started_fault(int sig, siginfo_t *si, void *context) {
-  (void)context;
+void pa_x_ffi_stack_end(int sig, const siginfo_t *si) {
   uintptr_t at = (uintptr_t)si->si_addr;
-  if (started_low && at + 2 * STARTED_GUARD >= started_low && at < started_low + STARTED_GUARD) {
+  if (sig == SIGSEGV && started_low && at + 2 * STARTED_GUARD >= started_low && at < started_low + STARTED_GUARD) {
     static const char text[] = "pa68: error F-resource-exhaustion: the stack of a parallel constituent is exhausted\n";
-    if (write(2, text, sizeof text - 1) < 0) { }
+    if (end_begins() && write(2, text, sizeof text - 1) < 0) { }
     _exit(71);
   }
-  signal(sig, SIG_DFL);   /* not this stack: the instruction faults again, and the system ends the program */
 }
-static void watch_started(void) {   /* under started_mu, before the first thread is made */
-  static int asked;
-  if (asked) return;
-  asked = 1;
-  struct sigaction old;
-  if (sigaction(SIGSEGV, NULL, &old) != 0 || (old.sa_flags & SA_SIGINFO) || old.sa_handler != SIG_DFL) return;
-  struct sigaction sa; memset(&sa, 0, sizeof sa);
-  sa.sa_sigaction = started_fault; sa.sa_flags = SA_SIGINFO | SA_ONSTACK; sigemptyset(&sa.sa_mask);
-  sigaction(SIGSEGV, &sa, NULL);
+static void started_fault(int sig, siginfo_t *si, void *context) {
+  (void)context; pa_x_ffi_stack_end(sig, si);
+  if (!pa_x_fault_sent(si)) {   /* (X267) the function's fault, told with its place; or that of a thread which is not the interpreter's */
+    if (pa_x_ffi_fault(sig, si)) return;
+    if (!ffi_calls) { pa_x_fault_end(sig, si, NULL, NULL, NULL, 0); return; }
+  }
+  pa_x_fault_leave(sig, si);   /* neither: the system ends the program */
 }
-#include <stdatomic.h>
+static void watch_faults(void) {   /* before the first call: the handlers of the runtime, where the process has it, and those a library has set stay */
+  static _Atomic int asked;
+  ffi_calls = 1;
+  if (atomic_load(&asked)) return;
+  if (!atomic_exchange(&asked, 1)) pa_x_fault_watch(started_fault);
+}
 extern _Atomic int64_t pa_ffi_requests;   /* (X215d) below, with the requests of callbacks */
 static _Atomic int ffi_serving = 0;       /* (X215d) the interpreter serves requests of callbacks (pa_x_ffi_serve) */
+extern void pa_x_thread_known(void) __attribute__((weak));   /* (X267) the runtime's, where the process has it: the thread is none of a library's */
 static __thread int64_t ffi_in_started = 0;   /* (X215d) this thread runs a call that is out (one that may wait): its id */
 static void *started_main(void *arg) {
   struct started *s = (struct started *)arg;
-  ffi_in_started = s->id;
+  if (pa_x_thread_known) pa_x_thread_known();
+  ffi_in_started = s->id; ffi_next = s->place; ffi_path = s->path;
   stack_t ss; ss.ss_sp = malloc(64 << 10); ss.ss_size = 64 << 10; ss.ss_flags = 0;
   if (ss.ss_sp) sigaltstack(&ss, NULL);
   pthread_attr_t self; void *low = NULL; size_t size = 0;
@@ -538,10 +781,9 @@ int64_t pa_x_ffi_start(int64_t function, int64_t form, int64_t kind, int64_t add
   struct started *s = calloc(1, sizeof *s);
   if (!s) return 0;
   s->function = function; s->form = form; s->kind = kind; s->address = address; s->class1 = class1; s->class2 = class2;
-  s->image = call;
+  s->image = call; s->place = ffi_next; s->path = strdup(ffi_task);
   pthread_attr_t attr; pthread_attr_init(&attr); pthread_attr_setstacksize(&attr, STARTED_STACK); pthread_attr_setguardsize(&attr, STARTED_GUARD);
   pthread_mutex_lock(&started_mu);
-  watch_started();
   s->id = ++started_ids; s->next = started_calls; started_calls = s;
   pthread_t th; int rc = pthread_create(&th, &attr, started_main, s);
   if (rc != 0) { s->blocks = NULL; forget_started(s); pthread_mutex_unlock(&started_mu); pthread_attr_destroy(&attr); return 0; }
@@ -613,7 +855,6 @@ int64_t pa_x_ffi_open_error(int64_t k) {
   size_t n = strlen(open_error);
   return k >= 0 && (uint64_t)k < n ? (int64_t)(unsigned char)open_error[k] : -1;
 }
-#include <errno.h>
 /* (X235) The libraries of a program's link pragmats and the C symbols of its holes, decided by the system's linker for the
    reference interpreter and the interactive engine as for a compiled program (spec/foreign_interface.md 7 and 12).  The
    caller hands over, a text at a time (pa_x_ffi_path, then pa_x_ffi_link_item with its kind): the helper that links
@@ -652,7 +893,6 @@ int64_t pa_x_ffi_open_error(int64_t k) {
    run, 3 the object was made and cannot be loaded (pa_x_ffi_open_error says why), 4 no directory for the object could
    be made (pa_x_ffi_open_error says why) */
 #include <spawn.h>
-#include <signal.h>
 #include <fcntl.h>
 #include <link.h>
 #include <sys/resource.h>
@@ -688,14 +928,14 @@ int64_t pa_x_ffi_link_item(int64_t kind) {
 }
 /* a name the runtime exports (pa68ffinames.h, sorted as strcmp sorts) */
 static int by_name(const void *a, const void *b) { return strcmp(*(const char *const *)a, *(const char *const *)b); }
-static int runtime_name(const char *s) {
+int pa_x_runtime_name(const char *s) {
   return bsearch(&s, pa_ffi_runtime_names, sizeof pa_ffi_runtime_names / sizeof pa_ffi_runtime_names[0], sizeof pa_ffi_runtime_names[0], by_name) != NULL;
 }
 int64_t pa_x_ffi_runtime_name(int64_t unused) {
   (void)unused;
   if (call.too_much || call.name_chars == 0) return 0;
   call.name[call.name_chars] = 0;
-  return runtime_name(call.name);
+  return pa_x_runtime_name(call.name);
 }
 /* an address in the engine's executable (where this file lies in every engine) */
 static int in_executable(const void *at) {
@@ -1207,7 +1447,7 @@ int64_t pa_x_ffi_link_run(int64_t unused) {
     if (it->kind == LINK_HELPER) helper = it->text;
     else if (it->kind == LINK_TOOL) tool = it->text;
     else if (it->kind == LINK_DIR || it->kind == LINK_LIB) { if (it->kind == LINK_LIB) libs++; if (text_add(&sig, it->kind, it->text) != 0) { free(fresh); free(seen); free(sig.s); return 2; } }
-    else if (it->kind == LINK_HOLE && !runtime_name(it->text) && !map_get(it->text)) {
+    else if (it->kind == LINK_HOLE && !pa_x_runtime_name(it->text) && !map_get(it->text)) {
       size_t j = name_hash(it->text) & (scap - 1);
       while (seen[j] && strcmp(seen[j], it->text) != 0) j = (j + 1) & (scap - 1);
       if (!seen[j]) { seen[j] = it->text; fresh[holes++] = it->text; }
@@ -1644,7 +1884,9 @@ int64_t pa_x_ffi_cb_dispatch(ffi_regs *r, ffi_cb *cb) {
   ffi_entry_fn entry = ffi_entry;
   struct lent *outer = lent_blocks; lent_blocks = NULL;   /* (the storage of the calls that are out stays theirs) */
   struct call_state saved = call;
+  const struct place *at = ffi_at, *next = ffi_next; ffi_at = NULL;   /* (X267) the interpreter runs, not the function */
   (void)entry((int64_t)cb->id, (int64_t)(intptr_t)block);
+  ffi_next = next; ffi_at = at;
   while (lent_blocks) { struct lent *b = lent_blocks; lent_blocks = b->next; free(b); }
   lent_blocks = outer; call = saved;
   char *res = block + cb->at[0]; int64_t rs = cb->size[0]; int c1 = cb->c1[0], c2 = cb->c2[0];

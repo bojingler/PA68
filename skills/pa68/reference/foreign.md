@@ -33,6 +33,9 @@ END
 - The denotation is a C identifier, with `&` before it for a name (`E-FFI-9` otherwise).
 - The compiler checks that the modes map, not that they are the function's types: a mismatch is undefined, outside
   the language. Declare the C type in a comment beside the hole.
+- A C function that reads where it must not, divides an integer by zero or aborts ends the program by the signal (139, 136,
+  134 in a shell), behind the program's output, with the call's place: `prog.a68:12:7: error E-RT-2: a segmentation fault
+  (SIGSEGV) while the C function strcpy ran in task main`.
 
 ## Modes that map
 

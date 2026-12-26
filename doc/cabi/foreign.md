@@ -31,6 +31,16 @@ It is the same call with the backend's own calling sequence. The layout of struc
 the native emitter and the interpreter, the module `CABI` (`src/backend/cabi.a68`: `c_size_of`, `c_align_of`,
 `field_offset`, `classify`).
 
+### The word around it
+
+Both texts store the call's node in a word of the thread before the call, and 0 behind it, for [the message at a fault
+in the function](failures.md#a-fault-inside-a-c-function).
+
+Natively and through C these are the same two instructions, which address the word through the thread's register.
+
+Through C they are statements of the assembler. So the C compiler carries no address of the thread's over the switch in a
+call marked `BLOCKING`, and leaves no store out.
+
 ### In the interpreter
 
 It has neither declaration nor sequence, and goes through the generic caller `rt/c/pa68ffi.c`:

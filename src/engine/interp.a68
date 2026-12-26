@@ -97,8 +97,23 @@ DEF
     `refused` the error number of a write that the host refused where nobody was told (told at the next write or
     close) COMMENT
   MODE OpenFile = STRUCT (INT host, BOOL open, STRING key, INT access, REF [] CHAR pending, INT cap, INT used, INT back, INT refused, BOOL hold, INT done,
-                         INT bytes, INT done_bytes);   # (the review of X241, F4: what pending holds and its finished lines, in bytes of UTF-8) #
+                         INT bytes, INT done_bytes,    # (the review of X241, F4: what pending holds and its finished lines, in bytes of UTF-8) #
+                         INT told);                    # (X267) so many of its characters the foreign layer has as they stand (held_told) #
   REF [] OpenFile files := NIL; INT nfiles := 0, files_cap := 0;
+  COMMENT (X267) the text that stands here and in no file yet, for the end of a process in which a C function fails: the
+    foreign layer writes it then (rt/c/pa68ffi.c, pa_x_fault_end; spec/foreign_interface.md 5.5), and nothing of the interpreter
+    runs behind such a fault.  From the first call of a C function on (telling) the foreign layer has that text at every
+    moment, whichever thread fails and whether a call is out or not: what is written is handed over with the write that
+    makes it, only what it has not got (told: so many characters, from the first on, it has as they stand here; a character that
+    takes the place of another is told anew, with what stands behind it), and what goes to the host is taken away
+    there before the host has it.  A program that calls no C function hands nothing over COMMENT
+  BOOL telling := FALSE;
+  PROC held_told = (INT fd, REF INT told, INT n, REF [] CHAR text) VOID:   # descriptor fd holds the first n characters of text #
+    IF (telling | told < n | FALSE) THEN
+      foreign_held (fd, told); FOR q FROM told + 1 TO n DO foreign_held_char (text[q]) OD; foreign_held_done; told := n
+    FI;
+  PROC held_goes = (INT fd, REF INT told, INT n) VOID:   # its first n are about to go to the host; foreign_held_done stands behind the write #
+    IF telling THEN foreign_held_goes (fd, n); told := (told > n | told - n | 0) FI;
   BOOL some_held := FALSE;   # whether a descriptor may hold what was written: the loops over the descriptors look only then #
   # what the descriptors hold given to the host: the routines stand here, behind the table, because a session writes the unfinished lines at its own end (X255) #
   PROC utf8_bytes = (CHAR c) INT: (INT a = ABS c; (a < 128 | 1 |: a < 2048 | 2 |: a < 65536 | 3 | 4));
@@ -110,7 +125,8 @@ DEF
          FOR q FROM n + 1 TO used OF f DO (pending OF f)[q - n] := (pending OF f)[q] OD;
          used OF f -:= n; bytes OF f -:= taken;
          (done OF f > n | done OF f -:= n; done_bytes OF f -:= taken | done OF f := done_bytes OF f := 0);
-         (fputs (k, text) = 0 | errno | 0)
+         held_goes (k, told OF f, n);
+         INT refusal = (fputs (k, text) = 0 | errno | 0); (telling | foreign_held_done); refusal
     FI;
   PROC line_out = (INT k) INT:   # what descriptor k holds, the finished lines and the line as far as it stands, given to the host: 0, or the host's error number #
     BEGIN back OF files[k] := 0; host_put (k, used OF files[k]) END;
@@ -358,14 +374,17 @@ DEF
       character that takes the place of another does not.  Until X241's review the standard output's line had no limit
       here, and a descriptor's line was counted in characters COMMENT
     INT line_bytes := 0;
+    INT line_told := 0;    # (X267) so many of its characters the foreign layer has (held_told) #
     INT out_refused := 0;   # (X121) the error number of a write of the standard output that the system refused, not yet told #
     PROC flush_line = VOID:
       IF line_len > 0 THEN
         [1 : line_len] CHAR text; FOR q TO line_len DO text[q] := line[q] OD;
         line_len := line_pos := line_bytes := 0;
-        INT refused = write_program_stdout (text); IF refused /= 0 AND out_refused = 0 THEN out_refused := refused FI
+        held_goes (1, line_told, UPB text); INT refused = write_program_stdout (text); (telling | foreign_held_done);
+        IF refused /= 0 AND out_refused = 0 THEN out_refused := refused FI
       FI;
     PROC out = (STRING s) VOID:
+      BEGIN
       FOR q FROM LWB s TO UPB s WHILE out_refused = 0 DO   # (X255: a refusal not yet told is told at this write, which gives nothing: pa68_sys_write) #
         CHAR c = s[q]; BOOL appended = line_pos = line_len;
         BOOL ends = (appended | c = newline_char OR c = REPR 12 | FALSE);   # (X255: before the end of the line they take the place of a character, as every other; newline steps to the end first) #
@@ -375,12 +394,14 @@ DEF
             line := bigger; line_cap := 2 * line_cap
           FI;
           line_len +:= 1; line_bytes +:= utf8_bytes (c)
-        ELSE line_bytes +:= utf8_bytes (c) - utf8_bytes (line[line_pos + 1])
+        ELSE line_bytes +:= utf8_bytes (c) - utf8_bytes (line[line_pos + 1]); (line_told > line_pos | line_told := line_pos)
         FI;
         line[line_pos +:= 1] := c;
         IF (ends | c = newline_char | FALSE) THEN column := 0 ELSE column +:= 1 FI;
         IF ends OR (appended | line_bytes > 65536 | FALSE) THEN flush_line FI
       OD;
+      held_told (1, line_told, line_len, line)
+      END;
     PROC out_back = (INT n) INT:   # the steps taken: not behind what has been written out #
       BEGIN INT steps = (n < 0 | 0 |: n > line_pos | line_pos | n); line_pos -:= steps; column -:= steps; steps END;
     # (X241) the steps forward taken: not beyond what the line holds #
@@ -405,7 +426,7 @@ DEF
             FI;
             STRING lines = environment ("PA68_OUT_LINES");   # (X76: every line as it ends) #
             BOOL hold = NOT file_terminal (host) AND (lines = "" OR lines = "0");
-            files[host] := (host, TRUE, file_key (host), file_access (host), HEAP [1 : 256] CHAR, 256, 0, 0, 0, hold, 0, 0, 0);
+            files[host] := (host, TRUE, file_key (host), file_access (host), HEAP [1 : 256] CHAR, 256, 0, 0, 0, hold, 0, 0, 0, 0);
             (host > nfiles | nfiles := host); host
       END;
     COMMENT (X151) fopen of the GNU layer, whose flags have GNU Algol 68's values (rt/prelude/ga68compat.a68): file o default
@@ -458,7 +479,8 @@ DEF
               BOOL ends = (appended | c = newline_char OR c = REPR 12 | FALSE);   # (X255: before the end of the line they take the place of a character) #
               IF NOT appended THEN
                 INT at = used OF f - back OF f + 1;
-                bytes OF f +:= utf8_bytes (c) - utf8_bytes ((pending OF f)[at]); (pending OF f)[at] := c; back OF f -:= 1
+                bytes OF f +:= utf8_bytes (c) - utf8_bytes ((pending OF f)[at]); (pending OF f)[at] := c; back OF f -:= 1;
+                (told OF f >= at | told OF f := at - 1)   # (X267) #
               ELSE IF used OF f = cap OF f THEN
                      REF [] CHAR bigger = HEAP [1 : 2 * cap OF f] CHAR; FOR p TO used OF f DO bigger[p] := (pending OF f)[p] OD;
                      pending OF f := bigger; cap OF f := 2 * cap OF f
@@ -471,6 +493,7 @@ DEF
                        | 0);
               failed := e
             OD;
+            held_told (k, told OF f, used OF f, pending OF f);
             failed
       END;
     PROC file_back = (INT k, INT n) INT:   # the steps taken: not behind the start of the line, nor behind what has gone to the host #
@@ -498,7 +521,7 @@ DEF
       unfinished line of a file stays the program's, and the next input may step back in it.  Until X255 it was written out
       there.  The session writes it at its end (files_end), unless a close, a flush or a read of the file came first COMMENT
     PROC run_ends = (INT st, BOOL on) INT:
-      BEGIN flush_line;
+      BEGIN flush_line; (telling | foreign_held (1, line_told); foreign_held_done);   # (X267: a thread that ends the process meanwhile does it: the run comes no further) #
             IF on THEN FOR k FROM 3 TO nfiles DO IF open OF files[k] THEN keep_refusal (k, done_out (k)); keep_refusal (k, flush_file (k)) FI OD
             FI;
             INT now := st;
@@ -1651,6 +1674,10 @@ DEF
             FI;
             tint_of (LENG 1)
       END;
+    { (X267) the task whose path the foreign layer has, for its message where a C function fails (tell_call): told before a call,
+      and again behind a callback, in which other tasks may have called }
+    REF Task told_task := NIL;
+    PROC tell_task = (REF Task task) VOID: IF told_task ISNT task THEN foreign_in_task (task_path (task)); told_task := task FI;
     PROC callback_in = (TINT id, TINT block) TINT:
       IF ncb_calls = 0 THEN tint_of (LENG 1)
       ELSE INT k = SHORTEN long_of_tint (id); REF CbCall top = cb_calls[ncb_calls]; REF Task task = task OF top;
@@ -1681,7 +1708,7 @@ DEF
                                    FI;
                          IF i <= UPB slots OF frame THEN (slots OF frame)[i] := v FI
                        OD;
-                       push_act (task, r, frame, -1); run (task);
+                       push_act (task, r, frame, -1); run (task); tell_task (task);
                        INT st = state OF task;
                        IF st = ts_blocked OR st = ts_calling OR st = ts_waiting THEN
                          IF st = ts_calling THEN orphan_call (task) FI;
@@ -1702,6 +1729,17 @@ DEF
              ESAC
            FI
       FI;
+    COMMENT (X267) what the foreign layer says where a C function fails (spec/foreign_interface.md 5.5; rt/c/pa68ffi.c), told
+      before the call: where it stands and the function's name, once a node; the path of the task that calls, where it is
+      another than the last; and at the first call of all the text that is held (telling, above) COMMENT
+    PROC tell_call = (REF Task task, INT node, INT sym) VOID:
+      BEGIN IF NOT foreign_place (node) THEN foreign_place_texts (node, position (node), symbols[sym]) FI;
+            tell_task (task);
+            IF NOT telling THEN
+              telling := TRUE; held_told (1, line_told, line_len, line);
+              FOR k FROM 3 TO nfiles DO IF open OF files[k] THEN held_told (k, told OF files[k], used OF files[k], pending OF files[k]) FI OD
+            FI
+      END;
     PROC op_foreign = (REF Task task, REF Act act, INT pc) VOID:
       BEGIN Instr in = instrs[pc]; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in; INT node = node OF in;
             REF [] Value args = arguments (act, b, c);
@@ -1782,7 +1820,7 @@ DEF
               FI
             ELIF undefined_arg THEN fail (task, "undefined value", node, "an undefined value is passed to the C function " + symbols[a])
             ELIF function = tint_zero THEN fail (task, "implementation", node, "the C function " + symbols[a] + " is not among the symbols of the reference engine")
-            ELSE foreign_begin; bad_character := FALSE; objects_to_c;
+            ELSE tell_call (task, node, a); foreign_begin; bad_character := FALSE; objects_to_c;
                  PROC mode_of_arg = (INT i) INT: mode OF instrs[extra[b + i - 1]];
                  # a value handed over as an argument, as the C type of its mode #
                  PROC value_argument = (INT am, Value v) VOID:
@@ -4078,6 +4116,7 @@ DEF
     exec_op[io_lend_row] := op_nop_label;   # (X100) nothing to do: the call behind it lends the whole row, laid out with zeros, by the mark (op_foreign, X153) #
     exec_op[io_c_clean] := op_c_clean;
     exec_op[io_callback] := op_callback;
+    foreign_places_begin (more_inputs OF session);   # (X267) #
     foreign_serving_on;   # (X215d) from now on the generic entry hands the callbacks of other threads to the interpreter; (F7) what waits is served by this run's polls and waits #
     exec_op[io_ret] := op_ret;
     exec_op[io_br] := op_br;

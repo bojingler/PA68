@@ -340,8 +340,6 @@ One to three lines each, what is open and where its details are. What has been d
 ### Foreign interface (`spec/foreign_interface.md` section 12)
 
 - [Beta 1] The chapter as a revision candidate (callbacks are built: X215, D119, D120).
-- [1.0] A fault inside a C function ends the program with a message that names the place of the hole (5.5, D140). The
-  handler that catches the end of a stack is where it belongs.
 - [1.0] C's `errno` behind a call, as a routine of the library (5.5, D140): kept for the calling task before the
   runtime's own work can change it, also where the call ran on a helper thread.
 - [later] A hole onto a thread-local object of a C library is refused; lifting the refusal keeps the promise of Beta 1.

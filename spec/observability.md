@@ -138,7 +138,7 @@ Codes have the form `E-FAMILY-n`.
 | `E-MOD-n` | module facility, interfaces, collisions | modules companion |
 | `E-FFI-n` | foreign interface | foreign interface companion |
 | `E-BOOT-n` | bootstrap dialect restrictions (`doc/bootstrap.md`) | this document |
-| `E-RT-n` | runtime diagnostics that are not failure outcomes (resource warnings, abandoned failures) | this document |
+| `E-RT-n` | runtime diagnostics that are not failure outcomes (resource warnings, abandoned failures, a trap in a C function) | this document, companion F §5.5 (`E-RT-2`) |
 | `W-name` | warnings | the table of the warnings below |
 | `F-name` | failure outcomes, by their class (O-3) | Foundation §8.8 |
 
@@ -273,6 +273,7 @@ Tests shall not depend on it.
 | 70 | internal error of the toolchain or runtime (failure class `implementation`) |
 | 71 | resource exhaustion (failure class `resource exhaustion`) |
 | 72 | deadlock (failure class `deadlock`) |
+| none: ended by a signal | a trap in a C function (`E-RT-2`, companion F §5.5), or a signal that was sent; a shell shows 128 and the signal's number |
 | other | chosen by the program through `posix exit` / the system prelude |
 
 #### Why these
@@ -731,7 +732,7 @@ ignores.
 |---|---|
 | O-2.1, O-2.3 | the diagnostic text format and positions |
 | O-2.2, O-3.4 | the severities, and the exit statuses 0 to 3 and 70 to 72 |
-| O-2.4 | every family but `E-SCOPE`, of which no code is given, and `E-RT`, whose code is never issued; the failure classes of O-3.1 but `isolation` |
+| O-2.4 | every family but `E-SCOPE`, of which no code is given; of `E-RT` the code `E-RT-2`; the failure classes of O-3.1 but `isolation` |
 | O-3.1 to O-3.3 | the failure outcome report with the logical task path and the `AWAIT` propagation notes |
 | O-4.1 | the check set but `isolation`; `undefined` where the representation shows it; the names `bounds`, `overflow` and `real` by the option and by the pragmat |
 | O-4.2 | the record in every object, interface and program, `--pa68-record`, and `E-MOD-23`; beside it, in the section `.pa68` of an object and a program, the libraries and the C functions taken for pure |

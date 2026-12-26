@@ -706,7 +706,7 @@ Interfaces, their digests and the mark of trust are there (section 7, and separa
 | intrinsics (`NEST PA68`) outside the units of the standard environment | yes | `E-FFI-8`, but for `callback` and `release callback`, which a program declares for itself (F §4.4) |
 | an unknown intrinsic name inside those units (`E-FFI-7` by F §10) | otherwise | a failure where it is reached, not a refusal (F §12) |
 | the intrinsics `callback`, `release callback`, `stdin`, `stdout`, `stderr` and `errno` (F §6.1) | yes | a program declares the first two (F §6.2); the others are identifiers under `--gnu` |
-| the diagnostic of a fault inside a C function, with the position of the hole (F §5.5) | not provided | the program ends by the system's signal, without a line of PA/68's |
+| the diagnostic of a fault inside a C function, with the position of the call (F §5.5) | yes | `E-RT-2` behind the program's output, on every engine; the process ends by the fault's own signal |
 | C's `errno` read behind a call, by a routine of the library (F §5.5) | not provided | the library has no such routine (below) |
 
 #### `errno`

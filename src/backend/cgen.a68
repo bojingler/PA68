@@ -1309,6 +1309,31 @@ DEF
              "leaq .Lpa_code_lo(%rip), %rdi; leaq .Lpa_code_hi(%rip), %rsi; jmp pa_x_code_ranges@PLT; .popsection; ",
              ".pushsection .init_array; .balign 8; .quad .Lpa_code_register; .popsection", REPR 34, ");"))
     FI;
+    COMMENT (X267) the call of a C function between two stores into the thread's word (pa_c_call in rt/c/pa68rt.h): PA_C_CALL the call's
+      node, PA_C_BACK 0, so that the handler of a fault can name the call in progress (rt/c/pa68par.c, foreign_fault).  On x86-64 each
+      is the one instruction as a statement of the assembler: the C compiler could keep the address of the thread's storage in a
+      register, and between the two holes of a call marked BLOCKING a constituent changes the thread; it could leave a store out
+      behind which another follows, or move one; it does neither with a volatile statement, which stays in its place among calls.
+      (Inline: it reckons one by its lines, and would leave routines it puts in place otherwise; and no word that storage is
+      changed: the frame of a small routine would stay for it.)  Elsewhere they are plain stores.
+      The functions' names stand in the section pa68_calls, an entry a call: its node and the distance to the name COMMENT
+    BOOL calls_c = (runtime_unit | FALSE | BOOL any := FALSE; FOR i TO ni WHILE NOT any DO any := op OF instrs[i] = io_foreign OD; any);
+    IF (calls_c | x86_text | FALSE) THEN
+      STRING quote = REPR 92 + REPR 34;   # inside the text of a string of C #
+      STRING open = ".pushsection pa68_calls," + quote + "a" + quote + ",@progbits";
+      line (("__asm__(", REPR 34, open, "; .Lpa_calls_lo: ; .popsection; .pushsection pa68_calls, 1, ", quote, "a", quote, ",@progbits; .Lpa_calls_hi: ; .popsection; ",
+             ".pushsection .text, 1; .Lpa_calls_register: leaq .Lpa_calls_lo(%rip), %rdi; leaq .Lpa_calls_hi(%rip), %rsi; jmp pa_x_call_names@PLT; .popsection; ",
+             ".pushsection .init_array; .balign 8; .quad .Lpa_calls_register; .popsection", REPR 34, ");"));
+      line (("#define PA_C_CALL(node) __asm__ __inline__ __volatile__(", REPR 34, "movl $", REPR 34, " #node ", REPR 34, ", %%fs:pa_c_call@tpoff", REPR 34, " ::)"));
+      line (("#define PA_C_BACK __asm__ __inline__ __volatile__(", REPR 34, "movl $0, %%fs:pa_c_call@tpoff", REPR 34, " ::)"));
+      { (the entries by the assembler, one a node: a call that the C compiler writes twice has one) }
+      FOR i TO ni DO
+        IF op OF instrs[i] = io_foreign THEN
+          line (("__asm__(", REPR 34, open, "; .long ", wn (node OF instrs[i]), ", 2f - .; .popsection; .pushsection .rodata; 2: .asciz ", quote, symbols[a OF instrs[i]], quote, "; .popsection", REPR 34, ");"))
+        FI
+      OD
+    ELIF calls_c THEN line ("#define PA_C_CALL(node) (pa_c_call = (node))"); line ("#define PA_C_BACK (pa_c_call = 0)")
+    FI;
     { (X222) the ranges of nodes of the units whose checks are other than the compilation's (units read from the interfaces of
       modules compiled for themselves), as the helpers are given the nodes (with the key of an object compiled for linking) }
     PROC apart_ranges = [] INT:
@@ -2650,8 +2675,12 @@ DEF
             FI
           OD;
           line (("  extern ", (is_void (m) | "void" | ctype (m)), " pa_f_", w (i), "(", (UPB args = 0 | "void" | params), ") __asm__(", q (symbols[a]), ");"));
+          IF calls_c THEN line (("  PA_C_CALL(", wn (node OF in), ");")) FI;   # (X267) #
           IF kd (m) = mk_bool THEN def (i, ("(pa_f_", w (i), "(", actuals, ") != 0)"))   # a C truth value is any nonzero byte: TRUE is 1 here (3.1) #
-          ELSE def (i, ("pa_f_", w (i), "(", actuals, ")"));
+          ELSE def (i, ("pa_f_", w (i), "(", actuals, ")"))
+          FI;
+          IF calls_c THEN line ("  PA_C_BACK;") FI;
+          IF kd (m) /= mk_bool THEN
                STRING ts = truths_of (m, reg (i)); IF ts /= "" THEN line ((" ", ts)) FI   # (a structure: its truth values likewise) #
           FI;
           # likewise the truth values the function may have written through a name or into a row behind one: whatever byte it left, TRUE is 1 #

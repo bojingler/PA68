@@ -10,12 +10,14 @@ program itself:
   - a call of a function named by --waits stands between a begin and its end;
   - between a begin and its end stand the loading of arguments, exactly one call, of such a function, and the
     storing of its result: no poll (pa_gc_pending), no other call;
-  - nothing between a begin and its end touches the state of the thread (%fs:): for a constituent of a parallel clause
-    a helper thread runs there, on the constituent's stack (F6b-2);
+  - nothing between a begin and its end touches the state of the thread (%fs:) but the word of the call in progress
+    (X267, pa_c_call): for a constituent of a parallel clause a helper thread runs there, on the constituent's stack
+    (F6b-2), and it is that thread's word which the call sets, to its node right before the call and to 0 right behind;
   - a function named by --plain is called outside every such bracket;
   - there are at least --min bracketed calls.
 With --c-compiler (X153) the C text of the program is read as well: between a statement `pa_h_blocking_begin();` and its
-`pa_h_blocking_end();` stands one call of a C function (`pa_f_N (`, declared there) and nothing of the runtime (no
+`pa_h_blocking_end();` stands one call of a C function (`pa_f_N (`, declared there), between the two stores of the
+thread's word (PA_C_CALL, PA_C_BACK), and nothing of the runtime (no
 `pa_x_` routine, no `free` or `malloc`, no poll): the copy of a row value that is not the program's own is made before
 the bracket and given back behind it there too.
 Usage: waits-check.py [--compiler "PA68C --native [options]"] [--c-compiler "PA68C [options]"] --waits NAME,... [--plain NAME,...] [--min N] FILE"""
@@ -59,18 +61,20 @@ def main():
             c = re.match(r"call\s+(\S+)", t)
             if c and c.group(1) == "pa_x_h_blocking_begin":
                 if inside: bad.append(f"{where}: a begin inside a begin")
-                inside = True; calls = []
+                inside = True; calls = []; order = []
             elif c and c.group(1) == "pa_x_h_blocking_end":
                 if not inside: bad.append(f"{where}: an end without a begin")
                 elif len(calls) != 1 or calls[0] not in waits: bad.append(f"{where}: between a begin and its end stand the calls {calls or 'none'}, not one call of a function that waits")
+                elif order != ["node", "call", "none"]: bad.append(f"{where}: around the call of {calls[0]} the word of the thread is set so: {order}")
                 else: bracketed += 1
                 inside = False
             elif c:
                 name = c.group(1).split("@")[0]
-                if inside: calls.append(name)
+                if inside: calls.append(name); order.append("call")
                 elif name in waits: bad.append(f"{where}: {name} is called outside a begin and its end")
                 if inside and name in plain: bad.append(f"{where}: {name}, whose hole has no mark, is called between a begin and its end")
             elif inside and "pa_gc_pending" in t: bad.append(f"{where}: a poll between a begin and its end")
+            elif inside and re.match(r"movl\s+\$\d+, %fs:pa_c_call@tpoff$", t): order.append("none" if re.match(r"movl\s+\$0,", t) else "node")
             elif inside and "%fs:" in t: bad.append(f"{where}: the state of the thread is touched between a begin and its end: {t[:60]}")
         if inside: bad.append(f"{where}: a begin without its end")
         i = j
@@ -88,14 +92,17 @@ def main():
                     t = t.strip()
                     if t == "pa_h_blocking_begin();":
                         if inside: bad.append(f"C text line {k + 1}: a begin inside a begin")
-                        inside = True; calls = 0; at = k + 1
+                        inside = True; calls = 0; at = k + 1; order = []
                     elif t == "pa_h_blocking_end();":
                         if not inside: bad.append(f"C text line {k + 1}: an end without a begin")
                         elif calls != 1: bad.append(f"C text line {at}: {calls} calls of a C function between a begin and its end")
+                        elif order != ["node", "call", "none"]: bad.append(f"C text line {at}: around the call the word of the thread is set so: {order}")
                         else: c_brackets += 1
                         inside = False
                     elif inside:
-                        if not t.startswith("extern "): calls += len(re.findall(r"\bpa_f_\d+\(", t))
+                        n = 0 if t.startswith("extern ") else len(re.findall(r"\bpa_f_\d+\(", t)); calls += n; order += ["call"] * n
+                        if re.match(r"PA_C_CALL\([1-9]\d*\);$", t): order.append("node")
+                        elif t == "PA_C_BACK;": order.append("none")
                         for word in ("pa_x_", "free(", "malloc(", "pa_gc_pending"):
                             if word in t: bad.append(f"C text line {k + 1}: {word.rstrip('(')} between a begin and its end: {t[:70]}")
                 if inside: bad.append("C text: a begin without its end")

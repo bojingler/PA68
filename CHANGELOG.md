@@ -7,6 +7,11 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-26
 
+- **X267a**: a C function that ends the program by a signal is told: `prog.a68:12:7: error E-RT-2: a segmentation fault (SIGSEGV) while the
+  C function strcpy ran in task main`, behind everything the program has printed, which was lost before. The process still ends by
+  the signal, so a shell, a debugger and a core file see what they saw. A callback, a task, a constituent's call on a thread
+  apart and a session have their own place, whatever the function has done to its stack. A call pays two instructions for it.
+  A fault of the program's own code, a signal sent from outside and a library with handlers of its own are as they were.
 - **X266c**: `tools/pa68-gdb.py`, a package for `gdb`: unions, rows inside rows, routines and futures are written as the
   language has them, rows whose elements lie apart can be printed, and `pa68 tasks`, `pa68 task path`, `pa68 futures`
   and `pa68 environ` tell of the logical tasks and the environs. An installation has it under `share/pa68/gdb`.

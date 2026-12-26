@@ -94,6 +94,16 @@ int64_t pa_x_ffi_link_item(int64_t kind) { if (kind == 4) libraries_named = 1; r
 int64_t pa_x_ffi_link_run(int64_t unused) { (void)unused; return libraries_named ? 3 : 0; }
 int64_t pa_x_ffi_open_error(int64_t k) { return k >= 0 && (uint64_t)k < sizeof no_linker - 1 ? (int64_t)(unsigned char)no_linker[k] : -1; }
 int64_t pa_x_ffi_name(int64_t c) { (void)c; return 0; }
+/* (X267) no C function runs here that could fail: nothing is kept for its message */
+int64_t pa_x_ffi_places_begin(int64_t in_session) { (void)in_session; return 0; }
+int64_t pa_x_ffi_place(int64_t node) { (void)node; return 1; }
+int64_t pa_x_ffi_place_at(int64_t unused) { (void)unused; return 0; }
+int64_t pa_x_ffi_place_name(int64_t node) { (void)node; return 0; }
+int64_t pa_x_ffi_task(int64_t unused) { (void)unused; return 0; }
+int64_t pa_x_ffi_held(int64_t fd, int64_t keep) { (void)fd; (void)keep; return 0; }
+int64_t pa_x_ffi_held_char(int64_t c) { (void)c; return 0; }
+int64_t pa_x_ffi_held_goes(int64_t fd, int64_t n) { (void)fd; (void)n; return 0; }
+int64_t pa_x_ffi_held_done(int64_t unused) { (void)unused; return 0; }
 int64_t pa_x_ffi_path(int64_t c) { (void)c; return 0; }
 int64_t pa_x_ffi_begin(int64_t unused) { (void)unused; return 0; }
 int64_t pa_x_ffi_serving_on(void) { return 0; }

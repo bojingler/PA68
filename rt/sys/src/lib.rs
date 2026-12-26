@@ -577,15 +577,23 @@ pub extern "C" fn pa68_sys_flush_fd(fd: i32) -> i32 {
 /// waited there for the allocator's lock). A file-size limit's signal is held back as at every write of the layer.
 #[no_mangle]
 pub extern "C" fn pa68_sys_exit_now(code: i32, p: *const u8, n: usize) -> ! {
+    extern "C" { fn _exit(code: i32) -> !; }
+    pa68_sys_end_now(p, n);
+    unsafe { _exit(code) }
+}
+/// (X267) The same end but for its last step, which is the caller's: the handler of a fault in a C function writes the lines and
+/// its message here and then lets the signal end the process (rt/c/pa68ffi.c, `pa_x_fault_end`).
+#[no_mangle]
+pub extern "C" fn pa68_sys_end_now(p: *const u8, n: usize) {
     #[cfg(unix)]
     extern "C" {
-        fn _exit(code: i32) -> !; fn write(fd: i32, p: *const std::ffi::c_void, n: usize) -> isize;
+        fn write(fd: i32, p: *const std::ffi::c_void, n: usize) -> isize;
         fn sigemptyset(s: *mut [u64; 16]) -> i32; fn sigaddset(s: *mut [u64; 16], n: i32) -> i32;
         fn pthread_sigmask(how: i32, s: *const [u64; 16], old: *mut [u64; 16]) -> i32;
     }
     ENDING.store(true, Ordering::Relaxed);   // (X151) the readers are not marked (mark_written): this thread may hold their lock
     #[cfg(target_os = "wasi")]
-    extern "C" { fn _exit(code: i32) -> !; fn write(fd: i32, p: *const std::ffi::c_void, n: usize) -> isize; }
+    extern "C" { fn write(fd: i32, p: *const std::ffi::c_void, n: usize) -> isize; }
     #[cfg(unix)]
     let mut set = [0u64; 16];
     #[cfg(unix)]
@@ -596,7 +604,8 @@ pub extern "C" fn pa68_sys_exit_now(code: i32, p: *const u8, n: usize) -> ! {
     let ls = if IN_OUTPUT.with(|f| f.get()) { None } else { lines_at_end() };   // (X260: not given back)
     WRITER.store(process(), Ordering::Relaxed);
     if let Some(ls) = &ls { for l in ls.iter() { all(l.fd, &l.done); all(l.fd, &l.buf); } }
-    unsafe { let _ = write(2, p as *const std::ffi::c_void, n); _exit(code) }
+    std::mem::forget(ls);
+    unsafe { let _ = write(2, p as *const std::ffi::c_void, n); }
 }
 
 /// (X196) What the runtime's aborts at a fault of its own call first (abort_at_fault): the scheduler of shared memory sets it

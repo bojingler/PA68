@@ -200,8 +200,8 @@ more ends with `F-implementation`. Compiled programs pass any number.
 
 ### A fault inside a C function
 
-A C function that reads or writes where it must not ends the program by the signal of the system. PA/68 says nothing
-then: no position, no code.
+A C function that reads or writes where it must not, or calls `abort`, ends the program by the signal of the system. The
+line `E-RT-2` says before which call that was: [When a C function fails](foreign.md#when-a-c-function-fails).
 
 ## What PA/68 accepts beyond the Report
 

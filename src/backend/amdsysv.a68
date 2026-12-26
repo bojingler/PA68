@@ -1400,6 +1400,7 @@ DEF
     PROC visit_values = (Instr in, PROC (INT) VOID f) VOID:
       BEGIN INT nv = operand_values_by (in, extra_name_at, visit_buf, visit_cap); FOR j TO nv DO f (visit_buf[j]) OD END;
     BOOL to_c := FALSE;   { (X100) the call being written is a C function's: the bytes of its arguments that are no value are zeros }
+    INT to_c_node := 0;   { (X267) its node }
     { the pieces of a line: a display at the call (X11).  They are written from here, as emit writes them: handed on to emit, the
       row would be copied once more by a compiler of the bootstrap stage, a quarter of a million times a compilation (X99) }
     PROC put_line = ([] STRING s) VOID:
@@ -1984,9 +1985,23 @@ DEF
             OD;
             IF node >= 0 THEN line (("        movq $", w (node + (node > 0 | node_key | 0)), ", ", int_regs[ni_ + 1])); ni_ +:= 1 FI;
             line (("        movl $", w (ns_), ", %eax"));
-            line (("        call ", target));
+            IF to_c THEN mark_call (target) ELSE line (("        call ", target)) FI;
             IF padded > 0 THEN line (("        addq $", w (padded), ", %rsp")) FI;
             store_result_at (rm, dst)
+      END;
+    { (X267) the call of a C function between two stores into the thread's word (pa_c_call in rt/c/pa68rt.h): the call's node before
+      it and 0 behind it, so that the handler of a fault can name the call in progress (rt/c/pa68par.c, foreign_fault); and an entry of
+      the section pa68_calls: the node and the distance to the function's name, read there alone.  r11 carries no argument and no result.
+      A call marked BLOCKING stores the word of the thread that makes it: both stores stand between the bracket's two holes }
+    PROC mark_call = (STRING target) VOID:
+      BEGIN STRING name = const_label;
+            line (("        movl $", wk (to_c_node), ", ", tls_addr ("pa_c_call", "%r11")));
+            line (("        call ", target));
+            line (("        movl $0, ", tls_addr ("pa_c_call", "%r11")));
+            ro ((name, ":")); ro (("        .string ", REPR 34, target, REPR 34));
+            ro (("        .pushsection pa68_calls,", REPR 34, "a", REPR 34, ",@progbits"));
+            ro (("        .long ", wk (to_c_node), ", ", name, " - ."));
+            ro ("        .popsection")
       END;
     PROC srcs_of = ([] INT args) REF [] STRING: BEGIN REF [] STRING s = HEAP [1 : UPB args] STRING; FOR k TO UPB args DO s[k] := at_val (args[k]) OD; s END;
     PROC emit_call = (STRING target, BOOL with_link, STRING link_expr, [] INT args, [] INT ms, INT rm, INT i) VOID:
@@ -3045,7 +3060,7 @@ DEF
               ELSE srcs[q +:= 1] := at_val (args[j]); ms[q] := (k = mk_ref OR k = mk_proc | int_mode | am)   { (X215) a routine: its trampoline's pointer }
               FI
             OD;
-            to_c := TRUE;   { (X100) the arguments' bytes that are no value are zeros for the function }
+            to_c := TRUE; to_c_node := node OF in;   { (X100) the arguments' bytes that are no value are zeros for the function }
             IF kd (m) = mk_bool THEN   { a C truth value is any nonzero byte: TRUE is 1 here (3.1) }
               emit_call_at (symbols[a], FALSE, "", srcs, ms, -1, m, ""); to_c := FALSE;
               line ("        testb %al, %al"); line ("        setne %al");
@@ -5289,6 +5304,10 @@ DEF
       behind everything else (the read-only data, which come last); an entry of .init_array that registers the range, also
       in a session's objects (run when the object is loaded) }
     line ("        .text"); line (".Lpa_code_lo:");
+    { (X267) the table of the calls of C functions, registered with the code, in an object that has such calls }
+    BOOL calls_c = BEGIN BOOL any := FALSE; FOR i TO ni WHILE NOT any DO any := op OF instrs[i] = io_foreign OD; any END;
+    STRING calls_section = "        .pushsection pa68_calls," + REPR 34 + "a" + REPR 34 + ",@progbits";
+    IF calls_c THEN line (calls_section); line (".Lpa_calls_lo:"); line ("        .popsection") FI;
     Text head = text, head_ro = rodata, head_th = thunks;   { the descriptors and the file names so far, in their buffers: the tail gets new ones (start_chunk) }
     RoutineText no_chunk = ("", "", "");
     [] RoutineText chunks = DPAR FOR r TO nr DO (own_routine (r) AND NOT is_capture (r) | (live[r] | emit_chunk (r) | stub_chunk (r)) | no_chunk) OD;   { each routine's chunk from a fresh state: the map R0 runs in parallel }
@@ -5355,7 +5374,9 @@ DEF
     line (("        .section .init_array,", REPR 34, "aw", REPR 34)); line ("        .balign 8"); line ("        .quad .Lpa_code_register");
     line ("        .text"); line (".Lpa_code_register:"); line ("        subq $8, %rsp");
     line ("        leaq .Lpa_code_lo(%rip), %rdi"); line ("        leaq .Lpa_code_hi(%rip), %rsi");
-    line ("        call pa_x_code_ranges@PLT"); line ("        addq $8, %rsp"); line ("        ret");
+    line ("        call pa_x_code_ranges@PLT");
+    IF calls_c THEN line ("        leaq .Lpa_calls_lo(%rip), %rdi"); line ("        leaq .Lpa_calls_hi(%rip), %rsi"); line ("        call pa_x_call_names@PLT") FI;
+    line ("        addq $8, %rsp"); line ("        ret");
     IF isa OF cpu > floor OF cpu AND NOT pic THEN
       [] STRING level_names = ("x86-64", "x86-64-v2", "x86-64-v3", "x86-64-v4");
       INT want = (isa OF cpu > 3 | 3 | isa OF cpu);
@@ -5505,6 +5526,7 @@ DEF
       INT done := 0;
       WHILE done < nwork DO INT m = desc_work[done +:= 1]; names_in (buf OF head_ro, desc_at[m], desc_end[m]) OD
     FI;
+    IF calls_c THEN ro (calls_section); ro (".Lpa_calls_hi:"); ro ("        .popsection") FI;   { (X267) }
     ro ("        .text"); ro (".Lpa_code_hi:");   { (X203b) the end of the object's code: nothing of .text follows }
     Text debug := new_text;   { (X266) the debug information, behind everything else }
     IF debugging THEN

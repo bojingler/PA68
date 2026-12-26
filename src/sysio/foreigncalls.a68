@@ -65,6 +65,10 @@ DEF
           c_lookup (tint_zero)
     END;
 
+  { a text for the routines that take one (the path of a file, a name), a character at a time }
+  PROC path_given = (STRING path) VOID:
+    BEGIN VOID (c_begin (tint_zero)); FOR i FROM LWB path TO UPB path DO VOID (c_path (tint_of (LENG ABS path[i]))) OD END;
+
   { a call in the making: begin, the arguments in their order, then one of the calls }
   PUB PROC foreign_begin = VOID: VOID (c_begin (tint_zero));
   PUB PROC foreign_int = (TINT v) VOID: VOID (c_int (v));                { an integral argument, extended as its C type asks }
@@ -131,6 +135,27 @@ DEF
   PUB PROC foreign_address_bits = INT: SHORTEN long_of_tint (c_address_bits (tint_zero));
   PUB PROC foreign_get_long_real = (TINT address) LONG REAL: long_real_taken (c_get_long_real (address));
 
+  { (X267) for the message at a fault inside the function (spec/foreign_interface.md 5.5; rt/c/pa68ffi.c), before the call it is
+    about: foreign_place names the node of the call, FALSE where the texts of that node are not known yet and
+    foreign_place_texts gives them (its position, the function's name); foreign_in_task the path of the task that calls,
+    which holds until another is given.  A run begins with foreign_places_begin.  foreign_held hands over text of a
+    descriptor that is not written: its first `keep` characters stay as they were given, foreign_held_char puts one
+    behind them.  foreign_held_goes says that the first n characters are written now, by the caller.  Behind either
+    foreign_held_done: until then a thread that fails and ends the process waits }
+  PROC (TINT) TINT c_place = NEST C "pa_x_ffi_place", c_place_at = NEST C "pa_x_ffi_place_at", c_place_name = NEST C "pa_x_ffi_place_name",
+                   c_places_begin = NEST C "pa_x_ffi_places_begin", c_task = NEST C "pa_x_ffi_task", c_held_char = NEST C "pa_x_ffi_held_char",
+                   c_held_done = NEST C "pa_x_ffi_held_done";
+  PROC (TINT, TINT) TINT c_held = NEST C "pa_x_ffi_held", c_held_goes = NEST C "pa_x_ffi_held_goes";
+  PUB PROC foreign_places_begin = (BOOL in_session) VOID: VOID (c_places_begin (tint_of (LENG (in_session | 1 | 0))));
+  PUB PROC foreign_place = (INT node) BOOL: c_place (tint_of (LENG node)) /= tint_zero;
+  PUB PROC foreign_place_texts = (INT node, STRING at, STRING name) VOID:
+    BEGIN path_given (at); VOID (c_place_at (tint_zero)); path_given (name); VOID (c_place_name (tint_of (LENG node))) END;
+  PUB PROC foreign_in_task = (STRING path) VOID: BEGIN path_given (path); VOID (c_task (tint_zero)) END;
+  PUB PROC foreign_held = (INT fd, INT keep) VOID: VOID (c_held (tint_of (LENG fd), tint_of (LENG keep)));
+  PUB PROC foreign_held_char = (CHAR c) VOID: VOID (c_held_char (tint_of (LENG ABS c)));
+  PUB PROC foreign_held_goes = (INT fd, INT n) VOID: VOID (c_held_goes (tint_of (LENG fd), tint_of (LENG n)));
+  PUB PROC foreign_held_done = VOID: VOID (c_held_done (tint_zero));
+
   { a structure by value (spec/foreign_interface.md 3.1): the caller of this module lays it out in lent storage as C has it
     and says how the platform's convention classifies its eightbytes (the codes of CABI: 0 none, 1 an integer register,
     2 a real register, 3 the x87 stack, 4 memory).  As an argument it goes into the registers of its classes when each
@@ -184,8 +209,6 @@ DEF
 
   { the libraries of link pragmats (spec/foreign_interface.md 7): the file loaded into the process, by its path or, for a
     bare file name, by the system's search; whether a library of that name is part of the process already }
-  PROC path_given = (STRING path) VOID:
-    BEGIN VOID (c_begin (tint_zero)); FOR i FROM LWB path TO UPB path DO VOID (c_path (tint_of (LENG ABS path[i]))) OD END;
   PUB PROC foreign_open = (STRING file) BOOL: BEGIN path_given (file); c_open (tint_zero) /= tint_zero END;
   PUB PROC foreign_loaded = (STRING name) BOOL: BEGIN path_given (name); c_loaded (tint_zero) /= tint_zero END;
   { (X235) the system's text of why the last load did not take its file (dlerror's), "" where it did; its bytes are taken

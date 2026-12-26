@@ -40,7 +40,7 @@ Section 12 says what of this document is implemented.
 | [9](#9-worked-examples) | four examples | [9.1](#91-a-system-call-through-the-c-library), [9.2](#92-a-function-meant-to-write-into-a-text), [9.3](#93-a-callback), [9.4](#94-an-intrinsic) |
 | [10](#10-diagnostics) | the diagnostic codes, and the tests of the callbacks | [10.1](#101-the-codes), [10.2](#102-the-tests-of-the-callbacks) |
 | [11](#11-bootstrap-subset) | what GNU Algol 68 implements | [11.1](#111-what-gnu-algol-68-implements), [11.2](#112-what-stage-0-sources-do) |
-| [12](#12-implementation-status) | what PA/68 provides, and how | [12.1](#121-intrinsics), [12.2](#122-calls-of-c-functions), [12.3](#123-the-bytes-that-are-no-value), [12.4](#124-the-mark-pure), [12.5](#125-the-mark-blocking), [12.6](#126-a-constituent-inside-a-call-marked-blocking), [12.7](#127-the-wait-for-the-standard-input), [12.8](#128-output-and-c-functions), [12.9](#129-libraries-the-link-of-a-compiled-program), [12.10](#1210-libraries-an-engine-that-loads), [12.11](#1211-libraries-data-and-the-allocator), [12.12](#1212-libraries-what-stays-different-under-an-engine-that-loads), [12.13](#1213-libraries-what-they-see-of-pa68), [12.14](#1214-libraries-the-interactive-engine-and-its-sessions), [12.15](#1215-libraries-their-own-dependencies), [12.16](#1216-libraries-the-names-of-the-runtime), [12.17](#1217-libraries-the-lines-of-a-refused-link), [12.18](#1218-the-compiler-as-a-client), [12.19](#1219-texts), [12.20](#1220-c-objects), [12.21](#1221-routines-as-parameters), [12.22](#1222-not-provided) |
+| [12](#12-implementation-status) | what PA/68 provides, and how | [12.1](#121-intrinsics), [12.2](#122-calls-of-c-functions), [12.3](#123-the-bytes-that-are-no-value), [12.4](#124-the-mark-pure), [12.5](#125-the-mark-blocking), [12.6](#126-a-constituent-inside-a-call-marked-blocking), [12.7](#127-the-wait-for-the-standard-input), [12.8](#128-output-and-c-functions), [12.9](#129-libraries-the-link-of-a-compiled-program), [12.10](#1210-libraries-an-engine-that-loads), [12.11](#1211-libraries-data-and-the-allocator), [12.12](#1212-libraries-what-stays-different-under-an-engine-that-loads), [12.13](#1213-libraries-what-they-see-of-pa68), [12.14](#1214-libraries-the-interactive-engine-and-its-sessions), [12.15](#1215-libraries-their-own-dependencies), [12.16](#1216-libraries-the-names-of-the-runtime), [12.17](#1217-libraries-the-lines-of-a-refused-link), [12.18](#1218-the-compiler-as-a-client), [12.19](#1219-texts), [12.20](#1220-c-objects), [12.21](#1221-routines-as-parameters), [12.22](#1222-not-provided), [12.23](#1223-a-trap-in-a-c-function) |
 
 ---
 
@@ -819,8 +819,17 @@ Foreign code has no failure outcomes.
 
 A trap in foreign code (invalid access, arithmetic fault) is not a PA/68 failure of class `implementation`.
 
-The runtime's handlers report the position of the enclosing hole if they can and terminate the process with a
-diagnostic. No postlude runs (companion document M §3.4).
+#### A trap
+
+The runtime's handlers report the position of the call if they can, with the code `E-RT-2`. Then the trap's own signal
+ends the process. The status is the system's, as for a C program: none of PA/68's stands for it.
+
+What the program has written comes before the diagnostic. No postlude runs (companion document M §3.4) and no book is
+written.
+
+A signal that somebody sent to the process is no trap. A handler that foreign code has set takes the trap instead.
+
+#### Errors by convention
 
 Error reporting by convention (return values, `errno`) is the program's business.
 
@@ -2299,3 +2308,49 @@ the collector").
 ### 12.22 Not provided
 
 Variadic C functions have no mapping at all: a hole's mode fixes the number of parameters.
+
+### 12.23 A trap in a C function
+
+The signals are `SIGSEGV`, `SIGBUS`, `SIGILL`, `SIGFPE` and `SIGABRT`. The line names the call and the function; for a
+hole called through a routine value it names the hole.
+
+```text
+prog.a68:12:7: error E-RT-2: a segmentation fault (SIGSEGV) while the C function strcpy ran in task main
+```
+
+#### Which call it is
+
+| The trap comes | What is told |
+|---|---|
+| in the function, however deep in its own calls, on whatever thread the call runs | that call |
+| in a function that a callback has called | the call in the callback |
+| in the function, behind a callback | the outer call |
+| in a thread that a C library began | that it is one, without a place |
+| in a library's handler of a signal that interrupts a function | the call of that function |
+
+Every engine keeps the call in progress apart from the stack. So the line holds where the function has written over the
+stack, or runs on a stack of its own.
+
+C's `longjmp` over a callback is outside this rule: the line may name the call that has jumped, or none comes.
+
+#### What is no trap of a C function
+
+- a fault of the program's own code or of the runtime, also inside a callback;
+- a signal from another process, or one that the program sends itself by `kill`;
+- a fault in the child of a `fork`, whose output is its parent's.
+
+Then the signal ends the process as it does without PA/68: no line is written, and the output held back is lost. A trap
+whose signal the function itself holds back ends the process so too.
+
+The end of the stack inside a C function is `F-resource-exhaustion`.
+
+#### Handlers and sessions
+
+A library that has set a handler for one of the signals, in a constructor or later, keeps it. It is called as the system
+would call it.
+
+Where several calls fail at one moment, one of them is told.
+
+A session ends with the process, on both engines, and a second line says so.
+
+What C itself holds in the buffers of its streams is lost, as in a C program.

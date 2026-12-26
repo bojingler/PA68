@@ -424,6 +424,7 @@ machine.
 | 70 | a fault or a limit of the implementation (`F-implementation`, `E-IR-1`), or a processor that is too old |
 | 71 | the program ran out of stack or memory, or asked for a row that no memory can hold (`F-resource-exhaustion`) |
 | 72 | every task of the program waits, and nothing can wake one (`F-deadlock`) |
+| 128 and a signal's number, as a shell shows it | the signal ended the program: a C function that it called has failed (`E-RT-2`), or somebody sent it. 139 is a segmentation fault, 134 an abort |
 
 The tools that dump a pass and the neutralizer use them too.
 

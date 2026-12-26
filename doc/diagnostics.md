@@ -120,6 +120,7 @@ are often consequences of the first.
 | native emitter | `src/backend/amdsysv.a68` | the intermediate representation, into native text; its code is a refusal of what the text cannot hold | `pa68c --native` |
 | interfaces | `src/backend/interfaces.a68` | the interface of a packet that is compiled for linking (spec/modules.md section 10) | `pa68c --module` |
 | neutralizer | `src/boot/neutralize.a68` | [the bootstrap dialect](bootstrap.md) of the compiler's own sources | `pa68neutralize` |
+| runtime | `rt/c/pa68ffi.c` | the signals that end a program | — |
 
 ## Lexical (`E-LEX`)
 
@@ -448,6 +449,7 @@ The form that the neutralizer knows is `FOR id [FROM u] [BY u] TO u DO body OD`,
 | Code | Meaning | Said by | Shown by |
 |---|---|---|---|
 | `E-RT-1` | **a replayed run that takes another action than the one recorded** (spec/observability.md, `PA68_REPLAY`). Recording and replay are not built | never issued | — |
+| `E-RT-2` | **a C function that ends the process by a signal**: a segmentation fault, a bus error, an illegal instruction, an arithmetic fault, an abort. The line names the call and the function: [what it tells and what to do](foreign.md#when-a-c-function-fails) | runtime | `tests/ffi/faults/faults.a68` |
 
 ## Warnings (`W-`)
 

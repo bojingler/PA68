@@ -1054,6 +1054,7 @@ newline mends the line, whatever it yields (`doc/transput.md`).
 |---|---|---|---|
 | a hole onto C whose required mode does not agree with the type of the C function or object (`spec/foreign_interface.md` §2.1) | none but whether the mode has a C type (`E-FFI-2`) | undefined behaviour outside the language | none |
 | C code that keeps the address of storage lent to it beyond the call (`spec/foreign_interface.md` §4.1) | none: it cannot be checked (`E-FFI-3` is never issued) | undefined behaviour outside the language | none |
+| a trap in a C function: an invalid access, an arithmetic fault, an abort (`spec/foreign_interface.md` §5.5) | the system's signal | the diagnostic `E-RT-2`, then the signal ends the process | none |
 
 ### The scope of a heap name
 

@@ -1,0 +1,81 @@
+COMMENT the faults of tests/tools/faults-check.py: C functions that end the process by a signal, called from every place of a program that
+  a call can stand in (spec/foreign_interface.md 5.5).  The first argument is the case, the second the kind of the fault
+  (tests/ffi/libs/faults.c: 0 a segmentation fault, 1 a bus error, 2 an illegal instruction, 3 a division by zero, 4 an
+  abort, 5 a call of no code, 6 to 9 a stack written over).  Before the fault the program holds a finished line and an
+  unfinished one of its standard output, and in case 15 of a file besides COMMENT
+BEGIN
+  PR link "pa68ffifaults" PR
+  PROC (INT, INT) INT c_fail = NEST C "faults_fail", c_late = NEST BLOCKING C "faults_late", c_together = NEST BLOCKING C "faults_together";
+  PURE PROC (INT, INT) INT c_pure = NEST PURE C "faults_fail";
+  PURE PROC (INT) INT c_plain = NEST PURE C "faults_plain";
+  PROC (PROC (INT) INT, INT) INT c_apply = NEST C "faults_apply";
+  PROC (PROC (INT) INT, INT, INT) INT c_after = NEST C "faults_after", c_after_late = NEST BLOCKING C "faults_after";
+  PROC (INT) INT c_thread = NEST C "faults_thread", c_handled = NEST C "faults_handled", c_raise = NEST C "faults_raise", c_kill = NEST C "faults_kill",
+                 c_child = NEST C "faults_child", c_overflow = NEST C "faults_overflow", c_wait = NEST BLOCKING C "faults_wait",
+                 c_tail = NEST C "faults_tail", c_named = NEST C "pa68_faults_user", c_as_ours = NEST C "pa_x_faults_user", c_late_overflow = NEST BLOCKING C "faults_overflow";
+  PROC (INT, INT) INT c_small = NEST C "faults_small";
+  PROC INT c_no_core = NEST C "faults_no_core"; PROC (INT, INT, INT) INT c_of_the_runtime = NEST C "pa_x_ffi_put_int";
+  MODE Eight = STRUCT (INT a, b, c, d, e, f, g, h), Many = STRUCT (Eight a, b, c, d, e, f, g, h), Large = STRUCT (Many a, b, c, d, e, f, g, h),
+       Huge = STRUCT (Large a, b, c, d, e, f, g, h);
+  PROC (PROC (REF Huge) INT, INT) INT c_give_huge = NEST C "faults_give";
+  PROC (PROC (REF INT) INT, INT) INT c_give = NEST C "faults_give";
+  PROC argument = (INT k) INT: IF argc < k THEN 0 ELSE INT n := 0; STRING s = argv (k); FOR i TO UPB s DO n := 10 * n + ABS s[i] - ABS "0" OD; n FI;
+  PROC shown = (STRING what, INT n) VOID: print ((what, whole (n, 0), " "));
+  INT which = argument (2), kind = argument (3);
+  print (("one line", newline, "and "));
+  PROC deep = (INT n) INT: (n = 0 | c_fail (kind, 3) | 1 + deep (n - 1));
+  PROC alike = (INT p) INT: CASE p IN c_fail (kind, which), c_fail (kind, which) OUT 0 ESAC;
+  CASE which IN
+    # 1: under routines # shown ("deep", deep (5) + c_plain (1)),
+    # 2: the hole as a value # BEGIN PROC (INT, INT) INT f := c_late; f := c_fail; shown ("value", f (kind, 1)) END,
+    # 3: in a callback # shown ("callback", c_apply ((INT v) INT: c_fail (kind, v), 2)),
+    # 4: behind a callback that has called C # shown ("after", c_after ((INT v) INT: c_plain (v) + c_plain (v), 5, kind)),
+    # 5: in an iteration # BEGIN [1 : 20] INT r := DPAR FOR i TO 20 DO (i = 7 | c_pure (kind, 1) | c_plain (i)) OD; shown ("loop", r[7]) END,
+    # 6: in a future # BEGIN FUT INT f = ASYNC (c_pure (kind, 2)); shown ("future", AWAIT f) END,
+    # 7: on a helper, another constituent beside # PAR (shown ("late", c_late (kind, 300)), BEGIN print (("beside", newline, "half ")); c_wait (1) END),
+    # 8: in a thread of the library # shown ("thread", c_thread (kind)),
+    # 9: taken by the library itself # BEGIN shown ("handled", c_handled (kind)); shown ("again", c_plain (kind)) END,
+    # 10: raised by the function # shown ("raise", c_raise ((kind = 0 | 11 | 6))),
+    # 11: sent to the process # shown ("kill", c_kill ((kind = 0 | 11 | 6))),
+    # 12: in the child of a fork # shown ("child", c_child (kind)),
+    # 13: in the program itself, in a callback # shown ("name", c_give ((REF INT r) INT: r, 8 * c_plain (0))),
+    # 14: the end of the stack in a function # shown ("overflow", c_overflow (1)),
+    # 15: with a file held # BEGIN
+        INT fd = fcreate (getenv ("TMPDIR") + "/held.txt", file_o_wronly);
+        VOID (fputs (fd, "a finished line" + REPR 10 + "an open one"));
+        shown ("file", c_fail (kind, 0))
+      END,
+    # 16: every iteration at once # BEGIN [1 : 64] INT r := DPAR FOR i TO 64 DO c_pure (kind, 1) OD; shown ("all", r[7]) END,
+    # 17: behind another call, whose address the stack still has # BEGIN INT first = c_plain (0); shown ("misled", c_fail (kind, first + 1)) END,
+    # 18: the function goes to no code as its last act # BEGIN INT ready = c_no_core; shown ("tail", c_tail (kind + ready)) END,
+    # 19: in a routine of the C library that the program's own code in a callback has called, for the copy of 32 KB # shown ("copy", c_give_huge ((REF Huge r) INT: BEGIN Huge own := r; a OF a OF a OF a OF own END, 8)),
+    # 20: one of two calls that are written alike # shown ("alike", alike ((kind = 0 | 1 | 2))),
+    # 21: a line written over several calls, and stepped back in # BEGIN
+        FILE f; VOID (establish (f, getenv ("TMPDIR") + "/held.txt", stand_out_channel, 1, 10, 80)); INT n := 0;
+        put (f, ("the first", newline, "abc")); n +:= c_plain (0); put (f, ("def", newline, "ghi")); n +:= c_plain (0);
+        backspace (f); backspace (f); put (f, "XYZ"); print ("then "); n +:= c_plain (0); backspace (stand_out); print ("; "); put (f, "."); IF kind = 0 THEN put (f, newline) FI; shown ("line", n + c_fail (kind, 1))
+      END,
+    # 22: a file closed, and another behind it under the same number # BEGIN
+        INT fd = fcreate (getenv ("TMPDIR") + "/closed.txt", file_o_wronly); VOID (fputs (fd, "whole")); INT n = c_plain (0); VOID (fputs (fd, " once")); VOID (fclose (fd));
+        INT next = fcreate (getenv ("TMPDIR") + "/held.txt", file_o_wronly); shown ("next", (next = fd | c_fail (kind, n) | 0))
+      END,
+    # 23: behind a callback that has printed # shown ("printed", c_after ((INT v) INT: BEGIN print (("from it", newline, "and there ")); v END, 5, kind)),
+    # 24: on a helper while another constituent computes, which has printed # PAR (shown ("late", c_late (kind, 300)), BEGIN c_wait (1); print ("computing "); INT n := 1; WHILE n > 0 DO n := 1 + n MOD 7 OD END),
+    # 25: with a small signal stack # shown ("small", c_small (kind, 1)),
+    # 26: several calls at once # PAR (shown ("a", c_together (kind, 6)), shown ("b", c_together (kind, 6)), shown ("c", c_together (kind, 6)), shown ("d", c_together (kind, 6)),
+                                        shown ("e", c_together (kind, 6)), shown ("f", c_together (kind, 6))),
+    # 27: named as the runtime's functions are # (kind = 0 | shown ("named", c_named (kind)) | shown ("as ours", c_as_ours (kind))),
+    # 28: the end of the stack in a function that a helper runs # PAR (shown ("overflow", c_late_overflow (1)), print ("beside ")),
+    # 29: on a helper, behind a callback that came home and has called C # PAR (shown ("home", c_after_late ((INT v) INT: BEGIN print ("at home "); c_plain (v) END, 5, kind)), c_wait (1)),
+    # 30: the same, in the callback # PAR (shown ("at home", c_after_late ((INT v) INT: c_fail (kind, v), 5, kind)), c_wait (1)),
+    # 31: in a function of the runtime's, which is no C function of the program's # shown ("of the runtime", c_of_the_runtime (8, 8, 1)),
+    # 32: a long line behind a finished one that has gone out # BEGIN
+        INT fd = fcreate (getenv ("TMPDIR") + "/held.txt", file_o_wronly); VOID (fputs (fd, "abc" + REPR 10 + "de")); INT n = c_plain (0);
+        VOID (fputs (fd, "f" + REPR 10 + "gh")); INT m = c_plain (0); VOID (fputs (fd, 300 * "x")); shown ("long", c_fail (kind, n + m - 1))
+      END,
+    # 33: behind a callback in which tasks have called C # shown ("behind tasks", c_after ((INT v) INT:
+        IF kind = 0 THEN [1 : 3] INT r := DPAR FOR i TO 3 DO c_plain (i) OD; r[1] ELSE FUT INT f = ASYNC (c_plain (v)); AWAIT f FI, 5, kind))
+  OUT print ("no case")
+  ESAC;
+  print (("the end", newline))
+END

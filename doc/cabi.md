@@ -190,7 +190,7 @@ together in memory first, that load would wait for both stores.
 | State | Where it is |
 |---|---|
 | the column of the output, `errno`, the table of descriptors (`PA_STATE`) | declared in the header, defined by the program's text (`PA_PROGRAM`) |
-| ages, data stack, task path, the chain of frames (`PA_TLS`) | thread-local, one for each worker; a native program reads them as `%fs:name@tpoff` |
+| ages, data stack, task path, the chain of frames, the C function that runs (`PA_TLS`) | thread-local, one for each worker; a native program reads them as `%fs:name@tpoff` |
 
 `main` calls `pa68rt_init`, which elaborates the units of the runtime core that its exports need, before the program's
 modules: [The units of a runtime core](native/frames.md#the-units-of-a-runtime-core).

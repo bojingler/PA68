@@ -64,6 +64,7 @@ extern char **environ;
 
 #define VEC_DEVICES 8
 #define VEC_SITES 1024
+extern void pa_x_thread_known(void) __attribute__((weak));   /* (X267: rt/c/pa68par.c) the thread is the runtime's, not a library's */
 extern const char pa_vec_default[] __attribute__((weak));          /* pa68c --vec=LIST: the executable's default */
 extern const char pa_vec_memory_default[] __attribute__((weak));   /* pa68c --vec-memory=AMOUNT */
 
@@ -388,7 +389,7 @@ static const pa_vec_backend *backend_named(const char *word) {
 static int runs_bodies(int i), body_runner(int i);   /* (V7b) below, with the bodies */
 extern uint8_t pa_vec_bodies;    /* (V7b) pa68par.c: a device that runs bodies is attached (a loop with an entry then asks the layer) */
 static void *attach_main(void *arg) {
-  (void)arg;
+  (void)arg; if (pa_x_thread_known) pa_x_thread_known();
   pa_vec_item items[PA_VEC_ITEMS]; int n = pa_vec_parse_list(list_text, items, PA_VEC_ITEMS);
   if (n < 0) { note("the list %s is not understood: nothing is attached", list_text, NULL); n = 0; }
   for (int i = 0; i < n; i++) {

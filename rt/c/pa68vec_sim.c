@@ -52,6 +52,7 @@
 #include "pa68vec.h"
 #define PA_OCLC_BUILDER
 #include "pa68vec_oclc.h"
+extern void pa_x_thread_known(void) __attribute__((weak));   /* (X267: rt/c/pa68par.c) the thread is the runtime's, not a library's */
 
 #define SIM_ALIGN ((size_t)1 << 18)   /* the collector's granule: an arena lies at a multiple of it */
 #define SIM_ARENAS 256
@@ -816,7 +817,7 @@ static void serve_home(sim_dev *s) {   /* (V8a) the first of the moves home of e
   pthread_mutex_lock(&s->mu); s->home_ran++; free(j); pthread_cond_broadcast(&s->idle);
 }
 static void *sim_thread(void *arg) {
-  sim_dev *s = arg;
+  sim_dev *s = arg; if (pa_x_thread_known) pa_x_thread_known();
   pthread_mutex_lock(&s->mu);
   for (;;) {
     while (!s->head && !s->home_head && !s->stop) pthread_cond_wait(&s->cv, &s->mu);

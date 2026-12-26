@@ -175,6 +175,54 @@ The program is refused with status 3, and nothing of it runs.
 | no directory can be made for the link | let `TMPDIR` name a directory that can be written |
 | the link failed; the linker says: | the linker's own words follow |
 
+## When a C function fails
+
+A C function that reads or writes where it must not, divides an integer by zero or calls `abort` ends the program. PA/68
+writes out what the program has printed and says which call it was:
+
+```text
+prog.a68:12:7: error E-RT-2: a segmentation fault (SIGSEGV) while the C function strcpy ran in task main
+```
+
+The position is that of the call, whatever the function has done to the stack. For a hole that is called through a routine
+variable or a parameter it is the hole's.
+
+### How the program ends
+
+The signal ends it, as it ends a C program. So a shell shows 139 for a segmentation fault and 134 for an abort. A
+debugger and a core file show the instruction in the C function.
+
+Like every end of a program it waits until the reader of a full pipe takes the output. Where two threads have failed it
+does not wait for good, and may end without the line.
+
+It is no failure of the program's: no postlude runs, and nothing of a book is written. A session ends with it.
+
+### What C still holds
+
+What the C function has given to `printf` and the like is lost where it still lies in C's own buffer. A C function that
+prints calls `fflush`.
+
+### What the line cannot know
+
+It names the call that is in progress. Usually that function has failed. It has not where
+
+- a signal handler of a library, for a timer perhaps, has interrupted it and has failed itself;
+- C has left a callback by `longjmp`. Then the line may name a call that has ended, or none comes.
+
+Where a library's own thread has failed, the line says `in a thread that a C library began`, without a position.
+
+### When there is no line
+
+A fault of the program's own code or of the runtime is not told as C's, even where a C function has caused it by what it
+has written.
+
+Neither is a signal that another process has sent, or that the program has sent itself by `kill`.
+
+A library that handles these signals itself keeps its handler, and nothing is told where it does.
+
+A fault in a function that holds the signals back ends the program at once. The line does not come, and output that was
+still held is lost.
+
 ## Functions that are taken for pure
 
 A hole marked `PURE` (`NEST PURE C "name"`) is the programmer's word that the C function is pure. No compiler can check

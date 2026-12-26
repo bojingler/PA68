@@ -71,6 +71,14 @@ static int on_user_stack(uintptr_t sp);                          /* (X210) below
    system's map of the process (main_stack_bounds): the band of X203 above, which takes in the kernel's gap on either
    side, is where a fault counts as the end, not how much is left. */
 extern void pa68_sys_exit_now(int32_t code, const uint8_t *message, size_t length) __attribute__((noreturn));
+/* (X267) rt/c/pa68ffi.c: the parts of a fault's end that the reference interpreter uses too */
+extern void pa_x_fault_watch(void (*handler)(int, siginfo_t *, void *));
+extern int pa_x_fault_sent(const siginfo_t *si);
+extern int pa_x_ffi_fault(int sig, siginfo_t *si);
+extern void pa_x_ffi_stack_end(int sig, const siginfo_t *si);
+extern int pa_x_runtime_name(const char *name);
+extern void pa_x_fault_leave(int sig, siginfo_t *si);
+extern void pa_x_fault_end(int sig, siginfo_t *si, const char *place, const char *name, const char *path, int in_session);
 #define ALT_STACK ((size_t)256 << 10)
 #define STACK_GUARD ((size_t)1 << 20)          /* below a worker's stack and a constituent's: a frame is smaller, so it cannot step over */
 static int fiber_stack_end(uintptr_t at, uintptr_t sp);   /* below: 1 the end of the fiber's stack sp lies in, 0 elsewhere in it, -1 no fiber's */
@@ -239,7 +247,9 @@ static void __attribute__((noreturn)) exhausted_end(int fiber) {   /* (nothing a
   pa68_sys_exit_now(71, (const uint8_t *)line, strlen(line));
 }
 extern int pa_x_vec_fault(void *address) __attribute__((weak));   /* (X172c) the layer of devices, where a program has it */
+static void foreign_fault(int sig, siginfo_t *si, void *context);   /* (X267) below: a fault that is not the stack's end */
 static void stack_fault(int sig, siginfo_t *si, void *context) {
+  if (sig != SIGSEGV) { foreign_fault(sig, si, context); return; }
   if (pa_x_vec_fault && pa_x_vec_fault(si->si_addr)) return;   /* (X172c) shared memory a device held: brought home, the instruction runs again */
   uintptr_t at = (uintptr_t)si->si_addr, sp = (uintptr_t)((ucontext_t *)context)->uc_mcontext.gregs[REG_RSP];
   /* (X203) the stack in use: the thread's own, a fiber's, or none known (the main thread's without a limit: Q6) */
@@ -265,18 +275,24 @@ static void stack_fault(int sig, siginfo_t *si, void *context) {
     }
     exhausted_end(fiber);
   }
-  signal(sig, SIG_DFL);   /* not the stack: the instruction faults again, and the system ends the program */
+  pa_x_ffi_stack_end(sig, si);           /* (of a thread that the reference interpreter began for a call) */
+  foreign_fault(sig, si, context);       /* not the stack */
 }
+static __thread int knows_thread = 0;   /* (X267) the thread is one of the runtime's */
+void pa_x_thread_known(void) { knows_thread = 1; }   /* (a thread of the runtime's in which no code of the program runs) */
 static void alt_stack(void) {   /* for the calling thread, once */
   stack_t ss; ss.ss_sp = malloc(ALT_STACK); ss.ss_size = ALT_STACK; ss.ss_flags = 0;
   if (ss.ss_sp) sigaltstack(&ss, NULL);
+  knows_thread = 1;
 }
+static struct sigaction segv_before;   /* (X267) a library's own handler, which a constructor of it has set before the program began */
 static void watch_stacks(void) {   /* once, in the main thread */
   struct rlimit lim; main_unlimited = getrlimit(RLIMIT_STACK, &lim) == 0 && lim.rlim_cur == RLIM_INFINITY; on_main_thread = 1;
   if (!main_unlimited) note_own_stack(1);   /* (X203) */
   struct sigaction sa; memset(&sa, 0, sizeof sa);
   sa.sa_sigaction = stack_fault; sa.sa_flags = SA_SIGINFO | SA_ONSTACK; sigemptyset(&sa.sa_mask);
-  alt_stack(); sigaction(SIGSEGV, &sa, NULL);
+  alt_stack(); sigaction(SIGSEGV, &sa, &segv_before);
+  pa_x_fault_watch(stack_fault);   /* (X267) the other signals of a fault, where nobody has set a handler for them */
 }
 static const char *pa_pos(int64_t node) { return pa_pos_hook ? pa_pos_hook(node) : "?"; }   /* the program's positions */
 
@@ -747,6 +763,65 @@ static int in_code(uintptr_t pc) {
   int n = atomic_load(&ncode);
   for (int k = 0; k < n; k++) if (pc >= code_lo[k] && pc < code_hi[k]) return 1;
   return 0;
+}
+/* ---- (X267, D140) a fault inside a C function that the program calls (spec/foreign_interface.md 5.5) ----
+   Such a fault is no failure of the program's (foreign code has no outcomes): the handler says which call was in progress
+   and which signal came, behind what the program has written, and the signal ends the process as it would end a C program
+   (its status, a core file where the system is asked for one).
+
+   Which call it was, a word of the thread says (pa_c_call): the emitted text stores the node of the call before every
+   call of a C function and 0 behind it (src/backend/amdsysv.a68, mark_call; cgen.a68, PA_C_CALL).  Nothing is asked of the
+   stack, which the function may have written over, may have left for one of its own, or for which there may be no
+   tables.  A callback sets the word aside: while the routine runs no C function does (pa_x_cb_enter, pa_x_cb_leave); a jump
+   or a failure that leaves the callback leaves the word 0, which is right where it arrives.  A constituent's call marked
+   BLOCKING stores the word of the helper thread that makes it.  So the word names the call that is in progress, not
+   the code that failed: a handler of a library's that the system runs meanwhile is told so too.
+
+   The function's name comes from the objects' tables (the section pa68_calls: a call's node and the distance to the
+   name), which are read here alone.  No word, and a thread that the runtime does not know: one that a C library began.
+   No word, and a thread of the runtime's: the program's own code or the runtime's, which is left to the system without a line. */
+typedef struct { int32_t node, name; } pa_call_name;
+static const pa_call_name *names_lo[CODE_RANGES], *names_hi[CODE_RANGES];
+static _Atomic int nnames = 0;
+void pa_x_call_names(const void *lo, const void *hi) {   /* an object registers its table as it registers its code (pa_x_code_ranges) */
+  pthread_mutex_lock(&code_mu);
+  int n = atomic_load(&nnames);
+  if (lo < hi && n < CODE_RANGES) { names_lo[n] = (const pa_call_name *)lo; names_hi[n] = (const pa_call_name *)hi; atomic_store(&nnames, n + 1); }
+  pthread_mutex_unlock(&code_mu);
+}
+static const char *function_of(int32_t node) {   /* the newest object first: a session gives the nodes of an input that it has thrown away again */
+  for (int k = atomic_load(&nnames) - 1; k >= 0; k--)
+    for (const pa_call_name *m = names_lo[k]; m < names_hi[k]; m++) if (m->node == node) return (const char *)&m->name + m->name;
+  return "?";
+}
+/* a handler of a library's for SIGSEGV that was there when the program began: called as the system would call it, with the
+   signals held back that it asked for and, where it asked for that, once: the default takes its place, and the next fault
+   ends the program as the library has wished it.  1 where the signal is the library's */
+static int library_handler(int sig, siginfo_t *si, void *context) {
+  static _Atomic int spent = 0;
+  if (sig != SIGSEGV || (!(segv_before.sa_flags & SA_SIGINFO) && (segv_before.sa_handler == SIG_DFL || segv_before.sa_handler == SIG_IGN))) return 0;
+  if ((segv_before.sa_flags & SA_RESETHAND) && atomic_exchange(&spent, 1)) { pa_x_fault_leave(sig, si); return 1; }
+  sigset_t held; sigemptyset(&held);
+  memcpy(&held, &((ucontext_t *)context)->uc_sigmask, 8);   /* (the system's part of the set: what the thread held back) */
+  for (int s = 1; s < NSIG; s++) if (sigismember(&segv_before.sa_mask, s) == 1) sigaddset(&held, s);
+  if (!(segv_before.sa_flags & SA_NODEFER)) sigaddset(&held, sig);
+  pthread_sigmask(SIG_SETMASK, &held, NULL);                /* (the way back from the handler restores the thread's) */
+  if (segv_before.sa_flags & SA_SIGINFO) segv_before.sa_sigaction(sig, si, context); else segv_before.sa_handler(sig);
+  return 1;
+}
+static const char *path_here(void);   /* below: the logical path of the task whose code the thread runs */
+static int last_entry;
+static void foreign_fault(int sig, siginfo_t *si, void *context) {
+  if (library_handler(sig, si, context)) return;
+  if (!pa_x_fault_sent(si) && !pa_device_thread) {   /* (a signal somebody sent is what it is) */
+    if (pa_x_ffi_fault(sig, si)) return;   /* (the reference interpreter that this program is: it knows the place) */
+    int more = session && !last_entry;
+    const char *name = pa_c_call != 0 ? function_of(pa_c_call) : NULL;
+    if (name && pa_x_runtime_name(name)) name = NULL;   /* (a function of the runtime's own, which a tool that PA/68 compiled calls through a hole, is no foreign code) */
+    if (name) { pa_x_fault_end(sig, si, pa_pos(pa_c_call), name, path_here(), more); return; }
+    if (!knows_thread) { pa_x_fault_end(sig, si, NULL, NULL, NULL, more); return; }
+  }
+  pa_x_fault_leave(sig, si);   /* not a C function's: the signal ends the program, without a word of ours */
 }
 static int input_running = 0;   /* a compiled session runs an input (run_entry, rt/c/pa68jit.c) */
 static _Atomic int64_t stacks_ended = 0;   /* tasks whose stack ended and became their failure, for the pool's report */
@@ -1650,7 +1725,7 @@ static int64_t speculating(void) { int64_t n = 0; for (int w = 0; w < nworkers; 
    it: a start of a future takes no lock (at 128 workers a lock taken at the first start, while the workers started
    up, held the future up behind the tree its creator began) */
 static void *watcher_main(void *arg) {
-  (void)arg;
+  (void)arg; knows_thread = 1;
   lock();
   for (;;) {
     int busy = speculating() > 0;
@@ -2651,6 +2726,11 @@ static void wait_calls(const pa_fiber *below) {   /* on the main thread */
    (pa_x_session_last, told by the host with the entry): the process ends here, on this stack, as a program's does */
 static int last_entry = 0;
 void pa_x_session_last(void) { last_entry = 1; }
+static const char *path_here(void) {   /* (X267) on a helper the path of the constituent whose call it makes */
+  pa_helper *h = helper_here();
+  if (h && h->job) return h->job->path;
+  pa_task_path_sync(); return pa_task_path;
+}
 static void calls_at_an_end(int status) {
   if (pa_calls_beside == 0) return;
   if (last_entry) pa68_sys_exit(pa_x_end_output(status));
@@ -3032,6 +3112,7 @@ static int32_t cb_enter_here(pa_cb_record *rec, pa_cb_bound *b);
 static __attribute__((noinline)) void cb_come_home(pa_helper *h);
 int32_t pa_x_cb_enter(pa_cb_record *rec, pa_cb_bound *b) {
   b->pushed = 0; b->unparked = 0; b->doom = 0; b->rec = rec; b->helper = NULL;
+  b->c_call = pa_c_call; pa_c_call = 0;   /* (X267) no C function runs in the thread while the routine does */
   if (!on_main_thread && pa_worker == 0 && !pa_device_thread) {
     pa_helper *h = helper_here();
     if (!h) { __atomic_fetch_add(&rec->holds, 1, __ATOMIC_ACQ_REL); return 2; }   /* (X215d) a thread the runtime does not know: the main thread runs the call (the adapter's inner part; pa_x_cb_ask, the record held) */
@@ -3176,6 +3257,7 @@ void pa_x_cb_doom(pa_cb_bound *b) {
   __builtin_unreachable();
 }
 static __attribute__((noinline)) void cb_go_back(pa_helper *h);
+static __attribute__((noinline)) void c_goes_on(int32_t node) { pa_c_call = node; }   /* (X267; apart: behind cb_go_back the thread is another than the callback's end began on) */
 void pa_x_cb_leave(pa_cb_bound *b) {
   if (b->pushed) {
     cb_bound = b->prev; b->pushed = 0; if (on_main_thread) cur_fiber->cb_bound = cb_bound;
@@ -3184,7 +3266,8 @@ void pa_x_cb_leave(pa_cb_bound *b) {
   if (pa68_out_held) pa68_sys_flush_done();   /* (X76) C goes on: what the program wrote comes before what it writes */
   if (pa_vec_away) pa_x_vec_home();           /* (X172d) and what lies on a device comes home */
   if (b->unparked) { lock(); park_begin(); unlock(); parked_for_call = 1; }
-  if (b->helper) cb_go_back((pa_helper *)b->helper);   /* (X215d) back to the helper the fiber came from: this returns there, and C goes on */
+  if (b->helper) { cb_go_back((pa_helper *)b->helper); c_goes_on(b->c_call); return; }   /* (X215d) back to the helper the fiber came from: this returns there, and C goes on */
+  pa_c_call = b->c_call;
 }
 /* (X215d) a callback on the helper of a constituent's call marked BLOCKING (F6b-2): the fiber comes home as pa_x_block_end has
    it come (the helper leaves its stack and waits, held for it), the main thread runs the callback in the constituent when
