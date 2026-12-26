@@ -7,6 +7,9 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-26
 
+- **V8f**: the tests of loops on devices no longer hang on how fast the host is at the moment: every loop whose offer a test
+  waits for has fixed times. On a quiet machine with a graphics card one had failed. `vec-check.py --sweep` and
+  `vecdriver-check.py --sweep` hold what has none.
 - **V8e**: an operation of the library whose result goes home at once, and a computation that the host does because a device
   has no room for it, waited until the device had nothing at all to do, other tasks' launches included. They wait for their
   own moves home alone now.

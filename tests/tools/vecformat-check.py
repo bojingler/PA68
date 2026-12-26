@@ -103,6 +103,7 @@ def main():
         if p.returncode != 0: failures.append("a body's entry of format %d: the link ended with %d: %s" % (fmt, p.returncode, (p.stderr or "")[-300:])); continue
         env = {k: v for k, v in os.environ.items() if not k.startswith("PA68_")}
         env.update({"PA68_VEC": "sim:" + os.path.join(os.path.dirname(os.path.abspath(a.record)), "body_oclc.rec"), "PA68_VEC_TUNE": "attach=wait,offload=always", "PA68_VEC_CACHE": "off",
+                    "PA68_MEASURE_NS": "1", "PA68_CHUNK_NS": "1",   # (V8f: the loop is offered however fast the host is)
                     "PA68_VEC_VERBOSE": "1", "PA68_VEC_MEMORY": "32M", "PA68_DEVICES": os.path.join(s0, "pa68devices")})
         p = run_limited([exe], 120, env=env, cwd=scratch); line = re.findall(r"^pa68 vec: bodies (.*)$", p.stderr, re.M)
         if p.returncode != 0 or p.stdout != "10000050000.0\n": failures.append("a body's entry of format %d: status %d, output %r" % (fmt, p.returncode, p.stdout[:80]))

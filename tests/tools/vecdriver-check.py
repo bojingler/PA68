@@ -47,7 +47,8 @@ def fail(what):
 
 class Config:
     def __init__(self, name, programs, tune="always", fake=None, facts=True, env=None, want=None, never=None, paths=("native", "c"), device=True, lst=None, expect=None, named=True,
-                 sched=False, log_want=None, log_never=None, counts=None, limit=300):
+                 sched=False, log_want=None, log_never=None, counts=None, limit=300, times=None):
+        self.times = times   # (V8f) vec-check's
         self.name, self.programs, self.tune, self.fake, self.facts, self.env, self.named = name, programs, tune, fake, facts, env or {}, named
         self.limit = limit   # (seconds a run may take)
         self.sched, self.log_want, self.log_never = sched, log_want or {}, log_never or {}   # (X176e) the scheduler's log, judged
@@ -377,6 +378,7 @@ def main():
     ap.add_argument("--programs", default="tests/vec/offer")
     ap.add_argument("--flags", default="--standard rt/prelude/standard.a68"); ap.add_argument("--gnu", default="rt/prelude/ga68compat.a68")
     ap.add_argument("--jobs", type=int, default=8); ap.add_argument("--only", default=None)
+    ap.add_argument("--sweep", action="store_true", help="what has no fixed times twice, with loops that look cheap and with loops that look dear, and nothing else")   # (V8f)
     ap.add_argument("--sanitizer", default=None)
     a = ap.parse_args()
     if a.sanitizer and not (a.device and a.library == "cuda"): print("vecdriver: --sanitizer goes with --device and cuda"); return 2
@@ -488,20 +490,20 @@ def main():
     wanted = sorted({n for c in cs for n in c.programs} | ({"ops", "big_host"} if a.fake else set()))   # (X176c: the runs of their own)
     jobs = [(n, path, opt) for n in wanted for path in ("native", "c") for opt in (False, True)]
     with ThreadPoolExecutor(max_workers=a.jobs) as pool: list(pool.map(compile_one, jobs))
-    runs = [(c, n, path, opt) for c in cs for n in c.programs for path in c.paths for opt in (False, True)]
+    runs = [(c, n, path, opt, t) for c in cs for n in c.programs for path in c.paths for opt in (False, True) for t in vec_check.times_of(c, os.path.join(progs, n + ".a68"), a.sweep)]
     for c in cs:
         for n in c.programs: assert n in names or "/" in n, n
     def run_one(r):
-        c, n, path, opt = r
+        c, n, path, opt, (said_of, times) = r
         exe = exes.get((n, path, opt))
         if not exe: return
-        where = f"{c.name}: {n} ({path}{' --opt' if opt else ''})"
+        where = f"{c.name}: {n} ({path}{' --opt' if opt else ''}){said_of}"
         env = dict(base)
         env.update({"PA68_VEC": c.lst or listed, "PA68_VEC_TUNE": "attach=wait,offload=" + c.tune, "PA68_VEC_VERBOSE": "1", "PA68_DEVICES": devices})
         if c.facts: env["XDG_CACHE_HOME"] = facts
         else: env["PA68_VEC_CACHE"] = "off"
         if c.fake: env["PA68_FAKE_DRIVER"] = c.fake
-        env.update(c.env)
+        env.update(times); env.update(c.env)
         run_dir = tempfile.mkdtemp(dir=scratch)
         if c.sched: env.update({"PA68_VEC_VERBOSE": "2", "PA68_VEC_LOG": os.path.join(run_dir, "sched.log")})
         for k, v in c.env.items():   # (a facts' directory of the run's own, copied from a prepared one; another double beside --fake's)
@@ -562,7 +564,7 @@ def main():
     with ThreadPoolExecutor(max_workers=a.jobs) as pool: list(pool.map(run_one, runs))
     # (X176c, C5, C6, C1) runs of their own, one after the other
     exe = exes.get(("ops", "native", False))
-    if exe and a.fake and os.path.isdir(os.path.join(facts, "pa68", "devices")):   # (no facts' directory: its measurement failed, said above)
+    if exe and a.fake and not a.sweep and os.path.isdir(os.path.join(facts, "pa68", "devices")):   # (no facts' directory: its measurement failed, said above)
         senv = dict(base); senv.update({"PA68_VEC": listed, "PA68_VEC_VERBOSE": "1", "PA68_DEVICES": devices})
         # C5: a program that ends while its measurement of the host runs (ended here by a signal once the measuring child
         # has begun: a program of its own ends before or after the measurement by the machine's speed): the child writes
@@ -622,6 +624,7 @@ def main():
     shutil.rmtree(scratch, ignore_errors=True)
     if failures:
         print("\n".join(sorted(failures))); print(f"vecdriver: {len(failures)} failures"); return 1
+    if a.sweep: print(f"vecdriver: --sweep: {listed}: {len(runs)} runs of what has no fixed times: every verdict the same"); return 0
     print(f"vecdriver: {listed} {'through the double' if a.fake else 'on ' + repr(device_name)}: verified op by op; {len(wanted)} programs, {len(runs)} runs "
           f"natively and through C, with and without --opt, under {len(cs)} configurations: every output the host's, the work where the driver let it go"
           + (f"; memcheck over {sanitized['runs']} runs ({sanitized['processes']} processes)" if a.sanitizer else ""))

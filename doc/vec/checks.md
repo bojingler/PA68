@@ -32,6 +32,17 @@ others.
 `vec-check.py` loses the device at every move and every launch of the programs in `tests/vec/plans`, with a backend that
 knows what it held and with the belief alone. The outcome must be the same.
 
+### Whether a loop is offered
+
+A loop is offered where its first chunk, which the host computes, leaves enough work. That depends on how fast the host is at
+the moment. A test that waits for an offer therefore fixes what decides it: `PA68_MEASURE_NS`, `PA68_CHUNK_NS`.
+
+In `vec-check.py` and `vecdriver-check.py` every program with a `DPAR FOR` has fixed times, unless its configuration gives
+the reason why not (`times=`).
+
+`--sweep` holds what has none: each run is made with loops that look cheap and with loops that look dear, and no verdict
+may change. It is no part of the whole check.
+
 ### The programs
 
 | Directory in `tests/vec` | What it has |

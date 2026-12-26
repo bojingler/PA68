@@ -26,13 +26,30 @@ def fail(what):
 
 class Config:
     def __init__(self, name, record, programs, tune="always", env=None, want=None, never=None, expect=None, tool=True, paths=("native", "c"),
-                 log_want=None, log_never=None, self_test=False, log_count=None, limit=300, quiet=False, counts=None):
+                 log_want=None, log_never=None, self_test=False, log_count=None, limit=300, quiet=False, counts=None, times=None):
+        self.times = times   # (V8f) why its loops keep the times that programs have (times_of)
         self.name, self.record, self.programs, self.tune, self.env = name, record, programs, tune, env or {}
         self.want, self.never, self.expect, self.tool, self.paths = want or {}, never or {}, expect or {}, tool, paths
         self.log_want, self.log_never, self.self_test, self.log_count = log_want or {}, log_never or {}, self_test, log_count or {}
         self.limit = limit   # (the review of X177d, G1: seconds a run may take; a program that may hang gets a short one)
         self.quiet = quiet   # ((V7c) no report and no log: the whole error stream is the program's .diag, a line of the layer's included)
         self.counts = counts   # ((V7c, the review's F3) a program's whole line of bodies, natively: TEXT_BODIES)
+
+# (V8f) a loop is offered where its first chunk, which the host measures, leaves enough of it.  That hangs on how fast the host is at the
+# moment: what waits for an offer passes on a busy machine and fails on an idle one.  So the rule: a program with loops of its own
+# has the times of QUICK, in every configuration of both tools, unless the configuration says why not (times=).  --sweep holds what
+# has no fixed times: every such run twice, once with loops that look ten times as cheap as they do and once with loops that look dear
+QUICK = {"PA68_MEASURE_NS": "1", "PA68_CHUNK_NS": "1"}   # (the review of V7b: a first chunk that ends at once, so that every loop offers its rest)
+AS_PROGRAMS = "its loops are long enough for any host: the first chunk and the offer as programs have them"
+MEASURED = "the model needs what an iteration costs, which a first chunk of one does not tell"
+TIMES = (("loops look cheap", {"PA68_MEASURE_NS": "50000", "PA68_CHUNK_NS": "200000"}), ("loops look dear", QUICK))
+def has_loops(src, seen={}):
+    if src not in seen: seen[src] = re.search(r"\bDPAR\s+FOR\b", open(src, encoding="utf-8").read()) is not None
+    return seen[src]
+def times_of(c, src, sweep):   # the runs of a program under a configuration: what is said of each, and its times
+    fixed = "PA68_MEASURE_NS" in c.env or has_loops(src) and not c.times
+    if not sweep: return [("", QUICK if fixed else {})]   # (the configuration's own environment comes behind these)
+    return [] if fixed else [(" [%s]" % n, e) for n, e in (TIMES[:1] if c.times == MEASURED else TIMES)]
 
 DONE = r"offers \d+:.* [1-9]\d* done on a device"
 DIVIDED = r"offers \d+:.* [1-9]\d* divided between a device and the host"   # (X177f)
@@ -78,7 +95,6 @@ def configs():   # ((V7c, the review's F3) the configurations of the text forms 
         if c.name.startswith("bodies by their text") and c.counts is None and "refused" not in c.name and "model gives" not in c.name:
             c.counts = TEXT_BODIES_M0 if c.record == "body_oclc_copies" else TEXT_BODIES
     return cs
-QUICK = {"PA68_MEASURE_NS": "1", "PA68_CHUNK_NS": "1"}   # (the review of V7b: a first chunk that ends at once, so that every loop offers its rest)
 BODY_DONE = r"bodies \d+:.* [1-9]\d* done on a device"; BODY_FLAG = r"bodies \d+:.* [1-9]\d* (?:given back by the flag|done but for marked iterations)"; BODIES = r"pa68 vec: bodies \d+:"
 LOST = (71, r"error F-resource-exhaustion: the device that held these values was lost")
 def configs_listed():
@@ -228,21 +244,24 @@ def configs_listed():
         Config("bodies: a row that goes home, slow moves", "body_slowmove", ["body_return_home"], tune="always", env={"PA68_WORKERS": "4"},
                want={"native": [r"bodies 1: 1 done on a device;", r"host faults 1 "]}, paths=("native",), limit=60),
         # (F3) dear marked iterations that the first chunk did not foresee: their chunk is split among the workers
-        Config("bodies: dear marked iterations behind a cheap first chunk", "body_oclc_copies", ["body_marks_unseen"], tune="always", env={"PA68_WORKERS": "4", "PA68_POOL_VERBOSE": "1"},
+        Config("bodies: dear marked iterations behind a cheap first chunk", "body_oclc_copies", ["body_marks_unseen"], tune="always", times=AS_PROGRAMS, env={"PA68_WORKERS": "4", "PA68_POOL_VERBOSE": "1"},
                want={"native": [r"bodies 4: 4 done but for marked iterations;", r"chunks split [1-9]"]}, paths=("native",)),
         # (V8b) and the model knows from then on what the host's part takes: beside it the device saves too little to be asked at every turn
-        *[Config("bodies: the model and dear marked iterations, %s workers" % w, "body_fast", ["body_marks_unseen"], tune="model", env={"PA68_WORKERS": w},
+        *[Config("bodies: the model and dear marked iterations, %s workers" % w, "body_fast", ["body_marks_unseen"], tune="model", times=AS_PROGRAMS, env={"PA68_WORKERS": w},
                  want={"native": [r"bodies 4: [1-3] done but for marked iterations; [1-3] the model chose the host;"]}, paths=("native",)) for w in ("1", "4")],
-        Config("bodies: the model and dear iterations marked at once", "body_fast", ["body_marks_early"], tune="model", env={"PA68_WORKERS": "1"},
+        Config("bodies: the model and dear iterations marked at once", "body_fast", ["body_marks_early"], tune="model", times=MEASURED, env={"PA68_WORKERS": "1"},
                want={"native": [r"bodies 3: [12] done but for marked iterations; [12] the model chose the host;"]}, paths=("native",)),
         # (the second review of V8b) one dear iteration among more than a million counts too; and a collection that falls into the first iteration
         # of a loop is no part of what its iterations cost: the loops are the host's, as without it
-        *[Config("bodies: the model and one dear marked iteration in a million, %s workers" % w, "body_fast", ["body_marks_rare"], tune="model", env={"PA68_WORKERS": w},
+        *[Config("bodies: the model and one dear marked iteration in a million, %s workers" % w, "body_fast", ["body_marks_rare"], tune="model", times=MEASURED, env={"PA68_WORKERS": w},
                  want={"native": [r"bodies 8: [1-4] done but for marked iterations; [4-7] the model chose the host;"]}, paths=("native",)) for w in ("1", "4")],
-        *[Config("bodies: the model and a collection in the first iteration, %s workers" % w, "body_fast", ["body_collected"], tune="model", env={"PA68_WORKERS": w, "PA68_GC": "stress"},
+        # (V8f: a first chunk of one iteration, into which the collection falls, and an offer from 80 ms of work on: these loops have microseconds,
+        # and with a collection in that iteration a second or two.  A creator that loses its processor in the first chunk has a cheap loop look dear)
+        *[Config("bodies: the model and a collection in the first iteration, %s workers" % w, "body_fast", ["body_collected"], tune="model",
+                 env={"PA68_WORKERS": w, "PA68_GC": "stress", "PA68_MEASURE_NS": "1", "PA68_CHUNK_NS": "20000000"},
                  never={"native": [r"done on a device"]}, paths=("native",)) for w in ("1", "4")],
         # (V8b) nor is what the device took for iterations it computed and then marked forgotten: here it is as much as all the loop saves
-        *[Config("bodies: the model and what marked iterations cost the device, %s workers" % w, "body_fast", ["body_marks_device"], tune="model", env={"PA68_WORKERS": w},
+        *[Config("bodies: the model and what marked iterations cost the device, %s workers" % w, "body_fast", ["body_marks_device"], tune="model", times=MEASURED, env={"PA68_WORKERS": w},
                  want={"native": [r"bodies 6: [1-4] done but for marked iterations; [2-5] the model chose the host;"]}, paths=("native",)) for w in ("1", "4")],
         Config("bodies: the pool cuts nothing the device took", "body", ["body_map"], tune="always", env={"PA68_WORKERS": "4", "PA68_POOL_VERBOSE": "1"},
                want={"native": [BODY_DONE, r"; loops 1, cut into chunks 0;"]}, paths=("native",)),
@@ -676,6 +695,7 @@ def main():
     ap.add_argument("--flags", default="--standard rt/prelude/standard.a68"); ap.add_argument("--gnu", default="rt/prelude/ga68compat.a68")
     ap.add_argument("--jobs", type=int, default=8)
     ap.add_argument("--only", default=None, help="the configurations whose name has this text")
+    ap.add_argument("--sweep", action="store_true", help="what has no fixed times twice, with loops that look cheap and with loops that look dear, and nothing else")
     a = ap.parse_args()
     s0 = os.path.abspath(a.build); records = os.path.abspath(a.records)
     where_of = {}   # (X177c) a program's directory, by its name: the names of all directories are one set
@@ -705,18 +725,18 @@ def main():
         for n in c.programs:
             assert n in names, n
             for path in c.paths:
-                for opt in (False, True): runs.append((c, n, path, opt))
+                for opt in (False, True): runs += [(c, n, path, opt, t) for t in times_of(c, os.path.join(where_of[n], n + ".a68"), a.sweep)]
     def run_one(r):
-        c, n, path, opt = r
+        c, n, path, opt, (said_of, times) = r
         exe = exes.get((n, path, opt))
         if not exe: return
-        where = f"{c.name}: {n} ({path}{' --opt' if opt else ''})"
+        where = f"{c.name}: {n} ({path}{' --opt' if opt else ''}){said_of}"
         env = {k: v for k, v in os.environ.items() if not k.startswith("PA68_")}
         run_dir = tempfile.mkdtemp(dir=scratch); log = os.path.join(run_dir, "sched.log")
         env.update({"PA68_VEC": "sim:" + os.path.join(records, c.record + ".rec"), "PA68_VEC_TUNE": "attach=wait,offload=" + c.tune,
                     "PA68_VEC_CACHE": "off", "PA68_VEC_VERBOSE": "2", "PA68_VEC_LOG": log, "PA68_VEC_MEMORY": "64M",
                     "PA68_DEVICES": os.path.join(s0, "pa68devices") if c.tool else "/nonexistent/pa68devices"})
-        env.update(c.env)
+        env.update(times); env.update(c.env)
         if c.quiet:
             for k in ("PA68_VEC_VERBOSE", "PA68_VEC_LOG"): env.pop(k, None)
         p = run_limited([exe], c.limit, env=env, cwd=run_dir)
@@ -780,7 +800,7 @@ def main():
     # ends the run); every log through sched-check, which judges the belief by what the loss took where the sim answered
     sweep_runs = []
     for prog, rec, kmax, env_s, tune, bare in SWEEPS:
-        if a.only and a.only not in "sweep " + prog: continue
+        if a.sweep or a.only and a.only not in "sweep " + prog: continue
         for kind in ("lost_at_move", "lost_at"):
             for k in range(1, kmax + 1):
                 for where in ((1, 0) if bare else (1,)): sweep_runs.append((prog, rec, kind, k, env_s, tune, where))
@@ -814,6 +834,7 @@ def main():
     shutil.rmtree(scratch, ignore_errors=True)
     if failures:
         print("\n".join(sorted(failures))); print(f"vec: {len(failures)} failures"); return 1
+    if a.sweep: print(f"vec: --sweep: {len(runs)} runs of what has no fixed times: every verdict the same"); return 0
     print(f"vec: the formats of {len(VERIFIED)} records verified as they behave; {len(names)} programs, {len(runs)} runs natively and through C, "
           f"with and without --opt, under {len(configs())} configurations: every output the host's, the work where the records and the tuning say")
     return 0
