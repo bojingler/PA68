@@ -84,12 +84,9 @@ end of its input ends it (`doc/repl.md`). `make check-limits` runs these lines a
 
 ## In the browser
 
-`web/` is a page that runs ALGOL 68 programs with nothing installed: a menu of examples, a box for a program and one for
-its input. A program runs in the visitor's browser, on the reference interpreter built for WebAssembly, and nothing is
-sent anywhere.
-
-It has less there than on the command line: no C functions, no `LONG REAL`, less memory, and files in memory only
-(`doc/web.md`). To try it:
+`web/` holds a page that runs ALGOL 68 programs in a browser: a menu of examples, a box for a program and one for its
+input. **It is not online yet**: it is to be published on GitHub Pages with release 0.6.0. Until then you build it and
+open it on your own machine:
 
 ```
 contrib/download_prerequisites --only wasm     # the WebAssembly toolchain, once
@@ -97,8 +94,12 @@ make web                                       # the page, in ../build/web
 python3 -m http.server --bind 127.0.0.1 --directory ../build/web 8000     # then open http://127.0.0.1:8000
 ```
 
-`make web-package` packs the page as a release carries it. The workflow `.github/workflows/pages.yml`, started by hand,
-publishes a release's package on GitHub Pages.
+A program runs in the browser itself, on the reference interpreter built for WebAssembly, and nothing is sent anywhere.
+It has less there than on the command line: no C functions, no `LONG REAL`, less memory, and files in memory only
+(`doc/web.md`).
+
+`make web-package` packs the page for a release. The workflow `.github/workflows/pages.yml`, started by hand, publishes
+the package of a release that has one.
 
 ## Installing and using
 

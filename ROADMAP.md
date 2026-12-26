@@ -57,8 +57,8 @@ decision D105).
 
 ### The reference interpreter on a page (D128; what is built: `doc/web.md`)
 
-- [0.6.0] Publishing the page: the web package (`make web-package`) attached to a release, Pages enabled for the
-  repository, and the workflow started by hand. All three are the owner's.
+- [0.6.0] Publishing the page: the web package (`make web-package`) attached to the release and the workflow started by
+  hand (Pages is enabled); then the README's section “In the browser” gives the address. All of it is the owner's.
 - [later] A collection for the C path, or for the browser's engine alone: the browser's engine never collects (the C
   path does not, `doc/cabi.md`), so transput, the prelude's routines interpreted, fills its 4 GiB after some 35 000
   lines printed or 6 500 lines read (plain calls: 8 million); and every run reads the standard prelude again (0.15 s
