@@ -121,7 +121,7 @@ The installers are the Report's: `on_logical_file_end`, `on_physical_file_end`, 
 - An event routine set on a file stays set: one that mends a line end is also called when the file is read back.
   Set another before.
 - An event routine may be set over any environ; where the file calls it after its environ has ended, the program fails
-  there (`F-scope`). A loop is such an environ for a routine that applies its control (one environ for all turns), and
+  there (`F-scope`), and the message names the call that set the routine. A loop is such an environ for a routine that applies its control (one environ for all turns), and
   an alternative of a conformity clause for one that applies the specification's identifier: set the routine again
   behind the loop or the clause, or hold what it needs in a variable of the range around. A routine that jumps to a
   label of the program's own range, as the reading loop of `SKILL.md` does, is always alive. A clause that declares

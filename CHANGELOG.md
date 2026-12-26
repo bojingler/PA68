@@ -7,6 +7,10 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-26
 
+- **X269a**: when a file calls an event routine, or a routine of its format, whose environ has ended, the message says where
+  the routine was set: `...; the routine set at prog.a68:8:19`, the call of `on_line_end`, or that of the `putf` that gave
+  the file the format. It named only the place in the standard prelude where the failure is raised. The words are those
+  of a jump that fails in such a routine. A call that does not fail costs what it did.
 - **V8a**: an iteration of a `DPAR FOR` loop that a device does not vouch for (a check that fails, a value that is no
   number) is marked, and the host computes the marked iterations alone, with the program's own code: the values and the
   failure with the least index are the host's, and the device's other results stay. Before, the whole rest of the loop was

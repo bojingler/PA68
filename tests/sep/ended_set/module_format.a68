@@ -1,0 +1,4 @@
+ACCESS ARMS
+BEGIN [1 : 1] [1 : 1] [1 : 8] CHAR text; FOR c TO 8 DO text[1][1][c] := "." OD;
+      FILE f; associate (f, text); under (f, 2); print (("the module has given a format", newline)); putf (f, 8)
+END

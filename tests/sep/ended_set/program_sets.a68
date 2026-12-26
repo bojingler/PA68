@@ -1,0 +1,6 @@
+ACCESS ARMS
+BEGIN [1 : 1] [1 : 1] [1 : 4] CHAR text; FOR c TO 4 DO text[1][1][c] := "." OD;
+      FILE f; associate (f, text);
+      BEGIN INT n := 0; on_line_end (f, (REF FILE g) BOOL: (n +:= 1; TRUE)) END;
+      print (("the program has set", newline)); emit (f, "abcde")
+END

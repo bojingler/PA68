@@ -1,0 +1,12 @@
+COMMENT fail_ended_inner_format - (X269) a format pattern has given a file the format of a block, with two pictures of which one
+  value takes the first; the block has ended when the next value takes the second, whose replicator needs a variable of the
+  block: the failure names the call that gave the file the outer format, as a failing jump's does COMMENT
+BEGIN
+  BEGIN INT k := 2;
+    FORMAT inner = $ n (k) d x, n (k) d l $;
+    printf (($ "<" f (inner) ">" $, 7))
+  END;
+  print (("the block has ended", new_line));
+  printf (8);
+  print (("not reached", new_line))
+END

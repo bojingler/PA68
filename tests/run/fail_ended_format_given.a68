@@ -1,0 +1,11 @@
+COMMENT fail_ended_format_given - (X269) a routine for the end of a format gives the file another one, whose replicator needs a
+  variable of the routine: the value that called for it is written while the routine's environ has ended, and the
+  failure names the putf inside the routine, the call that gave the file the format COMMENT
+BEGIN
+  [1 : 1] [1 : 1] [1 : 8] CHAR book; FOR c TO 8 DO book[1][1][c] := "." OD;
+  FILE f; associate (f, book);
+  on_format_end (f, (REF FILE g) BOOL: (INT w := 2; putf (g, $ n (w) d $); TRUE));
+  print (("one picture, two values", new_line));
+  putf (f, ($ d $, 1, 2));
+  print (("not reached", new_line))
+END

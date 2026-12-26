@@ -242,8 +242,6 @@ One to three lines each, what is open and where its details are. What has been d
   `set` refuses a position beyond the bound there, though the file itself has told it.
 - [later] A format-end routine that gives the file a format of literals alone is called once: behind the literals the
   Report calls it again (RR 10.3.5.b), PA/68 fails with "the format is exhausted".
-- [0.6.0] The failure of an event routine or a format's routine whose environ has ended names where the routine was set,
-  as the jump's failure does (D127); it says only that the environ has ended.
 - [Beta 2] The reference interpreter's reads of a pipe or a terminal hold the other constituents of a parallel clause,
   where the compiled runtime's reads let them go on (X151); at the first stage it reads a byte a system call.
 - [Beta 2] A string's book is quadratic in its lines: every newline hands the whole text to the string
@@ -285,6 +283,9 @@ One to three lines each, what is open and where its details are. What has been d
 - [later] Maps and homes (`doc/native/loops.md`, "Packed loops", "REAL homes"): other element modes, a subscript of the
   control plus a constant, wider stores; homes for integral values and for values another routine reaches; the native
   text's comments made of strings, the emitter's `line` (`doc/native.md`, X79).
+- [later] The optimiser keeps a routine that does nothing but fail out of its callers where it fails with the hole
+  `transput error` (X121). With `event not mended` among them the frame of the routine that finds the next picture of a
+  format would be 288 bytes smaller (`failing` in `src/ir/opt.a68`).
 - [later] A program with a mode of 2^30 leaves (thirty structures, each of two of the one before) runs beyond two
   minutes on the compiled engines where the reference interpreter runs it (older than X225, which found it).
 

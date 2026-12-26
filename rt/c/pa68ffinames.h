@@ -482,6 +482,7 @@ static const char *const pa_ffi_runtime_names[] = {
   "pa_x_jump_at",
   "pa_x_kept_call",
   "pa_x_kept_done",
+  "pa_x_kept_ended",
   "pa_x_l_add",
   "pa_x_l_div",
   "pa_x_l_mul",

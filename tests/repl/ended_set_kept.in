@@ -1,0 +1,5 @@
+PROC set = (REF FILE f) VOID: BEGIN INT n := 0; on value error (f, (REF FILE g) BOOL: (n +:= 1; TRUE)) END
+ACCESS FINKEPT (print (("accessed", newline)))
+set (stand out)
+printf (($ 2d l $, 12345))
+printf (($ 2d l $, 45))

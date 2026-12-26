@@ -1,0 +1,11 @@
+COMMENT fail_ended_nested - (X269) an event routine whose environ lives is called, and what it writes on another file calls a
+  routine whose environ has ended: the failure names where that one was set, not the one that is running COMMENT
+BEGIN
+  [1 : 1] [1 : 2] [1 : 4] CHAR outer; FOR l TO 2 DO FOR c TO 4 DO outer[1][l][c] := "." OD OD;
+  [1 : 1] [1 : 1] [1 : 2] CHAR inner; FOR c TO 2 DO inner[1][1][c] := "." OD;
+  FILE f, g; associate (f, outer); associate (g, inner);
+  on_line_end (f, (REF FILE x) BOOL: (print (("the line of the first file has ended", new_line)); put (g, "abc"); new_line (x); TRUE));
+  BEGIN INT calls := 0; on_line_end (g, (REF FILE x) BOOL: (calls +:= 1; TRUE)) END;
+  put (f, "abcdef");
+  print (("not reached", new_line))
+END

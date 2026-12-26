@@ -306,7 +306,7 @@ A size not above 0 is no bound, an extension (manifest 12, `tests/transput/estab
 |---|---|---|
 | events: `on logical file end`, `on physical file end`, `on page end`, `on line end`, `on format end`, `on value error`, `on char error` | yes | |
 | an event routine that yields `TRUE` and has changed nothing, and a format that begins again and ends again for the same value with nothing changed (Foundation §3.8, Amendments 2, 6 and 7) | yes | `F-event-not-mended` (below) |
-| an event routine whose environ has ended, called by the file | chosen | `F-scope` where the file calls it, whatever the environ is: a range, a clause of labels, a loop's control, the specification of a conformity clause; a routine of a format likewise |
+| an event routine whose environ has ended, called by the file | chosen | `F-scope` where the file calls it, whatever the environ is: a range, a clause of labels, a loop's control, the specification of a conformity clause; a routine of a format likewise. The message names the setter |
 | a routine of a format whose environ has ended, called by the file | chosen | `F-scope` where the file calls it; a routine whose own environ lives is called (`tests/run/fail_format_scope_block.a68`, `format_scope_own.a68`) |
 
 #### Events reported as mended

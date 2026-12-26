@@ -1,10 +1,10 @@
 > > turn 2
-> rt/prelude/standard.a68:892:50: error F-scope: an event routine is called whose environ has ended in task main
-> > > rt/prelude/standard.a68:892:50: error F-scope: an event routine is called whose environ has ended in task main
+> rt/prelude/standard.a68:892:50: error F-scope: an event routine is called whose environ has ended; the routine set at input 2:1:27 in task main
+> > > rt/prelude/standard.a68:892:50: error F-scope: an event routine is called whose environ has ended; the routine set at input 4:1:50 in task main
 > > work 1
 work 2
-> rt/prelude/standard.a68:892:50: error F-scope: an event routine is called whose environ has ended in task main
-> 1 1 02 02 > rt/prelude/standard.a68:2344:51: error F-scope: a routine of a format is called whose environ has ended in task main
+> rt/prelude/standard.a68:892:50: error F-scope: an event routine is called whose environ has ended; the routine set at input 5:1:53 in task main
+> 1 1 02 02 > rt/prelude/standard.a68:2344:51: error F-scope: a routine of a format is called whose environ has ended; the routine set at input 7:1:22 in task main
 > 
 the session goes on
 > 

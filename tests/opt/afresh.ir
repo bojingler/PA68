@@ -1,598 +1,598 @@
 routine 2022 program at 5:1: 0 parameters, 104 slots, parent 1
-  43831: const INT 0
-  43832: st [0:88] %43831
-  43833: const INT 3
-  43834: const INT 1
-  43835: st [0:2] %43834
-  43836: const INT 1
-  43837: label L2274
-  43838: ld INT [0:2]
-  43839: loop-test BOOL %43838 %43836 %43833
-  43840: brfalse %43839 L2275
-  43841: skip INT
-  43842: ld INT [0:2]
-  43843: hole INT int plus (%43841 %43842)
-  43844: ld INT [0:88]
-  43845: hole INT int plus (%43844 %43843)
-  43846: st [0:88] %43845
-  43847: loop-more BOOL %43842 %43836 %43833
-  43848: brfalse %43847 L2275
-  43849: loop-step INT %43842 %43836
-  43850: st [0:2] %43849
-  43851: br L2274
-  43852: label L2275
-  43853: const INT 3
-  43854: const INT 1
-  43855: st [0:4] %43854
-  43856: const INT 1
-  43857: label L2276
-  43858: ld INT [0:4]
-  43859: loop-test BOOL %43858 %43856 %43853
-  43860: brfalse %43859 L2277
-  43861: ld INT [0:4]
-  43862: ld INT [0:88]
-  43863: hole INT int plus (%43862 %43861)
-  43864: st [0:88] %43863
-  43865: loop-more BOOL %43861 %43856 %43853
-  43866: brfalse %43865 L2277
-  43867: loop-step INT %43861 %43856
-  43868: st [0:4] %43867
-  43869: br L2276
-  43870: label L2277
-  43871: const INT 3
-  43872: const INT 1
-  43873: st [0:6] %43872
-  43874: const INT 1
-  43875: label L2278
-  43876: ld INT [0:6]
-  43877: loop-test BOOL %43876 %43874 %43871
-  43878: brfalse %43877 L2279
-  43879: skip INT
-  43880: st [0:91] %43879
-  43881: ld INT [0:6]
-  43882: const INT 1
-  43883: hole BOOL int eq (%43881 %43882)
-  43884: brfalse %43883 L2281
-  43885: const INT 5
-  43886: st [0:91] %43885
-  43887: br L2280
-  43888: label L2281
-  43889: label L2280
-  43890: ld INT [0:91]
-  43891: ld INT [0:88]
-  43892: hole INT int plus (%43891 %43890)
-  43893: st [0:88] %43892
-  43894: ld INT [0:6]
-  43895: loop-more BOOL %43894 %43874 %43871
-  43896: brfalse %43895 L2279
-  43897: loop-step INT %43894 %43874
-  43898: st [0:6] %43897
-  43899: br L2278
-  43900: label L2279
-  43901: const INT 3
-  43902: const INT 1
-  43903: st [0:8] %43902
-  43904: const INT 1
-  43905: label L2282
-  43906: ld INT [0:8]
-  43907: loop-test BOOL %43906 %43904 %43901
-  43908: brfalse %43907 L2283
-  43909: ld INT [0:8]
-  43910: const INT 1
-  43911: hole BOOL int eq (%43909 %43910)
-  43912: brfalse %43911 L2285
-  43913: const INT 5
-  43914: st [0:92] %43913
-  43915: br L2284
-  43916: label L2285
-  43917: const INT 6
-  43918: st [0:92] %43917
-  43919: label L2284
-  43920: ld INT [0:92]
-  43921: ld INT [0:88]
-  43922: hole INT int plus (%43921 %43920)
-  43923: st [0:88] %43922
-  43924: ld INT [0:8]
-  43925: loop-more BOOL %43924 %43904 %43901
-  43926: brfalse %43925 L2283
-  43927: loop-step INT %43924 %43904
-  43928: st [0:8] %43927
-  43929: br L2282
-  43930: label L2283
-  43931: const INT 3
-  43932: const INT 1
-  43933: st [0:10] %43932
-  43934: const INT 1
-  43935: label L2286
-  43936: ld INT [0:10]
-  43937: loop-test BOOL %43936 %43934 %43931
-  43938: brfalse %43937 L2287
-  43939: skip INT
-  43940: st [0:93] %43939
-  43941: ld INT [0:10]
-  43942: brcase %43941 (L2289 L2290)
-  43943: br L2288
-  43944: label L2289
-  43945: const INT 1
-  43946: st [0:93] %43945
-  43947: br L2288
-  43948: label L2290
-  43949: const INT 2
-  43950: st [0:93] %43949
-  43951: br L2288
-  43952: label L2288
-  43953: ld INT [0:93]
-  43954: ld INT [0:88]
-  43955: hole INT int plus (%43954 %43953)
-  43956: st [0:88] %43955
-  43957: ld INT [0:10]
-  43958: loop-more BOOL %43957 %43934 %43931
-  43959: brfalse %43958 L2287
-  43960: loop-step INT %43957 %43934
-  43961: st [0:10] %43960
-  43962: br L2286
-  43963: label L2287
-  43964: const INT 3
-  43965: const INT 1
-  43966: st [0:12] %43965
-  43967: const INT 1
-  43968: label L2291
-  43969: ld INT [0:12]
-  43970: loop-test BOOL %43969 %43967 %43964
-  43971: brfalse %43970 L2292
-  43972: ld INT [0:12]
-  43973: brcase %43972 (L2294 L2295)
-  43974: const INT 3
-  43975: st [0:94] %43974
-  43976: br L2293
-  43977: label L2294
-  43978: const INT 1
-  43979: st [0:94] %43978
-  43980: br L2293
-  43981: label L2295
-  43982: const INT 2
-  43983: st [0:94] %43982
-  43984: br L2293
-  43985: label L2293
-  43986: ld INT [0:94]
-  43987: ld INT [0:88]
-  43988: hole INT int plus (%43987 %43986)
-  43989: st [0:88] %43988
-  43990: ld INT [0:12]
-  43991: loop-more BOOL %43990 %43967 %43964
-  43992: brfalse %43991 L2292
-  43993: loop-step INT %43990 %43967
-  43994: st [0:12] %43993
-  43995: br L2291
-  43996: label L2292
+  43854: const INT 0
+  43855: st [0:88] %43854
+  43856: const INT 3
+  43857: const INT 1
+  43858: st [0:2] %43857
+  43859: const INT 1
+  43860: label L2274
+  43861: ld INT [0:2]
+  43862: loop-test BOOL %43861 %43859 %43856
+  43863: brfalse %43862 L2275
+  43864: skip INT
+  43865: ld INT [0:2]
+  43866: hole INT int plus (%43864 %43865)
+  43867: ld INT [0:88]
+  43868: hole INT int plus (%43867 %43866)
+  43869: st [0:88] %43868
+  43870: loop-more BOOL %43865 %43859 %43856
+  43871: brfalse %43870 L2275
+  43872: loop-step INT %43865 %43859
+  43873: st [0:2] %43872
+  43874: br L2274
+  43875: label L2275
+  43876: const INT 3
+  43877: const INT 1
+  43878: st [0:4] %43877
+  43879: const INT 1
+  43880: label L2276
+  43881: ld INT [0:4]
+  43882: loop-test BOOL %43881 %43879 %43876
+  43883: brfalse %43882 L2277
+  43884: ld INT [0:4]
+  43885: ld INT [0:88]
+  43886: hole INT int plus (%43885 %43884)
+  43887: st [0:88] %43886
+  43888: loop-more BOOL %43884 %43879 %43876
+  43889: brfalse %43888 L2277
+  43890: loop-step INT %43884 %43879
+  43891: st [0:4] %43890
+  43892: br L2276
+  43893: label L2277
+  43894: const INT 3
+  43895: const INT 1
+  43896: st [0:6] %43895
+  43897: const INT 1
+  43898: label L2278
+  43899: ld INT [0:6]
+  43900: loop-test BOOL %43899 %43897 %43894
+  43901: brfalse %43900 L2279
+  43902: skip INT
+  43903: st [0:91] %43902
+  43904: ld INT [0:6]
+  43905: const INT 1
+  43906: hole BOOL int eq (%43904 %43905)
+  43907: brfalse %43906 L2281
+  43908: const INT 5
+  43909: st [0:91] %43908
+  43910: br L2280
+  43911: label L2281
+  43912: label L2280
+  43913: ld INT [0:91]
+  43914: ld INT [0:88]
+  43915: hole INT int plus (%43914 %43913)
+  43916: st [0:88] %43915
+  43917: ld INT [0:6]
+  43918: loop-more BOOL %43917 %43897 %43894
+  43919: brfalse %43918 L2279
+  43920: loop-step INT %43917 %43897
+  43921: st [0:6] %43920
+  43922: br L2278
+  43923: label L2279
+  43924: const INT 3
+  43925: const INT 1
+  43926: st [0:8] %43925
+  43927: const INT 1
+  43928: label L2282
+  43929: ld INT [0:8]
+  43930: loop-test BOOL %43929 %43927 %43924
+  43931: brfalse %43930 L2283
+  43932: ld INT [0:8]
+  43933: const INT 1
+  43934: hole BOOL int eq (%43932 %43933)
+  43935: brfalse %43934 L2285
+  43936: const INT 5
+  43937: st [0:92] %43936
+  43938: br L2284
+  43939: label L2285
+  43940: const INT 6
+  43941: st [0:92] %43940
+  43942: label L2284
+  43943: ld INT [0:92]
+  43944: ld INT [0:88]
+  43945: hole INT int plus (%43944 %43943)
+  43946: st [0:88] %43945
+  43947: ld INT [0:8]
+  43948: loop-more BOOL %43947 %43927 %43924
+  43949: brfalse %43948 L2283
+  43950: loop-step INT %43947 %43927
+  43951: st [0:8] %43950
+  43952: br L2282
+  43953: label L2283
+  43954: const INT 3
+  43955: const INT 1
+  43956: st [0:10] %43955
+  43957: const INT 1
+  43958: label L2286
+  43959: ld INT [0:10]
+  43960: loop-test BOOL %43959 %43957 %43954
+  43961: brfalse %43960 L2287
+  43962: skip INT
+  43963: st [0:93] %43962
+  43964: ld INT [0:10]
+  43965: brcase %43964 (L2289 L2290)
+  43966: br L2288
+  43967: label L2289
+  43968: const INT 1
+  43969: st [0:93] %43968
+  43970: br L2288
+  43971: label L2290
+  43972: const INT 2
+  43973: st [0:93] %43972
+  43974: br L2288
+  43975: label L2288
+  43976: ld INT [0:93]
+  43977: ld INT [0:88]
+  43978: hole INT int plus (%43977 %43976)
+  43979: st [0:88] %43978
+  43980: ld INT [0:10]
+  43981: loop-more BOOL %43980 %43957 %43954
+  43982: brfalse %43981 L2287
+  43983: loop-step INT %43980 %43957
+  43984: st [0:10] %43983
+  43985: br L2286
+  43986: label L2287
+  43987: const INT 3
+  43988: const INT 1
+  43989: st [0:12] %43988
+  43990: const INT 1
+  43991: label L2291
+  43992: ld INT [0:12]
+  43993: loop-test BOOL %43992 %43990 %43987
+  43994: brfalse %43993 L2292
+  43995: ld INT [0:12]
+  43996: brcase %43995 (L2294 L2295)
   43997: const INT 3
-  43998: const INT 1
-  43999: st [0:14] %43998
-  44000: const INT 1
-  44001: label L2296
-  44002: ld INT [0:14]
-  44003: loop-test BOOL %44002 %44000 %43997
-  44004: brfalse %44003 L2297
-  44005: skip INT
-  44006: st [0:95] %44005
-  44007: ld INT [0:14]
-  44008: brcase %44007 (L2299 L2300)
-  44009: const INT 2
-  44010: st [0:95] %44009
-  44011: br L2298
-  44012: label L2299
-  44013: br L2298
-  44014: label L2300
-  44015: const INT 1
-  44016: st [0:95] %44015
-  44017: br L2298
-  44018: label L2298
-  44019: ld INT [0:95]
-  44020: ld INT [0:88]
-  44021: hole INT int plus (%44020 %44019)
-  44022: st [0:88] %44021
-  44023: ld INT [0:14]
-  44024: loop-more BOOL %44023 %44000 %43997
-  44025: brfalse %44024 L2297
-  44026: loop-step INT %44023 %44000
-  44027: st [0:14] %44026
-  44028: br L2296
-  44029: label L2297
-  44030: const INT 3
-  44031: const INT 1
-  44032: st [0:16] %44031
-  44033: const INT 1
-  44034: label L2301
-  44035: ld INT [0:16]
-  44036: loop-test BOOL %44035 %44033 %44030
-  44037: brfalse %44036 L2302
-  44038: skip INT
-  44039: st [0:96] %44038
-  44040: ld INT [0:16]
-  44041: brcase %44040 (L2304 L2305)
-  44042: const INT 2
-  44043: st [0:96] %44042
-  44044: br L2303
-  44045: label L2304
-  44046: const INT 1
-  44047: st [0:96] %44046
-  44048: br L2303
-  44049: label L2305
-  44050: br L2303
-  44051: label L2303
-  44052: ld INT [0:96]
-  44053: ld INT [0:88]
-  44054: hole INT int plus (%44053 %44052)
-  44055: st [0:88] %44054
-  44056: ld INT [0:16]
-  44057: loop-more BOOL %44056 %44033 %44030
-  44058: brfalse %44057 L2302
-  44059: loop-step INT %44056 %44033
-  44060: st [0:16] %44059
-  44061: br L2301
-  44062: label L2302
-  44063: const INT 3
-  44064: const INT 1
-  44065: st [0:18] %44064
-  44066: const INT 1
-  44067: label L2306
-  44068: ld INT [0:18]
-  44069: loop-test BOOL %44068 %44066 %44063
-  44070: brfalse %44069 L2307
-  44071: ld INT [0:18]
-  44072: const INT 2
-  44073: hole BOOL int eq (%44071 %44072)
-  44074: brfalse %44073 L2309
-  44075: const INT 7
-  44076: st [0:65] %44075
-  44077: br L2308
-  44078: label L2309
-  44079: ld INT [0:18]
-  44080: st [0:65] %44079
-  44081: label L2308
-  44082: ld INT [0:65]
-  44083: ld INT [0:88]
-  44084: hole INT int plus (%44083 %44082)
-  44085: st [0:88] %44084
-  44086: ld INT [0:18]
-  44087: loop-more BOOL %44086 %44066 %44063
-  44088: brfalse %44087 L2307
-  44089: loop-step INT %44086 %44066
-  44090: st [0:18] %44089
-  44091: br L2306
-  44092: label L2307
-  44093: const INT 3
-  44094: const INT 1
-  44095: st [0:20] %44094
-  44096: const INT 1
-  44097: label L2310
-  44098: ld INT [0:20]
-  44099: loop-test BOOL %44098 %44096 %44093
-  44100: brfalse %44099 L2311
-  44101: skip INT
-  44102: st [0:98] %44101
-  44103: ld INT [0:20]
-  44104: const INT 1
-  44105: st [0:22] %44104
-  44106: const INT 1
-  44107: label L2312
-  44108: ld INT [0:22]
-  44109: loop-test BOOL %44108 %44106 %44103
-  44110: brfalse %44109 L2313
-  44111: ld INT [0:22]
-  44112: st [0:98] %44111
-  44113: loop-more BOOL %44111 %44106 %44103
-  44114: brfalse %44113 L2313
-  44115: loop-step INT %44111 %44106
-  44116: st [0:22] %44115
-  44117: br L2312
-  44118: label L2313
-  44119: ld INT [0:98]
-  44120: ld INT [0:88]
-  44121: hole INT int plus (%44120 %44119)
-  44122: st [0:88] %44121
-  44123: ld INT [0:20]
-  44124: loop-more BOOL %44123 %44096 %44093
-  44125: brfalse %44124 L2311
-  44126: loop-step INT %44123 %44096
-  44127: st [0:20] %44126
-  44128: br L2310
-  44129: label L2311
-  44130: const INT 3
-  44131: const INT 1
-  44132: st [0:23] %44131
-  44133: const INT 1
-  44134: label L2314
-  44135: ld INT [0:23]
-  44136: loop-test BOOL %44135 %44133 %44130
-  44137: brfalse %44136 L2315
-  44138: skip INT
-  44139: st [0:99] %44138
-  44140: ld INT [0:23]
-  44141: const INT 2
-  44142: hole BOOL int eq (%44140 %44141)
-  44143: brfalse %44142 L2317
-  44144: br L2318
-  44145: br L2316
-  44146: label L2317
-  44147: label L2316
-  44148: ld INT [0:23]
-  44149: st [0:99] %44148
-  44150: label L2318
-  44151: ld INT [0:99]
-  44152: ld INT [0:88]
-  44153: hole INT int plus (%44152 %44151)
-  44154: st [0:88] %44153
-  44155: ld INT [0:23]
-  44156: loop-more BOOL %44155 %44133 %44130
-  44157: brfalse %44156 L2315
-  44158: loop-step INT %44155 %44133
-  44159: st [0:23] %44158
-  44160: br L2314
-  44161: label L2315
-  44162: const INT 3
-  44163: const INT 1
-  44164: st [0:25] %44163
-  44165: const INT 1
-  44166: label L2319
-  44167: ld INT [0:25]
-  44168: loop-test BOOL %44167 %44165 %44162
-  44169: brfalse %44168 L2320
-  44170: ld INT [0:25]
-  44171: ld INT [0:88]
-  44172: hole INT int plus (%44171 %44170)
-  44173: st [0:88] %44172
-  44174: loop-more BOOL %44170 %44165 %44162
-  44175: brfalse %44174 L2320
-  44176: loop-step INT %44170 %44165
-  44177: st [0:25] %44176
-  44178: br L2319
-  44179: label L2320
-  44180: const INT 3
-  44181: const INT 1
-  44182: st [0:27] %44181
-  44183: const INT 1
-  44184: label L2321
-  44185: ld INT [0:27]
-  44186: loop-test BOOL %44185 %44183 %44180
-  44187: brfalse %44186 L2322
-  44188: skip FLEX [] CHAR
-  44189: st [0:101] %44188
-  44190: ld INT [0:27]
-  44191: const INT 1
-  44192: hole BOOL int eq (%44190 %44191)
-  44193: brfalse %44192 L2324
-  44194: const [] CHAR xyz
-  44195: st [0:101] %44194
-  44196: br L2323
-  44197: label L2324
-  44198: label L2323
-  44199: ld [] CHAR [0:101]
-  44200: upb INT %44199
-  44201: ld INT [0:88]
-  44202: hole INT int plus (%44201 %44200)
-  44203: st [0:88] %44202
-  44204: ld INT [0:27]
-  44205: loop-more BOOL %44204 %44183 %44180
-  44206: brfalse %44205 L2322
-  44207: loop-step INT %44204 %44183
-  44208: st [0:27] %44207
-  44209: br L2321
-  44210: label L2322
-  44211: const INT 3
-  44212: const INT 1
-  44213: st [0:30] %44212
+  43998: st [0:94] %43997
+  43999: br L2293
+  44000: label L2294
+  44001: const INT 1
+  44002: st [0:94] %44001
+  44003: br L2293
+  44004: label L2295
+  44005: const INT 2
+  44006: st [0:94] %44005
+  44007: br L2293
+  44008: label L2293
+  44009: ld INT [0:94]
+  44010: ld INT [0:88]
+  44011: hole INT int plus (%44010 %44009)
+  44012: st [0:88] %44011
+  44013: ld INT [0:12]
+  44014: loop-more BOOL %44013 %43990 %43987
+  44015: brfalse %44014 L2292
+  44016: loop-step INT %44013 %43990
+  44017: st [0:12] %44016
+  44018: br L2291
+  44019: label L2292
+  44020: const INT 3
+  44021: const INT 1
+  44022: st [0:14] %44021
+  44023: const INT 1
+  44024: label L2296
+  44025: ld INT [0:14]
+  44026: loop-test BOOL %44025 %44023 %44020
+  44027: brfalse %44026 L2297
+  44028: skip INT
+  44029: st [0:95] %44028
+  44030: ld INT [0:14]
+  44031: brcase %44030 (L2299 L2300)
+  44032: const INT 2
+  44033: st [0:95] %44032
+  44034: br L2298
+  44035: label L2299
+  44036: br L2298
+  44037: label L2300
+  44038: const INT 1
+  44039: st [0:95] %44038
+  44040: br L2298
+  44041: label L2298
+  44042: ld INT [0:95]
+  44043: ld INT [0:88]
+  44044: hole INT int plus (%44043 %44042)
+  44045: st [0:88] %44044
+  44046: ld INT [0:14]
+  44047: loop-more BOOL %44046 %44023 %44020
+  44048: brfalse %44047 L2297
+  44049: loop-step INT %44046 %44023
+  44050: st [0:14] %44049
+  44051: br L2296
+  44052: label L2297
+  44053: const INT 3
+  44054: const INT 1
+  44055: st [0:16] %44054
+  44056: const INT 1
+  44057: label L2301
+  44058: ld INT [0:16]
+  44059: loop-test BOOL %44058 %44056 %44053
+  44060: brfalse %44059 L2302
+  44061: skip INT
+  44062: st [0:96] %44061
+  44063: ld INT [0:16]
+  44064: brcase %44063 (L2304 L2305)
+  44065: const INT 2
+  44066: st [0:96] %44065
+  44067: br L2303
+  44068: label L2304
+  44069: const INT 1
+  44070: st [0:96] %44069
+  44071: br L2303
+  44072: label L2305
+  44073: br L2303
+  44074: label L2303
+  44075: ld INT [0:96]
+  44076: ld INT [0:88]
+  44077: hole INT int plus (%44076 %44075)
+  44078: st [0:88] %44077
+  44079: ld INT [0:16]
+  44080: loop-more BOOL %44079 %44056 %44053
+  44081: brfalse %44080 L2302
+  44082: loop-step INT %44079 %44056
+  44083: st [0:16] %44082
+  44084: br L2301
+  44085: label L2302
+  44086: const INT 3
+  44087: const INT 1
+  44088: st [0:18] %44087
+  44089: const INT 1
+  44090: label L2306
+  44091: ld INT [0:18]
+  44092: loop-test BOOL %44091 %44089 %44086
+  44093: brfalse %44092 L2307
+  44094: ld INT [0:18]
+  44095: const INT 2
+  44096: hole BOOL int eq (%44094 %44095)
+  44097: brfalse %44096 L2309
+  44098: const INT 7
+  44099: st [0:65] %44098
+  44100: br L2308
+  44101: label L2309
+  44102: ld INT [0:18]
+  44103: st [0:65] %44102
+  44104: label L2308
+  44105: ld INT [0:65]
+  44106: ld INT [0:88]
+  44107: hole INT int plus (%44106 %44105)
+  44108: st [0:88] %44107
+  44109: ld INT [0:18]
+  44110: loop-more BOOL %44109 %44089 %44086
+  44111: brfalse %44110 L2307
+  44112: loop-step INT %44109 %44089
+  44113: st [0:18] %44112
+  44114: br L2306
+  44115: label L2307
+  44116: const INT 3
+  44117: const INT 1
+  44118: st [0:20] %44117
+  44119: const INT 1
+  44120: label L2310
+  44121: ld INT [0:20]
+  44122: loop-test BOOL %44121 %44119 %44116
+  44123: brfalse %44122 L2311
+  44124: skip INT
+  44125: st [0:98] %44124
+  44126: ld INT [0:20]
+  44127: const INT 1
+  44128: st [0:22] %44127
+  44129: const INT 1
+  44130: label L2312
+  44131: ld INT [0:22]
+  44132: loop-test BOOL %44131 %44129 %44126
+  44133: brfalse %44132 L2313
+  44134: ld INT [0:22]
+  44135: st [0:98] %44134
+  44136: loop-more BOOL %44134 %44129 %44126
+  44137: brfalse %44136 L2313
+  44138: loop-step INT %44134 %44129
+  44139: st [0:22] %44138
+  44140: br L2312
+  44141: label L2313
+  44142: ld INT [0:98]
+  44143: ld INT [0:88]
+  44144: hole INT int plus (%44143 %44142)
+  44145: st [0:88] %44144
+  44146: ld INT [0:20]
+  44147: loop-more BOOL %44146 %44119 %44116
+  44148: brfalse %44147 L2311
+  44149: loop-step INT %44146 %44119
+  44150: st [0:20] %44149
+  44151: br L2310
+  44152: label L2311
+  44153: const INT 3
+  44154: const INT 1
+  44155: st [0:23] %44154
+  44156: const INT 1
+  44157: label L2314
+  44158: ld INT [0:23]
+  44159: loop-test BOOL %44158 %44156 %44153
+  44160: brfalse %44159 L2315
+  44161: skip INT
+  44162: st [0:99] %44161
+  44163: ld INT [0:23]
+  44164: const INT 2
+  44165: hole BOOL int eq (%44163 %44164)
+  44166: brfalse %44165 L2317
+  44167: br L2318
+  44168: br L2316
+  44169: label L2317
+  44170: label L2316
+  44171: ld INT [0:23]
+  44172: st [0:99] %44171
+  44173: label L2318
+  44174: ld INT [0:99]
+  44175: ld INT [0:88]
+  44176: hole INT int plus (%44175 %44174)
+  44177: st [0:88] %44176
+  44178: ld INT [0:23]
+  44179: loop-more BOOL %44178 %44156 %44153
+  44180: brfalse %44179 L2315
+  44181: loop-step INT %44178 %44156
+  44182: st [0:23] %44181
+  44183: br L2314
+  44184: label L2315
+  44185: const INT 3
+  44186: const INT 1
+  44187: st [0:25] %44186
+  44188: const INT 1
+  44189: label L2319
+  44190: ld INT [0:25]
+  44191: loop-test BOOL %44190 %44188 %44185
+  44192: brfalse %44191 L2320
+  44193: ld INT [0:25]
+  44194: ld INT [0:88]
+  44195: hole INT int plus (%44194 %44193)
+  44196: st [0:88] %44195
+  44197: loop-more BOOL %44193 %44188 %44185
+  44198: brfalse %44197 L2320
+  44199: loop-step INT %44193 %44188
+  44200: st [0:25] %44199
+  44201: br L2319
+  44202: label L2320
+  44203: const INT 3
+  44204: const INT 1
+  44205: st [0:27] %44204
+  44206: const INT 1
+  44207: label L2321
+  44208: ld INT [0:27]
+  44209: loop-test BOOL %44208 %44206 %44203
+  44210: brfalse %44209 L2322
+  44211: skip FLEX [] CHAR
+  44212: st [0:101] %44211
+  44213: ld INT [0:27]
   44214: const INT 1
-  44215: label L2325
-  44216: ld INT [0:30]
-  44217: loop-test BOOL %44216 %44214 %44211
-  44218: brfalse %44217 L2326
-  44219: enter
-  44220: const INT 1
-  44221: const INT 2
-  44222: loc REF FLEX [] INT (%44220 %44221)
-  44223: ld INT [0:30]
-  44224: const INT 1
-  44225: hole BOOL int eq (%44223 %44224)
-  44226: brfalse %44225 L2328
-  44227: const INT 1
-  44228: const INT 2
-  44229: const INT 3
-  44230: display FLEX [] INT (%44227 %44228 %44229)
-  44231: assign REF FLEX [] INT %44222 %44230
-  44232: void %44231
-  44233: br L2327
-  44234: label L2328
-  44235: label L2327
-  44236: deref [] INT %44222
-  44237: upb INT %44236
-  44238: ld INT [0:88]
-  44239: hole INT int plus (%44238 %44237)
-  44240: st [0:88] %44239
-  44241: leave
-  44242: ld INT [0:30]
-  44243: loop-more BOOL %44242 %44214 %44211
-  44244: brfalse %44243 L2326
-  44245: loop-step INT %44242 %44214
-  44246: st [0:30] %44245
-  44247: br L2325
-  44248: label L2326
-  44249: const INT 3
+  44215: hole BOOL int eq (%44213 %44214)
+  44216: brfalse %44215 L2324
+  44217: const [] CHAR xyz
+  44218: st [0:101] %44217
+  44219: br L2323
+  44220: label L2324
+  44221: label L2323
+  44222: ld [] CHAR [0:101]
+  44223: upb INT %44222
+  44224: ld INT [0:88]
+  44225: hole INT int plus (%44224 %44223)
+  44226: st [0:88] %44225
+  44227: ld INT [0:27]
+  44228: loop-more BOOL %44227 %44206 %44203
+  44229: brfalse %44228 L2322
+  44230: loop-step INT %44227 %44206
+  44231: st [0:27] %44230
+  44232: br L2321
+  44233: label L2322
+  44234: const INT 3
+  44235: const INT 1
+  44236: st [0:30] %44235
+  44237: const INT 1
+  44238: label L2325
+  44239: ld INT [0:30]
+  44240: loop-test BOOL %44239 %44237 %44234
+  44241: brfalse %44240 L2326
+  44242: enter
+  44243: const INT 1
+  44244: const INT 2
+  44245: loc REF FLEX [] INT (%44243 %44244)
+  44246: ld INT [0:30]
+  44247: const INT 1
+  44248: hole BOOL int eq (%44246 %44247)
+  44249: brfalse %44248 L2328
   44250: const INT 1
-  44251: st [0:33] %44250
-  44252: const INT 1
-  44253: label L2329
-  44254: ld INT [0:33]
-  44255: loop-test BOOL %44254 %44252 %44249
-  44256: brfalse %44255 L2330
-  44257: enter
-  44258: const INT 1
-  44259: const INT 2
-  44260: loc REF FLEX [] INT (%44258 %44259)
-  44261: const INT 1
-  44262: const INT 2
-  44263: const INT 3
-  44264: display FLEX [] INT (%44261 %44262 %44263)
-  44265: assign REF FLEX [] INT %44260 %44264
-  44266: void %44265
-  44267: deref [] INT %44260
-  44268: upb INT %44267
-  44269: ld INT [0:88]
-  44270: hole INT int plus (%44269 %44268)
-  44271: st [0:88] %44270
-  44272: leave
-  44273: ld INT [0:33]
-  44274: loop-more BOOL %44273 %44252 %44249
-  44275: brfalse %44274 L2330
-  44276: loop-step INT %44273 %44252
-  44277: st [0:33] %44276
-  44278: br L2329
-  44279: label L2330
-  44280: const INT 3
+  44251: const INT 2
+  44252: const INT 3
+  44253: display FLEX [] INT (%44250 %44251 %44252)
+  44254: assign REF FLEX [] INT %44245 %44253
+  44255: void %44254
+  44256: br L2327
+  44257: label L2328
+  44258: label L2327
+  44259: deref [] INT %44245
+  44260: upb INT %44259
+  44261: ld INT [0:88]
+  44262: hole INT int plus (%44261 %44260)
+  44263: st [0:88] %44262
+  44264: leave
+  44265: ld INT [0:30]
+  44266: loop-more BOOL %44265 %44237 %44234
+  44267: brfalse %44266 L2326
+  44268: loop-step INT %44265 %44237
+  44269: st [0:30] %44268
+  44270: br L2325
+  44271: label L2326
+  44272: const INT 3
+  44273: const INT 1
+  44274: st [0:33] %44273
+  44275: const INT 1
+  44276: label L2329
+  44277: ld INT [0:33]
+  44278: loop-test BOOL %44277 %44275 %44272
+  44279: brfalse %44278 L2330
+  44280: enter
   44281: const INT 1
-  44282: st [0:36] %44281
-  44283: const INT 1
-  44284: label L2331
-  44285: ld INT [0:36]
-  44286: loop-test BOOL %44285 %44283 %44280
-  44287: brfalse %44286 L2332
-  44288: skip FLEX [] INT
-  44289: st [0:102] %44288
-  44290: ld INT [0:36]
-  44291: const INT 1
-  44292: hole BOOL int eq (%44290 %44291)
-  44293: brfalse %44292 L2334
-  44294: const INT 1
-  44295: const INT 2
-  44296: const INT 3
-  44297: display FLEX [] INT (%44294 %44295 %44296)
-  44298: st [0:102] %44297
-  44299: br L2333
-  44300: label L2334
-  44301: label L2333
-  44302: ld [] INT [0:102]
-  44303: upb INT %44302
-  44304: ld INT [0:88]
-  44305: hole INT int plus (%44304 %44303)
-  44306: st [0:88] %44305
-  44307: ld INT [0:36]
-  44308: loop-more BOOL %44307 %44283 %44280
-  44309: brfalse %44308 L2332
-  44310: loop-step INT %44307 %44283
-  44311: st [0:36] %44310
-  44312: br L2331
-  44313: label L2332
-  44314: const INT 3
-  44315: const INT 1
-  44316: st [0:39] %44315
+  44282: const INT 2
+  44283: loc REF FLEX [] INT (%44281 %44282)
+  44284: const INT 1
+  44285: const INT 2
+  44286: const INT 3
+  44287: display FLEX [] INT (%44284 %44285 %44286)
+  44288: assign REF FLEX [] INT %44283 %44287
+  44289: void %44288
+  44290: deref [] INT %44283
+  44291: upb INT %44290
+  44292: ld INT [0:88]
+  44293: hole INT int plus (%44292 %44291)
+  44294: st [0:88] %44293
+  44295: leave
+  44296: ld INT [0:33]
+  44297: loop-more BOOL %44296 %44275 %44272
+  44298: brfalse %44297 L2330
+  44299: loop-step INT %44296 %44275
+  44300: st [0:33] %44299
+  44301: br L2329
+  44302: label L2330
+  44303: const INT 3
+  44304: const INT 1
+  44305: st [0:36] %44304
+  44306: const INT 1
+  44307: label L2331
+  44308: ld INT [0:36]
+  44309: loop-test BOOL %44308 %44306 %44303
+  44310: brfalse %44309 L2332
+  44311: skip FLEX [] INT
+  44312: st [0:102] %44311
+  44313: ld INT [0:36]
+  44314: const INT 1
+  44315: hole BOOL int eq (%44313 %44314)
+  44316: brfalse %44315 L2334
   44317: const INT 1
-  44318: label L2335
-  44319: ld INT [0:39]
-  44320: loop-test BOOL %44319 %44317 %44314
-  44321: brfalse %44320 L2336
-  44322: enter
-  44323: const INT 2
-  44324: const INT 0
-  44325: loc REF FLEX [] INT (%44323 %44324)
-  44326: ld INT [0:39]
-  44327: const INT 1
-  44328: hole BOOL int eq (%44326 %44327)
-  44329: brfalse %44328 L2338
-  44330: const INT 1
-  44331: const INT 2
-  44332: const INT 3
-  44333: display FLEX [] INT (%44330 %44331 %44332)
-  44334: assign REF FLEX [] INT %44325 %44333
-  44335: void %44334
-  44336: br L2337
-  44337: label L2338
-  44338: label L2337
-  44339: deref [] INT %44325
-  44340: lwb INT %44339
-  44341: ld INT [0:88]
-  44342: hole INT int plus (%44341 %44340)
-  44343: st [0:88] %44342
-  44344: leave
-  44345: ld INT [0:39]
-  44346: loop-more BOOL %44345 %44317 %44314
-  44347: brfalse %44346 L2336
-  44348: loop-step INT %44345 %44317
-  44349: st [0:39] %44348
-  44350: br L2335
-  44351: label L2336
-  44352: const INT 3
+  44318: const INT 2
+  44319: const INT 3
+  44320: display FLEX [] INT (%44317 %44318 %44319)
+  44321: st [0:102] %44320
+  44322: br L2333
+  44323: label L2334
+  44324: label L2333
+  44325: ld [] INT [0:102]
+  44326: upb INT %44325
+  44327: ld INT [0:88]
+  44328: hole INT int plus (%44327 %44326)
+  44329: st [0:88] %44328
+  44330: ld INT [0:36]
+  44331: loop-more BOOL %44330 %44306 %44303
+  44332: brfalse %44331 L2332
+  44333: loop-step INT %44330 %44306
+  44334: st [0:36] %44333
+  44335: br L2331
+  44336: label L2332
+  44337: const INT 3
+  44338: const INT 1
+  44339: st [0:39] %44338
+  44340: const INT 1
+  44341: label L2335
+  44342: ld INT [0:39]
+  44343: loop-test BOOL %44342 %44340 %44337
+  44344: brfalse %44343 L2336
+  44345: enter
+  44346: const INT 2
+  44347: const INT 0
+  44348: loc REF FLEX [] INT (%44346 %44347)
+  44349: ld INT [0:39]
+  44350: const INT 1
+  44351: hole BOOL int eq (%44349 %44350)
+  44352: brfalse %44351 L2338
   44353: const INT 1
-  44354: st [0:42] %44353
-  44355: const INT 1
-  44356: label L2339
-  44357: ld INT [0:42]
-  44358: loop-test BOOL %44357 %44355 %44352
-  44359: brfalse %44358 L2340
-  44360: enter
-  44361: const INT 1
-  44362: const INT 0
-  44363: const INT 1
-  44364: const INT 4
-  44365: loc REF FLEX [,] INT (%44361 %44362 %44363 %44364)
-  44366: ld INT [0:42]
-  44367: const INT 1
-  44368: hole BOOL int eq (%44366 %44367)
-  44369: brfalse %44368 L2342
-  44370: const INT 1
-  44371: const INT 2
-  44372: display [] INT (%44370 %44371)
-  44373: const INT 3
-  44374: const INT 4
-  44375: display [] INT (%44373 %44374)
-  44376: display FLEX [,] INT (%44372 %44375)
-  44377: assign REF FLEX [,] INT %44365 %44376
-  44378: void %44377
-  44379: br L2341
-  44380: label L2342
-  44381: label L2341
-  44382: deref [,] INT %44365
-  44383: const INT 2
-  44384: upb INT %44382 dim %44383
-  44385: ld INT [0:88]
-  44386: hole INT int plus (%44385 %44384)
-  44387: st [0:88] %44386
-  44388: leave
+  44354: const INT 2
+  44355: const INT 3
+  44356: display FLEX [] INT (%44353 %44354 %44355)
+  44357: assign REF FLEX [] INT %44348 %44356
+  44358: void %44357
+  44359: br L2337
+  44360: label L2338
+  44361: label L2337
+  44362: deref [] INT %44348
+  44363: lwb INT %44362
+  44364: ld INT [0:88]
+  44365: hole INT int plus (%44364 %44363)
+  44366: st [0:88] %44365
+  44367: leave
+  44368: ld INT [0:39]
+  44369: loop-more BOOL %44368 %44340 %44337
+  44370: brfalse %44369 L2336
+  44371: loop-step INT %44368 %44340
+  44372: st [0:39] %44371
+  44373: br L2335
+  44374: label L2336
+  44375: const INT 3
+  44376: const INT 1
+  44377: st [0:42] %44376
+  44378: const INT 1
+  44379: label L2339
+  44380: ld INT [0:42]
+  44381: loop-test BOOL %44380 %44378 %44375
+  44382: brfalse %44381 L2340
+  44383: enter
+  44384: const INT 1
+  44385: const INT 0
+  44386: const INT 1
+  44387: const INT 4
+  44388: loc REF FLEX [,] INT (%44384 %44385 %44386 %44387)
   44389: ld INT [0:42]
-  44390: loop-more BOOL %44389 %44355 %44352
-  44391: brfalse %44390 L2340
-  44392: loop-step INT %44389 %44355
-  44393: st [0:42] %44392
-  44394: br L2339
-  44395: label L2340
+  44390: const INT 1
+  44391: hole BOOL int eq (%44389 %44390)
+  44392: brfalse %44391 L2342
+  44393: const INT 1
+  44394: const INT 2
+  44395: display [] INT (%44393 %44394)
   44396: const INT 3
-  44397: const INT 1
-  44398: st [0:45] %44397
-  44399: const INT 1
-  44400: label L2343
-  44401: ld INT [0:45]
-  44402: loop-test BOOL %44401 %44399 %44396
-  44403: brfalse %44402 L2344
-  44404: ld INT [0:45]
-  44405: ld INT [0:88]
-  44406: hole INT int plus (%44405 %44404)
-  44407: st [0:88] %44406
-  44408: loop-more BOOL %44404 %44399 %44396
-  44409: brfalse %44408 L2344
-  44410: loop-step INT %44404 %44399
-  44411: st [0:45] %44410
-  44412: br L2343
-  44413: label L2344
-  44414: ld INT [0:88]
-  44415: unite UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL) %44414
-  44416: const INT 0
-  44417: hole [] CHAR whole (%44415 %44416)
-  44418: unite UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, BOOL, CHAR, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, [] CHAR, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), PROC (REF FILE) VOID) %44417
-  44419: ld PROC (REF FILE) VOID [1:1420]
-  44420: unite UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, BOOL, CHAR, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, [] CHAR, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), PROC (REF FILE) VOID) %44419
-  44421: display [] UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, BOOL, CHAR, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, [] CHAR, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), PROC (REF FILE) VOID) (%44418 %44420)
-  44422: hole INT transput origin ()
-  44423: ld REF FILE [1:1315]
-  44424: ld PROC (REF FILE, [] UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, BOOL, CHAR, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, [] CHAR, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), PROC (REF FILE) VOID)) VOID [1:1451]
-  44425: call VOID %44424 (%44423 %44421)
-  44426: hole VOID transput origin back (%44422)
-  44427: ret
+  44397: const INT 4
+  44398: display [] INT (%44396 %44397)
+  44399: display FLEX [,] INT (%44395 %44398)
+  44400: assign REF FLEX [,] INT %44388 %44399
+  44401: void %44400
+  44402: br L2341
+  44403: label L2342
+  44404: label L2341
+  44405: deref [,] INT %44388
+  44406: const INT 2
+  44407: upb INT %44405 dim %44406
+  44408: ld INT [0:88]
+  44409: hole INT int plus (%44408 %44407)
+  44410: st [0:88] %44409
+  44411: leave
+  44412: ld INT [0:42]
+  44413: loop-more BOOL %44412 %44378 %44375
+  44414: brfalse %44413 L2340
+  44415: loop-step INT %44412 %44378
+  44416: st [0:42] %44415
+  44417: br L2339
+  44418: label L2340
+  44419: const INT 3
+  44420: const INT 1
+  44421: st [0:45] %44420
+  44422: const INT 1
+  44423: label L2343
+  44424: ld INT [0:45]
+  44425: loop-test BOOL %44424 %44422 %44419
+  44426: brfalse %44425 L2344
+  44427: ld INT [0:45]
+  44428: ld INT [0:88]
+  44429: hole INT int plus (%44428 %44427)
+  44430: st [0:88] %44429
+  44431: loop-more BOOL %44427 %44422 %44419
+  44432: brfalse %44431 L2344
+  44433: loop-step INT %44427 %44422
+  44434: st [0:45] %44433
+  44435: br L2343
+  44436: label L2344
+  44437: ld INT [0:88]
+  44438: unite UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL) %44437
+  44439: const INT 0
+  44440: hole [] CHAR whole (%44438 %44439)
+  44441: unite UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, BOOL, CHAR, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, [] CHAR, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), PROC (REF FILE) VOID) %44440
+  44442: ld PROC (REF FILE) VOID [1:1420]
+  44443: unite UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, BOOL, CHAR, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, [] CHAR, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), PROC (REF FILE) VOID) %44442
+  44444: display [] UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, BOOL, CHAR, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, [] CHAR, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), PROC (REF FILE) VOID) (%44441 %44443)
+  44445: hole INT transput origin ()
+  44446: ld REF FILE [1:1315]
+  44447: ld PROC (REF FILE, [] UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, BOOL, CHAR, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, [] CHAR, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), PROC (REF FILE) VOID)) VOID [1:1451]
+  44448: call VOID %44447 (%44446 %44444)
+  44449: hole VOID transput origin back (%44445)
+  44450: ret

@@ -167,6 +167,8 @@ prog.a68:6:3: error F-event-not-mended: ...
 Two others name a place in the text of the standard prelude instead: `F-transput`, and the `F-scope` of a row, a string,
 a routine or a format that a file keeps.
 
+The `F-scope` of a routine or a format says [where it was set](#where-the-routine-was-set).
+
 ## An event routine must still have its environ
 
 A routine may be set over any environ, also an inner one. Where the file calls it behind the end of that environ, the
@@ -186,6 +188,18 @@ BEGIN
   put (f, "alpha")
 END
 ```
+
+### Where the routine was set
+
+The failure names the call that gave the file the routine, by its parenthesis. In the program above that is the call of
+`on_line_end` in line 8:
+
+```text
+an event routine is called whose environ has ended; the routine set at prog.a68:8:19
+```
+
+- A copy of a file names the call that set the routine on the file it was copied from.
+- Where the call stands in a module, or was an earlier input of a session, the place is the module's or that input's.
 
 ### Which environs end
 
@@ -208,15 +222,19 @@ its own environ. One of them may have ended while another still works.
 
 A clause that needs nothing of the ranges around always works.
 
+The failure names the call that gave the file the format, that of `putf` or `getf`, of `printf`, `writef` or `readf`.
+
+The format that a [format pattern](formats.md#format-patterns) yields has the place of the format around it.
+
 ### A jump that comes too late
 
-An event routine may jump, as in `GOTO done`. Two things can be wrong with the clause of the label, and both are
-`F-scope`:
+An event routine may jump, as in `GOTO done`. Two things can be wrong with the clause of the label. Both are `F-scope`,
+and the message names the call that set the routine:
 
 | The clause | The message |
 |---|---|
 | has ended | `an event routine is called whose environ has ended`, as for every such routine |
-| is elaborated by another constituent of a parallel clause | `a jump to a label of a clause that another constituent of a parallel clause elaborates`, with the place of the call that set the routine |
+| is elaborated by another constituent of a parallel clause | `a jump to a label of a clause that another constituent of a parallel clause elaborates` |
 
 ## What is not possible
 
@@ -231,4 +249,6 @@ An event routine may jump, as in `GOTO done`. Two things can be wrong with the c
   `fail_not_mended_*`, `fail_format_end_*`, `fail_format_restart*` and `fail_format_empty*` have those that do not.
 - `tests/run`: `event_alive`, `event_loops` and `format_scope_alive` have the environs that live, `fail_event_*`,
   `fail_labels_*` and `fail_format_scope_*` those that have ended.
+- `tests/run/fail_ended_*` have the places where a routine was set, `tests/sep/ended_set` those in a module compiled for
+  linking, `tests/repl/ended_set_kept.in` one in an earlier input of a session.
 - `tests/transput/fail_origin_*` has the places of failures.

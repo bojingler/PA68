@@ -1,0 +1,12 @@
+-- module_sets
+the module has set
+standard.a68: error F-scope: an event routine is called whose environ has ended; the routine set at arms.a68:5:73 in task main
+status 1
+-- program_sets
+the program has set
+standard.a68: error F-scope: an event routine is called whose environ has ended; the routine set at program_sets.a68:4:37 in task main
+status 1
+-- module_format
+the module has given a format
+standard.a68: error F-scope: a routine of a format is called whose environ has ended; the routine set at arms.a68:6:53 in task main
+status 1

@@ -1,0 +1,10 @@
+COMMENT fail_event_transput - (X269) a failure of the transput inside an event routine whose environ lives: it says what it says
+  elsewhere, without a word of where the routine was set COMMENT
+BEGIN
+  [1 : 1] [1 : 1] [1 : 4] CHAR book; FOR c TO 4 DO book[1][1][c] := "." OD;
+  STRING text := ""; FILE f, g; associate (f, book); associate (g, text);
+  close (g);
+  on_line_end (f, (REF FILE x) BOOL: (print (("in the routine", new_line)); put (g, "x"); TRUE));
+  put (f, "abcdef");
+  print (("not reached", new_line))
+END

@@ -1,0 +1,9 @@
+COMMENT (X269) a module compiled for linking that gives a file an event routine and a format whose environs end with its
+  routines, and writes on a file: the failure at the call of a routine whose environ has ended names where it was set, in
+  the module's own file or in the program's (the node carries the object's key) COMMENT
+MODULE ARMS =
+DEF PUB PROC arm = (REF FILE f) VOID: BEGIN INT calls := 0; on_line_end (f, (REF FILE g) BOOL: (calls +:= 1; TRUE)) END;
+    PUB PROC under = (REF FILE f, INT k) VOID: putf (f, ($ n (k) d $, 7));
+    PUB PROC emit = (REF FILE f, STRING s) VOID: put (f, s);
+    SKIP
+FED

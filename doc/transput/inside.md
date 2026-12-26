@@ -240,6 +240,9 @@ A label that a jump out of such a call can reach sets it back. Calls inside the 
 A witness also keeps the origin of its setter. The prelude brackets every call of a kept routine (`kept call`,
 `kept done`), so a jump that fails there can name where the routine was set.
 
+Where the environ has ended the prelude writes `kept call` too, and then `scope error` in the place of the call. That
+failure names the setter of the call begun last.
+
 ## Output streams
 
 The compiled engines hold lines in the system layer (`rt/sys/src/lib.rs`), for each descriptor that is written:

@@ -1,0 +1,14 @@
+COMMENT fail_ended_copy - (X269) a copy of a FILE value holds the event routines of the file it was copied from (RR 10.3.1.3)
+  with the places where they were set: the first file is given another routine, the copy another for the end of a page; the
+  copy's line ends, its routine's environ has ended, and the failure names the first file's call that set it COMMENT
+BEGIN
+  [1 : 1] [1 : 1] [1 : 4] CHAR book; FOR c TO 4 DO book[1][1][c] := "." OD;
+  FILE f; associate (f, book);
+  BEGIN INT calls := 0; on_line_end (f, (REF FILE x) BOOL: (calls +:= 1; TRUE)) END;
+  FILE g := f;
+  on_line_end (f, (REF FILE x) BOOL: FALSE);
+  on_page_end (g, (REF FILE x) BOOL: FALSE);
+  print (("the copy is made", new_line));
+  put (g, "abcdef");
+  print (("not reached", new_line))
+END

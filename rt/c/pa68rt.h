@@ -462,7 +462,12 @@ static int pa_status_of_class(const char *cls) {
 }
 static void pa_fail(const char *cls, int64_t node, const char *msg);
 static uint8_t *pa_bytes_of_string(pa_row1 s, size_t *n);
-static void pa_fail_string(const char *cls, int64_t node, pa_row1 msg) { size_t n; uint8_t *b = pa_bytes_of_string(msg, &n); pa_fail(cls, node, (const char *)b); }
+extern void pa_x_kept_ended(int64_t node, const char *what);
+static void pa_fail_string(const char *cls, int64_t node, pa_row1 msg) {   /* a failure the prelude raises */
+  size_t n; uint8_t *b = pa_bytes_of_string(msg, &n);
+  if (!strcmp(cls, "scope")) pa_x_kept_ended(node, (const char *)b);   /* (X269a) the hole `scope error`: a routine that a file keeps */
+  pa_fail(cls, node, (const char *)b);
+}
 /* (X241c, Foundation 3.8) the origin of the transput: the lowering brackets every call of the transput with here and back */
 static inline pa_int pa_h_origin_here(int64_t node) { pa_int o = pa_transput_origin; pa_transput_origin = node; return o; }
 static inline pa_int pa_h_origin_now(void) { return pa_transput_origin; }

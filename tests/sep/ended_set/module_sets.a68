@@ -1,0 +1,4 @@
+ACCESS ARMS
+BEGIN [1 : 1] [1 : 1] [1 : 4] CHAR text; FOR c TO 4 DO text[1][1][c] := "." OD;
+      FILE f; associate (f, text); arm (f); print (("the module has set", newline)); put (f, "abcde")
+END

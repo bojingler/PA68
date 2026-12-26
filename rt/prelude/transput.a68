@@ -56,7 +56,7 @@
        pa68_same_event = (PROC (REF FILE) BOOL p, q) BOOL: NEST PA68 "same routine",
        pa68_same_char_event = (PROC (REF FILE, REF CHAR) BOOL p, q) BOOL: NEST PA68 "same routine",
        # (X242, D127) the calls of routines a file keeps (where one was set is the origin of the transput at its
-         setter's call, X241c): a jump that fails names the setter #
+         setter's call, X241c): a jump that fails names the setter, and scope error the one of the call begun last (X269a) #
        pa68_kept_call = (INT setter) VOID: NEST PA68 "kept call",
        pa68_kept_done = VOID: NEST PA68 "kept done",
        pa68_scope_error = (STRING message) VOID: NEST PA68 "scope error",
@@ -227,11 +227,11 @@
     BEGIN REF Pa68View v = pa68_view (f);
           PROC (REF FILE) BOOL p = CASE event IN on_lfe OF v, on_pfe OF v, on_page OF v, on_line OF v, on_format OF v, on_value OF v ESAC;
           Pa68Witness w = CASE event IN lfe_w OF v, pfe_w OF v, page_w OF v, line_w OF v, format_w OF v, value_w OF v ESAC;
-          (pa68_event_alive (p, base OF w, storage OF w) | pa68_kept_call (setter OF w); pa68_kept_yield (p (f)) | pa68_event_ended; FALSE)
+          (pa68_event_alive (p, base OF w, storage OF w) | pa68_kept_call (setter OF w); pa68_kept_yield (p (f)) | pa68_kept_call (setter OF w); pa68_event_ended; FALSE)
     END;
   PROC pa68_char_mended = (REF FILE f, REF CHAR c) BOOL:   # whether f's character-error routine has mended c #
     BEGIN REF Pa68View v = pa68_view (f); PROC (REF FILE, REF CHAR) BOOL p = on_char OF v; Pa68Witness w = char_w OF v;
-          (pa68_char_event_alive (p, base OF w, storage OF w) | pa68_kept_call (setter OF w); pa68_kept_yield (p (f, c)) | pa68_event_ended; FALSE)
+          (pa68_char_event_alive (p, base OF w, storage OF w) | pa68_kept_call (setter OF w); pa68_kept_yield (p (f, c)) | pa68_kept_call (setter OF w); pa68_event_ended; FALSE)
     END;
   COMMENT (X213, D118) An event routine that yields TRUE says that it has mended the condition it was called for; the
     Report then asks the condition again, and calls a routine again while it holds (get good file, get good page, get good

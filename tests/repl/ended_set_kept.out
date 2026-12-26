@@ -1,0 +1,7 @@
+> > finkept begins
+accessed
+> > rt/prelude/standard.a68:892:50: error F-scope: an event routine is called whose environ has ended; the routine set at input 1:1:64 in task main
+> 45
+> 
+finkept postlude
+11

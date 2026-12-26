@@ -1,0 +1,12 @@
+COMMENT fail_ended_waiting - (X269) an event routine of the first constituent waits at a DOWN while the second writes on a file
+  whose routine's environ has ended: the failure names where that one was set, on the second constituent's path COMMENT
+BEGIN
+  [1 : 1] [1 : 2] [1 : 4] CHAR book; FOR l TO 2 DO FOR c TO 4 DO book[1][l][c] := "." OD OD;
+  [1 : 1] [1 : 1] [1 : 2] CHAR small; FOR c TO 2 DO small[1][1][c] := "." OD;
+  FILE f, g; associate (f, book); associate (g, small);
+  SEMA go = LEVEL 0, on = LEVEL 0;
+  on_line_end (f, (REF FILE x) BOOL: (print (("waits", new_line)); UP go; DOWN on; new_line (x); TRUE));
+  BEGIN INT calls := 0; on_line_end (g, (REF FILE x) BOOL: (calls +:= 1; TRUE)) END;
+  PAR (put (f, "abcdef"), (DOWN go; print (("writes", new_line)); put (g, "abc"); UP on));
+  print (("not reached", new_line))
+END

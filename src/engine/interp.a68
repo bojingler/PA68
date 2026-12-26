@@ -340,12 +340,13 @@ DEF
     MODE KeptCall = STRUCT (INT setter, REF Task task, INT depth, REF Frame frame);
     REF [] KeptCall kept_calls := HEAP [1 : 8] KeptCall; INT nkept := 0;
     PROC kept_live = (KeptCall k) BOOL: (depth OF task OF k >= depth OF k | frame OF (stack OF task OF k)[depth OF k] IS frame OF k | FALSE);
+    PROC set_at = (INT setter) STRING: "; the routine set at " + position (setter);
     PROC jump_fails = (REF Task task, INT node, INT rnode, STRING what) VOID:
       BEGIN INT setter := 0; BOOL found := FALSE;
             FOR k FROM nkept BY -1 TO 1 WHILE NOT found DO
               IF (task OF kept_calls[k] IS task | kept_live (kept_calls[k]) | FALSE) THEN found := TRUE; setter := setter OF kept_calls[k] FI
             OD;
-            fail (task, "scope", node, what + (setter /= 0 | "; the routine set at " + position (setter) | "; the routine at " + position (rnode)))
+            fail (task, "scope", node, what + (setter /= 0 | set_at (setter) | "; the routine at " + position (rnode)))
       END;
     INT column := 0;   # of the standard output #
     # the current line of the standard output: held until a newline or a form feed ends it, so that the position can
@@ -3732,7 +3733,9 @@ DEF
       END;
     PROC hole_transput_error = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       IF (variant = 4 | NOT bounds_on (node) | FALSE) THEN r := EMPTY   # (X251) bounds error where the text has no bounds check #
-      ELSE fail (task, CASE variant IN "transput", "scope", "event not mended", "bounds" ESAC, (variant = 3 AND origin OF task > 0 | origin OF task | node), string_of (a1));
+      ELSE INT setter = (variant = 2 | (nkept > 0 | setter OF kept_calls[nkept] | 0) | 0);   # (X269a) scope error: of the call the prelude has just begun #
+           fail (task, CASE variant IN "transput", "scope", "event not mended", "bounds" ESAC, (variant = 3 AND origin OF task > 0 | origin OF task | node),
+                 string_of (a1) + (setter /= 0 | set_at (setter) | ""));
            set := FALSE
       FI;   # (X123: scope error; X213: event not mended, X241c at the origin of the transput) #
     # (X241c, Foundation 3.8) the origin of the transput, the task's: here (the call's node; the origin before), now, back #

@@ -276,7 +276,7 @@
     IF dry OF t THEN q OF t +:= 1; 0
     ELIF q OF t > UPB ints OF s THEN pa68_undefined ("a format lacks the routine of a replicator"); 0
     ELSE PROC INT rp = (ints OF s)[q OF t]; Pa68Witness w = (iw OF s)[q OF t]; q OF t +:= 1;
-         (pa68_unit_alive (rp, base OF w, storage OF w) | pa68_kept_call (setter OF w); pa68_kept_int (rp) | pa68_format_ended; 0)   # (X132, D76) #
+         (pa68_unit_alive (rp, base OF w, storage OF w) | pa68_kept_call (setter OF w); pa68_kept_int (rp) | pa68_kept_call (setter OF w); pa68_format_ended; 0)   # (X132, D76) #
     FI;
   # the position after the literal at i (a quote inside is doubled) #
   PROC pa68_after_literal = (REF Pa68FState s, INT i) INT:
@@ -1226,7 +1226,7 @@
   PROC pa68_do_format_pattern = (REF FILE f, REF REF Pa68File r, REF Pa68Picture p, BOOL read) VOID:   # (the routine of the pattern is the program's: X126) #
     BEGIN REF Pa68FState s = home OF p;   # (not the current format: that of the pattern is left already where the pattern was its last picture) #
           IF fmt OF p > UPB formats OF s THEN pa68_undefined ("a format lacks the routine of a format pattern")
-          ELIF NOT pa68_pattern_alive ((formats OF s)[fmt OF p], base OF (pw OF s)[fmt OF p], storage OF (pw OF s)[fmt OF p]) THEN pa68_format_ended   # (X132, D76) #
+          ELIF NOT pa68_pattern_alive ((formats OF s)[fmt OF p], base OF (pw OF s)[fmt OF p], storage OF (pw OF s)[fmt OF p]) THEN pa68_kept_call (setter OF (pw OF s)[fmt OF p]); pa68_format_ended   # (X132, D76) #
           ELSE PROC FORMAT pf = (formats OF s)[fmt OF p]; INT setter = setter OF (pw OF s)[fmt OF p];
                FORMAT nested = (pa68_kept_call (setter); pa68_kept_format (pf));
                r := pa68_rec (f);

@@ -2821,6 +2821,14 @@ void pa_x_kept_done(void) {   /* the running fiber's innermost call has returned
   for (int i = nkept - 1; i >= 0; i--)
     if (kept_calls[i].fiber == cur_fiber && kept_calls[i].born == cur_fiber->born) { for (int k = i + 1; k < nkept; k++) kept_calls[k - 1] = kept_calls[k]; nkept--; return; }
 }
+static void set_at(char *msg, size_t cap, int64_t setter) { pa_append_cstr(msg, cap, "; the routine set at "); pa_append_cstr(msg, cap, pa_pos(setter)); }
+/* (X269a) the hole `scope error`: the environ of a kept routine has ended, and the prelude has begun its call for this failure
+   alone.  The message names where the routine was set, as a failing jump's does, where that is known */
+void pa_x_kept_ended(int64_t node, const char *what) {
+  char msg[4096]; msg[0] = 0; pa_append_cstr(msg, sizeof msg, what);
+  if (nkept > 0 && kept_calls[nkept - 1].setter != 0) set_at(msg, sizeof msg, kept_calls[nkept - 1].setter);
+  pa_fail("scope", node, msg);
+}
 static int kept_beside(const kept_call *e, const pa_fiber *t) {   /* the call of a fiber that lives on beside a jump that goes on in t */
   for (const pa_fiber *g = all_fibers; g; g = g->next)
     if (g == e->fiber && g->born == e->born) return g->state != FB_DONE && g != t && !descends_from_fiber(g, t);
@@ -2849,7 +2857,7 @@ static void jump_fails(int64_t node, int64_t rnode, const char *what) {   /* F-s
   uintptr_t here = (uintptr_t)__builtin_frame_address(0); int64_t setter = 0;
   for (int i = nkept - 1; i >= 0 && setter == 0; i--)
     if (kept_calls[i].fiber == cur_fiber && kept_calls[i].born == cur_fiber->born && kept_calls[i].at > here) { setter = kept_calls[i].setter; if (setter == 0) break; }
-  if (setter != 0) { pa_append_cstr(msg, sizeof msg, "; the routine set at "); pa_append_cstr(msg, sizeof msg, pa_pos(setter)); }
+  if (setter != 0) set_at(msg, sizeof msg, setter);
   else { pa_append_cstr(msg, sizeof msg, "; the routine at "); pa_append_cstr(msg, sizeof msg, pa_pos(rnode)); }
   pa_fail("scope", node, msg);
 }

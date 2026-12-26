@@ -1,0 +1,15 @@
+COMMENT fail_ended_set_again - (X269) a routine set by a call of a routine variable that holds on_page_end, behind one set by its
+  name: the failure names the call that set the routine the file has, by the parenthesis of that call COMMENT
+BEGIN
+  [1 : 2] [1 : 1] [1 : 3] CHAR book; FOR p TO 2 DO FOR c TO 3 DO book[p][1][c] := "." OD OD;
+  FILE f; associate (f, book);
+  PROC (REF FILE, PROC (REF FILE) BOOL) VOID setter := on_page_end;
+  BEGIN INT pages := 0;
+    on_page_end (f, (REF FILE g) BOOL: (pages +:= 1; TRUE));
+    setter (f, (REF FILE g) BOOL: (pages +:= 2; TRUE))
+  END;
+  put (f, ("abc", new_line));
+  print (("the page has ended", new_line));
+  put (f, "d");
+  print (("not reached", new_line))
+END

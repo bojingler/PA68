@@ -1,0 +1,11 @@
+COMMENT fail_ended_getf - (X269) a format that getf gave a file, its replicator over a variable of a block that has ended: the
+  failure names the call of getf COMMENT
+BEGIN
+  STRING text := "1234";
+  FILE f; associate (f, text);
+  INT a, b;
+  BEGIN INT k := 2; getf (f, ($ n (k) d $, a)) END;
+  print (("read ", whole (a, 0), new_line));
+  getf (f, b);
+  print (("not reached", new_line))
+END

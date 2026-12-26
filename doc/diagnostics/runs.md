@@ -122,7 +122,7 @@ stack is in [the pragmats](../options/pragmats.md#stacks).
 | a value is assigned to a name of an older scope | a local name to a variable further out; a local value to a name on the heap |
 | a yield is newer than the environ it leaves | a routine that yields a name of its own variable |
 | the result of a future is newer than its scope | |
-| a file calls an event routine, or a routine of its format, whose environ has ended | |
+| a file calls an event routine, or a routine of its format, whose environ has ended | the message names the call that set the routine, or gave the file the format |
 | a jump goes into a module's prelude that is done | |
 
 ### `F-undefined-value`

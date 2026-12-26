@@ -1,0 +1,1 @@
+standard.a68: error F-scope: a routine of a format is called whose environ has ended; the routine set at fail_ended_format_given.a68:7:58 in task main
