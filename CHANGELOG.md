@@ -7,6 +7,8 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-26
 
+- **X269b**: the report of `PA68_VEC_VERBOSE=1` counts the first call of the processor's vector kernels too where it is a search
+  for a character or a count: a program with one such call said that none was taken.
 - **X269a**: when a file calls an event routine, or a routine of its format, whose environ has ended, the message says where
   the routine was set: `...; the routine set at prog.a68:8:19`, the call of `on_line_end`, or that of the `putf` that gave
   the file the format. It named only the place in the standard prelude where the failure is raised. The words are those

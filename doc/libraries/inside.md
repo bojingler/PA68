@@ -251,6 +251,9 @@ have named.
 
 `PA68_VEC_VERBOSE=1` makes a compiled program say at its end how many calls were taken and declined, and in which form.
 
+A call is counted when its form is known, because the variable is read where the first form is chosen. So every entry
+asks for the form first, and then notes the call.
+
 ## Which files are the library's
 
 Only modules of the library may apply `pa68_vec_...` (`E-FFI-13` elsewhere), because what a kernel yields depends on the

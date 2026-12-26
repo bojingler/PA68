@@ -291,8 +291,6 @@ One to three lines each, what is open and where its details are. What has been d
 
 ### Runtime and collector
 
-- [0.6.0] `PA68_VEC_VERBOSE=1` does not count the first kernel call of a search or a count: `rt/c/pa68simd.c` notes the
-  call before the variable has been read.
 - [Beta 2] A task's stack that ends inside the runtime, a foreign function, an open group or a helper thread ends the
   program (D115, `doc/native.md`, X203b); the library's offers run kernels with frames of 44 KiB below that margin.
 - [Beta 2] A recursion without an end through `PAR` fills the memory on the native engine (24 GiB in 17 s: every

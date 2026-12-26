@@ -9,13 +9,20 @@
      more the kernel's bits differ from it (X89: a test of "not a bit changes" proves nothing with rows whose bits do
      not depend on what must not change; counted here, and a count too low is a failure of the test);
    - the sum of INT: the exact sum, taken exactly where no addition of the tree leaves the integers;
-   - the searches and the count of one character.
-   simd_test        one line a finding, then "simd: N failures" (status 1 with any) */
+   - the searches and the count of one character;
+   - (X269b) the report of PA68_VEC_VERBOSE=1: this program run again for every entry, its only kernel calls one call of
+     that entry, or one from each of 32 threads that are let go at one moment; the report must have every one of them.
+   simd_test        one line a finding, then "simd: N failures" (status 1 with any)
+   simd_test --only ENTRY THREADS        the calls of such a run */
 #include <math.h>
+#include <pthread.h>
+#include <stdatomic.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/wait.h>
+#include <unistd.h>
 int pa_x_isa_level(void);
 int pa_x_vec_real_op(int level, int op, const double *a, const double *b, double s, double *r, size_t n);
 int pa_x_vec_int_op(int level, int op, const int64_t *a, const int64_t *b, int64_t s, int64_t *r, size_t n);
@@ -32,6 +39,7 @@ int64_t pa_x_vec_sum_int(int level, const int64_t *x, int64_t st, size_t n, int 
 int64_t pa_x_vec_find_char(int level, const uint32_t *s, int64_t st, size_t n, uint32_t c);
 int64_t pa_x_vec_find_last_char(int level, const uint32_t *s, int64_t st, size_t n, uint32_t c);
 int64_t pa_x_vec_count_char(int level, const uint32_t *s, int64_t st, size_t n, uint32_t c);
+void pa_x_vec_declined(void);
 
 static int failures, checks;
 static void fail(const char *what, int level, size_t n, size_t off, const char *more) {
@@ -330,12 +338,66 @@ static void chars(int level) {
     }
   }
 }
-int main(void) {
+/* the entries, each with a call that its kernel takes (the last declines); every one is the first of a process below */
+static const char *const entries[] = { "real_op", "int_op", "convert", "sum_real", "sum_int", "find_char", "find_last_char", "count_char", "real_op_c",
+                                       "int_op_c", "sum_real_c", "sum_int_c", "real_op_d", "int_op_d", "int_op_d, wrapping", "convert_d", "declined" };
+enum { ENTRIES = sizeof entries / sizeof entries[0], TOGETHER = 32 };
+static void call_entry(int e) {
+  double a[4] = { 1.5, 2.5, 3.5, 4.5 }, r[4]; int64_t k[4] = { 1, 2, 3, 4 }, z[4]; uint32_t s[4] = { 'a', 'b', 'c', 'a' }; int ok;
+  switch (e) {
+    case 0: pa_x_vec_real_op(-1, 1, a, a, 0.0, r, 4); break;
+    case 1: pa_x_vec_int_op(-1, 1, k, k, 0, z, 4); break;
+    case 2: pa_x_vec_convert(-1, 1, k, r, 4); break;
+    case 3: pa_x_vec_sum_real(-1, a, 1, 4, &ok); break;
+    case 4: pa_x_vec_sum_int(-1, k, 1, 4, &ok); break;
+    case 5: pa_x_vec_find_char(-1, s, 1, 4, 'c'); break;
+    case 6: pa_x_vec_find_last_char(-1, s, 1, 4, 'a'); break;
+    case 7: pa_x_vec_count_char(-1, s, 1, 4, 'a'); break;
+    case 8: pa_x_vec_real_op_c(-1, 6, 1, a, a, 0.0, r, 4); break;
+    case 9: pa_x_vec_int_op_c(-1, 6, 1, k, k, 0, z, 4); break;
+    case 10: pa_x_vec_sum_real_c(-1, 6, a, 1, 4, &ok); break;
+    case 11: pa_x_vec_sum_int_c(-1, 6, k, 1, 4, &ok); break;
+    case 12: pa_x_vec_real_op_d(-1, 6, 1, a, a, 0.0, r, 4); break;
+    case 13: pa_x_vec_int_op_d(-1, 6, 1, k, k, 0, z, 4); break;
+    case 14: pa_x_vec_int_op_d(-1, 0, 1, k, k, 0, z, 4); break;
+    case 15: pa_x_vec_convert_d(-1, 3, a, z, 4); break;
+    default: pa_x_vec_declined();
+  }
+}
+static atomic_int arrived, go;
+static void *one_caller(void *e) { atomic_fetch_add(&arrived, 1); while (!atomic_load(&go)) ; call_entry((int)(intptr_t)e); return NULL; }
+static int only(int e, int threads) {
+  if (threads <= 1) { call_entry(e); return 0; }
+  pthread_t t[TOGETHER];
+  for (int i = 0; i < threads; i++) if (pthread_create(&t[i], NULL, one_caller, (void *)(intptr_t)e)) { fputs("no thread\n", stderr); _exit(3); }
+  while (atomic_load(&arrived) < threads) usleep(50);
+  atomic_store(&go, 1);
+  for (int i = 0; i < threads; i++) pthread_join(t[i], NULL);
+  return 0;
+}
+static void reported(const char *self, int e, int threads) {
+  int p[2]; char said[400], want[100], entry[12], many[12]; size_t n = 0; ssize_t k; int st = -1;
+  if (pipe(p)) { perror("pipe"); exit(2); }
+  snprintf(entry, sizeof entry, "%d", e); snprintf(many, sizeof many, "%d", threads);
+  fflush(stdout);
+  pid_t child = fork();
+  if (child == 0) { dup2(p[1], 2); close(p[0]); close(p[1]); setenv("PA68_VEC_VERBOSE", "1", 1); execl(self, self, "--only", entry, many, (char *)NULL); _exit(4); }
+  close(p[1]);
+  while (n + 1 < sizeof said && (k = read(p[0], said + n, sizeof said - 1 - n)) > 0) n += (size_t)k;
+  said[n] = 0; close(p[0]); waitpid(child, &st, 0); checks++;
+  snprintf(want, sizeof want, "): %d taken, %d declined\n", e == ENTRIES - 1 ? 0 : threads, e == ENTRIES - 1 ? threads : 0);
+  int fits = st == 0 && strstr(said, want) != NULL;
+  if (n > 0 && said[n - 1] == '\n') said[n - 1] = 0;
+  if (!fits) { char m[520]; snprintf(m, sizeof m, "%d calls at once, the first of the process: status %d, %s", threads, st, *said ? said : "no report"); fail(entries[e], -1, 4, 0, m); }
+}
+int main(int argc, char **argv) {
+  if (argc == 4 && !strcmp(argv[1], "--only")) return only(atoi(argv[2]), atoi(argv[3]));
   int top = pa_x_isa_level(), forms = top >= 3 ? 3 : top == 2 ? 2 : 1;
   printf("simd: the processor's level %d, forms 0 to %d tried\n", top, forms - 1);
   for (int level = 0; level < forms; level++) { elementwise(level); conversions(level); sums(level); ragged(level); checks_off(level); chunks(level); chars(level); }
   /* the form the processor's level chooses (-1) is one of them */
   int ok; double x[3] = { 1.0, 2.0, 4.0 }; if (pa_x_vec_sum_real(-1, x, 1, 3, &ok) != 7.0 || !ok) fail("the chosen form", -1, 3, 0, "");
+  for (int e = 0; e < ENTRIES; e++) { reported("/proc/self/exe", e, 1); for (int round = 0; round < 8; round++) reported("/proc/self/exe", e, TOGETHER); }
   printf("simd: %d checks, %d failures\n", checks, failures);
   return failures != 0;
 }

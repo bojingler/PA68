@@ -504,6 +504,8 @@ static void pa_vec_report(void) {
                                    (unsigned long long)pa_vec_taken, (unsigned long long)pa_vec_declined);
   if (k > 0 && write(2, line, (size_t)k) < 0) return;
 }
+/* (X269b) a call is noted when its form is known, never before: pa_vec_now reads the variable, so the first call of a
+   process, and those that come together with it on other threads, would be missing from the report */
 static void pa_vec_note(int taken) {
   if (__atomic_load_n(&pa_vec_verbose, __ATOMIC_RELAXED)) __atomic_fetch_add(taken ? &pa_vec_taken : &pa_vec_declined, 1, __ATOMIC_RELAXED);
 }
@@ -527,8 +529,8 @@ int pa_x_vec_int_op(int level, int op, const int64_t *a, const int64_t *b, int64
 int pa_x_vec_convert(int level, int op, const void *a, void *r, size_t n) { int k = pa_vec_form(level)->convert(op, a, r, n); pa_vec_note(k); return k; }
 double pa_x_vec_sum_real(int level, const double *x, int64_t st, size_t n, int *ok) { double v = pa_vec_form(level)->sum_real(x, st, n, ok); pa_vec_note(*ok); return v; }
 int64_t pa_x_vec_sum_int(int level, const int64_t *x, int64_t st, size_t n, int *ok) { int64_t v = pa_vec_form(level)->sum_int(x, st, n, ok); pa_vec_note(*ok); return v; }
-int64_t pa_x_vec_find_char(int level, const uint32_t *s, int64_t st, size_t n, uint32_t c) { pa_vec_note(1); return pa_vec_form(level)->find_char(s, st, n, c); }
-int64_t pa_x_vec_find_last_char(int level, const uint32_t *s, int64_t st, size_t n, uint32_t c) { pa_vec_note(1); return pa_vec_form(level)->find_last_char(s, st, n, c); }
+int64_t pa_x_vec_find_char(int level, const uint32_t *s, int64_t st, size_t n, uint32_t c) { const pa_vec_forms *f = pa_vec_form(level); pa_vec_note(1); return f->find_char(s, st, n, c); }
+int64_t pa_x_vec_find_last_char(int level, const uint32_t *s, int64_t st, size_t n, uint32_t c) { const pa_vec_forms *f = pa_vec_form(level); pa_vec_note(1); return f->find_last_char(s, st, n, c); }
 /* (the review of X170, F7) the entries with the program's check set (rt/c/pa68rt.h's helpers: bit 2 the check of integral
    overflow, bit 4 the real check).  A kernel declines where the library's loop would or might fail; where the check is
    off, the loop fails on nothing, and a result it would not fail on is the loop's own: a wrapped integer (the bits of
@@ -608,4 +610,4 @@ int64_t pa_x_vec_convert_d(int level, int op, const double *a, int64_t *r, size_
 /* a call its helper declined before a kernel saw it (rt/c/pa68rt.h: a row whose elements do not lie side by side, a long
    row at many workers), counted as declined */
 void pa_x_vec_declined(void) { (void)pa_vec_now(); pa_vec_note(0); }
-int64_t pa_x_vec_count_char(int level, const uint32_t *s, int64_t st, size_t n, uint32_t c) { pa_vec_note(1); return pa_vec_form(level)->count_char(s, st, n, c); }
+int64_t pa_x_vec_count_char(int level, const uint32_t *s, int64_t st, size_t n, uint32_t c) { const pa_vec_forms *f = pa_vec_form(level); pa_vec_note(1); return f->count_char(s, st, n, c); }

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""simd-check.py --build BUILD [--floor N] [--jobs N]: the runtime's vector kernels as programs see them (X170c): the
+"""simd-check.py --build BUILD [--floor N] [--jobs N] [--only PREFIX]: the runtime's vector kernels as programs see them (X170c): the
 library's routines that give their work to a kernel (ROWS's operations and conversions, PARALLEL's sum_real and sum_int,
 TEXTS's find_char, find_last_char and count_char) against the library's own loops, bit for bit, on every engine.
 
@@ -17,7 +17,8 @@ included), and compares every element with the plain loop written in the program
   baseline build at sse2 and sse4), with and without --opt, and the C path: the same text as the oracle where it ran, and none of the program's own comparisons
   fails anywhere.
 - PA68_VEC_VERBOSE=1 makes the runtime say at its end how many calls its kernels took and declined: a compiled run
-  takes some (else the check proves nothing of them) and the reference interpreter's line is absent.
+  takes some (else the check proves nothing of them) and the reference interpreter's line is absent.  (X269b) It counts
+  the first call too: a program with exactly one search, or one count, says one taken.
 The texts of failures: the overflow of an INT operation and a sum fail on the reference interpreter and the
 interactive engine (which check overflow) where the kernel declined, at the library's element: a program apart."""
 import argparse, os, re, shutil, subprocess, sys, tempfile, threading, concurrent.futures
@@ -128,6 +129,11 @@ def lax_program():
         "  INT t = sum_int (kv); INT u := 0; FOR i TO 1000 DO u +:= kv[i] OD; (t /= u | failures +:= 1);",
         '  print (("failures ", whole (failures, 0), newline))', "END"]) + "\n"
 
+ONE_CALL = ["find_char", "find_last_char", "count_char"]
+def one_call_program(name):
+    """(X269b) one search or count and no other kernel call: the first call of a process, which the report must have"""
+    return "ACCESS TEXTS BEGIN STRING s = \"a text of thirty characters: abc\"; print ((whole (%s (s, \"c\"), 0), newline)) END\n" % name
+
 def cpuinfo_level():
     for line in open("/proc/cpuinfo"):
         if not line.startswith("flags"): continue
@@ -146,6 +152,7 @@ def form_of(isa):
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--build", required=True); ap.add_argument("--floor", type=int, default=3)
     ap.add_argument("--jobs", type=int, default=8); ap.add_argument("--keep", default=None)
+    ap.add_argument("--only", default="", help="the programs whose names begin so (one_, policy, lax, short, long, many)")
     a = ap.parse_args()
     s0 = os.path.join(os.path.abspath(a.build), "stage0")
     scratch = tempfile.mkdtemp(prefix="simd-check-")
@@ -154,14 +161,16 @@ def main():
     for k, n in enumerate(LONG): progs.append(("long%d" % k, [n], False))
     progs.append(("many", [1048577], None))   # (a long row at sixteen workers: ROWS's loop takes it, the sums' leaves the kernel)
     progs.append(("policy", POLICY, "policy"))   # (the rule for long rows at one, two, four, five and sixteen workers)
+    for name in ONE_CALL: progs.append(("one_" + name, [31], "one"))   # (X269b: the report has the first call)
     progs.append(("lax", [1000], "lax"))   # (what the check set leaves alone is taken: --check=no-real, no overflow check)
+    progs = [p for p in progs if p[0].startswith(a.only)]
     levels = [""] + (["avx2"] if a.floor <= 2 else []) + (["sse4", "sse2"] if a.floor == 0 else [])   # (below the build's level its start check refuses)
     runs, bad = [], []
     def one(prog):
         name, lengths, short = prog
         d = os.path.join(scratch, name); os.makedirs(d)
         src = os.path.join(d, name + ".a68")
-        open(src, "w").write(policy_program() if short == "policy" else lax_program() if short == "lax" else program(lengths, 4242 + len(lengths) * 7 + lengths[0]))
+        open(src, "w").write(policy_program() if short == "policy" else lax_program() if short == "lax" else one_call_program(name[4:]) if short == "one" else program(lengths, 4242 + len(lengths) * 7 + lengths[0]))
         outs, notes = {}, []
         if short == "policy":
             for w in (1, 2, 4, 5, 16):
@@ -173,6 +182,15 @@ def main():
                 elif not took or (int(took.group(2)), int(took.group(3))) != want:
                     notes.append("policy at %d workers: %s, the rule says %d taken, %d declined" % (w, took.group(0) if took else "no line", want[0], want[1]))
             return name, 5, notes
+        if short == "one":
+            text = "a text of thirty characters: abc"
+            want = "%d\n" % {"find_char": text.index("c") + 1, "find_last_char": text.rindex("c") + 1, "count_char": text.count("c")}[name[4:]]
+            for e in ("pa68nrun", "pa68crun", "pa68jrun"):
+                r = run_limited([os.path.join(s0, e), src], 600, cwd=d, env=dict(os.environ, PA68_VEC_VERBOSE="1", TMPDIR=d))
+                took = re.search(r"vector kernels \(form (\w+)\): (\d+) taken, (\d+) declined", r.stderr or "")
+                if r.returncode != 0 or r.stdout != want: notes.append("%s %s: status %s: %s" % (name, e, r.returncode, (r.stdout + (r.stderr or ""))[-300:]))
+                elif not took or (int(took.group(2)), int(took.group(3))) != (1, 0): notes.append("%s %s: %s, not 1 taken" % (name, e, took.group(0) if took else "no line"))
+            return name, 3, notes
         if short == "lax":
             for opt in ("", "--opt"):
                 for e in ("pa68nrun", "pa68crun"):
