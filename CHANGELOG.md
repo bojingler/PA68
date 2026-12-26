@@ -7,49 +7,54 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-26
 
-- **X267b**: C's `errno` can be read behind a call: `INT error = c_errno` of the library module `CTEXTS`, with `c_error_text (error)`
+- **X270**: three checks no longer fail because other programs want the machine's memory. `schedscale-check` counts the
+  instructions that the scheduler of shared memory adds to an operation, and `watchcost-check` those of some values and
+  returns at the bottom of a deep recursion; both compared times. `coexec-check` measures the cost of a division again, and
+  bounds it in the record of its device: beside such programs that figure was up to a thousand times too large, and the
+  model then rightly divided nothing.
+- **X267b** `3b79a4b`: C's `errno` can be read behind a call: `INT error = c_errno` of the library module `CTEXTS`, with `c_error_text (error)`
   for the C library's words and `clear_c_errno` for functions such as `strtol`. It holds until the next call of a C function,
   transput or a wait, on every engine, also for a call marked `BLOCKING` that ran on a thread apart: the runtime keeps
   the value over its own work (memory, collections, callbacks of other threads, devices). Other calls pay nothing. A program that
   accesses `CTEXTS` and declares one of the three names outside the access clause gets the module's inside it.
-- **X267a**: a C function that ends the program by a signal is told: `prog.a68:12:7: error E-RT-2: a segmentation fault (SIGSEGV) while the
+- **X267a** `cfa3a7c`: a C function that ends the program by a signal is told: `prog.a68:12:7: error E-RT-2: a segmentation fault (SIGSEGV) while the
   C function strcpy ran in task main`, behind everything the program has printed, which was lost before. The process still ends by
   the signal, so a shell, a debugger and a core file see what they saw. A callback, a task, a constituent's call on a thread
   apart and a session have their own place, whatever the function has done to its stack. A call pays two instructions for it.
   A fault of the program's own code, a signal sent from outside and a library with handlers of its own are as they were.
-- **X266c**: `tools/pa68-gdb.py`, a package for `gdb`: unions, rows inside rows, routines and futures are written as the
+- **X266c** `e7ee37d`: `tools/pa68-gdb.py`, a package for `gdb`: unions, rows inside rows, routines and futures are written as the
   language has them, rows whose elements lie apart can be printed, and `pa68 tasks`, `pa68 task path`, `pa68 futures`
   and `pa68 environ` tell of the logical tasks and the environs. An installation has it under `share/pa68/gdb`.
-- **X266b**: with `-g`, `gdb` shows unions by the constituent they hold, routines with their names, and what a future has come to;
+- **X266b** `6ba7ae8`: with `-g`, `gdb` shows unions by the constituent they hold, routines with their names, and what a future has come to;
   in a routine what it applies of the routines around it and of modules, in a parallel or concurrent body what it takes from
   outside, and reals that live in registers. A name is that of the declaration which the text sees there: what an access
   clause reveals is shown in the clause.
-- **X269c**: the generator of module programs has a program for every seed. One in some ten thousand found none among the 200
+- **X269c** `f8ba986`: the generator of module programs has a program for every seed. One in some ten thousand found none among the 200
   candidates it drew, by chance alone, and ended the tool, and with it the lane of a validation. It goes on drawing now
   and says which programs took more. The programs of every other seed are what they were.
-- **X269b**: the report of `PA68_VEC_VERBOSE=1` counts the first call of the processor's vector kernels too where it is a search
+- **X269b** `33d2d46`: the report of `PA68_VEC_VERBOSE=1` counts the first call of the processor's vector kernels too where it is a search
   for a character or a count: a program with one such call said that none was taken.
-- **X269a**: when a file calls an event routine, or a routine of its format, whose environ has ended, the message says where
+- **X269a** `531084a`: when a file calls an event routine, or a routine of its format, whose environ has ended, the message says where
   the routine was set: `...; the routine set at prog.a68:8:19`, the call of `on_line_end`, or that of the `putf` that gave
   the file the format. It named only the place in the standard prelude where the failure is raised. The words are those
   of a jump that fails in such a routine. A call that does not fail costs what it did.
-- **V8a**: an iteration of a `DPAR FOR` loop that a device does not vouch for (a check that fails, a value that is no
+- **V8a** `462bf02`: an iteration of a `DPAR FOR` loop that a device does not vouch for (a check that fails, a value that is no
   number) is marked, and the host computes the marked iterations alone, with the program's own code: the values and the
   failure with the least index are the host's, and the device's other results stay. Before, the whole rest of the loop was
   computed twice. A loop with more of them than a launch can name is computed from the first of them on, and the model
   counts what came back of a loop before it offers the loop again. The simulated device can be lost at a move home.
-- **V8a0**: `pa68devices` ended with "free(): double free detected" on the program's error stream where a device refused
+- **V8a0** `f20df00`: `pa68devices` ended with "free(): double free detected" on the program's error stream where a device refused
   memory at the beginning of its verification; the device's record says now that it was refused.
-- **X268**: every object, interface and program says under what it was made: the version of the baseline manifest, the
+- **X268** `1c81e1f`: every object, interface and program says under what it was made: the version of the baseline manifest, the
   profile, the memory model, the checks, the engine, and whether the optimiser has run. `PROGRAM --pa68-record` prints it,
   for each unit of the program, and `pa68nc --pa68-record FILE` reads it from a file. A link refuses an object of another
   manifest or memory model, or without a record, with `E-MOD-23`: until now objects of an earlier release were linked with
   the runtime of this one without a word. Objects and interfaces made before must be compiled again.
-- **X266a**: `pa68nc -g` describes a native program to a debugger: `gdb` shows parameters, variables and identities with their
+- **X266a** `ef739b0`: `pa68nc -g` describes a native program to a debugger: `gdb` shows parameters, variables and identities with their
   modes, rows with their bounds, strings as text, structures by their fields, and says of a variable without a value
   that it has none. The program's code and data are the same with and without the switch. Unions, routine values and
   futures are named and not shown yet; `pa68cc -g` puts the lines of the source into the C text (`doc/native/debugging.md`).
-- **X264d**: the front end ends for every text: a question about a mode is asked once for each mode, there and in the emitters. Unions
+- **X264d** `053c33c`: the front end ends for every text: a question about a mode is asked once for each mode, there and in the emitters. Unions
   that contain each other took all the storage there is, or the compiler died, where `E-MODE-2` was due; so did a C function's
   mode that holds itself. Legal texts did not end either: fourteen rowings behind fourteen names, sixteen choices inside one
   another as an operand, eighteen unions each of all before it, ten structures of eight fields, each the one before
@@ -57,16 +62,16 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   number of names. Structures more than twenty deep are transput. `E-EFF-2` no longer hangs on which of two modes is used
   first. A module text in `--supper` or `--point` stropping given with `-c` is refused; it became an object without an interface.
   Values of a gibibyte are laid out natively, and one of two is refused by its mode's name (`E-MODE-148`).
-- **X264c**: nothing is dropped because a table of the front end is full. Two of the losses gave a wrong result without a word, on every
+- **X264c** `b9abc73`: nothing is dropped because a table of the front end is full. Two of the losses gave a wrong result without a word, on every
   engine. An error behind 100 warnings of the parser (100 semicolons before an `END`), or behind 200 of the coercer, was not
   told, and the program was compiled and run. A routine called as a statement behind 63 names or more (`REF REF ... PROC
   VOID p`; `p;`) was not called. Besides, a coercion of 32 rowings or more lost its value or ended the compiler; a choice between
   unions of many row modes was refused under `UPB`; two related operators, one of them behind 64 names or more, were taken;
   and the front end did not come to its end where a value of `MODE A = REF A` was used.
-- **X264b**: a module compiled apart can publicize a variable whose mode has a row without bounds: `REF [] INT`, `PROC ([] INT)
+- **X264b** `71e5ec3`: a module compiled apart can publicize a variable whose mode has a row without bounds: `REF [] INT`, `PROC ([] INT)
   INT`, a structure, a union or a future with one inside. Its interface had bounds there, and every program that accesses
   the module was refused with `E-MODE-137` or `E-SYN-55`. `publics-gen.py` writes such variables.
-- **X264a**: under the reference interpreter a name had another scope than on the compiled engines in three places, and was given to
+- **X264a** `7534d46`: under the reference interpreter a name had another scope than on the compiled engines in three places, and was given to
   an older name where they fail with `F-scope`: the name of a string or a book of three rows that a file was associated
   with, which counted as made on the heap from then on; the row of the fields of a row of structures (`names OF
   records`), which had the scope of its values; and the row, the element or the field made from a name that C gives a callback.

@@ -60,9 +60,9 @@ class Steps:
         p = run_limited(command, limit, env=e)
         found = {m.group(1): tuple(int(x) for x in m.groups()[1:]) for m in re.finditer(r"^case (.+) (-?\d+) (-?\d+) (-?\d+)$", p.stdout, re.M)}
         if p.returncode != 0 or not found: raise Failed("status %s: %s" % (p.returncode, (p.stdout + p.stderr)[-300:]))
+        self.output, self.report = p.stdout, p.stderr
         if any(v[0] < 0 for v in found.values()): raise NotHad("the processor's single step gives no count on this machine")
         base = found.pop("nothing", (0, 0, 0))
-        self.output, self.report = p.stdout, p.stderr
         return {k: tuple(x - y for x, y in zip(v, base)) for k, v in found.items()}
     def whole(self, command, cwd=None, limit=120):
         """the counts of a whole run (instructions, locked, calls of the system), from the first constructor of the program to its end"""

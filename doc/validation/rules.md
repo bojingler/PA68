@@ -165,7 +165,8 @@ Most costs are such: a copy at every call, a kernel that is not taken, a park at
 | page faults and the largest resident set | `wait4`, as in `tests/tools/toolcost-check.py` |
 | the processor time of each thread | `/proc/PID/task/TID/schedstat`, as in `tests/tools/sessionwait-check.py` |
 
-A count does not see an instruction that has become slower.
+A count does not see an instruction that has become slower. A time does, but it moves with every program that wants the
+memory too.
 
 ### Checks that bound a time
 

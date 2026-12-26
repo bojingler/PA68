@@ -60,7 +60,10 @@ last use, and separate
 ### What a plan costs
 
 A plan touches the units of its computation, the candidates it takes, and their granules, nothing else. Finding a unit
-costs the logarithm of their number. `tests/tools/schedscale-check.py` holds that.
+costs the logarithm of their number.
+
+`tests/tools/schedscale-check.py` holds that, by the scheduler's own count of its work and by the instructions that it
+adds to an operation.
 
 ## Placement
 

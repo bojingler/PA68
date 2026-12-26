@@ -7,7 +7,16 @@ moves costs nothing) and sleeps its modelled time (sim.sleep: a job takes what i
 the sim's own computing).  So the device of a record is as fast as the record says, and the host as fast as this machine
 is at the moment: the record is made from what the host's parts of a few divisions took a moment before (a division
 forced at half on a device that takes no time), and the co-execution terms (rate.help_at, rate.split_lat) are
-pa68devices' measurement of this machine.  The cases:
+pa68devices' measurement of this machine, at most HELP_MOST and SPLIT_MOST.
+
+The terms are some microseconds, and with them the model divides every offer of the first two cases, also where the host has
+become many times faster than when its record was made.  The division's own cost is measured as the difference of two times of the
+memory, though, and where other programs want the memory that is half a millisecond or two: a quarter of what the host takes for a
+map, and with such a record nothing is divided, rightly.  So a term beyond its bound is measured again, five times at the
+beginning and once in every round; the record has the least, or the bound where that is still beyond it.  Where it never comes
+below its bound the term is told as not had: a pa68devices that measures it wrongly looks the same.
+
+The cases:
 
   balanced1   one worker, a device that takes one and a half times the host's time
   balanced2   two workers (the caller and one helper of the pool: pa_x_help_run), a device that takes three times the
@@ -76,6 +85,8 @@ N_OF = {"map": 1 << 22, "sum": 1 << 24}   # (rows beyond the caches: a sum of 2^
 ROUNDS_IN = {"map": 60, "sum": 30}   # (--cuda: offers a run)
 TURNS = 24                          # (offers of a run on the sim)
 WAITED, LEAST = 0.05, 12            # (an offer is no figure where the threads waited for a processor for more than this part of it; and how many offers a figure needs)
+HELP_MOST, SPLIT_MOST = 50, 2e-5    # (the co-execution terms of a record at the most, microseconds and seconds: together less than the 9e-5 s that a division saves at the least, a map's
+                                    # at two workers beside a host eight times as fast as its record: H k k / (3 + k) with k = 1/8, H = 8 times the 2.3 ms of this machine alone)
 
 def record(name, uuid, dev_rate, host):
     return "\n".join([
@@ -269,17 +280,16 @@ def main():
             if first is None: first = int(m.group(2))
             if m.group(1) and " ok=1 " in l: ends[int(m.group(2)) - first] = {x: float(y) for x, y in re.findall(r"(\w+)=([-\d.e+]+)", m.group(3))}
         return [t if v <= WAITED * t else None for t, _, v, _ in turns], [u if w <= WAITED * u else None for _, u, _, w in turns], ends, lines[0], p.stderr
-    # the host's co-execution terms, as pa68devices measures them here: some microseconds, measured again (five times at most, the
-    # least taken) where one of them has a wait for a processor in it, which would keep every offer whole
-    help2 = split_lat = None
-    for _ in range(5):
-        h = run_limited([os.path.join(s0, "pa68devices"), "--measure", "host"], 300, env=dict(os.environ, PA68_VEC_CACHE="off"))
-        m1 = re.search(r"^rate\.help_at = ([0-9 ]+) \[measured\]$", h.stdout, re.M); m2 = re.search(r"^rate\.split_lat = (\S+) \[measured\]$", h.stdout, re.M)
-        if h.returncode != 0 or not m1 or not m2: print("coexec-check: pa68devices --measure host: %d %r" % (h.returncode, h.stdout[-400:])); return 1
-        two = int((m1.group(1).split() + ["0"])[1]); lat = float(m2.group(1))
-        help2, split_lat = (two, lat) if help2 is None else (min(two, help2), min(lat, split_lat))
-        if help2 <= 200 and split_lat <= 2e-4: break
-    terms = (str(help2), "%.6g" % split_lat)
+    # the host's co-execution terms, as pa68devices measures them here (above: why they are measured again, and bounded)
+    helps, costs = [], []
+    def terms(times):
+        """the terms of a record; measured `times` times more at the most, where they are not yet within their bounds"""
+        while times and (not helps or min(helps) > HELP_MOST or min(costs) > SPLIT_MOST):
+            h = run_limited([os.path.join(s0, "pa68devices"), "--measure", "host"], 300, env=dict(os.environ, PA68_VEC_CACHE="off"))
+            m1 = re.search(r"^rate\.help_at = ([0-9 ]+) \[measured\]$", h.stdout, re.M); m2 = re.search(r"^rate\.split_lat = (\S+) \[measured\]$", h.stdout, re.M)
+            if h.returncode != 0 or not m1 or not m2: raise Wrong("pa68devices --measure host: %d %r" % (h.returncode, h.stdout[-400:]))
+            helps.append(int((m1.group(1).split() + ["0"])[1])); costs.append(float(m2.group(1))); times -= 1
+        return str(min(HELP_MOST, *helps)), "%.6g" % min(SPLIT_MOST, *costs)
     def left_out(rep):
         """the offers that the model kept whole by the history of the divisions: a correction beyond a quarter on either side, nearer to 1 than at the offer before"""
         out = 0; before = None
@@ -292,14 +302,14 @@ def main():
         h = re.search(r"helpers called (\d+), came (\d+)", rep); return [int(x) for x in h.groups()] if h else [0, 0]
     def round_of(name, kind, workers, slower, turn):
         """one round: the host's rates from forced divisions, a record made of them, the model's run and the device alone"""
-        rec = os.path.join(scratch, "%s_%s.rec" % (name, kind)); rates = {}; looking = [0, 0, 0]
+        rec = os.path.join(scratch, "%s_%s.rec" % (name, kind)); rates = {}; looking = [0, 0, 0]; cost = terms(1 if helps else 5)
         for w in range(1, workers + 1):
-            open(rec, "w").write(record_of("fast", "5049a000-0177-f0c0-0000-000000000001", 1e13, kind, 1e9, 2e9, terms))
+            open(rec, "w").write(record_of("fast", "5049a000-0177-f0c0-0000-000000000001", 1e13, kind, 1e9, 2e9, cost))
             t, _, ends, _, rep = run(kind, rec, "offload=always,split=0.5", w, {"PA68_SEARCH_NS": "2000000000"}); looking = [len(ends)] + helpers(rep)
             if 4 * len(ends) < 3 * TURNS: raise Wrong("%s %s: a division forced at half divided %d offers of %d" % (name, kind, len(ends), TURNS))
             rates[w] = statistics.median([(e["n"] - e["k"]) / e["host"] for i, e in ends.items() if t[i]] or [(e["n"] - e["k"]) / e["host"] for e in ends.values()])
         rate = rates[workers] / slower; D = 1e-5 + N_OF[kind] / rate   # (the record's launch latency and rate)
-        open(rec, "w").write(record_of("%s %s" % (name, kind), "5049a000-0177-f0c0-0000-0000000000%02d" % (10 + turn), rate, kind, rates[1], rates.get(2, 2 * rates[1]), terms))
+        open(rec, "w").write(record_of("%s %s" % (name, kind), "5049a000-0177-f0c0-0000-0000000000%02d" % (10 + turn), rate, kind, rates[1], rates.get(2, 2 * rates[1]), cost))
         got = {"side": [], "eff": [], "pay": [], "looking": looking}
         order = ["model", "always"] if turn % 2 == 0 else ["always", "model"]; outputs = set()
         for v in order:
@@ -346,6 +356,8 @@ def main():
                     else: text = "%s %s: %s, %s, is %.3f (bound %.2f)" % (name, kind, w, bounds[w][2], figures[w], bounds[w][0])
                     if excuse(rounds, w): steps.not_had("coexec-check", "%s; %s" % (text if w not in bounds or figures[w] != 99.0 else "%s %s: %s, %s" % (name, kind, w, bounds[w][2]), excuse(rounds, w)))
                     else: fail(text)
+        if helps and min(helps) > HELP_MOST: steps.not_had("coexec-check", "what calling a helper costs: pa68devices measured %d microseconds at the least, %d times (the records have %d)" % (min(helps), len(helps), HELP_MOST))
+        if costs and min(costs) > SPLIT_MOST: steps.not_had("coexec-check", "a division's own cost: pa68devices measured %.2g s at the least, %d times (the records have %g)" % (min(costs), len(costs), SPLIT_MOST))
         if not a.case or a.case == "slowdev":
             counts = steps.Steps(scratch); rec = os.path.join(scratch, "slowdev.rec")
             open(rec, "w").write(record("slowdev", "5049a000-0177-f0c0-0000-000000000003", 1e6, ["limits.compute_units = 2", "rate.help_at = 0 1e-6", "rate.split_lat = 1e-6",

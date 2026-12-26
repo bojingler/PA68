@@ -65,6 +65,14 @@ Where the device is far slower, everything goes to the host, and the instruction
 
 `tests/native/help_test.c` holds the pool's helped computation (`make check-workers`).
 
+### What a division costs
+
+`pa68devices` says it, for the device's record. Where other programs want the memory, the figure comes out far too large, and
+with it the model rightly divides nothing.
+
+So the check asks for the figure again, and bounds it in the record. Where it stays beyond the bound, the check says
+[NOT HAD](../validation/rules.md#a-figure-that-cannot-be-had).
+
 ## With the devices of the machine: `make check-vec-device`
 
 It is no part of the whole check, because one call that a driver does not end can stop a machine's work. Where no device
