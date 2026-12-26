@@ -448,7 +448,7 @@ int pa_vec_verify_device(const pa_vec_backend *be, pa_vec_device *d, pa_vec_reco
   pa_vec_set(found, pa_vec_key_index("memory.kinds"), "M0", PA_VF_VERIFIED);
   size_t n = big ? (size_t)1 << 20 : (size_t)1 << 16;
   bufs f;
-  if (!make_bufs(&v, &f, n * 8)) { free_bufs(&v, &f); fail(&v, "%s of %lld bytes refused", "buffers", (int64_t)(n * 8)); }
+  if (!make_bufs(&v, &f, n * 8)) fail(&v, "%s of %lld bytes refused", "buffers", (int64_t)(n * 8));   /* (V8a0: those there were are given back below, once) */
   if (!v.failed) verify_ints(&v, &f, n);
   if (!v.failed) verify_reals(&v, &f, n);
   if (!v.failed) verify_flags(&v, &f);

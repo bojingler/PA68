@@ -7,6 +7,8 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-26
 
+- **V8a0**: `pa68devices` ended with "free(): double free detected" on the program's error stream where a device refused
+  memory at the beginning of its verification; the device's record says now that it was refused.
 - **X268**: every object, interface and program says under what it was made: the version of the baseline manifest, the
   profile, the memory model, the checks, the engine, and whether the optimiser has run. `PROGRAM --pa68-record` prints it,
   for each unit of the program, and `pa68nc --pa68-record FILE` reads it from a file. A link refuses an object of another
