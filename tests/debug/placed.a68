@@ -1,0 +1,20 @@
+# X266, compiled with the optimiser: a routine put in place sees what its own text sees, and what the holder has under the same names is not shown for it #
+BEGIN
+  INT x := 3, y := 4, total := 0;
+  PROC outside = (INT n) VOID:
+    total := total + n * y;   # gdb x => none | 3 # # gdb y => none | 4 # # gdb s => none #
+  PROC holder = (INT k) INT:
+    BEGIN INT y := k * 1000, s := x;
+      outside (k);
+      s := s + y;
+      BEGIN INT x := 77; outside (x); s := s + x END;
+      s + x + y   # gdb x => none | 3 # # gdb y => none | 5000 #
+    END;
+  [] INT got = DPAR FOR turn TO 2 DO
+    PURE PROC other = (INT n) INT:
+      n * 2;   # gdb x => none | 3 # # gdb y => none | 4 #
+    INT y = turn * 50;
+    other (y) + x + y   # gdb x => none | 3 # # gdb y => none | 50 | 100 #
+  OD;
+  print ((holder (5), total, got[1], got[2], newline))
+END

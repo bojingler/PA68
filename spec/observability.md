@@ -612,15 +612,17 @@ Between two instructions that store one value, the value may be part old and par
 |---|---|
 | identifier ascribed a name (variable declaration) | `DW_TAG_variable` whose type is the referent mode; the name itself is the location |
 | identifier ascribed a value (identity declaration) | `DW_TAG_variable` whose type is constant (`DW_TAG_const_type`) where the mode is plain |
+| identifier of a routine around or of a module | `DW_TAG_variable` in each routine that applies it, whose place leads through the environs |
+| identifier that a parallel or concurrent body takes from outside | `DW_TAG_variable` in the body: the value that the body holds |
 | routine (procedure or operator) | `DW_TAG_subprogram`, operators named by their canonical spelling; the base of its frame is its environ. No static link is given: a debugger that finds no frame for it takes another activation of the routine around |
 | plain modes | base types with the manifest widths |
 | `REF M` | `DW_TAG_pointer_type` to `M` |
 | rows | `DW_TAG_array_type` over the descriptor: the place of the data and the bounds are expressions that read it, so that a debugger without Algol 68 support shows the elements; where they do not lie side by side, no place |
 | rows inside the elements of a row | `DW_TAG_structure_type` for the descriptor (elements, offset, bounds, strides) |
 | `STRUCT` | `DW_TAG_structure_type` with members in field order |
-| `UNION` | `DW_TAG_variant_part` discriminated by the constituent tag |
-| `PROC` values | structure of code pointer and environ pointer |
-| `FUT M`, `PURE PROC` | as their runtime records, with a `DW_AT_description` naming the qualifier |
+| `UNION` | `DW_TAG_variant_part` discriminated by the constituent tag; inside the elements of a row the constituent alone |
+| `PROC` and `PURE PROC` values | structure of code pointer and environ pointer, under the name of the mode |
+| `FUT M` | `DW_TAG_pointer_type` to the record of the task: its state, and the place of its value when it has yielded |
 | environs and ranges | `DW_TAG_lexical_block` nesting following the Report's ranges |
 | logical tasks | per-task stacks are ordinary threads or fibers; the task path is exposed through the runtime's `pa68 task path` symbol for debugger scripts |
 
@@ -738,7 +740,7 @@ ignores.
 | O-5.4 | the stage ladder fixpoint, of the native text too: `make check-fixpoint`, `make check-fixpoint-c`, for every driver of the toolchain |
 | O-6.1 | `PA68_WORKERS` |
 | O-7.1 | in the native text a line table and call frame information; with `-g` the language code there, and `#line` directives in the C text |
-| O-7.2 | with `-g`, in the native text: routines, parameters, variables, identities and ranges; plain modes, names, rows and structures |
+| O-7.2 | with `-g`, in the native text: routines, parameters, variables, identities and ranges, what a routine applies of those around it and what a body takes from outside; the modes |
 
 ### What is not provided
 
@@ -753,7 +755,7 @@ ignores.
 | O-5.3 | in the `coerced` dump the strengths and the balancing productions; in the `ir` dump the sharing classification and the effect class |
 | O-6 | every variable but `PA68_WORKERS`: none of them is read; `--explore` |
 | O-7.1 | the language code through C |
-| O-7.2 | `UNION`, `PROC` and `FUT` values, which have a name and a size only; the values of identifiers of routines around and of modules; the symbol for the task path |
+| O-7.2 | `FORMAT`, `FILE` and `CHANNEL` values, which have a name and a size only; the symbol for the task path |
 | O-7.3 | the package for gdb |
 | O-7.2, O-7.3 | the variables of a program compiled through C and of a session; ALGOL 68 expressions in gdb |
 | O-8 | `--explain-parallelization`, and traces |

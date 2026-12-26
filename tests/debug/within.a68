@@ -1,0 +1,51 @@
+# X266: access clauses inside bodies, bounds, format texts and modules, where the module is elaborated around the program #
+ACCESS Shore, Night
+BEGIN
+  INT height := 5, total := 0;
+  MODULE Level = ACCESS Tide DEF
+    INT hidden = height * 2;   # gdb height => 31 # # gdb place => none #
+    PUB INT place := hidden + 1;   # gdb hidden => 62 # # gdb place => none #
+    PUB PROC raised = INT:
+      place + hidden;   # gdb place => 63 # # gdb hidden => 62 #
+    total := total + raised   # gdb place => 63 # # gdb total => 0 #
+  POSTLUDE total := total + place   # gdb place => 63 # # gdb total => 319 #
+  FED;
+  ACCESS Level (
+    total := total + place + raised;   # gdb place => 63 # # gdb total => 125 # # gdb hidden => none # # gdb height => none | 5 #
+    ACCESS Moon (total := total + height + ENTIER place;   # gdb height => 47 # # gdb place => 0.5 # # gdb total => 313 #
+      SKIP);
+    total := total - 41);   # gdb place => 63 # # gdb total => 360 #
+  MODULE Depth = ACCESS Tide DEF   # its own height hides the one that is revealed to the same range #
+    PUB INT height := turns + 6;   # gdb height => none # # gdb turns => 2 #
+    PUB PROC below = INT:
+      height * turns;   # gdb height => 8 # # gdb turns => 2 #
+    SKIP
+  FED;
+  ACCESS Depth (
+    total := total + height - below + 8;   # gdb height => 8 # # gdb total => 382 #
+    SKIP);
+  total := total + height;   # gdb height => 5 # # gdb total => 382 #
+  [] INT made = DPAR FOR k TO 2 DO
+    INT before = height * k;   # gdb @2 height => 5 #
+    INT inside = ACCESS Tide (
+      height + k);   # gdb @1 height => 31 # # gdb @2 height => 31 # # gdb k => 1 | 2 #
+    before + inside + height   # gdb @1 height => 5 # # gdb @2 height => 5 # # gdb inside => 32 | 33 #
+  OD;
+  FUT INT later = ASYNC (ACCESS Moon (
+    height + height));   # gdb height => 47 #
+  total := total + AWAIT later;
+  MODE Bounded = [1 : ACCESS Tide (
+    height)] INT;   # gdb height => 31 | none #
+  BEGIN INT height = 9; Bounded b;
+    total := total + UPB b + height   # gdb height => 9 # # gdb total => 481 #
+  END;
+  PAR BEGIN
+    ACCESS Tide (
+      total := total + height;   # gdb height => 31 #
+      SKIP),
+    ACCESS Moon (
+      total := total + height;   # gdb height => 47 #
+      SKIP)
+  END;
+  print ((total, made[1] + made[2], height, newline))   # gdb total => 599 # # gdb height => 5 #
+END

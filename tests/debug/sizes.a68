@@ -8,6 +8,6 @@ BEGIN
   FORMAT ff = $ 3d $; FILE file; CHANNEL ch = stand out channel; PROC (INT) INT f = (INT n) INT: n; UNION (INT, BOOL) u := 3; FUT INT later = ASYNC (3);
   i8 := i8;   # gdb i8 => -5 # # gdb i128 => 77 # # gdb bytes => {-5, 65, 0} # # gdb bytes[2] => 65 # # gdb b8 => 255 # # gdb f8 => 1.5 # # gdb f4 => 1.5 # # gdb fx => 2.5 # # gdb b16 => 65535 # # gdb b128 => 255 #
   f8 := f8;   # gdb lc => {re = 1.5, im = 2.5} # # gdb sc => {re = 1.5, im = 2.5} # # gdb small => {1.5, 1.5} # # gdb lby[2] => 98 U'b' # # gdb $ whatis lby => type = LONG BYTES #
-  f4 := f4;   # gdb ff => none # # gdb file => none # # gdb ch => none # # gdb f => none # # gdb u => none # # gdb later => none # # gdb $ whatis fx => type = LONG LONG REAL #
+  f4 := f4;   # gdb ff => none # # gdb file => none # # gdb ch => none # # gdb f.routine == 0 => 0 # # gdb u => {holds = <INT>, value = 3} # # gdb $ whatis later => type = FUT INT # # gdb $ whatis fx => type = LONG LONG REAL #
   print ((i8, AWAIT later, newline))
 END

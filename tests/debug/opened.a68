@@ -1,0 +1,10 @@
+# X266: what a clause reveals is seen behind its parenthesis, at every instruction; what stands at the parenthesis is of the text around #
+BEGIN
+  INT height := 5, total := 0;   # gdb each {routine text} at 5 height => none | 5 # # gdb each {routine text} at 6 height => 31 # # gdb each {routine text} at 7 inner => 32 # # gdb each {routine text} at 7 height => 31 #
+  TO 2 DO
+    ACCESS Tide (
+      INT inner = height + 1;
+      total := total + inner + height)
+  OD;
+  print ((total, height, newline))   # gdb height => 5 # # gdb total => 126 #
+END

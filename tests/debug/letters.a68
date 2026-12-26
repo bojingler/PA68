@@ -1,0 +1,14 @@
+# X266: a BYTES value is a text of its length wherever it stands: in a structure, a union, behind a name, in a task's record #
+BEGIN
+  MODE Word = SHORT SHORT BYTES; Word code := short short bytes pack ("platform"); Word fixed = short short bytes pack ("quayside");
+  MODE Tag = STRUCT (INT number, Word letters, REAL weight), Item = UNION (INT, Word, Tag), Card = STRUCT (Tag front, STRING back);
+  Tag tag := (1, code, 0.5); REF Tag name = tag; Item one := code, two := tag; [1 : 2] Word several := (code, fixed); Card card := (tag, "back");
+  FUT Word soon = ASYNC (short short bytes pack ("harbours")); Word yielded = AWAIT soon;
+  FUT Tag later = ASYNC (Tag (2, short short bytes pack ("boathook"), 1.5)); INT number = number OF (AWAIT later);
+  PROC take = (Word given, Tag held, Item either) INT:
+    ABS (1 ELEM given) + number OF held;   # gdb given => U"platform" # # gdb held => {number = 1, letters = U"platform", weight = 0.5} # # gdb either => {holds = <STRUCT (INT number, SHORT SHORT BYTES letters, REAL weight)>, value = {number = 1, letters = U"platform", weight = 0.5}} #
+  INT got := take (code, tag, two);
+  got := got + 1;   # gdb code => U"platform" # # gdb fixed => U"quayside" # # gdb tag => {number = 1, letters = U"platform", weight = 0.5} # # gdb tag.letters => U"platform" #
+  got := got + 1;   # gdb *name => {number = 1, letters = U"platform", weight = 0.5} # # gdb one => {holds = <SHORT SHORT BYTES>, value = U"platform"} # # gdb card => {front = {number = 1, letters = U"platform", weight = 0.5}, back = U"back"} # # gdb *soon.value => U"harbours" #
+  print ((got, number, yielded, newline))   # gdb *later.value => {number = 2, letters = U"boathook", weight = 1.5} # # gdb several[1].lower => 1 # # gdb several[2].upper => 8 #
+END

@@ -7,6 +7,10 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-26
 
+- **X266b**: with `-g`, `gdb` shows unions by the constituent they hold, routines with their names, and what a future has come to;
+  in a routine what it applies of the routines around it and of modules, in a parallel or concurrent body what it takes from
+  outside, and reals that live in registers. A name is that of the declaration which the text sees there: what an access
+  clause reveals is shown in the clause.
 - **X269c**: the generator of module programs has a program for every seed. One in some ten thousand found none among the 200
   candidates it drew, by chance alone, and ended the tool, and with it the lane of a validation. It goes on drawing now
   and says which programs took more. The programs of every other seed are what they were.

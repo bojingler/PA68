@@ -1,0 +1,20 @@
+# X266: reals that live in vector registers: at every instruction, over a call, and from the routine that is called #
+BEGIN
+  INT calls := 0;
+  PROC shorter = (REAL by, INT n) REAL:
+    BEGIN
+      REAL y = by * 2.0;
+      REAL s := 0.0;
+      FOR i TO n DO FOR j TO 4 DO s := s + y * y - by OD OD;
+      calls := calls + 1;   # gdb y => 1.5 | 3 # # gdb ^1 factor => 2.5 # # gdb ^1 shift => -0.75 # # gdb ^1 k => 1 | 2 #
+      s
+    END;
+  PROC wide = (REAL factor, shift, INT n) REAL:   # gdb each wide factor => 2.5 # # gdb each wide shift => -0.75 # # gdb each wide both => 1.75 #
+    BEGIN
+      REAL both = factor + shift; REAL sum := 0.0;
+      FOR i TO n DO FOR j TO 4 DO sum := sum + factor * both - shift * factor + both * shift OD OD;
+      FOR k TO 2 DO sum := sum + shorter (k * 0.75, 2) OD;   # gdb both => 1.75 #
+      sum   # gdb factor => 2.5 # # gdb both => 1.75 #
+    END;
+  print ((fixed (wide (2.5, - 0.75, 3), 0, 4), calls, newline))   # gdb factor => none #
+END

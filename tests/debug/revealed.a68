@@ -1,0 +1,27 @@
+# X266: modules that are elaborated once, around the program, and seen in access clauses only: names that a range beside, around or in the clause has too #
+ACCESS Shore, Night
+BEGIN
+  INT height := 5, total := shoreline;
+  total := total + hours;   # gdb shoreline => none | 32 # # gdb hours => 7 # # gdb height => 5 #
+  ACCESS Tide (
+    total := total + height;   # gdb height => 31 # # gdb place => none | U"quay" #
+    height := 30);
+  ACCESS Moon (total := total + height;
+    height := 48);   # gdb height => 47 # # gdb total => 117 #
+  PROC low = (STRING place) INT:
+    ACCESS Tide (height + UPB place);   # gdb place => U"quay" | none # # gdb height => 30 # # gdb ^1 height => 5 #
+  PROC high = (STRING place) INT:
+    BEGIN
+      INT k = UPB place;   # gdb place => U"abc" # # gdb height => 5 #
+      ACCESS Moon (
+        BEGIN INT height = 9;
+          total := total + height   # gdb height => 9 # # gdb place => 0.5 #
+        END;
+        total := total + height + ENTIER place);   # gdb height => 48 # # gdb place => 0.5 # # gdb k => 3 #
+      total := total + UPB place;   # gdb place => U"abc" # # gdb height => 5 #
+      height
+    END;
+  total := total + low ("ab");   # gdb height => 5 #
+  total := total + high ("abc");
+  print ((total, height, newline))   # gdb height => 5 #
+END

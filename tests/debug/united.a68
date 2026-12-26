@@ -1,0 +1,29 @@
+# X266: unions by what they hold, routines as values, futures #
+BEGIN
+  MODE Item = UNION (INT, REAL, [] CHAR, STRUCT (INT a, CHAR b), VOID), Pair = STRUCT (Item left, INT right);
+  Item u := 42, never; Item fixed_one = "abc";
+  UNION (REF INT, BOOL) named := TRUE; INT target := 7;
+  Pair pair := (2.5, 9);
+  [1 : 4] Item many := (1, 2.5, "text", EMPTY);
+  [1 : 2] Pair pairs := (pair, pair);
+  PROC twice = (INT n) INT: 2 * n;
+  PROC (INT) INT f := twice; PROC (INT) INT undefined;
+  PROC around = (INT n) INT:
+    BEGIN PROC adding = (INT q) INT: q + n;
+          PROC using = INT:
+            adding (3) + f (n);   # gdb adding.routine == 0 => 0 # # gdb n => 1 #
+          using
+    END;
+  PROC show = (Item given, UNION (INT, BOOL) flag) VOID: BEGIN
+    target := target + 0;   # gdb given => {holds = <INT>, value = 42} # # gdb @2 given => {holds = <[] CHAR>, value = U"abc"} # # gdb flag => {holds = <BOOL>, value = true} # # gdb @2 flag => {holds = <INT>, value = -1} # # gdb @2 given.value[2] => 98 U'b' #
+    print (((given | (INT i): i, (REAL x): ENTIER x, ([] CHAR s): UPB s | 0), (flag | (INT i): i | 0), newline)) END;
+  show (u, TRUE);   # gdb u => {holds = <INT>, value = 42} # # gdb u.value => 42 # # gdb u.holds => <INT> # # gdb never => {holds = <undefined>} # # gdb fixed_one => {holds = <[] CHAR>, value = U"abc"} # # gdb named => {holds = <BOOL>, value = true} #
+  show (fixed_one, - 1);   # gdb pair => {left = {holds = <REAL>, value = 2.5}, right = 9} # # gdb pair.left.value => 2.5 # # gdb many => {{holds = <INT>, value = <incomplete type>}, {holds = <REAL>, value = <incomplete type>}, {holds = <[] CHAR>, value = <incomplete type>}, {holds = <VOID>, value = <incomplete type>}} #
+  MODE Two = STRUCT (INT a, CHAR b); u := Two (5, "z"); named := target;
+  target := 8;   # gdb u => {holds = <STRUCT (INT a, CHAR b)>, value = {a = 5, b = 122 U'z'}} # # gdb u.value.a => 5 # # gdb *named.value => 7 # # gdb named.holds => <REF INT> #
+  u := EMPTY;
+  target := 9;   # gdb u => {holds = <VOID>} # # gdb many[3].holds => <[] CHAR> # # gdb pairs[2].right => 9 # # gdb pairs[1].left.holds => <REAL> #
+  FUT INT later = ASYNC (INT s := 0; FOR k TO 10 DO s := s + k OD; s);
+  FUT REAL real = ASYNC (0.5); INT got = AWAIT later; REAL half = AWAIT real;
+  print ((got, f (3), around (1), target, half > 0.0, newline))   # gdb later->state => <yielded> # # gdb *later->value => 55 # # gdb *real->value => 0.5 # # gdb f.routine == twice.routine => 1 # # gdb $ python print (gdb.block_for_pc (int (gdb.parse_and_eval ("(long) f.routine"))).function) => twice # # gdb undefined.routine => (void (*)(void)) 0x0 # # gdb $ whatis u => type = UNION (INT, REAL, VOID, [] CHAR, STRUCT (INT a, CHAR b)) # # gdb $ whatis later => type = FUT INT # # gdb $ whatis f => type = PROC (INT) INT # # gdb (INT) 7 => 7 # # gdb sizeof (REAL) => 8 #
+END

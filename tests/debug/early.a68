@@ -1,0 +1,38 @@
+# X266: routines that run before a declaration of the routine around them is elaborated, and see that name #
+BEGIN
+  INT sum := 0;
+  FOR i TO 2 DO
+    PROC look = (BOOL now) INT:
+      (now | late | 0);   # gdb late => none # # gdb @2 late => 7 # # gdb @3 late => none # # gdb @4 late => 14 #
+    sum := sum + look (FALSE);
+    INT late := i * 7;
+    sum := sum + look (TRUE)
+  OD;
+  PROC start = (BOOL now) INT:
+    (now | first | 5);   # gdb first => none # # gdb @2 first => none | 5 #
+  INT first := start (FALSE);
+  sum := sum + start (TRUE);
+  PROC constant = (BOOL now) INT:
+    (now | fixed | 1);   # gdb fixed => none # # gdb @2 fixed => none | 12 #
+  sum := sum + constant (FALSE);
+  INT fixed = 12;
+  sum := sum + constant (TRUE);
+  PROC holder = (BOOL now) INT:
+    BEGIN
+      PROC inside = (INT n) INT:
+        (now | held + n | n);   # gdb held => none # # gdb @2 held => none # # gdb @3 held => none | 3 # # gdb n => 2 #
+      inside (2) * inside (2)
+    END;
+  sum := sum + holder (FALSE);
+  INT held = 3;
+  sum := sum + holder (TRUE);
+  BOOL now := FALSE;
+  MODE Room = [1 :
+    (INT k := 2; (now | wide + k | k))   # gdb wide => none # # gdb @2 wide => none | 9 # # gdb now => false | true #
+  ] INT;
+  sum := sum + UPB LOC Room;
+  INT wide = 9;
+  now := TRUE;
+  sum := sum + UPB LOC Room;
+  print ((sum, first, held, newline))   # gdb held => 3 # # gdb first => 5 # # gdb fixed => 12 #
+END

@@ -1,0 +1,14 @@
+# X266: a module that is compiled by itself: its variables and its constants are shown where they are applied #
+BEGIN
+  INT before = 1;   # gdb plain => none # # gdb before => none #
+  ACCESS Shelf (
+    PROC look = (INT k) INT:
+      BEGIN
+        INT sum = room + sizes[k] + made + plain;   # gdb room => 12 # # gdb sizes => {3, 5, 8} # # gdb made => 20 # # gdb plain => 6 # # gdb label => U"shelf" #
+        label := label + "s";   # gdb sum => 43 #
+        sum
+      END;
+    INT area = look (2);   # gdb plain => none | 6 #
+    print ((take (2), area, plain, label, before, newline))   # gdb area => 43 # # gdb plain => none | 6 # # gdb break take => 6 #
+  )
+END

@@ -25,6 +25,7 @@ DEF
                                  FLEX [1 : 0] INT binding_of_node,    # per node: decl index for identifiers and jumps #
                                  FLEX [1 : 0] INT cand_first, FLEX [1 : 0] INT cand_count,   # per operator node #
                                  FLEX [1 : 0] INT candidates,         # decl indices, innermost first #
+                                 FLEX [1 : 0] INT brought,            # (X266) pairs: an access clause or the head of a module text, a declaration that it reveals #
                                  FLEX [1 : 0] INT candidate_depths,   # per candidate: the depth of the range it is seen in (a revealed one: the revelation's) #
                                  FLEX [1 : 0] DIAGNOSTIC diagnostics);
 
@@ -441,6 +442,7 @@ DEF
             OD;
             IF NOT have THEN push_decl (d) FI
       END;
+    INT brought_cap := 64, nbrought := 0; REF [] INT brought := HEAP [1 : brought_cap] INT;   # (X266) see IdentResult #
     PROC import = (INT access, BOOL of_module_text) VOID:
       IF (access = 0 | FALSE | kind OF nodes[access] = nk_access) THEN
         INT c := first OF nodes[access];
@@ -470,7 +472,13 @@ DEF
             FI;
             IF (k /= 0 | mod_state[k] = complete | FALSE) THEN
               INT lo = mod_first[k], n = mod_count[k];
-              FOR i FROM lo TO lo + n - 1 DO bring (c, revealed[i]) OD
+              FOR i FROM lo TO lo + n - 1 DO
+                bring (c, revealed[i]);
+                IF nbrought + 2 > brought_cap THEN
+                  REF [] INT wider = HEAP [1 : 2 * brought_cap] INT; FOR q TO nbrought DO wider[q] := brought[q] OD; brought := wider; brought_cap *:= 2
+                FI;
+                brought[nbrought + 1] := access; brought[nbrought + 2] := revealed[i]; nbrought +:= 2
+              OD
             FI
           FI;
           c := next OF nodes[c]
@@ -650,7 +658,7 @@ DEF
     walk (root OF units[nunits]);
     WHILE open_ranges > 0 DO pop_range; open_ranges -:= 1 OD;
 
-    (decls[1 : ndecl], binding, cand_first, cand_count, cands[1 : ncand], cand_depths[1 : ncand], diags[1 : nd])
+    (decls[1 : ndecl], binding, cand_first, cand_count, cands[1 : ncand], brought[1 : nbrought], cand_depths[1 : ncand], diags[1 : nd])
   END;
 
   SKIP

@@ -31,6 +31,7 @@ EFFECTSRESULT EffectsResult
 # src/ir
 INSTR Instr
 DEBUGDECL DebugDecl
+DEBUGNAME DebugName
 DEBUGPLAN DebugPlan
 ROUTINE Routine
 IRUNIT IrUnit

@@ -1,0 +1,6 @@
+# X266: while the prelude of a module is elaborated the program that accesses it sees none of its names #
+ACCESS Slow
+BEGIN
+  # gdb ^1 each Slow first => none # # gdb ^1 each Slow wide => none # # gdb ^1 each Slow either => none # # gdb ^1 each Slow late => none # # gdb each Slow first => 41 # # gdb each count first => 41 # # gdb each count late => none #
+  print ((first, wide, late, (either | (INT i): i | 0), newline))   # gdb first => 41 # # gdb wide => 42 # # gdb late => 41 #
+END

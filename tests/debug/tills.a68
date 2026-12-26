@@ -1,0 +1,14 @@
+# X266: the values of a module that has been compiled by itself lie where its own object has them #
+ACCESS Till
+BEGIN
+  INT coins_count := 0;
+  PROC look = (INT k) INT:
+    BEGIN INT n := coins + k + UPB owner + SHORTEN notes + sizes[2] + ENTIER (rate * 4.0) + a OF last;
+      n + coins   # gdb coins => 15 # # gdb owner => U"Ada" # # gdb notes => 20 # # gdb rate => 0.25 # # gdb sizes => {1, 2, 5} # # gdb last => {a = 1234, b = 0.5} # # gdb n => 1277 # # gdb secret => none #
+    END;
+  coins_count := pay (5);   # gdb coins => none | 10 #
+  coins_count := look (2);
+  print ((coins_count, coins, newline));   # gdb coins => 15 # # gdb coins_count => 1292 #
+  coins := 7;
+  print ((coins, small_coins, newline))   # gdb coins => 7 # # gdb small_coins => 40 # # gdb smallcoins => none #
+END

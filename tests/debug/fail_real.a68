@@ -1,0 +1,10 @@
+# X266: a failure leaves the routine for good: what lived in a register is lost, what lies in the frame is there #
+BEGIN
+  PROC grow = (REAL by, INT n) REAL:
+    BEGIN
+      REAL s := 1.0;
+      FOR i TO n DO FOR j TO 5 DO s := s * by + by OD OD;   # gdb by => 9.9999999999999997e+199 # # gdb in pa_x_rchk ^1 by => none # # gdb in pa_x_rchk ^1 n => 3 #
+      s
+    END;
+  print ((grow (1.0e200, 3), newline))
+END

@@ -38,7 +38,7 @@ BEGIN
       (INT whole_one):
         total := total + whole_one,   # gdb whole_one => 8 # # gdb words => none #
       (STRING words):
-        total := total + UPB words   # gdb words => U"text" # # gdb whole_one => none # # gdb united => none #
+        total := total + UPB words   # gdb words => U"text" # # gdb whole_one => none # # gdb united => {holds = <[] CHAR>, value = U"text"} #
     ESAC
   OD;
   IF INT question = total * 2; question > 0   # gdb question => none #

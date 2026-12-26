@@ -1,0 +1,2 @@
+# X266: as Shore #
+MODULE Night = ACCESS Moon DEF PUB INT hours := height - 40; SKIP FED

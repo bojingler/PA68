@@ -1,0 +1,38 @@
+# X266: an access clause is a range: what two of them reveal under one name, and what the program has under it #
+BEGIN
+  INT height := 5, total := 0;
+  ACCESS Tide (   # gdb @1 height => 5 #
+    total := total + height;   # gdb height => 31 # # gdb turns => 2 # # gdb total => 0 # # gdb phase => none #
+    total := total + turns + UPB place);   # gdb place => U"quay" # # gdb total => 31 #
+  ACCESS Moon (
+    total := total + height;   # gdb height => 47 # # gdb place => 0.5 # # gdb turns => none #
+    total := total + ENTIER place);
+  total := total + height;   # gdb height => 5 # # gdb place => none # # gdb total => 84 #
+  ACCESS Tide (   # gdb height => 5 #
+    INT inner = height + 1;   # gdb height => 31 # # gdb inner => none #
+    ACCESS Moon (
+      total := total + height + inner);   # gdb height => 47 # # gdb inner => 32 # # gdb total => 89 #
+    total := total + height);   # gdb height => 31 # # gdb total => 168 #
+  ACCESS Tide (
+    STRING height = "own";
+    ACCESS Moon (
+      ACCESS Tide (total := total + height + turns;   # gdb height => 31 # # gdb turns => 2 #
+        total := total - 1);   # gdb height => 31 # # gdb total => 232 #
+      total := total - height);   # gdb height => 47 #
+    total := total + UPB height - 1);   # gdb height => U"own" # # gdb total => 184 #
+  total := total + 13;
+  PROC work = (INT k) INT:
+    BEGIN
+      INT height := 100 * k;
+      total := total + height;   # gdb @1 height => 100 # # gdb @2 height => 0 # # gdb @1 ^1 height => 5 # # gdb @1 total => 199 #
+      ACCESS Tide (
+        height := height + 1;   # gdb @1 height => 31 # # gdb @2 height => 31 # # gdb @1 k => 1 #
+        PROC twice = INT:
+          2 * height;   # gdb @1 height => 32 # # gdb @1 k => none | 1 #
+        total := total + twice;   # gdb @1 height => 32 #
+        IF k > 0 THEN total := total + work (k - 1) FI);   # gdb @1 height => 32 #
+      total + height   # gdb @1 height => 0 # # gdb @2 height => 100 # # gdb @1 k => 0 #
+    END;
+  total := work (1);
+  print ((total, height, newline))   # gdb height => 5 #
+END

@@ -1,0 +1,38 @@
+# X266: what a routine and a body see of the routines around them #
+BEGIN
+  PROC before = VOID: print ((late, newline));   # gdb late => none # # gdb @2 late => 11 #
+  INT total := 100; STRING word := "ab"; [1 : 3] INT row := (1, 2, 3); INT limit = 9; REAL factor = 0.5;
+  BOOL first := TRUE;
+  PROC outer = (INT n) INT:
+    BEGIN
+      INT mine := n * 2;
+      PROC inner = (INT k) VOID:
+        BEGIN
+          mine := mine + k;   # gdb mine => 6 | 26 # # gdb total => none # # gdb n => 3 | 13 # # gdb k => 1 # # gdb limit => none # # gdb row => {1, 2, 3} # # gdb word => U"ab" #
+          PROC deep = INT:   # gdb each deep limit => 9 # # gdb each deep total => 100 # # gdb each deep mine => 7 #
+            mine + total + limit + n;   # gdb mine => 7 | 27 # # gdb total => 100 # # gdb limit => 9 # # gdb n => 3 | 13 # # gdb k => none #
+          row[2] := row[2] + deep - deep; word := word + "c"; word := word[1 : 2];
+          IF first THEN first := FALSE; VOID (outer (n + 10)); first := FALSE FI   # gdb first => true | false # # gdb @2 n => 13 #
+        END;
+      inner (1);
+      mine + total   # gdb mine => 27 | 7 # # gdb total => 100 # # gdb n => 13 | 3 # # gdb word => none #
+    END;
+  INT got = outer (3);
+  FOR i TO 2 DO
+    INT step = i * 10; INT sum := 0;
+    PROC add = VOID:
+      sum := sum + step + total;   # gdb step => 10 | 20 # # gdb sum => 0 # # gdb total => 100 # # gdb i => none #
+    add;
+    total := total + sum - sum   # gdb sum => 110 | 120 #
+  OD;
+  [] INT made = DPAR FOR k TO 3 DO
+    INT part = k * limit;   # gdb limit => 9 # # gdb @2 k => 1 | 2 | 3 #
+    ENTIER (part * factor) + row[2]   # gdb factor => 0.5 # # gdb limit => 9 # # gdb total => none #
+  OD;
+  FUT INT later = ASYNC (INT s = limit * 2; s + 1);   # gdb limit => 9 #
+  INT awaited = AWAIT later;
+  STRUCT (INT a, INT b) two = DPAR BEGIN limit + 1, limit + 2 END;
+  print ((got, made[3], awaited, a OF two, newline));   # gdb made => {6, 11, 15} #
+  INT late := 11;
+  before
+END

@@ -1,0 +1,28 @@
+# X266: a bound of a mode's declaration applies names of the text around the declaration: they are no names of the text that applies the mode #
+BEGIN
+  INT size = 2, more = 1;
+  MODE Shelf = [1 :
+    size + more] INT;   # gdb size => none | 2 # # gdb more => none | 1 # # gdb where => none #
+  BEGIN INT size = 700; STRING more := "own";
+    PROC plain = (INT where) INT:
+      BEGIN Shelf s; s[1] := where;
+        size + UPB s + UPB more   # gdb size => 700 # # gdb more => U"own" # # gdb where => 4 # # gdb s[1] => 4 #
+      END;
+    INT first = plain (4);
+    [] INT got = DPAR FOR k TO 2 DO
+      Shelf s; s[1] := k;
+      size + UPB s   # gdb size => 700 # # gdb more => none #
+    OD;
+    PURE PROC frozen = (INT q) INT:
+      BEGIN Shelf s; s[1] := q;
+        size + UPB s   # gdb size => 700 # # gdb more => none # # gdb q => 9 #
+      END;
+    PROC (INT) INT value := frozen;
+    INT second = value (9);
+    FUT INT later = ASYNC (Shelf s; s[1] := 1;
+      size - UPB s);   # gdb size => 700 # # gdb more => none #
+    INT third = AWAIT later;
+    print ((first, got[1], second, third, newline))   # gdb size => 700 # # gdb more => U"own" #
+  END;
+  print ((size + more, newline))   # gdb size => 2 # # gdb more => 1 #
+END

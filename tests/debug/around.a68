@@ -1,0 +1,28 @@
+# X266: values of every kind in the routines around, from a routine three deep in a recursion, an operator and a format; what futures yield #
+BEGIN
+  MODE Big = STRUCT (LONG INT a, STRING s, [1 : 2] INT r), Wide = UNION (INT, LONG REAL, Big, LONG INT);
+  INT base := 5; LONG INT huge := LONG 123456789012345678901234567890; STRING word := "outer"; Wide w := huge;
+  COMPL z := (1.5, 2.5); LONG REAL lr = LONG 2.5; BOOL yes := TRUE; [1 : 2, 1 : 2] INT grid := ((1, 2), (3, 4)); REF INT nb = base;
+  FUT Big fb = ASYNC (Big (LONG 7, "seven", (1, 2)));
+  FUT STRING fs = ASYNC ("text"); FUT [] INT fr = ASYNC (([] INT: (4, 5, 6)));
+  FUT Wide fw = ASYNC (Wide (LONG 9)); FUT LONG REAL fl = ASYNC (LONG 0.125);
+  Big b = AWAIT fb; STRING s = AWAIT fs; [] INT r = AWAIT fr; Wide aw = AWAIT fw; LONG REAL l = AWAIT fl;
+  OP MIX = (INT n) INT:
+    n + base + UPB word + (w | (LONG INT q): SHORTEN (q MOD LONG 10), (INT i): i | 0);   # gdb n => 3 # # gdb w => {holds = <LONG REAL>, value = 2.5} # # gdb word => U"outer" # # gdb huge => none | 123456789012345678901234567890 #
+  PROC deep = (INT k) INT:
+    BEGIN
+      INT here := k * 10; Wide mine := lr;
+      PROC inner = INT:   # gdb each inner k => 2 # # gdb each inner z => {re = 1.5, im = 2.5} #
+        BEGIN
+          IF k > 0 THEN here := here + deep (k - 1) FI;
+          here := here + base + ENTIER RE z + (yes | 1 | 0) + grid[1, 2] + nb;   # gdb k => 0 # # gdb @2 k => 1 # # gdb @3 k => 2 # # gdb here => 0 # # gdb @2 here => 27 # # gdb ^1 here => 0 # # gdb @2 z => {re = 1.5, im = 2.5} # # gdb @2 grid => {{1, 2}, {3, 4}} # # gdb *nb => 5 # # gdb ^2 here => 10 # # gdb ^4 k => 2 #
+          here := here + (huge > LONG 0 | 1 | 0) + (mine | (LONG REAL x): ENTIER SHORTEN x | 0);   # gdb huge => 123456789012345678901234567890 # # gdb mine => {holds = <LONG REAL>, value = 2.5} #
+          here
+        END;
+      inner
+    END;
+  FORMAT f = $ "<", n (base + UPB word) d, ">" l $;   # gdb @2 base => none | 5 # # gdb @2 word => none | U"outer" #
+  printf ((f, 1234567890));
+  w := lr;   # gdb *fb->value => {a = 7, s = U"seven", r = {1, 2}} # # gdb *fs->value => U"text" # # gdb *fr->value => {4, 5, 6} # # gdb *fw->value => {holds = <LONG INT>, value = 9} # # gdb *fl->value => 0.125 # # gdb $ python print ("newline =" in gdb.execute ("info locals", to_string=True)) => False # # gdb $ python print ("deep =" in gdb.execute ("info locals", to_string=True)) => True # # gdb w => {holds = <LONG INT>, value = 123456789012345678901234567890} #
+  print ((MIX 3, deep (2), a OF b > LONG 0, UPB s, UPB r, newline))
+END

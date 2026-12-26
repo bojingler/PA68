@@ -1,0 +1,22 @@
+# X266: a jump leaves an initial value: the name is there and nothing in it, which a routine that sees the variable must not show #
+BEGIN
+  INT sum := 0;
+  FOR turn TO 3 DO
+    PROC look = (BOOL now) INT:
+      (now | late | turn);   # gdb @1 late => none # # gdb @2 late => none | 100 # # gdb @3 late => none # # gdb @4 late => none # # gdb @6 late => none | 300 # # gdb turn => 1 #
+    sum := sum + look (FALSE);
+    INT late := (turn = 2 | behind; SKIP | turn * 100);
+    sum := sum + look (TRUE);
+    behind:
+    sum := sum + look (FALSE);
+    BEGIN
+      PROC deeper = (BOOL now) INT:
+        BEGIN PROC again = INT:
+                (now | late | 1);   # gdb @1 late => none | 100 # # gdb @2 late => none # # gdb @3 late => none | 300 #
+              again
+        END;
+      sum := sum + deeper (turn /= 2)
+    END
+  OD;
+  print ((sum, newline))
+END

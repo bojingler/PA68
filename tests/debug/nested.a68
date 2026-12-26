@@ -17,7 +17,7 @@ BEGIN
       PROC apart = INT:
         BEGIN
           INT t = outer * 2;
-          t   # gdb t => 2 # # gdb outer => none # # gdb own => none | U"level" # # gdb n => none | 0 # # gdb @2 n => none | 1 # # gdb @3 n => none | 2 #
+          t   # gdb t => 2 # # gdb outer => 1 # # gdb own => none | U"level" # # gdb n => none | 0 # # gdb @2 n => none | 1 # # gdb @3 n => none | 2 #
         END;
       PROC bound = INT: (INT u = apart; u + m * 0);
       INT below = (n = 0 | 0 | level (n - 1)); below + bound

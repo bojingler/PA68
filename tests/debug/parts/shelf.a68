@@ -1,0 +1,7 @@
+# X266: a module with constants, a variable whose value is worked out by a routine, one without #
+MODULE Shelf = DEF
+  PROC count = INT: 4 * 5;
+  PUB INT room = 12; PUB [] INT sizes = (3, 5, 8); PUB STRING label := "shelf";
+  PUB INT made := count, plain := 6;
+  PUB PROC take = (INT n) INT: (plain := plain - n; plain + room)
+FED

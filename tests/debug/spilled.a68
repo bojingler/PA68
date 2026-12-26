@@ -1,0 +1,17 @@
+# X266: a loop whose turns are taken together uses the registers in which reals live elsewhere: they lie in the frame then.  It
+  has more values than there are registers below those #
+BEGIN
+  PROC mixed = (REAL factor, shift, INT n) REAL:   # gdb each mixed factor => 2.5 # # gdb each mixed shift => -0.75 # # gdb each mixed both => 1.75 #
+    BEGIN
+      REAL both = factor + shift; REAL sum := 0.0; [1 : n] REAL x, y;
+      FOR i TO n DO x[i] := i OD;
+      REAL c = 0.5, d = 0.25;
+      FOR k TO 2 DO
+        FOR i TO n DO y[i] := (factor * x[i] + shift) * c + d OD;
+        FOR i TO 3 DO FOR j TO 3 DO sum := sum + factor * both - shift * factor + both * shift OD OD;
+        FOR i TO n DO x[i] := y[i] * shift + both OD
+      OD;
+      sum + x[n] + y[1]   # gdb factor => 2.5 # # gdb both => 1.75 #
+    END;
+  print ((fixed (mixed (2.5, - 0.75, 40), 0, 4), newline))
+END

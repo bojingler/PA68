@@ -19,7 +19,7 @@ BEGIN
   i := i + 1;   # gdb yes => true # # gdb no => false # # gdb ch => 122 U'z' # # gdb wide => 8364 U'€' # # gdb bits => 255 # # gdb lb => 1208925819614629174706175 # # gdb sb => 127 #
   i := i + 1;   # gdb z => {re = 1.5, im = -2.5} # # gdb z.im => -2.5 # # gdb pair => {left = 1, right = 2} # # gdb *name => 45 # # gdb **names => 45 # # gdb name == names[0] => 1 # # gdb nothing => (REF INT) 0x0 #
   i := i + 1;   # gdb max_value => 77 # # gdb half => 0.5 # # gdb true_one => true # # gdb letter => 113 U'q' # # gdb mask => 5 # # gdb fixed_pair => {left = 5, right = 6.5} # # gdb packed[3] => 99 U'c' # # gdb packed[4] => 0 U'\000' #
-  i := i + 1;   # gdb $ whatis pair => type = struct STRUCT (INT left, REAL right) # # gdb $ whatis i => type = INT # # gdb $ whatis name => type = REF INT # # gdb maxvalue => none #
-  i := i + 1;   # gdb $ whatis li => type = LONG INT # # gdb $ whatis bits => type = BITS # # gdb $ whatis packed => type = BYTES # # gdb $ whatis z => type = struct STRUCT (REAL re, REAL im) #
+  i := i + 1;   # gdb $ whatis pair => type = STRUCT (INT left, REAL right) # # gdb $ whatis i => type = INT # # gdb $ whatis name => type = REF INT # # gdb maxvalue => none #
+  i := i + 1;   # gdb $ whatis li => type = LONG INT # # gdb $ whatis bits => type = BITS # # gdb $ whatis packed => type = BYTES # # gdb $ whatis z => type = STRUCT (REAL re, REAL im) #
   print ((show (-7, 2.5, TRUE, "a", 16rff, long max int, LONG 0.25, SHORTEN 1.5, (3, 0.5)), i, newline))
 END

@@ -1,0 +1,15 @@
+# X266: what a program and its routines see of a module and of the standard environment #
+BEGIN
+  INT before = 1;   # gdb plain => none # # gdb made => none # # gdb label => none # # gdb room => none #
+  ACCESS Shelf (
+    PROC look = (INT k) REAL:
+      BEGIN
+        INT sum = room + sizes[k] + made + plain;   # gdb room => 12 # # gdb sizes => {3, 5, 8} # # gdb made => 20 # # gdb plain => 6 # # gdb label => U"shelf" #
+        label := label + "s";   # gdb label => U"shelf" # # gdb sum => 43 # # gdb pi => 3.1415926535897931 #
+        sum * pi
+      END;
+    REAL area = look (2);   # gdb plain => 6 # # gdb made => none | 20 #
+    INT left = take (2);   # gdb label => U"shelfs" # # gdb area => 135.0884841043611 #
+    print ((left, room, area > 1.0, plain, label, before, newline))   # gdb plain => 4 # # gdb left => 16 # # gdb room => 12 #
+  )
+END

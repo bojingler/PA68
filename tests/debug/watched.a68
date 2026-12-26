@@ -1,0 +1,11 @@
+# X266: gdb watches a value until it is gone: a row, a union and a structure of a turn; before the declaration there is nothing to watch #
+BEGIN
+  INT sum := 0;
+  FOR i TO 3 DO
+    [1 : 3] INT row := (i, 2, 3); UNION (INT, STRING) one := i; STRING text := "ab"; STRUCT (INT n, STRING t) both := (i, "x"); INT plain := i;   # gdb watch row => none # # gdb watch one => none # # gdb watch text => none # # gdb watch both => none #
+    sum := sum + row[1];   # gdb watch row => 1, gone # # gdb watch one => 1, gone # # gdb watch sum => 6, gone # # gdb watch both => 1, gone # # gdb watch row[3] => 1, gone #
+    row[3] := sum; one := STRING ("abc"); text := text + "c"; n OF both := 7; plain := 8;
+    sum := sum + UPB row
+  OD;
+  print ((sum, newline))
+END

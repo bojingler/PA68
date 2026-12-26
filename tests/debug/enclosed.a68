@@ -1,0 +1,57 @@
+# X266: whatever clause stands behind ACCESS sees what is revealed, from its first word: the parts of a loop and of a choice, the units of a display #
+BEGIN
+  INT height := 5, total := 0;
+  PROC look = (INT k) INT:
+    k + height;   # gdb height => 5 # # gdb ^1 height => none | 31 | 5 #
+  ACCESS Tide
+    FOR i FROM look (height - 30) TO
+      look (height - 29)   # gdb height => 31 # # gdb i => none #
+    DO total := total + height   # gdb height => 31 # # gdb i => 6 #
+    OD;
+  ACCESS Moon
+    IF height > 40   # gdb height => 47 #
+    THEN total := total + height
+    ELSE total := 0
+    FI;
+  total := total + height;   # gdb height => 5 # # gdb total => 109 #
+  ACCESS Tide ACCESS Moon (
+    total := total + height + turns;   # gdb height => 47 # # gdb turns => 2 #
+    total := total + 1);
+  [] INT pair = ACCESS Moon (
+    height + 1,   # gdb height => 47 #
+    look (1));
+  ACCESS Tide CASE turns
+    IN total := 0,
+       total := total + height   # gdb height => 31 # # gdb total => 164 #
+    ESAC;
+  ACCESS Tide, Night BEGIN   # both are invoked here: a chain in this clause invokes nothing, and reveals all the same #
+    INT height = 9;
+    ACCESS Night ACCESS Tide (
+      total := total + height;   # gdb height => 31 #
+      total := total + hours);   # gdb height => 31 # # gdb hours => 7 # # gdb total => 226 #
+    ACCESS Tide ACCESS Night (
+      total := total + height);   # gdb height => 31 # # gdb total => 233 #
+    PROC within = (INT k) INT:
+      k + ACCESS Night ACCESS Tide ACCESS Night (
+        height + hours) + height;   # gdb height => 31 # # gdb hours => 7 # # gdb k => 1 # # gdb ^1 height => none | 9 #
+    total := total + within (1);   # gdb height => 9 # # gdb total => 264 #
+    MODULE Reef = DEF PUB INT height := 12; SKIP FED;
+    ACCESS Reef (total := total - 12;
+      total := total + height);   # gdb height => 12 # # gdb total => 300 #
+    ACCESS Reef ACCESS Tide (   # Reef alone is invoked: the rest of the chain is a routine #
+      total := total + height;   # gdb height => 31 # # gdb total => 312 #
+      total := total - 31);
+    MODULE Cove = DEF PUB INT height := 13; SKIP FED;
+    ACCESS Reef
+      ACCESS Cove (   # gdb height => 12 #
+      total := total + height;   # gdb height => 13 # # gdb total => 312 #
+      total := total - 13);
+    ACCESS Night ACCESS Tide BEGIN
+      [] INT got = DPAR FOR k TO 2 DO
+        k + height   # gdb height => 31 #
+      OD;
+      total := total + got[1] + height   # gdb height => 31 # # gdb total => 312 #
+    END
+  END;
+  print ((total, pair[1] + pair[2], height, newline))   # gdb height => 5 # # gdb total => 375 #
+END

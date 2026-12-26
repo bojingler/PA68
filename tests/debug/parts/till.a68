@@ -1,0 +1,10 @@
+# X266: compiled by itself.  Its hidden routine and hidden values lie between those it publicizes, and the interface has no word of them: the
+  program that uses the module lays the frame out otherwise than the module's own object #
+MODULE Till = DEF
+  INT secret := 1234; PROC checked = (INT n) INT: (n < 0 | 0 | n);
+  PUB INT coins := 10, small_coins := 40; STRING hidden_name := "hidden"; PUB STRING owner := "Ada"; PUB REAL rate = 0.25;
+  PROC another = REAL: rate * 2.0;
+  PUB LONG INT notes := LENG checked (20); PUB [] INT sizes = (1, 2, 5); PUB STRUCT (INT a, REAL b) last := (secret, another);
+  PUB PROC pay = (INT n) INT: coins := coins + checked (n);
+  SKIP
+FED

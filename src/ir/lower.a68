@@ -3118,17 +3118,62 @@ DEF
       FI
     OD;
     IF for_debugging THEN   # (X266: the declarations with their slots, for the emitter's debug information) #
-      n_debug_decls := 0; debug_decls := HEAP [1 : ndecls + 1] DebugDecl;
+      INT handed := 0; FOR x TO UPB cont_unit DO IF cont_unit[x] > 0 THEN handed +:= exp_count[cont_unit[x]] FI OD;
+      n_debug_decls := 0; debug_decls := HEAP [1 : ndecls + UPB cap_decl + nfrz + handed + n_imp + 1] DebugDecl;
       FOR d TO ndecls DO
         INT dk = kind OF decls[d];
         IF slot_of_decl[d] /= 0 AND routine_of_decl[d] /= 0 AND node OF decls[d] > 0 AND (dk = dk_identity OR dk = dk_variable OR dk = dk_operator) THEN
-          DebugDecl dd = (routine_of_decl[d], slot_of_decl[d], node OF decls[d], sym OF decls[d], decl_mode_of (d), (dk = dk_variable | dd_name | dd_value), env_of_decl[d]);
+          DebugDecl dd = (routine_of_decl[d], slot_of_decl[d], node OF decls[d], sym OF decls[d], decl_mode_of (d), (dk = dk_variable | dd_name | dd_value), env_of_decl[d], d, FALSE);
           debug_decls[n_debug_decls +:= 1] := dd
-        ELIF dk = dk_label AND node OF decls[d] > 0 THEN debug_decls[n_debug_decls +:= 1] := (0, 0, node OF decls[d], sym OF decls[d], 0, dd_label, env_of_decl[d])
+        ELIF dk = dk_label AND node OF decls[d] > 0 THEN debug_decls[n_debug_decls +:= 1] := (0, 0, node OF decls[d], sym OF decls[d], 0, dd_label, env_of_decl[d], d, FALSE)
         FI
       OD;
+      # what a routine holds of a declaration outside it, in a slot of its own #
+      PROC held = (INT r, slot, d, mode, kind) VOID: debug_decls[n_debug_decls +:= 1] := (r, slot, node OF decls[d], sym OF decls[d], mode, kind, 0, d, TRUE);
+      FOR b TO nn DO
+        INT r = routine_of_node[b];
+        IF r /= 0 AND body_kind[b] /= 0 AND body_kind[b] /= body_pure THEN FOR q TO cap_count[b] DO INT c = cap_first[b] + q - 1; held (r, (body_kind[b] = body_dpar_for | q + 1 | q), cap_decl[c], cap_mode[c], dd_value) OD FI;
+        IF frz_routine[b] /= 0 THEN FOR q TO frz_count[b] DO INT f = frz_first[b] + q - 1; IF frz_decl[f] > 0 THEN held (frz_routine[b], q, frz_decl[f], frz_mode[f], dd_value) FI OD FI
+      OD;
+      PROC handed_on = (INT r, slot, d) VOID:
+        IF node OF decls[d] > 0 AND (kind OF decls[d] = dk_identity OR kind OF decls[d] = dk_variable) THEN held (r, slot, d, handed_mode (d), (kind OF decls[d] = dk_variable | dd_name | dd_value)) FI;
+      FOR x TO nr DO INT u = cont_unit[x]; IF u > 0 THEN FOR d TO ndecls DO IF (exp_index[d] = 0 | FALSE | stack_decl (d) = u) THEN handed_on (x, exp_index[d], d) FI OD FI OD;
+      FOR x TO nr DO IF stack_unit_of[x] > 0 THEN FOR q TO n_imp DO IF imp_unit[q] = stack_unit_of[x] THEN handed_on (x, imp_index (stack_unit_of[x], imp_decl[q]), imp_decl[q]) FI OD FI OD;
+      # what the spellings stand for #
+      [] INT brought = brought OF id;
+      n_debug_names := 0; debug_names := HEAP [1 : 2 * ndecls + UPB brought OVER 2 + 1] DebugName;
+      PROC seen = (INT env, d, BOOL revealed) VOID:
+        IF (kind OF decls[d] = dk_identity OR kind OF decls[d] = dk_variable) AND sym OF decls[d] > 0 THEN debug_names[n_debug_names +:= 1] := (sym OF decls[d], env, d, revealed) FI;
+      FOR d TO ndecls DO
+        INT dn = node OF decls[d]; IF dn > 0 THEN seen (env_of_decl[d], d, FALSE); IF in_environment (all_units, of_environment, dn) THEN seen (0, d, FALSE) FI FI
+      OD;
       debug_env := HEAP [1 : nn + 1] INT; debug_env_up := HEAP [1 : nn + 1] INT; debug_is_env := HEAP [1 : nn + 1] BOOL;
-      FOR q TO nn DO debug_env[q] := env_of_node[q]; debug_env_up[q] := env_parent[q]; debug_is_env[q] := (is_env OF sc)[q] OD
+      FOR q TO nn DO debug_env[q] := env_of_node[q]; debug_env_up[q] := env_parent[q]; debug_is_env[q] := (is_env OF sc)[q] OD;
+      COMMENT an access clause is a range (LB 3.6.1.b), which a debugger is told as the environ a: its enclosed clause lies in it,
+        whatever clause that is, and sees what is revealed.  What stands before the clause, the calls and the invocations, belongs to
+        the environ around, and so does the parenthesis COMMENT
+      [1 : nn] INT revealed_to; FOR q TO nn DO revealed_to[q] := 0 OD;
+      FOR m TO UPB module_def DO
+        INT a = (module_def[m] = 0 | 0 | first OF nodes[module_def[m]]); IF (a = 0 | FALSE | kind OF nodes[a] = nk_access) THEN revealed_to[a] := next OF nodes[a] FI
+      OD;
+      FOR a TO nn DO
+        IF kind OF nodes[a] = nk_access AND revealed_to[a] = 0 THEN
+          revealed_to[a] := a; INT inside = ((is_env OF sc)[a] | a | debug_env[a]);   # (as it is told by now: a clause around has taken its own, this one among them) #
+          PROC within = (INT q) VOID:
+            BEGIN IF debug_env[q] = inside THEN debug_env[q] := a FI; IF debug_env_up[q] = inside THEN debug_env_up[q] := a FI;
+                  INT x := first OF nodes[q]; WHILE x /= 0 DO within (x); x := next OF nodes[x] OD
+            END;
+          INT ch := first OF nodes[a];
+          WHILE ch /= 0 DO
+            IF kind OF nodes[ch] = nk_module_name THEN debug_env[ch] := debug_env[a]
+            ELSE within (ch); IF kind OF nodes[ch] = nk_closed THEN debug_env[ch] := debug_env[a] FI
+            FI;
+            ch := next OF nodes[ch]
+          OD;
+          debug_env_up[a] := debug_env[a]; debug_is_env[a] := FALSE
+        FI
+      OD;
+      FOR q BY 2 TO UPB brought DO IF revealed_to[brought[q]] /= 0 THEN seen (revealed_to[brought[q]], brought[q + 1], TRUE) FI OD
     FI;
     (instrs[1 : ni], routines[1 : nr], extra[1 : nx], main, diags[1 : nd], kept[1 : nk], nr)
   END;

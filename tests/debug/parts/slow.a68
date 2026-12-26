@@ -1,0 +1,7 @@
+# X266: a module whose prelude takes its time #
+MODULE Slow = DEF
+  PUB INT first := 41; PUB LONG INT wide := LONG 42; PUB UNION (INT, STRING) either := "ab";
+  PROC count = (INT n) INT: (n = 0 | first |: n > 90 | late | count (n - 1));
+  PUB INT late := count (2);
+  SKIP
+FED

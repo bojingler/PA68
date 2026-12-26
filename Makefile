@@ -696,7 +696,8 @@ fuzz-debug: runtime
 check-debug: runtime
 > python3 tests/tools/debug-check.py --nc $(S0)/pa68nc --cc $(S0)/pa68cc --flags "$(DEBUG_FLAGS)" --jobs 8 --missing 0 --generate 1 12 $(sort $(wildcard tests/debug/*.a68))
 > python3 tests/tools/debug-check.py --nc $(S0)/pa68nc --flags "$(DEBUG_FLAGS)" --jobs 8 --opt --generate 1 12 $(sort $(wildcard tests/debug/*.a68))
-> python3 tests/tools/debug-check.py --nc $(S0)/pa68nc --flags "$(DEBUG_FLAGS)" --jobs 8 --env PA68_WORKERS=4 --env PA68_GC=stress tests/debug/bodies.a68 tests/debug/blocks.a68 tests/debug/rows.a68 tests/debug/nested.a68
+> python3 tests/tools/debug-check.py --nc $(S0)/pa68nc --flags "$(DEBUG_FLAGS)" --jobs 8 --env PA68_WORKERS=4 --env PA68_GC=stress tests/debug/bodies.a68 tests/debug/blocks.a68 tests/debug/rows.a68 tests/debug/nested.a68 \
+>   tests/debug/given.a68 tests/debug/outer.a68 tests/debug/reals.a68 tests/debug/united.a68
 check-dwarf: runtime
 > python3 tests/tools/dwarf-check.py --nc $(S0)/pa68nc --flags "--standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" --file tests/gc/closures.a68 --line 14 --symbol work
 # the collector (plan/g_design.md): the memory tests of spec 10.6 natively with a collection after every allocation

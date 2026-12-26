@@ -1,0 +1,5 @@
+# X266: a module whose names are those of another one and of the program: height, place #
+MODULE Tide = DEF
+  PUB INT height := 31; PUB STRING place := "quay"; PUB INT turns := 2;
+  SKIP
+FED

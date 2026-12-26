@@ -1,0 +1,5 @@
+# X266: a module whose names are those of another one and of the program: height, place #
+MODULE Moon = DEF
+  PUB INT height := 47; PUB REAL place := 0.5; PUB INT phase = 3;
+  SKIP
+FED

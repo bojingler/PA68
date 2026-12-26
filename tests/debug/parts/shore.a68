@@ -1,0 +1,2 @@
+# X266: modules that call another one and reveal nothing of it: in a program that accesses them it is elaborated once, and unseen #
+MODULE Shore = ACCESS Tide DEF PUB INT shoreline := height + 1; SKIP FED

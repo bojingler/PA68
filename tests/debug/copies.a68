@@ -1,0 +1,26 @@
+# X266, compiled with the optimiser: a stop in a routine that stands several times in the text of its caller is a stop at every copy #
+BEGIN
+  INT x := 3, total := 0;
+  PROC add = (INT n) VOID:
+    total := total + n * x;   # gdb @1 n => none | 1 # # gdb @2 n => none | 2 # # gdb @3 n => none | 3 # # gdb @4 n => none | 10 # # gdb @5 n => none | 20 #
+  PROC count = VOID:
+    total := total + 1;   # gdb @1 total => none | 18 # # gdb @2 total => none | 19 # # gdb @3 total => none | 20 #
+  add (1); add (2); add (3);
+  count; count; count;
+  PROC holder = (INT x) VOID:
+    BEGIN add (x);
+      total := total + x;   # gdb x => none | 10 #
+      add (2 * x)
+    END;
+  holder (10);
+  PROC note = (INT k) VOID:
+    total := total - k;   # gdb @1 total => none | 121 # # gdb @2 total => none | 119 # # gdb @3 total => none | 119 | 109 # # gdb @4 total => none | 109 | 108 #
+  PROC steps = (INT k) VOID:   # (it calls itself, and stays a routine; the text of note is none of its own) #
+    IF k > 0 THEN note (k); note (10); steps (k - 1) FI;
+  steps (2);
+  MODULE Shelf = DEF PUB INT high := 40; SKIP FED;
+  [] INT pair = ACCESS Shelf (   # (a text that declares nothing: the first stop is before it, at code of the program) #
+    high + 1,   # gdb @2 high => none | 40 #
+    high + 2);
+  print ((total + pair[1] - pair[2], newline))   # gdb total => 98 #
+END

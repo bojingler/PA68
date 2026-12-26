@@ -1351,7 +1351,7 @@ DEF
     BOOL debugging = for_debugging AND NOT pic AND NOT runtime_unit;
     [] BOOL described = BEGIN [1 : (debugging | nr | 0)] BOOL d; FOR r TO UPB d DO d[r] := own_routine (r) AND live[r] AND NOT is_capture (r) OD; d END;
     DebugPlan plan = BEGIN REF [] INT none = HEAP [1 : 0] INT; REF [] BOOL no = HEAP [1 : 0] BOOL;
-                           IF NOT debugging THEN DebugPlan (no, none, none, none, none, none, none, none, none, none, none, none, none)
+                           IF NOT debugging THEN DebugPlan (no, none, none, none, none, none, none, none, none, none, none, none, none, none, none, none, none, none, none, no)
                            ELSE [1 : UPB units] INT roots; FOR k TO UPB units DO roots[k] := root OF units[k] OD;
                                 [1 : ni] BOOL heads, calls;
                                 FOR i TO ni DO heads[i] := map_class[i] = maps_head; INT op = op OF instrs[i];
@@ -1361,13 +1361,21 @@ DEF
                      END;
     INT debug_base = BEGIN INT first := 0; FOR r TO UPB described WHILE first = 0 DO IF described[r] THEN first := r FI OD; first END;   { from its beginning the lists of places count }
     [] BOOL place_wanted = at OF plan;
-    [] INT dv_first = v_first OF plan, dv_run = v_run OF plan, dv_runs = v_runs OF plan, run_from = run_from OF plan, run_to = run_to OF plan;
+    [] INT dv_first = v_first OF plan, dv_range = v_range OF plan, dv_run = v_run OF plan, dv_runs = v_runs OF plan, run_from = run_from OF plan, run_to = run_to OF plan;
     INT n_dv = (debugging | dv_first[nr + 1] - 1 | 0);
     [] INT dv_slot = BEGIN [1 : n_dv] INT s; FOR v TO n_dv DO s[v] := slot OF debug_decls[(v_decl OF plan)[v]] OD; s END;
     [] BOOL dv_name = BEGIN [1 : n_dv] BOOL b; FOR v TO n_dv DO b[v] := kind OF debug_decls[(v_decl OF plan)[v]] = dd_name OD; b END;
-    { a value with a row in it, or a name of one: where it has no place its list says an address that nothing can read (no_place).  Where a list says
+    { a value with a row in it, or a name of one: where it has no place its list says so in words (no_value).  Where a list says
       nothing, gdb 17 ends with an internal error when such a value is subscripted or a field of it selected }
     [] BOOL dv_row = BEGIN REF ModeMemo rows_in = new_memo; [1 : n_dv] BOOL b; FOR v TO n_dv DO b[v] := (dv_runs[v] < 0 | FALSE | INT m = shown_mode_of (t, debug_decls[(v_decl OF plan)[v]]); (m = 0 | FALSE |: holds_row (t, rows_in, m) | TRUE | names_row (t, rows_in, m))) OD; b END;
+
+    { the same of what a routine applies of those around it }
+    [] INT do_first = o_first OF plan, do_run = o_run OF plan, do_runs = o_runs OF plan, do_range = o_range OF plan; [] BOOL do_test = o_test OF plan; INT n_do = (debugging | do_first[nr + 1] - 1 | 0);
+    [] INT do_routine = BEGIN [1 : n_do] INT s; FOR o TO n_do DO s[o] := routine OF debug_decls[(o_decl OF plan)[o]] OD; s END;
+    [] INT do_up = BEGIN [1 : n_do] INT s; FOR o TO n_do DO s[o] := (is_activation (do_routine[o]) | (o_up OF plan)[o] | 0) OD; s END;   { 0: a frame that is no activation }
+    [] INT do_slot = BEGIN [1 : n_do] INT s; FOR o TO n_do DO DebugDecl dd = debug_decls[(o_decl OF plan)[o]]; s[o] := slot_base[routine OF dd] + slot OF dd OD; s END;
+    [] BOOL do_name = BEGIN [1 : n_do] BOOL b; FOR o TO n_do DO b[o] := kind OF debug_decls[(o_decl OF plan)[o]] = dd_name OD; b END;
+    [] BOOL do_row = BEGIN REF ModeMemo rows_in = new_memo; [1 : n_do] BOOL b; FOR o TO n_do DO INT m = shown_mode_of (t, debug_decls[(o_decl OF plan)[o]]); b[o] := (m = 0 | FALSE |: holds_row (t, rows_in, m) | TRUE | names_row (t, rows_in, m)) OD; b END;
 
     BOOL some_left_out = BEGIN BOOL any := FALSE; FOR r TO nr DO IF NOT live[r] THEN any := TRUE FI OD; any END;
     PURE PROC stub_chunk = (INT r) RoutineText:
@@ -1417,6 +1425,22 @@ DEF
       whatever the call is.  While a packed map is written they live in their slots (the map's registers are %xmm0 to %xmm14;
       emit_map_loop).  The lines go through put_line; line is the routine's way to write one }
     INT nxh := 0; BOOL xh_spilled := FALSE; [1 : 16] INT xh_off;
+    { (X266) for a debugger: the stretches of text, in its order, in which not every value of the frame is where it is elsewhere, with
+      the instruction each belongs to: an epilogue (the frame is given back), a call with the REAL homes in their slots, a
+      call that never returns, which leaves them in registers that the called code writes over.  now_at: the instruction being
+      written }
+    INT gap_epilogue = 0, gap_slots = 1, gap_lost = 2;
+    INT now_at := 0, n_gaps := 0, gap_room := (debugging | 16 | 1); REF [] INT gap_at := HEAP [1 : gap_room] INT, gap_kind := HEAP [1 : gap_room] INT;
+    PROC gap_label = (INT r, k) STRING: ".Lgu_" + w (r) + "_" + w (k);
+    PROC behind_label = (INT r, k) STRING: ".Lgy_" + w (r) + "_" + w (k);
+    PROC gap_opens = (INT r, INT kind) VOID:
+      BEGIN IF n_gaps = gap_room THEN
+              REF [] INT more_at = HEAP [1 : 2 * gap_room] INT, more_kind = HEAP [1 : 2 * gap_room] INT;
+              FOR k TO n_gaps DO more_at[k] := gap_at[k]; more_kind[k] := gap_kind[k] OD; gap_at := more_at; gap_kind := more_kind; gap_room *:= 2
+            FI;
+            gap_at[n_gaps +:= 1] := now_at; gap_kind[n_gaps] := kind; put_line ((gap_label (r, n_gaps), ":"))
+      END;
+    PROC gap_ends = (INT r) VOID: put_line ((behind_label (r, n_gaps), ":"));
     INT xh_first = (isa OF cpu >= 3 | 16 | 8), xh_cap = (isa OF cpu >= 3 | 16 | 7); BOOL xh_vex = isa OF cpu >= 2;
     PROC xh_name = (INT j) STRING: "%xmm" + w (xh_first + j - 1);
     PROC xh_moves = (BOOL out) VOID:   { the homes to their slots (out), or from them }
@@ -1471,6 +1495,7 @@ DEF
         the line of almost every instruction comes here (X99, put_line).  In a task's thunk (a frame of its own, no homes)
         and in a routine without homes nothing is asked }
       BEGIN
+        BOOL lost := FALSE;   { (X266) a call that never returns, in a routine with homes, for a debugger }
         INT how := 0;   { 0 the line as it stands, 1 a call (the homes stored before it, taken again behind it), 2 a line
                           that names a home, written in its VEX form (vex_line) }
         IF (nxh = 0 OR in_thunk | FALSE | LWB s <= UPB s) THEN
@@ -1479,7 +1504,7 @@ DEF
             BOOL same := TRUE; FOR q TO 12 WHILE same DO same := s[f][LWB s[f] + q - 1] = call_text[q] OD;
             { (the review of X171c, F3) a call that never returns (the real check's failure, the failures) needs no moves:
               the routine is left for good there, and the loads behind it would never run }
-            IF same THEN how := ((LWB s = UPB s | never_returns (s[f]) | FALSE) | 0 | 1) FI
+            IF same THEN how := ((LWB s = UPB s | never_returns (s[f]) | FALSE) | 0 | 1); lost := how = 0 AND debugging FI
           FI;
           IF (how = 0 | xh_vex | FALSE) THEN
             FOR p FROM LWB s TO UPB s WHILE how = 0 DO
@@ -1497,13 +1522,14 @@ DEF
         FI;
         IF how = 2 THEN vex_line (s)
         ELSE
-          IF (how = 1 | NOT xh_spilled | FALSE) THEN xh_moves (TRUE) FI;
+          BOOL gap = (debugging AND (how = 1 OR lost) | NOT (xh_spilled OR capturing OR colding) | FALSE);
+          IF (how = 1 | NOT xh_spilled | FALSE) THEN xh_moves (TRUE) FI; IF gap THEN gap_opens (r, (lost | gap_lost | gap_slots)) FI;
           REF Text tx = (capturing | captured |: colding | cold |: in_thunk | thunks | text); INT need := n OF tx + 1;
           FOR p FROM LWB s TO UPB s DO need +:= UPB s[p] - LWB s[p] + 1 OD;
           IF need > cap OF tx THEN grow (tx, 2 * need) FI;
           FOR p FROM LWB s TO UPB s DO FOR q FROM LWB s[p] TO UPB s[p] DO (buf OF tx)[n OF tx +:= 1] := s[p][q] OD OD;
           (buf OF tx)[n OF tx +:= 1] := REPR 10;
-          IF (how = 1 | NOT xh_spilled | FALSE) THEN xh_moves (FALSE) FI
+          IF (how = 1 | NOT xh_spilled | FALSE) THEN xh_moves (FALSE) FI; IF gap THEN gap_ends (r) FI
         FI
       END;
     { (X171b, D105) a scalar SSE instruction: in its VEX form from x86-64-v4 on, where REAL homes live in %xmm16 to %xmm31, and
@@ -1790,24 +1816,18 @@ DEF
             FI;
             SKIP
       END;
-    { (X266) the epilogues of the routine: the instructions they belong to; now_at: the one being written }
-    INT now_at := 0, chunk_head := 0, n_ends := 0, end_room := (debugging | 16 | 1); REF [] INT end_at := HEAP [1 : end_room] INT;
-    PROC end_label = (INT r, k) STRING: ".Lgu_" + w (r) + "_" + w (k);
-    PROC behind_label = (INT r, k) STRING: ".Lgy_" + w (r) + "_" + w (k);
+    INT chunk_head := 0;   { (X266) see emit_instr }
     PROC emit_epilogue = (INT r) VOID:
       BEGIN INT saved = (uses_bases[r] OR homes_in_bases | 32 | 16);
             IF is_activation (r) THEN   { rcx is free at the epilogue: the result is in rax, rdx, xmm0, xmm1 or st0 }
               IF NOT bare THEN line ("        movq 24(%r12), %r11"); STRING top = tls_addr ("pa_gc_frame_top", "%rcx"); line (("        movq %r11, ", top)) FI;
               line ("        movq %rbp, %rsp"); line (("        subq $", w (saved), ", %rsp"))
             FI;
-            IF debugging THEN
-              IF n_ends = end_room THEN REF [] INT more = HEAP [1 : 2 * end_room] INT; FOR k TO n_ends DO more[k] := end_at[k] OD; end_at := more; end_room *:= 2 FI;
-              end_at[n_ends +:= 1] := now_at; line ((end_label (r, n_ends), ":"))
-            FI;
+            IF debugging THEN gap_opens (r, gap_epilogue) FI;
             line ("        .cfi_remember_state");
             IF uses_bases[r] OR homes_in_bases THEN line ("        popq %r14"); line ("        popq %r13") FI;
             line ("        popq %rbx"); line ("        popq %r12"); line ("        popq %rbp"); line ("        .cfi_def_cfa %rsp, 8"); line ("        ret");
-            line ("        .cfi_restore_state"); IF debugging THEN line ((behind_label (r, n_ends), ":")) FI
+            line ("        .cfi_restore_state"); IF debugging THEN gap_ends (r) FI
       END;
 
     { ---- moving values: a slot is addressed as off(%r12), a pointer in a register as (%reg) ---- }
@@ -2151,7 +2171,7 @@ DEF
                     FI
                   OD
             END;
-            IF debugging THEN line ((".Lgq_", w (r), ":")) FI;   { (X266) the parameters are in their slots }
+            IF debugging THEN now_at := first OF routines[r]; line ((".Lgq_", w (r), ":")) FI;   { (X266) the parameters are in their slots; a call of the prologue behind this belongs to the first instruction }
             { the environ: primal frames are age 0, every other activation takes a new age; a routine that observes no environ
               (no generator, closure, bracket, task or scope check) keeps the zero age and mark the frame zeroing left (step 3) }
             IF NOT uses_environ THEN SKIP
@@ -2221,41 +2241,77 @@ DEF
     { (X266) for a debugger: where each declaration of routine r has its value, a list of places in .debug_loclists: from label to
       label (counted from the first routine described) an expression.  The slot lies at its offset from %r12, the frame; a
       variable's slot holds its name, whose first word is where the value lies.  An integral slot that lives in a register has
-      that register for its place; one of a real has none (its register is stored around every call), and a list without a
-      place says "no value" }
+      that register for its place; one of a real has its own, but for the gaps: its slot at a call, no place at a call that
+      never returns (gap_opens).  A list without a place says "no value" }
     PROC emit_places = (INT r) VOID:
-      IF dv_first[r + 1] > dv_first[r] THEN
+      IF dv_first[r + 1] > dv_first[r] OR do_first[r + 1] > do_first[r] THEN
         PROC sleb_length = (INT n) INT: BEGIN INT k := 1, x := n; WHILE x >= 64 DO x := x OVER 128; k +:= 1 OD; k END;   { of an offset, which is not below 0 }
         STRING base = base_label (debug_base);
         line (("        .pushsection .debug_loclists,", REPR 34, REPR 34, ",@progbits"));
         FOR v FROM dv_first[r] TO dv_first[r + 1] - 1 DO
           IF dv_runs[v] >= 0 THEN
             line ((list_label (v), ":")); INT s = dv_slot[v];
-            INT off = slot_off[slot_base[r] + s], home = (s <= nslots_r | slot_home[s] | 0); STRING last = ".Lgl_" + w (r); STRING upto := base_label (r);   { the end of the place before }
+            INT off = slot_off[slot_base[r] + s], home = (s <= nslots_r | slot_home[s] | 0), xhome = (s <= nslots_r | slot_xhome[s] | 0); STRING last = ".Lgl_" + w (r); STRING upto := base_label (r);   { the end of the place before }
             PROC nowhere = (STRING from, to) VOID:
-              IF dv_row[v] THEN line ("        .byte 4"); line (("        .uleb128 ", from, "-", base)); line (("        .uleb128 ", to, "-", base)); line ("        .byte 9"); line (("        ", no_place)) FI;
-            IF (dv_runs[v] = 0 | FALSE | slot_xhome[s] = 0) THEN
+              IF dv_row[v] THEN line ("        .byte 4"); line (("        .uleb128 ", from, "-", base)); line (("        .uleb128 ", to, "-", base)); line ("        .byte 1"); line (("        ", no_value)) FI;
+            BEGIN
               FOR q FROM dv_run[v] TO dv_run[v] + dv_runs[v] - 1 DO
-                STRING from = (s <= nparams OF routines[r] AND run_from[q] = first OF routines[r] | ".Lgq_" + w (r) | place_label (r, run_from[q])), to = place_label (r, run_to[q] + 1);
+                STRING from = (s <= nparams OF routines[r] AND run_from[q] = first OF routines[r] AND dv_range[v] = 0 | ".Lgq_" + w (r) | place_label (r, run_from[q])), to = place_label (r, run_to[q] + 1);
                 nowhere (upto, from); upto := to;
-                PROC piece = (STRING from, to) VOID:
+                PROC piece = (STRING from, to, BOOL in_slot) VOID:
                   BEGIN line ("        .byte 4"); line (("        .uleb128 ", from, "-", base)); line (("        .uleb128 ", to, "-", base));   { DW_LLE_offset_pair }
                         IF home > 0 THEN line (("        .byte 1, 0x", CASE home IN "53", "5d", "5e" ESAC))   { DW_OP_reg3, reg13, reg14: %rbx, %r13, %r14, which every callee gives back }
+                        ELIF xhome > 0 AND NOT in_slot THEN line (("        .byte 2, 0x90, ", w ((xh_first >= 16 | 66 | 24) + xhome)))   { DW_OP_regx: %xmm0 is 17, %xmm16 is 67 }
                         ELSE line (("        .uleb128 ", w (1 + sleb_length (off) + (dv_name[v] | 1 | 0)))); line ("        .byte 0x7c"); line (("        .sleb128 ", w (off)));   { DW_OP_breg12 }
                              IF dv_name[v] THEN line ("        .byte 6") FI   { DW_OP_deref }
                         FI
                   END;
                 STRING here := from; INT ended := 0;   { an epilogue in the run gives the registers back, the frame's among them }
-                FOR k TO n_ends DO
-                  IF end_at[k] >= run_from[q] AND end_at[k] <= run_to[q] THEN piece (here, end_label (r, k)); here := behind_label (r, k); nowhere (end_label (r, k), here); ended := end_at[k] FI
+                FOR k TO n_gaps DO
+                  IF gap_at[k] >= run_from[q] AND gap_at[k] <= run_to[q] AND (gap_kind[k] = gap_epilogue OR xhome > 0) THEN
+                    piece (here, gap_label (r, k), FALSE); here := behind_label (r, k);
+                    IF gap_kind[k] = gap_epilogue THEN nowhere (gap_label (r, k), here); ended := gap_at[k]
+                    ELIF gap_kind[k] = gap_slots THEN piece (gap_label (r, k), here, TRUE)
+                    FI
+                  FI
                 OD;
-                IF ended /= run_to[q] THEN piece (here, to) FI
+                IF ended /= run_to[q] THEN piece (here, to, FALSE) FI
               OD
-            FI;
+            END;
             nowhere (upto, last);
             line ("        .byte 0")
           FI
         OD;
+        { what the routine applies of those around it: through the static links, the first word of every frame, or, in the frame
+          of the program or a module, which is storage of its own, by its address (frame_into), in the frame of a module that is
+          another object by the symbol of the slot, for its layout is that object's; in the runs of the plan, but where the
+          frame is not there yet or no more.  Where it is to be asked, an empty slot leads to no_value }
+        FOR o FROM do_first[r] TO do_first[r + 1] - 1 DO IF do_runs[o] >= 0 THEN
+          INT up = do_up[o]; INT off = slot_off[do_slot[o]]; BOOL named = do_name[o], tested = do_test[o], reads = do_row[o]; STRING last = ".Lgl_" + w (r);
+          STRING whose = (up > 0 | "" |: slot_far (do_routine[o]) | far_slot (do_routine[o], do_slot[o] - slot_base[do_routine[o]]) | gname (do_routine[o]) + "+" + w (off));
+          line ((list_label (n_dv + o), ":")); STRING upto := base_label (r);
+          PROC pair = (STRING from, to) VOID: BEGIN line ("        .byte 4"); line (("        .uleb128 ", from, "-", base)); line (("        .uleb128 ", to, "-", base)) END;
+          PROC gone = (STRING from, to) VOID: IF reads THEN pair (from, to); line ("        .byte 1"); line (("        ", no_value)) FI;
+          PROC there = (STRING from, to) VOID:
+            BEGIN pair (from, to); INT more = (named | 1 | 0) + (tested | 6 | 0);
+                  IF up = 0 THEN line (("        .uleb128 ", w (9 + more))); line ("        .byte 3"); line (("        .quad ", whose))   { DW_OP_addr }
+                  ELSE INT n := 1, x := off; WHILE x >= 128 DO x := x OVER 128; n +:= 1 OD;
+                       line (("        .uleb128 ", w (3 + up + n + more))); line ("        .byte 0x7c, 0");   { DW_OP_breg12 0 }
+                       TO up DO line ("        .byte 6") OD; line ("        .byte 0x23"); line (("        .uleb128 ", w (off)))
+                  FI;
+                  IF named THEN line ("        .byte 6") FI;   { DW_OP_deref; DW_OP_plus_uconst }
+                  IF tested THEN line ("        .byte 0x12, 0x28, 2, 0, 0x13"); line (("        ", no_value)) FI   { dup, bra over what follows, drop }
+            END;
+          FOR q FROM do_run[o] TO do_run[o] + do_runs[o] - 1 DO
+            STRING from = (run_from[q] = first OF routines[r] AND do_range[o] = 0 | ".Lgq_" + w (r) | place_label (r, run_from[q])), to = place_label (r, run_to[q] + 1); STRING here := from; INT ended := 0;
+            gone (upto, from); upto := to;
+            FOR k TO n_gaps DO
+              IF gap_kind[k] = gap_epilogue AND gap_at[k] >= run_from[q] AND gap_at[k] <= run_to[q] THEN there (here, gap_label (r, k)); here := behind_label (r, k); gone (gap_label (r, k), here); ended := gap_at[k] FI
+            OD;
+            IF ended /= run_to[q] THEN there (here, to) FI
+          OD;
+          gone (upto, last); line ("        .byte 0")
+        FI OD;
         line ("        .popsection")
       FI;
     PROC emit_return = (INT r, INT v) VOID:   { the result of instruction v (0: none) in the convention, the data stack released, the epilogue }
@@ -2698,7 +2754,9 @@ DEF
                 attempt's own unit; another unit's operations come into an attempt only as a plain bound, which is lowered
                 where its generator is, and a generator is no step of a packed loop) }
               why := made[3];
-              IF why = "" THEN IF nxh > 0 THEN xh_moves (TRUE) FI; raw_into (text, made[1]); raw_into (rodata, made[2]) FI
+              IF why = "" THEN BOOL gap = debugging AND nxh > 0; IF nxh > 0 THEN xh_moves (TRUE) FI; IF gap THEN gap_opens (r, gap_slots) FI;
+                              raw_into (text, made[1]); raw_into (rodata, made[2]); IF gap THEN gap_ends (r) FI
+              FI
             FI;
             IF why /= "" THEN line (("# X171 a map, not packed: ", why)) FI;
             xh_spilled := FALSE

@@ -33,10 +33,19 @@ DEF
     declares it, its symbol, its mode, whether the slot holds its value or the name it is ascribed (a variable), and the
     environ whose range declares it, as the scope pass has it.  The optimiser keeps the numbers of the lowered routines
     and of their slots, so nobody hands the rows on: they stand beside the IR.  A label has a row without a routine: a name
-    in its range.  By node: the innermost environ that holds it, whether it is one, and the environ around an environ.
+    in its range.  A declaration has more rows where other routines hold it too (held): the body of a parallel or concurrent clause
+    its value, a parameter; a pure text a value that it has frozen; what a module on the stack hands on, a parameter of what it
+    calls, and what it takes from there.  decl: the declaration, as the identification numbers it.  By node: the innermost environ that holds it, whether it is one, and the environ around an environ.
     The spellings of the tags and bold words in the sources (the symbol table folds max_value to maxvalue): a list for
     each symbol, the first one met at its head, and for each token the one it is; made by the driver, which has the texts COMMENT
-  PUB MODE DebugDecl = STRUCT (INT routine, INT slot, INT node, INT sym, INT mode, INT kind, INT env);
+  PUB MODE DebugDecl = STRUCT (INT routine, INT slot, INT node, INT sym, INT mode, INT kind, INT env, INT decl, BOOL held);
+  COMMENT what a spelling stands for: an environ, and a declaration that is seen under its symbol there and in the environs within.
+    A range has a row for each of its own declarations, whether it has a slot or not; revealed: an access clause, which is the
+    environ of its enclosed clause here, and the text of a module have one for each that is revealed, which the range's own hides.
+    The environ 0 has those of the standard environment, which is around everything COMMENT
+  PUB MODE DebugName = STRUCT (INT sym, INT env, INT decl, BOOL revealed);
+  PUB INT n_debug_names := 0;
+  PUB REF [] DebugName debug_names := HEAP [1 : 1] DebugName;
   PUB INT dd_value = 1, dd_name = 2, dd_label = 3;
   PUB BOOL for_debugging := FALSE;
   PUB INT n_debug_decls := 0, n_spellings := 0;
