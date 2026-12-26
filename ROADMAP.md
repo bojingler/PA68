@@ -195,7 +195,8 @@ One to three lines each, what is open and where its details are. What has been d
 - [Beta 2] Separate compilation: the stack form across objects, a module a module compiled apart publicizes, a carried
   mode with a routine bound (`E-MOD-21`), the library as objects, interfaces inside objects, archives and the module
   map, imposed interfaces, keys that share a number (`E-MOD-20`), a carried text's positions.
-- [Beta 2] An interface carries what a carried text only spells (the closure goes by spelling). A later input of a
+- [Beta 2] An interface carries what a carried text only spells (the closure goes by spelling), and what the bounds of a
+  publicized variable apply, though it writes none of them: a mode with a routine bound is `E-MOD-21` there without need. A later input of a
   session gets no `W-before` for an earlier input's jump.
 - [Beta 2] A `POSTLUDE` in a unit of the standard environment (`MODULE GA68 = DEF ... POSTLUDE ... FED`) is taken, its names
   are not identified and it is never elaborated, in programs and sessions; a refusal would say so.

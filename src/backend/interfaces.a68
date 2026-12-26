@@ -422,12 +422,18 @@ DEF
                   result := tokens_text (k, colon - 1);
                   lead + (params = "" | "" | " (" + params + ")") + " " + result
             END;
-          PROC actual_to_formal = (INT a, INT b) STRING:   # a variable's declarer: the bounds of every row 1 : 0 #
+          COMMENT a variable's declarer, without what its bounds apply: 1 : 0 for the bounds of every row that has them.  (X264) A
+            row has them where its declarer is actual: the variable's own, the element's and a field's.  Behind REF it is
+            virtual, in a parameter, the yield of a routine, a union or FUT formal (RR 4.6.1): such a row has none and
+            stands as it is written (REF [] INT was written REF [1 : 0] INT, which every accessor refused) COMMENT
+          PROC actual_to_formal = (INT a, INT b) STRING:
             BEGIN STRING s := ""; INT q := a;
                   WHILE q <= b DO
-                    IF kd (q) = tk_sub THEN
-                      INT close = skip (q); INT dims := 1; INT c := q + 1;
-                      WHILE c < close DO IF kd (c) = tk_comma THEN dims +:= 1; c +:= 1 ELSE c := skip (c) + 1 FI OD;
+                    INT close = (kd (q) = tk_sub | skip (q) | 0); INT dims := 1; INT c := q + 1; BOOL bounded := FALSE;
+                    WHILE c < close DO
+                      IF kd (c) = tk_comma THEN dims +:= 1; c +:= 1 ELSE bounded := bounded OR (kd (c) /= tk_colon AND kd (c) /= tk_pragmat); c := skip (c) + 1 FI
+                    OD;
+                    IF bounded THEN
                       s +:= (s = "" | "" | " ") + "[1 : 0" + ", 1 : 0" * (dims - 1) + "]"; q := close + 1
                     ELSE s +:= (s = "" | "" | " ") + text_of (q); q +:= 1
                     FI

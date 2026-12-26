@@ -1,0 +1,28 @@
+COMMENT Variables whose modes have rows in every position of a declarer (RR 4.6.1): actual ones, whose bounds the interface
+  does not hand on, and virtual and formal ones, which have none (behind REF, in the parameters and the yield of a
+  routine, in a union, behind FUT) COMMENT
+MODULE Holder =
+DEF
+  INT size = 2;
+  PUB REF [] INT row := HEAP [1 : 3] INT := (1, 2, 3);
+  PUB REF [,] INT square := HEAP [1 : size, 1 : size] INT := ((1, 2), (3, 4));
+  PUB REF FLEX [] INT loose := HEAP FLEX [1 : 0] INT := (5, 6);
+  PUB REF REF [: PR link "m" PR] INT far := HEAP REF [] INT := row;
+  PUB [1 : size] REF [] INT rows; rows[1] := row; rows[size] := HEAP [1 : 1] INT := 7;
+  PUB FLEX [1 : 0] REF [] STRING words; words := HEAP [1 : 2] STRING := ("ab", "cde");
+  INT made := 0; PUB PROC times = INT: made;   # the bounds are elaborated here and nowhere else #
+  PUB [1 : (made +:= 1; size), 0 : size] INT table; table[2, 0] := 8;
+  PUB PROC ([] INT) INT total := ([] INT a) INT: BEGIN INT s := 0; FOR i FROM LWB a TO UPB a DO s +:= a[i] OD; s END;
+  PUB PROC (INT, REF [] INT) [] INT cut := (INT n, REF [] INT a) [] INT: a[1 : n];
+  PUB [1 : 1] PURE PROC ([,] INT) INT corner; corner[1] := ([,] INT a) INT: a[1, 1];
+  PUB STRUCT (REF [] INT name, [1 : size] INT value, PROC ([] INT) INT apply, STRING title) record;
+  name OF record := row; value OF record := (3, 4); apply OF record := total; title OF record := "record";
+  PUB UNION ([] REAL, REF [] INT, PROC ([] INT) INT, BOOL) any := row;
+  PUB HEAP REF [] INT heaped := row;
+  PUB FUT [] INT later := ASYNC ([] INT (4, 5));
+  REF [] INT hidden := HEAP [1 : 2] INT := (9, 10);
+  PUB PROC hide = (INT k) INT: hidden[k];
+  PUB REF [] INT one := row, two := hidden, PUB [1 : 1] REF [] INT three; three[1] := row;
+  SKIP
+POSTLUDE print (("postlude ", whole (row[1], 0), " ", whole (hidden[1], 0), " ", whole (total ((1, 1)), 0), newline))
+FED

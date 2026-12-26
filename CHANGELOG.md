@@ -7,6 +7,9 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-26
 
+- **X264b**: a module compiled apart can publicize a variable whose mode has a row without bounds: `REF [] INT`, `PROC ([] INT)
+  INT`, a structure, a union or a future with one inside. Its interface had bounds there, and every program that accesses
+  the module was refused with `E-MODE-137` or `E-SYN-55`. `publics-gen.py` writes such variables.
 - **X264a**: under the reference interpreter a name had another scope than on the compiled engines in three places, and was given to
   an older name where they fail with `F-scope`: the name of a string or a book of three rows that a file was associated
   with, which counted as made on the heap from then on; the row of the fields of a row of structures (`names OF

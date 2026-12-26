@@ -369,6 +369,7 @@ chains of up to three module packets that publicize routines, and a program that
 ### What stands among them
 
 - integers and names;
+- variables of modes made at random, in which a row stands in every position of a declarer: actual, virtual and formal;
 - modes, with an operator `=` of their own;
 - private declarations of every kind;
 - commas behind which a list goes on, and commas followed by a new declaration, of the same kind or another.

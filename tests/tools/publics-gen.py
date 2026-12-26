@@ -5,7 +5,8 @@ A program is a chain of one to three module packets and a particular program tha
 values of every kind a routine can be or stand in (a routine by its text, by another name, yielded by a clause that
 declares routines of its own, chosen, picked by a call; pure ones and others; in a variable, a row, a structure, a union,
 behind a name; a routine that yields routines; operators of one operand and of two; a routine that reads a row; a format
-whose replicator calls one; a future) among integers, modes with an operator = of their own, private declarations and
+whose replicator calls one; a future) and variables of modes made at random of rows, names, structures, unions, routines and
+futures (a row in every position of their declarers), among integers, modes with an operator = of their own, private declarations and
 declarations joined by commas (behind a comma the list goes on, or a new declaration of any kind follows), so that the
 places of an object, what an interface carries and what it leaves to a hole come in every order.  The program
 applies each of them in place, through a routine, through a variable of its own, in a loop, in a routine text and in the
@@ -51,11 +52,81 @@ class Decl:
     def __init__(self, kind, name, val, mod, pure=False):
         self.kind, self.name, self.val, self.mod, self.pure, self.calls_variable = kind, name, val, mod, pure, False
 
+class RowModes:
+    """variables whose modes are made of rows, names, structures, unions, routines and futures inside one another, so that a
+    row stands in every position a declarer has (actual, virtual, formal: RR 4.6.1), with their values and what is read of
+    them.  A mode: ("int",), ("row", elements, flexible, m), ("ref", m), ("struct", [(field, m)...]), ("proc", parameter, yield),
+    ("union", m), ("fut", m).  A value: an integer, the list of the elements or the fields, else the value of the inner mode"""
+    def __init__(self, seed): self.r = random.Random(f"rows of {seed}"); self.n = 0
+    def fresh(self, stem): self.n += 1; return f"{stem}{self.n}"
+    def mode(self, depth, inside=""):
+        r = self.r; k = r.randrange(100)
+        if depth == 0 or k < 10 and inside: return ("int",)
+        if inside == "fut": return ("row", r.randrange(2, 4), False, self.mode(depth - 1, "fut")) if k < 70 else ("int",)   # (what a future yields holds no name)
+        if k < 35: return ("row", r.randrange(2, 4), r.random() < 0.3, self.mode(depth - 1, "row"))
+        if k < 60: return ("ref", self.mode(depth - 1, "ref"))
+        if k < 72: return ("struct", [(self.fresh("fd"), self.mode(depth - 1, "struct")) for _ in range(2)])
+        if k < 86: return ("proc", self.mode(depth - 1, "proc"), self.mode(depth - 1, "proc"))
+        if k < 97: return ("union", self.mode(depth - 1, "union")) if inside != "union" else ("int",)
+        return ("fut", ("row", 2, False, self.mode(depth - 1, "fut")))
+    def bare(self, m):
+        """whether a row of the mode stands in a virtual or formal position of a variable's declarer"""
+        if m[0] == "row": return self.bare(m[3])
+        if m[0] == "struct": return any(self.bare(f) for _, f in m[1])
+        return "'row'" in str(m[1:])
+    def declarer(self, m, at):
+        """how the mode is written in the position at: actual, virtual or formal"""
+        k = m[0]
+        if k == "int": return "INT"
+        if k == "row":
+            flex = m[2] and at != "formal"; bounds = "[]" if at != "actual" else "[1 : 0]" if flex else f"[1 : {m[1]}]"
+            return ("FLEX " if flex else "") + bounds + " " + self.declarer(m[3], at)
+        if k == "ref": return "REF " + self.declarer(m[1], "virtual")
+        if k == "struct": return "STRUCT (" + ", ".join(self.declarer(f, at) + " " + q for q, f in m[1]) + ")"
+        if k == "proc": return f"PROC ({self.declarer(m[1], 'formal')}) {self.declarer(m[2], 'formal')}"
+        if k == "union": return f"UNION ({self.declarer(m[1], 'formal')}, BOOL)"
+        return "FUT " + self.declarer(m[1], "formal")
+    def value(self, m):
+        """(the text of a unit in a strong position of the mode, the value)"""
+        k = m[0]
+        if k == "int": v = self.r.randrange(100); return str(v), v
+        if k in ("row", "struct"):
+            parts = [self.value(f) for f in ([m[3]] * m[1] if k == "row" else [f for _, f in m[1]])]
+            return "(" + ", ".join(t for t, _ in parts) + ")", [v for _, v in parts]
+        if k == "ref": t, v = self.value(m[1]); return f"(HEAP {self.declarer(m[1], 'actual')} := {t})", v
+        if k == "proc": t, v = self.value(m[2]); return f"(({self.declarer(m[1], 'formal')} {self.fresh('pa')}) {self.declarer(m[2], 'formal')}: {t})", v
+        t, v = self.value(m[1]); inner = f"{self.declarer(m[1], 'formal')} ({t})"
+        return (inner if k == "union" else f"ASYNC ({inner})"), v
+    def read(self, m, e):
+        """(a formula over the primary e of the mode that yields an integer, the integer as a function of the value)"""
+        k = m[0]
+        if k == "int": return e, lambda v: v
+        if k == "row": q = self.r.randrange(m[1]); t, f = self.read(m[3], f"{e}[{q + 1}]"); return t, lambda v: f(v[q])
+        if k == "struct": q = self.r.randrange(2); t, f = self.read(m[1][q][1], f"({m[1][q][0]} OF {e})"); return t, lambda v: f(v[q])
+        if k == "ref": return self.read(m[1], e)
+        if k == "proc": return self.read(m[2], f"{e} ({self.value(m[1])[0]})")
+        if k == "union": x = self.fresh("un"); t, f = self.read(m[1], x); return f"({e} | ({self.declarer(m[1], 'formal')} {x}): {t} | -1)", f
+        return self.read(m[1], f"(AWAIT {e})")
+    def variables(self):
+        """two variables joined, publicized or applied by a routine of the module alone: (the lines of the module, the statements of
+        a program that sees them, what those print)"""
+        m = self.mode(3)
+        while not self.bare(m): m = self.mode(3)
+        v, w, reader = self.fresh("rv"), self.fresh("rv"), self.fresh("rd"); hidden = self.r.random() < 0.25; (t, a), (u, b) = self.value(m), self.value(m); own, f = self.read(m, v)
+        lines = [("" if hidden else "PUB ") + self.r.choice(("", "", "HEAP ", "LOC ")) + self.declarer(m, "actual") + f" {v} := {t}, {w} := {u}", f"PUB PROC {reader} = INT: {own}"]
+        body = []; want = []
+        def show(text, value): body.append(f"print ((whole ({text}, 0), newline))"); want.append(f"{value}\n")
+        def look(e, value): text, g = self.read(m, e); show(text, g(value))
+        show(reader, f(a))
+        if not hidden:   # (what the program assigns is what the module's own text reads)
+            look(v, a); look(w, b); t, c = self.value(m); body.append(f"{v} := {t}"); look(v, c); show(reader, f(c)); body.append(f"{w} := {v}"); look(w, c)
+        return lines, body, "".join(want)
+
 def known_to_pure(env): return [d for d in env if d.kind == "int" or d.pure and d.kind not in ("pvar",)]
 
 class Gen:
     def __init__(self, seed):
-        self.r = random.Random(seed); self.n = 0; self.shapes = set(); self.module = 0
+        self.r = random.Random(seed); self.n = 0; self.shapes = set(); self.module = 0; self.rows = RowModes(seed)
         self.late = False   # the unit at hand is elaborated at every call of a routine: no variable decides what it yields
 
     def fresh(self, stem):
@@ -389,6 +460,11 @@ class Gen:
                 long = "BEGIN INT s := z; " + "s := (s * 3 + z) MOD 1009; " * 50 + f"{trip} (z) + s END"
                 put(j, f"PUB PROC {way} = (INT z) INT: " + (long if r.random() < 0.7 else f"{trip} (z) + 1")); body.append(f"print ((whole ({way} (3), 0), newline))")
             fail = (code, mods[i - 1][0].lower(), at)
+        # the variables of RowModes: in modules that the program calls, applied before everything else (a source of their own: what a seed drew before stays)
+        for m in sorted(number[q] for q, _, _ in calls):
+            if self.rows.r.random() < 0.5:
+                lines, first, printed = self.rows.variables(); q, t, vis = mods[m - 1]; end = "  SKIP\nFED\n"
+                mods[m - 1] = (q, t[:-len(end)] + "".join(f"  {l};\n" for l in lines) + end, vis); body = first + body; want = printed + want if k >= 0.1 or not users else ""; self.shapes.add("rows")
         main = (f"BEGIN PROC apply = ({RR} p, INT k) INT: p (k);\n      PROC chosen = ({RR} p) {RR}: BEGIN {RR} c := p; c END;\n      [1 : 3] INT row := (4, 2, 7); {RR} outer := (INT z) INT: z;\n"
                 + "".join(f"      ACCESS {', '.join(q for q, _, _ in c)}\n" for c in clauses) + "      BEGIN\n        " + ";\n        ".join(body) + "\n      END" + behind + "\nEND\n")
         return [(q.lower(), t) for q, t, _ in mods], main, want, fail
@@ -463,8 +539,8 @@ def main():
                 print(f"PUBLICS FAIL s{a.seed}p{k}: {', '.join(e for e, _ in bad)}: status {r[0]}{f' ({fail[0]} in {fail[1]}.a68 expected)' if fail else ''}: {first}", flush=True)
     finally: shutil.rmtree(scratch, ignore_errors=True)
     # (a run is one draw of many: two standard deviations below the part that is meant are chance)
-    need = {"anew": 0.7, "again": 0.4, "equals": 0.2, "others": 0.08, "local": 0.7, "picker": 0.2, "joined": 0.1, "assigned": 0.2, "chain3": 0.15, "long": 0.1, "pure": 0.5, "dyadic": 0.05, "reader": 0.1, "body": 0.05, "newer": 0.05, "outer": 0.3, "tripped": 0.15, "clauses2": 0.1}
-    said = ", ".join(f"{s} {counts.get(s, 0)}" for s in ("chain1", "chain2", "chain3", "clauses2", "clause", "local", "choice", "picker", "joined", "anew", "again", "equals", "others", "assigned", "long", "pure", "dyadic", "reader", "body", "newer", "outer", "tripped"))
+    need = {"anew": 0.7, "again": 0.4, "equals": 0.2, "others": 0.08, "local": 0.7, "picker": 0.2, "joined": 0.1, "assigned": 0.2, "chain3": 0.15, "long": 0.1, "pure": 0.5, "dyadic": 0.05, "reader": 0.1, "rows": 0.4, "body": 0.05, "newer": 0.05, "outer": 0.3, "tripped": 0.15, "clauses2": 0.1}
+    said = ", ".join(f"{s} {counts.get(s, 0)}" for s in ("chain1", "chain2", "chain3", "clauses2", "clause", "local", "choice", "picker", "joined", "anew", "again", "equals", "others", "assigned", "long", "pure", "dyadic", "reader", "rows", "body", "newer", "outer", "tripped"))
     if a.count >= 30:
         for s, part in need.items():   # (what the defects this tool is for need)
             if counts.get(s, 0) < max(1, part * a.count - 2 * (part * a.count) ** 0.5): print(f"PUBLICS FAIL the shape {s} has become rare: {counts.get(s, 0)} of {a.count} programs"); fails += 1

@@ -1,0 +1,17 @@
+ACCESS Holder
+BEGIN
+  PROC show = (STRING what, INT value) VOID: print ((what, " ", whole (value, 0), newline));
+  PROC kind = STRING: CASE any IN ([] REAL): "a row", (REF [] INT): "a name", (PROC ([] INT) INT): "a routine", (BOOL): "a truth value" ESAC;
+  show ("row", row[2] + UPB row); show ("square", square[2, 1] + 2 UPB square); show ("loose", loose[2] + UPB loose); show ("far", far[3]);
+  show ("rows", rows[1][3] + rows[2][1]); show ("words", UPB words[1][2]); show ("table", table[2, 0] + 2 UPB table); show ("times", times);
+  show ("total", total (row)); show ("cut", UPB cut (2, row)); show ("corner", corner[1] (square));
+  show ("record", (name OF record)[1] + (value OF record)[2] + (apply OF record) (value OF record) + UPB title OF record);
+  print ((kind, newline)); show ("heaped", heaped[1]); show ("later", (AWAIT later)[2]); show ("hide", hide (2));
+  show ("joined", one[1] + two[2] + three[1][3]);
+  COMMENT each is a variable of the module: what is assigned here is what its own texts see COMMENT
+  row := HEAP [1 : 2] INT := (20, 30); square := HEAP [1 : 2, 1 : 1] INT := (6, 7); REF FLEX [] INT (loose) := (1, 2, 3); far := HEAP REF [] INT := row;
+  rows[2] := row; words := HEAP [1 : 1] STRING := "z"; two[1] := 11;
+  total := ([] INT a) INT: 100 * UPB a; name OF record := row; any := total;
+  show ("row", row[1] + rows[2][2]); show ("square", square[2, 1]); show ("loose", loose[3]); show ("far", far[2]); show ("words", UPB words + UPB words[1][1]);
+  show ("total", total (row)); show ("record", (name OF record)[1]); print ((kind, newline))
+END

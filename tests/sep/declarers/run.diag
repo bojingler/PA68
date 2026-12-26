@@ -1,0 +1,99 @@
+row 5
+square 5
+loose 8
+far 3
+rows 10
+words 3
+table 10
+times 1
+total 6
+cut 2
+corner 1
+record 18
+a name
+heaped 1
+later 5
+hide 10
+joined 14
+row 50
+square 7
+loose 3
+far 30
+words 2
+total 200
+record 20
+a routine
+postlude 20 11 200
+-- the declarers in the interface: bounds where the variable has them, 1 : 0 whatever they are
+  PUB REF [ ] INT row
+  PUB REF [ , ] INT square
+  PUB REF FLEX [ ] INT loose
+  PUB REF REF [ : PR link "m" PR ] INT far
+  PUB [1 : 0] REF [ ] INT rows
+  PUB FLEX [1 : 0] REF [ ] STRING words
+  INT made
+  PUB [1 : 0, 1 : 0] INT table
+  PUB PROC ( [ ] INT ) INT total
+  PUB PROC ( INT , REF [ ] INT ) [ ] INT cut
+  PUB [1 : 0] PURE PROC ( [ , ] INT ) INT corner
+  PUB STRUCT ( REF [ ] INT name , [1 : 0] INT value , PROC ( [ ] INT ) INT apply , STRING title ) record
+  PUB UNION ( [ ] REAL , REF [ ] INT , PROC ( [ ] INT ) INT , BOOL ) any
+  PUB HEAP REF [ ] INT heaped
+  PUB FUT [ ] INT later
+  REF [ ] INT hidden
+  PUB REF [ ] INT one
+  PUB REF [ ] INT two
+  PUB [1 : 0] REF [ ] INT three
+-- the module with --opt, the program without, and the other way round
+row 5
+square 5
+loose 8
+far 3
+rows 10
+words 3
+table 10
+times 1
+total 6
+cut 2
+corner 1
+record 18
+a name
+heaped 1
+later 5
+hide 10
+joined 14
+row 50
+square 7
+loose 3
+far 30
+words 2
+total 200
+record 20
+a routine
+postlude 20 11 200
+row 5
+square 5
+loose 8
+far 3
+rows 10
+words 3
+table 10
+times 1
+total 6
+cut 2
+corner 1
+record 18
+a name
+heaped 1
+later 5
+hide 10
+joined 14
+row 50
+square 7
+loose 3
+far 30
+words 2
+total 200
+record 20
+a routine
+postlude 20 11 200
