@@ -26,6 +26,7 @@ LIBRARY = 'ACCESS TEXTS BEGIN print ((whole (find_text ("a needle", "needle"), 0
 GNU = 'BEGIN puts ("gnu") END\n'
 INPUT = "print ((whole (6 * 7, 0), newline))\n"
 HINT = 'BEGIN print ((is_lower ("a"), newline)) END\n'
+COLUMN = 'BEGIN\n  [,] INT m = ((1, 2), (3, 4), (5, 6)); [] INT second = m[, 2];\n  print ((UPB second, newline))\nEND\n'   # (X266) a row whose elements lie apart
 VEC = 'BEGIN VEC [1 : 4096] INT v; v[4096] := 7; print ((v[4096], newline)) END\n'   # (X172c) a program with a vector generator
 RECORD = 'pa68 device record 1\n[device]\nname = sim installed\nmemory.kinds = M0,M2\nmemory.total = 16M\nshared.min_shared = 4096\n'   # (X165) the hint comes from the index installed with the library
 
@@ -70,7 +71,7 @@ def main():
             bad.append("share/pa68/level is not there, or is not the build's level")
         same = [("share/pa68/prelude/standard.a68", "rt/prelude/standard.a68"), ("share/pa68/prelude/ga68compat.a68", "rt/prelude/ga68compat.a68"),
                 ("share/pa68/lib/texts.a68", "rt/lib/texts.a68"), ("share/pa68/lib/UNICODE-LICENSE.txt", "rt/lib/UNICODE-LICENSE.txt"),
-                ("share/pa68/lib/modules.index", "rt/lib/modules.index"),
+                ("share/pa68/lib/modules.index", "rt/lib/modules.index"), ("share/pa68/gdb/pa68-gdb.py", "tools/pa68-gdb.py"),
                 ("share/pa68/skills/pa68/SKILL.md", "skills/pa68/SKILL.md"), ("share/pa68/skills/pa68/reference/traps.md", "skills/pa68/reference/traps.md"),
                 ("share/doc/pa68/README.md", "README.md"), ("share/doc/pa68/LICENSE", "LICENSE"),
                 ("share/doc/pa68/THIRD-PARTY-NOTICES", "THIRD-PARTY-NOTICES")]
@@ -88,7 +89,7 @@ def main():
             if build.encode() in text or tree.encode() in text: bad.append("the build's %s names a directory" % name)
         # ---- 2. the tools from there ----
         work = os.path.join(scratch, "work"); os.makedirs(work)
-        for name, text in (("hello.a68", HELLO), ("library.a68", LIBRARY), ("gnu.a68", GNU), ("hint.a68", HINT), ("vec.a68", VEC), ("sim.rec", RECORD)):
+        for name, text in (("hello.a68", HELLO), ("library.a68", LIBRARY), ("gnu.a68", GNU), ("hint.a68", HINT), ("vec.a68", VEC), ("column.a68", COLUMN), ("sim.rec", RECORD)):
             open(os.path.join(work, name), "w").write(text)
         env = dict(os.environ, PATH=os.path.join(moved, "bin") + os.pathsep + "/usr/bin:/bin", TMPDIR=work)
         env.pop("PA68_LIB", None)
@@ -112,6 +113,9 @@ def main():
                  ("PA68_VEC=sim:sim.rec PA68_VEC_MEMORY=8M PA68_VEC_TUNE=attach=wait,plan=driver PA68_VEC_CACHE=off PA68_VEC_VERBOSE=1 pa68nrun vec.a68 2>&1 | "
                   "grep -c -e 'facts: verified now' -e 'bytes in shared' -e '^ *+7$'", "", "3"),
                  ("pa68devices --version | cut -d' ' -f1-2", "", "pa68devices (PA/68)"),
+                 # (X266) a program compiled with -g in gdb, with the installed package: print alone does not find such a row
+                 ("pa68nc -g column.a68 -o column && gdb -nx -batch -x %s -ex 'break column.a68:3' -ex run -ex 'pa68 print second' ./column 2>/dev/null | tail -n 1"
+                  % shlex.quote(os.path.join(moved, "share", "pa68", "gdb", "pa68-gdb.py")), "", "{2, 4, 6}"),
                  # a wrapper through a link from elsewhere: it finds the compiler and the runtime beside its own file
                  ("ln -sf %s mync && ./mync hello.a68 -o linked && ./linked" % shlex.quote(os.path.join(moved, "bin", "pa68nc")), "", "Hello, world")]
         for command, stdin, want in cases:

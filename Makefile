@@ -59,12 +59,15 @@ vpath %.a68 src/sysio src/lex src/boot src/syntax src/sema src/ir src/engine src
 
 .PHONY: all stage0 runtime counted check-vec check-vec-device check-vecfuzz check-cuda-tools check-maps check-level check-baseline check-simd check-operators check-install chartables realconsts version check-version check check-one check-two print-checks check-generated check-dispatch check-limits check-start check-options check-skill check-codes check-docs check-writes check-repl check-sep check-septime check-jit check-jit-corpus check-math check-ffi fuzz-ffi fuzz-vec-device check-workers check-par fuzz-par check-modgen fuzz-mod check-modlife fuzz-modlife fuzz-publics fuzz-trims check-mcts check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf check-debug fuzz-debug classification check-purity check-fp check-fp-stage1 check-lib web check-web web-toolchain web-package check-examples check-webpage check-interp-c clean
 all: stage0 runtime
-stage0: $(addprefix $(S0)/,$(PROGRAMS)) $(O)/share/pa68/level | $(O)/share/pa68/prelude $(O)/share/pa68/lib
+stage0: $(addprefix $(S0)/,$(PROGRAMS)) $(O)/share/pa68/level | $(O)/share/pa68/prelude $(O)/share/pa68/lib $(O)/share/pa68/gdb/pa68-gdb.py
 # (X134) the build directory has an installation's layout where its tools look for their standard prelude: from
 # $(S0) or a stage-1 directory, ../share/pa68/prelude, and the library beside it (links to the tree's rt/prelude
 # and rt/lib: a build directory is made for one tree, as its wrappers say)
 $(O)/share/pa68/prelude $(O)/share/pa68/lib: | $(O)/share/pa68
 > ln -sfn $(CURDIR)/rt/$(notdir $@) $@
+# (X266) the package for gdb where an installation has it
+$(O)/share/pa68/gdb/pa68-gdb.py: | $(O)/share/pa68
+> mkdir -p $(@D) && ln -sfn $(CURDIR)/tools/$(@F) $@
 $(O)/share/pa68:
 > mkdir -p $@
 # (X170b) the level of the build, one line, for the tools (the native emitter's default level, X171): written where it
@@ -693,11 +696,12 @@ DEBUG_FLAGS := --standard $(CURDIR)/rt/prelude/standard.a68 -I $(CURDIR)/rt/lib
 fuzz-debug: runtime
 > python3 tests/tools/debug-check.py --nc $(S0)/pa68nc --flags "$(DEBUG_FLAGS)" --jobs 16 --generate $(SEED) $(COUNT) --keep $(FUZZ_OUT)/debug
 > python3 tests/tools/debug-check.py --nc $(S0)/pa68nc --flags "$(DEBUG_FLAGS)" --jobs 16 --opt --generate $(SEED) $(COUNT) --keep $(FUZZ_OUT)/debug
-check-debug: runtime
+check-debug: runtime | $(O)/share/pa68/gdb/pa68-gdb.py
 > python3 tests/tools/debug-check.py --nc $(S0)/pa68nc --cc $(S0)/pa68cc --flags "$(DEBUG_FLAGS)" --jobs 8 --missing 0 --generate 1 12 $(sort $(wildcard tests/debug/*.a68))
 > python3 tests/tools/debug-check.py --nc $(S0)/pa68nc --flags "$(DEBUG_FLAGS)" --jobs 8 --opt --generate 1 12 $(sort $(wildcard tests/debug/*.a68))
 > python3 tests/tools/debug-check.py --nc $(S0)/pa68nc --flags "$(DEBUG_FLAGS)" --jobs 8 --env PA68_WORKERS=4 --env PA68_GC=stress tests/debug/bodies.a68 tests/debug/blocks.a68 tests/debug/rows.a68 tests/debug/nested.a68 \
 >   tests/debug/given.a68 tests/debug/outer.a68 tests/debug/reals.a68 tests/debug/united.a68
+> python3 tests/tools/debug-check.py --nc $(S0)/pa68nc --flags "$(DEBUG_FLAGS)" --jobs 8 --env PA68_WORKERS=4 --package $(O)/share/pa68/gdb/pa68-gdb.py $(sort $(wildcard tests/debug/package/*.a68))
 check-dwarf: runtime
 > python3 tests/tools/dwarf-check.py --nc $(S0)/pa68nc --flags "--standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" --file tests/gc/closures.a68 --line 14 --symbol work
 # the collector (plan/g_design.md): the memory tests of spec 10.6 natively with a collection after every allocation
@@ -1251,7 +1255,7 @@ INSTALL_WRAPPERS := pa68nc pa68cc pa68nrun pa68crun pa68jrun pa68tune pa68link
 .PHONY: install
 install: all $(addprefix $(S1)/,$(SHIPPED_S1))
 > @test -n "$(PREFIX)" || { echo "make install: PREFIX names no directory"; exit 2; }
-> install -d $(PREFIX)/bin $(PREFIX)/lib/pa68 $(PREFIX)/share/pa68/prelude $(PREFIX)/share/pa68/lib $(PREFIX)/share/pa68/skills/pa68/reference \
+> install -d $(PREFIX)/bin $(PREFIX)/lib/pa68 $(PREFIX)/share/pa68/prelude $(PREFIX)/share/pa68/lib $(PREFIX)/share/pa68/gdb $(PREFIX)/share/pa68/skills/pa68/reference \
 >   $(PREFIX)/share/doc/pa68
 > install -m 755 $(addprefix $(S0)/,$(filter-out $(SHIPPED_S1),$(PROGRAMS))) $(addprefix $(S1)/,$(SHIPPED_S1)) $(S0)/pa68devices $(PREFIX)/bin/
 > for w in $(INSTALL_WRAPPERS); do \
@@ -1262,6 +1266,7 @@ install: all $(addprefix $(S1)/,$(SHIPPED_S1))
 > install -m 644 rt/prelude/standard.a68 rt/prelude/ga68compat.a68 $(PREFIX)/share/pa68/prelude/
 > install -m 644 $(O)/share/pa68/level $(PREFIX)/share/pa68/
 > install -m 644 $(wildcard rt/lib/*.a68 rt/lib/*.a68.md) rt/lib/modules.index rt/lib/UNICODE-LICENSE.txt $(PREFIX)/share/pa68/lib/
+> install -m 644 tools/pa68-gdb.py $(PREFIX)/share/pa68/gdb/
 > install -m 644 skills/README.md $(PREFIX)/share/pa68/skills/
 > install -m 644 skills/pa68/SKILL.md $(PREFIX)/share/pa68/skills/pa68/
 > install -m 644 $(wildcard skills/pa68/reference/*.md) $(PREFIX)/share/pa68/skills/pa68/reference/

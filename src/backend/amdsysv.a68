@@ -1351,7 +1351,7 @@ DEF
     BOOL debugging = for_debugging AND NOT pic AND NOT runtime_unit;
     [] BOOL described = BEGIN [1 : (debugging | nr | 0)] BOOL d; FOR r TO UPB d DO d[r] := own_routine (r) AND live[r] AND NOT is_capture (r) OD; d END;
     DebugPlan plan = BEGIN REF [] INT none = HEAP [1 : 0] INT; REF [] BOOL no = HEAP [1 : 0] BOOL;
-                           IF NOT debugging THEN DebugPlan (no, none, none, none, none, none, none, none, none, none, none, none, none, none, none, none, none, none, none, no)
+                           IF NOT debugging THEN DebugPlan (no, none, none, none, none, none, none, none, none, none, none, none, none, none, none, none, none, none, none, no, none, none, none, none, none)
                            ELSE [1 : UPB units] INT roots; FOR k TO UPB units DO roots[k] := root OF units[k] OD;
                                 [1 : ni] BOOL heads, calls;
                                 FOR i TO ni DO heads[i] := map_class[i] = maps_head; INT op = op OF instrs[i];

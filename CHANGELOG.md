@@ -7,6 +7,9 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-26
 
+- **X266c**: `tools/pa68-gdb.py`, a package for `gdb`: unions, rows inside rows, routines and futures are written as the
+  language has them, rows whose elements lie apart can be printed, and `pa68 tasks`, `pa68 task path`, `pa68 futures`
+  and `pa68 environ` tell of the logical tasks and the environs. An installation has it under `share/pa68/gdb`.
 - **X266b**: with `-g`, `gdb` shows unions by the constituent they hold, routines with their names, and what a future has come to;
   in a routine what it applies of the routines around it and of modules, in a parallel or concurrent body what it takes from
   outside, and reals that live in registers. A name is that of the declaration which the text sees there: what an access

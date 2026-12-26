@@ -1,0 +1,8 @@
+# X266: a program halted in the runtime, whose allocator is a text in Rust: what is asked of the tasks is answered all the same, and gdb is left as it was #
+BEGIN
+  INT queues := 11; INT nworkers = 7; CHAR letter = "d";   # gdb in pa68_gc_alloc $ pa68 task path => main | main/DPAR FOR@halts.a68:5:23[1] # # gdb in pa68_gc_alloc $ show language => The current source language is "auto; currently rust". #
+  HEAP [1 : 40] INT kept; kept[1] := queues + nworkers;
+  [] STRING made = DPAR FOR k TO 3 DO "x" * k OD;
+  # what the program names as the runtime does is its own # queues := 12;   # gdb queues => 11 # # gdb nworkers => 7 # # gdb $ pa68 task path => main # # gdb $ pa68 futures => none # # gdb $ with language rust -- pa68 print letter => 100 U'd' #
+  print ((UPB made, kept[1], queues, newline))   # gdb core pa68 task path => main # # gdb core pa68 tasks => * thread 1: main, halts.a68:7 in program; thread 2: its task is not known; thread 3: its task is not known; thread 4: its task is not known; thread 5: its task is not known #
+END

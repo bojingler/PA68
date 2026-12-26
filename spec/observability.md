@@ -741,6 +741,7 @@ ignores.
 | O-6.1 | `PA68_WORKERS` |
 | O-7.1 | in the native text a line table and call frame information; with `-g` the language code there, and `#line` directives in the C text |
 | O-7.2 | with `-g`, in the native text: routines, parameters, variables, identities and ranges, what a routine applies of those around it and what a body takes from outside; the modes |
+| O-7.3 | the package for gdb with its printers and commands, for native programs |
 
 ### What is not provided
 
@@ -755,7 +756,6 @@ ignores.
 | O-5.3 | in the `coerced` dump the strengths and the balancing productions; in the `ir` dump the sharing classification and the effect class |
 | O-6 | every variable but `PA68_WORKERS`: none of them is read; `--explore` |
 | O-7.1 | the language code through C |
-| O-7.2 | `FORMAT`, `FILE` and `CHANNEL` values, which have a name and a size only; the symbol for the task path |
-| O-7.3 | the package for gdb |
+| O-7.2 | `FORMAT`, `FILE` and `CHANNEL` values, which have a name and a size only; the symbol `pa68 task path`: the command of the package has its name |
 | O-7.2, O-7.3 | the variables of a program compiled through C and of a session; ALGOL 68 expressions in gdb |
 | O-8 | `--explain-parallelization`, and traces |

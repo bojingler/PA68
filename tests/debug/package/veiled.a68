@@ -1,0 +1,37 @@
+# X266: a name that a module reveals hides the one around the clause, though the routine does not apply it; one spelling of a name hides another #
+BEGIN
+  INT height = 50, low_tide = 3, far = 9, place = 1; INT total := 0;
+  PROC up = (INT n) INT:
+    ACCESS Tide (
+      n + turns + far);   # gdb $ pa68 environ => routine text:; turns = 2; far = 9; n = 1; up:; program:; low_tide = 3; total = 0; up = routine up; down = <no value> #
+  total := total + up (1);
+  PROC down = (INT lowtide) INT:
+    lowtide + height;   # gdb $ pa68 environ => down:; lowtide = 4; height = 50; program:; far = 9; place = 1; total = 12; up = routine up; down = routine down #
+  total := total + down (4);
+  MODULE Within = ACCESS Tide DEF
+    PUB INT deeper := turns + 1; INT place := deeper + 5;   # (its own, and not the one that Tide reveals to it) #
+    PROC add = (INT k) INT:
+      k + deeper;   # gdb $ pa68 environ => add:; k = 4; deeper = 3; Within:; turns = 2; place = 8; add = routine add; more = <no value> #
+    PUB INT more := add (4);
+    SKIP
+  FED;
+  ACCESS Night BEGIN   # Moon is invoked for Night, and revealed by the clauses inside alone #
+    PROC again = (INT n) INT:
+      ACCESS Moon (
+        n + phase)   # gdb $ pa68 environ => again:; phase = 3; n = 5; low_tide = 3; program:; again = routine again; once = routine once; far = 9; total = 66; up = routine up; down = routine down #
+      + low_tide;   # gdb $ pa68 environ => again:; n = 5; low_tide = 3; program:; again = routine again; once = routine once; far = 9; height = 50; place = 1; total = 66; up = routine up; down = routine down #
+    PROC once = (INT n) INT:
+      ACCESS Moon (
+        n + height);   # gdb $ pa68 environ => once:; height = 47; n = 0; program:; again = routine again; once = routine once; far = 9; low_tide = 3; total = 77; up = routine up; down = routine down #
+    total := total + again (5);
+    total := total + once (0)
+  END;
+  ACCESS Within (
+    total := total + deeper + height;   # gdb deeper => 3 # # gdb height => 50 #
+    SKIP);
+  MODULE Reef = DEF PUB INT far := 12; SKIP FED;
+  ACCESS Reef ACCESS Tide (
+    total := total + turns;   # gdb $ pa68 environ => routine text:; turns = 2; total = 177; routine text:; program:; low_tide = 3; up = routine up; down = routine down #
+    SKIP);
+  print ((total, newline))   # gdb total => 179 #
+END

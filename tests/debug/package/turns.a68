@@ -1,0 +1,21 @@
+# X266: with one worker the first thread runs everything.  The text around a body that it runs is not halted, and a constituent that awaits a future is not ready #
+BEGIN
+  INT got := 0; SEMA go = LEVEL 0;
+  FUT INT later = ASYNC (
+    6 * 7);   # gdb $ pa68 tasks => * thread 1: main/ASYNC@turns.a68:4:19, turns.a68:5 in ASYNC clause; main: waits for its constituents; main/PAR@turns.a68:13:5[1]: halted at DOWN; main/PAR@turns.a68:13:5[2]: awaits a future; main/PAR@turns.a68:13:5[3]: ready #
+  [] INT one = DPAR FOR k TO 2 DO
+    k + 1   # gdb $ python path = gdb.execute ("pa68 task path", to_string=True).strip (); print (gdb.execute ("pa68 tasks", to_string=True).strip () == "* thread 1: " + path + ", turns.a68:7 in DPAR FOR body") => True #
+  OD;
+  FUT INT soon = ASYNC (
+    one[1] * 4);   # gdb $ pa68 tasks => * thread 1: main/ASYNC@turns.a68:9:18, turns.a68:10 in ASYNC clause #
+  got := AWAIT soon;
+  PAR BEGIN
+    (DOWN go; got := got + 1),
+    (got := got + AWAIT later),
+    ([] INT two = DPAR FOR k TO 2 DO
+        k + 2   # gdb @1 $ pa68 tasks => * thread 1: main/PAR@turns.a68:13:5[3]/DPAR FOR@turns.a68:15:24[1], turns.a68:16 in DPAR FOR body; main: waits for its constituents; main/PAR@turns.a68:13:5[1]: halted at DOWN #
+      OD;
+     got := got + two[1]; UP go)
+  END;
+  print ((got, newline))   # gdb $ pa68 tasks => * thread 1: main, turns.a68:20 in program #
+END

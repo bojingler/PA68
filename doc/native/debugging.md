@@ -12,6 +12,7 @@ document says what `gdb` shows then, and how the description is made.
 | how a value of a mode is written | [What a value looks like](#what-a-value-looks-like) |
 | `<optimized out>` and its like | [Where there is no value](#where-there-is-no-value) |
 | what has no description | [What is not described](#what-is-not-described) |
+| values as the language has them, the logical tasks | [The package for gdb](#the-package-for-gdb) |
 | the emitter's side | [How the description is made](#how-the-description-is-made) |
 
 ## Asking for it
@@ -78,6 +79,8 @@ A `BYTES` value is a text of its length.
 Elements that do not lie side by side have no value to show, as `gdb` cannot read them: a column of a matrix, or a field
 of a row of structures. A variable that holds their copy is shown.
 
+[The package](#the-package-for-gdb) finds them where they are.
+
 An element beyond the bounds is not refused by `gdb`, which reads whatever lies there.
 
 ### Rows inside rows
@@ -95,6 +98,7 @@ A union says which constituent it holds, and what it is: `{holds = <INT>, value 
 alone. A union that has got no value holds `<undefined>`, and one that holds `EMPTY` has no value.
 
 A union in the elements of a row names its constituent only. `gdb` would take the mode of the first element for all.
+[The package](#the-package-for-gdb) writes the values.
 
 ### Routines and futures
 
@@ -164,6 +168,76 @@ which `gdb` does not see: watch a structure that holds it, or stop at the assign
 - A mode whose values are too large to be laid out: it is named, without a size and fields.
 
 Where a loop takes several turns at once, a stop inside it sees the turns that are taken singly.
+
+## The package for gdb
+
+`tools/pa68-gdb.py` teaches `gdb` the values of the language and the logical tasks. It needs a `gdb` with Python.
+
+An installation and a build directory have it at the same place, `share/pa68/gdb/pa68-gdb.py`. `DIR` is the prefix of the
+one or the directory of the other:
+
+```sh fragment
+gdb -x DIR/share/pa68/gdb/pa68-gdb.py ./prog
+```
+
+In a session of `gdb`, `source DIR/share/pa68/gdb/pa68-gdb.py` loads it. A line with this command in `~/.gdbinit` loads
+it always.
+
+### Values
+
+`print` writes with it:
+
+| | |
+|---|---|
+| a union | its constituent and the value: `INT (42)`, `EMPTY` |
+| a row that does not begin at 1 | its bounds too: `[0 : 2] = {5, 6, 7}` |
+| rows and unions inside the elements of a row | their values |
+| a routine | `routine work` |
+| a future | `pending`, `running`, `failed`, or `yielded: 55` |
+
+`pa68 print *column` writes a row whose elements lie apart, and the value of any other expression. `print` cannot: `gdb`
+reads the storage of a value before it asks how to write it.
+
+`print $at (a, 2, 3)` is an element of any row. Subscripts out of bounds are refused.
+
+Of a row as many elements are written as `print elements` allows, over all its dimensions and the rows inside it. A
+text counts as one. `...` stands for the rest.
+
+A format letter holds for the elements: `print/x u` writes `BITS (0xff)`. `pa68 print/x` takes one too.
+
+### Tasks and environs
+
+| Command | Writes |
+|---|---|
+| `pa68 task path` | the path of the logical task that the selected thread runs, as diagnostics have it |
+| `pa68 tasks` | the threads with the task that each runs, constituents that are halted, tasks that wait for a thread |
+| `pa68 futures` | the futures that the frames of the selected thread name, and the others that run or wait |
+| `pa68 environ` | the identifiers seen from the selected frame, environ by environ |
+
+The place of a construct is not in the path of a task that has not begun.
+
+A command that cannot answer says why in one line. With one worker a future that has not begun lies in no list, and
+`pa68 futures` says that others are not known.
+
+### What the lists hold
+
+`pa68 environ` writes `<no value>` for a name that has none, and a name hides those of the environs around it.
+
+Of what modules reveal it lists the names that the routine applies. What such a name hides is not listed. The list ends
+at a module: what is declared around one is not in it.
+
+The names of an environ are written alone if the routine does not lead to its frame, or if `gdb` does not see the stack.
+
+`pa68 tasks` leaves out the text around a body that a thread is running, which runs too. It says `awaits a future` of a
+constituent whose thread computes the future meanwhile.
+
+### Core files
+
+The commands read a core file too. Of the threads `gdb` reads the storage of the first one alone, so the tasks of the
+others are not known.
+
+`gcore` may leave the heap out when several workers run, and says so: `Memory read failed`. The file then has zeros in its
+place, so a future that has yielded is shown as `pending`.
 
 ## How the description is made
 
@@ -235,6 +309,15 @@ the lower one less 1.
 
 Where a stride is not the size of what it steps over, the data are said to lie at an address that no program has. `gdb`
 takes strings as they lie in storage, and does not survive every strided array.
+
+### What the package finds
+
+Of elements that lie apart the low 48 bits of the address are the address of the descriptor. By them the package finds the elements.
+
+The label `<made at>` in a routine is an instruction that makes it where its text stands. By it the package finds the
+texts around.
+
+A label with a name in a range is one that a module reveals there and that the routine does not apply.
 
 `tests/tools/debug-check.py` asks `gdb` for the values of programs whose comments say what is due, and of generated
 programs that print their own variables.

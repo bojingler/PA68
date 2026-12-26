@@ -1,0 +1,35 @@
+# X266: the environs of a frame: a name without a value hides those around it, a routine of the runtime is no environ, a body in another thread has the environs of the clause #
+BEGIN
+  INT x := 5, y := 6; INT got := 0;
+  PROC work = (INT n) INT:
+    BEGIN INT before = n + y;   # gdb $ pa68 environ => work:; before = <no value>; x = <no value>; second = <no value>; n = 2; got = 0; y = 6; program:; work = routine work; made = <no value>; soon = <no value>; all = <no value> #
+      INT x = 100;
+      BEGIN INT inner := 1;
+        PROC deep = (INT k) INT:
+          k + x + inner;   # gdb $ pa68 environ => deep:; k = 4; x = 100; inner = 1; work:; deep = routine deep; free = routine free; before = 8; second = <no value>; n = 2; got = 0; y = 6; program:; work = routine work; made = <no value>; soon = <no value>; all = <no value> #
+        PROC free = INT:
+          y * 2;   # gdb $ pa68 environ => free:; y = 6; work, not known from here: inner, deep, free, before, x, second, n, got; program:; work = routine work; made = <no value>; soon = <no value>; all = <no value> #
+        got := deep (4) + free - free   # gdb in *deep $ pa68 environ => deep:; k = <no value>; x = <no value>; inner = <no value>; work, not known from here: deep, free, before, second, n, got, y; program, not known from here: work, made, soon, all #
+      END;
+      INT second = x + before;
+      second
+    END;
+  got := work (2);
+  [] INT made = DPAR FOR turn TO 2 DO
+    INT mine = turn * 10;
+    mine + x   # gdb $ pa68 environ => DPAR FOR body:; mine = 10; x = 5; turn = 1; program:; got = 108; y = 6; work = routine work; made = <no value>; soon = <no value>; all = <no value> | DPAR FOR body:; mine = 20; x = 5; turn = 2; program:; got = 108; y = 6; work = routine work; made = <no value>; soon = <no value>; all = <no value> #
+  OD;
+  FUT INT soon = ASYNC (INT part := x;
+    part * 2);   # gdb $ pa68 environ => ASYNC clause:; part = 5; x = 5; program:; got = 108; y = 6; work = routine work; made = {15, 25}; soon = <no value>; all = <no value> | ASYNC clause:; part = 5; x = 5; program:; got = 108; y = 6; work = routine work; made = {15, 25}; soon = running; all = <no value> | ASYNC clause:; part = 5; x = 5; program:; got = 108; y = 6; work = routine work; made = {15, 25}; soon = running; all = 10 #
+  INT all = AWAIT soon;
+  BEGIN SEMA halt = LEVEL 0;
+    PAR BEGIN
+    (INT one := 1; DOWN halt;
+     got := got + one),
+    (INT two := 2;
+     got := got + two;   # gdb $ python print (gdb.execute ("pa68 environ", to_string=True).partition ("halt")[0]) => PAR unit:; two = 2; got = 108 # # gdb $ python print (gdb.execute ("pa68 environ", to_string=True).strip ().splitlines ()[-1]) => program, not known from here: x, y, work, made, soon, all #
+     UP halt)
+    END
+  END;
+  print ((got, made[1], all, newline))
+END

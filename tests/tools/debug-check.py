@@ -2,7 +2,7 @@
 """Checks the debug information of natively compiled programs (pa68nc -g; doc/native/debugging.md) with gdb: what gdb shows is
 the value, or that there is none.
 
-Usage: debug-check.py --nc PA68NC [--flags "..."] [--opt] [--jobs N] [--env NAME=VALUE]... [--generate SEED COUNT] [FILE...]
+Usage: debug-check.py --nc PA68NC [--flags "..."] [--opt] [--package SCRIPT] [--jobs N] [--env NAME=VALUE]... [--generate SEED COUNT] [FILE...]
 
 A test is a program with comments that say what gdb shows at their line, before the line runs:
 
@@ -17,6 +17,7 @@ A test is a program with comments that say what gdb shows at their line, before 
     # gdb each work at 7 n => 5 #  the same, at the instructions of line 7
     # gdb watch row => 2, gone #   what `watch row` says from the line on: how many changes, and then that the value is gone, or
     #                         `end`: the program has ended; none: that there is nothing to watch.  gdb lives through it
+    # gdb core pa68 tasks => ... #  with --package: the output of a command on a core file that is written at the line
     # gdb $ whatis count => type = INT #   the output of a command, its lines joined by "; ", every # as @
 
 `none` as the text stands for every way in which gdb says that it has no value: <optimized out>, no symbol of the name in the
@@ -42,6 +43,7 @@ import gdb, json, os
 plan = json.load(open(os.environ["PA68_DEBUG_PLAN"])); found = []
 def tell(what, *rest): found.append([what, *rest])
 def ask(kind, text):
+    if kind == "core": (None if os.path.exists(plan["core"]) else gdb.execute("gcore " + plan["core"], to_string=True)); return "core"
     if kind == "break":
         try: b = gdb.Breakpoint(text, internal=True); lines = sorted(l.source[1] for l in b.locations); b.delete(); return ", ".join(map(str, lines)) or "nowhere"
         except gdb.error as e: return "error: " + str(e)
@@ -51,12 +53,17 @@ def ask(kind, text):
     except gdb.error as e: return "error: " + str(e)
 for c in ("set pagination off", "set confirm off", "set width 0", "set height 0", "set debuginfod enabled off", "set print elements 0", "set max-value-size unlimited",
           "set print repeats unlimited"): gdb.execute(c)
+if plan["package"]: gdb.execute("source " + plan["package"])
 class Stop(gdb.Breakpoint):
     def __init__(self, line): super().__init__(f"{plan['file']}:{line}" if line.isdigit() else line, internal=False); self.at = line; self.n = 0
     def stop(self):
         frame = gdb.selected_frame()
         if self.at.isdigit() and frame.find_sal().line != int(self.at): return False   # (a line without code of its own: gdb takes the next one)
         self.n += 1
+        if plan["package"]: halted.append(self); return True   # (a command that goes from thread to thread wants them all halted, as a user has them)
+        self.look(); return False
+    def look(self):
+        thread, frame = gdb.selected_thread(), gdb.selected_frame()
         if self.n == 1 and self.at.isdigit():   # (whatever is seen here is read once: gdb says so where it cannot, and does not end)
             for c in ("info locals", "info args", "backtrace -full 2"):
                 got = ask("command", c)
@@ -67,16 +74,25 @@ class Stop(gdb.Breakpoint):
                     for _ in range(q["up"]): gdb.execute("up", to_string=True)
                     tell("answer", q["id"], self.n, ask(q["kind"], q["text"].replace("; ", ";")))
                 except gdb.error as e: tell("answer", q["id"], self.n, "error: " + str(e))   # (no frame around: the optimiser has put the routine in place)
-                gdb.Frame.select(frame)
-        return False
+                thread.switch(); gdb.Frame.select(frame)
+halted = []
 stops = [Stop(l) for l in plan["asks"]]
 for s in stops:
     if s.pending and s.at.isdigit(): tell("trouble", f"no place for a stop at line {s.at}")
+def unasked():   # (without a program: every command says so in a line)
+    for c in ("pa68 tasks", "pa68 task path", "pa68 futures", "pa68 environ"):
+        got = ask("command", c)
+        if got != "error: no program runs": tell("trouble", f"{c} without a program: {got}")
+if plan["package"]: unasked()
 try:
     gdb.execute("run < " + plan["input"] + " > " + plan["output"])
+    while halted:
+        for b in halted: b.look()
+        halted.clear(); gdb.execute("continue")
 except gdb.error as e: tell("trouble", "run: " + str(e))
 try: status = int(gdb.parse_and_eval("$_exitcode"))
 except (gdb.error, ValueError): status = None
+if plan["package"]: unasked()
 for s in stops:
     if s.n == 0: tell("elsewhere", s.at)
 tell("status", status)
@@ -195,7 +211,7 @@ def asks_of(path):
                 name, text = re.match(r"each\s+(?:\{(.*?)\}|(\S+))\s+(.*)", m.group(4)).group(1, 2, 3)[0] or m.group(4).split()[1], re.sub(r"^each\s+(\{.*?\}|\S+)\s+", "", m.group(4)); at = re.match(r"at (\d+) ", text); text = text[at.end():] if at else text; each.setdefault(name, []).append(dict(id=n, line=k, at=int(at.group(1)) if at else 0, up=int(m.group(2) or 0), text=text, want=m.group(5))); continue
             if m.group(4).startswith("watch "): watch.append(dict(id=n, line=k, hit=int(m.group(1) or 1), text=m.group(4).removeprefix("watch "), want=m.group(5))); continue
             at = re.match(r"in (\*?\w+) (?:\^(\d+) )?", m.group(4)); where = at.group(1) if at else str(k); what = m.group(4)[at.end():] if at else m.group(4)
-            asks.setdefault(where, []).append(dict(id=n, hit=int(m.group(1) or 1), up=int(m.group(2) or (at.group(2) if at else 0) or 0), kind="command" if m.group(3) else "break" if what.startswith("break ") else "value", text=what.removeprefix("break "), want=m.group(5)))
+            asks.setdefault(where, []).append(dict(id=n, hit=int(m.group(1) or 1), up=int(m.group(2) or (at.group(2) if at else 0) or 0), kind="command" if m.group(3) or what.startswith("$ ") else "core" if what.startswith("core ") else "break" if what.startswith("break ") else "value", text=what.removeprefix("break ").removeprefix("$ ").removeprefix("core "), want=m.group(5)))
     return asks, each, watch, n
 
 def says_none(got): return any(s in got for s in NONE) or NO_PLACE.search(got) is not None
@@ -237,7 +253,7 @@ def check(a, path, env):
         asks, each, watch, n = asks_of(path)
         if n == 0: problems.append("the program asks nothing")
         given = path[:-4] + ".in"
-        plan = dict(file=base, asks=asks, input=os.path.abspath(given) if os.path.exists(given) else "/dev/null", output=os.path.join(d, "out"), result=os.path.join(d, "result"))
+        plan = dict(file=base, package=a.package and os.path.abspath(a.package), core=os.path.join(d, "core"), asks=asks, input=os.path.abspath(given) if os.path.exists(given) else "/dev/null", output=os.path.join(d, "out"), result=os.path.join(d, "result"))
         json.dump(plan, open(os.path.join(d, "plan"), "w")); open(os.path.join(d, "in_gdb.py"), "w").write(IN_GDB)
         # (the object alone, every unit read whole: what gdb complains of is ours, not a library's)
         r = run(["gdb", "-nx", "-batch", "-iex", "set debuginfod enabled off", "-iex", "set complaints 1000", "-readnow", os.path.join(d, "debug.o")], cwd=d, env=env)
@@ -248,10 +264,15 @@ def check(a, path, env):
             if re.search(r"internal-error|Traceback", l, re.I): problems.append("gdb: " + l.strip()[:200])
         if not os.path.exists(plan["result"]): return path, problems + ["gdb: " + (r.stdout + r.stderr).strip()[-400:]], n, 0
         answers, shown, elsewhere = {}, 0, set()
+        cores = {q["id"]: q for qs in asks.values() for q in qs if q["kind"] == "core"}
+        def of_core(q):
+            r = run(["gdb", "-nx", "-batch", "-iex", "set debuginfod enabled off", "-iex", "set width 0", "-x", plan["package"], "-ex", "echo @@@\\n", "-ex", q["text"], os.path.join(d, "debug"), plan["core"]], cwd=d, env=env)
+            return "; ".join(l.strip() for l in r.stdout.partition("@@@\n")[2].strip().splitlines())
         for x in json.load(open(plan["result"])):
+            if x[0] == "answer" and x[1] in cores: x[3] = of_core(cores[x[1]])
             if x[0] == "trouble": problems.append(x[1])
             elif x[0] == "elsewhere": elsewhere.add(str(x[1]))
-            elif x[0] == "answer": answers[x[1]] = x[3]
+            elif x[0] == "answer": answers.setdefault(x[1], []).append(x[3])   # (several where every visit is asked: @0)
             elif x[0] == "status": status = x[1]
         r = run([os.path.join(d, "plain")], cwd=d, env=env, input=open(plan["input"], errors="replace").read())
         if status != r.returncode: problems.append(f"status {status} under gdb with -g, {r.returncode} without")
@@ -262,13 +283,12 @@ def check(a, path, env):
             if line in elsewhere: continue
             for q in qs:
                 if a.opt and (q["up"] or q["text"].startswith("bt")): continue   # (a caller may have the routine in place: the frames are others)
-                got = answers.get(q["id"])
-                if got is None and a.opt: continue   # (the turns of a routine in one place)
-                if got is None: problems.append(f"{line}: {q['text']}: the line is not reached {q['hit']} times"); continue
-                got = told(got); shown += not says_none(got)
                 due = q["want"].split(" | ")
-                good = got in due or (says_none(got) and ("none" in due or a.opt)) or (a.opt and q["kind"] == "break")   # (a routine that stands in its callers alone has no text)
-                if not good: problems.append(f"{line}: {q['text']}: gdb shows {got}, due is {q['want']}")
+                if q["id"] not in answers and not a.opt: problems.append(f"{line}: {q['text']}: the line is not reached {q['hit']} times")   # (--opt: the turns of a routine in one place)
+                for got in answers.get(q["id"], []):
+                    got = told(got); shown += not says_none(got)
+                    good = got in due or (says_none(got) and ("none" in due or a.opt)) or (a.opt and q["kind"] == "break")   # (a routine that stands in its callers alone has no text)
+                    if not good: problems.append(f"{line}: {q['text']}: gdb shows {got}, due is {q['want']}")
         if each:
             os.remove(plan["result"]); json.dump(dict(plan, each=each), open(os.path.join(d, "plan"), "w")); open(os.path.join(d, "in_gdb.py"), "w").write(IN_STEPS)
             r = run(["gdb", "-nx", "-batch", "-x", os.path.join(d, "in_gdb.py"), os.path.join(d, "debug")], cwd=d, env=dict(env, PA68_DEBUG_PLAN=os.path.join(d, "plan")))
@@ -527,7 +547,7 @@ def generated(a, seed, env):
         if r.returncode != 0: return path, [f"compilation: {r.stderr.strip()[:400]}"], 0, 0, []
         begin = next(k for k, l in enumerate(g.lines, 1) if l == "  BEGIN")
         stops = {str(l): dict(names=[n for n, *_ in q["items"]] + q["absent"], in_routine=l < begin) for l, q in g.stops.items()}
-        plan = dict(file="g.a68", stops=stops, output=os.path.join(d, "out"), result=os.path.join(d, "result")); json.dump(plan, open(os.path.join(d, "plan"), "w"))
+        plan = dict(file="g.a68", package=None, stops=stops, output=os.path.join(d, "out"), result=os.path.join(d, "result")); json.dump(plan, open(os.path.join(d, "plan"), "w"))
         open(os.path.join(d, "in_gdb.py"), "w").write(GEN_GDB)
         r = run(["gdb", "-nx", "-batch", "-x", os.path.join(d, "in_gdb.py"), os.path.join(d, "g")], cwd=d, env=dict(env, PA68_DEBUG_PLAN=os.path.join(d, "plan")))
         if not os.path.exists(plan["result"]) or "internal-error" in r.stderr: return path, ["gdb: " + (r.stdout + r.stderr).strip()[-400:]], 0, 0, []
@@ -560,7 +580,7 @@ def generated(a, seed, env):
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--nc", required=True); ap.add_argument("--flags", default=""); ap.add_argument("--opt", action="store_true")
-    ap.add_argument("--jobs", type=int, default=8); ap.add_argument("--env", action="append", default=[]); ap.add_argument("--verbose", action="store_true"); ap.add_argument("files", nargs="*")
+    ap.add_argument("--package", help="a script that gdb reads first (tools/pa68-gdb.py)"); ap.add_argument("--jobs", type=int, default=8); ap.add_argument("--env", action="append", default=[]); ap.add_argument("--verbose", action="store_true"); ap.add_argument("files", nargs="*")
     ap.add_argument("--generate", type=int, nargs=2, metavar=("SEED", "COUNT"), help="so many generated programs from that seed on"); ap.add_argument("--keep", help="a directory for the generated programs that fail")
     ap.add_argument("--missing", type=int, default=-1, metavar="N", help="at most so many values that the program prints and gdb has none of")
     ap.add_argument("--cc", help="pa68cc: the tests are compiled through C too, and gdb stops at their lines")

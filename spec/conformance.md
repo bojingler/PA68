@@ -761,7 +761,7 @@ There is no isolation check (section 7).
 | a record in every artifact, asked with `--pa68-record`, and compared (O-4.2) | yes | `PROGRAM --pa68-record`, `pa68nc --pa68-record FILE`; `E-MOD-23` (`tests/sep/record/run.sh`; below) |
 | a dump of every stage, by a tool of its own (O-5.1 to O-5.3) | yes | `pa68lex`, `pa68skel`, `pa68parse`, `pa68modes`, `pa68ident`, `pa68coerce`, `pa68scope`, `pa68effects`, `pa68ir`; the C text by `pa68c` |
 | in the `coerced` dump the strengths and the balancing productions, in the `ir` dump the sharing classification and the effect class (O-5.3) | excluded | not in 1.0: the dumps show the coercions and the instructions without them |
-| the language code of the debug information, `#line` directives in the C text; for native programs the entities of the constructs, and the package for gdb (O-7) | otherwise | with `-g`: in the native text the entities but for the values of `FORMAT`, `FILE` and `CHANNEL` modes; in the C text the directives alone (`doc/native/debugging.md`); no package |
+| the language code of the debug information, `#line` directives in the C text; for native programs the entities of the constructs, and the package for gdb (O-7) | otherwise | with `-g`: in the native text the entities but for the values of `FORMAT`, `FILE` and `CHANNEL` modes; in the C text the directives alone (`doc/native/debugging.md`) |
 | the variables of a program compiled through C and of a session in the debug information, ALGOL 68 expressions in gdb (O-7.2, O-7.3) | excluded | not in 1.0: through C a debugger shows the names of the C text, and gdb takes expressions in C syntax |
 
 #### What an artifact records

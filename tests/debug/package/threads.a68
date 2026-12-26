@@ -1,0 +1,10 @@
+# X266: the commands of the package leave the thread selected that was, whichever it is; the path of a task ends in the number of its turn; a thread of the pool that has no task says so #
+BEGIN
+  INT before := 7;
+  [] INT made = DPAR FOR k TO 64 DO
+    INT sum := k;
+    FOR i TO 20000 DO sum := sum + i MOD 3 OD;
+    sum   # gdb @0 $ python path = gdb.execute ("pa68 task path", to_string=True).strip (); print (path.endswith ("[%d]" % int (gdb.parse_and_eval ("k")))) => True # # gdb @0 $ python lines = gdb.execute ("pa68 environ", to_string=True).splitlines (); print (lines[-3:]) => ['program:', '  before = 7', '  made = <no value>'] #
+  OD;
+  print ((made[1] = made[64] - 63, newline))   # gdb $ python import os; first = gdb.selected_thread (); kept = [(t.switch (), gdb.execute ("pa68 tasks", to_string=True), gdb.execute ("pa68 futures", to_string=True), gdb.selected_thread ().num == t.num)[3] for t in gdb.selected_inferior ().threads ()]; first.switch (); print (all (kept), len (kept) >= min (2, int (os.environ.get ("PA68_WORKERS", "1")))) => True True # # gdb $ python first = gdb.selected_thread (); gdb.execute ("thread 2", to_string=True) if gdb.selected_inferior ().threads ()[1:] else None; print ("ok" if first.num != gdb.selected_thread ().num else "one"); gdb.execute ("pa68 task path") => error: Error occurred in Python: the selected thread runs no task #
+END

@@ -1,0 +1,9 @@
+# X266: characters that a text of C would end at or not hold, in texts that lie apart and in rows of texts, and a format given to print #
+BEGIN
+  [1 : 4, 1 : 2] CHAR board := (("a", REPR 10), (REPR 0, "b"), (REPR 34, REPR 92), ("z", REPR 955)); REF [] CHAR left = board[, 1], right = board[, 2];
+  STRING odd := "tab" + REPR 9 + "nul" + REPR 0 + "x"; [1 : 2] STRING two := (odd, "e""q"); [0 : 2] CHAR low; low[@ 1] := (REPR 10, REPR 0, "z"); INT n := 0;
+  [0 : 1, 0 : 1] INT zero; zero[@ 1, @ 1] := ((10, 11), (12, 255)); UNION (INT, BITS) flags := 16rff; [1 : 2] UNION (INT, SHORT SHORT SHORT INT) small := (300, SHORT SHORT SHORT 56); PROC twice = (INT k) INT: 2 * k;
+  n := 1;   # gdb $ pa68 print *left => U"a\000\"z" # # gdb $ pa68 print *right => U"\nb\\λ" # # gdb two => {U"tab\tnul\000x", U"e\"q"} # # gdb odd => U"tab\tnul\000x" # # gdb low => [0 : 2] = U"\n\000z" # # gdb board => {U"a\n", U"\000b", U"\"\\", U"zλ"} #
+  n := 2;   # gdb $ print/x zero => [0 : 1, 0 : 1] = {{0xa, 0xb}, {0xc, 0xff}} # # gdb $ print/x flags => BITS (0xff) # # gdb flags => BITS (255) # # gdb $ pa68 print/x zero => [0 : 1, 0 : 1] = {{0xa, 0xb}, {0xc, 0xff}} # # gdb small => {INT (300), SHORT SHORT SHORT INT (56)} # # gdb twice => routine twice #
+  print ((n, UPB left, UPB right, twice (4), newline))
+END

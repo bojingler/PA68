@@ -22,6 +22,7 @@ This file is the core. Read the others of this skill when the program needs them
 | `reference/modules.md` | modules, access clauses, postludes, files found by their names, the library modules (`TEXTS`, `PARALLEL`, `CHARS`, ...) |
 | `reference/foreign.md` | calling C: holes, modes that map, names and rows lent to a call, texts for C, libraries |
 | `reference/transput.md` | files, books, channels, events, formats, numbers as text, the lines of an output |
+| `reference/debugging.md` | a program in `gdb`: variables, modes, tasks |
 | `reference/vec.md` | `VEC`: what a device computes, how a row stays in `VEC` storage, attaching devices, testing |
 
 Every complete program in this skill is compiled and run on two of PA/68's engines by `make check-skill`, and its
@@ -142,7 +143,7 @@ the routine that called it; through C anywhere inside it).
 A compiled program runs its parallel constructs on `PA68_WORKERS` threads, 1 unless the environment says otherwise.
 `PA68_GC=verbose` reports what the collector did at the end of a run, `PA68_GC=sites` what was allocated, by
 layout. A program made by `pa68nc -g` can be looked at in `gdb`: `break prog.a68:12`, `info locals`, `print a[3]`
-(without `--opt`, which leaves most variables no place). The reference interpreter of an installation (`pa68run`, also a build's `stage1/pa68run`) gives back what a
+(`reference/debugging.md`). The reference interpreter of an installation (`pa68run`, also a build's `stage1/pa68run`) gives back what a
 program no longer uses and takes about 1.2 times the time of a build's `stage0/pa68run`, which keeps all it
 allocates until it ends (a quarter of a kilobyte a call of a routine): give that one small inputs, and run long
 computations compiled.

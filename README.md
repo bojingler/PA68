@@ -39,7 +39,7 @@ What the implementation has, and where it is described:
 - A precise collector; the extensions run on a pool of workers, the Report's parallel clauses as fibers, with the
   specification's failure outcomes (`doc/cabi/tasks.md`). The compiler's optimiser and emitters are `DPAR FOR` maps.
 - Native code that uses the processor's vector units, and an IR optimiser (`--opt`; `doc/native.md`). With `-g` a native
-  program shows its variables and modes in `gdb` (`doc/native/debugging.md`).
+  program shows its variables and modes in `gdb`, and a package for `gdb` its logical tasks (`doc/native/debugging.md`).
 - Modules as Lindsey and Boom define them, reached through `ACCESS` and compiled separately with interface files
   (`spec/modules.md`), and a library of them: rows, map, reduce, scan and sort, texts, Unicode characters, UTF-8
   (`doc/libraries.md`).
@@ -103,7 +103,7 @@ publishes a release's package on GitHub Pages.
 ## Installing and using
 
 `make install PREFIX=DIR` puts the tools under `DIR/bin`, the runtime under `DIR/lib/pa68`, the standard environment,
-the library and the skill for Claude sessions under `DIR/share/pa68`, and the documents under `DIR/share/doc/pa68`. An
+the library, the package for `gdb` and the skill for Claude sessions under `DIR/share/pa68`, and the documents under `DIR/share/doc/pa68`. An
 installation may be moved as a whole; its tools need a C compiler (`cc`) to link. With `DIR/bin` on the `PATH` the
 first program is `pa68nc hello.a68 -o hello && ./hello`.
 

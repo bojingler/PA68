@@ -1,0 +1,21 @@
+# X266: the logical tasks and the environs, by the commands of the package #
+BEGIN
+  INT outer := 4; STRING word := "w";
+  PROC through = (PROC (INT) INT f) INT:
+    f (1);
+  PROC work = (INT n) INT:
+    BEGIN INT twice = n * 2;
+          PROC deep = (INT k) INT:
+            k + twice + outer;   # gdb $ pa68 environ => deep:; k = 1; outer = 4; twice = 6; work:; deep = routine deep; n = 3; through = routine through; program:; word = U"w"; work = routine work; sum = <no value>; made = <no value> # # gdb $ python gdb.execute ("up 2", to_string=True); gdb.execute ("pa68 tasks", to_string=True); print (gdb.selected_frame ().name ()) => work #
+          through (deep)
+    END;
+  INT sum = work (3);   # gdb $ pa68 task path => main # # gdb $ pa68 futures => none #
+  [] INT made = DPAR FOR k TO 2 DO
+    [] INT inner = DPAR FOR j TO 2 DO
+      INT part = j * 10 + k;
+      part + outer   # gdb $ pa68 task path => main/DPAR FOR@tasks.a68:13:22[1]/DPAR FOR@tasks.a68:14:25[1] #
+    OD;
+    inner[2]
+  OD;
+  print ((sum, made[2], word, newline))   # gdb made => {25, 26} # # gdb $ pa68 tasks => * thread 1: main, tasks.a68:20 in program; thread 2: idle; thread 3: idle; thread 4: idle #
+END

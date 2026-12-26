@@ -1,0 +1,12 @@
+# X266: constituents of a parallel clause, which take turns on one thread #
+BEGIN
+  SEMA s = LEVEL 0; INT got := 0;
+  PAR BEGIN
+    (DOWN s;
+     got := got + 1),
+    (got := 5;
+     UP s;   # gdb $ pa68 tasks => * thread 1: main/PAR@halted.a68:5:5[2], halted.a68:8 in PAR unit; main: waits for its constituents; main/PAR@halted.a68:5:5[1]: halted at DOWN # # gdb $ pa68 task path => main/PAR@halted.a68:5:5[2] # # gdb got => 5 #
+     got := got + 2)
+  END;
+  print ((got, newline))   # gdb got => 8 # # gdb $ pa68 tasks => * thread 1: main, halted.a68:11 in program #
+END

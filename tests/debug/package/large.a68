@@ -1,0 +1,12 @@
+# X266: of a value no more is written than print elements allows, whatever its rows have; what is behind is said by dots #
+BEGIN
+  [1 : 9000] INT table; FOR i TO 9000 DO table[i] := i OD; [0 : 99, 0 : 99, 0 : 99] INT cube; FOR i FROM 0 TO 99 DO cube[i, i, i] := i OD;
+  [1 : 9, 1 : 9] INT square; FOR i TO 9 DO FOR j TO 9 DO square[i, j] := i * j OD OD; [0 : 1999] CHAR text; FOR i FROM 0 TO 1999 DO text[i] := "k" OD;
+  [1 : 90] STRING words; FOR i TO 90 DO words[i] := "w" + whole (i, 0) OD; [1 : 40] STRUCT (INT n, [1 : 3] INT r) both; FOR i TO 40 DO both[i] := (i, (i, 7, 8)) OD; [1 : 30] UNION (INT, STRING) same; FOR i TO 30 DO same[i] := 4 OD;
+  INT behind := 5;
+  PROC work = (INT k) INT:
+    k + behind;   # gdb $ with print elements 4 -- pa68 environ => work:; k = 3; behind = 5; program:; cube = [0 : 99, 0 : 99, 0 : 99] = {{{0, 0, 0, 0...}...}...}; table = {1, 2, 3, 4...}; square = {{1, 2, 3, 4...}...}; text = [0 : 1999] = U"kkkk"...; both = {{n = 1, r = {1, 7, 8}}...}; same = {INT (4), INT (4), INT (4), INT (4)...}; words = {U"w1", U"w2", U"w3", U"w4"...}; work = routine work #
+  behind := work (3);   # gdb $ with print elements 5 -- pa68 print cube => [0 : 99, 0 : 99, 0 : 99] = {{{0, 0, 0, 0, 0...}...}...} # # gdb $ print -elements 5 -- cube => [0 : 99, 0 : 99, 0 : 99] = {{{0, 0, 0, 0, 0...}...}...} # # gdb $ with print elements 12 -- pa68 print square => {{1, 2, 3, 4, 5, 6, 7, 8, 9}, {2, 4, 6...}...} # # gdb $ with print elements 12 -- print square => {{1, 2, 3, 4, 5, 6, 7, 8, 9}, {2, 4, 6...}...} # # gdb $ with print elements 6 -- print both => {{n = 1, r = {1, 7, 8}}, {n = 2, r = {2...}}...} # # gdb $ with print repeats 10 -- pa68 print same => {INT (4) <repeats 30 times>} #
+  behind := 6;   # gdb $ python print (len (gdb.execute ("with print elements 200 -- pa68 print cube", to_string=True)) < 900) => True # # gdb $ with print elements 3 -- print words => {U"w1", U"w2", U"w3"...} # # gdb $ python print (len (gdb.execute ("with max-value-size 65536 -- pa68 print table", to_string=True)) > 40000) => True #
+  print ((behind, square[2, 2], newline))
+END

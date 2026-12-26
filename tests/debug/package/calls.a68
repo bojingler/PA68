@@ -1,0 +1,12 @@
+# X266: a constituent inside a function of C that waits is run by another thread than the one that takes the turns; what lies in no list is not known #
+BEGIN
+  PROC (INT) INT usleep = NEST BLOCKING C "usleep"; SEMA done = LEVEL 0; INT got := 0;
+  FUT INT later = ASYNC (6 * 7);
+  PAR BEGIN
+    (DOWN done; got := got + 1),
+    (INT mine = 3; VOID (usleep (200000));   # gdb in usleep $ pa68 task path => main/PAR@calls.a68:6:5[2] # # gdb in usleep $ python print ("inside a call of C" in gdb.execute ("pa68 tasks", to_string=True)) => True # # gdb in usleep $ python print (gdb.execute ("pa68 tasks", to_string=True).count ("main/PAR@calls.a68:6:5[2]")) => 1 # # gdb in usleep $ pa68 futures => others are not known: one that has not begun is known by its name alone #
+     got := got + mine;   # gdb $ python print ("others are not known" in gdb.execute ("pa68 futures", to_string=True)) => True #
+     UP done)
+  END;
+  print ((got, AWAIT later, newline))
+END

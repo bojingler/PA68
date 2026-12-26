@@ -258,7 +258,6 @@ One to three lines each, what is open and where its details are. What has been d
 - [Beta 2] A structure is moved word by word in the native text: one of a mebibyte is a quarter of a million instructions
   at every copy, and the text of a routine that moves a hundred of them ends the compiler. A loop or a call above some size.
 - [later] Through C the C compiler's own time doubles with every level of structures or unions that name the one below twice.
-- [1.0] Debug information (`spec/observability.md` O-7, D141; X266): the package for gdb.
 - [later] A copied united value copies the rows it holds. A constituent of a union cannot be changed in place, so the
   copy could be left out: the run tests pass through C without it; natively it was not tried.
 - [later] `putf` with a dynamic replicator, natively with `--opt`, is some per cent slower since X242: two holes without
