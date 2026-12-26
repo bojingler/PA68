@@ -250,6 +250,7 @@ const K_FUT: i32 = 8;
 const K_ROW: i32 = 9;
 const K_STRUCT: i32 = 10;
 const K_UNION: i32 = 11;
+const F_PLAIN: i32 = 16;
 
 /// (X172a) How a library's shared memory is had: `pa_gc_domain_ops` of rt/c/pa68vec.h.  `map` yields `bytes` (a
 /// multiple of SPAN_SIZE) at a multiple of SPAN_SIZE, or null when the library refuses; `unmap` gives such memory
@@ -1375,10 +1376,13 @@ impl Gc {
     }
 
     /// Whether no value of the descriptor's mode holds a pointer the collector follows: a plain value, or a structure or
-    /// a union of such (a mode contains itself only through a name, a row or a routine, so this ends).
+    /// a union of such (a mode contains itself only through a name, a row or a routine, so this ends).  The emitter says
+    /// it of a mode in the descriptor (X264): a mode that names another twice, and so on n times, was walked 2^n times,
+    /// at every allocation of a row of its values.  A part that is plain answers at once now, any other ends the walk.
     fn pointer_free(d: *const PaDesc) -> bool {
         if d.is_null() { return true; }
         let d = unsafe { &*d };
+        if d.flags & F_PLAIN != 0 { return true; }
         match d.kind {
             K_REF | K_ROW | K_FUT | K_PROC => false,
             K_STRUCT | K_UNION => (0..d.n as usize).all(|i| Self::pointer_free(unsafe { *d.fields.add(i) })),

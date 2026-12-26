@@ -98,39 +98,20 @@ DEF
     PROC is_sema = (INT m) BOOL: (m > 0 | canonical (t, m) = canonical (t, sema_mode OF t) | FALSE);   # SEMA = STRUCT (REF INT F), RR 10.2.4 #
 
     # modes that reach transput: FILE, CHANNEL, FORMAT and what contains them #
-    [1 : nm OF t + 1] INT transput_memo; FOR q TO nm OF t + 1 DO transput_memo[q] := 0 OD;
-    PROC transput_mode = (INT m) BOOL:
-      IF m < 1 OR m > nm OF t THEN FALSE
-      ELSE INT cm = canonical (t, m);
-           IF transput_memo[cm] = 0 THEN
-             INT k = kind OF modes[cm]; transput_memo[cm] := 1;
-             BOOL yes := k = mk_file OR k = mk_channel OR cm = canonical (t, format_mode OF t);
-             IF NOT yes AND (k = mk_struct OR k = mk_row OR k = mk_union OR k = mk_ref OR k = mk_proc OR k = mk_fut) THEN
-               FOR i TO arity (t, cm) DO IF transput_mode (child (t, cm, i)) THEN yes := TRUE FI OD
-             FI;
-             transput_memo[cm] := (yes | 2 | 1)
-           FI;
-           transput_memo[cm] = 2
-      FI;
+    INT format = canonical (t, format_mode OF t);
+    PROC transput_part = (INT c, BOOL routines) INT:   # (for mode_reaches: every mode once a walk, whichever was asked first) #
+      BEGIN INT k = kind OF modes[c];
+            (k = mk_file OR k = mk_channel OR c = format | 2
+             |: k = mk_struct OR k = mk_row OR k = mk_union OR k = mk_ref OR k = mk_fut OR (k = mk_proc AND routines) | 1 | 0)
+      END;
+    REF ModeMemo transput_memo = new_memo, value_memo = new_memo;
+    PROC transput_mode = (INT m) BOOL: mode_reaches (t, transput_memo, m, (INT c) INT: transput_part (c, TRUE));
     COMMENT (X219) whether a value of mode m holds a value of a transput mode (FILE, CHANNEL, FORMAT): what the use of such
       a value inside a body is (Foundation 5.3.4, E-EFF-2).  As transput_mode, but a routine holds no value of its
       parameters' or its yield's modes: a union, structure or row with a routine on a FILE holds none, and an INT
       united into it is a value like any other (a call of the routine is judged where it is made).  transput_mode,
       which looks into routines too, says which routines of the standard environment are transput COMMENT
-    [1 : nm OF t + 1] INT value_memo; FOR q TO nm OF t + 1 DO value_memo[q] := 0 OD;
-    PROC transput_value = (INT m) BOOL:
-      IF m < 1 OR m > nm OF t THEN FALSE
-      ELSE INT cm = canonical (t, m);
-           IF value_memo[cm] = 0 THEN
-             INT k = kind OF modes[cm]; value_memo[cm] := 1;
-             BOOL yes := k = mk_file OR k = mk_channel OR cm = canonical (t, format_mode OF t);
-             IF NOT yes AND (k = mk_struct OR k = mk_row OR k = mk_union OR k = mk_ref OR k = mk_fut) THEN
-               FOR i TO arity (t, cm) DO IF transput_value (child (t, cm, i)) THEN yes := TRUE FI OD
-             FI;
-             value_memo[cm] := (yes | 2 | 1)
-           FI;
-           value_memo[cm] = 2
-      FI;
+    PROC transput_value = (INT m) BOOL: mode_reaches (t, value_memo, m, (INT c) INT: transput_part (c, FALSE));
 
     # ---- pass 1: parents and a depth-first numbering, for containment and textual order ---- #
     INT counter := 0;
@@ -577,7 +558,7 @@ DEF
       deterministic body, where it would have to be the value held from the initiation on while the bound was
       coerced as a name outside (in a pure routine text it is E-PURE-1 like any variable).  A bound that holds a
       routine text or a clause that makes a body of its own is refused: the mode can be declared inside COMMENT
-    [1 : nn] BOOL mode_busy; FOR q TO nn DO mode_busy[q] := FALSE OD;   # mode declarations whose bounds are being walked #
+    [1 : nn] INT mode_walk; FOR q TO nn DO mode_walk[q] := 0 OD; INT declarer_walk := 0;   # per mode declaration of a body: the walk (elaborated_declarer) that met it last #
     COMMENT a bound that is a routine of its own over the environ of the mode declaration (it declares, loops or holds a
       routine text: bound_facts of the modes module, X42) is not text a body can elaborate over its captures.  (M2e) Where every body
       between the mode declaration and the application is a unit of a DPAR or the body of a DPAR FOR, whose creator waits
@@ -617,7 +598,8 @@ DEF
       through too. It was not, so the bounds of `Row` were elaborated in the body with nothing captured: the body read
       the slots of its creator, and a routine applied in such a bound was not known to be held by the body (found by
       the review of X40, whose rule is built on the captures recorded here) COMMENT
-    PROC actual_declarer = (INT dn) VOID:
+    PROC elaborated_declarer = (INT dn) VOID: actual_declarer (dn, declarer_walk +:= 1);
+    PROC actual_declarer = (INT dn, INT walk) VOID:   # (X264: a mode declared in the body once a walk; structures of two of the one before were walked 2 ** n times) #
       IF dn /= 0 THEN
         INT k = kind OF nodes[dn];
         IF k = nk_d_indicant THEN
@@ -629,21 +611,21 @@ DEF
             IF foreign_at = 0 THEN foreign_at := dn; foreign_applied := md FI;
             bound_reach (t, md, (foreign_unit = 0 | reach_mark | reach_mark_inner), reach_stamp +:= 1, FALSE, foreign_bound);
             foreign_at := saved_at; foreign_applied := saved_applied
-          ELIF NOT mode_busy[md] THEN mode_busy[md] := TRUE; actual_declarer (first OF nodes[md]); mode_busy[md] := FALSE
+          ELIF mode_walk[md] /= walk THEN mode_walk[md] := walk; actual_declarer (first OF nodes[md], walk)
           FI
         ELIF k = nk_d_row THEN
           INT ch := first OF nodes[dn];
-          WHILE ch /= 0 DO IF kind OF nodes[ch] /= nk_d_bound THEN actual_declarer (ch) FI; ch := next OF nodes[ch] OD
+          WHILE ch /= 0 DO IF kind OF nodes[ch] /= nk_d_bound THEN actual_declarer (ch, walk) FI; ch := next OF nodes[ch] OD
         ELIF k = nk_d_struct THEN
           INT f := first OF nodes[dn];
-          WHILE f /= 0 DO actual_declarer ((kind OF nodes[f] = nk_d_field | first OF nodes[f] | f)); f := next OF nodes[f] OD
+          WHILE f /= 0 DO actual_declarer ((kind OF nodes[f] = nk_d_field | first OF nodes[f] | f), walk); f := next OF nodes[f] OD
         FI
       FI;
     PROC effects_generator = (INT n) VOID:
-      BEGIN effects_default (n); IF body_top /= 0 AND (foreign_at = 0 OR foreign_unit /= 0) THEN actual_declarer (first OF nodes[n]) FI END;   # (M2e: also in a bound being walked) #
+      BEGIN effects_default (n); IF body_top /= 0 AND (foreign_at = 0 OR foreign_unit /= 0) THEN elaborated_declarer (first OF nodes[n]) FI END;   # (M2e: also in a bound being walked) #
     PROC effects_variable_decl = (INT n) VOID:
       BEGIN effects_default (n);
-            IF body_top /= 0 AND (foreign_at = 0 OR foreign_unit /= 0) THEN INT u = first OF nodes[n]; IF u /= 0 THEN actual_declarer (next OF nodes[u]) FI FI
+            IF body_top /= 0 AND (foreign_at = 0 OR foreign_unit /= 0) THEN INT u = first OF nodes[n]; IF u /= 0 THEN elaborated_declarer (next OF nodes[u]) FI FI
       END;
     PROC walk = (INT n) VOID:
       IF n /= 0 THEN

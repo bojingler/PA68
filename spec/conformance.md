@@ -422,6 +422,7 @@ A mode applied through the declarer of another mode declaration is told too (`te
 | the size of the stacks (Foundation §8.7) | chosen | `PR main stack SIZE PR`, `PR task stack SIZE PR` in the program, or `PA68_MAIN_STACK`, `PA68_TASK_STACK` (manifest 10); a size that is none is `E-SYN-58` (`tests/run/stack_pragmat_forms.a68`) |
 | a dimension with more than `max int` elements, a trim whose upper bound is no integer | chosen | `F-implementation`, status 70 (manifest 10); a row without elements has any bounds (`[max int : - max int]`) |
 | a nesting of brackets deeper than 1024 levels | chosen | `E-SYN-1` (manifest 10; `tests/run/fail_nesting.a68`) |
+| a value of 2^31 - 16 bytes or more, natively or for a C function | chosen | `E-MODE-148` (manifest 10; `tests/run/fail_large_values.a68`) |
 
 #### An exhausted stack or memory
 

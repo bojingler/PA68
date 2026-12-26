@@ -50,7 +50,7 @@ DEF
 
   { ---- the generator ---- }
   PUB PROC generate_amd64_sysv = (Target tg, Program p, ModeTable t, IrUnit u, BOOL runtime_unit, CheckSet checks, [] INT unit_checks, BOOL pic, STRING prefix, INT first_unit, [] STRING unit_prefix,
-                                  BOOL vec_bodies) HELDTEXT:
+                                  BOOL vec_bodies, REF FLEX [] DIAGNOSTIC refused) HELDTEXT:
   BEGIN
     [] Instr instrs = instrs OF u; [] Routine routines = routines OF u; [] INT extra = extra OF u;
     [] Node nodes = nodes OF p; [] TOKEN toks = tokens OF p; [] STRING symbols = symbols OF p; [] Unit units = units OF p;
@@ -423,8 +423,8 @@ DEF
     END;
     INT ref_int = intern_ref (t, int_mode OF t);   { the name mode a semaphore operation passes: interned before the count is taken }
     INT nm = nm OF t;   { the table's count: the row's capacity beyond it is uninitialised (the stage-0 flake of 2026-11-07) }
-    REF [] INT flat_memo = HEAP [1 : nm + 1] INT, scope_memo = HEAP [1 : nm + 1] INT;
-    FOR m TO nm + 1 DO flat_memo[m] := scope_memo[m] := 0 OD;
+    REF [] INT flat_memo = HEAP [1 : nm + 1] INT, scope_memo = HEAP [1 : nm + 1] INT, point_memo = HEAP [1 : nm + 1] INT;
+    FOR m TO nm + 1 DO flat_memo[m] := scope_memo[m] := point_memo[m] := 0 OD;
     PROC flat_t = (INT m) BOOL:   { a plain store copies the value: no row inside }
       BEGIN INT c = cm_t (m);
             IF c = 0 THEN TRUE
@@ -438,12 +438,15 @@ DEF
             FI
       END;
     PROC may_point_t = (INT m) BOOL:   { whether a value of the mode may hold a heap pointer: names, rows, futures, routines (the frozen environment of a pure one, X35), and structures or unions with one inside }
-      IF m <= 0 THEN FALSE
-      ELSE INT k = kd_t (m);
-           IF k = mk_ref OR k = mk_row OR k = mk_fut OR k = mk_proc THEN TRUE
-           ELIF k = mk_struct OR k = mk_union THEN BOOL any := FALSE; FOR j TO arity (t, cm_t (m)) WHILE NOT any DO any := may_point_t (child (t, cm_t (m), j)) OD; any
-           ELSE FALSE FI
-      FI;
+      BEGIN INT c = cm_t (m);
+            IF c = 0 THEN FALSE
+            ELIF point_memo[c] = 0 THEN
+              INT k = kind OF modes_n[c]; BOOL f := k = mk_ref OR k = mk_row OR k = mk_fut OR k = mk_proc;
+              IF k = mk_struct OR k = mk_union THEN FOR j TO arity (t, c) WHILE NOT f DO f := may_point_t (child (t, c, j)) OD FI;
+              point_memo[c] := (f | 1 | 2); f
+            ELSE point_memo[c] = 1
+            FI
+      END;
     PROC has_scope_t = (INT m) BOOL:   { a name, routine or future inside }
       BEGIN INT c = cm_t (m);
             IF c = 0 THEN FALSE
@@ -487,6 +490,7 @@ DEF
       a flexible row of such elements has a ghost where it has none (`PA_F_BOUNDED`, rt/c/pa68desc.c) }
     [] BOOL bounded_of = BEGIN [0 : nm] BOOL f; f[0] := FALSE; FOR m TO nm DO f[m] := compares_bounds (t, m) OD; f END;
     [] BOOL init_of = BEGIN [0 : nm] BOOL f; f[0] := FALSE; FOR m TO nm DO f[m] := needs_init_t (m) OD; f END;
+    [] BOOL truth_of = BEGIN [0 : nm] BOOL f; f[0] := FALSE; FOR m TO nm DO f[m] := (kd_t (m) = mk_struct | c_holds_truth (t, m) | FALSE) OD; f END;
     [] BOOL flex_of = BEGIN [0 : nm] BOOL f; f[0] := FALSE; FOR m TO nm DO f[m] := is_flex_t (m) OD; f END;
     [] INT deflex_of = BEGIN [0 : nm] INT d; d[0] := 0; FOR m TO nm DO d[m] := deflex (t, m) OD; d END;
     [] INT payload_of = BEGIN [0 : nm] INT u; u[0] := 0; FOR m TO nm DO u[m] := (kd_t (m) = mk_union | union_payload (t, m) | 0) OD; u END;
@@ -527,6 +531,7 @@ DEF
     PURE PROC bounded = (INT m) BOOL: (m < 1 OR m > nm | FALSE | bounded_of[m]);
     PURE PROC needs_init = (INT m) BOOL: (m < 1 OR m > nm | FALSE | init_of[m]);
     PURE PROC is_flex = (INT m) BOOL: (m < 1 OR m > nm | FALSE | flex_of[m]);
+    PURE PROC struct_of_truths = (INT m) BOOL: (m < 1 OR m > nm | FALSE | truth_of[m]);   { a structure with a truth value in it }
     PURE PROC desc = (INT m) STRING: "pa_desc_" + w (cm (m));
     PURE PROC kid_of = (INT m, INT i) INT: kids[first OF modes[m] + i - 1];
     PURE PROC arity_of = (INT m) INT: (kind OF modes[m] = mk_row | 1 | count OF modes[m]);
@@ -545,7 +550,7 @@ DEF
             FOR q FROM 0 TO nm DO buf[q] := 0 OD;
             PROC note = (INT m0) VOID:
               IF INT m = cm (m0); (m >= 1 AND m <= nm | buf[m] = 0 | FALSE) THEN
-                IF (kd (m) = mk_struct | TRUE |: kd (m) = mk_real | csize (m) = 16 | FALSE) THEN
+                IF c_padded (t, m) THEN
                   INT n = csize (m); [0 : (n > 0 | n - 1 | 0)] BOOL v; FOR b FROM 0 TO UPB v DO v[b] := n = 0 OD;
                   IF n > 0 THEN c_value_bytes (t, m, v) FI;
                   INT runs := 0; FOR b FROM 0 TO UPB v DO IF NOT v[b] THEN IF (b = 0 | TRUE | v[b - 1]) THEN runs +:= 1 FI FI OD;
@@ -983,9 +988,9 @@ DEF
             FOR v FROM hi BY -1 TO lo DO
               IF own_place_n[v] THEN INT q = live_from_n[v] - lo + 1; start_next[v - lo + 1] := start_head[q]; start_head[q] := v FI
             OD;
-            PROC class_of_value = (INT v) INT:   { a value that may point: its mode; a plain one: minus 64 times its size in words, plus its alignment }
+            PROC class_of_value = (INT v) INT:   { a value that may point: its mode; a plain one: minus its size, a multiple of eight, and one more where it is aligned at sixteen (X264: 64 times the size was no integer of the bootstrap stage from 32 mebibytes on, and such a value got no place) }
               BEGIN INT m = value_mode (v); INT size = round_up (csize (m), 8);
-                    (may_point (m) | cm (m) | - (64 * (size < 8 | 8 | size) + (calign (m) > 8 | 16 | 8)))
+                    (may_point (m) | cm (m) | - ((size < 8 | 8 | size) + (calign (m) > 8 | 1 | 0)))
               END;
             INT nclasses := 0, nplaces := 0;
             FOR at FROM lo TO hi DO
@@ -1002,7 +1007,7 @@ DEF
                 IF p /= 0 THEN class_free[c] := free_next[p]
                 ELSE INT m = value_mode (v);
                      nplaces +:= 1; p := nplaces; place_class[p] := c; place_points[p] := key > 0;
-                     place_size[p] := (key > 0 | csize (m) | (- key) OVER 64); place_align[p] := (key > 0 | calign (m) | (- key) MOD 64);
+                     place_size[p] := (key > 0 | csize (m) | (- key) OVER 8 * 8); place_align[p] := (key > 0 | calign (m) |: ODD key | 16 | 8);
                      place_head_n[v] := TRUE
                 FI;
                 value_place[v - lo + 1] := p;
@@ -1012,7 +1017,7 @@ DEF
             OD;
             FOR pass TO 2 DO
               FOR p TO nplaces DO
-                IF (pass = 1 | place_points[p] | NOT place_points[p]) THEN off := round_up (off, place_align[p]); place_off[p] := off; off +:= place_size[p] FI
+                IF (pass = 1 | place_points[p] | NOT place_points[p]) THEN off := round_up (off, place_align[p]); place_off[p] := off; off := size_sum (off, place_size[p]) FI
               OD
             OD;
             FOR v FROM lo TO hi DO IF own_place_n[v] THEN value_off_n[v] := place_off[value_place[v - lo + 1]] FI OD
@@ -1028,17 +1033,17 @@ DEF
       IF jump_target_n[r] THEN off := round_up (off, 16); jb_off_n[r] := off; off +:= jmp_buf_size + 8 ELSE jb_off_n[r] := 0 FI;
       FOR k TO nslots OF rt DO
         INT m = slot_type_n (r, k); INT sz = (m = 0 | 8 | csize (m)), al = (m = 0 | 8 | calign (m));
-        off := round_up (off, al); slot_off_n[slot_base_n[r] + k] := off; off +:= (sz = 0 | 8 | sz)
+        off := round_up (off, al); slot_off_n[slot_base_n[r] + k] := off; off := size_sum (off, (sz = 0 | 8 | sz))
       OD;
       { the scratch areas lie before the values: the prologue's block zeroing covers them (step 3) }
-      off := round_up (off, 16); temp_off_n[r] := off; IF NOT heap_frame THEN off +:= 112 FI;
+      off := round_up (off, 16); temp_off_n[r] := off; IF NOT heap_frame THEN off := size_sum (off, 112) FI;
       values_start_n[r] := off;
       INT lo = first OF rt, hi = first OF rt + count OF rt - 1;
       FOR i FROM lo TO hi DO own_place_n[i] := has_own_place (i) OD;
       IF count OF rt > 0 AND (pic | is_activation (r) | TRUE) THEN value_ranges (r); share_places (r, off)   { (X129) }
       ELSE
         FOR i FROM lo TO hi DO
-          IF own_place_n[i] THEN INT m = value_mode (i); off := round_up (off, calign (m)); value_off_n[i] := off; off +:= csize (m); place_head_n[i] := TRUE FI
+          IF own_place_n[i] THEN INT m = value_mode (i); off := round_up (off, calign (m)); value_off_n[i] := off; off := size_sum (off, csize (m)); place_head_n[i] := TRUE FI
         OD
       FI;
       FOR i FROM lo TO hi DO
@@ -1078,6 +1083,43 @@ DEF
       declared routine where its declaration is elaborated.  In a session every routine is needed (and under --runtime,
       where this emitter writes no core: the runtime core is C text, whose emitter decides from its exports, X96) }
     [] BOOL live = needed_routines (instrs, routines, extra, pic OR runtime_unit, kept OF u);
+    { (X264) what this text cannot hold is refused, by name, before a line of a body is written (E-MODE-148): a value too large
+      to be laid out (`too_large` in CABI) or a name of one, in a routine that gets a body here; the values of such a
+      routine that are so together, or those that one of its units hands on (the arguments of a call, the record of a
+      task; a page more for what stands beside them there).  So no number that stands for more than itself gets into a
+      text.  (A mode that is declared and has no value or name in such a routine is left alone) }
+    STRING most_bytes = " takes " + w (c_size_most) + " bytes or more";
+    PROC refuse = (INT nd, STRING message) VOID:
+      BEGIN INT n = UPB refused; [1 : n + 1] DIAGNOSTIC more; more[1 : n] := refused; INT tk = (nd >= 1 AND nd <= nn | tok OF nodes[nd] | 0);
+            more[n + 1] := (severity_error, (tk > 0 | line OF toks[tk] | 0), (tk > 0 | column OF toks[tk] | 0), "E-MODE-148", message, tk); refused := more
+      END;
+    REF ModeMemo large_memo = new_memo; [0 : nm] BOOL large_told; FOR m FROM 0 TO nm DO large_told[m] := FALSE OD;
+    PROC holds = (INT m, INT nd) BOOL:   { whether a value of mode m, or what a name of it refers to, has a place; told once a mode }
+      BEGIN INT large = (m < 1 OR m > nm | 0 | too_large (t, large_memo, m));
+            IF NOT large_told[large] AND large > 0 THEN
+              large_told[large] := TRUE;
+              refuse (nd, "the mode " + mode_called (t, nodes, (INT k) STRING: symbols[k], large) + most_bytes + ": a native engine holds values of fewer")
+            FI;
+            large = 0
+      END;
+    FOR r TO nr DO
+      IF live[r] THEN
+        Routine rt = routines[r]; BOOL each := TRUE; INT widest := 0; INT lo = first OF rt, hi = first OF rt + count OF rt - 1;
+        FOR i FROM lo TO hi DO INT m = value_mode (i); IF NOT holds (m, node OF instrs[i]) THEN each := FALSE FI; IF csize (m) > widest THEN widest := csize (m) FI OD;
+        FOR k TO nslots OF rt DO INT m = slot_type_n (r, k); IF NOT holds (m, node OF rt) THEN each := FALSE FI; IF csize (m) > widest THEN widest := csize (m) FI OD;
+        IF NOT each THEN SKIP
+        ELIF frame_size_n[r] = c_size_most THEN refuse (node OF rt, "what this routine holds" + most_bytes + " together: a native engine holds fewer")
+        ELIF widest > (c_size_most - 4096) OVER (UPB extra + 8) THEN   { (one unit of so many operands may pass it) }
+          FOR i FROM lo TO hi DO
+            INT together := size_sum (4096, csize ((op OF instrs[i] = io_async | mode OF routines[a OF instrs[i]] | value_mode (i))));   { (a future's thunk holds the value) }
+            visit_operands (instrs[i], (INT q) INT: extra[q], (INT v) INT: BEGIN together := size_sum (together, round_up (csize (value_mode (v)), 16)); v END);
+            IF together = c_size_most THEN refuse (node OF instrs[i], "what this unit hands on, and what goes with it," + most_bytes + " together: a native engine holds fewer") FI
+          OD
+        FI
+      FI
+    OD;
+    IF UPB refused > 0 THEN (HEAP [1 : 0] CHAR, 0)
+    ELSE
     { (X252) whose positions this text writes: its own unit's, and in an object for linking those of other units' nodes that
       its code names }
     [] BOOL named = (linking | nodes_of_code (instrs, routines, BEGIN [1 : nr] BOOL h; FOR r TO nr DO h[r] := own_routine (r) AND live[r] OD; h END, nn)
@@ -1160,7 +1202,7 @@ DEF
       IF canon OF modes_n[m] = m THEN   { VOID too: a union's constituent or a routine's result refers to it }
         desc_at[m] := n OF rodata + 1;
         INT k = kind OF modes_n[m]; INT n = (k = mk_row | count OF modes_n[m] |: k = mk_struct OR k = mk_union | arity_of (m) | 0);
-        INT fl = (flat (m) | 1 | 0) + (has_scope (m) | 2 | 0) + (is_flex (m) | 4 | 0) + (bounded (m) | 8 | 0);
+        INT fl = (flat (m) | 1 | 0) + (has_scope (m) | 2 | 0) + (is_flex (m) | 4 | 0) + (bounded (m) | 8 | 0) + (may_point (m) | 0 | 16) + (needs_init (m) | 0 | 32) + (bound_slots (t, m) = 0 | 64 | 0);
         IF k = mk_struct OR k = mk_union THEN
           ro (("pa_fields_", w (m), ":")); FOR i TO n DO ro (("        .quad ", desc (kid_of (m, i)))) OD;
           IF k = mk_struct THEN ro (("pa_offsets_", w (m), ":")); FOR i TO n DO ro (("        .long ", w (offset_of_field (m, i)))) OD FI
@@ -2686,14 +2728,14 @@ DEF
     { where the truth values lie in a value of mode sm, a scalar or a structure: their byte offsets }
     PROC truths_in = (INT sm) INT:
       IF kd (sm) = mk_bool THEN 1
-      ELIF kd (sm) = mk_struct THEN INT n := 0; FOR f TO arity_of (cm (sm)) DO n +:= truths_in (kid_of (cm (sm), f)) OD; n
+      ELIF struct_of_truths (sm) THEN INT n := 0; FOR f TO arity_of (cm (sm)) DO n +:= truths_in (kid_of (cm (sm), f)) OD; n
       ELSE 0
       FI;
     PROC truth_offsets = (INT sm) REF [] INT:
       BEGIN REF [] INT offs = HEAP [1 : truths_in (sm)] INT; INT n := 0;
             PROC walk = (INT fm, INT base) VOID:
               IF kd (fm) = mk_bool THEN offs[n +:= 1] := base
-              ELIF kd (fm) = mk_struct THEN FOR f TO arity_of (cm (fm)) DO walk (kid_of (cm (fm), f), base + offset_of_field (fm, f)) OD
+              ELIF struct_of_truths (fm) THEN FOR f TO arity_of (cm (fm)) DO walk (kid_of (cm (fm), f), base + offset_of_field (fm, f)) OD
               FI;
             walk (sm, 0); offs
       END;
@@ -2941,7 +2983,7 @@ DEF
       the fields of a structure at any depth: whatever byte C gave, TRUE is 1 }
     PROC truths_at = (INT pm, INT off) VOID:
       IF kd (pm) = mk_bool THEN STRING at = w (off) + "(%r12)"; line (("        cmpb $0, ", at)); line (("        setne ", at))
-      ELIF kd (pm) = mk_struct THEN FOR f TO arity_of (cm (pm)) DO truths_at (kid_of (cm (pm), f), off + offset_of_field (pm, f)) OD
+      ELIF struct_of_truths (pm) THEN FOR f TO arity_of (cm (pm)) DO truths_at (kid_of (cm (pm), f), off + offset_of_field (pm, f)) OD
       FI;
     PROC emit_cb_adapter = (INT i, INT m) VOID:
       BEGIN INT c = cm (m); INT np = arity_of (c) - 1; INT rm = kid_of (c, np + 1);
@@ -5330,6 +5372,7 @@ DEF
           add (rodata);
           (buf OF all, n OF all)   { the text by its name, where it stands (HELDTEXT): the tool writes the file from it }
     END
+    FI   { (nothing refused) }
   END;
 
   SKIP

@@ -1069,11 +1069,26 @@ DEF
     [1 : nn] INT foreign_of; FOR q TO nn DO foreign_of[q] := 0 OD;
     PROC is_c_hole = (INT n) BOOL:
       IF n < 1 THEN FALSE ELIF kind OF nodes[n] /= nk_hole THEN FALSE ELSE INT ls = sym OF nodes[n]; (ls > 0 | symbols[ls] = "C" | FALSE) FI;
+    COMMENT (X264) what a C function is given and yields, and a C object, is laid out as C has it (CABI) by every engine: a
+      value that is too large for that is refused here, and values of one function that are so together COMMENT
+    REF ModeMemo large_memo = new_memo;
+    PROC c_sizes = (INT n) VOID:
+      BEGIN INT together := 4096; STRING most = whole (c_size_most, 0);   # (a page for what stands beside them in a frame) #
+            PROC judged = (INT m) VOID:
+              IF kind (m) = mk_proc THEN INT c = canonical (t, m); FOR i TO arity (t, c) DO judged (child (t, c, i)) OD
+              ELSE INT large = too_large (t, large_memo, m);
+                   IF large = 0 THEN together := size_sum (together, round_up (c_size_of (t, m), 16))
+                   ELSE error (n, "E-MODE-148", "the mode " + mode_called (t, nodes, (INT k) STRING: symbols[k], large) + " takes " + most + " bytes or more: a C function is given and yields values of fewer, and a C object has fewer")
+                   FI
+              FI;
+            judged (mode_of_unit[n]);
+            IF together = c_size_most THEN error (n, "E-MODE-148", "what this C function is given and yields, and what goes with it, takes " + most + " bytes or more together") FI
+      END;
     PROC foreign_routine = (INT n) INT:
       IF kind (mode_of_unit[n]) /= mk_proc THEN emit (io_skip, (mode_of_unit[n] > 0 | mode_of_unit[n] | int_mode), 0, 0, 0, n)   # (the coercer has refused it) #
       ELSE IF foreign_of[n] = 0 THEN
              INT home = unit_routine; INT r = new_routine (rk_routine, 0, n, mode_of_unit[n], home);
-             depth_of_routine[r] := depth_of_routine[home] + 1; queue (r); foreign_of[n] := r
+             depth_of_routine[r] := depth_of_routine[home] + 1; queue (r); foreign_of[n] := r; c_sizes (n)
            FI;
            INT r = foreign_of[n];
            emit (io_closure, mode_of_unit[n], r, 0, 4 * depth_to (parent OF routines[r]) + 2, n)
@@ -1414,7 +1429,7 @@ DEF
              that is not well formed is not lowered (E-MODE-2, X188c).  A cut at 64 steps lost the bounds below 32
              structures COMMENT
            PROC collect = (INT dn, INT m) VOID:
-             IF m > 0 THEN
+             IF (m > 0 | bound_slots (t, m) > 0 | FALSE) THEN   # (X264: a mode without a row has no bounds; its parts were walked all the same, 2 ** n of n structures of two) #
                INT cm = canonical (t, m); INT k = kind OF modes[cm]; INT dk = (dn = 0 | 0 | kind OF nodes[dn]);
                IF dk = nk_d_indicant THEN   # through its mode declaration, with that declarer #
                  INT md = (mode_of_node[dn] > 0 | decl OF modes[mode_of_node[dn]] | 0);
@@ -1490,7 +1505,7 @@ DEF
             FI
       END;
     PROC foreign_object = (INT n) INT:
-      BEGIN STRING text = symbols[hole_name (n)];
+      BEGIN STRING text = symbols[hole_name (n)]; c_sizes (n);
             emit (io_foreign_object, mode_of_unit[n], hole_name (n), ((UPB text >= 1 | text[1] = "&" | FALSE) | 0 | 1), 0, n)
       END;
     COMMENT (M3, 4.2) a hole of a declarations packet, `NEST PA68 "@pK facts"`: the value of place K of the module's object.
@@ -2028,16 +2043,11 @@ DEF
       the second mark, lend-row with c = 1: every truth byte of the row is made 1 where the function left another byte
       than 0 or 1 (spec/foreign_interface.md 3.1, 3.2, 12), behind `blocking end` where the call is marked BLOCKING.  The
       element's mode maps to C here (c_borrowed), so it is a finite tree of structures COMMENT
-    PROC holds_truth = (INT m) BOOL:
-      IF kind (m) = mk_bool THEN TRUE
-      ELIF kind (m) = mk_struct THEN BOOL any := FALSE; INT cm = canonical (t, m); FOR fi TO arity (t, cm) DO IF holds_truth (child (t, cm, fi)) THEN any := TRUE FI OD; any
-      ELSE FALSE
-      FI;
     PROC truths_behind = (INT v, INT n) VOID:
       IF (v > 0 | op OF instrs[v] = io_slice | FALSE) THEN
         INT row = a OF instrs[v]; INT vm = mode OF instrs[v];
         IF (c_borrowed (t, vm) = 1 | kind (mode OF instrs[row]) = mk_ref | FALSE) THEN
-          IF holds_truth (referent (vm)) THEN VOID (emit (io_lend_row, referent (vm), row, v, 1, n)) FI
+          IF c_holds_truth (t, referent (vm)) THEN VOID (emit (io_lend_row, referent (vm), row, v, 1, n)) FI
         FI
       FI;
     # a call of a hole: the enclosing routine's parameters, or explicit arguments #

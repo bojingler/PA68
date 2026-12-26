@@ -15,9 +15,11 @@ DEF
     (an operation takes those of the unit its text stands in); a program gives none: every node has the compilation's }
   { (V7b) vec_bodies: the program is compiled with --vec (a list but none): the entries of the eligible bodies of DPAR FOR
     loops (doc/vec/bodies.md, "The bodies of DPAR FOR loops") }
+  { (X264) refused: what the target cannot hold (a value whose size is no number of its instructions), which the caller reports;
+    there is no text then }
   PUB PROC generate_native_pic = (Target tg, Program p, ModeTable t, IrUnit u, BOOL runtime_unit, CheckSet checks, [] INT unit_checks, BOOL pic, STRING prefix, INT first_unit, [] STRING unit_prefix,
-                                  BOOL vec_bodies) HELDTEXT:
-    IF emitter OF tg = emitter_amd64_sysv THEN generate_amd64_sysv (tg, p, t, u, runtime_unit, checks, unit_checks, pic, prefix, first_unit, unit_prefix, vec_bodies)
+                                  BOOL vec_bodies, REF FLEX [] DIAGNOSTIC refused) HELDTEXT:
+    IF emitter OF tg = emitter_amd64_sysv THEN generate_amd64_sysv (tg, p, t, u, runtime_unit, checks, unit_checks, pic, prefix, first_unit, unit_prefix, vec_bodies, refused)
     ELSE (HEAP [1 : 0] CHAR, 0)   { (X186) one emitter: a case clause chooses among two units or more (RR 3.4.1.g) }
     FI;
 

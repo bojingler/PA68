@@ -1411,6 +1411,7 @@ A recursion with large activations takes more memory before it reaches the limit
 | the elements of a dimension of a row | `max int`; the bounds are any integers, and a dimension whose upper bound is less than its lower one has none | failure, class `implementation` |
 | a bound that a trim yields | an integer: `d + (u - l)`, worked out exactly | failure, class `implementation` |
 | the elements of one row | less than 2^47 bytes (the user address space of x86-64 Linux) | failure, class `resource exhaustion` |
+| a value that a native engine lays out, or that a C function is given or yields: [which](#values-of-two-gibibytes) | less than 2^31 - 16 bytes | static error (`E-MODE-148`) |
 | nesting depth of the source (brackets, clauses) | 1024 | static error (`E-SYN-1`) |
 
 ### Depths the coercer reaches
@@ -1418,7 +1419,6 @@ A recursion with large activations takes more memory before it reaches the limit
 | Resource | Limit | Exhaustion behaviour |
 |---|---|---|
 | the steps of one coercion: dereferencings, calls, rowings, widenings (see below) | 40 | static error (`E-MODE-110`) |
-| structures and rows inside one another in a value that is transput | 21 | static error (`E-MODE-110`) |
 | clauses inside one another whose yields are balanced, in a position that is not strong (see below) | 40 | static error (`E-MODE-127` for an operand, else `E-MODE-113`) |
 
 The message is that of a coercion or an operator that does not exist. It does not name the limit.
@@ -1432,14 +1432,14 @@ A uniting, a voiding or a straightening ends a coercion and is not counted.
 A value that is called, sliced, selected from or asked for its bounds may stand behind any number of names, and so may a
 routine that is called as a statement.
 
+An alternative of a choice clause may not. The clause has one mode, and what each alternative does to reach it is a
+coercion of at most 40 steps.
+
 #### Balanced clauses inside one another
 
 A choice clause counts one. A part of it that is a serial clause counts one more, and so does `BEGIN ... END` around it.
 
 As an operand `(b | 1 | ...)` therefore stands at most 20 deep in itself.
-
-The compiler's time and storage grow by a factor with every such level. A text far below the limit can already be more
-than the machine has.
 
 An operand always comes under the limit. In a meek, weak or soft position some texts do and others are taken at any
 depth.
@@ -1640,6 +1640,48 @@ With both stacks of one size every compiled engine gives such a unit the same st
 creator has used of its own where it runs the unit in place.
 
 A program that asks for enough meets no end, and its outcome is the Report's on every engine.
+
+### Values of two gibibytes
+
+#### What a native engine refuses
+
+The native engines are a program compiled natively, an object for linking, the interactive engine and its session. The
+size of a value and the offsets of its fields are signed numbers of 32 bits in their text.
+
+A mode whose value takes 2^31 - 16 bytes or more is refused (`E-MODE-148`). The message names the mode and the limit and
+stands at the first unit that needs the size.
+
+That is a unit whose value has the mode, is a name of it, or is a row of such elements or a name of one.
+
+#### What is taken
+
+A mode that is only declared is taken. So is one in a routine that a program does not need, because such a routine has
+no text. The interactive engine compiles every routine.
+
+A row's elements are not counted: a row is a descriptor, whatever its elements take together.
+
+#### Values that stand together
+
+The same limit holds for the values that one routine holds at once. It holds for what one unit hands on, with a page
+beside it: the arguments of a call, the values a task takes with it.
+
+The interactive engine gives each value of a program's outermost range a place of its own. So it can refuse a program
+there that is compiled natively.
+
+#### Through C and in the reference interpreter
+
+Through C the C compiler lays values out, and larger ones are made and used. The reference interpreter keeps the parts
+of a value one by one and has no such limit.
+
+So the engines differ in the values they can hold. A program that two of them take has the same values on both.
+
+#### C functions and C objects
+
+What a C function is given and yields, by value or behind a name, and a C object have the limit on every engine. So has
+what one function is given and yields together.
+
+So has a row that the reference interpreter lends to a C function: one of that many bytes is the failure
+`implementation`.
 
 ### Rows whose bounds lie far apart
 

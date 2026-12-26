@@ -7,6 +7,14 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-26
 
+- **X264d**: the front end ends for every text: a question about a mode is asked once for each mode, there and in the emitters. Unions
+  that contain each other took all the storage there is, or the compiler died, where `E-MODE-2` was due; so did a C function's
+  mode that holds itself. Legal texts did not end either: fourteen rowings behind fourteen names, sixteen choices inside one
+  another as an operand, eighteen unions each of all before it, ten structures of eight fields, each the one before
+  (`print` of it, or any mention of it natively). An operator of an outer range is hidden, and a union refused, behind any
+  number of names. Structures more than twenty deep are transput. `E-EFF-2` no longer hangs on which of two modes is used
+  first. A module text in `--supper` or `--point` stropping given with `-c` is refused; it became an object without an interface.
+  Values of a gibibyte are laid out natively, and one of two is refused by its mode's name (`E-MODE-148`).
 - **X264c**: nothing is dropped because a table of the front end is full. Two of the losses gave a wrong result without a word, on every
   engine. An error behind 100 warnings of the parser (100 semicolons before an `END`), or behind 200 of the coercer, was not
   told, and the program was compiled and run. A routine called as a statement behind 63 names or more (`REF REF ... PROC

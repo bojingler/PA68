@@ -89,53 +89,13 @@ DEF
             FOR k FROM n BY -1 TO 1 DO same_buf[k] := q; q := below_same[q] OD;
             n
       END;
-    COMMENT whether a value of the mode x is firmly coerced to the mode y: by dereferencing and deproceduring to y itself,
-      or to a mode y is united from (RR 6.1.1.A: firm is meek and united).  Two operators of one symbol whose operand modes
-      are related in this way, one to the other, are not independent (RR 7.1.1.d with 7.3.1): a formula could mean either.
-      Modes are compared as values, deflexed all the way (7.1.1.n: what a name refers to is deflexed; the parameters of
-      an operator are formal declarers, 4.6.1.b): `[] STRING` and `[] [] CHAR` are one mode there (X128) COMMENT
-    PROC firm_to = (INT x0, INT y) BOOL:
-      BEGIN INT x := canonical (t, x0); INT cy = canonical (t, y); INT dy = deflex (t, cy); BOOL found := FALSE, more := TRUE; INT steps := 0;
-            WHILE more AND NOT found AND steps <= nm OF t DO   # (X264: a chain that ends has every mode once; it was left after 64) #
-              steps +:= 1;
-              IF deflex (t, x) = dy THEN found := TRUE
-              ELIF kind OF (modes OF t)[cy] = mk_union AND kind OF (modes OF t)[x] = mk_union THEN   # (a union unites into one that has all its modes) #
-                BOOL all := arity (t, x) > 0;
-                FOR j TO arity (t, x) WHILE all DO
-                  BOOL among := FALSE; FOR i TO arity (t, cy) WHILE NOT among DO among := deflex (t, child (t, cy, i)) = deflex (t, child (t, x, j)) OD;
-                  all := among
-                OD;
-                found := all
-              ELIF kind OF (modes OF t)[cy] = mk_union THEN
-                INT dx = deflex (t, x);
-                FOR i TO arity (t, cy) WHILE NOT found DO found := deflex (t, child (t, cy, i)) = dx OD
-              FI;
-              INT kx = kind OF (modes OF t)[x];
-              IF kx = mk_ref OR (kx = mk_proc AND arity (t, x) = 1) THEN x := canonical (t, child (t, x, 1)) ELSE more := FALSE FI
-            OD;
-            found
-      END;
-    COMMENT (X219) firmly related (RR 7.1.1.k, l): one of the modes, or one constituent of it where it is a union, is firm
-      the other.  A union whose constituents are not all among the other's may still share one with it, or have one
-      that is firmly coerced to it (UNION (INT, BOOL) and UNION (INT, CHAR): INT unites to both) COMMENT
-    PROC firmly_related = (INT a, INT b) BOOL:
-      IF firm_to (a, b) OR firm_to (b, a) THEN TRUE
-      ELSE PROC by_constituent = (INT u, INT v) BOOL:
-             BEGIN INT cu = canonical (t, u); BOOL found := FALSE;
-                   IF kind OF (modes OF t)[cu] = mk_union THEN
-                     FOR i TO arity (t, cu) WHILE NOT found DO found := firm_to (child (t, cu, i), v) OD
-                   FI;
-                   found
-             END;
-           by_constituent (a, b) OR by_constituent (b, a)
-      FI;
     PROC operators_related = (INT p, INT r) BOOL:
       IF p < 1 OR r < 1 THEN FALSE
       ELSE INT cp = canonical (t, p), cr = canonical (t, r);
            IF kind OF (modes OF t)[cp] /= mk_proc OR kind OF (modes OF t)[cr] /= mk_proc THEN FALSE
            ELIF arity (t, cp) /= arity (t, cr) THEN FALSE
            ELSE BOOL all := TRUE;
-                FOR i TO arity (t, cp) - 1 WHILE all DO all := firmly_related (child (t, cp, i), child (t, cr, i)) OD;
+                FOR i TO arity (t, cp) - 1 WHILE all DO all := firmly_related (t, child (t, cp, i), child (t, cr, i)) OD;
                 all
            FI
       FI;

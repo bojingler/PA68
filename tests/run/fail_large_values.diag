@@ -1,0 +1,7 @@
+fail_large_values.a68:17:31: error E-MODE-148: the mode WHOLE takes 2147483632 bytes or more: a C function is given and yields values of fewer, and a C object has fewer
+fail_large_values.a68:18:40: error E-MODE-148: the mode WHOLE takes 2147483632 bytes or more: a C function is given and yields values of fewer, and a C object has fewer
+fail_large_values.a68:19:30: error E-MODE-148: the mode WHOLE takes 2147483632 bytes or more: a C function is given and yields values of fewer, and a C object has fewer
+fail_large_values.a68:20:56: error E-MODE-148: the mode WHOLE takes 2147483632 bytes or more: a C function is given and yields values of fewer, and a C object has fewer
+fail_large_values.a68:21:22: error E-MODE-148: the mode WHOLE takes 2147483632 bytes or more: a C function is given and yields values of fewer, and a C object has fewer
+fail_large_values.a68:22:21: error E-MODE-148: the mode WHOLE takes 2147483632 bytes or more: a C function is given and yields values of fewer, and a C object has fewer
+fail_large_values.a68:24:36: error E-MODE-148: what this C function is given and yields, and what goes with it, takes 2147483632 bytes or more together

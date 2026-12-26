@@ -172,8 +172,10 @@ One to three lines each, what is open and where its details are. What has been d
   (`long long long max int`) stay undeclared, and an interface does not record the switch.
 - [later] A `FILE` value made inside a deterministic body or a pure text (`REF FILE f = HEAP FILE`, a pure routine
   yielding one) is not `E-EFF-2`: only identifiers are judged. No way from it to transput was found (`E-EFF-4`, `E-CAP-1`).
-- [later] The front end's costs that grow faster than the text (a chain of structure modes, `E-ID-7`'s pairs of
-  operators, a mode nested deep): `doc/bootstrap.md`, "Where the tools' storage grows".
+- [later] The front end's costs that grow faster than the text (a chain of structure modes, for which the native emitter
+  takes many times the front end's storage, `E-ID-7`'s pairs of operators, a mode nested deep): `doc/bootstrap.md`, "Where
+  the tools' storage grows".
+- [later] `pa68nc --point -c` refuses a program that begins with a label named `MODULE`: it is taken for a module text.
 - [later] A conformity clause whose specifiers name two spellings of one mode (`PROC (STRING) VOID`, `PROC ([] CHAR)
   VOID`) never chooses the second: a warning for a specifier no value can reach (X225's review, F3).
 - [Beta 2] Under `--gnu`, `ANDTH` and `OREL` differ from GNU Algol 68's, where every operator binds more tightly and the second
@@ -213,12 +215,10 @@ One to three lines each, what is open and where its details are. What has been d
 - [Beta 2] The front end's time doubles with every access clause inside another: 22 of them take four seconds. The token
   form of the module rule asks every revelation around again (`module_named`, `call_named`, `revealed_by` in
   `src/syntax/compilation.a68`).
-- [Beta 2] A choice clause that is an operand inside a choice clause that is an operand costs the front end about four times
-  its time at every level.
 - [Beta 2] The coercer's depths (`spec/manifest.md` 10, "Depths the coercer reaches") are told as a coercion or an operator
   that does not exist: a message of their own, or no limit.
-- [Beta 2] A coercion that is refused takes the front end three times as long with every further name and rowing that can be
-  taken in any order (a name of a name ... of an integer for `[] [] ... CHAR`, eleven of each: a second).
+- [later] A generator's bounds are listed one by one: a structure with two rows of the one before it, n levels deep, has
+  2^n of them, and fourteen levels take the compiler seconds and gigabytes.
 - [later] `E-MOD-3` is said twice for one clash where a head reveals two clashing modules and an access clause then
   reveals that module; identifiers do the same.
 
@@ -245,6 +245,9 @@ One to three lines each, what is open and where its details are. What has been d
 
 ### Native emitter and optimiser
 
+- [Beta 2] A structure is moved word by word in the native text: one of a mebibyte is a quarter of a million instructions
+  at every copy, and the text of a routine that moves a hundred of them ends the compiler. A loop or a call above some size.
+- [later] Through C the C compiler's own time doubles with every level of structures or unions that name the one below twice.
 - [1.0] Debug information (`spec/observability.md` O-7, D141; X266): the language code, `#line` directives in the C text,
   for native programs the entities of O-7.2 and the package for gdb, with tests that compare what gdb shows with what the
   program prints.

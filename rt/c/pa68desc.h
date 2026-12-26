@@ -12,9 +12,13 @@ enum pa_kind { PA_K_VOID = 0, PA_K_INT, PA_K_REAL, PA_K_BOOL, PA_K_CHAR, PA_K_BI
 enum pa_desc_flags { PA_F_FLAT = 1,     /* a plain store copies a value completely (no row inside) */
                      PA_F_SCOPE = 2,    /* the value may carry an environ age (a name, routine or future inside) */
                      PA_F_FLEX = 4,     /* a flexible row: assignation replaces the descriptor */
-                     PA_F_BOUNDED = 8 };/* an assignation to a name of the mode compares a descriptor somewhere inside (RR 5.2.1.2.b,
+                     PA_F_BOUNDED = 8,  /* an assignation to a name of the mode compares a descriptor somewhere inside (RR 5.2.1.2.b,
                                            Case B): a row that is not flexible, or a structure or a flexible row that holds
                                            such a value.  A row of such elements has a ghost where it has none (pa68desc.c) */
+                     PA_F_PLAIN = 16,   /* (X264) said by the emitter, which asks every mode once; without them the runtime looks
+                                           for itself, part by part: no value of the mode holds a pointer the collector follows; */
+                     PA_F_ZEROS = 32,   /* storage of zeros is a generator's: no row and no character in it; */
+                     PA_F_UNBOUND = 64 };/* a generator of the mode has no bounds: no row in it */
 
 typedef struct pa_desc pa_desc;
 struct pa_desc {

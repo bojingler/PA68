@@ -1,0 +1,26 @@
+COMMENT (X264) what a C function is given and yields, by value, behind a name and through a routine it calls, and a C object are laid out
+  as C has them on every engine: a mode whose value takes 2147483632 bytes or more (sixteen fewer than two gibibytes) is
+  refused, E-MODE-148, and so are the values of one function that take so much together.  A structure of eight: 64 bytes, then
+  eight times as many at every letter; Half takes a gibibyte, Whole two COMMENT
+BEGIN
+  MODE A = STRUCT (INT p, q, r, s, t, u, v, w),
+    B = STRUCT (A p, q, r, s, t, u, v, w),
+    C = STRUCT (B p, q, r, s, t, u, v, w),
+    D = STRUCT (C p, q, r, s, t, u, v, w),
+    E = STRUCT (D p, q, r, s, t, u, v, w),
+    F = STRUCT (E p, q, r, s, t, u, v, w),
+    G = STRUCT (F p, q, r, s, t, u, v, w),
+    H = STRUCT (G p, q, r, s, t, u, v, w),
+    Half = STRUCT (H p, q, r, s, t, u, v, w),
+    Whole = STRUCT (Half p, q);
+  PROC (REF Half, INT) INT taken = NEST C "getpid";
+  PROC (Whole) INT by_value = NEST C "getpid";
+  PROC (REF Whole) INT behind_a_name = NEST C "getpid";
+  PROC (INT) Whole yielded = NEST C "getpid";
+  PROC (PROC (REF Whole) VOID, INT) VOID called_back = NEST C "getpid";
+  REF Whole object = NEST C "&environ";
+  Whole its_value = NEST C "environ";
+  PROC (REF Half, REF Half) INT two_names = NEST C "getpid";
+  PROC (Half, Half) INT together = NEST C "getpid";
+  print (("nothing of it runs", newline))
+END

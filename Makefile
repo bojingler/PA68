@@ -674,7 +674,10 @@ check-ffi: runtime $(S0)/pa68run $(S0)/pa68i $(FFI_LIBS)
 fuzz-ffi: runtime $(S0)/pa68run $(S0)/pa68i $(S0)/pa68jrun
 > mkdir -p $(FUZZ_OUT)/ffi
 > python3 tests/tools/ffi-gen.py --build $(S0) --seed $(SEED) --count $(COUNT) --jobs 16 --out $(FUZZ_OUT)/ffi
-check-native-run: runtime $(S0)/pa68run $(S0)/pa68jrun
+# (X264) values of a mebibyte to two gibibytes: laid out as their sizes say, or refused by name (E-MODE-148); the programs hold a
+# page or two of such a value, whatever its size
+check-native-run: runtime $(S0)/pa68run $(S0)/pa68jrun $(S0)/pa68ir
+> python3 tests/tools/sizes-check.py --tools $(S0) --jobs 8
 > python3 tests/tools/names-check.py --engine "$(S0)/pa68run --standard rt/prelude/standard.a68" --engine "$(S0)/pa68crun --standard rt/prelude/standard.a68" \
 >   --engine "$(S0)/pa68nrun --standard rt/prelude/standard.a68" --engine "$(S0)/pa68nrun --opt --standard rt/prelude/standard.a68" --engine "$(S0)/pa68jrun --standard rt/prelude/standard.a68" \
 >   --session "$(S0)/pa68i --standard rt/prelude/standard.a68" --session "$(S0)/pa68i --native --standard rt/prelude/standard.a68"
@@ -2367,7 +2370,7 @@ check-scope: $(S0)/pa68scope
 check-coerce: runtime $(S0)/pa68coerce $(S0)/pa68run
 > python3 tests/tools/golden-check.py --tool $(S0)/pa68coerce --ext .coerce --flags "--standard rt/prelude/standard.a68" tests/coerce
 # (X264) nothing is dropped because a table is full: the steps of a coercion, modes behind many names, a union's modes, an error
-# behind many warnings; and modes that lead to themselves
+# behind many warnings; and every question about a mode is asked once: modes that lead to themselves, modes that name another twice
 > python3 tests/tools/room-check.py --interpreter "$(S0)/pa68run" --compiler "$(S0)/pa68nrun" --jobs 12
 > python3 tests/tools/corpus-check.py --tool $(S0)/pa68coerce --prereq $(PREREQ) --flags "--standard rt/prelude/standard.a68" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/coerce/corpus-allow.txt --jobs $(CHECK_JOBS)

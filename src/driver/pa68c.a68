@@ -58,16 +58,19 @@ BEGIN
   Cpu cpu = cpu OF tg;
   # (M3) the interfaces this compilation reads are of its engine and its target; with --module it writes one #
   COMMENT (M3) whether the text is a module text: its first symbol behind the pragmats, read as the compiler reads the
-    source (a Markdown document's code blocks, D25; the stropping given) is MODULE.  A particular program given with -c is
-    compiled as one COMMENT
-  PROC module_text = (STRING file, STRING text) BOOL:
-    BEGIN LEXOPTIONS o := options; markdown OF o := markdown_source (file, text);
-          regime OF o := regime_upper;   # (as every compilation that accesses it reads a module: the stroppings of a program are refused below) #
+    source (a Markdown document's code blocks, D25) is MODULE.  A particular program given with -c is compiled as one.
+    The text is read in the stropping of every compilation that accesses it, and (X264) in the one given: a module text in a
+    program's stropping is refused below, and was compiled as a program, to an object without an interface COMMENT
+  PROC module_text = (STRING file, STRING text, INT regime) BOOL:
+    BEGIN LEXOPTIONS o := options; markdown OF o := markdown_source (file, text); regime OF o := regime;
           LEXRESULT r = lex (text, o); [] TOKEN tk = tokens OF r; INT k := LWB tk;
           WHILE (k <= UPB tk | kind OF tk[k] = tk_pragmat | FALSE) DO k +:= 1 OD;
           (k <= UPB tk | kind OF tk[k] = tk_module | FALSE)
     END;
-  IF module_unit THEN module_unit := module_text (program, read_or_die (program, 2)) FI;
+  IF module_unit THEN
+    STRING text = read_or_die (program, 2);
+    module_unit := module_text (program, text, regime_upper) OR module_text (program, text, (point_stropping | regime_point | regime OF options))
+  FI;
   # (M3, design 4.1) the abi: the interface's format, this compiler's version and the runtime's header, as one hash #
   for_linking := module_unit; interface_abi := text_digest ((interface_format, pa68_version, c_header_hash))[1 : 16];
   interface_engine := (native | "native " | "c ") + name OF tg;
@@ -141,7 +144,9 @@ BEGIN
   STRING interface_text = (module_unit | write_interface (p, t, u, id, sc, lend_facts OF e, mode_of_unit OF c, operator_of OF c, program, read_or_die (program, 2), output, native, name OF tg, gnu OF options, check_bits_of (checks)) | "");
   [1 : 0] STRING no_unit_prefixes;   # (a whole program: every routine under the one prefix) #
   BOOL vec_bodies = vec_given AND vec_list /= "none";   # (V7b) the entries of the eligible bodies (doc/vec/bodies.md, "The bodies of DPAR FOR loops") #
-  HELDTEXT generated = (native | generate_native_pic (tg, p, t, u, runtime_unit, checks, unit_checks, FALSE, whole_prefix, 1, no_unit_prefixes, vec_bodies) | generate_c (p, t, u, runtime_unit, checks, unit_checks, tg));
+  FLEX [1 : 0] DIAGNOSTIC refused;   # (X264) what the native emitter cannot lay out #
+  HELDTEXT generated = (native | generate_native_pic (tg, p, t, u, runtime_unit, checks, unit_checks, FALSE, whole_prefix, 1, no_unit_prefixes, vec_bodies, refused) | generate_c (p, t, u, runtime_unit, checks, unit_checks, tg));
+  IF UPB refused > 0 THEN report (units OF p, refused); terminate (compile_status (UPB refused, 0)) FI;
   # the libraries of the program's link pragmats (spec/foreign_interface.md 7): a line each at the head of the text, a
     comment to the assembler and the C compiler, which the wrappers pa68nc and pa68cc read for the linker #
   [] STRING libraries = link_libraries (nodes OF p, symbols OF p);

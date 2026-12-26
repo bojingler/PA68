@@ -414,7 +414,7 @@ def self_test(tree, doc, options, frozen):
         ("a number given to another condition", {doc: retitled("E-EFF-3", "a file inside a body")}, "a number keeps its meaning"),
         ("two codes whose meanings change places", {doc: retitled("E-EFF-3", title("E-EFF-5"), retitled("E-EFF-5", title("E-EFF-3")))}, "that is the title of E-EFF-5"),
         ("a number given to another condition, in the list too", {doc: retitled("E-EFF-3", "a file inside a body"), frozen: in_list(title("E-EFF-3"), "a file inside a body")}, "is closed and has changed"),
-        ("a warning that becomes a refusal", {doc: text.replace("| `W-vec` |", "| `E-MODE-148` |"), frozen: open_block("E-MODE-148 told - " + title("W-vec") + "\n")}, "W-vec and E-MODE-148 have one title"),
+        ("a warning that becomes a refusal", {doc: text.replace("| `W-vec` |", "| `E-MODE-199` |"), frozen: open_block("E-MODE-199 told - " + title("W-vec") + "\n")}, "W-vec and E-MODE-199 have one title"),
         ("a failure with another status", {doc: row_edit("F-bounds", 2, "70")}, "F-bounds ends with the status 70"),
         ("a new code without a line", {doc: text.replace("| `E-EFF-9` |", "| `E-EFF-101` | **a new refusal** | effects | — |\n| `E-EFF-9` |")}, "E-EFF-101 has a row in"),
         ("a new number below 100 of ours", {frozen: open_block("E-EFF-10 told - a new refusal\n")}, "E-EFF-10 is a new number below 100"),

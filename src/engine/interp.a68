@@ -247,12 +247,20 @@ DEF
       them apart COMMENT
     PROC alike = (REF Era e, INT a0, INT b0) BOOL:
       BEGIN ModeTable ot = t OF e; REF [] STRING osyms = symbols OF e;
+            COMMENT (X264) the pairs taken for alike so far, and those found not to be.  A pair stays taken for alike behind its
+              own comparison: the answer is TRUE only where nothing at all tells two modes apart.  Where a constituent of a union
+              has no match in the one it was held against, what was taken for alike on the way is forgotten, and that
+              pair is told apart for good (what was assumed could only have helped it).  So every pair is compared once and once
+              more for each that is told apart; it was compared for every way that leads to it COMMENT
             REF [] INT pa := HEAP [1 : 16] INT, pb := HEAP [1 : 16] INT; INT np := 0;
+            REF [] INT ua := HEAP [1 : 16] INT, ub := HEAP [1 : 16] INT; INT nu := 0;
             PROC sym_alike = (INT x, INT y) BOOL: (x > 0 AND y > 0 | osyms[x] = symbols[y] | x = y);
             PROC same = (INT a1, INT b1) BOOL:
-              BEGIN INT a = canonical (ot, a1), b = canonical_of (b1); BOOL assumed := FALSE;
+              BEGIN INT a = canonical (ot, a1), b = canonical_of (b1); BOOL assumed := FALSE, apart := FALSE; INT before = np;
                     FOR q TO np WHILE NOT assumed DO assumed := (pa[q] = a | pb[q] = b | FALSE) OD;
+                    FOR q TO nu WHILE NOT (assumed OR apart) DO apart := (ua[q] = a | ub[q] = b | FALSE) OD;
                     IF assumed THEN TRUE
+                    ELIF apart THEN FALSE
                     ELSE ModeEntry x = (modes OF ot)[a], y = modes[b];
                          IF kind OF x /= kind OF y OR size OF x /= size OF y OR flags OF x /= flags OF y OR count OF x /= count OF y THEN FALSE
                          ELSE IF np = UPB pa THEN
@@ -266,7 +274,14 @@ DEF
                               ELSE
                                 FOR i TO n WHILE ok DO ok := (sym_alike (child_sym (ot, a, i), child_sym (t, b, i)) | same (child (ot, a, i), child (t, b, i)) | FALSE) OD
                               FI;
-                              np -:= 1;
+                              IF NOT ok THEN
+                                np := before;
+                                IF nu = UPB ua THEN
+                                  REF [] INT ma = HEAP [1 : 2 * nu] INT, mb = HEAP [1 : 2 * nu] INT;
+                                  FOR q TO nu DO ma[q] := ua[q]; mb[q] := ub[q] OD; ua := ma; ub := mb
+                                FI;
+                                nu +:= 1; ua[nu] := a; ub[nu] := b
+                              FI;
                               ok
                          FI
                     FI
@@ -277,15 +292,7 @@ DEF
     PROC is_flex = (INT m) BOOL: BEGIN INT cm = canonical_of (m); kind OF modes[cm] = mk_row AND flags OF modes[cm] = 1 END;
     PROC dims_of_mode = (INT m) INT: BEGIN INT cm = canonical_of (m); (kind OF modes[cm] = mk_row | count OF modes[cm] | 0) END;
     # the bound slots a generator carries for a mode: two per dimension of a row then its element's, a structure's fields in order #
-    COMMENT (X188) as deep as the mode goes: rows and structures make no cycle of a well-formed mode (RR 7.4), and the
-      lowering refuses one that is not; a cut at 64 levels moved every slot below it COMMENT
-    PROC slots_of_mode = (INT m) INT:
-      BEGIN INT cm = canonical_of (m); INT k = kind OF modes[cm];
-            IF k = mk_row THEN 2 * count OF modes[cm] + slots_of_mode (child (t, cm, 1))
-            ELIF k = mk_struct THEN INT s := 0; FOR i TO count OF modes[cm] DO s +:= slots_of_mode (child (t, cm, i)) OD; s
-            ELSE 0
-            FI
-      END;
+    PROC slots_of_mode = (INT m) INT: bound_slots (t, m);
     INT int_width = 19, real_width = 15, exp_width = 3;
     # 2^63 - 1, built without assuming the host's INT size (the engine also runs on itself, where INT is 64-bit) #
     LONG INT max_long = BEGIN LONG INT p := LENG 1; TO 62 DO p := p * LENG 2 OD; p - LENG 1 + p END;
@@ -1833,7 +1840,8 @@ DEF
                    FI
                  OD;
                  PROC thing_at = (INT j, INT k) REF Cell: (thing_row[j] IS REF RowVal (NIL) | thing_cell[j] | nth_cell (thing_row[j], k));
-                 PROC thing_bytes = (INT j) INT: thing_n[j] * value_bytes (thing_mode[j]);
+                 PROC bytes_of_many = (INT n, INT es) INT: (n > c_size_most OVER es | c_size_most | n * es);   # (X264) c_size_most: that and more, a product the first stage's integers do not hold #
+                 PROC thing_bytes = (INT j) INT: bytes_of_many (thing_n[j], value_bytes (thing_mode[j]));
                  # the storage lent: what lies in it (a row's cells or one cell), where, the bytes and the mode of an element, how many, whether to take it back #
                  [1 : 2 * c + 1] REF RowVal lent_row; [1 : 2 * c + 1] REF Cell lent_cell; [1 : 2 * c + 1] TINT lent_to; [1 : 2 * c + 1] INT lent_bytes, lent_mode, lent_n;
                  [1 : 2 * c + 1] BOOL lent_struct, written; INT nlent := 0;
@@ -1867,7 +1875,8 @@ DEF
                            FI
                          OD;
                          IF at = tint_zero THEN
-                           at := foreign_storage ((n * es > 16 | n * es | 16));
+                           INT bytes = bytes_of_many (n, es);
+                           at := (bytes = c_size_most | tint_zero | foreign_storage ((bytes > 16 | bytes | 16)));
                            IF at = tint_zero THEN no_storage := TRUE
                            ELSE FOR k TO n DO value_to_c (foreign_offset (at, (k - 1) * es), em, v OF thing_at (j, k)) OD;
                                 nlent +:= 1; lent_row[nlent] := thing_row[j]; lent_cell[nlent] := thing_cell[j]; lent_to[nlent] := at; lent_bytes[nlent] := es; lent_mode[nlent] := em;

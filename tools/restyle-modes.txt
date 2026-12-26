@@ -20,6 +20,7 @@ UNIT Unit
 PROGRAM Program
 # src/sema
 MODEENTRY ModeEntry
+MODEMEMO ModeMemo
 MODETABLE ModeTable
 MODESTORE ModeStore
 IDENTRESULT IdentResult

@@ -8,9 +8,27 @@ MODULE CABI =
 ACCESS LEXER, SKELETON, PARSER, COMPILATION, MODES
 DEF
 
-  { ---- the layout of the C representation (doc/cabi.md): size and alignment of every mode ---- }
-  PUB PROC c_size_of = (ModeTable t, INT m) INT:   { bytes of a value, by the kind of the mode (the codes of modes.a68 in order) }
-    BEGIN INT cm = canonical (t, m); INT k = kind_of_mode (t, cm); INT size = size OF (modes OF t)[cm];
+  { ---- the layout of the C representation (doc/cabi.md): size and alignment of every mode ----
+    (X264) Each is worked out once a mode and kept in the mode table: thirty unions, each of two structures of the one before it,
+    are a value of a few hundred bytes, and were 2 ** 30 questions.  A size below c_size_most is exact, and
+    c_size_most stands for itself and all beyond it: 2 ** 31 - 16, the largest number that round_up leaves as it is for
+    every alignment and forms without passing the integers of the bootstrap stage, which are also those of an x86-64
+    displacement.  A sum of sizes is made with size_sum.  Whoever puts a size or an offset into a text or into storage
+    refuses a mode that has none (too_large below) before he computes with it }
+  PUB INT c_size_most = 2147483632;
+  PUB PURE PROC size_sum = (INT a, INT b) INT: (a > c_size_most - b | c_size_most | a + b);
+  PUB PROC c_size_of = (ModeTable t, INT m) INT:   { bytes of a value }
+    BEGIN INT cm = canonical (t, m); REF [] INT known = memo_room (t, c_sizes OF t);   { (a size and one more: a void value has none) }
+          IF known[cm] = 0 THEN INT size = size_anew (t, cm); known[cm] := size + 1 FI;
+          known[cm] - 1
+    END;
+  PUB PROC c_align_of = (ModeTable t, INT m) INT:
+    BEGIN INT cm = canonical (t, m); REF [] INT known = memo_room (t, c_aligns OF t);
+          IF known[cm] = 0 THEN INT align = align_anew (t, cm); known[cm] := align FI;
+          known[cm]
+    END;
+  PROC size_anew = (ModeTable t, INT cm) INT:   { by the kind of the mode (the codes of modes.a68 in order) }
+    BEGIN INT k = kind_of_mode (t, cm); INT size = size OF (modes OF t)[cm];
           INT eff = (size = 100 | 0 | size);
           INT word = (eff = -1 | 4 |: eff = -2 | 2 |: eff = -3 | 1 |: eff > 0 | 16 | 8);   { an integral or word value of the size }
           CASE k IN
@@ -21,12 +39,12 @@ DEF
           OUT 8
           ESAC
     END;
-  PUB PROC c_align_of = (ModeTable t, INT m) INT:
-    BEGIN INT cm = canonical (t, m); INT k = kind_of_mode (t, cm); INT size = size OF (modes OF t)[cm];
+  PROC align_anew = (ModeTable t, INT cm) INT:
+    BEGIN INT k = kind_of_mode (t, cm); INT size = size OF (modes OF t)[cm];
           INT eff = (size = 100 | 0 | size);
           PROC widest_field = (INT least) INT: BEGIN INT a := least; FOR i TO arity (t, cm) DO INT fa = c_align_of (t, child (t, cm, i)); IF fa > a THEN a := fa FI OD; a END;
           CASE k IN
-            (eff > 0 | 16 | c_size_of (t, m)), (eff > 0 | 16 |: eff = -1 | 4 | 8), 1, 4, (eff > 0 | 16 | c_size_of (t, m)), 8, 1,   { INT REAL BOOL CHAR BITS BYTES VOID }
+            (eff > 0 | 16 | c_size_of (t, cm)), (eff > 0 | 16 |: eff = -1 | 4 | 8), 1, 4, (eff > 0 | 16 | c_size_of (t, cm)), 8, 1,   { INT REAL BOOL CHAR BITS BYTES VOID }
             8, 8, 8, 8, 8,                                                                                                  { FORMAT FILE CHANNEL REF row }
             widest_field (1), widest_field (4), 8, 8                                                                        { STRUCT UNION PROC FUT }
           OUT 8
@@ -37,20 +55,20 @@ DEF
     BEGIN INT cm = canonical (t, m); INT off := 0;
           FOR i TO f DO
             INT fm = child (t, cm, i); off := round_up (off, c_align_of (t, fm));
-            IF i < f THEN off +:= c_size_of (t, fm) FI
+            IF i < f THEN off := size_sum (off, c_size_of (t, fm)) FI
           OD;
           off
     END;
   PROC struct_size = (ModeTable t, INT cm) INT:
     BEGIN INT n = arity (t, cm); INT off := 0;
-          FOR i TO n DO INT fm = child (t, cm, i); off := round_up (off, c_align_of (t, fm)) + c_size_of (t, fm) OD;
+          FOR i TO n DO INT fm = child (t, cm, i); off := size_sum (round_up (off, c_align_of (t, fm)), c_size_of (t, fm)) OD;
           round_up (off, c_align_of (t, cm))
     END;
   PUB PROC union_payload = (ModeTable t, INT m) INT:   { the tag is an int32 at 0; the payload follows at its alignment }
     BEGIN INT cm = canonical (t, m); INT a := 4; FOR i TO arity (t, cm) DO INT fa = c_align_of (t, child (t, cm, i)); IF fa > a THEN a := fa FI OD; round_up (4, a) END;
   PROC union_size = (ModeTable t, INT cm) INT:
     BEGIN INT biggest := 0; FOR i TO arity (t, cm) DO INT s = c_size_of (t, child (t, cm, i)); IF s > biggest THEN biggest := s FI OD;
-          round_up (union_payload (t, cm) + biggest, c_align_of (t, cm))
+          round_up (size_sum (union_payload (t, cm), biggest), c_align_of (t, cm))
     END;
 
   { ---- which bytes of a C representation are values (spec/foreign_interface.md 3.1; decision D72).  The others, the
@@ -70,13 +88,32 @@ DEF
           walk (m, 0)
     END;
 
-  PUB PROC c_padded = (ModeTable t, INT m) BOOL:   { whether the C representation of m has a byte that is no value }
-    BEGIN INT n = c_size_of (t, m);
-          IF n <= 0 THEN FALSE
-          ELSE [0 : n - 1] BOOL value; FOR b FROM 0 TO n - 1 DO value[b] := FALSE OD;
-               c_value_bytes (t, m, value);
-               BOOL padded := FALSE; FOR b FROM 0 TO n - 1 DO IF NOT value[b] THEN padded := TRUE FI OD;
-               padded
+  { (X264) the two questions about the bytes of a C representation, each mode asked once }
+  PUB PROC c_padded = (ModeTable t, INT m) BOOL:   { whether it has a byte that is no value: behind a long double's ten, or beside a structure's fields }
+    (m < 1 | FALSE | mode_reaches (t, c_gaps OF t, m, (INT c) INT:
+      IF kind_of_mode (t, c) = mk_struct THEN
+        INT fields := 0; FOR i TO arity (t, c) DO fields := size_sum (fields, c_size_of (t, child (t, c, i))) OD; (fields < c_size_of (t, c) | 2 | 1)
+      ELSE (kind_of_mode (t, c) = mk_real AND c_size_of (t, c) = 16 | 2 | 0)
+      FI));
+  PUB PROC c_holds_truth = (ModeTable t, INT m) BOOL:   { whether it is a truth value or a structure with one }
+    (m < 1 | FALSE | mode_reaches (t, c_truths OF t, m, (INT c) INT:
+      (kind_of_mode (t, c) = mk_bool | 2 |: kind_of_mode (t, c) = mk_struct | 1 | 0)));
+  { (X264) the mode by which a value of mode m, or what a name of mode m refers to, is too large to be laid out: one of
+    c_size_most bytes and more, m itself or a part whose storage goes with it (a field, the elements of a row); 0 where
+    there is none.  The memo is the asker's (new_memo) }
+  PUB PROC too_large = (ModeTable t, REF ModeMemo memo, INT m) INT:
+    BEGIN PROC look = (INT c) INT:
+            BEGIN INT k = kind_of_mode (t, c); (c_size_of (t, c) = c_size_most | 2 |: k = mk_row OR k = mk_struct | 1 | 0) END;
+          INT at := (m < 1 | 0 | canonical (t, m));
+          IF (at > 0 | kind_of_mode (t, at) = mk_ref | FALSE) THEN at := canonical (t, child (t, at, 1)) FI;
+          IF at = 0 THEN 0
+          ELIF NOT mode_reaches (t, memo, at, look) THEN 0
+          ELSE WHILE c_size_of (t, at) < c_size_most DO   { into the first part that has one, down to it }
+                 INT part := 0;
+                 FOR i TO arity (t, at) WHILE part = 0 DO INT c = canonical (t, child (t, at, i)); IF mode_reaches (t, memo, c, look) THEN part := c FI OD;
+                 at := part
+               OD;
+               at
           FI
     END;
 

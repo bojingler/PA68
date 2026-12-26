@@ -7,5 +7,9 @@ echo "-- towers (bounds that generate their own modes again)"; step "$NC" -c tow
 echo "-- outer"; step "$NC" -c outer.a68 -o outer.o
 echo "-- labelled (a label and a completer directly in the prelude: E-SYN-54, D123, D124)"; step "$NC" -c labelled.a68 -o labelled.o
 echo "-- the stroppings of a particular program"; step "$NC" --point -c plain.a68 -o plain2.o; step "$NC" --supper -c plain.a68 -o plain3.o
+echo "-- a module text written in them (X264: it was compiled as a program, to an object without an interface)"
+printf 'module Low =\ndef pub int three = 3; skip fed\n' > low.a68   # (written here: the house style knows no small reserved words)
+step "$NC" --point -c pointed.a68 -o pointed.o; step "$NC" --supper -c low.a68 -o low.o
+for o in pointed.o low.o; do [ ! -e $o ] || echo "$o is there"; done
 echo "-- a particular program given beside a packet compiled for linking"; step "$NC" -c --prelude program_given.a68 plain.a68 -o plain4.o
 echo "-- fine"; prog fine.a68; go

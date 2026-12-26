@@ -27,6 +27,8 @@ There is one `pa_desc` for each canonical mode (`rt/c/pa68desc.h`). It has
 - the kind, size, alignment and number of components;
 - flags: a plain store copies the value (`PA_F_FLAT`), it may carry an age (`PA_F_SCOPE`), it is flexible (`PA_F_FLEX`),
   an assignation compares bounds (`PA_F_BOUNDED`);
+- flags for the runtime's own questions: no pointer in a value (`PA_F_PLAIN`), zeros are a new value (`PA_F_ZEROS`), a
+  generator has no bounds (`PA_F_UNBOUND`);
 - the place of a union's value, and the offsets of a structure's fields;
 - the descriptors of the element, the components, and the deflexed mode;
 - the spelling of the mode.
@@ -94,6 +96,17 @@ order:
 3. the places of declarations;
 4. scratch areas;
 5. the places of values: first those that may point, then the plain ones.
+
+### How large it can be
+
+A size, an offset and the extent of a frame are signed numbers of 32 bits in the text. `c_size_most` in
+`src/backend/cabi.a68` is the first size that has none, 2^31 - 16.
+
+A size of that much and more is `c_size_most`, and `size_sum` adds sizes so that no sum passes it. A number that stands
+for more than itself gets into no text.
+
+The emitter refuses such a mode, such a frame and such an argument area before it writes a body (`E-MODE-148`). What
+that means for a program is in [the manifest](../../spec/manifest.md#values-of-two-gibibytes).
 
 ### Registers
 

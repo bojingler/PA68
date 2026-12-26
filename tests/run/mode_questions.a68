@@ -1,0 +1,55 @@
+COMMENT mode_questions - legal texts whose modes, coercions and choices lead to one question in many ways: each is asked once.
+  Twenty-four structures, each of two of the one before it: a value would have 2 ** 25 parts, and none is made (a name that is
+  NIL, a row without elements, a parameter of a C function in a branch not taken); a routine that is not called prints and
+  reads a value of the thirteenth.  Twenty-four structures inside one another, printed.  Fourteen rowings behind fourteen
+  names, which can be done in 2 ** 28 orders.  Sixteen choices inside one another as an operand.  Unions, each of all
+  before it COMMENT
+BEGIN
+  MODE MAA = STRUCT (CHAR c, d), MAB = STRUCT (MAA a, b), MAC = STRUCT (MAB a, b), MAD = STRUCT (MAC a, b),
+       MAE = STRUCT (MAD a, b), MAF = STRUCT (MAE a, b), MAG = STRUCT (MAF a, b), MAH = STRUCT (MAG a, b),
+       MAI = STRUCT (MAH a, b), MAJ = STRUCT (MAI a, b), MAK = STRUCT (MAJ a, b), MAL = STRUCT (MAK a, b),
+       MAM = STRUCT (MAL a, b), MAN = STRUCT (MAM a, b), MAO = STRUCT (MAN a, b), MAP = STRUCT (MAO a, b),
+       MAQ = STRUCT (MAP a, b), MAR = STRUCT (MAQ a, b), MAS = STRUCT (MAR a, b), MAT = STRUCT (MAS a, b),
+       MAU = STRUCT (MAT a, b), MAV = STRUCT (MAU a, b), MAW = STRUCT (MAV a, b), MAX = STRUCT (MAW a, b),
+       MAY = STRUCT (MAX a, b);
+  REF MAY nothing = NIL;
+  REF [] MAY none = HEAP [1 : 0] MAY;
+  PROC (REF MAY) INT given = NEST C "abs";
+  PROC never = (REF MAM v) VOID: BEGIN print ((v, newline)); read (v) END;
+  IF NOT (nothing IS NIL) THEN INT k; read (k); print (given (nothing) + k) FI;
+  print ((nothing IS NIL, whole (UPB none, 2), newline));
+
+  MODE Xa = STRUCT (INT i), Xb = STRUCT (Xa a), Xc = STRUCT (Xb a), Xd = STRUCT (Xc a), Xe = STRUCT (Xd a),
+       Xf = STRUCT (Xe a), Xg = STRUCT (Xf a), Xh = STRUCT (Xg a), Xi = STRUCT (Xh a), Xj = STRUCT (Xi a),
+       Xk = STRUCT (Xj a), Xl = STRUCT (Xk a), Xm = STRUCT (Xl a), Xn = STRUCT (Xm a), Xo = STRUCT (Xn a),
+       Xp = STRUCT (Xo a), Xq = STRUCT (Xp a), Xr = STRUCT (Xq a), Xs = STRUCT (Xr a), Xt = STRUCT (Xs a),
+       Xu = STRUCT (Xt a), Xv = STRUCT (Xu a), Xw = STRUCT (Xv a), Xx = STRUCT (Xw a);
+  Xx deep; i OF a OF a OF a OF a OF a OF a OF a OF a OF a OF a OF a OF a OF a OF a OF a OF a OF a OF a OF a OF a OF a OF a OF a OF deep := 24;
+  print ((deep, newline));
+
+  INT v0 := 7;
+  REF INT v1 := v0;
+  REF REF INT v2 := v1;
+  REF REF REF INT v3 := v2;
+  REF REF REF REF INT v4 := v3;
+  REF REF REF REF REF INT v5 := v4;
+  REF REF REF REF REF REF INT v6 := v5;
+  REF REF REF REF REF REF REF INT v7 := v6;
+  REF REF REF REF REF REF REF REF INT v8 := v7;
+  REF REF REF REF REF REF REF REF REF INT v9 := v8;
+  REF REF REF REF REF REF REF REF REF REF INT v10 := v9;
+  REF REF REF REF REF REF REF REF REF REF REF INT v11 := v10;
+  REF REF REF REF REF REF REF REF REF REF REF REF INT v12 := v11;
+  REF REF REF REF REF REF REF REF REF REF REF REF REF INT v13 := v12;
+  REF REF REF REF REF REF REF REF REF REF REF REF REF REF INT v14 := v13;
+  [] [] [] [] [] [] [] [] [] [] [] [] [] [] REF REF REF REF REF REF REF REF REF REF REF REF REF REF INT rowed = v14;
+  print ((whole (INT (rowed[1][1][1][1][1][1][1][1][1][1][1][1][1][1]), 0), newline));
+
+  BOOL b := TRUE;
+  print ((whole (1 + (b | (b | (b | (b | (b | (b | (b | (b | (b | (b | (b | (b | (b | (b | (b | (b | 1 | 2) | 2) | 2) | 2) | 2) | 2) | 2) | 2) | 2) | 2) | 2) | 2) | 2) | 2) | 2) | 2), 0), newline));
+
+  MODE Ua = UNION (INT, BOOL), Ub = UNION (Ua, CHAR), Uc = UNION (Ua, Ub, REAL), Ud = UNION (Ua, Ub, Uc, STRING), Ue = UNION (Ua, Ub, Uc, Ud, BITS);
+  Ue u := Ud (Uc (Ub (Ua (5)))); Uc below := "x";
+  print (((u | (Ub x): (x | (INT i): whole (i, 0) | "?") | "??"), newline)); u := below;
+  print (((u | (CHAR x): x | "?"), newline))
+END

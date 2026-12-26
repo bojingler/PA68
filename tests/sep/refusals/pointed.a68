@@ -1,0 +1,5 @@
+.MODULE .POINTED =
+.DEF
+  .PUB .INT THREE = 3;
+  .SKIP
+.FED

@@ -28,12 +28,18 @@ DEF
     the record is a name of a flexible row and an integer a name of an integer, as the fields were before; the standard
     mode numbers are set where the table is made and never changed COMMENT
   PUB MODE ModeTable = REF ModeStore;
+  COMMENT (X264) what a question about modes was answered, per mode; the row grows with the table (memo_room).  What an entry
+    says is the asker's, 0: not asked COMMENT
+  PUB MODE ModeMemo = STRUCT (REF [] INT known, INT cap);
   PUB MODE ModeStore = STRUCT (FLEX [1 : 0] ModeEntry modes, INT nm,
                                FLEX [1 : 0] INT kids, FLEX [1 : 0] INT kid_syms, INT nk,
                                FLEX [1 : 0] INT mode_of_node,        # per global node: declarers, mode declarations #
                                FLEX [1 : 0] BOOL well_formed, FLEX [1 : 0] BOOL shareable,
                                FLEX [1 : 0] INT deflex_memo,         # per mode: its deflexed mode once asked (deflex), 0 before #
                                FLEX [1 : 0] INT bounds_memo,         # per mode: what compares_bounds answered, 0 before #
+                               REF ModeMemo unmapped, REF ModeMemo slot_counts,   # (X264) of maps_to_c and bound_slots #
+                               REF ModeMemo c_sizes, REF ModeMemo c_aligns,       # (X264) of c_size_of and c_align_of (CABI) #
+                               REF ModeMemo c_gaps, REF ModeMemo c_truths,        # (X264) of c_padded and c_holds_truth (CABI) #
                                [0 : 1023] INT fa_head, [0 : 1023] INT fa_tail,   # (X173d) per chain of the interning: its first and last mode #
                                FLEX [1 : 0] INT fa_next, INT fa_done,  # per mode: the next of its chain; how many modes are in a chain #
                                INT fa_level,                    # 0 while the mode pass runs, 1 behind it: what the key of a chain holds #
@@ -92,6 +98,45 @@ DEF
           WHILE (r /= 0 | kind OF (modes OF t)[r] = mk_alias AND steps < nm OF t | FALSE) DO r := first OF (modes OF t)[r]; steps +:= 1 OD;
           (r = 0 | error_mode OF t |: kind OF (modes OF t)[r] = mk_alias | error_mode OF t | r)
     END;
+  PUB PROC new_memo = REF ModeMemo:
+    BEGIN REF ModeMemo fresh = HEAP ModeMemo; known OF fresh := HEAP [1 : 1] INT; (known OF fresh)[1] := 0; cap OF fresh := 1; fresh END;
+  PUB PROC memo_room = (ModeTable t, REF ModeMemo memo) REF [] INT:   # the answers, with room for every mode there is #
+    BEGIN INT had = cap OF memo;
+          IF had < nm OF t THEN
+            INT wanted = 2 * nm OF t; REF [] INT wider = HEAP [1 : wanted] INT, given = known OF memo;
+            FOR q TO wanted DO wider[q] := (q <= had | given[q] | 0) OD;
+            known OF memo := wider; cap OF memo := wanted
+          FI;
+          known OF memo
+    END;
+  COMMENT (X264) whether something is met on a walk through a mode: the one walk of every question "is there a ... in it".  Of a
+    canonical mode `look` says 2: it is what is sought; 1: the answer lies in its parts; 0: neither.  Modes make circles (well
+    formed ones through names and routines, others that E-MODE-2 has refused in any way), and a mode names another
+    many times: every mode is met once a walk.  A walk that finds nothing has the answer "no" (1) for all it met.  One
+    that finds has "yes" (2) for the mode it began at and none for the others: one of them may have looked at a mode
+    that was being walked, and its own answer is another matter.  (Two questions of the effects pass kept "no" for
+    such a mode: what they said of B in A = STRUCT (REF B b, REF FILE f), B = STRUCT (REF A a) hung on which was asked
+    first.)  While a walk is at work an entry is below 0, the mode met before it and one more, negative COMMENT
+  PUB PROC mode_reaches = (ModeTable t, REF ModeMemo memo, INT m0, PROC (INT) INT look) BOOL:
+    IF m0 < 1 OR m0 > nm OF t THEN FALSE
+    ELSE REF [] INT known = memo_room (t, memo); INT start = canonical (t, m0);
+         IF known[start] = 0 THEN
+           INT last := 0;
+           PROC visit = (INT m) BOOL:
+             BEGIN INT c = canonical (t, m); INT k = known[c];
+                   IF k /= 0 THEN k = 2
+                   ELSE known[c] := - last - 1; last := c;
+                        INT seen = look (c); BOOL found := seen = 2;
+                        IF seen = 1 THEN FOR i TO arity (t, c) WHILE NOT found DO found := visit (child (t, c, i)) OD FI;
+                        found
+                   FI
+             END;
+           BOOL yes = visit (start);
+           WHILE last /= 0 DO INT before = - known[last] - 1; known[last] := (yes | 0 | 1); last := before OD;
+           IF yes THEN known[start] := 2 FI
+         FI;
+         known[start] = 2
+    FI;
   COMMENT (W1) for every mode of the table whether it is a LONG or LONG LONG real, or a name, a row or a structure of one
     (a complex mode is a structure of two), through the parts the reference interpreter's refusal of LONG REAL walks
     (interp.a68, reaches_long): not through a union nor a routine.  An alias has the answer of its canonical mode,
@@ -457,15 +502,8 @@ DEF
          OUT FALSE
          ESAC
     FI;
-  PUB PROC maps_to_c = (ModeTable t, INT m) BOOL:
-    IF m < 1 THEN FALSE
-    ELIF c_scalar (t, m) THEN TRUE
-    ELSE INT c = canonical (t, m);
-         IF kind OF (modes OF t)[c] = mk_struct THEN
-           BOOL all := TRUE; FOR i TO arity (t, c) WHILE all DO all := maps_to_c (t, child (t, c, i)) OD; all
-         ELSE FALSE
-         FI
-    FI;
+  PUB PROC maps_to_c = (ModeTable t, INT m) BOOL:   # no part of it is anything else (X264: it recursed over the fields of a structure that holds itself) #
+    (m < 1 | FALSE | NOT mode_reaches (t, unmapped OF t, m, (INT c) INT: (c_scalar (t, c) | 0 |: kind OF (modes OF t)[c] = mk_struct | 1 | 2)));
   COMMENT (X215) a routine that a C function may be given (spec/foreign_interface.md 3.1, 4.4): a callback, which C calls
     through a function pointer.  PROC or PURE PROC; every parameter a value with a C type (C hands it over by value) or a
     name of one (C hands over a pointer); the result VOID or a value with a C type.  No row (C gives no bounds: a pointer
@@ -532,6 +570,36 @@ DEF
               holds
          FI
     FI;
+  COMMENT (X264) how many bound slots a generator's declarer has for a mode (bounds_of in the lowering): two a dimension of a
+    row and its element's, a structure's fields'; at most slots_most, which stands for that many and more.  The lowering
+    passes by what has none, and the reference interpreter counts with it.  An entry is the number and one more; it stands
+    at 1 (none) while it is worked out, which only a mode that is not well formed asks for COMMENT
+  PUB INT slots_most = 1073741824;
+  PUB PROC bound_slots = (ModeTable t, INT m) INT:
+    BEGIN INT c = canonical (t, m); REF [] INT known = memo_room (t, slot_counts OF t);
+          IF known[c] = 0 THEN
+            known[c] := 1; INT k = kind OF (modes OF t)[c]; INT n := (k = mk_row | 2 * count OF (modes OF t)[c] | 0);
+            IF k = mk_row OR k = mk_struct THEN
+              FOR i TO arity (t, c) DO INT more = bound_slots (t, child (t, c, i)); n := (n > slots_most - more | slots_most | n + more) OD
+            FI;
+            known[c] := n + 1
+          FI;
+          known[c] - 1
+    END;
+  COMMENT (X264) what a value of the mode m is firmly coerced to by dereferencing and deproceduring (RR 6.1.1.A), m itself first:
+    `found` is asked of each in turn until it says TRUE.  A chain of names and parameterless routines that ends has every
+    mode once; one that does not is not well formed (E-MODE-2), and is left when every mode has been met.  One rule for the
+    operators of a range (E-ID-7), those an inner range hides (E-MODE-127) and a union's constituents (E-MODE-138):
+    each had its own, and they left the chain after 64, 40 and 64 modes COMMENT
+  PUB PROC firm_chain = (ModeTable t, INT m, PROC (INT) BOOL found) BOOL:
+    BEGIN INT x := canonical (t, m), met := 0; BOOL yes := FALSE, more := TRUE;
+          WHILE more AND NOT yes AND met <= nm OF t DO
+            met +:= 1; yes := found (x);
+            INT kx = kind OF (modes OF t)[x];
+            IF kx = mk_ref OR (kx = mk_proc AND arity (t, x) = 1) THEN x := canonical (t, child (t, x, 1)) ELSE more := FALSE FI
+          OD;
+          yes
+    END;
   COMMENT (X128) the deflexed mode (RR 4.7.1, spread 038): the mode of a value of the mode m.  A row, flexible or not,
     deflexes to the row of its deflexed element, a structure to the structure of its deflexed fields, all the way
     down; REF, PROC, UNION, FUT and the plain modes stay what they are (4.7.1.a: NONSTOWED; the kids of a PROC, a FUT
@@ -565,6 +633,38 @@ DEF
           FI
     END;
 
+  COMMENT whether a value of the mode x is firmly coerced to the mode y: by dereferencing and deproceduring to y itself,
+    or to a mode y is united from (RR 6.1.1.A: firm is meek and united).  Two operators of one symbol whose operand modes
+    are related in this way, one to the other, are not independent (RR 7.1.1.d with 7.3.1): a formula could mean either.
+    Modes are compared as values, deflexed all the way (7.1.1.n: what a name refers to is deflexed; the parameters of
+    an operator are formal declarers, 4.6.1.b): `[] STRING` and `[] [] CHAR` are one mode there (X128) COMMENT
+  PUB PROC firm_to = (ModeTable t, INT x0, INT y) BOOL:
+    BEGIN INT cy = canonical (t, y); INT dy = deflex (t, cy); BOOL united = kind OF (modes OF t)[cy] = mk_union;
+          PROC among = (INT m) BOOL:   # a constituent of y is m #
+            BEGIN INT dm = deflex (t, m); BOOL yes := FALSE; FOR i TO arity (t, cy) WHILE NOT yes DO yes := deflex (t, child (t, cy, i)) = dm OD; yes END;
+          firm_chain (t, x0, (INT x) BOOL:
+            IF deflex (t, x) = dy THEN TRUE
+            ELIF NOT united THEN FALSE
+            ELIF kind OF (modes OF t)[x] = mk_union THEN   # (a union unites into one that has all its modes) #
+              BOOL all := arity (t, x) > 0; FOR j TO arity (t, x) WHILE all DO all := among (child (t, x, j)) OD; all
+            ELSE among (x)
+            FI)
+    END;
+  COMMENT (X219) firmly related (RR 7.1.1.k, l): one of the modes, or one constituent of it where it is a union, is firm
+    the other.  A union whose constituents are not all among the other's may still share one with it, or have one
+    that is firmly coerced to it (UNION (INT, BOOL) and UNION (INT, CHAR): INT unites to both) COMMENT
+  PUB PROC firmly_related = (ModeTable t, INT a, INT b) BOOL:
+    IF firm_to (t, a, b) OR firm_to (t, b, a) THEN TRUE
+    ELSE PROC by_constituent = (INT u, INT v) BOOL:
+           BEGIN INT cu = canonical (t, u); BOOL found := FALSE;
+                 IF kind OF (modes OF t)[cu] = mk_union THEN
+                   FOR i TO arity (t, cu) WHILE NOT found DO found := firm_to (t, child (t, cu, i), v) OD
+                 FI;
+                 found
+           END;
+         by_constituent (a, b) OR by_constituent (b, a)
+    FI;
+
   PUB PROC build_modes = (Program p) ModeTable:
   BEGIN
     [] Node nodes = nodes OF p; INT nn = UPB nodes;
@@ -573,6 +673,7 @@ DEF
 
     ModeTable t = HEAP ModeStore;
     nm OF t := 0; nk OF t := 0; fa_done OF t := 0; fa_level OF t := 0; nd OF t := 0;
+    unmapped OF t := new_memo; slot_counts OF t := new_memo; c_sizes OF t := new_memo; c_aligns OF t := new_memo; c_gaps OF t := new_memo; c_truths OF t := new_memo;
     BEGIN [1 : 0] INT none; [1 : 0] BOOL nothing;   # (X200) made by bound_facts, once a compilation #
           bf_routine OF t := nothing; bf_owner OF t := bf_unit_first OF t := bf_unit_count OF t := bf_units OF t := none;
           bf_edge_first OF t := bf_edge_count OF t := bf_edges OF t := bf_via OF t := none; bf_n OF t := 0; bf_made OF t := 0
@@ -938,26 +1039,46 @@ DEF
       FI
     OD;
     FOR m TO nm DO FOR c FROM first OF modes[m] TO first OF modes[m] + nkids (m) - 1 DO kids[c] := resolve (t, kids[c]) OD OD;
-    [1 : nm] BOOL flattening; FOR m TO nm DO flattening[m] := FALSE OD;
+    COMMENT (X264) the constituents of a union are a set (RR 4.6.1): one that comes through several unions is taken once, and
+      every union is flattened once.  Eighteen modes, each the union of all before it, had 2 ** 17 constituents.  A union
+      that is being flattened is left as a constituent, and stays one for whoever holds it: it lies on a cycle of
+      unions, and is refused for that below; flattened again wherever it was met, three unions of each other took
+      all the storage there is COMMENT
+    [1 : nm] INT flattened, taken_by; FOR m TO nm DO flattened[m] := taken_by[m] := 0 OD;   # 0 not yet, 1 in work, 2 done; the union that took a mode last #
     PROC flatten_union = (INT m) VOID:
-      IF flattening[m] THEN SKIP
-      ELSE flattening[m] := TRUE; BOOL nested := FALSE;
-           FOR c FROM first OF modes[m] TO first OF modes[m] + nkids (m) - 1 DO IF kind OF modes[kids[c]] = mk_union THEN nested := TRUE FI OD;
-           IF nested THEN
-             INT start = nk OF t + 1; INT n := 0;
-             FOR c FROM first OF modes[m] TO first OF modes[m] + nkids (m) - 1 DO
-               INT ch = kids[c];
-               IF kind OF modes[ch] = mk_union AND NOT flattening[ch] THEN
-                 flatten_union (ch);
-                 FOR cc FROM first OF modes[ch] TO first OF modes[ch] + nkids (ch) - 1 DO add_kid (t, kids[cc], 0); n +:= 1 OD
-               ELSE add_kid (t, ch, 0); n +:= 1
-               FI
-             OD;
-             first OF modes[m] := start; count OF modes[m] := n
-           FI;
-           flattening[m] := FALSE
+      IF flattened[m] = 0 THEN
+        flattened[m] := 1; BOOL nested := FALSE;
+        INT f = first OF modes[m], n = count OF modes[m];
+        FOR c FROM f TO f + n - 1 DO IF kind OF modes[kids[c]] = mk_union THEN nested := TRUE; flatten_union (kids[c]) FI OD;
+        IF nested THEN
+          INT start = nk OF t + 1;
+          PROC take = (INT ch) VOID: IF taken_by[ch] /= m THEN taken_by[ch] := m; add_kid (t, ch, 0) FI;
+          FOR c FROM f TO f + n - 1 DO
+            INT ch = kids[c];
+            IF (kind OF modes[ch] = mk_union | flattened[ch] = 2 | FALSE) THEN
+              INT fc = first OF modes[ch]; FOR cc FROM fc TO fc + count OF modes[ch] - 1 DO take (kids[cc]) OD
+            ELSE take (ch)
+            FI
+          OD;
+          first OF modes[m] := start; count OF modes[m] := nk OF t - start + 1
+        FI;
+        flattened[m] := 2
       FI;
     FOR m TO nm DO IF kind OF modes[m] = mk_union THEN flatten_union (m) FI OD;
+    # the unions of a cycle, and those that hold one of them, get all the constituents of all of them, so that nothing more is said of their uses #
+    FOR m TO nm DO
+      IF kind OF modes[m] = mk_union THEN
+        BOOL left := FALSE; FOR c FROM first OF modes[m] TO first OF modes[m] + count OF modes[m] - 1 DO IF kind OF modes[kids[c]] = mk_union THEN left := TRUE FI OD;
+        IF left THEN
+          INT start = nk OF t + 1;
+          PROC take_all = (INT u) VOID:
+            FOR c FROM first OF modes[u] TO first OF modes[u] + count OF modes[u] - 1 DO INT ch = kids[c]; IF taken_by[ch] /= - m THEN taken_by[ch] := - m; add_kid (t, ch, 0) FI OD;
+          take_all (m);
+          FOR c FROM start WHILE c <= nk OF t DO IF kind OF modes[kids[c]] = mk_union THEN take_all (kids[c]) FI OD;   # (the list grows behind the walk) #
+          first OF modes[m] := start; count OF modes[m] := nk OF t - start + 1
+        FI
+      FI
+    OD;
 
     # ---- equivalence: partition refinement (RR 7.3) ---- #
     [1 : nm] INT class; FOR m TO nm DO class[m] := (kind OF modes[m] = mk_alias | 0 | m) OD;
@@ -1157,25 +1278,15 @@ DEF
             constituents are deflexed modes: UNION (REF [] STRING, [] [] CHAR) is incestuous (X128) COMMENT
           BOOL related := FALSE;
           FOR a FROM first OF modes[m] TO first OF modes[m] + count OF modes[m] - 1 WHILE NOT related DO
-            INT x := canon OF modes[kids[a]]; INT steps := 0; BOOL more := TRUE;
-            WHILE more AND NOT related AND steps < 64 DO
-              INT kx = kind OF modes[x]; steps +:= 1;
-              IF kx = mk_ref OR (kx = mk_proc AND count OF modes[x] = 1) THEN
-                x := canon OF modes[kids[first OF modes[x]]];
-                IF kind OF modes[x] = mk_union THEN
-                  BOOL subset := count OF modes[x] > 0;
-                  FOR c FROM first OF modes[x] TO first OF modes[x] + count OF modes[x] - 1 WHILE subset DO
-                    BOOL among := FALSE;
-                    FOR b FROM first OF modes[m] TO first OF modes[m] + count OF modes[m] - 1 DO IF b /= a THEN IF deflex (t, kids[b]) = deflex (t, kids[c]) THEN among := TRUE FI FI OD;
-                    subset := among
-                  OD;
-                  IF subset THEN related := TRUE FI
-                ELSE INT dx = deflex (t, x);
-                     FOR b FROM first OF modes[m] TO first OF modes[m] + count OF modes[m] - 1 DO IF b /= a THEN IF deflex (t, kids[b]) = dx THEN related := TRUE FI FI OD
-                FI
-              ELSE more := FALSE
-              FI
-            OD
+            PROC another = (INT x) BOOL:   # a constituent beside a is x #
+              BEGIN INT dx = deflex (t, x); BOOL yes := FALSE;
+                    FOR b FROM first OF modes[m] TO first OF modes[m] + count OF modes[m] - 1 DO IF b /= a THEN IF deflex (t, kids[b]) = dx THEN yes := TRUE FI FI OD; yes
+              END;
+            related := firm_chain (t, kids[a], (INT x) BOOL:   # (of a itself no other is one: the constituents are a set) #
+              IF kind OF modes[x] /= mk_union THEN another (x)
+              ELSE BOOL subset := count OF modes[x] > 0;
+                   FOR c FROM first OF modes[x] TO first OF modes[x] + count OF modes[x] - 1 WHILE subset DO subset := another (kids[c]) OD; subset
+              FI)
           OD;
           IF related THEN
             INT at := 0; FOR q TO nn WHILE at = 0 DO IF mode_of_node[q] = m THEN at := q FI OD;
@@ -1279,6 +1390,14 @@ DEF
   PUB PROC spell = (ModeTable t, [] STRING symbols, INT mode) STRING: spell_with (t, (INT k) STRING: symbols[k], mode);
   # for a caller in a loop: the symbols by name, no copy of the row at any call #
   PUB PROC spell_named = (ModeTable t, REF [] STRING symbols, INT mode) STRING: spell_with (t, (INT k) STRING: symbols[k], mode);
+
+  COMMENT (X264) a mode as a message names it: by the indication of a declaration of it where there is one (the first), else
+    spelled COMMENT
+  PUB PROC mode_called = (ModeTable t, [] Node nodes, PROC (INT) STRING symbol, INT mode) STRING:
+    BEGIN INT c = canonical (t, mode); INT d := 0;
+          FOR m TO nm OF t WHILE d = 0 DO INT q = decl OF (modes OF t)[m]; IF (q > 0 | canonical (t, m) = c AND sym OF nodes[q] > 0 | FALSE) THEN d := q FI OD;
+          (d > 0 | symbol (sym OF nodes[d]) | spell_with (t, symbol, mode))
+    END;
 
   COMMENT (X42, X188, X200) The bounds of mode declarations, the one rule of what elaborating a mode's actual declarer
     brings, for every pass that asks: the scope pass (what a text that applies a mode depends on, what a module on the

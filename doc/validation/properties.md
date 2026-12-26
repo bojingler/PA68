@@ -67,8 +67,35 @@ does not fit is never dropped without a word: the program means what the languag
 | the modes of a union asked for its bounds | no limit |
 | the warnings before an error | the error is told, the program refused |
 
-It also uses values of modes that lead to themselves (`MODE A = REF A`) in every way. The front end refuses the mode and
-comes to its end.
+## Questions about a mode
+
+A mode may lead to itself, and it may name another one many times. A question about it (is there a routine in it, how
+large is a value) asks its parts, and so on.
+
+Each such routine asks every mode once. `mode_reaches` in `src/sema/modes.a68` is the walk for "is there a ... in it".
+What was found is kept for each mode.
+
+An answer "no" that was given while a mode around was still being asked is not kept: another way may lead to a "yes".
+
+### Texts that show a question asked too often
+
+`tests/tools/room-check.py` also writes texts in which a question leads back to itself, or to one part in many ways. Each
+comes to its end:
+
+- modes that lead to themselves, used in every way, and unions that contain each other: `E-MODE-2`;
+- modes of many levels, each naming the one below twice or eight times, where no value of them is made;
+- rowings behind names, which can be done in any order;
+- choices inside one another as an operand.
+
+## Values as large as a text can place
+
+`tests/tools/sizes-check.py` works out the sizes and offsets of structures from a mebibyte to two gibibytes and holds the
+native text to them: the descriptors, the places in a frame, the fields that are read.
+
+Nothing in its programs copies a value, so the texts are small. A value on the heap takes the pages that are written, a
+few of a gibibyte.
+
+It also runs programs just below the limit, and asks every way to a native text for the refusal of what lies above it.
 
 ## Limits that end a program
 

@@ -117,6 +117,7 @@ are often consequences of the first.
 | effects | `src/sema/effects.a68` | the deterministic bodies, pure routine texts, captures, invocations of modules (Foundation §5, §6) | `pa68effects` |
 | lowering | `src/ir/lower.a68` | the intermediate representation; its codes are refusals of what is not built, or faults of the compiler | `pa68ir` |
 | verifier | `src/ir/ir.a68` | the intermediate representation, before any engine runs it | `pa68ir` |
+| native emitter | `src/backend/amdsysv.a68` | the intermediate representation, into native text; its code is a refusal of what the text cannot hold | `pa68c --native` |
 | interfaces | `src/backend/interfaces.a68` | the interface of a packet that is compiled for linking (spec/modules.md section 10) | `pa68c --module` |
 | neutralizer | `src/boot/neutralize.a68` | [the bootstrap dialect](bootstrap.md) of the compiler's own sources | `pa68neutralize` |
 
@@ -307,6 +308,7 @@ index beside the library's modules.
 | `E-MODE-145` | **the name of a part of a flexible row is kept**: it is transient and is used where it stands (assigned to, sliced, selected from, dereferenced), never ascribed, assigned, passed, yielded, united or compared (RR 2.1.3.6.c) | coercion | `tests/run/fail_transient.a68` |
 | `E-MODE-146` | **the mode of an identifier declared without a declarer depends on itself**: its unit needs the mode that the declaration would give (`PROC f = g; PROC g = f`) | coercion | `tests/run/fail_mode_cycle.a68` |
 | `E-MODE-147` | **the source of a declaration without a declarer that is no routine, or no routine text where one is needed** (RR 4.4.1.b, d, f; 4.5.1.c): [cases](diagnostics/syntax.md#e-mode-147) | coercion | `tests/run/fail_proc_source.a68` |
+| `E-MODE-148` | **a value, or values that stand together, too large for an engine to lay out** (spec/manifest.md section 10): [which](diagnostics/syntax.md#e-mode-148) | lowering, native emitter | `tests/run/fail_large_values.a68` |
 
 ## The deterministic extensions (`E-CAP`, `E-EFF`, `E-PURE`)
 

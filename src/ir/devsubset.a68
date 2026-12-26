@@ -504,7 +504,7 @@ DEF
           INT kind = (vk /= dk_none | vk |: rk /= dk_none | rk | dk_none);
           INT width = (vk /= dk_none | sz |: rk /= dk_none | c_size_of (t, element_of (m)) | 0);
           caps[j] := (1 + j, off, sz, kind, width, (rk /= dk_none | dims_of (m) | 0));
-          off +:= sz
+          off := size_sum (off, sz)
         OD;
         INT res_mode = element_of (mode OF instrs[mk]);
         INT res_kind = value_kind (res_mode);

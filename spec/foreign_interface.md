@@ -302,6 +302,8 @@ The bytes are part of no value, so nothing in the language reads them.
 A structure maps when every field maps, a structure among them. Its C type is the `struct` of the fields' C types in
 their order.
 
+One of 2^31 - 16 bytes or more is refused (`E-MODE-148`; the manifest, section 10).
+
 | Mode | C type |
 |---|---|
 | `COMPL` | the structure of its two parts (RR 10.2.2.f), and so of two doubles; the platform's convention treats it as C's `double complex`, both ways |

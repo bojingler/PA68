@@ -143,10 +143,11 @@ BEGIN
     FI;
   PROC run_native = (Program p, ModeTable t, IrUnit u, INT first_unit) INT:
     BEGIN attempt +:= 1; STRING pfx = attempt_prefix (attempt);
-          STRING text = text_of_held (generate_native_pic (tg, p, t, u, FALSE, checks, units_checks (units OF p, heads OF p), TRUE, pfx, first_unit, unit_prefix, vec_bodies));
+          FLEX [1 : 0] DIAGNOSTIC refused;   { (X264) what the emitter cannot lay out: told as any refusal, and nothing of the input runs }
+          STRING text = text_of_held (generate_native_pic (tg, p, t, u, FALSE, checks, units_checks (units OF p, heads OF p), TRUE, pfx, first_unit, unit_prefix, vec_bodies, refused));
           { (F6b-2) a program run on the engine is the process's last entry, and the host is told so with its number: a failure or
             a stop then ends the process where it stands, and waits for no function that has not returned (rt/c/pa68par.c) }
-          INT status = jit_load (text, (file /= "" | attempt + 1000000 | attempt), pfx + "entry");
+          INT status = (UPB refused = 0 | jit_load (text, (file /= "" | attempt + 1000000 | attempt), pfx + "entry") | report (units OF p, refused); compile_status (UPB refused, 0));
           IF status = -1 THEN write_stderr ("pa68i: the object of input " + whole (attempt, 0) + " could not be built" + newline_char)
           ELIF status = -2 THEN write_stderr ("pa68i: the object of input " + whole (attempt, 0) + " could not be loaded" + newline_char) FI;
           { (X184) the run went through where the program's routine began (its frame's static link is set): every module of it

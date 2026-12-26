@@ -307,20 +307,12 @@ DEF
     PROC is_union = (INT m) BOOL: kind (m) = mk_union;
     PROC relaxed_of = (INT a) INT:   # the unqualified routine mode of a PURE PROC mode (Foundation 2.13.4) #
       intern_proc (t, (INT n = proc_params (a); [1 : n] INT ps; FOR i TO n DO ps[i] := proc_param (a, i) OD; ps), proc_result (a), FALSE);
-    PROC base_of = (INT m) INT:   # the mode under the leading REFs #
-      BEGIN INT b := m; INT guard := 0; WHILE kind (b) = mk_ref AND guard < 32 DO b := referent (b); guard +:= 1 OD; b END;
-    PROC has_qualified = (INT m, INT depth) BOOL:   # whether the mode contains FUT or PURE PROC (Foundation 2.13.7) #
-      IF depth > 12 OR m < 1 THEN FALSE
-      ELSE INT k = kind (m);
-           IF k = mk_fut OR is_pure_proc (m) THEN TRUE
-           ELIF k = mk_ref OR k = mk_row THEN has_qualified (referent (m), depth + 1)
-           ELIF k = mk_struct OR k = mk_union THEN
-             BOOL any := FALSE; INT cm = canonical (t, m);
-             FOR i TO arity (t, cm) WHILE NOT any DO any := has_qualified (child (t, cm, i), depth + 1) OD;
-             any
-           ELSE FALSE
-           FI
-      FI;
+    PROC base_of = (INT m) INT:   # the mode under the leading REFs (X264: all of them; a chain that ends has every mode once) #
+      BEGIN INT b := m, met := 0; WHILE kind (b) = mk_ref AND met <= nm OF t DO b := referent (b); met +:= 1 OD; b END;
+    REF ModeMemo qualified_memo = new_memo;
+    PROC has_qualified = (INT m) BOOL:   # whether the mode contains FUT or PURE PROC (Foundation 2.13.7) #
+      mode_reaches (t, qualified_memo, m, (INT c) INT:
+        BEGIN INT k = kind OF modes[c]; (k = mk_fut OR is_pure_proc (c) | 2 |: k = mk_ref OR k = mk_row OR k = mk_struct OR k = mk_union | 1 | 0) END);
     PROC union_has = (INT u, INT m) BOOL:   # m equivalent to a constituent of u #
       BEGIN INT cu = canonical (t, u); BOOL found := FALSE;
             FOR i TO arity (t, cu) WHILE NOT found DO found := same (child (t, cu, i), m) OD;
@@ -367,9 +359,24 @@ DEF
             FI;
             scratch[sn +:= 1] := s
       END;
-    PROC derive = (INT a, INT m, INT s, INT depth) INT:
+    COMMENT (X264) what the derivation at work has found impossible, in pairs: the mode it was to begin from, the one it was to reach.
+      A dereferencing and a rowing lead to the same question in either order, so n of each were 2 ** 2n askings of n * n
+      questions: fourteen of each, a legal coercion, took minutes.  (The two modes tell what else counts: every step takes
+      one name, call or row off, so they tell how many went before, and a mode that a widening made is met behind it only) COMMENT
+    REF [] INT vain := HEAP [1 : 64] INT; INT vain_cap := 64, nvain := 0;
+    PROC in_vain = (INT ca, INT cm) BOOL:
+      BEGIN BOOL found := FALSE; FOR q BY 2 TO nvain WHILE NOT found DO found := vain[q] = ca AND vain[q + 1] = cm OD; found END;
+    PROC note_vain = (INT ca, INT cm) VOID:
+      BEGIN IF nvain = vain_cap THEN
+              REF [] INT bigger = HEAP [1 : 2 * vain_cap] INT; FOR q TO nvain DO bigger[q] := vain[q] OD; vain := bigger; vain_cap *:= 2
+            FI;
+            vain[nvain + 1] := ca; vain[nvain + 2] := cm; nvain +:= 2
+      END;
+    PROC derive = (INT a, INT m, INT s, INT depth) INT: BEGIN nvain := 0; derived (a, m, s, depth) END;
+    PROC derived = (INT a, INT m, INT s, INT depth) INT:
       IF depth > 40 OR a < 1 OR m < 1 THEN 0
       ELIF same (a, m) THEN m
+      ELIF in_vain (canonical (t, a), canonical (t, m)) THEN 0
       ELSE INT ka = kind (a); INT result := 0; INT mark = sn;
            # voiding (RR 6.7.1): a MORF (identifier, selection, slice, call, formula, routine text) is deprocedured
              until its mode is NONPROC (6.7.1.A, a): a parameterless routine is called, and so is one that a name
@@ -392,15 +399,15 @@ DEF
            FI;
            # deproceduring: parameterless routine, any strength #
            IF result = 0 AND ka = mk_proc THEN
-             IF proc_params (a) = 0 THEN put (cs_deproc); result := derive (proc_result (a), m, s, depth + 1); IF result = 0 THEN sn := mark FI FI
+             IF proc_params (a) = 0 THEN put (cs_deproc); result := derived (proc_result (a), m, s, depth + 1); IF result = 0 THEN sn := mark FI FI
            FI;
            # dereferencing: meek and up; weakly only while a name remains (RR 6.2.1.b) #
            IF result = 0 AND ka = mk_ref AND s >= meek THEN
-             put (cs_deref); result := derive (referent (a), m, s, depth + 1); IF result = 0 THEN sn := mark FI
+             put (cs_deref); result := derived (referent (a), m, s, depth + 1); IF result = 0 THEN sn := mark FI
            ELIF result = 0 AND ka = mk_ref AND s = weak THEN
              INT ra = referent (a);
              IF kind (ra) = mk_ref OR (kind (ra) = mk_proc AND proc_params (ra) = 0) THEN
-               put (cs_deref); result := derive (ra, m, s, depth + 1); IF result = 0 THEN sn := mark FI
+               put (cs_deref); result := derived (ra, m, s, depth + 1); IF result = 0 THEN sn := mark FI
              FI
            FI;
            # relaxing (Foundation 2.13.4): strong only, after dereferencing, before uniting and rowing #
@@ -426,7 +433,7 @@ DEF
                number unites into the union, as each element of a list does, and the united value is rowed COMMENT
              INT cm = canonical (t, m); INT dims = count OF modes[cm]; INT elem = child (t, cm, 1);
              INT target = (dims = 1 | elem | intern_row (t, elem, dims - 1, FALSE));
-             result := derive (a, target, s, depth + 1);
+             result := derived (a, target, s, depth + 1);
              IF result = 0 THEN sn := mark ELSE put (cs_row); put (m); result := m FI
            FI;
            IF result = 0 AND s >= strong THEN
@@ -434,7 +441,7 @@ DEF
              INT w = ((is_bytes (t, a) | is_transput_list (m) | FALSE) | 0 | widened (a));
              IF w /= 0 THEN
                put (cs_widen); put (w);
-               BOOL saved = after_widening; after_widening := TRUE; result := derive (w, m, s, depth + 1); after_widening := saved;
+               BOOL saved = after_widening; after_widening := TRUE; result := derived (w, m, s, depth + 1); after_widening := saved;
                IF result = 0 THEN sn := mark FI
              FI
            FI;
@@ -447,10 +454,10 @@ DEF
              IF (kind (rm) = mk_row | flags OF modes[canonical (t, rm)] = 0 | FALSE) THEN   # (the name built is of a row that is not flexible) #
                INT crm = canonical (t, rm); INT dims = count OF modes[crm]; INT elem = child (t, crm, 1);
                INT target = (dims = 1 | elem | intern_row (t, elem, dims - 1, FALSE));
-               result := derive (a, intern_ref (t, target), s, depth + 1);
+               result := derived (a, intern_ref (t, target), s, depth + 1);
                IF result = 0 AND kind (target) = mk_row THEN
                  INT ct = canonical (t, target);
-                 result := derive (a, intern_ref (t, intern_row (t, child (t, ct, 1), count OF modes[ct], TRUE)), s, depth + 1);
+                 result := derived (a, intern_ref (t, intern_row (t, child (t, ct, 1), count OF modes[ct], TRUE)), s, depth + 1);
                  (result /= 0 | rowed_flexible := TRUE)
                FI;
                IF result = 0 THEN sn := mark ELSE put (cs_row); put (m); result := m FI
@@ -459,29 +466,31 @@ DEF
            # straightening (RR 10.3.2.3): a stowed value, or a name of one, whose leaves unite into a transput
              union, in a strong position requiring a row of that union (a transput list or an element to splice) #
            IF result = 0 AND s >= strong AND is_transput_list (m) THEN
-             IF straightenable (a, child (t, canonical (t, m), 1), 0) THEN put (cs_straighten); put (m); result := m FI
+             IF straightenable (a, child (t, canonical (t, m), 1)) THEN put (cs_straighten); put (m); result := m FI
            FI;
+           IF result = 0 THEN note_vain (canonical (t, a), canonical (t, m)) FI;
            result
       FI;
     COMMENT the same from an a priori mode: a tentative mode becomes the mode a strong position requires (NIL a
       name only); a balance reaches the mode when every alternative reaches it strongly and at least one of them
-      with the strength of the position (the pivot) COMMENT
-    PROC derive_apriori = (Apriori a, INT m, INT s, INT depth) INT:
+      with the strength of the position (the pivot).  The answer is 2 with that strength, 1 strongly and not with it, 0 not at all:
+      an alternative is asked once for both (X264: it was asked twice, and so was every clause inside it, twice at each level) COMMENT
+    PROC reach_of = (Apriori a, INT m, INT s, INT depth) INT:
       IF depth > 40 THEN 0
       ELSE CASE a IN
-             (INT am): derive (am, m, s, depth),
-             (Tentative h): (s = strong AND (name_only OF h | kind (m) = mk_ref | m > 0) | m | 0),
+             (INT am): (derive (am, m, s, depth) /= 0 | 2 |: s = strong | 0 |: derive (am, m, strong, depth) /= 0 | 1 | 0),
+             (Tentative h): ((name_only OF h | kind (m) = mk_ref | m > 0) | (s = strong | 2 | 1) | 0),
              (Balance b):
                BEGIN BOOL ok := TRUE; BOOL pivot := FALSE; INT mark = sn;
                      FOR q FROM first OF b TO first OF b + count OF b - 1 WHILE ok DO
                        Apriori am = apriori[bal_alts[q]];
-                       IF is_error (am) THEN SKIP
-                       ELIF derive_apriori (am, m, strong, depth + 1) = 0 THEN ok := FALSE
-                       ELIF NOT is_tentative (am) THEN IF derive_apriori (am, m, s, depth + 1) /= 0 THEN pivot := TRUE FI
+                       IF NOT is_error (am) THEN
+                         INT reached = reach_of (am, m, s, depth + 1);
+                         IF reached = 0 THEN ok := FALSE ELIF reached = 2 THEN pivot := TRUE FI   # (a tentative mode is no pivot: 1 where the position is not strong) #
                        FI;
                        sn := mark
                      OD;
-                     (ok AND (pivot OR s = strong) | m | 0)
+                     (NOT ok | 0 |: pivot OR s = strong | 2 | 1)
                END
            ESAC
       FI;
@@ -508,31 +517,32 @@ DEF
       union or is straightenable itself.  So is a united value, as an item itself, when every one of its modes
       does (the outtype is united from modes that may be stowed, RR 10.3.2.2.b): which one is there is known at
       run time, and the lowering tests for each COMMENT
-    PROC straightenable = (INT a, INT u, INT depth) BOOL:
-      IF depth > 20 OR a < 1 THEN FALSE
-      ELSE INT k = kind (a); INT ca = canonical (t, a);
-           IF k = mk_row THEN
-             INT e = child (t, ca, 1);
-             (union_has (u, deflex (t, e)) | TRUE | straightenable (e, u, depth + 1))
-           ELIF k = mk_union AND depth = 0 THEN
+    COMMENT (X264) of the union asked for last: the modes whose value, and those whose name, holds a part that is no item and cannot be
+      taken apart.  Every mode is asked once: ten structures of eight fields, each the next, were 8 ** 10 parts.  (It was
+      asked part by part, to twenty structures and rows inside one another, and a value with more was refused) COMMENT
+    REF ModeMemo unstraight := new_memo, unstraight_names := new_memo; INT unstraight_union := 0;
+    PROC straightenable = (INT a, INT u) BOOL:
+      IF a < 1 THEN FALSE
+      ELSE INT cu = canonical (t, u);
+           IF cu /= unstraight_union THEN unstraight_union := cu; unstraight := new_memo; unstraight_names := new_memo FI;
+           PROC apart = (INT c) BOOL: kind OF modes[c] = mk_row OR kind OF modes[c] = mk_struct;
+           PROC every_name = (INT r) BOOL:   # the names of the parts of what a name refers to #
+             IF INT cr = canonical (t, r); NOT apart (cr) THEN FALSE
+             ELSE BOOL ok := TRUE;
+                  FOR i TO arity (t, cr) WHILE ok DO
+                    ok := NOT mode_reaches (t, unstraight_names, child (t, cr, i), (INT c) INT: (union_has (u, intern_ref (t, c)) | 0 |: apart (c) | 1 | 2))
+                  OD;
+                  ok
+             FI;
+           INT k = kind (a), ca = canonical (t, a);
+           IF k = mk_ref THEN every_name (referent (a))
+           ELIF apart (ca) OR k = mk_union THEN
              BOOL ok := TRUE;
-             FOR i TO arity (t, ca) WHILE ok DO INT c = child (t, ca, i); ok := (union_has (u, deflex (t, c)) | TRUE | straightenable (c, u, depth + 1)) OD;
+             FOR i TO arity (t, ca) WHILE ok DO
+               ok := NOT mode_reaches (t, unstraight, child (t, ca, i), (INT c) INT:
+                 (union_has (u, deflex (t, c)) | 0 |: apart (c) | 1 |: kind OF modes[c] = mk_ref | (every_name (referent (c)) | 0 | 2) | 2))
+             OD;
              ok
-           ELIF k = mk_struct THEN
-             BOOL ok := TRUE;
-             FOR i TO arity (t, ca) WHILE ok DO INT f = child (t, ca, i); ok := (union_has (u, deflex (t, f)) | TRUE | straightenable (f, u, depth + 1)) OD;
-             ok
-           ELIF k = mk_ref THEN
-             INT r = referent (a); INT rk = kind (r); INT cr = canonical (t, r);
-             IF rk = mk_row THEN
-               INT re = intern_ref (t, child (t, cr, 1));
-               (union_has (u, re) | TRUE | straightenable (re, u, depth + 1))
-             ELIF rk = mk_struct THEN
-               BOOL ok := TRUE;
-               FOR i TO arity (t, cr) WHILE ok DO INT rf = intern_ref (t, child (t, cr, i)); ok := (union_has (u, rf) | TRUE | straightenable (rf, u, depth + 1)) OD;
-               ok
-             ELSE FALSE
-             FI
            ELSE FALSE
            FI
       FI;
@@ -543,7 +553,7 @@ DEF
             k = nk_assign OR k = nk_identity_relation OR k = nk_generator OR k = nk_cast OR k = nk_format OR k = nk_int_den OR k = nk_real_den
             OR k = nk_bits_den OR k = nk_char_den OR k = nk_string_den OR k = nk_true OR k = nk_false OR k = nk_empty
       END;
-    PROC coercible = (Apriori a, INT m, INT s) BOOL: BEGIN INT saved = sn; BOOL ok = derive_apriori (a, m, s, 0) /= 0; sn := saved; ok END;
+    PROC coercible = (Apriori a, INT m, INT s) BOOL: BEGIN INT saved = sn; BOOL ok = reach_of (a, m, s, 0) = 2; sn := saved; ok END;
     PROC is_transput_target = (INT m) BOOL:   # a transput union, or a row of one: the positions of a transput list #
       IF is_union (m) THEN is_transput_union (m)
       ELIF kind (m) = mk_row THEN INT cm = canonical (t, m); (count OF modes[cm] = 1 | is_transput_union (child (t, cm, 1)) | FALSE)
@@ -570,7 +580,7 @@ DEF
               IF (captured_root (n) /= 0 | coercible (intern_ref (t, a), m, s) | FALSE) THEN VOID (capture_error (n))   # the name would do #
               ELIF is_pure_proc (m) AND kind (base_of (a)) = mk_proc AND NOT is_pure_proc (base_of (a)) THEN
                 error (n, "E-MODE-3", sp (a) + " is an unqualified routine value and never becomes " + sp (m) + " (Foundation 2.13.4)")
-              ELIF is_transput_target (m) AND has_qualified (a, 0) THEN
+              ELIF is_transput_target (m) AND has_qualified (a) THEN
                 error (n, "E-MODE-4", sp (a) + " contains FUT or PURE PROC and cannot be transput (Foundation 2.13.7)")
               ELSE error (n, "E-MODE-110", sp (a) + " cannot be coerced to " + sp (m) + " in a " + strength_name[s] + " position")
               FI;
@@ -856,20 +866,8 @@ DEF
       same symbol whose operand modes are firmly related to its own (each can be firmly coerced to the other's, in
       one direction or the other).  With `OP ? = (INT i) INT` outside and `OP ? = (REF INT i) INT` inside, `? 4` has
       no operator inside.  The candidates come innermost first COMMENT
-    COMMENT (X219) firmly related is RR 7.1.1.k, l: one of the modes, or one constituent of it where it is a union, can be
-      firmly coerced to the other (UNION (INT, BOOL) and UNION (INT, CHAR): INT unites to both), as identification asks
-      it for E-ID-7 COMMENT
-    PROC firmly_related = (INT a, INT b) BOOL:
-      BEGIN PROC by_constituent = (INT u, INT v) BOOL:
-              IF NOT is_union (u) THEN FALSE
-              ELSE INT cu = canonical (t, u); BOOL found := FALSE;
-                   FOR i TO arity (t, cu) WHILE NOT found DO found := coercible (child (t, cu, i), v, firm) OD;
-                   found
-              FI;
-            coercible (a, b, firm) OR coercible (b, a, firm) OR by_constituent (a, b) OR by_constituent (b, a)
-      END;
     PROC operators_related = (INT p, INT q, INT nops) BOOL:
-      (firmly_related (proc_param (p, 1), proc_param (q, 1)) | (nops = 2 | firmly_related (proc_param (p, 2), proc_param (q, 2)) | TRUE) | FALSE);
+      (firmly_related (t, proc_param (p, 1), proc_param (q, 1)) | (nops = 2 | firmly_related (t, proc_param (p, 2), proc_param (q, 2)) | TRUE) | FALSE);
     BOOL hidden_applies := FALSE;   # (for the message: the last identification passed a hidden operator that would have applied) #
     PROC identify_operator = (INT n, INT nops, Yield a1, Yield a2) INT:   # yields the routine mode, 0 if none #
       BEGIN INT found := 0; INT found_mode := 0; INT found_depth := -1; BOOL ambiguous := FALSE;
@@ -930,7 +928,7 @@ DEF
             FI
       END;
     PROC error_behind_names = (INT a) BOOL:   # (the review's F3) the error mode, or a name of it at any depth (REF ? of a variable in a cycle), or none #
-      BEGIN INT m := a; FOR q TO 64 WHILE kind (m) = mk_ref DO m := referent (m) OD; m < 1 OR m = error_mode END;
+      BEGIN INT m = base_of (a); m < 1 OR m = error_mode END;
     PROC abbreviated_source = (INT d, INT k, INT u, INT a) VOID:
       IF NOT parsed_whole OR NOT modes_whole OR error_behind_names (a) OR kind OF nodes[u] = nk_routine_text THEN SKIP
       ELSE STRING name = (sym OF nodes[d] > 0 | symbols[sym OF nodes[d]] | "it");
@@ -1720,7 +1718,7 @@ DEF
                   INT k = kind (m);
                   IF k = mk_ref THEN m := referent (m) ELIF k = mk_proc AND proc_params (m) = 0 THEN m := proc_result (m) ELSE more := FALSE FI
                 OD;
-                IF kind (m) = mk_row OR union_of_rows (m) THEN hidden := (nops = 1 | TRUE | firmly_related (proc_param (rm, 1), int_mode)) FI
+                IF kind (m) = mk_row OR union_of_rows (m) THEN hidden := (nops = 1 | TRUE | firmly_related (t, proc_param (rm, 1), int_mode)) FI
               FI
             OD;
             hidden

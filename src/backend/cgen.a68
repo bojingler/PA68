@@ -169,7 +169,7 @@ DEF
             FOR q FROM 0 TO nm DO buf[q] := 0 OD;
             PROC note = (INT m0) VOID:
               IF INT m = cm (m0); (m >= 1 AND m <= nm | buf[m] = 0 | FALSE) THEN
-                IF (kd (m) = mk_struct | TRUE |: kd (m) = mk_real | sz (m) > 0 | FALSE) THEN
+                IF c_padded (t, m) THEN
                   INT n = c_size_of (t, m); [0 : (n > 0 | n - 1 | 0)] BOOL v; FOR b FROM 0 TO UPB v DO v[b] := n = 0 OD;
                   IF n > 0 THEN c_value_bytes (t, m, v) FI;
                   INT runs := 0; FOR b FROM 0 TO UPB v DO IF NOT v[b] THEN IF (b = 0 | TRUE | v[b - 1]) THEN runs +:= 1 FI FI OD;
@@ -211,7 +211,7 @@ DEF
                 STRING s := ""; INT n := 0;
                 PROC walk = (INT fm, INT base) VOID:   # (X188: structures make no cycle of a well-formed mode; no cut at 64 levels) #
                   IF kind_of_mode (t, canonical (t, fm)) = mk_bool THEN n +:= 1; s +:= ", " + whole (base, 0)
-                  ELIF kind_of_mode (t, canonical (t, fm)) = mk_struct THEN
+                  ELIF c_holds_truth (t, fm) THEN
                     INT cs = canonical (t, fm); FOR fi TO arity (t, cs) DO walk (child (t, cs, fi), base + field_offset (t, fm, fi)) OD
                   FI;
                 walk (mode OF instrs[i], 0);
@@ -332,6 +332,9 @@ DEF
     [] BOOL flat_of = BEGIN [0 : nm] BOOL f; f[0] := FALSE; FOR m TO nm DO f[m] := flat_t (m) OD; f END;
     [] BOOL init_of = BEGIN [0 : nm] BOOL f; f[0] := FALSE; FOR m TO nm DO f[m] := needs_init_t (m) OD; f END;
     [] BOOL scope_of = BEGIN [0 : nm] BOOL f; f[0] := FALSE; FOR m TO nm DO f[m] := has_scope_t (m) OD; f END;
+    [] BOOL truths_in = BEGIN [0 : nm] BOOL f; f[0] := FALSE; FOR m TO nm DO f[m] := (kind OF modes[cm (m)] = mk_struct | c_holds_truth (t, m) | FALSE) OD; f END;
+    PURE PROC struct_of_truths = (INT m) BOOL: (m < 1 OR m > nm | FALSE | truths_in[m]);   # a structure with a truth value in it #
+    [] BOOL bounds_in = BEGIN [0 : nm] BOOL f; f[0] := FALSE; FOR m TO nm DO f[m] := bound_slots (t, m) > 0 OD; f END;   # a generator of the mode has bounds #
     COMMENT (MC35) `bounded`: an assignation to a name of the mode compares a descriptor somewhere inside (`compares_bounds`
       in the modes' module).  A flexible row of such
       elements has the place of one element also while it has none, its ghost (RR 2.1.3.4.c): a generator gives it
@@ -1821,7 +1824,7 @@ DEF
     # (the first review's F7) the truth values inside a structure C passes by value: whatever byte C gave, TRUE is 1 #
     PROC cb_truths = (INT sm, STRING lvalue) STRING:
       IF kd (sm) = mk_bool THEN lvalue + " = (pa_bool)(" + lvalue + " != 0);"
-      ELIF kd (sm) = mk_struct THEN STRING ts := ""; FOR f TO nkids (sm) DO ts +:= cb_truths (kid (sm, f), lvalue + ".f" + w (f)) OD; ts
+      ELIF struct_of_truths (sm) THEN STRING ts := ""; FOR f TO nkids (sm) DO ts +:= cb_truths (kid (sm, f), lvalue + ".f" + w (f)) OD; ts
       ELSE ""
       FI;
     FOR i TO ni DO
@@ -2094,7 +2097,11 @@ DEF
               ELIF k = mk_struct THEN
                 FOR i TO nkids (m) DO
                   INT f = kid (m, i);
-                  IF needs_init (f) THEN emit_init_storage ("&((" + ctype (m) + " *)(" + ptr + "))->f" + w (i), f, pos, stop, on_heap, at, site) FI
+                  IF needs_init (f) THEN
+                    STRING there = "&((" + ctype (m) + " *)(" + ptr + "))->f" + w (i);
+                    # (X264) a structure in it that has no bounds: by the helper of its mode, whose text is there once (a line a character, 2 ** n of n structures of two) #
+                    IF (kd (f) = mk_struct | NOT bounds_in[cm (f)] | FALSE) THEN line (("  ", init_stmt (f, there))) ELSE emit_init_storage (there, f, pos, stop, on_heap, at, site) FI
+                  FI
                 OD
               ELIF k = mk_char THEN line (("  *(pa_char *)(", ptr, ") = 32;"))
               ELSE SKIP
@@ -2582,7 +2589,7 @@ DEF
           # the truth values in a value of mode sm, a scalar or a structure, at the C lvalue: whatever byte the function left there, TRUE is 1 #
           PROC truths_of = (INT sm, STRING lvalue) STRING:
             IF kd (sm) = mk_bool THEN " if (*(unsigned char *)&" + lvalue + " > 1) " + lvalue + " = 1;"   # (X139) a byte that is 0 or 1 is not written: the name may be a C constant's #
-            ELIF kd (sm) = mk_struct THEN STRING ts := ""; FOR f TO nkids (sm) DO ts +:= truths_of (kid (sm, f), lvalue + ".f" + w (f)) OD; ts
+            ELIF struct_of_truths (sm) THEN STRING ts := ""; FOR f TO nkids (sm) DO ts +:= truths_of (kid (sm, f), lvalue + ".f" + w (f)) OD; ts
             ELSE ""
             FI;
           FOR j TO UPB args DO
@@ -2648,7 +2655,7 @@ DEF
                IF kd (m) = mk_struct THEN
                  PROC truths = (INT sm, STRING lvalue) STRING:
                    IF kd (sm) = mk_bool THEN " if (*(unsigned char *)&" + lvalue + " > 1) " + lvalue + " = 1;"   # (X139) a byte that is 0 or 1 is not written: the name may be a C constant's #
-                   ELIF kd (sm) = mk_struct THEN STRING ts := ""; FOR f TO nkids (sm) DO ts +:= truths (kid (sm, f), lvalue + ".f" + w (f)) OD; ts
+                   ELIF struct_of_truths (sm) THEN STRING ts := ""; FOR f TO nkids (sm) DO ts +:= truths (kid (sm, f), lvalue + ".f" + w (f)) OD; ts
                    ELSE ""
                    FI;
                  STRING ts = truths (m, reg (i)); IF ts /= "" THEN line ((" ", ts)) FI

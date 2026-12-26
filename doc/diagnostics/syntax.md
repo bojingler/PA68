@@ -329,3 +329,33 @@ Write the mode out: `PROC (INT) INT f := twice`.
 - A value of another mode is refused: `PROC n = 3`, `PROC v := 3`, `OP X = 3`.
 - So is a variable that holds a routine: `PROC w = v`, where `v` is a procedure variable.
 - It is not told behind an error of the parser or of the mode pass.
+
+### `E-MODE-148`
+
+The limit is 2^31 - 16 bytes. [The manifest](../../spec/manifest.md#values-of-two-gibibytes) says what is counted and
+what is taken.
+
+| Refused | Where |
+|---|---|
+| a value of a mode of that size, a name of one, a row of such elements | natively, on the interactive engine and in its session |
+| the values that a routine holds at once, where they take so much together | the same |
+| what one unit hands on, such as the arguments of a call, where it takes so much together | the same |
+| such a value that a C function is given or yields, also behind a name, and such a C object | every engine |
+
+```algol68 refused E-MODE-148
+BEGIN
+  MODE A = STRUCT (LONG REAL p, q, r, s, t, u, v, w),
+    B = STRUCT (A p, q, r, s, t, u, v, w),
+    C = STRUCT (B p, q, r, s, t, u, v, w),
+    D = STRUCT (C p, q, r, s, t, u, v, w),
+    E = STRUCT (D p, q, r, s, t, u, v, w),
+    F = STRUCT (E p, q, r, s, t, u, v, w),
+    G = STRUCT (F p, q, r, s, t, u, v, w),
+    H = STRUCT (G p, q, r, s, t, u, v, w),
+    Table = STRUCT (H p, q, r, s, t, u, v, w);
+  PROC (REF Table) INT fill = NEST C "fill_table";
+  print ((fill (HEAP Table), newline))
+END
+```
+
+Put the parts into a row: a row is as large as the machine's memory allows. Or hold them behind names, `REF H p`.

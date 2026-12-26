@@ -31,6 +31,11 @@ pa68c: --point and --supper are stroppings of a particular program: a packet com
 status 2
 pa68c: --point and --supper are stroppings of a particular program: a packet compiled for linking (--module) is read in upper stropping, as every module is
 status 2
+-- a module text written in them (X264: it was compiled as a program, to an object without an interface)
+pa68c: --point and --supper are stroppings of a particular program: a packet compiled for linking (--module) is read in upper stropping, as every module is
+status 2
+pa68c: --point and --supper are stroppings of a particular program: a packet compiled for linking (--module) is read in upper stropping, as every module is
+status 2
 -- a particular program given beside a packet compiled for linking
 program_given.a68:3:1: error E-MOD-11: a particular program given beside the program: a program has one particular program (Lindsey and Boom 10.6.2.a, Companion M 6.3), the unit the command line names as its operand, and a unit given with --prelude is a module declaration
 status 3

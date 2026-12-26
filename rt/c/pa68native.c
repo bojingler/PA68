@@ -51,11 +51,13 @@ void pa_n_cpow(pa_real cr, pa_real ci, pa_int e, pa_real *out, int64_t node, int
 #include "pa68desc.h"
 void pa_n_row_d_into(pa_row1 *out, int64_t n, const pa_desc *elem) { *out = pa_new_row_d(n, elem, (size_t)elem->size); }   /* storage the collector scans by the element */
 static int pa_n_needs_init(const pa_desc *d) {
+  if (d->flags & PA_F_ZEROS) return 0;   /* (X264) said by the emitter: a mode that names another twice, and so on n times, was walked 2^n times */
   if (d->kind == PA_K_ROW || d->kind == PA_K_CHAR) return 1;
   if (d->kind == PA_K_STRUCT) for (int i = 0; i < d->n; i++) if (pa_n_needs_init(d->fields[i])) return 1;
   return 0;
 }
 static int64_t pa_n_slots_of(const pa_desc *d) {   /* the bound slots a mode's generator consumes */
+  if (d->flags & PA_F_UNBOUND) return 0;   /* (likewise; with rows inside there are as many as the generator was given) */
   if (d->kind == PA_K_ROW) return 2 * d->n + (pa_n_needs_init(d->elem) ? pa_n_slots_of(d->elem) : 0);
   if (d->kind == PA_K_STRUCT) { int64_t s = 0; for (int i = 0; i < d->n; i++) if (pa_n_needs_init(d->fields[i])) s += pa_n_slots_of(d->fields[i]); return s; }
   return 0;

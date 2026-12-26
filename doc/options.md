@@ -167,7 +167,7 @@ is `E-MOD-16`.
 changes nothing.
 
 It is not taken together with `--report`, `--point` or `--supper`: whoever accesses the module reads it in the usual
-way.
+way. A module text written in one of these stroppings is refused.
 
 Most users write `-c` to a wrapper instead:
 [Modules compiled separately](options/programs.md#modules-compiled-separately).
