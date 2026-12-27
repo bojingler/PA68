@@ -67,7 +67,7 @@ routine 2092 program at 14:1: 0 parameters, 94 slots, parent 2022
   49754: deref [] INT %49694 lent
   49755: closure PURE PROC ([] INT, PURE PROC (INT) INT) [] INT routine 2115 scope primal
   49756: call [] INT %49755 (%49754 %49718)
-  49757: deref [] INT %49694
+  49757: deref [] INT %49694 lent
   49758: closure PURE PROC (INT) INT routine 2105 scope primal
   49759: closure PURE PROC ([] INT, PURE PROC (INT) INT) [] INT routine 2116 scope primal
   49760: call [] INT %49759 (%49757 %49758)

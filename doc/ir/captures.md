@@ -75,9 +75,16 @@ A row variable that is an actual parameter is lent where all of this holds (`len
   parameter that is read in place in turn;
 - none of these uses stands in an `ASYNC` clause or a routine text;
 - no parameter has a mode that holds a name or an unqualified routine;
-- every other actual parameter is a denotation, or an identifier that is not deprocedured.
+- every other actual parameter is a denotation, a routine text or an identifier, not deprocedured.
 
 A pure text assigns to no variable of the program, so nothing it reaches can change the row.
+
+### A routine text beside the row
+
+Of a routine text that is an actual parameter only the routine is made at the call.
+
+That may take storage for what the text reads, so a collection may come while the row is lent. The row's variable holds
+the elements.
 
 ### Where the decision shows
 

@@ -1,0 +1,52 @@
+COMMENT a row variable beside a routine text, lent to the call (X274).  The text is made into a routine between the
+  taking of the row and the call, and one that reads what is around it takes copies on the heap: the row's elements stay
+  what they are, for a row on the heap, a local one, and one of a structure's field; whatever the text reads (the
+  row's own value of before, another row, a value of the loop around); wherever the routine goes (a body, a routine
+  inside, a future that is awaited).  An assignation to the variable between two calls is seen by the second COMMENT
+BEGIN
+  INT n = 40;
+  PURE PROC with = ([] REAL r, PURE PROC (REAL) REAL f) REAL: (REAL s := 0.0; FOR i FROM LWB r TO UPB r DO s +:= f (r[i]) OD; s);
+  PURE PROC every = ([] REAL r, PURE PROC (REAL) REAL f) [] REAL: DPAR FOR i FROM LWB r TO UPB r DO f (r[i]) + r[LWB r] OD;
+  PURE PROC inner = ([] REAL r, PURE PROC (REAL) REAL f) REAL: (PURE PROC twice = (REAL x) REAL: f (f (x)); twice (r[2]) + r[3]);
+  PURE PROC later = ([] REAL r, PURE PROC (REAL) REAL f) REAL: (REAL x = r[4]; FUT REAL w = ASYNC (f (x)); AWAIT w + r[5]);
+  PURE PROC joined = ([] CHAR r, PURE PROC (CHAR) INT f) INT: (INT s := 0; FOR i TO UPB r DO s := (s * 31 + f (r[i])) MOD 1000003 OD; s);
+  PROC garbage = VOID: FOR i TO 30 DO HEAP [1 : i] REAL g; FOR j TO i DO g[j] := - 1.0 OD OD;
+  PROC show = (STRING what, REAL v) VOID: print ((what, " ", fixed (v, 0, 3), newline));
+  HEAP [1 : n] REAL h; [1 : n] REAL a; FOR i TO n DO h[i] := i; a[i] := 2 * i OD;
+  PROC rows = (REF [] REAL v, STRING name) VOID:
+    BEGIN
+      [] REAL before = v; [1 : 3] REAL other := (0.5, 0.25, 0.125); [] REAL kept = other;
+      show (name + " its own value of before", with (v, (REAL x) REAL: x + before[1] + before[n]));
+      show (name + " another row", with (v, (REAL x) REAL: x * kept[1] + kept[3]));
+      REAL s := 0.0;
+      FOR k TO 5 DO garbage; s +:= with (v, (REAL x) REAL: x * k + kept[2]); v[k] := v[k] + 1.0 OD;
+      show (name + " a value of the loop, the row changed between the calls", s);
+      show (name + " its own value of before still", with (v, (REAL x) REAL: x - before[2]));
+      REAL t = every (v, (REAL x) REAL: x + kept[1])[n];
+      show (name + " in a body", t);
+      show (name + " in a routine inside", inner (v, (REAL x) REAL: x + before[3]));
+      show (name + " in a future", later (v, (REAL x) REAL: x + before[4]));
+      show (name + " a row inside the text", with (v, (REAL x) REAL: ([1 : 3] REAL w; FOR i TO 3 DO w[i] := x + i OD; w[1] + w[3])))
+    END;
+  rows (h, "heap"); rows (a, "local");
+  [1 : 6] CHAR c := "secret"; INT shift = 7;
+  print (("characters ", whole (joined (c, (CHAR x) INT: ABS x + shift), 0), newline));
+  FLEX [1 : 0] REAL f; REAL none = 3.0;
+  show ("no element", with (f, (REAL x) REAL: x + none));
+  f := (1.0, 2.0, 3.0); show ("three", with (f, (REAL x) REAL: x + none));
+  f := (5.0, 6.0); show ("two", with (f, (REAL x) REAL: x + none));
+  # through the names of a routine that calls itself: every activation has its row and its text #
+  PROC deep = (INT d) REAL: (d = 0 | 0.0 | [1 : 5] REAL own; FOR i TO 5 DO own[i] := d * i OD; INT e = d; REAL below = deep (d - 1); garbage; below + with (own, (REAL x) REAL: x + e));
+  show ("deep", deep (12));
+  # not lent: what stands beside the row is elaborated behind it, and assigns to the variable #
+  PURE PROC scaled = ([] REAL r, REAL by) REAL: r[1] * by;
+  PURE PROC same = (REAL x) REAL: x; PURE PROC twice = (REAL x) REAL: 2 * x;
+  [1 : 3] REAL b := (1.0, 2.0, 3.0);
+  show ("a text that is called where it stands", scaled (b, REAL: (b[1] := 50.0; 2.0)));
+  show ("a clause", with (b, (b[1] := 60.0; same)));
+  show ("a choice", with (b, ((b[1] := 70.0) > 1.0 | twice | same)));
+  PROC bump = (REAL x) REAL: (b[1] := b[1] + 10.0; x);
+  show ("a call", scaled (b, bump (2.0)));
+  show ("a formula", scaled (b, 1.0 * bump (3.0)));
+  show ("the row at last", b[1])
+END

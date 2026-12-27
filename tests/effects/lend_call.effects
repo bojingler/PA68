@@ -32,3 +32,23 @@
 49:23 pure routine text
 58:34 pure routine text
 59:37 pure routine text: captures UPB (C1 value)
+66:20 pure routine text
+67:22 pure routine text
+68:21 pure routine text
+68:101 DPAR FOR body: captures f (C1 value) r (C1 value)
+69:20 pure routine text
+70:19 pure routine text
+71:20 pure routine text
+71:43 pure routine text
+72:20 pure routine text
+73:20 pure routine text
+74:19 a row lent to the call: a
+74:22 pure routine text: captures k (C1 value)
+75:21 pure routine text: captures k (C1 value)
+75:43 a row lent to the call: a
+76:24 a row lent to the call: a
+76:27 pure routine text
+77:20 a row lent to the call: a
+77:23 a row lent to the call: a
+77:26 pure routine text
+78:20 a row lent to the call: a

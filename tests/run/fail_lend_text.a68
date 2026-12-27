@@ -1,0 +1,17 @@
+COMMENT a routine text beside a row that is lent to the call, which reads a constant whose declaration a jump has
+  passed over.  The routine is made with a copy of what it reads, so the program fails there: before the call, which
+  would fail at its bounds (X274, D80) COMMENT
+BEGIN
+  [1 : 4] REAL a := (1.0, 2.0, 3.0, 4.0); BOOL jump = a[1] = 1.0;
+  PURE PROC with = ([] REAL r, PURE PROC (REAL) REAL f) REAL: (REAL x = r[9]; f (x));
+  PROC inside = (REF [] REAL v) REAL:
+    BEGIN
+      REAL result := 0.0;
+      IF jump THEN GOTO over FI;
+      REAL late = v[2];
+      over: result := with (v, (REAL x) REAL: x * late);
+      result
+    END;
+  print (("before", newline));
+  print ((fixed (inside (a), 0, 1), newline))
+END

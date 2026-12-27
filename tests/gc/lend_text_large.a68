@@ -1,0 +1,9 @@
+COMMENT lend_text_large - a row variable beside a routine text is lent to the call (X274): fifty maps of a hundred thousand
+  reals with the rule written in place make their results and no copy of the row.  make check-gc bounds what the program
+  allocates in all, which no output shows. COMMENT
+ACCESS PARALLEL
+BEGIN
+  INT n = 100000, rounds = 50; [1 : n] REAL a; FOR i TO n DO a[i] := i OD; REAL k = 0.5; REAL sum := 0.0;
+  FOR round TO rounds DO sum +:= map_real (a, (REAL x) REAL: x * k + round)[n]; a[n] := a[n] - 1.0 OD;
+  print (("lend_text_large ", fixed (sum, 0, 1), newline))
+END

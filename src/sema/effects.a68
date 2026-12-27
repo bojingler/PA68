@@ -707,9 +707,10 @@ DEF
       and no routine text inside (in the bodies of DPAR FOR and the units of DPAR it may stand: their creator
       waits).  So the routine can hand the row to nobody who outlives the call.  (3) Nobody assigns meanwhile: a
       pure text applies no variable and calls pure routines only, no parameter of the routine has a mode that
-      holds a name or an unqualified routine, and every other actual parameter is an identifier that is not
-      deprocedured or a denotation (they are elaborated behind the dereferencing).  (4) An element holds no name,
-      row, routine or future COMMENT
+      holds a name or an unqualified routine, and every other actual parameter is an identifier or a routine text
+      that is not deprocedured, or a denotation (they are elaborated behind the dereferencing; of a routine text the
+      routine is made, which may copy what the text reads, X35, and assigns nothing: X274).  (4) An element holds no
+      name, row, routine or future COMMENT
     [1 : nn] INT lent_arg, decl_of_node; FOR q TO nn DO lent_arg[q] := decl_of_node[q] := 0 OD;
     [1 : ndecls] INT text_of_param, param_ok;   # a parameter that may be lent a row: its routine text; 1 read in place so far, 2 not #
     FOR d TO ndecls DO text_of_param[d] := param_ok[d] := 0 OD;
@@ -1225,9 +1226,10 @@ DEF
         lend_facts[u] := (all | 1 | 0)
       FI
     OD;
-    PROC quiet = (INT a) BOOL:   # an actual parameter whose elaboration assigns nothing: an identifier that is not deprocedured, a denotation #
+    # an actual parameter whose elaboration assigns nothing: an identifier or a routine text that is not deprocedured, a denotation #
+    PROC quiet = (INT a) BOOL:
       BEGIN INT k = kind OF nodes[a];
-            IF k = nk_identifier THEN
+            IF k = nk_identifier OR k = nk_routine_text THEN
               BOOL plain := TRUE;
               FOR q FROM step_first[a] TO step_first[a] + step_count[a] - 1 DO IF steps[q] = cs_deproc THEN plain := FALSE FI OD;
               plain

@@ -1,0 +1,27 @@
+heap its own value of before 2460.000
+heap another row 415.000
+heap a value of the loop, the row changed between the calls 12390.000
+heap its own value of before still 745.000
+heap in a body 42.500
+heap in a routine inside 13.000
+heap in a future 15.000
+heap a row inside the text 1810.000
+local its own value of before 4920.000
+local another row 825.000
+local a value of the loop, the row changed between the calls 24690.000
+local its own value of before still 1485.000
+local in a body 83.500
+local in a routine inside 24.000
+local in a future 28.000
+local a row inside the text 3450.000
+characters 763503
+no element .000
+three 15.000
+two 17.000
+deep 1560.000
+a text that is called where it stands 2.000
+a clause 55.000
+a choice 130.000
+a call 140.000
+a formula 240.000
+the row at last 90.000

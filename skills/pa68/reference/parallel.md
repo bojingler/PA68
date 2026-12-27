@@ -289,8 +289,8 @@ A C function that is a pure routine by the programmer's word is a hole marked `P
 - A pure routine over a row that only subscripts its parameter, asks `LWB`, `UPB` or `ELEMS` of it, or hands it on
   to such a routine reads the caller's row variable in place; one that yields the row, trims it, or names it in an
   `ASYNC` clause or a routine text inside gets a copy at every call. At the call keep the other actual parameters to
-  identifiers and denotations (`total (a, 1, n)`, not `total (a, 1, UPB a)`: take the bound first), and call the
-  routine by the name it was declared with.
+  identifiers, denotations and routine texts (`total (a, 1, n)`, not `total (a, 1, UPB a)`: take the bound first;
+  `map_real (a, (REAL x) REAL: x * k)` reads `a` in place), and call the routine by the name it was declared with.
 - The routine a parallel loop calls for every element, or that a map or a reduction of the library is given
   (`map_real (a, f)`, `reduce_real (a, f, 0.0)`), costs what its operations cost written in place when `--opt`
   knows it: declare it as a short pure routine with its text (`PURE PROC f = (REAL x) REAL: x * 2.0 + 1.0`), let its

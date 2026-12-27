@@ -1,0 +1,15 @@
+COMMENT a module's row beside a routine text, lent to the call (X274): by the program and by a routine of the module, of a
+  module elaborated once (tests/mod/textrows.a68) and of one that a clause in a loop invokes anew; the text reads the
+  module's values and the loop's COMMENT
+ACCESS TEXTROWS
+BEGIN
+  MODULE AGAIN = DEF PUB [1 : 4] REAL row; FOR i TO 4 DO row[i] := i * 10 OD; PUB REAL base = row[2]; SKIP FED;
+  PROC garbage = VOID: FOR i TO 40 DO HEAP [1 : i] REAL g; FOR j TO i DO g[j] := - 1.0 OD OD;
+  print ((fixed (with (mine, (REAL x) REAL: x + 0.5), 0, 2), " ", fixed (own (2.0), 0, 2), newline));
+  FOR k TO 3 DO
+    REAL e = k; garbage;
+    print ((fixed (ACCESS AGAIN (row[k] := 0.0; with (row, (REAL x) REAL: x * e + base)), 0, 2), newline));
+    mine[k] := 0.0
+  OD;
+  print ((fixed (with (mine, (REAL x) REAL: x + 0.5), 0, 2), newline))
+END

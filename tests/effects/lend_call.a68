@@ -1,7 +1,7 @@
 COMMENT at which calls a row variable is lent to the routine called (X83: the row as the variable has it) and at which it
   is copied: lent where the routine is a pure one declared with its text, only reads the parameter in place
   (subscripts, the standard bounds, handing it on to a parameter that is read in place), has no parameter that
-  could reach the variable, and the other actual parameters are identifiers or denotations COMMENT
+  could reach the variable, and the other actual parameters are identifiers, denotations or routine texts COMMENT
 BEGIN
   INT n = 6;
   [1 : n] REAL a; [1 : n] STRING texts; REAL x := 1.0;
@@ -59,6 +59,29 @@ BEGIN
                    PURE PROC last = ([] REAL r) REAL: r[UPB r];
                    last (a)
              END;
+  COMMENT a routine text beside the row: the routine is made and assigns nothing (lent: l8 to l12); a text without
+    parameters in the position of its value is called there, and a call, a formula and a choice are elaborated (copied)
+    COMMENT
+  BOOL b = TRUE; REAL k = x; MODE Either = UNION (INT, PURE PROC (REAL) REAL);
+  PURE PROC with = ([] REAL r, PURE PROC (REAL) REAL f) REAL: f (r[2]);
+  PURE PROC behind = (PURE PROC (REAL) REAL f, [] REAL r) REAL: f (r[2]);
+  PURE PROC every = ([] REAL r, PURE PROC (REAL) REAL f) [] REAL: DPAR FOR i FROM LWB r TO UPB r DO f (r[i]) OD;
+  PURE PROC both = ([] REAL r, s, PURE PROC (REAL) REAL f) REAL: f (r[1]) + s[1];
+  PURE PROC any = ([] REAL r, Either e) REAL: r[1];
+  PURE PROC made = PURE PROC (REAL) REAL: (REAL y) REAL: y;
+  PURE PROC same = (REAL y) REAL: y;
+  PURE PROC loud = ([] REAL r, PROC (REAL) REAL f) REAL: r[2];
+  REAL l8 = with (a, (REAL y) REAL: y * k);
+  REAL l9 = behind ((REAL y) REAL: y * k, a);
+  [] REAL l10 = every (a, (REAL y) REAL: ([1 : 3] REAL own; own[1] := y; own[1]));
+  REAL l11 = both (a, a, (REAL y) REAL: y);
+  REAL l12 = with (a, same);
+  REAL c16 = scaled (a, REAL: k);
+  REAL c17 = with (a, made);
+  REAL c18 = with (a, (b | same | same));
+  REAL c19 = scaled (a, - k);
+  REAL c20 = loud (a, (REAL y) REAL: (x := y; y));
+  REAL c21 = scaled (a, same (k));
   COMMENT a row value: nothing to lend COMMENT
   [] REAL value = a;
   REAL v1 = first (value);

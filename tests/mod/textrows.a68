@@ -1,0 +1,10 @@
+COMMENT a module of tests/mod/lend_module_text.a68: a row of its own, on its storage, which its routines and the
+  program hand to a routine beside a routine text COMMENT
+MODULE TEXTROWS =
+DEF
+  PUB [1 : 30] REAL mine; FOR i TO 30 DO mine[i] := i OD;
+  PUB PURE PROC with = ([] REAL r, PURE PROC (REAL) REAL f) REAL: (REAL s := 0.0; FOR i FROM LWB r TO UPB r DO s +:= f (r[i]) OD; s);
+  REAL mine_first = mine[1];
+  PUB PROC own = (REAL k) REAL: with (mine, (REAL x) REAL: x * k + mine_first);
+  SKIP
+FED

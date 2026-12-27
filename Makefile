@@ -831,6 +831,8 @@ MOD_TESTS += tests/mod/called_text_stack.a68
 MOD_TESTS += tests/mod/access_display.a68 tests/mod/fail_access_display.a68
 # (X258) the rules of pure texts and bodies look through an access clause as through parentheses
 MOD_TESTS += tests/mod/access_purity.a68 tests/mod/fail_access_purity.a68 tests/mod/fail_access_captured.a68 tests/mod/fail_access_early.a68
+# (X274) a module's row beside a routine text at a call (tests/mod/textrows.a68 is the module)
+MOD_TESTS += tests/mod/lend_module_text.a68
 # the tables of the characters (rt/lib/chartables.a68, the module CHARTABLES) are generated from the Unicode Character
 # Database of the version UCD_VERSION in the prerequisite cache (contrib/download_prerequisites --only ucd);
 # check-lib verifies the text is the generated one and compares what the modules say of every code point with the
@@ -1011,6 +1013,7 @@ check-gc: runtime
 > python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "--standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" --max-peak-kib 65536 --max-stack-words 10000 tests/gc/far_large.a68
 > for o in "" "--opt"; do python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "$$o --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" --max-peak-kib 65536 --max-total-kib 40000 tests/gc/lend_large.a68 || exit 1; done
 > for o in "" "--opt"; do python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "$$o --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" --max-peak-kib 65536 --max-total-kib 40000 tests/gc/lend_call_large.a68 || exit 1; done
+> for o in "" "--opt"; do python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "$$o --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" --max-peak-kib 65536 --max-total-kib 48000 tests/gc/lend_text_large.a68 || exit 1; done
 > python3 tests/tools/lendcost-check.py --cc "$(S0)/pa68cc --standard rt/prelude/standard.a68"
 > python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "--standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" --max-peak-kib 65536 --max-total-kib 40000 tests/gc/lend_after.a68
 # a format that begins again for every value: what is noted of its end is kept in storage that is given back
