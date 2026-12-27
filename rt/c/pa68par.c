@@ -34,6 +34,8 @@
 #include <ucontext.h>
 #include <sys/mman.h>
 #include <sys/resource.h>
+#include <sys/syscall.h>
+#include <linux/futex.h>
 #include "pa68rt.h"
 static void walk_step(void);   /* (X206) a step over a chain of task records, counted for the pool's report */
 #define PA_TASKS_STEP() walk_step()
@@ -2340,6 +2342,7 @@ typedef struct pa_fiber {
   int cut;                               /* (X215d) a sibling's jump ends it while it is inside a callback: it ends where its calls have returned */
   int64_t born;                          /* (X242) its place in the order of creation (the root 0): a revocation lets only those made after it run */
   int64_t origin;                        /* (X241c) its origin of the transput, as saved when suspended */
+  int64_t served_age;                    /* (X271) the scope of the names C gave the callback it runs for such a thread */
 } pa_fiber;
 struct pa_par { int64_t n, done, node; pa_fiber *parent; pa_fiber **children; };
 
@@ -3301,7 +3304,7 @@ int64_t pa_x_cb_served(pa_cb_record *rec) {   /* (rec may have ended while the c
   if (st == CB_ENDED) pa_x_stub_expired();   /* (F3) a call's trampoline whose call has returned meanwhile: the diagnostic of an ended one */
   if ((st == CB_DURABLE || st == CB_RELEASED) && !pa_x_event_lives(rec->routine, rec->wbase, rec->wstore))
     pa_fail("scope", rec->node, "a durable callback is called after the environ of its routine has ended");
-  return ++pa_env_counter;
+  return cur_fiber->served_age = ++pa_env_counter;
 }
 /* the callback fails where its boundary is open: the failure waits for the return of the C call (D120) */
 void pa_x_cb_doom(pa_cb_bound *b) {
@@ -3443,18 +3446,30 @@ int pa_x_fiber_roots(int k, void **frame_top, char **ds_base, char **ds_top) {
    that is clean is read and nothing else, whoever reads it beside this call (the bodies of a parallel loop that
    were lent the row, a C function on a helper thread).  What is not the program's is not written: an object of a
    C library (spec 12; perhaps a constant in storage that cannot be written) and whatever else a C function handed
-   out the name of.  The scope of the name tells them apart, and for the primal scope the place does: a name of a
-   newer scope refers to a variable of the program; a name of the primal scope refers to the program's storage
+   out the name of.  The scope of the name tells them apart, and for the primal scope the place does.  A name that C
+   gave a callback, and whatever is made of it (a field, a row), has the scope of that callback's boundary, a fresh
+   age no variable has, for as long as the callback runs (X271, the review's F2): c_gave asks the boundaries this
+   thread is inside.  A name of any other newer scope refers to a variable of the program; a name of the primal scope
+   refers to the program's storage
    where a heap generator made it (it lies in a block of the collector) and where a module that is elaborated once
    at the start, or an input of a session, declared it (it lies on the main thread's data stack, or on the
-   session's: pa_x_c_primal_stack), and to nothing of the program's otherwise.  Neither question takes a lock (a
+   session's: pa_x_c_primal_stack), and to nothing of the program's otherwise.  No question takes a lock (a
    block is there while its name is, and no collection runs beside compiled text that is not at a poll; the
    loader, which was asked at first, has one lock for all threads: sixty nanoseconds a call from four workers on) ---- */
 static char *c_primal[2][2];                                            /* the data stacks with storage of the primal scope: base and limit */
 void pa_x_c_primal_stack(char *base, char *limit) { int k = c_primal[0][0] != NULL; c_primal[k][0] = base; c_primal[k][1] = limit; }
+static int c_gave(int64_t scope) {                                       /* whether a name of that scope is one C gave a callback that runs: of this fiber or of one it is a constituent below */
+  for (const pa_cb_bound *b = cb_bound; b; b = b->prev) if (b->age == scope) return 1;
+  if (on_main_thread) for (const pa_fiber *f = cur_fiber; f; f = f->clause ? f->clause->parent : NULL) {
+    if (f->served_age == scope) return 1;
+    if (f != cur_fiber) for (const pa_cb_bound *b = f->cb_bound; b; b = b->prev) if (b->age == scope) return 1;
+  }
+  return 0;
+}
 static inline int c_ours(const void *p, int64_t scope) {
   const char *q = p;
-  return scope != 0 || pa68_gc_in_use(p) || (q >= c_primal[0][0] && q < c_primal[0][1]) || (q >= c_primal[1][0] && q < c_primal[1][1]);
+  if (scope != 0) return !c_gave(scope);
+  return pa68_gc_in_use(p) || (q >= c_primal[0][0] && q < c_primal[0][1]) || (q >= c_primal[1][0] && q < c_primal[1][1]);
 }
 /* (X139, X153, D83) a row value handed to a C function by value: unless the emitted text found it fresh for the call (IR's
    fresh_for_call: made for the argument and held by nothing else), the function is given a copy of its elements, so
@@ -3533,8 +3548,8 @@ static void c_clean_elems(char *e, int64_t n, int64_t st, const int32_t *ranges)
   }
   for (int64_t k = 0; k < n; k++, e += st) c_clean(e, ranges);
 }
-/* the elements of a row that is lent (d: its descriptor, NULL behind a nil name; scope: that of the row's name, and 1 for
-   a row value, whose elements are the program's own).  The name of an object of C's may have been rowed: the row is
+/* the elements of a row that is lent (d: its descriptor, NULL behind a nil name; scope: that of the row's name, and -1, no
+   environ's age, for a row value, whose elements are the program's own).  The name of an object of C's may have been rowed: the row is
    the object then, and is asked for like the name */
 void pa_x_c_pad_row(const pa_row1 *d, int64_t scope, const int32_t *ranges) {
   if (!d || !c_ours(d->data + d->off, scope)) return;
@@ -3550,22 +3565,57 @@ static void c_pad_dim(char *e, const int64_t *lw, int64_t dims, int64_t d, const
   if (d + 1 == dims) c_clean_elems(e, n, st, ranges);
   else for (int64_t k = 0; k < n; k++) c_pad_dim(e + k * st, lw, dims, d + 1, ranges);
 }
-/* (X153) behind a call that was lent the whole row (lend-row with c = 1): every truth byte of every element is 1 where the
-   function left another byte than 0 or 1, and is not written otherwise (a row lent whole is the program's own storage,
-   never a C object, so a store of the byte that is there would change nothing a program can see: kept so that a clean
-   row is only read, as X100's passes do; the planted defect rt_truths_all of defects_x153c.py).  offs: the number of the
-   truth values in an element, then the byte offset of each */
-static void c_truths_dim(char *e, const int64_t *lw, int64_t dims, int64_t d, const int32_t *offs) {
+/* Behind a call: a truth value behind a name is 1 where a byte other than 0 or 1 lies there, whoever's the storage is, if
+   it can be written.  A truth value of the program that stays another byte is TRUE and FALSE at once, and an
+   assignation spreads it; so it is not asked, as for the bytes that are no value above, by what way the name came (X271,
+   the second look: C may have given back the program's own variable).  A byte that is 0 or 1 is not written, and one in
+   storage that cannot be written, a constant's of a C library, stays (spec 2.1).
+   Whether a byte can be written: the place says it of the program's own storage (c_place_known: the heap, whose pages a
+   device may hold for the handler of faults to bring home; the data stacks, the machine stack in use, the data of
+   the executable), else the system is asked (c_asked).  The question is an operation of the futex call on the word
+   around the byte, which adds zero to it, whole and at once: it changes nothing, whoever writes there meanwhile, it
+   says EFAULT where no store would go through, and it wakes nobody (its second half compares the word with zero, and the
+   word holds the byte).  Refused (a filter of system calls), it leaves the byte.  The store is made where the byte is
+   still the one seen: a thread of C's that has written it meanwhile keeps what it wrote.  One question a page.
+   pa_x_c_truth: the one byte, which is neither (the emitted text has looked); pa_x_c_truths_row: the elements of a row of
+   truth values behind a name (d: its descriptor, NULL behind the nil name); pa_x_c_truths_around (X153): the whole row that a
+   call was lent by the name of one element (lend-row with c = 1), offs the number of the truth values in an element, then
+   the byte offset of each */
+extern char __data_start[] __attribute__((weak)), _end[] __attribute__((weak));
+static int c_place_known(const unsigned char *b) {
+  const char *q = (const char *)b; uintptr_t at = (uintptr_t)b, sp = (uintptr_t)__builtin_frame_address(0);
+  if (pa68_gc_in_use(b) || (q >= pa_ds_base && q < pa_ds_limit) || (q >= c_primal[0][0] && q < c_primal[0][1]) || (q >= c_primal[1][0] && q < c_primal[1][1])) return 1;
+  if (at >= sp && at < (own_hi != 0 && sp >= own_lo && sp < own_hi ? own_hi : fiber_top_of(sp, NULL))) return 1;
+  return at >= (uintptr_t)__data_start && at < (uintptr_t)_end;
+}
+static int c_asked(const unsigned char *b) {
+  static uint32_t nobody;   /* (the call's first word: nobody waits for it) */
+  KEEP_ERRNO;
+  return syscall(SYS_futex, &nobody, FUTEX_WAKE_OP | FUTEX_PRIVATE_FLAG, 0, 0L, (uint32_t *)((uintptr_t)b & ~(uintptr_t)3), FUTEX_OP(FUTEX_OP_ADD, 0, FUTEX_OP_CMP_EQ, 0)) >= 0;
+}
+struct c_page { uintptr_t page; int can; };                             /* the page asked last, and the answer */
+static __attribute__((noinline)) void c_truth_made(unsigned char *b, struct c_page *p) {   /* (a byte that is neither) */
+  if (p->page != (uintptr_t)b >> 12) { p->page = (uintptr_t)b >> 12; p->can = c_place_known(b) || c_asked(b); }
+  if (!p->can) return;
+  unsigned char is = __atomic_load_n(b, __ATOMIC_RELAXED);
+  while (is > 1 && !__atomic_compare_exchange_n(b, &is, 1, 0, __ATOMIC_RELAXED, __ATOMIC_RELAXED)) { }
+}
+void pa_x_c_truth(unsigned char *b) { struct c_page p = {0, 0}; c_truth_made(b, &p); }
+void pa_x_c_truths_row(const pa_row1 *d) {
+  if (!d) return;
+  int64_t n = pa_elems(d->lw[0], d->up[0]), st = d->st[0]; unsigned char *b = (unsigned char *)d->data + d->off; struct c_page p = {0, 0};
+  for (int64_t k = 0; k < n; k++, b += st) if (*b > 1) c_truth_made(b, &p);
+}
+static void c_truths_dim(char *e, const int64_t *lw, int64_t dims, int64_t d, const int32_t *offs, struct c_page *p) {
   int64_t n = pa_elems(lw[d], lw[dims + d]), st = lw[2 * dims + d];
   for (int64_t k = 0; k < n; k++, e += st) {
-    if (d + 1 < dims) c_truths_dim(e, lw, dims, d + 1, offs);
-    else for (int32_t j = 0; j < offs[0]; j++) { unsigned char *b = (unsigned char *)e + offs[1 + j]; if (*b > 1) *b = 1; }
+    if (d + 1 < dims) c_truths_dim(e, lw, dims, d + 1, offs, p);
+    else for (int32_t j = 0; j < offs[0]; j++) { unsigned char *b = (unsigned char *)e + offs[1 + j]; if (*b > 1) c_truth_made(b, p); }
   }
 }
 void pa_x_c_truths_around(const void *desc, int64_t dims, const int32_t *offs) {   /* (the row's descriptor, of dims dimensions) */
-  const pa_row1 *h = desc;
-  if (!h) return;
-  c_truths_dim(h->data + h->off, h->lw, dims, 0, offs);
+  const pa_row1 *h = desc; struct c_page p = {0, 0};
+  if (h) c_truths_dim(h->data + h->off, h->lw, dims, 0, offs, &p);
 }
 void pa_x_c_pad_around(const void *desc, int64_t dims, int64_t scope, const int32_t *ranges) {   /* (a name of the row, with its scope: the nil name was refused at the slice before this) */
   const pa_row1 *h = desc;

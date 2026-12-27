@@ -1,0 +1,12 @@
+COMMENT A trampoline made inside a callback that runs for a thread of C's, for a routine that needs a range of the program: when that range has ended
+  its call is F-scope on every engine, as for one the program made itself (spec/foreign_interface.md 4.4) COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Pad = STRUCT (INT8 a, INT b), Deep = STRUCT (Pad p, REAL80 x), Handler = PROC (REF Deep) VOID;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback"; PROC (FOREIGN) INT now = NEST C "ffitest_g_on_const", on_thread = NEST BLOCKING C "ffitest_g_on_thread";
+  FOREIGN kept;
+  BEGIN INT n := 0; FOREIGN h = durable ((REF Deep p) VOID: kept := durable ((REF Deep q) VOID: (n +:= 1; print (("inner ", whole (n, 0), newline)))));
+        VOID (on_thread (h)); VOID (now (kept)); print ((whole (n, 0), newline))
+  END;
+  VOID (now (kept)); print (("not here", newline))
+END

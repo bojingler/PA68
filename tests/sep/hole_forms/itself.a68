@@ -1,0 +1,12 @@
+COMMENT Holes onto C functions in every way of writing them, in modules compiled for themselves (spec/foreign_interface.md 2.1, 3.1).
+  A program calls a module's hole as it calls one of its own: the program is linked, natively and through C, however the hole is
+  written.  Here the definition is the hole itself: the call lends the row behind an element COMMENT
+PR link "forms" PR
+MODULE FORMS =
+DEF PUB PROC (INT) INT size = NEST C "forms_abs"; PUB PROC INT one = NEST C "forms_one"; PUB OP (INT) INT SIZE = NEST C "forms_abs";
+    PUB PURE PROC (INT) INT pure_size = NEST PURE C "forms_abs"; PUB PROC (INT) INT slow_size = NEST BLOCKING C "forms_abs";
+    PUB PROC (REF INT, INT) INT second = NEST C "forms_second"; PUB REF INT word = NEST C "&forms_word";
+    PROC (INT) INT hidden = NEST C "forms_abs"; PUB PROC through = (INT x) INT: hidden (x); PUB PROC given = PROC (INT) INT: hidden;
+    OP (INT) INT HIDDEN = NEST C "forms_abs"; PUB PROC operated = (INT x) INT: HIDDEN x;
+    SKIP
+FED

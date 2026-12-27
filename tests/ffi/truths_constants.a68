@@ -1,0 +1,22 @@
+COMMENT Truth values in storage of C's that nothing can write (spec/foreign_interface.md 3.2, 4.4, 12.3), given to C functions that read them: a constant
+  object by its name, by the row made of the name and by the element of that row; a byte that is neither 0 nor 1 where C gave a callback
+  its name, alone and in a structure.  Behind such calls nothing is written there.  What a function leaves in the program's own
+  storage is 0 or 1 as ever, in a callback too COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Held = STRUCT (BOOL t, INT b, BOOL u);
+  PROC (REF BOOL) INT byte = NEST C "ffitest_g_truth_byte", byte_waits = NEST BLOCKING C "ffitest_g_truth_byte"; PROC (REF [] BOOL) INT sum = NEST C "ffitest_g_truth_sum", sum_waits = NEST BLOCKING C "ffitest_g_truth_sum";
+  PROC (REF Held, INT) INT held = NEST C "ffitest_g_truths_of"; PROC (REF BOOL, INT, PROC (INT) INT) VOID twos = NEST C "ffitest_g_twos_behind";
+  PROC number = (INT n) VOID: print ((whole (n, 0), " ")); PROC truth = (BOOL b) VOID: print (((b | "T" | "F"), (NOT b | "t" | "f"), (b = TRUE | "= " | "/ ")));
+  REF BOOL flag = NEST C "&ffitest_g_const_flag"; REF [] BOOL row = flag;
+  number (byte (flag)); number (sum (row)); number (byte (row[1])); number (byte_waits (flag)); number (sum_waits (row)); number (byte_waits (row[1])); print (newline);
+  PROC (PROC (REF BOOL) VOID) INT on_two = NEST C "ffitest_g_on_two"; PROC (PROC (REF Held) VOID) INT on_truths = NEST C "ffitest_g_on_truths";
+  number (on_two ((REF BOOL p) VOID: BEGIN REF [] BOOL r = p; number (byte (p)); number (sum (r)); number (byte (r[1])) END)); print (newline);
+  number (on_truths ((REF Held h) VOID: BEGIN REF [] Held r = h; REF [] BOOL u = u OF h; number (held (h, 1)); number (held (r[1], 1)); number (byte (t OF h)); number (sum (u)); number (b OF h) END)); print (newline);
+  [1 : 3] BOOL mine := (FALSE, FALSE, FALSE); REF [] BOOL ends = mine[@ 1]; BOOL lone := FALSE;
+  number (on_two ((REF BOOL p) VOID: BEGIN twos (mine[1], 3, (INT k) INT: k); twos (lone, 1, (INT k) INT: k) END)); number (sum (ends)); truth (mine[1]); truth (mine[3]); truth (lone); print (newline);
+  PROC (REF BOOL) VOID set = NEST C "ffitest_g_set_two", set_waits = NEST BLOCKING C "ffitest_g_set_two"; PROC (REF [] BOOL) VOID set_row = NEST C "ffitest_g_set_twos", set_row_waits = NEST BLOCKING C "ffitest_g_set_twos";
+  PROC (REF Held) VOID set_held = NEST C "ffitest_g_set_truths", set_held_waits = NEST BLOCKING C "ffitest_g_set_truths"; Held h := (FALSE, 7, FALSE); [1 : 2, 1 : 3] BOOL m; FOR i TO 2 DO FOR j TO 3 DO m[i, j] := FALSE OD OD;
+  lone := FALSE; set (lone); truth (lone); lone := FALSE; set_waits (lone); truth (lone); set_row (m[, 2]); set_row_waits (m[2, ]); truth (m[1, 1]); truth (m[1, 2]); truth (m[2, 3]);
+  set_held (h); truth (t OF h); truth (u OF h); h := (FALSE, 8, FALSE); set_held_waits (h); truth (t OF h); truth (u OF h); number (b OF h); print (newline)
+END

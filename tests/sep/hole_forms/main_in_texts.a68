@@ -1,0 +1,4 @@
+ACCESS FORMS
+BEGIN print ((whole (local (-1), 0), whole (local_closed (-2), 0), whole (variable (-3), 0), whole (called (-4), 0), whole (given (-5), 0), whole (given_closed (-6), 0)));
+      print ((whole (chosen (TRUE) (-7), 0), whole (chosen (FALSE) (-8), 0), whole (operated (-9), 0), whole (handed (-1), 0), newline))
+END

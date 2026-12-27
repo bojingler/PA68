@@ -88,6 +88,7 @@ compl_short.a68                      foreign
 ctexts.a68                           foreign
 fail_blocking_deadlock.a68           foreign
 fail_blocking_par.a68                foreign
+fail_beside_call.a68                 foreign
 fail_compl_im_nan.a68                foreign
 fail_compl_minus_nan.a68             foreign
 fail_compl_neg_nan.a68               foreign
@@ -116,6 +117,7 @@ pow_zero_ieee.a68                    foreign
 powr_zero_ieee.a68                   foreign
 read_malformed.a68                   foreign
 real_den_ties.a68                    foreign
+stop_beside_call.a68                 foreign
 fail_origin_blocking.a68             foreign
 
 # machine-file: a file or device of the machine (/dev/full, /dev/null, /dev/zero, a file of /proc): the browser's files are in memory

@@ -1,0 +1,7 @@
+COMMENT the hole in a cast: the module's value COMMENT
+PR link "forms" PR
+MODULE FORMS =
+DEF PUB PROC (INT) INT size = PROC (INT) INT (NEST C "forms_abs"), both = (PROC (INT) INT ((NEST C "forms_abs")));
+    PUB REF INT word = REF INT (NEST C "&forms_word");
+    SKIP
+FED

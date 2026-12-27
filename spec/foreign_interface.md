@@ -1,9 +1,12 @@
 # Foreign Interface and System Integration — Parallel ALGOL-68 (“PA/68”)
 
-## Companion document F, Draft 1 — candidate chapter for Foundation Release 1.4
+## Companion document F — candidate chapter for Foundation Release 1.4
 
-**Status:** Draft. Specifies how PA/68 programs call, and are called by, code outside the language, and how the runtime
-reaches the operating system.
+**Status:** Revision candidate. Every rule has been held against the engines, sentence by sentence; from here on a rule
+changes only in the ways that [§1.5](#15-what-is-promised-and-what-may-change) names.
+
+It specifies how PA/68 programs call, and are called by, code outside the language, and how the runtime reaches the
+operating system.
 
 Its first clients are the standard prelude and the part of the runtime that is written in PA/68, the runtime core
 (`rt/core`).
@@ -23,13 +26,13 @@ The **manifest** is the baseline manifest of Foundation §0.2. Its numeric ladde
 | `REAL`, `SHORT REAL`, `LONG REAL` | binary64, binary32, the x87 extended format |
 | `CHAR` | a Unicode scalar value |
 
-Section 12 says what of this document is implemented.
+Section 12 says how the engines do what this document asks. §1.5 says which of its statements bind.
 
 ### Contents
 
 | Section | Subject | Parts |
 |---|---|---|
-| [1](#1-principles) | four principles | [1.1](#11-foreign-code-is-outside-the-language), [1.2](#12-nothing-crosses-the-boundary-implicitly), [1.3](#13-conservative-by-default), [1.4](#14-bootstrap-neutrality) |
+| [1](#1-principles) | four principles, and what of this document is a promise | [1.1](#11-foreign-code-is-outside-the-language), [1.2](#12-nothing-crosses-the-boundary-implicitly), [1.3](#13-conservative-by-default), [1.4](#14-bootstrap-neutrality), [1.5](#15-what-is-promised-and-what-may-change) |
 | [2](#2-formal-holes) | the syntax of a hole, C objects, holes that are routines | [2.1](#21-syntax), [2.2](#22-routine-holes) |
 | [3](#3-mode-mapping) | which mode is which C type, in which direction, platform modes | [3.1](#31-mappable-modes), [3.2](#32-direction), [3.3](#33-platform-modes) |
 | [4](#4-ownership-lifetime-and-re-entrancy) | storage lent to C, handles, callbacks, threads of foreign code | [4.1](#41-borrowing), [4.2](#42-memory-the-foreign-side-owns), [4.3](#43-the-foreign-mode), [4.4](#44-callbacks), [4.5](#45-re-entrancy) |
@@ -61,13 +64,95 @@ mapping of §3 at a declared hole.
 
 ### 1.3 Conservative by default
 
-An undeclared property is the unsafe one: a foreign call is a shared, blocking, possibly failing effect unless its
+An undeclared effect is the unsafe one: a foreign call is a shared, blocking, possibly failing effect unless its
 declaration says otherwise (§5).
+
+The scheduler alone assumes the opposite. A call without the mark `BLOCKING` is taken to return promptly (§5.3), which
+can cost progress and never memory safety.
 
 ### 1.4 Bootstrap neutrality
 
 The surface syntax is that of the formal hole of the Lindsey–Boom modules proposal as GNU Algol 68 implements it. So
 stage-0 sources use the final syntax (§11).
+
+### 1.5 What is promised, and what may change
+
+#### The promise
+
+A program that is accepted keeps its meaning. What sections 2 to 8 say of it is a promise, on every engine: what a C
+function is given, what comes back, when it takes effect, and which failure is told.
+
+#### Which engines
+
+Every engine is, in this document, a compiled program (native or through C), the compiled session, the reference
+interpreter and its session, with the optimiser and without.
+
+The engine of the web page is none of them. It refuses every call of a C function and every object of C's, with
+`F-implementation` (`doc/web.md`).
+
+#### What binds of section 12
+
+Section 12 describes the engines of today. Of it these places bind as sections 2 to 8 do:
+
+| Place | What binds |
+|---|---|
+| §12.2, "Parameters" | what C receives of each mode, nil names included |
+| §12.2, "What the program has not written", "A row given by value", "What a function leaves in lent storage" and "Real results" | what C sees, and what the program sees afterwards |
+| §12.2, "One cell, one place" and "Calls that are out at once" | that things lent in one call are one storage where one lies in the other, and what a later call is given where it lies in what an earlier one was lent |
+| §12.6 | what goes on beside a call marked `BLOCKING`, and what waits for it |
+| §12.8 | the order of a program's output and a C function's |
+| §12.19, §12.24 | the texts and `errno` of the library module `CTEXTS` |
+| §12.20, the table of what is written | what an object hole yields |
+| §12.23 | which call is named at a trap |
+
+#### Names that are taken
+
+The names of C that begin with `pa68` or `pa_` are the implementation's: those its runtime exports, and those the
+compilers give a program's routines and tables.
+
+Both lists may grow, `E-FFI-17` with them. So a library's own function of such a name is called today, and no release
+promises it.
+
+The other forms of `E-FFI-17` (`r1`, `g1`, `str1` and their like, §7.7) may grow by a form of the same kind, a few
+letters with a number.
+
+#### A refusal may be lifted
+
+What is refused today may be accepted later, since a refused program has no meaning to keep. That holds for
+
+- the programs refused at compile time (`E-FFI-n`) and by the link (§7), a thread-local object and the archives of §7.6
+  among them;
+- the failures of class `implementation` that stand for a limit of one engine: a call's number of arguments (§12.2), two
+  modes for one object (§12.20), and what the reference engine cannot do in a callback (§12.21).
+
+A code keeps its meaning: none is given to another mistake.
+
+#### What has no meaning
+
+- What is undefined here: a mismatch of modes (§2.1), storage kept beyond its call or given back within it (§4.1), what
+  lies behind an element whose row's elements lie apart (§3.1).
+- A truth value whose byte is neither 0 nor 1, read through a name: in a constant of C's, and until the call that wrote
+  it has returned (§2.1, §3.2).
+- An object that a thread of C's changes while the program reads it (§2.1).
+- What an engine that loads libraries cannot do as a linked program does (§12.12).
+- The bytes that are no value under a name by which C gives back what the program lent it (§3.1).
+
+#### What has no meaning where storage is shared
+
+- Two things lent to one call, or to two calls that are out at once, that share storage where neither lies inside the
+  other: two rows, a structure and the row of one of its fields (§12.2).
+- A thing lent to a call while an earlier one is out that was lent a part of it (§12.2).
+
+#### What is described and not promised
+
+- The implementation's own storage and numbers: stubs, records, rings, the turns between two looks, the names of
+  routines, files and instructions.
+- The address of lent storage, the stride a function is given (§12.2), and the thread that calls it (§12.6).
+- The pointer given with a row value without elements, null or not, and the bits of a register beside a result that a
+  callback yields (§4.4).
+- The order in which constituents, tasks and threads take turns.
+- The words of a message. The code, the class of the failure and the position are what it tells.
+- What a call costs. Where the text names a cost, it does so for a program that wants to avoid it.
 
 ---
 
@@ -84,8 +169,10 @@ pending-part       ::= PENDING unit | PENDING ( unit { , unit } ) -- §4.4; PEND
 
 #### The places of a hole
 
-A formal hole is a **unit** and may occur in a **strong position only**. Its mode is the mode required by that position
-(`E-FFI-1` elsewhere).
+A formal hole is a **unit** and may occur in a **strong position only**. Its mode is the mode required by that position.
+
+Elsewhere it is refused with `E-FFI-1`. Where the clause around it had to find a mode, the code is that of the clause:
+`E-MODE-112` for a primary in parentheses, `E-MODE-113` for an enquiry.
 
 #### The words
 
@@ -93,8 +180,11 @@ A formal hole is a **unit** and may occur in a **strong position only**. Its mod
 |---|---|
 | `C`, `PA68` | contextual bold words (companion document M §2): language indicants only directly after `NEST` or a hole mark, ordinary indicants elsewhere |
 | `BLOCKING` | likewise contextual |
-| `PURE` | the reserved extension word; a `PURE` hole is extended-profile material |
+| `PURE` | the reserved extension word |
 | `PENDING` | likewise contextual: it begins a pending part only directly behind the denotation of a hole (a hole is no operand, so nothing else can stand there), and is an ordinary indicant elsewhere |
+
+Formal holes belong to the extended profile. In the Report's own language (`--report`) `NEST` and every word above are
+the program's to declare, and there is no hole.
 
 #### The denotation
 
@@ -143,7 +233,7 @@ A hole in a routine text is elaborated at every call of the routine.
 
 An object is one the linker knows by its symbol. Two things are none:
 
-- an object that every thread has for itself: `errno` is not even a symbol in the C library (§5.5 says how it is read);
+- an object that every thread has for itself, such as `errno` (§5.5 says how that one is read);
 - a C array: its name would need bounds, which C does not say. A pointer to its first element with a number beside it is
   §3.1's way.
 
@@ -156,36 +246,54 @@ The value read through a name is the bytes as they are.
 Where the C side keeps a truth value as another byte than 0 or 1, the value of the object taken by a hole without `&` is
 `TRUE` and one thing, as the result of a function is.
 
-What a name yields there is not defined.
+What a name yields there is not defined. Behind a call that was given the name it is `TRUE`, if the object can be
+written (§3.2).
+
+#### An object that C changes meanwhile
+
+A thread of C's may change an object while the program reads it. That is a race, as it is in C, and what is read
+meanwhile has no meaning.
+
+Behind the next call of a C function the program sees the object as it is then, on every engine.
+
+A program that waits for such a change therefore does not read the object in a loop. It calls a C function that waits,
+marked `BLOCKING` (§5.3), or gives C a callback (§4.5).
 
 #### An assignation to an object
 
 An assignation to an object stores the value. Its destination is *written as the object* when it is
 
 - the identifier of the object's name: an identity declaration of the hole, `REF S obj = NEST C "&symbol"`, the hole
-  also in a closed clause or a cast;
+  also in a closed clause or a cast, the declaration also that of a module;
 - a selection from it: `f OF obj`, `g OF f OF obj`.
 
-Then the bytes of the object's C representation that are no value are zeros afterwards, the whole object's, on every
-engine. A C function that compares or sums the bytes of its object sees zeros there.
+#### What it leaves in the bytes that are no value
+
+An assignation so written leaves zeros in the bytes of the object's C representation that are no value, the whole
+object's, on every engine. A C function that compares or sums the bytes of its object sees zeros there.
 
 Those bytes are the padding of its structures and the six bytes of a `long double` behind its ten (§3.1).
 
 #### A name of an object that travels
 
 Whether the bytes of an object that are no value are zeros is decided by how the destination is written. An assignation
-through a name of the object that travels is an ordinary store:
+to any other destination is an ordinary store:
 
-- another identity of it;
+- another identity of the name;
 - a parameter;
 - a variable of names;
-- a routine that assigns through a name it was given.
+- the identifier in parentheses, in a cast or in a choice clause.
+
+An assigning operator, `+:=`, is no assignation. It writes the value alone.
 
 The bytes hold afterwards what the value's storage had, or what they held, and nothing is promised of them.
 
 Where the promise applies, its price is a call of the runtime behind the assignation. No other store pays.
 
-An object in storage that cannot be written is not written by any of this: the assignation faults before.
+#### An object that cannot be written
+
+An assignation to an object in storage that cannot be written ends the process by the system's signal: a compiled program
+at the assignation, the reference engine at the next call of a C function.
 
 ### 2.2 Routine holes
 
@@ -223,7 +331,6 @@ A hole of a parameterless routine mode `PROC R` maps a C function of no argument
 | `SHORT REAL` (`REAL32`) | `float` | binary32 |
 | `REAL` (`REAL64`) | `double` | binary64 |
 | `LONG REAL` (`REAL80`) | `long double` | the x87 extended format, the platform's `long double` |
-| `FOREIGN` (§4.3) | `void *` | opaque handle |
 
 Of a `BOOL` result only the byte of the `bool` counts; likewise a byte the function wrote where a truth value was lent
 (§3.2).
@@ -233,6 +340,7 @@ Of a `BOOL` result only the byte of the `bool` counts; likewise a byte the funct
 | PA/68 mode | C type (LP64 platform ABI) | Notes |
 |---|---|---|
 | `STRUCT (f1, …, fn)` of mappable fields | `struct` with the platform's layout and padding | passed and returned by value as the ABI prescribes; the padding is zeros for the function (below, "The bytes that are no value") |
+| `FOREIGN` (§4.3) | `void *` | opaque handle, a structure of one field |
 | `REF M`, `M` mappable scalar or structure | `M *` | borrowed for the call (§4.1) |
 | `[] M`, `M` mappable scalar, as a **parameter** | three parameters `M *elements, size_t length, ptrdiff_t stride` | stride in elements; the row is borrowed (§4.1) |
 | `REF [] M`, `M` mappable scalar, as a parameter | the same triple | the foreign code may write the elements |
@@ -251,7 +359,8 @@ A hole marked `PURE` takes `PURE PROC` parameters only (`E-FFI-14`).
 
 #### Integral arguments
 
-An integral argument narrower than a register is extended to the whole register as its C type says (sign or zero).
+An integral argument narrower than a register is extended to the whole register, or to its whole word on the stack, as
+its C type says (sign or zero).
 
 That is more than a C compiler promises, so that a callee which reads more than its parameter's type sees the same from
 every engine.
@@ -270,7 +379,8 @@ A C function sees **zeros** there in everything it is given at a call:
 - in a structure given by value, in its registers and in its words on the stack;
 - in a `long double` given by value;
 - in what a name refers to;
-- in the elements of a row that is lent.
+- in the elements of a row that is lent;
+- in a structure that a callback yields to it (§4.4).
 
 #### Why they are zeros
 
@@ -292,10 +402,18 @@ The bytes are part of no value, so nothing in the language reads them.
 
 #### Outside the promise
 
-- the bytes of a register behind the end of a structure whose size is no multiple of eight: they are no part of its
-  representation;
+- the bytes behind the end of a structure whose size is no multiple of eight, or behind a `float`, in its register or its
+  word on the stack: they are no part of its representation;
 - what a function returns or leaves in lent storage: it is taken as it comes;
-- an object of C's, which is not written at a call (§2.1; an assignation to it by its identifier leaves zeros there).
+- an object of C's, which is not written at a call (§2.1; an assignation to it by its identifier leaves zeros there);
+- what a callback reaches through a name that C gave it, or through what is made of such a name (a field, a row).
+
+#### Behind a name that C gave a callback
+
+The bytes behind such a name are as C has them. The storage may be a constant's, so these bytes are not written there.
+
+Where C has given back what the program lent it they are not promised: a function finds zeros under C's name, or what C
+left. The program's own name of that storage gives the function zeros as ever.
 
 #### When a structure maps
 
@@ -319,12 +437,26 @@ A row of structures is no parameter.
 C takes an array of structures as a pointer to the first with their number beside it: that is a name of the row's first
 element and an integer (for the reference engine see §12).
 
+`COMPL` and `FOREIGN` are structures, so `[] COMPL` and `[] FOREIGN` go to a C function in this way too.
+
 #### The row behind an element
 
 A name written as a subscripted row (`c (row[1], n)`) hands the function the row. The bytes that are no value are zeros
 in every element of it, the elements before the one named included.
 
-That is a pass over the row at every such call. A row that is clean is only read.
+#### A row whose elements lie apart
+
+C finds the next element behind the one named where the row is one as generated or declared, a line of a matrix, or a
+trim of these.
+
+The elements of a column, or of the row of one field, lie apart. There the element named is all that a function may
+touch: what lies behind it differs between the engines.
+
+The same holds behind the end of a row. Of a trim, that is the trim's own end.
+
+#### What the pass over the row is
+
+Making the zeros is a pass over the row at every such call. A row that is clean is only read.
 
 It concerns rows of long reals and of structures with padding. A row of truth values, or of structures that hold one,
 lent so pays a pass of its own behind the call (§3.2).
@@ -341,17 +473,22 @@ long row, and the function then reads no other.
 The compiler decides which call lends the row on the program as it is written, for every element mode. Every engine
 lends by that decision, with and without the optimiser (§12).
 
+| Of the call | It lends the row | It hands on one element |
+|---|---|---|
+| what is called | the identifier that an identity declaration gives the hole itself, also a module's | another name of the routine, a routine variable, a parameter, an operator, the hole in parentheses |
+| the actual parameter | a subscripted row, also in parentheses, in a cast or at the end of a clause | an identity, a parameter, a choice clause |
+
 #### Modes that do not map
 
-The reals below binary32 (`SHORT SHORT REAL`, `SHORT SHORT SHORT REAL`: FP8, FP4) have no C type. The `LONG LONG` modes
-are the `LONG` ones. Every other mode is **not mappable**.
+The reals below binary32 (`SHORT SHORT REAL`, `SHORT SHORT SHORT REAL`: FP8, FP4) have no C type. A `LONG LONG`
+mode has the C type of the `LONG` one. Every other mode is **not mappable**.
 
-In particular these never map and are rejected with `E-FFI-2`:
+In particular these do not map and are rejected with `E-FFI-2`:
 
 - `REF FLEX …` (its descriptor may be replaced), `REF REF …`;
 - unions, `FORMAT`, `FILE`, `CHANNEL`, `SEMA`, `FUT`;
 - `PURE PROC` and `PROC` *values* (as opposed to callback parameters), routines with non-mappable signatures;
-- multi-dimensional rows, rows as results.
+- multi-dimensional rows, rows of structures, rows of rows, rows as results.
 
 ### 3.2 Direction
 
@@ -396,14 +533,33 @@ The parameter is `REF [] M`, or `REF M` where the function takes a plain pointer
 
 After a call, a truth value behind a name is made 1 where the function left a byte other than 0 or 1.
 
-It is not written otherwise: the name of a C constant may be given to a function that reads it.
-
 The same is done to every truth value of a row lent whole (a name of its element written as a subscripted row, §3.1), of
 every element and every dimension.
 
 That is a pass over the row behind every such call, as for the bytes that are no value before it.
 
 A loop that gives each element of a long row of truth values to such a call pays it for every element.
+
+#### Where such a byte is not written
+
+A byte that is 0 or 1 is not written: the name of a C constant, or a row made of that name, may be given to a function
+that reads it.
+
+#### Where another byte is written
+
+Another byte is made 1 wherever it lies, if it can be written: in a variable of the program or in an object of C's,
+whichever name of it the function was given.
+
+C gives a `bool` whose byte is neither 0 nor 1 no meaning. So the compiled engines make one 1 in C's own storage too. The
+reference engine leaves it there.
+
+In storage that cannot be written, a constant of C's, the byte stays. The function reads it as it is, and what the
+name yields is §2.1's.
+
+#### Before the call returns
+
+A byte is looked at when the call has returned. What a callback of that call reads there meanwhile is not defined
+(§2.1).
 
 #### Copies and borrowing
 
@@ -413,8 +569,15 @@ the address of the element storage or location.
 - It may read it, and write it when the parameter mode is a name.
 - The PA/68 program observes the writes after the call returns (the call is a sequence point; §5.1).
 
-No mapping yields a PA/68 row or name created by foreign code. Foreign memory enters the language only as a `FOREIGN`
-handle, or where a C function copies it into storage that the program lends.
+#### What foreign code creates
+
+No mapping yields a PA/68 row created by foreign code.
+
+A name of foreign memory comes in two ways alone: as the name of an object (§2.1), and as the parameter `REF M` of a
+callback, for the length of that callback (§4.4).
+
+All other foreign memory enters the language as a `FOREIGN` handle, or where a C function copies it into storage that
+the program lends.
 
 ### 3.3 Platform modes
 
@@ -426,8 +589,8 @@ lists the platform modes.
 
 #### Fixed-width names
 
-The foreign interface's prelude declares the modes of the numeric ladder (manifest §2) under the names foreign
-declarations use, as mode declarations and therefore the same modes.
+The standard prelude, which every unit sees, declares the modes of the numeric ladder (manifest §2) under the names
+foreign declarations use, as mode declarations and therefore the same modes.
 
 | Names | Modes |
 |---|---|
@@ -440,8 +603,6 @@ declarations use, as mode declarations and therefore the same modes.
 On x86-64 Linux a C `int` is `INT32`, a `long` and a `size_t` are `INT64`, a byte is `BITS8`. The names say so where
 `SHORT SHORT INT` would not.
 
-The standard prelude declares them (`rt/prelude/gen_standard.py`), since it is the one prelude every unit sees.
-
 ---
 
 ## 4. Ownership, lifetime and re-entrancy
@@ -452,13 +613,20 @@ The storage behind a borrowed parameter is valid from the moment the call begins
 code shall not retain its address (`E-FFI-3` cannot be checked; the manifest classifies retention as undefined, manifest
 §7).
 
+#### Storage that a function gives back
+
+What lies behind a name shall last until the call has returned, storage of C's too. Behind the call the engine looks at
+it (§3.2, §12.2) and may write a truth value there.
+
+So a function that frees what it is given, or takes its memory out of the process, is given a `FOREIGN` (§4.3) and no
+name.
+
 #### The collector does not move it
 
-PA/68's collector is **nonmoving** for all storage that can be borrowed. Foundation §8.3 permits either; this document
-requires nonmoving for mappable rows and locations.
+Borrowed storage stays where it is from the beginning of the call to its return. Foundation §8.3 permits a moving
+collector; this document requires of one that it pins borrowed storage for the call.
 
-Should a moving collector ever be adopted, borrowed storage shall be pinned for the duration of the call and the pinning
-recorded in the runtime ABI.
+The collector of today moves nothing.
 
 #### No transient name
 
@@ -471,9 +639,10 @@ An element of a flexible row is given to a C function as a value, or from a fixe
 
 ### 4.2 Memory the foreign side owns
 
-Memory allocated by foreign code is never managed by the collector and is never a PA/68 name.
+Memory allocated by foreign code is never managed by the collector. It is referred to through `FOREIGN` handles and
+released by the foreign code.
 
-It is referred to through `FOREIGN` handles and released by the foreign code.
+A PA/68 name of it is there only where C gives one to a callback, and only for that callback (§4.4).
 
 ### 4.3 The `FOREIGN` mode
 
@@ -515,10 +684,9 @@ The trampoline is valid for the duration of the call that passed it; it ends whe
 
 A foreign function that keeps the pointer and calls it later calls an ended trampoline.
 
-The process ends with a diagnostic and status 70, as at a trap in foreign code (§5.5), unless the stub has been taken
-again by then.
+The process ends with a diagnostic and status 70, unless the stub has been taken again by then.
 
-The runtime takes a stub again only after 1024 others have ended. The behaviour remains undefined.
+The runtime takes a stub again only after many others have ended. The behaviour remains undefined.
 
 #### Durable trampolines
 
@@ -554,15 +722,13 @@ A durable trampoline keeps its routine value and environment alive for the colle
 `release callback` fails with `F-implementation` where its handle is no durable trampoline that lives: released already,
 made by no `callback`, or the trampoline of a call that C kept.
 
-#### Its stub is not given out again
+#### A handle that is released names nothing else
 
-The stub of a durable trampoline is given to no later trampoline: sixteen bytes of a page of stubs for each, for the
-life of the process.
-
-So a handle released already names no other trampoline, however many have been made since.
+A handle released already names no other trampoline, however many have been made since. So each durable trampoline takes
+a little storage for the life of the process (§12.21).
 
 A program that makes durable trampolines without end ends with `F-resource-exhaustion` where the system gives no more
-pages, never with a stub given out again.
+of it.
 
 #### The callers of a durable trampoline
 
@@ -576,12 +742,15 @@ not fails with `F-implementation` at that call: the front end cannot see through
 #### A name that C gives a callback
 
 A parameter `REF M` is a pointer that C gives. It is a name of C's storage with the scope of the callback's call, on
-every engine.
+every engine. The null pointer is the nil name.
 
 Kept beyond the callback it is `F-scope`, also where it names storage of the program's own that the call was lent. The
 program's own name of that storage keeps its own scope.
 
-Two names of one storage are one name: `IS` holds, and what is written through one is read through the other.
+Two names of one storage are one name: `IS` holds, and what is written through one is read through the other. That
+holds for a structure and for a field of one, whichever C gives first.
+
+An object is among them, also where its hole is elaborated for the first time inside the callback.
 
 #### A truth value that C passes
 
@@ -713,12 +882,7 @@ A trampoline of a call whose call has returned meanwhile is the diagnostic of an
 A callback from a thread the runtime does not know that is switched away from, raised behind a `DOWN`, or whose call
 marked `BLOCKING` has come home, runs again at the main thread's next poll or wait.
 
-A poll switches to such callbacks only, so the constituents of a parallel clause keep their order.
-
 What the callback wrote is written out before its thread goes on.
-
-A request that the main thread cannot serve yet (it runs a task, or a session is between two inputs) costs the program's
-polls nothing.
 
 #### Sessions
 
@@ -813,6 +977,9 @@ call returns. The cancellation point is the return.
 A constituent of a parallel clause that a jump terminates inside a foreign call is terminated when that call returns, a
 `BLOCKING` call included (Foundation §4.3). The jump does not interrupt the call.
 
+A program failure and a `stop` wait for no other constituent's call. The process ends, with the functions that are out
+in it (§12.6). What a callback itself brings about waits (§5.6).
+
 ### 5.5 Failures inside foreign code
 
 Foreign code has no failure outcomes.
@@ -834,7 +1001,7 @@ A signal that somebody sent to the process is no trap. A handler that foreign co
 Error reporting by convention (return values, `errno`) is the program's business.
 
 C's `errno` is available through a routine of the library, read on the calling logical task immediately after the call,
-before any scheduling point.
+before any scheduling point (§12.24).
 
 ### 5.6 Outcomes held until the foreign call returns
 
@@ -860,7 +1027,7 @@ The jump goes on (where it may wait at the next call out), or the failure or the
 
 Where several outcomes would wait, the first one does and the others are discarded, as for a parallel clause.
 
-§4.5 says what a failure and a jump are in a callback that such a thread calls.
+§4.5 says what a failure and a jump are in a callback that a thread unknown to the runtime calls.
 
 ---
 
@@ -872,7 +1039,7 @@ are PA/68 text, reach the runtime. They are eligible primitives only where the t
 The table has the names that are promised. The texts of the standard environment use others, which are PA/68's own
 (§12.1).
 
-Names are case-insensitive bold-free strings. The catalogue is versioned with the runtime ABI.
+A name is written as the table has it, in small letters. The catalogue is versioned with the runtime ABI.
 
 ### 6.1 The catalogue
 
@@ -917,7 +1084,7 @@ Holes resolve symbols at link time. An unresolved symbol is a link error, not a 
 The name is the one the linker's `-l` takes (`m` for `libm`): letters, digits and the characters `_ . + -`, the last
 three not at its beginning (an option of the linker is no library).
 
-The word is `link`, in small letters or in capitals. A pragmat that begins with the word and names no library in this
+The word is `link`, its letters small or capital. A pragmat that begins with the word and names no library in this
 form is rejected (`E-FFI-10`).
 
 A hole's symbol and a library's name have fewer than 4096 characters (`E-FFI-9`, `E-FFI-10`).
@@ -949,10 +1116,27 @@ every engine. The order is
 
 1. the preloaded libraries;
 2. the program's, in the order named;
-3. the C library;
+3. libm, the compiler's runtime and the C library;
 4. the libraries' dependencies.
 
 §12 says where an engine that has loaded the C library before them cannot do as a linked program does.
+
+#### Which library is named first
+
+The libraries stand in the order of the units of the program, and in one unit in the order of its pragmats. Each stands
+once, where it is named first.
+
+A module stands before what accesses it, so its libraries come before the program's.
+
+Two modules of which neither accesses the other stand in the order in which `--prelude` gives them. Those that are found
+stand in the order in which they are first accessed.
+
+#### Modules compiled for themselves, and `-lNAME`
+
+Whether a module is compiled with the program or for itself makes no difference, and the order in which objects are given
+to the link makes none. A link of objects alone has the order the program was compiled with.
+
+A library given to `pa68nc` or `pa68cc` with `-lNAME` stands behind all of these.
 
 ### 7.4 Which libraries are part of the program
 
@@ -1059,8 +1243,26 @@ The foreign code reads past the first element: that is the programmer's responsi
 
 ### 9.2 A function meant to write into a text
 
-The function is `void fill (uint32_t *e, size_t n, ptrdiff_t stride)`. It is declared with a name and given a variable
-of the program's own; what it wrote is the variable's.
+The function is declared with a name parameter and given storage of the program's own. What it wrote is the variable's.
+
+`wmemset` of the C library takes a plain pointer to its characters (`wchar_t`, a `uint32_t` on Linux) and their number:
+
+```algol68 program filled.a68
+BEGIN
+  PROC (REF CHAR, CHAR, INT) FOREIGN c_wmemset = NEST C "wmemset";   # wchar_t *wmemset (wchar_t *, wchar_t, size_t) #
+  [1 : 5] CHAR buffer := "abcde";
+  c_wmemset (buffer[2], "-", 3);
+  print ((buffer, newline))
+END
+```
+
+```output
+a---e
+```
+
+#### A function that takes the triple
+
+A function written for PA/68, `void fill (uint32_t *e, size_t n, ptrdiff_t stride)`, is given the row's name itself:
 
 ```algol68 fragment
 PROC (REF [] CHAR) VOID c_fill = NEST C "fill";
@@ -1068,7 +1270,7 @@ PROC (REF [] CHAR) VOID c_fill = NEST C "fill";
 c_fill (buffer)
 ```
 
-Given a value, as `fill ("abc")`, the writes would be lost (§3.2).
+Declared with a value parameter, `PROC ([] CHAR) VOID`, it would lose its writes (§3.2).
 
 ### 9.3 A callback
 
@@ -1095,7 +1297,7 @@ END
 `callback` makes of a comparison a function that C can keep. Here it serves one call of `qsort`, and `release callback`
 ends it.
 
-```algol68 fragment
+```algol68 program falling.a68
 BEGIN
   MODE Order = PROC (REF INT, REF INT) INT32;
   PROC durable = (Order o) FOREIGN: NEST PA68 "callback";
@@ -1103,9 +1305,15 @@ BEGIN
   PROC (REF INT, INT, INT, FOREIGN) VOID c_qsort = NEST C "qsort";
   [1 : 4] INT data := (3, 1, 4, 2);
   FOREIGN falling = durable ((REF INT a, REF INT b) INT32: SHORTEN SIGN (b - a));
-  c_qsort (data[1], UPB data, 8, falling);    # 4, 3, 2, 1 #
+  c_qsort (data[1], UPB data, 8, falling);
+  FOR i TO UPB data DO print (whole (data[i], 0)) OD;
+  print (newline);
   let_go (falling)
 END
+```
+
+```output
+4321
 ```
 
 ---
@@ -1116,15 +1324,15 @@ END
 
 | Code | Meaning |
 |---|---|
-| `E-FFI-1` | formal hole in a position that is not strong, or whose required mode cannot be determined |
-| `E-FFI-2` | required mode, parameter or result mode not mappable |
+| `E-FFI-1` | formal hole in a position that is not strong (§2.1) |
+| `E-FFI-2` | required mode, parameter or result mode not mappable; a hole as a statement, which requires no mode |
 | `E-FFI-3` | (documented, not checkable) foreign retention of borrowed storage |
 | `E-FFI-4` | unmarked hole in a `PURE PROC` position |
 | `E-FFI-5` | `PURE` hole in a position that is not a `PURE PROC` mode |
 | `E-FFI-6` | `PURE` and `BLOCKING` on the same hole |
-| `E-FFI-7` | unknown language indicant or unknown intrinsic name |
+| `E-FFI-7` | unknown language indicant |
 | `E-FFI-8` | intrinsic used outside the library prelude or the runtime (user packets), `callback` and `release callback` excepted |
-| `E-FFI-9` | the denotation of a `C` hole is not a C identifier (with `&` before it for a name) |
+| `E-FFI-9` | the denotation of a `C` hole is not a C identifier (with `&` before it for a name), or too long (§7.1) |
 | `E-FFI-10` | a `link` pragmat that names no library in the form of §7 |
 | `E-FFI-11` | `BLOCKING` where the standard prelude given has not the two routines the call is made between (`pa68_blocking_begin`, `pa68_blocking_end`): the mark cannot be kept, and the call is not made without it |
 | `E-FFI-12` | `BLOCKING` on a hole that is no C function required as a routine (an intrinsic, an object) |
@@ -1375,7 +1583,8 @@ A structure goes as the platform's convention has it (System V for x86-64).
 The reference engine at its first stage, built by GNU Algol 68, computes `LONG REAL` in binary64 (manifest 12). It hands
 a long double over and takes it back rounded to that.
 
-From the second stage on the value passes exactly, as in the compiled engines.
+From the second stage on, which is the engine an installation has, every number passes exactly, as in the compiled
+engines. "Real results" below has the NaNs.
 
 #### The hole as a routine
 
@@ -1421,12 +1630,30 @@ Within one call of the reference engine a cell has one place:
 What is lent is lent the largest first, a structure before a field as large as itself. A thing whose cells all lie in
 storage lent already, at equal distances, is that part of it.
 
-#### Rows that share elements
+#### Calls that are out at once
 
-Two rows that share elements without one containing the other get storage each under the reference engine.
+The same holds of a call made while others are out: calls marked `BLOCKING`, and the call whose callback makes this one.
 
-What the function writes into the shared elements through one of them is lost or kept by the order of the parameters.
-Such a call has a meaning only in the compiled engines.
+A thing that the later call is lent to write, and that lies in storage which an earlier one was lent to write, is that
+part of it.
+
+So one function sees what another writes, and a semaphore of a C library may lie in a row of the program: one
+constituent waits for it, another posts it.
+
+#### A later call that is lent the larger thing
+
+A later thing may hold what an earlier call was lent. The reference engine gives it storage of its own; the compiled
+engines have one storage for both. Such calls have a meaning only there.
+
+Lend the larger thing to the first call too, a row by the name of a subscripted element.
+
+#### Things that share storage otherwise
+
+Two things that share storage without one containing the other get storage each under the reference engine: two rows
+that overlap, a structure of a row and the row of one field.
+
+What the function writes into the shared part through one of them is lost or kept by the order of the parameters. Such
+a call has a meaning only in the compiled engines.
 
 #### An element, or the row
 
@@ -1436,7 +1663,7 @@ given (§9).
 For that the reference engine lends the whole row when the actual parameter is written as a subscripted row
 (`c_memset (bytes[1], …)`). Likewise for a name of the first of several structures, C's array of structures.
 
-It lends one element when the name reaches the call any other way (through a routine value, or held in an identity).
+It lends one element when the call or the name is written any other way (the table of §3.1).
 
 #### What the program has not written
 
@@ -1466,8 +1693,8 @@ A function uses the stride; it cannot expect a value of it.
 
 What a function leaves in lent storage enters the language as a value of the mode.
 
-- A byte that is not zero where a truth value was lent is `TRUE`. The compiled engines make the byte one after the call,
-  every truth byte of a row lent whole.
+- A byte that is not zero where a truth value was lent is `TRUE`. The compiled engines make it one after the call, in a
+  row lent whole every one, also behind a jump out of a callback.
 - A code that is no Unicode scalar value, where a character was lent or as a `CHAR` result, has no meaning. The compiled
   engines hold the bits; the reference engine fails the call (class `implementation`).
 
@@ -1476,7 +1703,11 @@ What a function leaves in lent storage enters the language as a value of the mod
 A real result is taken as it comes, of every format. An infinity or a NaN is not a failure of the call: the next
 operation on it is checked as any other.
 
-It goes back to a C function with its bits.
+It goes back to a C function with its bits, on the compiled engines always. On the reference engine two things of a NaN
+may differ, never its sign:
+
+- a signalling NaN may come back as the quiet one;
+- of the payload of a long double the leading bits stay, as many as a binary64 has.
 
 #### Effects
 
@@ -1495,7 +1726,7 @@ A routine declared inside such a text may be called there because its own text i
 Both marks are provided (§12.4, §12.5); both together are `E-FFI-6`.
 
 An intrinsic (`NEST PA68`) outside the units of the standard environment is `E-FFI-8`. An unknown intrinsic name inside
-them is a failure when it is reached, not `E-FFI-7`.
+them has no code: it is a failure when it is reached.
 
 - `E-FFI-1`, `E-FFI-2`, `E-FFI-4`, `E-FFI-5`, `E-FFI-6`, `E-FFI-7` (the language indicant), `E-FFI-8`, `E-FFI-9`,
   `E-FFI-10`, `E-FFI-11`, `E-FFI-12`, `E-FFI-13`, `E-FFI-14`, `E-FFI-15`, `E-FFI-16`, `E-FFI-17`;
@@ -1516,11 +1747,16 @@ What is lent is looked at first and written only where a byte is not zero.
 
 #### What is the program's own
 
-What is not the program's is not written.
+What is not the program's is not written. The scope of the name tells it.
 
-- A name of a newer scope than the primal one refers to a variable of the program.
-- Of the primal scope, the program's own is what lies in a block of the collector's heap or on the data stack of the
-  modules that are elaborated once (of a session: of its inputs).
+| The scope of the name | Whose storage it is |
+|---|---|
+| that of a callback which runs | C's: the name is one that C gave it, or is made of one. What C gave back of the program's own is not told apart |
+| any other newer than the primal one | the program's: a variable |
+| the primal one | the program's where it lies in a block of the collector's heap, or on the data stack of the modules that are elaborated once (of a session: of its inputs) |
+
+Each callback has a scope of its own, which no variable has (`c_gave` in `rt/c/pa68par.c` asks the callbacks the thread
+is inside, those around a parallel clause included). A call without a callback asks nothing.
 
 Nothing else of the primal scope is the program's:
 
@@ -1528,7 +1764,18 @@ Nothing else of the primal scope is the program's:
 - not storage that a C function handed out the name of, also where such a name was rowed, trimmed or a field of it
   taken.
 
-Neither question, of the heap and of the data stacks, takes a lock.
+None of the questions takes a lock.
+
+#### Truth values behind a call
+
+A truth byte that is neither 0 nor 1 becomes 1 behind the call, whatever the scope of the name (`c_truth_made` in
+`rt/c/pa68par.c`).
+
+Whether it can be written the place says for the heap, the stack in use and the program's data. Of any other place the
+system is asked, by a call that changes nothing and fails where a store would.
+
+- A system that refuses the question leaves such a byte as it is.
+- What a thread of C's writes there meanwhile stays: the byte is exchanged only while it is the one that was seen.
 
 #### Through C
 
@@ -1726,12 +1973,15 @@ function. Each scalar is judged against what it held at the last exchange.
 
 - What another constituent assigns to a name that was lent reaches the function there. In a compiled program a name is
   an address, and the function sees the assignment at once.
+- What another function writes there is seen at once (§12.2, "Calls that are out at once").
 - What the function did not write is not written back.
 
 #### The thread
 
-The helper thread on which a constituent's call is made while others exist has the stack of a constituent (256 MiB). Its
-end is `F-resource-exhaustion`.
+The helper thread on which a constituent's call is made while others exist has the stack of a constituent (manifest
+§10). Its end is `F-resource-exhaustion`.
+
+On the reference engine that stack is 256 MiB, also where the program asks for another size.
 
 Which thread calls a function that carries the mark is not the program's to rely on (the program's own where the call is
 made outside every parallel clause).
@@ -2059,7 +2309,8 @@ the list of the runtime's names FILE is not there
 the list of the runtime's names FILE is not the one of the runtime beside it
 ```
 
-- The first is told in an installation without a C compiler. Only programs with holes or link pragmats need one.
+- The first is told in an installation without a C compiler. An interpreter needs one for programs with holes or link
+  pragmats alone.
 - The third is told where `TMPDIR` cannot be written.
 - The last two are about `pa68ffinames.txt` beside the runtime, whose first line names the runtime it was made for.
 
@@ -2106,8 +2357,7 @@ The library module `CTEXTS` (`rt/lib/ctexts.a68`, `doc/libraries.md`) has both w
 - `c_string (s)[1]` is the pointer for a `REF BITS8` parameter;
 - `text_at (p)` is the text at a handle.
 
-The conversions between a text and UTF-8 (`utf8 of`, `string of utf8` in §6) are PA/68 text of the module `ENCODINGS`,
-`utf8_of` and `text_of_utf8`, not intrinsics.
+The conversions between a text and UTF-8, `utf8_of` and `text_of_utf8`, are PA/68 text of the module `ENCODINGS`.
 
 ### 12.20 C objects
 
@@ -2118,6 +2368,8 @@ A hole onto C whose required mode is no routine's is an object (§2.1).
 | `INT32 n = NEST C "optind"` | its value when the hole is elaborated |
 | `REF INT32 p = NEST C "&optind"` | its name, of the primal scope, through which the program reads and writes the object itself |
 | `PROC now = INT32: NEST C "optind"` | its value at every call, the hole being the body of a routine text |
+
+What a thread of C's changes meanwhile is §2.1's: the value behind the next call of a C function counts.
 
 The mode is a scalar or a structure of §3.1, `FOREIGN` for a pointer.
 
@@ -2132,13 +2384,19 @@ own with an assembler label; the native backend through the global offset table,
 
 The reference engine keeps a cell for an object, one for an address, so two names of one object are one name.
 
-C code runs only inside the call of a C function. So the reference engine exchanges the objects with C there:
+The interpreter itself reads and writes cells, not C's storage. So it exchanges the objects with C at the calls of C
+functions:
 
 - before a call, every scalar that the program has changed in an object it has taken is written to it;
 - after the call, every one is read back.
 
 What the program has not changed is not written: an object may be a constant of its library, in storage that cannot be
 written.
+
+#### Between two calls
+
+An object that a thread of C's changes between two calls has its old value in the cells until the next one. A compiled
+program reads the storage itself.
 
 #### The bytes that are no value
 
@@ -2256,10 +2514,15 @@ callback of its own call is no stop for its children.
 
 The compiled adapters give C every callee-saved register back, `r15` too, also behind an outcome that lands.
 
-Where C gives a name into storage the reference engine mirrors, that engine gives the routine the cell it has for that
-storage. The cell goes as a value that carries the callback's scope beside it (`ForeignName`).
+Where C gives a name into storage the reference engine mirrors, that engine gives the routine the cell it has for it,
+a structure's or a scalar's. The cell goes with the callback's scope beside it (`ForeignName`).
+
+An object whose hole is elaborated while a callback has its cell takes that cell.
 
 #### Stubs given out again
+
+The stub of a call's trampoline is given out again after 1024 others have ended. That of a durable one is given to no
+later trampoline: sixteen bytes of a page of stubs for each.
 
 A stub that ends keeps naming its record until it is given out again, and a request of another thread holds the record
 it names (`holds`).
@@ -2273,7 +2536,7 @@ both.
 #### When a poll looks
 
 Where requests wait, the user task's polls owe a look only while the main thread can serve (`cb_due`, set and cleared
-under the pool's lock on both sides).
+under the pool's lock on both sides). A poll switches to served callbacks only, never to another constituent.
 
 A world of one thread collects only where a collection is due.
 
@@ -2281,8 +2544,8 @@ A world of one thread collects only where a collection is due.
 
 The reference engine cannot do the following; each is a failure of class `implementation`:
 
-- inside a constituent, a callback that halts at a `DOWN` or starts a call that may wait: the engine cannot leave the C
-  function meanwhile;
+- inside a constituent, a callback that halts at a `DOWN`, has a parallel clause or starts a call that may wait: the
+  engine cannot leave the C function meanwhile;
 - a jump to `fin`, or a stop that revokes, from a constituent of a parallel clause inside a callback: it cannot hold it
   there, and the compiled engines hold it;
 - a callback of another thread that halts at a `DOWN`.
@@ -2392,8 +2655,6 @@ finds, as in C.
 
 The user task, with its constituents and callbacks. The routines are not pure, so a deterministic body applies none of them
 (Foundation §5.3).
-
-An ordinary call executes nothing for this rule.
 
 #### Sessions
 

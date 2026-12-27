@@ -5,3 +5,9 @@ through an identity in a routine: 20 2 3
 written as a subscripted row in a routine: 50 51 52
 written as a subscripted row, a call that may wait: 60 61 62
 through an identity, a call that may wait: 70 2 3
+by another name of the routine: 80 2 3
+by a routine variable: 90 2 3
+by an operator: 100 2 3
+a subscripted row in parentheses: 110 111 112
+a subscripted row in a cast: 120 121 122
+a subscripted row in a choice clause: 130 2 3

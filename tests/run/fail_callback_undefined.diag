@@ -1,0 +1,1 @@
+fail_callback_undefined.a68:7:11: error F-undefined-value: a C function is given an undefined routine in task main

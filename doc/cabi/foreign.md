@@ -10,6 +10,11 @@ instruction, `foreign`, on its parameters.
 
 A call of an identifier that is declared as such a hole is that instruction in place.
 
+An interface carries such a declaration as it is written. So the same holds for the identifiers of a module that is
+compiled for itself.
+
+A function's hole in parentheses or in a cast is a routine value, and a call of it is a call of that value.
+
 ### In C
 
 The values of the mappable modes have their C representation already, so the instruction is a plain call:
@@ -73,7 +78,7 @@ A `long double` that no `double` holds crosses as its sign, the halves of its si
 
 | Value | How it goes |
 |---|---|
-| an integer narrower than a register | extended to the whole register, on every engine |
+| an integer narrower than a register | extended to the whole register, or to its whole word on the stack, on every engine |
 | `LONG INT`, `LONG BITS` | `__int128`: two registers, or whole on the stack |
 | `LONG REAL` | `long double`, on the stack |
 | a structure whose fields all have C types | the C `struct` of them, by the System V classification |
@@ -94,6 +99,9 @@ The native backend keeps to this in its own routines too.
 
 The compiled engines make 0 or 1 of what C may have written as a truth value, behind the call: a result, a field of one,
 storage behind a name, the elements of a row behind a name.
+
+Behind a name it does not matter whose the storage is. A byte that is neither 0 nor 1 becomes 1, if it can be written, and
+a constant of C's stays as it is.
 
 ## Names and rows
 

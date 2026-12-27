@@ -59,6 +59,8 @@ DEF
   INT naway := 0, away_cap := 0, ncalls_away := 0, calls_away_cap := 0;
   REF [] REF Cell away_cell := NIL; REF [] TINT away_at := NIL; REF [] INT away_kind := NIL, away_size := NIL, away_bytes := NIL, away_call := NIL;
   REF [] Value away_seen := NIL; REF [] BOOL away_back := NIL; REF [] INT calls_away := NIL;
+  # (X271) the calls that were lent storage which another call that is out (share_owner) was lent before them #
+  INT nshares := 0, shares_cap := 0; REF [] INT share_user := NIL, share_owner := NIL;
   COMMENT (X215) the trampolines the reference engine has made (spec/foreign_interface.md 4.4): the routine, its mode, its pending
     value (D120; EMPTY: zeros), the handle of the generic entry's record (rt/c/pa68ffi.c), its stub, whether it lives.  The
     process's and not a run's, like the C objects: a durable one outlives the input of a session that made it.  (X233) So
@@ -1261,6 +1263,42 @@ DEF
             ELSE part_kind[nparts] := kind (sm); part_size[nparts] := size_of (sm)
             FI
       END;
+    # (X271) where the cell lies when it is a part of a C object, else zero #
+    PROC object_place = (REF Cell x) TINT:
+      BEGIN TINT at := tint_zero; FOR k TO nparts WHILE at = tint_zero DO IF part_cell[k] IS x THEN at := part_at[k] FI OD; at END;
+    COMMENT (the first review's F3) the cell the interpreter has already for the storage at p, of the C type of mode rmode: of
+      storage lent to a call that is out, of a name C gave a callback that runs, of a C object the program names; NIL when it
+      has none.  (X271) Not of a row given by value, whose cells are the value's: C has a copy.  A structure too: of two at
+      one place that are as large (a structure of one field, itself one) the one of that shape COMMENT
+    PROC cell_there = (TINT p, INT rmode) REF Cell:
+      BEGIN REF Cell found := NIL; INT kd = kind (rmode), bytes = value_bytes (rmode);
+            PROC shaped = (REF Cell x, INT sm) BOOL:
+              IF NOT is_struct (sm) THEN struct_of (v OF x) IS REF StructVal (NIL)
+              ELIF REF StructVal s = struct_of (v OF x); s IS REF StructVal (NIL) THEN FALSE
+              ELSE (UPB fields OF s = arity (t, canonical_of (sm)) | shaped ((fields OF s)[1], field_mode (sm, 1)) | FALSE)
+              FI;
+            FOR k FROM naway BY -1 TO 1 WHILE found IS REF Cell (NIL) DO
+              IF away_back[k] AND away_at[k] = p AND away_kind[k] = kd AND away_bytes[k] = bytes THEN IF shaped (away_cell[k], rmode) THEN found := away_cell[k] FI FI
+            OD;
+            FOR k TO nparts WHILE found IS REF Cell (NIL) DO
+              IF part_at[k] = p AND part_kind[k] = kd AND part_bytes[k] = bytes THEN IF shaped (part_cell[k], rmode) THEN found := part_cell[k] FI FI
+            OD;
+            found
+      END;
+    COMMENT (X271) the cell of the storage at p: the one there is; a structure's made of the cells there are of its fields, so that two
+      names of one storage are one name whichever C gives first.  A new one gets the age env, and is exchanged from now on
+      as storage of call (0: not here) COMMENT
+    PROC cell_of_place = (TINT p, INT m, env, call) REF Cell:
+      IF REF Cell there = cell_there (p, m); there ISNT REF Cell (NIL) THEN there
+      ELSE REF Cell made =
+             IF is_struct (m) THEN
+               INT cm = canonical_of (m); INT nf = arity (t, cm); REF [] REF Cell fs = HEAP [1 : nf] REF Cell;
+               FOR f TO nf DO fs[f] := cell_of_place (foreign_offset (p, field_offset (t, m, f)), child (t, cm, f), env, call) OD;
+               new_cell (HEAP StructVal := (fs, cm), env)
+             ELSE new_cell (from_c (p, m), env)
+             FI;
+           (call /= 0 | note_cell (made, m, p, call, TRUE)); made
+      FI;
     PROC object_of = (TINT at, INT om) REF Cell:   # the cell of the object at the address: made, and read from the object, at the first asking #
       BEGIN INT known := object_known (at);
             IF known = 0 THEN
@@ -1270,16 +1308,23 @@ DEF
                 FOR k TO nobjects DO ats[k] := object_at[k]; firsts[k] := object_first[k] OD;
                 object_at := ats; object_first := firsts; objects_cap := bigger
               FI;
-              REF Cell made = new_cell (value_from_c (at, om), 0);
+              # (X271, the review's F6) a callback that runs may hold C's pointer to it or to a part of it: its cell then, which is the object's from now on #
+              REF Cell made = cell_of_place (at, om, 0, 0);
               nobjects +:= 1; object_at[nobjects] := at; object_first[nobjects] := nparts + 1; known := nobjects;
-              note_part (made, om, at)
+              note_part (made, om, at);
+              # (one table exchanges a cell: a thread of C's may change it between two reads.  What the cell held at its last exchange goes
+                over with it: the program may have assigned to it since, and C has that at its next call) #
+              FOR k TO naway DO
+                REF Cell held = away_cell[k];
+                FOR q FROM object_first[known] TO nparts DO
+                  IF (away_kind[k] /= mk_struct | part_cell[q] IS held | FALSE) THEN part_seen[q] := away_seen[k]; away_kind[k] := mk_struct FI
+                OD
+              OD
             FI;
             part_cell[object_first[known]]
       END;
     PROC same_object = (INT known, INT om) BOOL:   # whether the object is taken as it was taken before, as far as its size and kind say #
       BEGIN INT f = object_first[known]; part_bytes[f] = value_bytes (om) AND part_kind[f] = (is_struct (om) | mk_struct | kind (om)) END;
-    PROC object_place = (REF Cell x) TINT:   # where the cell lies when it is a part of a C object, else zero #
-      BEGIN TINT at := tint_zero; FOR k TO nparts WHILE at = tint_zero DO IF part_cell[k] IS x THEN at := part_at[k] FI OD; at END;
     COMMENT (X75, F6b-2) The exchange with C.  A C object, and storage lent to a call that is out, is cells here and bytes
       there.  Before a call of any C function the parts that the program has changed go to C; behind it the parts
       that C has changed come back.  Changed is judged against what the part held at the last exchange (`seen`).  So
@@ -1310,9 +1355,11 @@ DEF
           FI
         OD;
         FOR k TO naway DO
-          Value mine = v OF away_cell[k];
-          IF differ (away_kind[k], away_size[k], away_bytes[k], mine, away_seen[k], was, now) THEN
-            to_c_as (away_at[k], away_kind[k], away_size[k], mine); away_seen[k] := mine
+          IF away_kind[k] /= mk_struct THEN
+            Value mine = v OF away_cell[k];
+            IF differ (away_kind[k], away_size[k], away_bytes[k], mine, away_seen[k], was, now) THEN
+              to_c_as (away_at[k], away_kind[k], away_size[k], mine); away_seen[k] := mine
+            FI
           FI
         OD
       FI;
@@ -1326,20 +1373,15 @@ DEF
           FI
         OD;
         FOR k TO naway DO
-          IF away_back[k] THEN
+          IF away_back[k] AND away_kind[k] /= mk_struct THEN
             Value there = from_c_as (away_at[k], away_kind[k], away_size[k]);
             IF differ (away_kind[k], away_size[k], away_bytes[k], there, away_seen[k], was, now) THEN v OF away_cell[k] := there; away_seen[k] := there FI
           FI
         OD
       FI;
-    # (F6b-2) a cell of storage lent to a call that is out, and the cells in it: exchanged from now on #
-    PROC note_away = (REF Cell x, INT sm, TINT at, INT call, BOOL back) VOID:
-      IF is_struct (sm) THEN
-        REF StructVal st = struct_of (v OF x);
-        IF st ISNT REF StructVal (NIL) THEN
-          FOR f TO UPB fields OF st DO note_away ((fields OF st)[f], field_mode (sm, f), foreign_offset (at, field_offset (t, sm, f)), call, back) OD
-        FI
-      ELSE
+    # (F6b-2) a cell of storage lent to a call that is out: a scalar is exchanged from now on, (X271) a structure is noted for the names of it #
+    PROC note_cell = (REF Cell x, INT sm, TINT at, INT call, BOOL back) VOID:
+      BEGIN
         IF naway = away_cap THEN
           INT bigger = (away_cap = 0 | 16 | 2 * away_cap);
           REF [] REF Cell cells = HEAP [1 : bigger] REF Cell; REF [] TINT ats = HEAP [1 : bigger] TINT; REF [] Value seens = HEAP [1 : bigger] Value;
@@ -1353,7 +1395,45 @@ DEF
         FI;
         naway +:= 1; away_cell[naway] := x; away_at[naway] := at; away_seen[naway] := v OF x; away_kind[naway] := kind (sm); away_size[naway] := size_of (sm);
         away_bytes[naway] := value_bytes (sm); away_call[naway] := call; away_back[naway] := back
-      FI;
+      END;
+    PROC note_away = (REF Cell x, INT sm, TINT at, INT call, BOOL back) VOID:   # and the cells in it #
+      BEGIN note_cell (x, sm, at, call, back);
+            IF is_struct (sm) THEN
+              REF StructVal st = struct_of (v OF x);
+              IF st ISNT REF StructVal (NIL) THEN
+                FOR f TO UPB fields OF st DO note_away ((fields OF st)[f], field_mode (sm, f), foreign_offset (at, field_offset (t, sm, f)), call, back) OD
+              FI
+            FI
+      END;
+    COMMENT (X271, the review's F3) "one cell, one place" over the calls that are out: where the cells of a thing (n of them, cell
+      (k) the kth, es bytes each) lie in storage that such a call was lent to write, all of them, one behind the other at
+      equal distances: the address of the first, the distance in elements and the call.  Zero where they do not.  (The
+      cells of an element are as many entries for every element of a row, one behind the other: note_away) COMMENT
+    PROC away_place = (PROC (INT) REF Cell cell, INT n, es, REF INT step, owner) TINT:
+      BEGIN TINT at := tint_zero; REF Cell first = cell (1);
+            PROC there = (INT k, INT c) BOOL: (k > naway | FALSE |: away_back[k] | away_cell[k] IS cell (c) | FALSE);
+            FOR p TO naway WHILE at = tint_zero DO
+              IF (away_cell[p] IS first | away_back[p] | FALSE) THEN
+                INT each := 0; LONG INT apart := LENG es;
+                IF n > 1 THEN
+                  FOR k FROM p + 1 TO naway WHILE each = 0 DO IF there (k, 2) THEN each := k - p; apart := long_of_tint (away_at[k]) - long_of_tint (away_at[p]) FI OD
+                FI;
+                BOOL all := (n = 1 | TRUE | each > 0 AND apart > LENG 0 AND apart MOD LENG es = LENG 0);
+                FOR c FROM 3 TO n WHILE all DO
+                  INT k = p + (c - 1) * each; all := (there (k, c) | long_of_tint (away_at[k]) = long_of_tint (away_at[p]) + LENG (c - 1) * apart | FALSE)
+                OD;
+                IF all THEN at := away_at[p]; step := SHORTEN (apart OVER LENG es); owner := away_call[p] FI
+              FI
+            OD;
+            at
+      END;
+    PROC note_share = (INT user, owner) VOID:
+      BEGIN IF nshares = shares_cap THEN
+              INT bigger = (shares_cap = 0 | 8 | 2 * shares_cap); REF [] INT users = HEAP [1 : bigger] INT, owners = HEAP [1 : bigger] INT;
+              FOR k TO nshares DO users[k] := share_user[k]; owners[k] := share_owner[k] OD; share_user := users; share_owner := owners; shares_cap := bigger
+            FI;
+            nshares +:= 1; share_user[nshares] := user; share_owner[nshares] := owner
+      END;
     PROC note_call_away = (INT call) VOID:
       BEGIN IF ncalls_away = calls_away_cap THEN
               INT bigger = (calls_away_cap = 0 | 8 | 2 * calls_away_cap);
@@ -1361,8 +1441,17 @@ DEF
             FI;
             ncalls_away +:= 1; calls_away[ncalls_away] := call
       END;
-    PROC forget_away = (INT call) VOID:   # the call is over: its storage is exchanged no more #
-      BEGIN INT kept := 0;
+    # the call is over: its storage is exchanged no more; (X271) unless a call that is still out was lent a part of it, whose it is then, and lasts as long #
+    PROC forget_away = (INT call) VOID:
+      BEGIN INT heir := 0, pairs := 0;
+            FOR k TO nshares DO
+              INT user = share_user[k]; INT owner := share_owner[k];
+              IF owner = call AND user /= call THEN (heir = 0 | heir := user); owner := heir FI;
+              IF user /= call AND user /= owner THEN pairs +:= 1; share_user[pairs] := user; share_owner[pairs] := owner FI
+            OD;
+            nshares := pairs;
+            IF heir /= 0 THEN foreign_pass (call, heir); FOR k TO naway DO (away_call[k] = call | away_call[k] := heir) OD FI;
+            INT kept := 0;
             FOR k TO naway DO
               IF away_call[k] /= call THEN
                 kept +:= 1;
@@ -1382,7 +1471,11 @@ DEF
       arguments COMMENT
     PROC orphan_call = (REF Task task) VOID:
       BEGIN INT q = pending_at (task, depth OF task);
-            IF q > 0 THEN INT h = handle OF pendings[q]; drop_pending (q); forget_away (h); foreign_drop (h) FI
+            IF q > 0 THEN
+              INT h = handle OF pendings[q]; drop_pending (q);
+              FOR k TO nshares DO (share_user[k] = h | share_user[k] := call_id) OD;   # (X271) what it was lent of another call's lasts for good: it runs on #
+              forget_away (h); foreign_drop (h)
+            FI
       END;
     COMMENT a call that nobody will finish: the program does not go on before its function has returned (what was lent to it may
       lie in what a jump leaves, or in the frames of an input of a session that failed: the review of F6b-2).  What
@@ -1406,7 +1499,7 @@ DEF
             ELSE
               bad_character := FALSE; REF Cell x = object_of (at, om);
               IF bad_character THEN bad_character := FALSE; fail (task, "implementation", node, "the C object " + symbols[a] + " holds a value that is no character")
-              ELIF b = 0 THEN set_reg (act, pc, x)
+              ELIF b = 0 THEN set_reg (act, pc, (env OF x = 0 | Value (x) | Value (HEAP ForeignName := (x, 0))))   # (a cell a callback had: the object's name is primal) #
               ELSE set_reg (act, pc, copy_value (v OF x, current_env (act)))
               FI
             FI
@@ -1416,21 +1509,21 @@ DEF
       which the exchange at a call never writes (it writes the scalars the program has changed, objects_to_c).  Looked at
       and written where not zero, byte by byte; a scalar is never written here, so what a function running beside has
       changed stays (F6b-2) COMMENT
+    PROC clean_in_c = (TINT at, INT m, INT count, INT step) VOID:   # so many values of mode m in C's storage, step bytes from one to the next #
+      IF INT n = value_bytes (m); at /= tint_zero AND n > 0 THEN
+        [0 : n - 1] BOOL value; FOR k FROM 0 TO n - 1 DO value[k] := FALSE OD;
+        c_value_bytes (t, m, value);
+        FOR k FROM 0 TO n - 1 DO
+          IF NOT value[k] THEN
+            FOR e FROM 0 TO count - 1 DO
+              TINT here = foreign_offset (at, e * step + k);
+              IF foreign_get_int (here, foreign_bits8) /= tint_zero THEN foreign_put_int (here, 1, tint_zero) FI
+            OD
+          FI
+        OD
+      FI;
     PROC op_c_clean = (REF Task task, REF Act act, INT pc) VOID:
-      BEGIN Instr in = instrs[pc]; INT m = mode OF in;
-            TINT at = object_place (cell_of (reg (act, a OF in)));
-            INT n = c_size_of (t, m);
-            IF at /= tint_zero AND n > 0 THEN
-              [0 : n - 1] BOOL value; FOR k FROM 0 TO n - 1 DO value[k] := FALSE OD;
-              c_value_bytes (t, m, value);
-              FOR k FROM 0 TO n - 1 DO
-                IF NOT value[k] THEN
-                  TINT here = foreign_offset (at, k);
-                  IF foreign_get_int (here, foreign_bits8) /= tint_zero THEN foreign_put_int (here, 1, tint_zero) FI
-                FI
-              OD
-            FI
-      END;
+      BEGIN Instr in = instrs[pc]; INT m = mode OF in; clean_in_c (object_place (cell_of (reg (act, a OF in))), m, 1, 0) END;
     COMMENT (X215) callbacks (spec/foreign_interface.md 4.4, D120).  op_callback makes a trampoline for the call that follows: an
       entry of the table above and a stub of the generic entry (rt/c/pa68ffi.c), whose address is the value.  A call of a C
       function that is given one goes on the list of calls that are out on this thread, with its task and the depth of the
@@ -1446,6 +1539,10 @@ DEF
       the C function meanwhile: the reference engine fails there (spec 12) COMMENT
     MODE CbCall = STRUCT (REF Task task, INT floor, INT held, REF Frame frame, INT label, INT up, Value action);   # (held 3: fin, the first review's F9: action the routine) #
     REF [] CbCall cb_calls := HEAP [1 : 8] CbCall; INT ncb_calls := 0, cb_serial := 0; Value cb_result := EMPTY;
+    # what the entries of the tables of storage that is out go by: a call out on a thread of its own its handle (above zero), one made in
+      place an even number below zero, the names C gave a callback an odd one #
+    PROC call_id = INT: BEGIN cb_serial +:= 1; -2 * cb_serial END;
+    PROC names_id = INT: BEGIN cb_serial +:= 1; -2 * cb_serial - 1 END;
     # (the first review's F4) the task whose call made trampoline k, which alone may call it (spec 4.4) #
     REF [] REF Task cb_owner := HEAP [1 : 16] REF Task;
     PROC cb_take = INT:   # a free entry of the table, which grows by doubling #
@@ -1544,6 +1641,8 @@ DEF
       (path callback) runs the routine; its failure is the program's (Foundation 8.8: nothing awaits it), a jump out of it is
       F-scope, a wait inside it that the reference engine cannot leave the C function for is F-implementation COMMENT
     REF Task serving_task := NIL;
+    # (X271) every task that serves such requests now, the outermost first: a request may be served inside a served callback #
+    REF [] REF Task servings := HEAP [1 : 8] REF Task; INT nservings := 0;
     PROC served_in = (TINT id, TINT block) TINT:
       IF serving_task IS REF Task (NIL) THEN tint_of (LENG 1)
       ELIF INT k = SHORTEN long_of_tint (id); (k < 1 OR k > ncbs | TRUE | NOT cb_live[k] AND NOT cb_kept[k]) THEN tint_of (LENG 1)
@@ -1558,7 +1657,7 @@ DEF
           (REF Closure cl):
             BEGIN INT r = routine OF cl; REF Frame frame = frame_for (r, env OF cl);
                   REF Task task = new_task (r, NIL, HEAP [1 : 0] Value, NIL, "callback");
-                  objects_from_c; INT cbid = -(1000000 + (cb_serial +:= 1));
+                  objects_from_c; INT cbid = names_id;
                   FOR i TO np DO
                     INT pm = child (t, cm, i); TINT at = foreign_offset (block, foreign_cb_offset (h, i));
                     Value v = IF kind (pm) = mk_ref THEN
@@ -1617,7 +1716,13 @@ DEF
             FI
       END;
     PROC serve_now = (REF Task task) VOID:   # the user task serves the requests of callbacks that wait #
-      IF foreign_requests THEN REF Task was = serving_task; serving_task := task; foreign_serve (served_in); serving_task := was FI;
+      IF foreign_requests THEN
+        REF Task was = serving_task; serving_task := task;
+        IF nservings = UPB servings THEN REF [] REF Task bigger = HEAP [1 : 2 * UPB servings] REF Task; FOR k TO nservings DO bigger[k] := servings[k] OD; servings := bigger FI;
+        servings[nservings +:= 1] := task;
+        foreign_serve (served_in);
+        nservings -:= 1; serving_task := was
+      FI;
     # the floor of the innermost call out of the task under whose callback the task runs now: 0 when there is none #
     PROC cb_floor = (REF Task task) INT:
       BEGIN INT f := 0; FOR q FROM ncb_calls BY -1 TO 1 WHILE f = 0 DO IF (task OF cb_calls[q] IS task | depth OF task > floor OF cb_calls[q] | FALSE) THEN f := q FI OD; f END;
@@ -1637,24 +1742,12 @@ DEF
             FI
       END;
     COMMENT (the first review's F3) a name C gives a callback, of the storage at p: the cell the interpreter has for that storage
-      already (storage lent to a call that is out, the names this callback was given before, a C object the program names),
+      already (cell_there: storage lent to a call that is out, the names this callback was given before, a C object the program names),
       so that two names of one storage are one name (spec 12: `p IS q` holds, and what is written through one is read
       through the other); else a cell of the callback's environ, exchanged with C like lent storage COMMENT
     PROC cb_name = (TINT p, INT rmode, INT cbid, INT env) Value:
-      BEGIN REF Cell found := NIL;
-            IF NOT is_struct (rmode) THEN
-              INT kd = kind (rmode), sz = size_of (rmode);
-              FOR k FROM naway BY -1 TO 1 WHILE found IS REF Cell (NIL) DO
-                IF away_at[k] = p AND away_kind[k] = kd AND away_size[k] = sz THEN found := away_cell[k] FI
-              OD
-            FI;
-            INT pk = (is_struct (rmode) | mk_struct | kind (rmode)), pb = value_bytes (rmode);
-            FOR k TO nparts WHILE found IS REF Cell (NIL) DO
-              IF part_at[k] = p AND part_kind[k] = pk AND part_bytes[k] = pb THEN found := part_cell[k] FI
-            OD;
-            IF found IS REF Cell (NIL) THEN found := new_cell (value_from_c (p, rmode), env); note_away (found, rmode, p, cbid, TRUE); Value (found)
-            ELSE Value (HEAP ForeignName := (found, env))   # (the scope of the callback's call, the cell of the storage) #
-            FI
+      BEGIN REF Cell x = cell_of_place (p, rmode, env, cbid);
+            IF env OF x = env THEN Value (x) ELSE Value (HEAP ForeignName := (x, env)) FI   # (the scope of the callback's call, the cell of the storage) #
       END;
     COMMENT (the first review's F9) fin, a stop that revokes or one that writes the books, inside a callback: the hole callback
       settle (before the routine of the standard prelude that the jump calls where it stands) holds the routine at the floor
@@ -1693,7 +1786,7 @@ DEF
              fail (task, "implementation", cb_node[k], "a durable callback whose routine is not pure is called back inside a task"); pending
            ELSE
              objects_from_c;   # what C has done to the storage lent to the calls that are out #
-             INT cbid = -(1000000 + (cb_serial +:= 1));
+             INT cbid = names_id;
              CASE cb_routine[k] IN
                (REF Closure cl):
                  BEGIN INT r = routine OF cl; REF Frame frame = frame_for (r, env OF cl);
@@ -1860,6 +1953,8 @@ DEF
                    cells all lie in storage lent already, at equal distances, is that part of it and gets none of its own:
                    a row and a trim of it, a name and the row it is an element of, a structure and a name of one of its
                    fields, the row of one field out of a row of structures (its stride is the structure's size then).
+                   (X271) So is a thing whose cells lie in storage that a call which is out was lent (away_place): a function that
+                   waits for what another writes sees it, as it does in a compiled program.
                    Things that share cells otherwise get storage each (spec 12) COMMENT
                  INT nt := 0; [1 : 2 * c + 1] REF RowVal thing_row; [1 : 2 * c + 1] REF Cell thing_cell; [1 : 2 * c + 1] INT thing_mode, thing_arg, thing_n; [1 : 2 * c + 1] BOOL thing_write;
                  PROC thing = (REF RowVal r, REF Cell x, INT em, INT arg, BOOL may_write) VOID:
@@ -1883,7 +1978,7 @@ DEF
                  PROC thing_bytes = (INT j) INT: bytes_of_many (thing_n[j], value_bytes (thing_mode[j]));
                  # the storage lent: what lies in it (a row's cells or one cell), where, the bytes and the mode of an element, how many, whether to take it back #
                  [1 : 2 * c + 1] REF RowVal lent_row; [1 : 2 * c + 1] REF Cell lent_cell; [1 : 2 * c + 1] TINT lent_to; [1 : 2 * c + 1] INT lent_bytes, lent_mode, lent_n;
-                 [1 : 2 * c + 1] BOOL lent_struct, written; INT nlent := 0;
+                 [1 : 2 * c + 1] BOOL lent_struct, written; INT nlent := 0; [1 : 2 * c + 1] INT owners; INT nowners := 0;
                  PROC block_cell = (INT q, INT k) REF Cell: (lent_row[q] IS REF RowVal (NIL) | lent_cell[q] | nth_cell (lent_row[q], k));
                  PROC place_in_block = (INT q, INT k, REF Cell x, INT xbytes) TINT:   # where cell x lies in element k of storage q, zero when it does not #
                    IF lent_struct[q] THEN place_in_c (block_cell (q, k), lent_mode[q], foreign_offset (lent_to[q], (k - 1) * lent_bytes[q]), x, xbytes)
@@ -1913,6 +2008,12 @@ DEF
                              FI
                            FI
                          OD;
+                         # (what C has left there of the bytes that are no value are zeros again for this function, 3.1; the names C gave a callback,
+                           an odd number, are of storage that is C's: nobody's to clean or to keep) #
+                         IF at = tint_zero AND thing_write[j] AND n > 0 THEN
+                           INT owner := 0; at := away_place ((INT k) REF Cell: thing_at (j, k), n, es, step, owner);
+                           IF owner > 0 OR NOT ODD owner AND owner /= 0 THEN owners[nowners +:= 1] := owner; clean_in_c (at, em, n, step * es) FI
+                         FI;
                          IF at = tint_zero THEN
                            INT bytes = bytes_of_many (n, es);
                            at := (bytes = c_size_most | tint_zero | foreign_storage ((bytes > 16 | bytes | 16)));
@@ -1970,12 +2071,13 @@ DEF
                       IF handle = 0 THEN
                         COMMENT (X215) the call is out on this thread while it runs: a callback comes in (callback_in) with the task and
                           the floor of this call, and the storage lent to be written is exchanged at its entry and exit COMMENT
-                        INT cbid = -(cb_serial +:= 1);
+                        INT cbid = call_id;
                         IF ncb_calls = UPB cb_calls THEN REF [] CbCall bigger = HEAP [1 : 2 * UPB cb_calls] CbCall; FOR q TO ncb_calls DO bigger[q] := cb_calls[q] OD; cb_calls := bigger FI;
                         cb_calls[ncb_calls +:= 1] := (task, depth OF task, 0, NIL, 0, 0, EMPTY);
                         FOR q TO nlent DO
                           IF written[q] THEN FOR k TO lent_n[q] DO note_away (block_cell (q, k), lent_mode[q], foreign_offset (lent_to[q], (k - 1) * lent_bytes[q]), cbid, TRUE) OD FI
                         OD;
+                        FOR q TO nowners DO note_share (cbid, owners[q]) OD;
                         results (result_at);
                         forget_away (cbid);
                         CbCall out = cb_calls[ncb_calls]; ncb_calls -:= 1;
@@ -1995,6 +2097,7 @@ DEF
                         FOR q TO nlent DO
                           FOR k TO lent_n[q] DO note_away (block_cell (q, k), lent_mode[q], foreign_offset (lent_to[q], (k - 1) * lent_bytes[q]), handle, written[q]) OD
                         OD;
+                        FOR q TO nowners DO note_share (handle, owners[q]) OD;
                         note_call_away (handle); add_pending (HEAP PendingCall := (task, depth OF task, handle, result_at, 0, NIL, 0, 0, NIL, EMPTY));
                         pc OF act := pc; state OF task := ts_calling
                       FI
@@ -3850,7 +3953,9 @@ DEF
       A format wider than this engine's own LONG REAL is read in that (the first stage, manifest 12) #
     # (X123, D74) the witness of an event routine's environ, and whether it lives: an activation of the running task, of
       a task above it or of a live constituent of a parallel clause has the routine's frame (every activation has a
-      frame of its own here), and the bracket that holds the routine's storage is among the activation's live ones #
+      frame of its own here), and the bracket that holds the routine's storage is among the activation's live ones.
+      (X271) Or an activation of a task that serves a callback for a thread of C's, the user task or another served
+      callback's: the task of a served callback has none above it #
     PROC event_act = (REF Task task, REF Frame fr) REF Act:
       BEGIN REF Act found := NIL;
             PROC look = (REF Task t) VOID:
@@ -3860,6 +3965,7 @@ DEF
             REF Task t := task;
             WHILE (found IS REF Act (NIL) | t ISNT REF Task (NIL) | FALSE) DO look (t); t := parent OF t OD;
             FOR k TO nfibers WHILE found IS REF Act (NIL) DO look (fibers[k]) OD;
+            FOR k FROM nservings BY -1 TO 1 WHILE found IS REF Act (NIL) DO look (servings[k]) OD;
             found
       END;
     PROC hole_event_base = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:

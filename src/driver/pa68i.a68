@@ -198,7 +198,7 @@ BEGIN
             last_began one_input clears before it compiles; the other runs that come here (the start, the end) read
             neither where nothing ran }
           modules_began := 0;
-          IF NOT libraries_found (link_libraries (nodes OF p, symbols OF p), c_hole_symbols (nodes OF p, symbols OF p)) THEN 3
+          IF NOT libraries_found (link_libraries (units OF p, nodes OF p, symbols OF p), c_hole_symbols (nodes OF p, symbols OF p)) THEN 3
           ELIF native THEN VOID (jit_init (check_bits)); run_native (p, t, u, first_unit)
           ELSE INT before = UPB frames OF session;
                more_inputs OF session := file = "";   { (X255) an input, or the preludes before the first: what a file holds of its line stays }
@@ -445,7 +445,7 @@ BEGIN
       { (X234) the libraries the preludes' link pragmats name, before their object is loaded: it resolves its C functions
         against them (it was refused for a symbol of a library of its own, and a library that was nowhere was told only at
         the first input); where one is not found the session does not begin, as the interpreting session's start }
-      IF NOT libraries_found (link_libraries (nodes OF (p OF base), symbols OF (p OF base)), c_hole_symbols (nodes OF (p OF base), symbols OF (p OF base))) THEN write_stderr ("pa68i: the preludes failed" + newline_char); terminate (2)
+      IF NOT libraries_found (link_libraries (units OF (p OF base), nodes OF (p OF base), symbols OF (p OF base)), c_hole_symbols (nodes OF (p OF base), symbols OF (p OF base))) THEN write_stderr ("pa68i: the preludes failed" + newline_char); terminate (2)
       ELIF run_native (p OF base, t OF base, u OF base, 1) /= 0 THEN write_stderr ("pa68i: the preludes failed" + newline_char); terminate (2)
       ELIF NOT ran_through THEN write_stderr ("pa68i: the preludes did not run to their end" + newline_char); terminate (2)   { (X184) a stop or a fin in them }
       FI;

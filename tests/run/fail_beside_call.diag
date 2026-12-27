@@ -1,0 +1,1 @@
+fail_beside_call.a68:8:124: error F-division-by-zero: integral division by zero in task main/PAR@fail_beside_call.a68:8:8[2]

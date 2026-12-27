@@ -326,6 +326,7 @@ check-native: $(RT)/libpa68rt.a $(RT)/libpa68sys.a $(RT)/pa68main.o $(RT)/pa68ho
 > $(CC) $(PA68_CFLAGS) -I rt/c tests/native/watch_order_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/watch_order_test && $(RT)/watch_order_test
 > $(CC) $(PA68_CFLAGS) -I rt/c tests/native/pad_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/pad_test && $(RT)/pad_test
 > $(CC) $(PA68_CFLAGS) -I rt/c tests/native/pad_around_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/pad_around_test && $(RT)/pad_around_test
+> $(CC) $(PA68_CFLAGS) -I rt/c tests/native/truth_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/truth_test && timeout 120 $(RT)/truth_test
 # (X244) a long real inside a union (rt/c/pa68rt.h: pa_lreal_box, pa_lreal_unbox): its layout and its bits, with the processor's
 # own load and in the form other machines take
 > $(CC) $(PA68_CFLAGS) -I rt/c tests/native/box_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/box_test && $(RT)/box_test
@@ -548,8 +549,11 @@ X215_MANY := tests/ffi/callbacks_durable_many.a68
 # (X215) the tests of the first review of X215a and X215b (build/validation/x215/review/REPORT.md): on every engine, on the
 # compiled engines (a constituent halted inside a callback; a constituent's fin held), at two, four and 128 workers (a future
 # beside the call), on the reference engines (what they cannot hold: their documented F-implementation)
-X215_R1_ALL := tests/ffi/callbacks_posix_exit.a68 tests/ffi/callbacks_regs.a68 tests/ffi/callbacks_regs_stack.a68 tests/ffi/callbacks_alias.a68 tests/ffi/callbacks_other_task.a68 tests/ffi/callbacks_quarantine.a68 tests/ffi/callbacks_truths.a68 tests/ffi/callbacks_fin.a68 tests/ffi/callbacks_stop_revoke.a68 tests/ffi/callbacks_pending_units.a68 tests/ffi/callbacks_name_kept.a68 tests/ffi/callbacks_name_own.a68 tests/ffi/callbacks_name_rowed.a68 tests/ffi/callbacks_name_element.a68 tests/ffi/callbacks_name_field.a68
-X215_R1_COMPILED := tests/ffi/callbacks_stale_fiber.a68 tests/ffi/callbacks_other_fiber.a68 tests/ffi/callbacks_par_fin.a68
+# (X271) what a program makes of a name C gave a callback, bytes that are no value among it, in a callback for the call, durable and for
+# a thread of C's; two names of one storage, structures too; two calls that are out at once with one storage; truth values in storage that
+# nothing can write; what is left of a NaN's bits (on the compiled engines all of them): on every engine
+X215_R1_ALL := tests/ffi/callbacks_posix_exit.a68 tests/ffi/callbacks_regs.a68 tests/ffi/callbacks_regs_stack.a68 tests/ffi/callbacks_alias.a68 tests/ffi/callbacks_other_task.a68 tests/ffi/callbacks_quarantine.a68 tests/ffi/callbacks_truths.a68 tests/ffi/callbacks_fin.a68 tests/ffi/callbacks_stop_revoke.a68 tests/ffi/callbacks_pending_units.a68 tests/ffi/callbacks_name_kept.a68 tests/ffi/callbacks_name_own.a68 tests/ffi/callbacks_name_rowed.a68 tests/ffi/callbacks_name_element.a68 tests/ffi/callbacks_name_field.a68 tests/ffi/callbacks_names_bytes.a68 tests/ffi/callbacks_names_served.a68 tests/ffi/callbacks_names_one.a68 tests/ffi/calls_out_share.a68 tests/ffi/nan_kept.a68 tests/ffi/truths_constants.a68 tests/ffi/truths_anywhere.a68 tests/ffi/callbacks_names_write.a68 tests/ffi/callbacks_served_environs.a68 tests/ffi/fail_served_made.a68
+X215_R1_COMPILED := tests/ffi/callbacks_stale_fiber.a68 tests/ffi/callbacks_other_fiber.a68 tests/ffi/callbacks_par_fin.a68 tests/ffi/nan_bits.a68 tests/ffi/truths_constants_waits.a68 tests/ffi/truths_loose.a68
 X215_R1_WORKERS := tests/ffi/callbacks_other_worker.a68 tests/ffi/callbacks_cancel_values.a68
 X215_R1_REF := tests/ffi/callbacks_par_fin_ref.a68
 # (X215, the second review of X215c and X215d) the call on its way, the request that holds its record, the turns of served
@@ -593,7 +597,7 @@ check-ffi: runtime $(S0)/pa68run $(S0)/pa68i $(FFI_LIBS)
 # (what that test prints of the other calls is the reference engine's: a compiled program hands the element's place in the row)
 > for w in 1 4; do for o in "" "--opt"; do PA68_GC=stress PA68_WORKERS=$$w python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus \
 >   --flags "$(FFI_FLAGS) $$o" --own tests/ffi/written_blocking.a68 tests/ffi/written_blocking_args.a68 --jobs 2 --timeout 600 || exit 1; done; done
-> for o in "" "--opt"; do python3 tests/tools/run-check.py --engine $(S0)/pa68run --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS) $$o" --own tests/ffi/lend_reference.a68 --jobs 1 --timeout 600 || exit 1; done
+> for o in "" "--opt"; do python3 tests/tools/run-check.py --engine $(S0)/pa68run --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS) $$o" --own tests/ffi/lend_reference.a68 tests/ffi/callbacks_names_one.a68 tests/ffi/calls_out_share.a68 --jobs 3 --timeout 600 || exit 1; done
 # (X215) routines given to C functions (for the call, and durable: X215c) under the collector's stress mode at one worker and four,
 # with and without the optimiser (what a collection frees is poisoned: a durable routine whose frozen environment only its
 # trampoline holds reads poison where the collector does not mark the trampolines' routines),
@@ -1988,11 +1992,11 @@ check-codes:
 > python3 tests/tools/codes-check.py --self-test --doc doc/diagnostics.md --options doc/options.md --frozen tests/codes.frozen
 # the documents of doc/ and spec/: every reference to a document or to a section of one leads somewhere, and the documents that
 # are done keep their rules (tests/tools/docs-check.py; tests/tools/docs-allow.txt lists those still to do); then their
-# examples on the reference interpreter and natively, as the skill's
+# examples on the reference interpreter and natively, as the skill's; those of the chapter on calling C on every engine (X271)
 DOCS_ALLOW := tests/tools/docs-allow.txt
-check-docs: stage0 runtime
+check-docs: stage0 runtime $(S0)/pa68jrun
 > python3 tests/tools/docs-check.py --self-test --allow $(DOCS_ALLOW)
-> python3 tests/tools/skill-check.py --tools $(S0) --standard rt/prelude/standard.a68 --gnu-prelude rt/prelude/ga68compat.a68 --jobs 8 $$(python3 tests/tools/docs-check.py --print-held --allow $(DOCS_ALLOW))
+> python3 tests/tools/skill-check.py --tools $(S0) --standard rt/prelude/standard.a68 --gnu-prelude rt/prelude/ga68compat.a68 --jobs 8 --every-engine spec/foreign_interface.md $$(python3 tests/tools/docs-check.py --print-held --allow $(DOCS_ALLOW))
 # (X238) the record of the Foundation's test lists (doc/testlists.md: Foundation 1.3.1 section 10.3's lists for Amendments 2
 # to 7, Amendment 1's rule of section 4.3, section 10.4's category 4) against the tree: every row quotes words of the
 # Foundation, names tests that a target of the whole check named in the row runs, in the configurations of section 10.7 it

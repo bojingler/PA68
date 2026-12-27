@@ -1,0 +1,4 @@
+COMMENT The libraries of a program stand in the order of its units, a module's before those of the program that accesses it, whether
+  the module is compiled with the program or for itself (spec/foreign_interface.md 7.3).  Three libraries define the same names COMMENT
+PR link "order_a" PR
+MODULE FIRST = DEF PUB PROC VOID first_say = NEST C "order_say"; PUB PROC first_goes = VOID: first_say; PUB REF INT first_object = NEST C "&order_object"; SKIP FED

@@ -1,0 +1,9 @@
+COMMENT A routine variable that nobody assigned, given to a C function (spec/foreign_interface.md 12.2): there is no routine a
+  trampoline could lead to, so the call fails before the C function begins COMMENT
+BEGIN
+  PROC (REF INT, INT, INT, PROC (REF INT, REF INT) INT32) VOID c_qsort = NEST C "qsort";
+  [1 : 3] INT data := (3, 1, 2); PROC (REF INT, REF INT) INT32 order;
+  print (("before", newline));
+  c_qsort (data[1], 3, 8, order);
+  print (("not here", newline))
+END

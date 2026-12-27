@@ -135,15 +135,15 @@ what it still needs (the items are under their areas below):
   - left out of Beta 1 and said in `doc/differences.md`: the six refusals below that may be lifted later, diagnostics
     as JSON, `-Werror`, recording and replay, the strengths and classes in the dumps, variables in a debugger through C
     and in sessions, and that programs compiled through C give no memory back;
-  - built behind it, before 1.0: what `spec/conformance.md` marks “not provided”, the items marked [1.0] below.
+  - built since: everything that was to come before 1.0; `spec/conformance.md` marks no row “not provided”.
 - The foreign interface and modules with visibility through `ACCESS` alone and interface files: there (callbacks:
-  X215, D119, D120; the collector's caches of threads that end: X229); the chapter of the foreign interface is still
-  to become a revision candidate (below).
+  X215, D119, D120; the collector's caches of threads that end: X229); the chapter of the foreign interface is a
+  revision candidate, held against the engines rule by rule (X271).
 - The third generator `VEC` with its layer and vector instructions: release 0.6.0 (V8 to V10, above).
 - No soundness defect of the deterministic extensions known, confirmed by an independent review of the front end's
-  rules: the reviews are done (2026-12-11 and 2026-12-12; X204, X209 and X211 repaired their findings). What the
-  promise still needs:
-  - engines that disagree: a library's own calls into another library (Foreign interface, below).
+  rules: the reviews are done (2026-12-11 and 2026-12-12; X204, X209 and X211 repaired their findings). Where engines
+  still differ at the foreign interface, the chapter says so: a NaN's payload and things that overlap (its §12.2), and
+  the libraries of an engine that loads them (its §12.12; [Beta 2] under Foreign interface, below).
 
   Legal programs that are refused (`E-MODE-3` for a routine text in parentheses, calls of row elements in bodies, the
   routine bounds in bodies) may be accepted after Beta 1: lifting a refusal keeps the promise.
@@ -350,8 +350,13 @@ One to three lines each, what is open and where its details are. What has been d
 
 ### Foreign interface (`spec/foreign_interface.md` section 12)
 
-- [Beta 1] The chapter as a revision candidate (callbacks are built: X215, D119, D120).
+- [later] `[] FOREIGN` and `[] COMPL` as parameters of a C function (`E-FFI-2`: both are structures); a hole as the enquiry
+  of a clause is told with the clause's code, not `E-FFI-1`.
+- [Beta 2] The thread on which the reference engine makes a constituent's call keeps a stack of 256 MiB, whatever `PR task
+  stack` asks for.
 - [later] A hole onto a thread-local object of a C library is refused; lifting the refusal keeps the promise of Beta 1.
+- [Beta 2] The reference engine lends a second call the storage of the first only where the second thing lies in the first
+  one (X271): a call that waits with one field, and another given the structure, have storage each.
 - [Beta 2] What the engines that load a program's libraries cannot do as a linked program does (`doc/foreign.md`, "Where the
   engines differ"): a library's `write` or `strlen` does not serve the runtime, what it loads itself (`dlopen`) finds the
   C library first, and an allocator serves its holes alone, so its blocks can meet the C library's. Starting the engine
@@ -372,7 +377,7 @@ One to three lines each, what is open and where its details are. What has been d
   (status 127), the engines that load cannot load it (status 3); with `LD_LIBRARY_PATH` set too every engine runs it
   (X235's second review, O5).
 - [later] A compiled program pays a dynamic relocation at every start for every hole, called or not (about 50 to
-  75 ns a hole: 1.5 ms at 32 000 holes):
+  75 ns a hole: 1.5 ms at 32 000 holes), and once more for each object that reads them in a module's interface:
   the holes' names as facts of the object's `.pa68` section instead of a table, the question's table made from them
   and `--undefined=NAME` for the program's link (members still pulled) would make a start cost nothing a hole. It
   changes both emitters and the fixpoints' inputs (X235's second review, F9).
@@ -389,9 +394,9 @@ One to three lines each, what is open and where its details are. What has been d
   tells the first only: about 15 ms a symbol, 3.4 s for 200 such holes, all of it an error path; X235's third review,
   F11).
 - [Beta 2] Callbacks (X215): the reference engine cannot leave a C function while a callback inside it waits (a `DOWN`
-  that halts, a call that may wait, inside a constituent or in a callback another thread asked for), nor hold a jump to
-  `fin` from a constituent inside a callback: `F-implementation` there (the compiled engines suspend the fiber); its
-  reads are no waits for callbacks of other threads.
+  that halts, a parallel clause, a call that may wait, inside a constituent or in a callback another thread asked for),
+  nor hold a jump to `fin` from a constituent inside a callback: `F-implementation` there (the compiled engines suspend
+  the fiber); its reads are no waits for callbacks of other threads.
 - [Beta 2] A generation in the `FOREIGN` value's own form (beside the address C calls, which C does not see) would let
   the stub of a released durable trampoline be given out again; until then each keeps its stub for the life of the
   process (sixteen bytes; X215c).

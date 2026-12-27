@@ -1,0 +1,7 @@
+COMMENT the program takes the value of the routine alone: another name, an actual parameter, a routine variable COMMENT
+PR link "forms" PR
+MODULE FORMS =
+DEF PUB PROC INT one = (NEST C "forms_one"); PUB PROC (INT) INT size = (NEST C "forms_abs"), other = size;
+    PUB PROC INT again = one; PUB PROC applied = (PROC (INT) INT f, INT x) INT: f (x);
+    SKIP
+FED

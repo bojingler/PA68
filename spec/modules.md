@@ -896,6 +896,8 @@ are
 
 - the routines the optimiser may put in place or copy;
 - identities whose source is a denotation or an identifier;
+- holes onto a C function, so that an accessor calls the function itself;
+- holes onto a C object's address, also in a cast or a closed clause;
 - modes and priorities.
 
 Every other value is a hole `NEST PA68 "@pK ..."`, K its place in the object.

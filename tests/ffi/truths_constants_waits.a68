@@ -1,0 +1,12 @@
+COMMENT The same (tests/ffi/truths_constants.a68) for functions marked BLOCKING that a constituent's callback calls: what lies behind the names C gave is
+  not written when the call has come home either COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Held = STRUCT (BOOL t, INT b, BOOL u);
+  PROC (REF BOOL) INT byte = NEST BLOCKING C "ffitest_g_truth_byte"; PROC (REF [] BOOL) INT sum = NEST BLOCKING C "ffitest_g_truth_sum"; PROC (REF Held, INT) INT held = NEST BLOCKING C "ffitest_g_truths_of";
+  PROC (PROC (REF BOOL) VOID) INT on_two = NEST C "ffitest_g_on_two", on_two_waits = NEST BLOCKING C "ffitest_g_on_two"; PROC (PROC (REF Held) VOID) INT on_truths = NEST C "ffitest_g_on_truths";
+  [1 : 8] INT got; PROC show = VOID: BEGIN FOR i TO UPB got DO print ((whole (got[i], 0), " ")) OD; print (newline) END;
+  PROC look = (REF BOOL p, INT at) VOID: BEGIN REF [] BOOL r = p; got[at] := byte (p); got[at + 1] := sum (r); got[at + 2] := byte (r[1]) END;
+  PAR (got[4] := on_two ((REF BOOL p) VOID: look (p, 1)), got[8] := on_two_waits ((REF BOOL p) VOID: look (p, 5)), SKIP); show;
+  PAR (got[4] := on_truths ((REF Held h) VOID: BEGIN REF [] Held r = h; got[1] := held (h, 1); got[2] := held (r[1], 1); got[3] := byte (u OF h) END), SKIP); show
+END

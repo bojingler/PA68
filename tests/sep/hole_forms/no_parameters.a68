@@ -1,0 +1,6 @@
+COMMENT a C function without parameters, its hole in a closed clause and in a cast COMMENT
+PR link "forms" PR
+MODULE FORMS =
+DEF PUB PROC INT one = (NEST C "forms_one"), uno = PROC INT (NEST C "forms_one");
+    SKIP
+FED

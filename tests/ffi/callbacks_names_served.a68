@@ -1,0 +1,17 @@
+COMMENT Names that C gives a callback, as tests/ffi/callbacks_names_bytes.a68 has them, where the callback is a durable one or runs for a thread of
+  C's (spec/foreign_interface.md 3.1, 4.4, 4.5): nothing is written into C's storage, a constant here COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Pad = STRUCT (INT8 a, INT b), Deep = STRUCT (Pad p, REAL80 x), Handler = PROC (REF Deep) VOID;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback"; PROC release = (FOREIGN f) VOID: NEST PA68 "release callback";
+  PROC (REF Pad, INT) INT dirty = NEST C "ffitest_g_dirty"; PROC (REF Deep) INT dirty_deep = NEST C "ffitest_g_dirty_deep";
+  PROC (Handler) INT on_thread = NEST BLOCKING C "ffitest_g_on_thread";
+  PROC (FOREIGN) INT on_const = NEST C "ffitest_g_on_const", on_thread_durable = NEST BLOCKING C "ffitest_g_on_thread";
+  PROC number = (INT n) VOID: print ((whole (n, 0), " "));
+  Handler look = (REF Deep d) VOID: BEGIN number (dirty_deep (d)); number (dirty (p OF d, 1)); PAR (number (dirty_deep (d)), number (dirty (p OF d, 1))) END;
+  FOREIGN kept = durable (look);
+  number (on_const (kept)); print (newline);
+  number (on_thread (look)); print (newline);
+  number (on_thread_durable (kept)); print (newline);
+  release (kept)
+END

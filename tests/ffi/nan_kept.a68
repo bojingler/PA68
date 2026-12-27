@@ -1,0 +1,19 @@
+COMMENT What every engine keeps of a NaN that a C function yields and another one is given (spec/foreign_interface.md 12.2): its sign, a quiet
+  one's payload in binary32 and binary64, and of a long double's payload the leading bits, as many as a binary64 has; and that it is one COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PROC (INT) REAL32 float_of = NEST C "ffitest_g_float_of"; PROC (REAL32) INT float_bits = NEST C "ffitest_g_bits_of_float";
+  PROC (INT) REAL double_of = NEST C "ffitest_g_double_of"; PROC (REAL) INT double_bits = NEST C "ffitest_g_bits_of_double";
+  PROC (INT, INT) REAL80 long_of = NEST C "ffitest_g_long_of"; PROC (REAL80) INT low = NEST C "ffitest_g_low_of_long", high = NEST C "ffitest_g_high_of_long";
+  PROC same = (BOOL b) VOID: print ((b | "same " | "OTHER "));
+  BITS quiet_float = 16r400000, quiet_double = 16r8000000000000, quiet_long = 16r4000000000000000;
+  [] INT floats = (ABS 16r7fa00001, ABS 16rffa00001, ABS 16r7fc12345, ABS 16rffc00000);
+  FOR i TO UPB floats DO same ((BIN float_bits (float_of (floats[i])) OR quiet_float) = (BIN floats[i] OR quiet_float)) OD; print (newline);
+  [] INT doubles = (ABS 16r7ff4000000000001, ABS 16rfff4000000000001, ABS 16r7ff8000012345678, ABS 16rfff8000000000000);
+  FOR i TO UPB doubles DO same ((BIN double_bits (double_of (doubles[i])) OR quiet_double) = (BIN doubles[i] OR quiet_double)) OD; print (newline);
+  [,] INT longs = ((ABS 16r7fff, ABS 16ra000000000001800), (ABS 16rffff, ABS 16ra000000000000001), (ABS 16r7fff, ABS 16rc000000000012345), (ABS 16rffff, ABS 16rc000000000000000));
+  FOR i TO UPB longs DO
+    REAL80 v = long_of (longs[i, 1], longs[i, 2]);
+    same (high (v) = longs[i, 1] AND ((BIN low (v) OR quiet_long) SHR 11) = ((BIN longs[i, 2] OR quiet_long) SHR 11))
+  OD; print (newline)
+END

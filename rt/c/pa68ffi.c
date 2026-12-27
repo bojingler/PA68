@@ -698,7 +698,8 @@ int64_t pa_x_ffi_long_part(int64_t which) {
    has taken or dropped has returned, at once when none is out; with a call's name: until that one has returned.  pa_x_ffi_take: the returned call's results are
    what the next pa_x_ffi_call_... of this thread yields, and its storage is this thread's again (given back at the
    next begin, after the caller has read it).  pa_x_ffi_drop: nobody will take the call (0: any call that is out);
-   its storage lasts until the function has returned. */
+   its storage lasts until the function has returned.  pa_x_ffi_pass (X271): the storage of a call that is over (or,
+   where that is taken or was made in place, this thread's) is another's from now on, which was lent a part of it. */
 #include <pthread.h>
 #include <stdatomic.h>
 #define STARTED_STACK ((size_t)256 << 20)   /* a constituent's stack on the compiled engines where the program asks for no other
@@ -832,6 +833,16 @@ int64_t pa_x_ffi_drop(int64_t id) {
     if (id != 0 && s->id != id) continue;
     if (s->done) forget_started(s); else s->dropped = 1;
   }
+  pthread_mutex_unlock(&started_mu);
+  return 0;
+}
+/* (the call `of` still runs, dropped, or `to` is no call out on a thread of its own: nobody can say when the storage is free, and it stays) */
+int64_t pa_x_ffi_pass(int64_t of, int64_t to) {
+  pthread_mutex_lock(&started_mu);
+  struct started *s = started_of(of), *t = started_of(to);
+  struct lent **blocks = s ? &s->blocks : &lent_blocks;
+  if (t && !(s && !s->done)) { struct lent **end = &t->blocks; while (*end) end = &(*end)->next; *end = *blocks; }
+  *blocks = NULL;
   pthread_mutex_unlock(&started_mu);
   return 0;
 }

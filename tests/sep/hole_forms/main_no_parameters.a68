@@ -1,0 +1,1 @@
+ACCESS FORMS BEGIN print ((whole (one, 0), whole (uno + one, 0), newline)) END

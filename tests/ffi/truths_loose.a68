@@ -1,0 +1,11 @@
+COMMENT Truth values of C's own, in objects that can be written, whose bytes are neither 0 nor 1: C gives such a bool no meaning, and behind a call that
+  was given its name it is 1 (spec/foreign_interface.md 3.2).  The function itself sees the byte as it was.  On the compiled engines: the
+  reference engine reads the object into a cell and leaves the byte COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Held = STRUCT (BOOL t, INT b, BOOL u);
+  REF BOOL lone = NEST C "&ffitest_g_loose"; REF Held held = NEST C "&ffitest_g_loose_truths"; REF [] BOOL row = u OF held;
+  PROC (REF BOOL) INT byte = NEST C "ffitest_g_truth_byte"; PROC (REF [] BOOL) INT sum = NEST C "ffitest_g_truth_sum"; PROC (REF Held, INT) INT truths = NEST C "ffitest_g_truths_of";
+  PROC number = (INT n) VOID: print ((whole (n, 0), " "));
+  number (byte (lone)); number (byte (lone)); number (sum (row)); number (sum (row)); number (truths (held, 1)); number (truths (held, 1)); print (((lone | "T" | "F"), (NOT lone | "t" | "f"), newline))
+END

@@ -1,11 +1,30 @@
 COMMENT The pending part of a hole takes any unit (D120; the first review of X215a and X215b): a formula that begins with a
   parenthesis, a brief conditional clause.  The routine jumps out at its second call; C gets the pending value for the
-  rest (fold3: 1, then 9, 9: 45; and 1, then 4, 4: 25) COMMENT
+  rest (fold3: 1, then 9, 9: 45; and 1, then 4, 4: 25).  And for every class of a scalar result (an integer of eight
+  bits, a character, a truth value, the three reals, an integer of 128 bits, a word): what C receives at the second call,
+  zero without a pending part and the part's value with one COMMENT
 PR link "pa68ffitest" PR
 BEGIN
   PROC (INT, PROC (INT) INT) INT fold3 = NEST C "ffitest_fold3" PENDING (1 + 2) * 3;
   BEGIN VOID (fold3 (3, (INT k) INT: (k = 2 | GOTO out | k))) EXIT out: SKIP END;
   PROC (INT, PROC (INT) INT) INT fold3b = NEST C "ffitest_fold3" PENDING (TRUE | 4 | 5);
   BEGIN VOID (fold3b (3, (INT k) INT: (k = 2 | GOTO out | k))) EXIT out: SKIP END;
-  print (("ok", newline))
+  PROC INT seen = NEST C "ffitest_second_seen";
+  BEGIN PROC (PROC (INT) INT8) INT f = NEST C "ffitest_second_int8"; VOID (f ((INT k) INT8: (k = 2 | GOTO out | SHORT SHORT SHORT 5))) EXIT out: print ((whole (seen, 0), " ")) END;
+  BEGIN PROC (PROC (INT) INT8) INT f = NEST C "ffitest_second_int8" PENDING -SHORT SHORT SHORT 7; VOID (f ((INT k) INT8: (k = 2 | GOTO out | SHORT SHORT SHORT 5))) EXIT out: print ((whole (seen, 0), " ")) END;
+  BEGIN PROC (PROC (INT) CHAR) INT f = NEST C "ffitest_second_char"; VOID (f ((INT k) CHAR: (k = 2 | GOTO out | "a"))) EXIT out: print ((whole (seen, 0), " ")) END;
+  BEGIN PROC (PROC (INT) CHAR) INT f = NEST C "ffitest_second_char" PENDING "z"; VOID (f ((INT k) CHAR: (k = 2 | GOTO out | "a"))) EXIT out: print ((whole (seen, 0), " ")) END;
+  BEGIN PROC (PROC (INT) BOOL) INT f = NEST C "ffitest_second_bool"; VOID (f ((INT k) BOOL: (k = 2 | GOTO out | FALSE))) EXIT out: print ((whole (seen, 0), " ")) END;
+  BEGIN PROC (PROC (INT) BOOL) INT f = NEST C "ffitest_second_bool" PENDING TRUE; VOID (f ((INT k) BOOL: (k = 2 | GOTO out | FALSE))) EXIT out: print ((whole (seen, 0), " ")) END;
+  BEGIN PROC (PROC (INT) SHORT REAL) INT f = NEST C "ffitest_second_float"; VOID (f ((INT k) SHORT REAL: (k = 2 | GOTO out | SHORT 5.0))) EXIT out: print ((whole (seen, 0), " ")) END;
+  BEGIN PROC (PROC (INT) SHORT REAL) INT f = NEST C "ffitest_second_float" PENDING SHORT 1.5; VOID (f ((INT k) SHORT REAL: (k = 2 | GOTO out | SHORT 5.0))) EXIT out: print ((whole (seen, 0), " ")) END;
+  BEGIN PROC (PROC (INT) REAL) INT f = NEST C "ffitest_second_real"; VOID (f ((INT k) REAL: (k = 2 | GOTO out | 5.0))) EXIT out: print ((whole (seen, 0), " ")) END;
+  BEGIN PROC (PROC (INT) REAL) INT f = NEST C "ffitest_second_real" PENDING 2 + 0.5; VOID (f ((INT k) REAL: (k = 2 | GOTO out | 5.0))) EXIT out: print ((whole (seen, 0), " ")) END;
+  BEGIN PROC (PROC (INT) LONG REAL) INT f = NEST C "ffitest_second_long"; VOID (f ((INT k) LONG REAL: (k = 2 | GOTO out | LONG 5.0))) EXIT out: print ((whole (seen, 0), " ")) END;
+  BEGIN PROC (PROC (INT) LONG REAL) INT f = NEST C "ffitest_second_long" PENDING (1 > 2 | LONG 1.0 | LONG 3.25); VOID (f ((INT k) LONG REAL: (k = 2 | GOTO out | LONG 5.0))) EXIT out: print ((whole (seen, 0), " ")) END;
+  BEGIN PROC (PROC (INT) LONG INT) INT f = NEST C "ffitest_second_wide"; VOID (f ((INT k) LONG INT: (k = 2 | GOTO out | LONG 5))) EXIT out: print ((whole (seen, 0), " ")) END;
+  BEGIN PROC (PROC (INT) LONG INT) INT f = NEST C "ffitest_second_wide" PENDING LONG 36893488147419103233; VOID (f ((INT k) LONG INT: (k = 2 | GOTO out | LONG 5))) EXIT out: print ((whole (seen, 0), " ")) END;
+  BEGIN PROC (PROC (INT) BITS) INT f = NEST C "ffitest_second_bits"; VOID (f ((INT k) BITS: (k = 2 | GOTO out | 16r5))) EXIT out: print ((whole (seen, 0), " ")) END;
+  BEGIN PROC (PROC (INT) BITS) INT f = NEST C "ffitest_second_bits" PENDING 16rf0 OR 16rf; VOID (f ((INT k) BITS: (k = 2 | GOTO out | 16r5))) EXIT out: print ((whole (seen, 0), " ")) END;
+  print ((newline, "ok", newline))
 END

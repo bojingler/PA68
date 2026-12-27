@@ -1,0 +1,4 @@
+ACCESS FORMS
+BEGIN PROC INT mine = one; PROC (INT) INT var := size;
+      print ((whole (mine, 0), whole (applied (size, -2), 0), whole (var (-3), 0), whole (applied (other, -4), 0), whole (again, 0), newline))
+END

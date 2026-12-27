@@ -56,7 +56,7 @@ BEGIN
   { (X235) the libraries of the link pragmats and the C symbols of the holes, decided by the system's linker as for a
     compiled program: where one is not there, nothing of the program runs (spec/foreign_interface.md 7), a line says
     what, and the status is a refused program's }
-  IF NOT prepare_foreign (link_helper, "pa68run", link_libraries (nodes OF p, symbols OF p), link_dirs, c_hole_symbols (nodes OF p, symbols OF p)) THEN terminate (3) FI;
+  IF NOT prepare_foreign (link_helper, "pa68run", link_libraries (units OF p, nodes OF p, symbols OF p), link_dirs, c_hole_symbols (nodes OF p, symbols OF p)) THEN terminate (3) FI;
   REF SessionFrames session = new_session;
   { (X183, X222) the checks of every unit: the program's units are one compilation, one set; a unit read from the interface of
     a module compiled for itself has its own compilation's, which its head says }

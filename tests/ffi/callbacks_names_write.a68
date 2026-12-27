@@ -1,0 +1,22 @@
+COMMENT What a callback writes through a name that C gave it reaches C, also where the program names C's object after the write
+  (spec/foreign_interface.md 4.4, 12.20): a field, a whole structure, a part of a structure around it; callbacks inside callbacks; names of
+  the object's fields, which are primal, kept beyond the callback and written there COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Pad = STRUCT (INT8 a, INT b), Around = STRUCT (Pad p, INT k); OP SMALL = (INT k) INT8: SHORTEN SHORTEN SHORTEN k;
+  PROC (PROC (REF Pad, REF INT) VOID) INT into = NEST C "ffitest_g_into"; PROC (PROC (REF INT) VOID) INT field_of = NEST C "ffitest_g_field_of";
+  PROC (PROC (REF Pad, REF INT) VOID) INT part_of = NEST C "ffitest_g_part_of";
+  PROC (PROC (REF INT, REF Pad, REF Around) VOID) INT inside_out = NEST C "ffitest_g_inside_out"; PROC (REF INT, INT) INT sum = NEST C "ffitest_g_sum";
+  PROC number = (INT n) VOID: print ((whole (n, 0), " ")); PROC same = (BOOL b) VOID: print ((b | "same " | "OTHER "));
+  # the write waits for the next call, the object is named before that #
+  number (field_of ((REF INT b) VOID: BEGIN b := 77; REF Pad o = NEST C "&ffitest_g_second"; number (b OF o); a OF o := SMALL 1; b +:= 1 END));
+  REF Pad second = NEST C "&ffitest_g_second"; b OF second := 5; number (field_of ((REF INT b) VOID: b +:= 1)); number (b OF second); print (newline);
+  PROC level = (INT d) INT: field_of ((REF INT b) VOID: BEGIN b +:= d; IF d < 3 THEN number (level (d + 1)) FI; b +:= 100 END); number (level (1)); number (b OF second); print (newline);
+  number (part_of ((REF Pad p, REF INT k) VOID: BEGIN p := (SMALL 4, 5); k := 6; REF Around r = NEST C "&ffitest_g_nested"; number (b OF p OF r); number (k OF r); b OF p +:= 1; same (p IS p OF r) END)); print (newline);
+  # the name of the object and of its field, kept #
+  REF INT kept := HEAP INT; REF Pad kept_whole := HEAP Pad; PROC keep = (REF INT x) VOID: kept := x; PROC keep_whole = (REF Pad x) VOID: kept_whole := x;
+  number (into ((REF Pad p, REF INT b) VOID: BEGIN b := 44; REF Pad o = NEST C "&ffitest_g_object"; keep (b OF o); keep_whole (o); number (b OF o); same (b IS b OF o); same (p IS o) END));
+  number (kept); REF INT (kept) := 45; number (sum (kept, 1)); number (b OF kept_whole); REF Pad again = NEST C "&ffitest_g_object"; same (kept IS b OF again); print (newline);
+  number (into ((REF Pad p, REF INT b) VOID: BEGIN p := (SMALL 7, 45); number (b OF again); b +:= 1; number (sum (b, 1)) END)); number (b OF again); print (newline);
+  number (inside_out ((REF INT b, REF Pad p, REF Around r) VOID: BEGIN b := 8; a OF p := SMALL 9; k OF r := 1 END)); print (newline)
+END

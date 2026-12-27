@@ -1,0 +1,13 @@
+COMMENT the hole stands inside a text of the module that the program puts in place or calls COMMENT
+PR link "forms" PR
+MODULE FORMS =
+DEF PUB PROC local = (INT x) INT: BEGIN PROC (INT) INT f = NEST C "forms_abs"; f (x) END;
+    PUB PROC local_closed = (INT x) INT: BEGIN PROC (INT) INT f = (NEST C "forms_abs"); f (x) END;
+    PUB PROC variable = (INT x) INT: BEGIN PROC (INT) INT f := NEST C "forms_abs"; f (x) END;
+    PUB PROC called = (INT x) INT: PROC (INT) INT (NEST C "forms_abs") (x);
+    PUB PROC given = PROC (INT) INT: NEST C "forms_abs"; PUB PROC given_closed = PROC (INT) INT: (NEST C "forms_abs");
+    PUB PROC chosen = (BOOL b) PROC (INT) INT: (b | NEST C "forms_abs" | (NEST C "forms_abs"));
+    PUB PROC operated = (INT x) INT: BEGIN OP (INT) INT SIZE = (NEST C "forms_abs"); SIZE x END;
+    PUB PROC handed = (INT x) INT: BEGIN PROC applied = (PROC (INT) INT f, INT y) INT: f (y); applied (NEST C "forms_abs", x) END;
+    SKIP
+FED

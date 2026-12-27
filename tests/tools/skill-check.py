@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""skill-check.py --tools DIR --standard FILE [--gnu-prelude FILE] [--jobs N] [--timeout S] [--self-test] PATH...
+"""skill-check.py --tools DIR --standard FILE [--gnu-prelude FILE] [--every-engine FILE]... [--jobs N] [--timeout S] [--self-test] PATH...
 
 The published skill for writing ALGOL 68 with PA/68 (`skills/pa68`, decision D84) says what programs do and how the
 tools are run; this tool holds it to what PA/68 does. It reads the Markdown files given (a directory: its `*.md`
@@ -35,6 +35,10 @@ know, an `output` block behind no block it can belong to, a block that needs an 
 failure. Every ALGOL 68 block but a refused one is given to `pa68restyle --check` too (`make check-style`'s rule,
 without the repository's spellings of its own types): the examples are in the house style. A failure names the
 Markdown file and the line of the block.
+
+--every-engine FILE: the programs of this Markdown file, one of the paths, run on every engine there is: the reference
+interpreter and the compilers with and without the optimiser, the interactive engine and the session program (a chapter
+that promises the same of each).
 
 --self-test first runs the tool on texts made to fail, one fault each (a program that does not compile, an output
 that differs, a fragment marked as a program, a refusal that is accepted, a failure that does not happen, a
@@ -132,6 +136,12 @@ class Judge:
         self.a, self.work = a, work
         self.explained = []
         self.engines = [("the reference interpreter", os.path.join(a.tools, "pa68run")), ("the native engine", os.path.join(a.tools, "pa68nrun"))]
+        self.engines = [(name, tool, []) for name, tool in self.engines]
+        self.all_engines = self.engines + [(name, os.path.join(a.tools, tool), more) for name, tool, more in (
+            ("the reference interpreter with --opt", "pa68run", ["--opt"]), ("the native engine with --opt", "pa68nrun", ["--opt"]),
+            ("the engine through C", "pa68crun", []), ("the engine through C with --opt", "pa68crun", ["--opt"]),
+            ("the interactive engine", "pa68jrun", []), ("the session program", "pa68i", []))]
+    def engines_of(self, b): return self.all_engines if b.md in self.a.every_engine else self.engines
     def place(self, b):
         """a fresh directory with the block's own file and every file of the blocks before it"""
         d = os.path.join(self.work, "b%d" % b.index); os.makedirs(d)
@@ -159,8 +169,8 @@ class Judge:
             elif b.output is not None and p.stdout != b.output:
                 bad.append("%s: the commands write another output:%s\n    where the block says:%s" % (b.where(), shown(p.stdout), shown(b.output)))
             return bad
-        for name, tool in self.engines:
-            cmd = [tool, "--standard", self.a.standard] + (["--standard", self.a.gnu_prelude] if b.gnu else []) + b.switches + [b.file]
+        for name, tool, more in self.engines_of(b):
+            cmd = [tool] + more + ["--standard", self.a.standard] + (["--standard", self.a.gnu_prelude] if b.gnu else []) + b.switches + [b.file]
             p = self.run(cmd, d, "%s on %s" % (b.where(), name))
             st, out, err = p.returncode, p.stdout, p.stderr
             lines = err.split("\n")
@@ -274,8 +284,21 @@ def self_test(a):
         if bad: wrong.append("the tool finds faults in a text without any:\n  " + "\n  ".join(bad))
         if counts != {"module": 1, "program": 1, "refused": 1, "fails": 1, "warns": 1, "fragment": 2, "run": 1}:
             wrong.append("the tool counts the blocks of the good text as %s" % counts)
+        # --every-engine: a text that every engine writes is taken, and each engine beyond the two is told when it alone is made to write another
+        every = os.path.join(d, "every.md"); made_wrong = 0
+        with open(every, "w") as f: f.write("```algol68 program every.a68\nBEGIN print ((\"fine\", newline)) END\n```\n```output\nfine\n```\n")
+        b = argparse.Namespace(**dict(vars(a), every_engine=[every])); bad, _ = check(b, [every])
+        if bad: wrong.append("the tool finds faults with every engine in a text without any:\n  " + "\n  ".join(bad))
+        for name, tool, more in Judge(a, d).all_engines[2:]:
+            b.tools = os.path.join(d, re.sub(r"\W+", "_", name)); os.mkdir(b.tools); made_wrong += 1
+            for f in ("pa68run", "pa68nrun", "pa68crun", "pa68jrun", "pa68i", "pa68restyle"): os.symlink(os.path.join(a.tools, f), os.path.join(b.tools, f))
+            own = os.path.join(b.tools, os.path.basename(tool)); os.remove(own)
+            with open(own, "w") as f:
+                f.write("#!/bin/bash\nopt=0; for w; do [ \"$w\" = --opt ] && opt=1; done\n[ $opt = %d ] && { echo wrong; exit 0; }\nexec '%s' \"$@\"\n" % (more == ["--opt"], tool))
+            os.chmod(own, 0o755); bad, _ = check(b, [every])
+            if len(bad) != 1 or "on %s the program writes another output" % name not in bad[0]: wrong.append("%s writes another text, and the tool says %s" % (name, bad))
     a.explain = explain
-    print("skill-check self-test: %d texts made to fail and one that passes, %d wrong" % (len(SELF), len(wrong)))
+    print("skill-check self-test: %d texts made to fail and one that passes, %d engines made wrong, %d wrong" % (len(SELF), made_wrong, len(wrong)))
     for w in wrong: print("SKILL SELF-TEST FAIL " + w)
     return not wrong
 
@@ -284,6 +307,7 @@ def main():
     ap.add_argument("--tools", required=True, help="the directory of pa68run, pa68nrun, pa68restyle and the wrappers")
     ap.add_argument("--standard", required=True, help="the standard prelude")
     ap.add_argument("--gnu-prelude", default=None, help="the GNU compatibility prelude, for $GNU_PRELUDE")
+    ap.add_argument("--every-engine", action="append", default=[], metavar="FILE", help="a Markdown file among the paths whose programs run on every engine")
     ap.add_argument("--jobs", type=int, default=8); ap.add_argument("--timeout", type=int, default=300)
     ap.add_argument("--self-test", action="store_true")
     ap.add_argument("--explain", action="store_true", help="the status and the diagnostics of every block run, as each engine gave them")
@@ -292,6 +316,8 @@ def main():
     a.tools, a.standard = os.path.abspath(a.tools), os.path.abspath(a.standard)
     if a.gnu_prelude: a.gnu_prelude = os.path.abspath(a.gnu_prelude)
     ok = True
+    missing = [f for f in a.every_engine if f not in markdown_files(a.paths)]
+    if missing: ap.error("--every-engine names %s, which is not among the files to check" % ", ".join(missing))
     if a.self_test and not a.gnu_prelude: ap.error("--self-test needs --gnu-prelude")
     if a.self_test: ok = self_test(a)
     if a.paths:

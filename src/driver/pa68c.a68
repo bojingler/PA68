@@ -158,9 +158,10 @@ BEGIN
   FLEX [1 : 0] DIAGNOSTIC refused;   # (X264) what the native emitter cannot lay out #
   HELDTEXT generated = (native | generate_native_pic (tg, p, t, u, runtime_unit, checks, unit_checks, FALSE, whole_prefix, 1, no_unit_prefixes, vec_bodies, refused) | generate_c (p, t, u, runtime_unit, checks, unit_checks, tg));
   IF UPB refused > 0 THEN report (units OF p, refused); terminate (compile_status (UPB refused, 0)) FI;
-  # the libraries of the program's link pragmats (spec/foreign_interface.md 7): a line each at the head of the text, a
-    comment to the assembler and the C compiler, which the wrappers pa68nc and pa68cc read for the linker #
-  [] STRING libraries = link_libraries (nodes OF p, symbols OF p);
+  # the libraries of the program's link pragmats (spec/foreign_interface.md 7), those of the interfaces read among them, where
+    their units stand (X271): a line each at the head of the text, a comment to the assembler and the C compiler, which
+    the wrappers pa68nc and pa68cc read for the linker #
+  [] STRING libraries = link_libraries_of (units OF p, nodes OF p, symbols OF p, heads OF p);
   STRING head := ""; FOR i TO UPB libraries DO head +:= (native | "# pa68 link: " + libraries[i] | "/* pa68 link: " + libraries[i] + " */") + newline_char OD;
   # (X155) the profile of the program, behind the link lines (Foundation 0.3: recorded in the artifact); none: extended #
   IF report_profile THEN head +:= (native | "# pa68 profile: report" | "/* pa68 profile: report */") + newline_char FI;
@@ -197,15 +198,13 @@ BEGIN
   { (X210) the records stand behind the lines the wrappers read, which they read as far as the first other line: the
     records of --vec and --vec-memory stood before the objects of the interfaces read, and a program that accesses a
     module compiled apart was linked without them (E-MOD-2) }
-  # (M3) the objects of the interfaces read, and the libraries they require, for the wrappers' link #
+  # (M3) the objects of the interfaces read, for the wrappers' link #
   FOR q TO UPB heads OF p DO
     STRING h = (heads OF p)[q];
     IF external_head (h) THEN
       STRING dir = directory_part (head_field (h, "interface"));   # (the reader notes where it found the interface) #
       STRING obj = head_field (h, "object"); STRING path = (UPB obj >= 1 | (obj[1] = "/" | obj | dir + obj) | "");
-      head +:= (native | "# pa68 object: " + path | "/* pa68 object: " + path + " */") + newline_char;
-      [] STRING libs = words_of_line (head_field (h, "link"));
-      FOR k TO UPB libs DO head +:= (native | "# pa68 link: " + libs[k] | "/* pa68 link: " + libs[k] + " */") + newline_char OD
+      head +:= (native | "# pa68 object: " + path | "/* pa68 object: " + path + " */") + newline_char
     FI
   OD;
   PROC lines_of = (STRING open, word, [] STRING names, STRING behind, close) STRING:   # a line a name, the text made in one row of its length (a binding of thousands of functions: the first review of X235, F12) #

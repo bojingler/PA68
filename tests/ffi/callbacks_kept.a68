@@ -1,6 +1,6 @@
 COMMENT A C function that keeps the pointer a routine was given as and calls it after the call has returned (spec/foreign_interface.md
   4.4: retaining it is undefined): the trampoline ended with the call, and its stub leads to the diagnostic; the process
-  ends with status 70, as at a trap in foreign code (5.5).  What the program wrote before stands COMMENT
+  ends with status 70.  What the program wrote before stands COMMENT
 PR link "pa68ffitest" PR
 BEGIN
   PROC (PROC (INT) INT) VOID keep = NEST C "ffitest_keep";

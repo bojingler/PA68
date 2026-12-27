@@ -1,0 +1,1 @@
+ACCESS FORMS BEGIN print ((whole (first, 0), whole (sum (-1), 0), whole (SIZE (-3), 0), newline)) END

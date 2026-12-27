@@ -27,6 +27,13 @@ BEGIN
   PROC (SHORT SHORT REAL) REAL tiny = NEST C "fabs";             # E-FFI-2: a real below binary32 #
   PROC (SHORT SHORT SHORT REAL) REAL tinier = NEST C "fabs";     # E-FFI-2 #
   PROC (PROC ([] INT) INT) INT routine = NEST C "labs";          # E-FFI-2: a routine that C could not call (it takes a row) #
+  PROC (FORMAT) VOID none_1 = NEST C "time";                      # E-FFI-2 #
+  PROC (REF FILE) VOID none_2 = NEST C "time";                    # E-FFI-2 #
+  PROC (CHANNEL) VOID none_3 = NEST C "time";                     # E-FFI-2 #
+  PROC (SEMA) VOID none_4 = NEST C "time";                        # E-FFI-2 #
+  PROC (FUT INT) VOID none_5 = NEST C "time";                     # E-FFI-2 #
+  PROC ([] COMPL) VOID none_6 = NEST C "time";                    # E-FFI-2: COMPL is a structure, and a row of structures no parameter #
+  PROC ([] FOREIGN) VOID none_7 = NEST C "time";                  # E-FFI-2: so is a handle #
   STRING object = NEST C "timezone";                             # E-FFI-2: an object whose mode has no C type #
   REF INT by_name = NEST C "timezone";                           # E-FFI-2: a name is the address, & before the identifier #
   INT address = NEST C "&timezone";                              # E-FFI-2: the address is a name, not a value #
@@ -59,5 +66,8 @@ BEGIN
   PR link "-static" PR
   PR LINK ".." PR
   PR linkage "is another word" PR
+  IF NEST C "daylight" THEN SKIP FI;                             # E-MODE-113: an enquiry has to find a mode, and a hole has none of its own #
+  (NEST C "labs") (1);                                           # E-MODE-112: so has a primary in parentheses #
+  NEST C "tzset";                                                # E-FFI-2: a statement requires no mode #
   SKIP
 END

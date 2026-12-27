@@ -1,0 +1,2 @@
+PR link "order_b" PR
+ACCESS FIRST BEGIN PROC VOID say = NEST C "order_say"; REF INT object = NEST C "&order_object"; say; first_say; first_goes; print ((REPR object, REPR first_object, newline)) END

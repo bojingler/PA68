@@ -1,0 +1,10 @@
+COMMENT A stop ends the program while another constituent of the parallel clause is inside a C function that never returns (a read of a
+  pipe nobody writes into; spec/foreign_interface.md 5.4, 12.6): the process ends at once, with the function in it, on every
+  engine.  (A jump out of the clause would wait: tests/run/foreign_blocking_left.a68) COMMENT
+BEGIN
+  PROC (REF [] INT32) INT32 c_pipe = NEST C "pipe"; PROC (INT32, REF [] BITS8) INT c_read = NEST BLOCKING C "read";
+  [1 : 2] INT32 ends; [1 : 1] BITS8 byte; INT got := 0;
+  VOID (c_pipe (ends));
+  PAR (BEGIN got := c_read (ends[1], byte); print (("not here", newline)) END, BEGIN print (("beside", newline)); GOTO stop END);
+  print (("not here", newline))
+END

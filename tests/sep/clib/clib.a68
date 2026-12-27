@@ -1,8 +1,19 @@
 COMMENT (M3) a module compiled for linking calls a function of a C library that its pragmat names: the library goes with
-  the interface to the link of every program that accesses the module COMMENT
+  the interface to the link of every program that accesses the module.  And the C functions and the C object that a module
+  publicizes are the accessor's as they are in one compilation (spec/foreign_interface.md 2.1, 3.1, 3.2): the row behind an
+  element's name is given whole (the bytes that are no value are zeros in all of it, and a truth value of it that the
+  function writes is TRUE or FALSE), and an assignation to the object leaves zeros in such bytes COMMENT
 PR link "sepc" PR
 MODULE CLIB =
 DEF PROC ([] INT) INT c_sum = NEST C "sepc_sum";
     PUB PROC total = ([] INT r) INT: c_sum (r);
+    PUB MODE Padded = STRUCT (INT8 a, INT b);
+    PUB PROC (REF BOOL, INT) VOID c_twos = NEST C "sepc_twos", c_twos_waits = NEST BLOCKING C "sepc_twos";
+    PUB PROC (REF Padded, INT) VOID c_stain = NEST C "sepc_stain"; PUB PROC (REF Padded, INT) INT c_left = NEST C "sepc_left";
+    PUB REF Padded c_pair = (NEST C "&sepc_pair"); PUB PROC INT c_pair_left = NEST C "sepc_pair_left";
+    PUB PROC set = (Padded v) VOID: c_pair := v;
+    PUB INT c_first = NEST C "sepc_word"; PUB PROC c_step = VOID: BEGIN REF INT w = NEST C "&sepc_word"; w +:= 1 END;
+    PUB PROC (PROC (INT) INT) INT c_second = NEST C "sepc_second" PENDING (1 + 2) * 3;
+    PUB OP (INT) INT TWICE = NEST C "sepc_twice"; PUB PURE PROC (INT) INT c_twice = NEST PURE C "sepc_twice";
     SKIP
 FED

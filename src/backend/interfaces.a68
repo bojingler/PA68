@@ -359,13 +359,33 @@ DEF
                  OD;
                  ok
             FI;
+          COMMENT (X271) the source of definition i is a hole onto a C function, or onto the address of a C object: the same value
+            wherever it is elaborated.  It is carried as it is written, where the lowering asks how it is written: the accessor's
+            calls are then the C function's (which lends the whole row behind the name of an element: foreign_of_decl takes the
+            hole itself alone), and it knows the object where it assigns to it, also in a cast or a closed clause of one unit
+            (object_unit looks through the same; spec/foreign_interface.md 2.1, 3.1).  A function's hole in a cast or a
+            closed clause stays the module's value (the review's F1): its routine has no place, so no object has a name for
+            it, and a call of it lends one element in any case.  The value of a C object is the module's too, of the
+            moment of its elaboration COMMENT
+          PROC names_c = (INT i) BOOL:
+            BEGIN INT source = source_unit (i); INT u := source; BOOL more := TRUE;
+                  WHILE (u = 0 | FALSE | more) DO
+                    INT c = first OF nodes[u]; INT inner = (c = 0 | 0 |: kind OF nodes[u] = nk_cast | next OF nodes[c] |: kind OF nodes[u] = nk_closed | first OF nodes[c] | 0);
+                    IF (inner = 0 | TRUE | kind OF nodes[u] = nk_closed AND next OF nodes[inner] /= 0) THEN more := FALSE ELSE u := inner FI
+                  OD;
+                  IF (u = 0 | TRUE | kind OF nodes[u] /= nk_hole OR sym OF nodes[u] < 1) THEN FALSE
+                  ELIF INT c = first OF nodes[u]; syms[sym OF nodes[u]] /= "C" OR c = 0 THEN FALSE
+                  ELSE INT sy = sym OF nodes[c], m = source_modes[u];
+                       (sy < 1 OR m < 1 | FALSE | (syms[sy][1] = "&" | TRUE | u = source AND kind_of_mode (mt, canonical (mt, m)) = mk_proc))
+                  FI
+            END;
           FOR i TO ndef DO
             INT sf = d_src_from[i];
             IF (d_kind[i] = k_ident OR d_kind[i] = k_op) AND sf > 0 THEN
               IF sf = d_to[i] AND (kd (sf) = tk_int_denotation OR kd (sf) = tk_real_denotation OR kd (sf) = tk_bits_denotation
                                    OR kd (sf) = tk_char_denotation OR kd (sf) = tk_string_denotation OR kd (sf) = tk_true OR kd (sf) = tk_false
                                    OR kd (sf) = tk_tag) THEN d_text[i] := TRUE   # (a denotation, or an applied identifier: the accessor folds it or calls the routine directly) #
-              ELSE d_text[i] := (may_be_put_in_place (text_routine (i)) | NOT names_a_module (i) | FALSE)
+              ELSE d_text[i] := (names_c (i) OR may_be_put_in_place (text_routine (i)) | NOT names_a_module (i) | FALSE)
               FI
             FI
           OD;
@@ -599,7 +619,7 @@ DEF
             STRING h = (heads OF p)[q];
             IF external_head (h) THEN requires +:= "requires " + head_field (h, "module") + " " + head_field (h, "digest") + newline_char FI
           OD;
-          [] STRING libs = link_libraries (nodes, syms); STRING link := "";
+          [] STRING libs = link_libraries (units OF p, nodes, syms); STRING link := "";
           FOR q TO UPB libs DO link +:= (q > 1 | " " | "") + libs[q] OD;
           # (X210, D117) the stacks the packet's own pragmats ask for, in KiB: what the program that accesses it takes as one more requirement #
           StackNeeds own_stacks = stack_needs (units OF p, nodes, syms, heads OF p, UPB units OF p, UPB units OF p);

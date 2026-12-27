@@ -24,5 +24,14 @@ BEGIN
   reset; held; show ("through an identity in a routine: ");
   reset; lends; show ("written as a subscripted row in a routine: ");
   reset; fill_waits (row[1], SHORTEN 3, SHORTEN 60); show ("written as a subscripted row, a call that may wait: ");
-  reset; REF INT32 f = row[1]; fill_waits (f, SHORTEN 3, SHORTEN 70); show ("through an identity, a call that may wait: ")
+  reset; REF INT32 f = row[1]; fill_waits (f, SHORTEN 3, SHORTEN 70); show ("through an identity, a call that may wait: ");
+  # the call is one of the identifier that has the hole itself: not of another name of the routine, a variable, an operator #
+  PROC (REF INT32, INT32, INT32) VOID again = fill_from; PROC (REF INT32, INT32, INT32) VOID variable := fill_from;
+  PRIO FILLED = 1; OP (REF INT32, INT32) VOID FILLED = NEST C "ffitest_fill_three";
+  reset; again (row[1], SHORTEN 3, SHORTEN 80); show ("by another name of the routine: ");
+  reset; variable (row[1], SHORTEN 3, SHORTEN 90); show ("by a routine variable: ");
+  reset; row[1] FILLED SHORTEN 100; show ("by an operator: ");
+  reset; fill_from ((row[1]), SHORTEN 3, SHORTEN 110); show ("a subscripted row in parentheses: ");
+  reset; fill_from (REF INT32 (row[1]), SHORTEN 3, SHORTEN 120); show ("a subscripted row in a cast: ");
+  reset; fill_from ((TRUE | row[1] | row[2]), SHORTEN 3, SHORTEN 130); show ("a subscripted row in a choice clause: ")
 END

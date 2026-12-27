@@ -149,6 +149,7 @@ int64_t pa_x_ffi_done(int64_t id) { (void)id; NEVER("a call of a C function"); }
 int64_t pa_x_ffi_wait(int64_t id) { (void)id; NEVER("a call of a C function"); }
 int64_t pa_x_ffi_take(int64_t id) { (void)id; NEVER("a call of a C function"); }
 int64_t pa_x_ffi_drop(int64_t id) { (void)id; NEVER("a call of a C function"); }
+int64_t pa_x_ffi_pass(int64_t of, int64_t to) { (void)of; (void)to; NEVER("a call of a C function"); }
 int64_t pa_x_ffi_wrong_task(int64_t unused) { (void)unused; NEVER("a call of a C function"); }
 int64_t pa_x_ffi_cb_new(int64_t id, int64_t n, int64_t rc1, int64_t rc2, int64_t rsize, int64_t ralign) { (void)id; (void)n; (void)rc1; (void)rc2; (void)rsize; (void)ralign; NEVER("a callback"); }
 int64_t pa_x_ffi_cb_param(int64_t handle, int64_t k, int64_t c1, int64_t c2, int64_t size, int64_t align) { (void)handle; (void)k; (void)c1; (void)c2; (void)size; (void)align; NEVER("a callback"); }

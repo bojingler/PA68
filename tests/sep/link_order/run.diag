@@ -1,0 +1,11 @@
+-- a module's library stands before the program's
+aaaaa
+-- two modules, in the order in which the program accesses them
+bbbbbb
+-- a module that accesses the other: the one it accesses stands before it
+aaa
+-- the link alone, whatever the order of the objects given
+aaa
+bbbbbb
+-- a library given with -lNAME stands behind those named
+aaaaa

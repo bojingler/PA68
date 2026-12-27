@@ -1,0 +1,27 @@
+COMMENT The environ of a routine lives while the program is in it, whatever task asks (spec/foreign_interface.md 4.4, 4.5): inside a callback that runs for a
+  thread of C's a durable trampoline of the program is called, one that a constituent made and one of a routine's own range, an event routine
+  of a file and the routine of a format that the program has set; a callback served inside such a callback and beside constituents likewise COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Pad = STRUCT (INT8 a, INT b), Deep = STRUCT (Pad p, REAL80 x), Handler = PROC (REF Deep) VOID;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback"; PROC release = (FOREIGN f) VOID: NEST PA68 "release callback";
+  PROC (FOREIGN) INT now = NEST C "ffitest_g_on_const", on_thread = NEST BLOCKING C "ffitest_g_on_thread";
+  PROC number = (INT n) VOID: print ((whole (n, 0), " ")); INT n := 0;
+  FOREIGN inner = durable ((REF Deep d) VOID: number (n +:= 1)); FOREIGN made; PAR (made := durable ((REF Deep d) VOID: number (n +:= 10)), SKIP);
+  FOREIGN outer = durable ((REF Deep d) VOID: BEGIN VOID (now (inner)); VOID (now (made)) END);
+  VOID (now (outer)); VOID (on_thread (outer)); print (newline);
+  PROC level = (INT k) VOID:
+    BEGIN INT m := 100 * k; FOREIGN f = durable ((REF Deep d) VOID: number (m +:= 1)), g = durable ((REF Deep d) VOID: BEGIN VOID (now (f)); VOID (now (inner)); (k > 1 | level (k - 1)) END);
+          VOID (on_thread (g)); release (g); release (f)
+    END;
+  level (3); level (1); print (newline);
+  FOREIGN nested = durable ((REF Deep d) VOID: BEGIN INT own := 7; FOREIGN f = durable ((REF Deep e) VOID: BEGIN VOID (now (inner)); number (own +:= 1) END); VOID (on_thread (f)); VOID (now (f)); release (f) END);
+  VOID (on_thread (nested)); print (newline);
+  STRING text := "x7", form; FILE wrong, formed; associate (wrong, text); associate (formed, form); INT width := 4, i := 5;
+  on_char_error (wrong, (REF FILE f, REF CHAR c) BOOL: BEGIN number (n +:= 1); c := "3"; TRUE END); putf (formed, $ n (width) d, l $);
+  FOREIGN files = durable ((REF Deep d) VOID: BEGIN get (wrong, i); number (i); putf (formed, 1234); width := 2 END);
+  VOID (on_thread (files)); close (formed); print ((form[1 : 4], newline));
+  # one constituent waits for the thread, another is busy #
+  PAR (VOID (on_thread (outer)), FOR i TO 40000 DO SKIP OD); print (newline);
+  release (files); release (nested); release (outer); release (inner); release (made)
+END

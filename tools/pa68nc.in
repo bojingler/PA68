@@ -65,24 +65,27 @@ facts () { readelf -p .pa68 -p pa68_record "$1" 2>/dev/null | sed -n -e 's/^ *\[
 # module's objects (E-MOD-9, E-MOD-2)
 link () {   # link OUT OBJECT... (the program's object first)
   local o="$1"; shift
-  local -a list=() all=(); local -A seen=(); local f r m programs=0 ours manifest memory apart=0
+  local -a list=() all=() theirs=() links; local -A seen=(); local f r m is programs=0 ours manifest memory apart=0
   for f in "$@"; do
     [ -f "$f" ] || { echo "pa68nc: $f: no such object" >&2; return 2; }
     r=$(readlink -f "$f"); [ -z "${seen[$r]:-}" ] || continue; seen[$r]=1; list+=("$f")
   done
-  all=($libs "${ulibs[@]}")
+  # (X271) the libraries in the order that decides whose definition of a symbol is taken (spec/foreign_interface.md 7.3): as
+  # the program's object names them, which is the order of its units, the modules read from interfaces among them; then
+  # what the other objects name besides; then those given with -lNAME
   for f in "${list[@]}"; do
-    ours=0; manifest=""; memory=""
+    ours=0; manifest=""; memory=""; is=module; links=()
     while IFS= read -r m; do
       case "$m" in
         "kind "*) ours=1;;&
-        "kind program") programs=$((programs + 1));;
+        "kind program") programs=$((programs + 1)); is=program;;
         "record manifest "*) manifest=${m#record manifest };;
         "record memory-model "*) memory=${m#record memory-model };;
         "engine c") echo "pa68nc: $f was compiled through C (pa68cc): link it with pa68cc" >&2; return 2;;
-        link\ *) all+=("-l${m#link }");;
+        link\ *) links+=("-l${m#link }");;
       esac
     done < <(facts "$f")
+    if [ $is = program ]; then all+=("${links[@]}"); else theirs+=("${links[@]}"); fi
     # (X268) every object of PA/68's was made under the manifest and the memory model of this installation, whose runtime was;
     # an object without a record is of a compiler that wrote none
     if [ $ours = 1 ] && [ "$manifest $memory" != "@MANIFEST@ @MEMORY@" ]; then
@@ -93,6 +96,7 @@ link () {   # link OUT OBJECT... (the program's object first)
   [ $programs -ge 1 ] || { echo "pa68nc: no object of a particular program among the objects given (${list[*]}): give the program's object, or its text" >&2; return 2; }
   [ $programs -le 1 ] || { echo "pa68nc: the objects of $programs particular programs given (${list[*]}): a program is linked with one" >&2; return 2; }
   [ $apart = 0 ] || return 1
+  all+=("${theirs[@]}" "${ulibs[@]}")
   # (X235) the link through pa68link, the one link of every engine with the libraries of a program: the libraries named
   # (link pragmats, the interfaces read: -l; given with -lNAME: -u), each once in the order named, as needed whatever
   # the program's own text needs of them, and what the linker refuses in the words every engine uses; the names the
@@ -113,9 +117,8 @@ case "$target" in
   x86_64-linux-gnu) ;;
   *) echo "pa68nc: no assembler and linker for target $target" >&2; exit 2;;
 esac
-libs=""
 if [ $files -eq 0 ] && [ $compile_only = 0 ] && [ ${#objs[@]} -gt 0 ]; then   # the link alone
-  libs=""; link "$out" "${objs[@]}"; exit $?
+  link "$out" "${objs[@]}"; exit $?
 fi
 if [ $compile_only = 1 ]; then
   [ $outset = 1 ] || { echo "pa68nc: -c needs -o OBJECT" >&2; exit 2; }
@@ -130,7 +133,6 @@ ${PA68_TOOL_WRAP:-} "$here/pa68c" --native "--target=$target" $tune -o "$out.s" 
 # the libraries of the program's link pragmats (spec/foreign_interface.md 7): the compiler names them in the first
 # lines of its text; they are linked after the program and the runtime, before the system's own; the objects of the
 # interfaces it read, likewise (M3)
-libs=$(sed -n '/^# pa68 \(link\|object\|profile\): /!q; s/^# pa68 link: \(.*\)$/-l\1/p' "$out.s")
 mapfile -t named < <(sed -n '/^# pa68 \(link\|object\|profile\): /!q; s/^# pa68 object: \(.*\)$/\1/p' "$out.s")
 mark "$out.s"
 @CC@ -c "$out.s" -o "$out.o"   # (the program's object, which a later link alone may take with new objects of its modules)

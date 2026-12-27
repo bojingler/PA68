@@ -2038,6 +2038,12 @@ DEF
               IF on_stack[k] THEN
                 IF c1 OF class_of_mode (ms[k]) = class_x87 THEN
                   line (("        fldt 0", src (k))); line (("        fstpt ", w (stack_at[k]), "(%rsp)"))
+                ELIF to_c AND csize (ms[k]) < 8 AND c1 OF class_of_mode (ms[k]) = class_integer AND kd (ms[k]) /= mk_struct THEN
+                  { (X271) for a C function its whole word, extended as its type says, as in a register below }
+                  INT size = csize (ms[k]); BOOL signed = kd (ms[k]) = mk_int;
+                  line (("        ", (size = 4 | (signed | "movslq " | "movl ") |: size = 1 | (signed | "movsbq " | "movzbq ") | (signed | "movswq " | "movzwq ")),
+                         mem ("0", src (k)), (size = 4 AND NOT signed | ", %eax" | ", %rax")));
+                  line (("        movq %rax, ", w (stack_at[k]), "(%rsp)"))
                 ELSE move (csize (ms[k]), src (k), "+" + w (stack_at[k]) + "(%rsp)")
                 FI;
                 { (X100) for a C function the bytes of the copy that are no value are zeros: a structure's padding, a long double's last six }
@@ -2997,7 +3003,7 @@ DEF
                 IF INT em = kid_of (cm (held), 1); pad_runs (em) > 0 THEN
                   STRING table = pad_table (em);
                   row_desc_of (args[j], "%rdi");
-                  IF k = mk_ref THEN line (("        movq ", addr (args[j], 8), ", %rsi")) ELSE line ("        movq $1, %rsi") FI;   { a row value is the program's own }
+                  IF k = mk_ref THEN line (("        movq ", addr (args[j], 8), ", %rsi")) ELSE line ("        movq $-1, %rsi") FI;   { a row value is the program's own: no environ's age }
                   line (("        leaq ", table, "(%rip), %rdx")); line ("        call pa_x_c_pad_row")
                 FI
               ELIF k = mk_ref AND pad_runs (held) > 0 THEN
@@ -3154,40 +3160,48 @@ DEF
                    FOR q TO UPB offs DO line (("        cmpb $0, ", mem (w (offs[q]), dst))); line (("        setne ", mem (w (offs[q]), dst))) OD
                  FI
             FI;
-            { the truth values the function may have written through a name or into a row behind one: whatever byte it left, TRUE is 1
-              (the result is stored by now; the row's words still lie on the stack) }
-            FOR j TO UPB args DO
-              INT am = mode OF instrs[args[j]];
-              IF kd (am) = mk_ref THEN
-                INT rm = kid_of (cm (am), 1); STRING done = const_label;
-                IF truths_in (rm) > 0 THEN   { a truth value, or a structure that holds some }
-                  REF [] INT offs = truth_offsets (rm);
-                  line (("        movq ", val (args[j]), ", %rax")); line ("        testq %rax, %rax"); line (("        je ", done));
-                  { (X139) a byte that is 0 or 1 is not written: the name may be a C constant's, in storage that cannot be written }
-                  FOR q TO UPB offs DO
-                    STRING kept = const_label;
-                    line (("        cmpb $1, ", w (offs[q]), "(%rax)")); line (("        jbe ", kept)); line (("        movb $1, ", w (offs[q]), "(%rax)")); line ((kept, ":"))
-                  OD;
-                  line ((done, ":"))
-                ELIF (kd (rm) = mk_row | kd (kid_of (cm (rm), 1)) = mk_bool | FALSE) THEN
-                  STRING again = const_label;
-                  line (("        movq ", w (words_at[j]), "(%rsp), %rax")); line (("        movq ", w (words_at[j] + 8), "(%rsp), %rcx")); line (("        movq ", w (words_at[j] + 16), "(%rsp), %rdx"));
-                  line ((again, ":")); line ("        testq %rcx, %rcx"); line (("        jle ", done));
-                  line ("        cmpb $0, (%rax)"); line ("        setne (%rax)"); line ("        addq %rdx, %rax"); line ("        decq %rcx"); line (("        jmp ", again));
-                  line ((done, ":"))
-                FI
-              FI
-            OD;
+            { (the result is stored by now) }
+            IF NOT behind_begin THEN truths_left (i) FI;
             { (X139) the copies of row values given back (free of a null pointer does nothing) }
             FOR j TO UPB args DO
               IF kd (mode OF instrs[args[j]]) = mk_row AND NOT behind_begin THEN line (("        movq ", w (words_at[j] + 24), "(%rsp), %rdi")); line ("        call free") FI
             OD;
             IF reserved > 0 THEN line (("        addq $", w (reserved), ", %rsp")) FI;
-            IF NOT behind_begin THEN callbacks_ended (i) FI   { (behind `blocking end` where the call stands between the two) }
+            IF NOT behind_begin AND NOT mark_behind (r, i) THEN callbacks_ended (i) FI   { (behind `blocking end` where the call stands between the two) }
+      END;
+    { behind the return of the call f of a C function: the truth values that the function may have written through a name or into a row
+      behind one, whatever byte it left, are 0 or 1.  (X139) A byte that is 0 or 1 is not written: the name may be a C
+      constant's, in storage that cannot be written.  (X271) Another byte is the runtime's to make 1, where the storage can
+      be written.  So this stands behind `blocking end` where the call is made between the two }
+    PROC truths_left = (INT f) VOID:
+      BEGIN REF [] INT args = args_of (instrs[f]);
+            FOR j TO UPB args DO
+              INT am = mode OF instrs[args[j]];
+              IF kd (am) = mk_ref THEN
+                INT rm = kid_of (cm (am), 1);
+                IF truths_in (rm) > 0 THEN   { a truth value, or a structure that holds some }
+                  REF [] INT offs = truth_offsets (rm); STRING done = const_label;
+                  line (("        movq ", val (args[j]), ", %rax")); line ("        testq %rax, %rax"); line (("        je ", done));
+                  FOR q TO UPB offs DO
+                    STRING kept = const_label;
+                    line (("        cmpb $1, ", w (offs[q]), "(%rax)")); line (("        jbe ", kept));
+                    line (("        leaq ", w (offs[q]), "(%rax), %rdi")); line ("        call pa_x_c_truth");
+                    line (("        movq ", val (args[j]), ", %rax")); line ((kept, ":"))
+                  OD;
+                  line ((done, ":"))
+                ELIF (kd (rm) = mk_row | kd (kid_of (cm (rm), 1)) = mk_bool | FALSE) THEN
+                  line (("        movq ", val (args[j]), ", %rdi")); line ("        call pa_x_c_truths_row")
+                FI
+              FI
+            OD
       END;
     { (X215) behind the return of the call f of a C function: the trampolines made for it end, and an outcome that waits for the
       return of a call (a jump or a failure that would have left a callback through the C frames: D120) goes on from here.
-      The test stands behind every call: C may call a trampoline of an outer call, which another module made }
+      The test stands behind every call: C may call a trampoline of an outer call, which another module made.  (X271) Where
+      marks stand behind the call (lend-row with c = 1: the truth values the function left in a row it was lent whole) it
+      stands behind the last of them: the outcome leaves the routine, and the row has its truth values by then }
+    PROC mark_behind = (INT r, INT i) BOOL:   { whether such a mark follows instruction i }
+      (i + 1 > first OF routines[r] + count OF routines[r] - 1 | FALSE |: op OF instrs[i + 1] = io_lend_row | c OF instrs[i + 1] = 1 | FALSE);
     PROC callbacks_ended = (INT f) VOID:
       BEGIN REF [] INT args = args_of (instrs[f]);
             FOR j TO UPB args DO IF kd (mode OF instrs[args[j]]) = mk_proc THEN line (("        movq ", val (args[j]), ", %rdi")); line ("        call pa_x_cb_end") FI OD;
@@ -3745,6 +3759,10 @@ DEF
                 FOR q TO UPB offs DO ro (("        .long ", w (offs[q]))) OD;
                 line (("        movq ", val (a), ", %rdi")); line (("        movq $", w (dims_of (mode OF instrs[a])), ", %rsi"));
                 line (("        leaq ", table, "(%rip), %rdx")); line ("        call pa_x_c_truths_around")
+              FI;
+              IF NOT mark_behind (r, i) THEN
+                INT f := i - 1; WHILE op OF instrs[f] /= io_foreign DO f -:= 1 OD;   { (the verifier holds it: over marks and `blocking end` alone) }
+                callbacks_ended (f)
               FI
             ELIF pad_runs (m) > 0 THEN
               STRING table = pad_table (m);
@@ -3769,7 +3787,10 @@ DEF
               IF bracketed (r, i + 1) THEN pad_lent (i + 1); copy_rows_before (r, i + 1) FI
             FI;
             emit_hole (r, i);
-            IF is_hole_code (a, blocking_end) THEN give_rows_back (r, i - 1); IF bracketed (r, i - 1) THEN callbacks_ended (i - 1) FI FI
+            IF is_hole_code (a, blocking_end) THEN
+              give_rows_back (r, i - 1);
+              IF bracketed (r, i - 1) THEN truths_left (i - 1); (mark_behind (r, i) | SKIP | callbacks_ended (i - 1)) FI
+            FI
       END;
     PROC op_loop_test = (INT r, INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT m = mode OF in; INT a = a OF in, b = b OF in, c = c OF in;

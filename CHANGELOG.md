@@ -7,6 +7,21 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-27
 
+- **X271**: the chapter on calling C (`spec/foreign_interface.md`) is a revision candidate. Every sentence of it was held against
+  the engines, and a new section 1.5 says what is a promise, which refusals may be lifted and what is described only. What was
+  wrong in the engines is repaired:
+  - Natively a short integer beyond the sixth argument reached a C function without its extension to the whole word.
+  - A callback that handed a name C had given it on to a C function could end the program by SIGSEGV: the bytes between the fields
+    of a structure were cleared there, in a constant too. So could the name of a constant with a truth value that is another
+    byte than 0 or 1.
+  - Under `pa68run` and `pa68i` two calls that are out at once with one storage, `sem_wait` and `sem_post` say, never met, and a
+    structure that C gives a callback was another one than the program's own name of it.
+  - There too, inside a callback served for a thread of C's, a durable callback of the program and the routine of a kept format
+    were `F-scope` though their environ lived. And a durable callback made there was called after its environ had ended.
+  - In a program whose modules are compiled apart, the program's libraries stood before a module's. Where two define one symbol,
+    the function of another library was called without a word.
+  - There too, a C function that a module declares left truth values that were neither `TRUE` nor `FALSE` in the row behind an
+    element and saw stale bytes in the padding of structures. A jump out of a callback left such truth values natively.
 - **X276b**: the longest check, that of the foreign interface, ran its sixty transcripts of sessions one after the other. They run six
   at a time now, and its two longest tools take more programs at once.
 - **X276**: a compilation is as fast again as it was before X264: for every operator of a formula that does not apply, the front
@@ -49,7 +64,8 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 - **X267b** `3b79a4b`: C's `errno` can be read behind a call: `INT error = c_errno` of the library module `CTEXTS`, with `c_error_text (error)`
   for the C library's words and `clear_c_errno` for functions such as `strtol`. It holds until the next call of a C function,
   transput or a wait, on every engine, also for a call marked `BLOCKING` that ran on a thread apart: the runtime keeps
-  the value over its own work (memory, collections, callbacks of other threads, devices). Other calls pay nothing. A program that
+  the value over its own work (memory, collections, callbacks of other threads, devices). A call that is given a copy of a row pays
+  twelve instructions, a call with a callback some more, and other calls nothing. A program that
   accesses `CTEXTS` and declares one of the three names outside the access clause gets the module's inside it.
 - **X267a** `cfa3a7c`: a C function that ends the program by a signal is told: `prog.a68:12:7: error E-RT-2: a segmentation fault (SIGSEGV) while the
   C function strcpy ran in task main`, behind everything the program has printed, which was lost before. The process still ends by

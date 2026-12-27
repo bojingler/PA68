@@ -1,0 +1,4 @@
+ACCESS FORMS
+BEGIN print ((whole (size (-1), 0), whole (begun (-2), 0), whole (twice (-3), 0), whole (pure_size (-4), 0), whole (slow_size (-5), 0), " "));
+      word +:= 1; print ((whole (word, 0), newline))
+END

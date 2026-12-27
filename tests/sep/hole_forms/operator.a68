@@ -1,0 +1,6 @@
+COMMENT an operator that is a hole in a closed clause, or in a cast COMMENT
+PR link "forms" PR
+MODULE FORMS =
+DEF PUB OP (INT) INT SIZE = (NEST C "forms_abs"), WIDTH = PROC (INT) INT (NEST C "forms_abs");
+    SKIP
+FED

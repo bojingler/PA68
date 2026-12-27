@@ -1,0 +1,2 @@
+PR link "order_b" PR
+MODULE SECOND = DEF PUB PROC VOID second_say = NEST C "order_say"; PUB REF INT second_object = NEST C "&order_object"; SKIP FED

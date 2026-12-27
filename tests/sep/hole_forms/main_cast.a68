@@ -1,0 +1,1 @@
+ACCESS FORMS BEGIN word +:= 1; print ((whole (size (-1), 0), whole (both (-2), 0), " ", whole (word, 0), newline)) END

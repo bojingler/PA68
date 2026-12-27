@@ -47,6 +47,15 @@ BEGIN
           whole (ABS bits8_of_dirty (511), 0), " ", whole (ABS bits32_of_dirty (4294967294), 0), " ",
           (bool_of_dirty (256) | "T" | "F"), (bool_of_dirty (64) | "T" | "F"), (bool_of_dirty (64) = TRUE | "" | " (another truth)"), " ",
           char_of_dirty (ABS "z"), newline));
+  # the same of an argument that finds no register: its whole word on the stack #
+  PROC (INT, INT, INT, INT, INT, INT, INT8) INT seventh_int8 = NEST C "ffitest_seventh"; PROC (INT, INT, INT, INT, INT, INT, BITS8) INT seventh_bits8 = NEST C "ffitest_seventh";
+  PROC (INT, INT, INT, INT, INT, INT, INT16) INT seventh_int16 = NEST C "ffitest_seventh"; PROC (INT, INT, INT, INT, INT, INT, BITS16) INT seventh_bits16 = NEST C "ffitest_seventh";
+  PROC (INT, INT, INT, INT, INT, INT, INT32) INT seventh_int32 = NEST C "ffitest_seventh"; PROC (INT, INT, INT, INT, INT, INT, BITS32) INT seventh_bits32 = NEST C "ffitest_seventh";
+  PROC (INT, INT, INT, INT, INT, INT, BOOL) INT seventh_bool = NEST C "ffitest_seventh"; PROC (INT, INT, INT, INT, INT, INT, CHAR) INT seventh_char = NEST C "ffitest_seventh";
+  print ((whole (seventh_int8 (1, 2, 3, 4, 5, 6, -SHORT SHORT SHORT 5), 0), " ", whole (seventh_bits8 (1, 2, 3, 4, 5, 6, SHORT SHORT SHORT 16rfe), 0), " ",
+          whole (seventh_int16 (1, 2, 3, 4, 5, 6, -SHORT SHORT 5), 0), " ", whole (seventh_bits16 (1, 2, 3, 4, 5, 6, SHORT SHORT 16rfffe), 0), " ",
+          whole (seventh_int32 (1, 2, 3, 4, 5, 6, -SHORT 5), 0), " ", whole (seventh_bits32 (1, 2, 3, 4, 5, 6, SHORT 16rfffffffe), 0), " ",
+          whole (seventh_bool (1, 2, 3, 4, 5, 6, TRUE), 0), " ", whole (seventh_char (1, 2, 3, 4, 5, 6, "a"), 0), newline));
 
   # 128-bit integers and words: in two registers, or whole on the stack when one register is left #
   PROC (INT128, INT128) INT128 c_mul128 = NEST C "ffitest_mul128";

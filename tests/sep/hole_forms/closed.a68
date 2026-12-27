@@ -1,0 +1,8 @@
+COMMENT the hole in a closed clause: the module's value COMMENT
+PR link "forms" PR
+MODULE FORMS =
+DEF PUB PROC (INT) INT size = (NEST C "forms_abs"), begun = BEGIN NEST C "forms_abs" END, twice = ((NEST C "forms_abs"));
+    PUB PURE PROC (INT) INT pure_size = (NEST PURE C "forms_abs"); PUB PROC (INT) INT slow_size = (NEST BLOCKING C "forms_abs");
+    PUB REF INT word = (NEST C "&forms_word");
+    SKIP
+FED

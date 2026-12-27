@@ -1,0 +1,26 @@
+COMMENT Another byte than 0 or 1 that a C function leaves behind a name is TRUE and one thing behind the call, wherever the program's variable lies and
+  whichever name the function was given: the program's own, or the one C gave a callback when it gave the storage back
+  (spec/foreign_interface.md 3.2).  An assignation in the callback takes a truth value, not the byte.  A constant of C's whose
+  truth values are such bytes stays as it is, and may be given to a function that reads it COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Held = STRUCT (BOOL t, INT b, BOOL u), Marked = STRUCT (INT n, BOOL t);
+  PROC (REF BOOL) VOID two = NEST C "ffitest_g_set_two", two_waits = NEST BLOCKING C "ffitest_g_set_two"; PROC (REF [] BOOL) VOID twos = NEST C "ffitest_g_set_twos";
+  PROC (REF Held) VOID set_held = NEST C "ffitest_g_set_truths"; PROC (REF BOOL, PROC (REF BOOL) VOID) VOID give = NEST C "ffitest_g_give", give_waits = NEST BLOCKING C "ffitest_g_give";
+  PROC number = (INT n) VOID: print ((whole (n, 0), " ")); PROC truth = (BOOL b) VOID: print (((b | "T" | "F"), (NOT b | "t" | "f"), (b = TRUE | "= " | "/ ")));
+  PROC back = (REF BOOL b) VOID:
+    BEGIN BOOL kept := FALSE; b := FALSE; two (b); kept := b; truth (kept); b := FALSE;
+          give (b, (REF BOOL q) VOID: BEGIN two (q); kept := b; truth (kept); b := FALSE; REF [] BOOL r = q; twos (r); kept := b; truth (kept); b := FALSE; two (r[1]); kept := q; truth (kept) END);
+          truth (b); print (newline)
+    END;
+  BOOL v; HEAP BOOL h; [1 : 9] BOOL r; HEAP [1 : 9] BOOL hr; [1 : 200000] BOOL big; Marked s; HEAP Marked hs;
+  back (v); back (h); back (r[4]); back (hr[4]); back (big[150000]); back (t OF s); back (t OF hs); back (LOC BOOL);
+  PAR (BEGIN BOOL p; [1 : 5] BOOL pr; back (p); back (pr[2]); back (v) END, BEGIN BOOL p; back (p); back (h) END);
+  PROC deep = (INT k) VOID: BEGIN BOOL d; (k = 0 | back (d) | deep (k - 1)) END; deep (50);
+  give_waits (v, (REF BOOL q) VOID: BEGIN two_waits (q); BOOL kept := v; truth (kept) END); truth (v);
+  Held w := (FALSE, 1, FALSE); give (t OF w, (REF BOOL q) VOID: BEGIN set_held (w); BOOL kept := t OF w; truth (kept); two (q); kept := t OF w; truth (kept); truth (u OF w) END); truth (t OF w); print (newline);
+  # constants of C's #
+  REF Held odd = NEST C "&ffitest_g_const_odd"; REF BOOL lone = NEST C "&ffitest_g_const_byte"; REF [] BOOL row = lone;
+  PROC (REF Held, INT) INT held = NEST C "ffitest_g_truths_of", held_waits = NEST BLOCKING C "ffitest_g_truths_of"; PROC (REF BOOL) INT byte = NEST C "ffitest_g_truth_byte"; PROC (REF [] BOOL) INT sum = NEST C "ffitest_g_truth_sum";
+  number (held (odd, 1)); number (held_waits (odd, 1)); number (byte (lone)); number (sum (row)); number (byte (row[1])); number (byte (u OF odd)); number (held (odd, 1)); number (b OF odd); print (newline)
+END

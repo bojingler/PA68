@@ -1,5 +1,5 @@
-COMMENT a library that lies in the -L directory and, with another value, in a directory of the caller's LD_LIBRARY_PATH: the -L
-  one, on every engine COMMENT
+COMMENT a library that lies in two -L directories and in a directory of the caller's LD_LIBRARY_PATH, with other values: the one of
+  the first -L directory, on every engine COMMENT
 PR link "pa68ffirpdd" PR
 BEGIN
   PROC INT val = NEST C "ffirpdd_val";

@@ -1,0 +1,40 @@
+COMMENT What a program makes of a name that C gave a callback (spec/foreign_interface.md 3.1, 4.4, 12.3): the name as it is, a field of it, another
+  identity, a row of it, handed on to a routine, a constituent of a parallel clause, a callback inside the callback and a pure
+  C function, and from each to a C function.  Nothing is written into C's storage, whose bytes that are no value stay as C has them (here they are
+  no zeros, and the storage is a constant, in which nothing can be written).  The program's own storage is clean for the
+  function as ever, inside a callback too: a variable of the callback, and what the call was lent COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Pad = STRUCT (INT8 a, INT b), Deep = STRUCT (Pad p, REAL80 x);
+  PROC (REF Pad, INT) INT dirty = NEST C "ffitest_g_dirty"; PROC (REF Deep) INT dirty_deep = NEST C "ffitest_g_dirty_deep";
+  PROC (REF [] REAL80) INT dirty_row = NEST C "ffitest_g_dirty_long"; PROC (REF REAL80, INT, INT) INT dirty_long = NEST C "ffitest_g_dirty_long";
+  PROC (REF Pad, INT) VOID stain = NEST C "ffitest_g_stain";
+  PROC (PROC (REF Deep) VOID) INT on_const = NEST C "ffitest_g_on_const", on_const_waits = NEST BLOCKING C "ffitest_g_on_const";
+  PROC (REF Pad, INT, PROC (REF Pad) VOID) VOID on_own = NEST C "ffitest_g_on_own";
+  PURE PROC (REF Deep) INT pure_dirty = NEST PURE C "ffitest_g_dirty_deep";
+  PURE PROC (PURE PROC (REF Deep) INT) INT of_const = NEST PURE C "ffitest_g_of_const";
+  PROC number = (INT n) VOID: print ((whole (n, 0), " "));
+  PROC handed = (REF Pad p) INT: dirty (p, 1);
+  PROC look = (REF Deep d) VOID:
+    BEGIN REF Deep same = d; REF Pad p = p OF d; REF [] REAL80 xs = x OF d; REF [] Pad ps = p OF d;
+          number (dirty_deep (d)); number (dirty_deep (same)); number (dirty (p OF d, 1)); number (dirty (p, 1)); number (handed (p));
+          number (dirty_long (x OF d, 1, 1)); number (dirty_row (xs)); number (dirty (ps[1], 1)); number (dirty_long (xs[1], 1, 1));
+          number (b OF p); print ((fixed (x OF d, 0, 1), newline))
+    END;
+  number (on_const (look)); print (newline);
+  # inside a parallel clause of the callback, whose constituents are not the one C called #
+  number (on_const ((REF Deep d) VOID: PAR (look (d), BEGIN number (dirty_deep (d)); PAR (number (dirty (p OF d, 1)), SKIP) END))); print (newline);
+  # the outer callback's name inside another callback #
+  number (on_const ((REF Deep outer) VOID: VOID (on_const ((REF Deep inner) VOID: BEGIN number (dirty_deep (outer)); number (dirty_deep (inner)); PAR (number (dirty_deep (outer)), number (dirty_deep (inner))) END))));
+  print (newline);
+  # a constituent's call that may wait: its callback comes home to the constituent #
+  INT waited := -1, own := -1; PAR (waited := on_const_waits ((REF Deep d) VOID: own := dirty_deep (d)), SKIP); number (own); number (waited); print (newline);
+  # a pure C function that calls back the task it is called by #
+  [] INT counts = DPAR FOR i TO 3 DO of_const ((REF Deep d) INT: pure_dirty (d) + i) OD; number (counts[1]); number (counts[2]); number (counts[3]); print (newline);
+  # the program's own: a variable of the callback; a variable and a row that the call was lent and has stained, by their own names #
+  number (on_const ((REF Deep d) VOID: BEGIN Pad mine := p OF d; stain (mine, 1); number (dirty (mine, 1)); number (b OF mine) END));
+  Pad v := (SHORTEN SHORTEN SHORTEN 4, 40); [1 : 3] Pad r := (v, v, v); INT of_v := -1, of_r := -1;
+  on_own (v, 1, (REF Pad p) VOID: BEGIN of_v := dirty (v, 1); b OF p +:= 1 END); on_own (r[1], 3, (REF Pad p) VOID: BEGIN of_r := dirty (r[1], 3); b OF p +:= 2 END);
+  number (of_v); number (of_r); number (b OF v); number (b OF r[1]); print (newline);
+  stain (r[1], 3); number (dirty (r[2], 2)); print (newline)
+END

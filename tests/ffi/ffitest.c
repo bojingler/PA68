@@ -1096,3 +1096,96 @@ int64_t ffitest_stop_on_file(const char *name, int64_t n, int32_t (*f)(int64_t))
   if (write(1, text, (size_t)l) < 0) { }
   return k;
 }
+/* (X271) an argument behind the six integral registers, its whole word read: the caller has extended a short one there too */
+int64_t ffitest_seventh(int64_t a, int64_t b, int64_t c, int64_t d, int64_t e, int64_t f, int64_t g) { return a + b + c + d + e + f == 21 ? g : 0; }
+/* (X271) what C receives of a routine at its second call, by the class of its result, kept as a number: a pending value where the routine jumps out there */
+static int64_t second_seen;
+int64_t ffitest_second_seen(void) { return second_seen; }
+#define SECOND(NAME, TYPE, NUMBER) int64_t ffitest_second_##NAME(TYPE (*f)(int64_t)) { f(1); TYPE v = f(2); return second_seen = (int64_t)(NUMBER); }
+SECOND(int8, int8_t, v)
+SECOND(char, uint32_t, v)
+SECOND(bool, bool, v)
+SECOND(float, float, v * 1000)
+SECOND(real, double, v * 1000)
+SECOND(long, long double, v * 1000)
+SECOND(wide, __int128, (v >> 64) * 10 + (int64_t)v)
+SECOND(bits, uint64_t, v)
+/* (X271) ffitest_fill_from for an operator, which has two operands */
+void ffitest_fill_three(int32_t *p, int32_t first) { ffitest_fill_from(p, 3, first); }
+/* (X271) names that C gives a callback: of a constant whose bytes that are no value are not zeros, in storage that nothing can write; of the
+   program's own storage, which the function stains first; of an object.  How many of those bytes are not zeros is what the counters yield */
+struct ffitest_gpad { int8_t a; int64_t b; };
+struct ffitest_gdeep { struct ffitest_gpad p; long double x; };
+static const union { unsigned char c[32]; long double align; } ffitest_g_const = { {
+  1, 0xA5, 0xA5, 0xA5, 0xA5, 0xA5, 0xA5, 0xA5, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xC0, 0xFF, 0x3F, 0xA5, 0xA5, 0xA5, 0xA5, 0xA5, 0xA5 } };
+struct ffitest_gpad ffitest_g_object = { 3, 30 };
+static int64_t ffitest_g_nonzero(const void *p, int64_t from, int64_t to) { int64_t k = 0; for (int64_t i = from; i < to; i++) k += ((const unsigned char *)p)[i] != 0; return k; }
+int64_t ffitest_g_dirty(const struct ffitest_gpad *p, int64_t n) { int64_t k = 0; for (int64_t i = 0; i < n; i++) k += ffitest_g_nonzero(&p[i], 1, 8); return k; }
+int64_t ffitest_g_dirty_long(const long double *e, int64_t n, int64_t st) { int64_t k = 0; for (int64_t i = 0; i < n; i++) k += ffitest_g_nonzero(&e[i * st], 10, 16); return k; }
+int64_t ffitest_g_dirty_deep(const struct ffitest_gdeep *d) { return ffitest_g_dirty(&d->p, 1) + ffitest_g_dirty_long(&d->x, 1, 1); }
+void ffitest_g_stain(struct ffitest_gpad *p, int64_t n) { for (int64_t i = 0; i < n; i++) memset((char *)&p[i] + 1, 0xA5, 7); }
+int64_t ffitest_g_on_const(void (*f)(const struct ffitest_gdeep *)) { const struct ffitest_gdeep *d = (const void *)&ffitest_g_const; f(d); return ffitest_g_dirty_deep(d); }
+int64_t ffitest_g_of_const(int64_t (*f)(const struct ffitest_gdeep *)) { return f((const void *)&ffitest_g_const); }
+static void *ffitest_g_thread(void *f) { ffitest_g_on_const((void (*)(const struct ffitest_gdeep *))f); return NULL; }
+int64_t ffitest_g_on_thread(void (*f)(const struct ffitest_gdeep *)) { pthread_t t; if (pthread_create(&t, NULL, ffitest_g_thread, (void *)f) != 0) return -1; pthread_join(t, NULL); return ffitest_g_dirty_deep((const void *)&ffitest_g_const); }
+void ffitest_g_on_own(struct ffitest_gpad *p, int64_t n, void (*f)(struct ffitest_gpad *)) { ffitest_g_stain(p, n); f(p); }
+void ffitest_g_each(struct ffitest_gpad *p, int64_t n, void (*f)(struct ffitest_gpad *, int64_t)) { for (int64_t i = 0; i < n; i++) f(&p[i], i + 1); }
+int64_t ffitest_g_into(void (*f)(struct ffitest_gpad *, int64_t *)) { ffitest_g_object.a = 3; ffitest_g_object.b = 30; f(&ffitest_g_object, &ffitest_g_object.b); return ffitest_g_object.a * 1000 + ffitest_g_object.b; }
+/* the routine is called, then a truth value of every element is written as another byte than 0 or 1 */
+void ffitest_g_twos_behind(unsigned char *p, int64_t n, int64_t (*f)(int64_t)) { f(1); for (int64_t i = 0; i < n; i++) p[i] = 2; }
+/* (X271) two calls that are out at once with one storage: each waits for a flag (ffitest_flag_wait) that the other, or a third call, sets */
+int64_t ffitest_g_sum(const int64_t *p, int64_t n) { int64_t s = 0; for (int64_t i = 0; i < n; i++) s = s * 100 + p[i]; return s; }
+int64_t ffitest_g_wait_sum(const int64_t *p, int64_t n, int64_t flag) { ffitest_flag_wait(flag); return ffitest_g_sum(p, n); }
+int64_t ffitest_g_set_wait_sum(int64_t *p, int64_t v, int64_t set, int64_t flag, int64_t back, int64_t n) { *p = v; ffitest_flag_set(set); ffitest_flag_wait(flag); return ffitest_g_sum(p - back, n); }
+int64_t ffitest_g_row_wait_sum(const int64_t *p, int64_t n, int64_t st, int64_t flag) { ffitest_flag_wait(flag); int64_t s = 0; for (int64_t i = 0; i < n; i++) s = s * 100 + p[i * st]; return s; }
+int64_t ffitest_flags_clear_all(int64_t unused) { (void)unused; for (int i = 0; i < 16; i++) __atomic_store_n(&ffitest_flags[i], 0, __ATOMIC_SEQ_CST); return 0; }
+/* (X271) null pointers for a callback; an object that a thread changes; the bits of NaNs, there and back */
+void ffitest_g_none(void (*f)(struct ffitest_gpad *, int64_t *)) { f(NULL, NULL); }
+static pthread_t ffitest_g_later_th;
+static void *ffitest_g_later_body(void *v) { ffitest_sleep_ms(20); ffitest_g_object.b = (int64_t)(intptr_t)v; return NULL; }
+int64_t ffitest_g_later(int64_t v) { return pthread_create(&ffitest_g_later_th, NULL, ffitest_g_later_body, (void *)(intptr_t)v); }
+int64_t ffitest_g_later_wait(void) { pthread_join(ffitest_g_later_th, NULL); return 0; }
+float ffitest_g_float_of(int64_t bits) { uint32_t u = (uint32_t)bits; float v; memcpy(&v, &u, 4); return v; }
+double ffitest_g_double_of(int64_t bits) { double v; memcpy(&v, &bits, 8); return v; }
+long double ffitest_g_long_of(int64_t high, int64_t low) { long double v = 0; memcpy(&v, &low, 8); memcpy((char *)&v + 8, &high, 2); return v; }
+int64_t ffitest_g_bits_of_float(float v) { uint32_t u; memcpy(&u, &v, 4); return u; }
+int64_t ffitest_g_bits_of_double(double v) { int64_t u; memcpy(&u, &v, 8); return u; }
+int64_t ffitest_g_low_of_long(long double v) { int64_t u; memcpy(&u, &v, 8); return u; }
+int64_t ffitest_g_high_of_long(long double v) { uint16_t u; memcpy(&u, (char *)&v + 8, 2); return u; }
+/* the routine is called, then the row is read */
+int64_t ffitest_g_call_sum(int64_t *p, int64_t n, int64_t (*f)(int64_t)) { int64_t r = f(n); return r * 1000000 + ffitest_g_sum(p, n); }
+void ffitest_g_put(int64_t *p, int64_t v) { *p = v; }
+/* one place, three C types; and the elements of an array of structures, whose fields another call is lent as a row */
+void ffitest_g_three(void *p, void (*f)(void *, void *, void *)) { f(p, p, p); }
+int64_t ffitest_g_pads_put_wait(struct ffitest_gpad *p, int64_t v, int64_t set, int64_t flag) { p[1].b = v; ffitest_flag_set(set); ffitest_flag_wait(flag); return p[0].b * 10000 + p[1].b * 100 + p[2].b; }
+/* (X271) truth values in storage that nothing can write: one that is a bool, and bytes that are neither 0 nor 1, alone and in a structure */
+struct ffitest_gtruth { unsigned char t; int64_t b; unsigned char u; };
+const bool ffitest_g_const_flag = true;
+static const unsigned char ffitest_g_const_two = 2;
+static const struct ffitest_gtruth ffitest_g_const_truths[2] = { { 2, 5, 1 }, { 1, 6, 0x80 } };
+int64_t ffitest_g_truth_byte(const unsigned char *p) { return *p; }
+int64_t ffitest_g_truth_sum(const unsigned char *p, int64_t n, int64_t st) { int64_t s = n * 1000; for (int64_t i = 0; i < n; i++) s += p[i * st]; return s; }
+int64_t ffitest_g_truths_of(const struct ffitest_gtruth *p, int64_t n) { int64_t s = 0; for (int64_t i = 0; i < n; i++) s = s * 1000 + p[i].t * 10 + p[i].b + p[i].u; return s; }
+int64_t ffitest_g_on_two(void (*f)(const unsigned char *)) { f(&ffitest_g_const_two); return ffitest_g_const_two; }
+int64_t ffitest_g_on_truths(void (*f)(const struct ffitest_gtruth *)) { f(ffitest_g_const_truths); return ffitest_g_truths_of(ffitest_g_const_truths, 2); }
+void ffitest_g_set_twos(unsigned char *p, int64_t n, int64_t st) { for (int64_t i = 0; i < n; i++) p[i * st] = 2; }
+void ffitest_g_set_two(unsigned char *p) { *p = 2; }
+void ffitest_g_set_truths(struct ffitest_gtruth *p) { p->t = 4; p->u = 0x80; }
+/* (X271) names of the same storage, the smaller thing's first: a field, the structure it is in, and the structure around that */
+struct ffitest_garound { struct ffitest_gpad p; int64_t k; };
+static struct ffitest_garound ffitest_g_around;
+int64_t ffitest_g_inside_out(void (*f)(int64_t *, struct ffitest_gpad *, struct ffitest_garound *)) {
+  ffitest_g_around.p.a = 5; ffitest_g_around.p.b = 6; ffitest_g_around.k = 7; f(&ffitest_g_around.p.b, &ffitest_g_around.p, &ffitest_g_around);
+  return ffitest_g_around.p.a * 10000 + ffitest_g_around.p.b * 100 + ffitest_g_around.k;
+}
+struct ffitest_gpad ffitest_g_second = { 3, 4 };
+int64_t ffitest_g_field_of(void (*f)(int64_t *)) { f(&ffitest_g_second.b); return ffitest_g_second.a * 100 + ffitest_g_second.b; }
+int64_t ffitest_g_value_elem(int64_t *v, int64_t n, int64_t st, void (*f)(int64_t *)) { f(&v[(n - 1) * st]); return v[(n - 1) * st]; }
+/* (X271) the pointer goes back to the program at once; truth values of C's that are another byte than 0 or 1, in constants and in objects that can be written */
+void ffitest_g_give(unsigned char *p, void (*f)(unsigned char *)) { f(p); }
+const unsigned char ffitest_g_const_byte = 0x80;
+const struct ffitest_gtruth ffitest_g_const_odd = { 2, 6, 0x80 };
+unsigned char ffitest_g_loose = 2;
+struct ffitest_gtruth ffitest_g_loose_truths = { 4, 7, 0x40 };
+struct ffitest_garound ffitest_g_nested = { { 1, 2 }, 3 };
+int64_t ffitest_g_part_of(void (*f)(struct ffitest_gpad *, int64_t *)) { f(&ffitest_g_nested.p, &ffitest_g_nested.k); return ffitest_g_nested.p.a * 10000 + ffitest_g_nested.p.b * 100 + ffitest_g_nested.k; }

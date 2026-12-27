@@ -688,6 +688,9 @@ Interfaces, their digests and the mark of trust are there (section 7, and separa
 
 ## 9. The foreign interface (Companion F)
 
+Companion F is a revision candidate: its rules have been held against the engines one by one. F §1.5 says what of it is
+a promise, which refusals may be lifted, and what is described only.
+
 ### Functions, objects and marks
 
 | Construct | Status | Where a program meets it |
@@ -704,7 +707,7 @@ Interfaces, their digests and the mark of trust are there (section 7, and separa
 |---|---|---|
 | the padding a C function sees is zero; what it writes into a value it was given is lost | chosen | `tests/ffi/padding.a68`, `tests/ffi/written.a68` |
 | intrinsics (`NEST PA68`) outside the units of the standard environment | yes | `E-FFI-8`, but for `callback` and `release callback`, which a program declares for itself (F §4.4) |
-| an unknown intrinsic name inside those units (`E-FFI-7` by F §10) | otherwise | a failure where it is reached, not a refusal (F §12) |
+| an unknown intrinsic name inside those units (F §12.2) | yes | a failure where it is reached, not a refusal |
 | the intrinsics `callback`, `release callback`, `stdin`, `stdout`, `stderr` and `errno` (F §6.1) | yes | a program declares the first two (F §6.2); the others are identifiers under `--gnu` |
 | the diagnostic of a fault inside a C function, with the position of the call (F §5.5) | yes | `E-RT-2` behind the program's output, on every engine; the process ends by the fault's own signal |
 | C's `errno` read behind a call, by a routine of the library (F §5.5) | yes | `c_errno` of the module `CTEXTS`; `clear_c_errno` and `c_error_text` beside it (below) |

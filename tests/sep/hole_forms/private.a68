@@ -1,0 +1,7 @@
+COMMENT the module keeps the hole for itself, in a closed clause or a cast, and publicizes what applies it COMMENT
+PR link "forms" PR
+MODULE FORMS =
+DEF PROC INT one = (NEST C "forms_one"); PROC (INT) INT size = (NEST C "forms_abs"), width = PROC (INT) INT (NEST C "forms_abs");
+    PUB PROC first = INT: one; PUB PROC sum = (INT x) INT: size (x) + one; PUB OP SIZE = (INT x) INT: width (x);
+    SKIP
+FED

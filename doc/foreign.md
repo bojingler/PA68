@@ -39,7 +39,7 @@ names another compiler than the one the build was made with.
 The system's loader looks a name up in one list, for the whole program:
 
 1. the preloaded libraries (`LD_PRELOAD`);
-2. the program's libraries, in the order their link pragmats name them;
+2. the program's libraries, in the order their link pragmats name them, a module's before those of what accesses it;
 3. the C library and its companions, such as libm;
 4. what the libraries themselves depend on.
 
@@ -135,6 +135,9 @@ into a library.
 A library may have a function called `main` and call it. To reach it from a program, give it another name in C.
 
 A library that needs a name of PA/68's runtime is refused too: those names are not for foreign code.
+
+A name of your own library that begins with `pa68` or `pa_` works today. Those prefixes are PA/68's, and a later release
+may refuse the name.
 
 ## Sessions
 
