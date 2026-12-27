@@ -1,0 +1,23 @@
+COMMENT body_handed_late.a68 (V8g): a loop that is handed a closure, whose maker returns while the device's launch that it gave up has not begun
+  (tests/vec/records/body_lag.rec, a launch_limit of 0.05 s): the closure, its frame, the row it reads (a result of another loop, which
+  lies where the device reads it) and the loop's own row are garbage for the program then, and collections run while the launch waits and
+  after it has run.  The launch keeps the rows that it reads, those of the routine too, and what it needs of a frame it has in its record COMMENT
+BEGIN
+  INT n = 4096;
+  PROC map = (REF [] REAL x, PURE PROC (REAL) REAL f) [] REAL: DPAR FOR i TO n DO f (x[i]) OD;
+  PROC f = (INT k) [] REAL:
+    BEGIN VEC [1 : n] REAL a; FOR i TO n DO a[i] := REAL (i + k) OD;
+          [] REAL one = DPAR FOR i TO 1 DO REAL (k) + a[i] OD;
+          map (a, (REAL x) REAL: x * one[1] + k)
+    END;
+  [] REAL b = f (1);
+  PROC churn = (INT k) REAL:
+    BEGIN REF [] REAL junk = HEAP [1 : 100000] REAL, small = HEAP [1 : 1] REAL;
+          FOR j TO 100000 DO junk[j] := REAL (j + k) OD; small[1] := 7.0;
+          junk[k MOD 1000 + 1]
+    END;
+  REAL t := 0.0;
+  FOR r TO 12000 DO t +:= churn (r) OD;
+  REAL s := 0.0; FOR i TO n DO s +:= b[i] OD;
+  print ((fixed (s, 0, 1), " ", fixed (t, 0, 1), newline))
+END

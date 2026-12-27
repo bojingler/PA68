@@ -1,0 +1,17 @@
+COMMENT a routine of the standard environment where a pure routine is required: E-MODE-3 gives the text that calls it where a pure text may
+  call it, and nothing where it may not, where the modes differ and for a routine of the program COMMENT
+BEGIN
+  PROC take = (PURE PROC (REAL) REAL f) REAL: f (2.0);
+  PROC take_long = (PURE PROC (LONG REAL) LONG REAL f) LONG REAL: f (LONG 2.0);
+  PROC take_text = (PURE PROC (REAL, INT, INT) STRING f) STRING: f (1.5, 6, 2);
+  PROC take_char = (PURE PROC (INT) CHAR f) CHAR: f (3);
+  print (take ((REAL x) REAL: sqrt (x)));               { what the message says, and it is legal }
+  print (take (sqrt));                                  { E-MODE-3, with the text }
+  print (take_long (long_sin));                         { E-MODE-3, with the text }
+  PURE PROC (REAL) REAL f = cos;                        { E-MODE-3, with the text }
+  print (take (CASE 1 IN ln, exp ESAC));                { E-MODE-3 twice, each with its text }
+  print (take_char (fgetc));                            { E-MODE-3: no text; it may not be called there }
+  PROC own = (REAL x) REAL: x;
+  print (take (own));                                   { E-MODE-3: the program's own }
+  print (take_text (sqrt))                              { E-MODE-3: another mode }
+END

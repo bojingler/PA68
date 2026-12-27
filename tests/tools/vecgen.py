@@ -16,8 +16,10 @@ a line that begins with ~ with how many there are and the bits as they are.
 Every text says of itself what is expected of it, so that it can be judged alone, also after it has been reduced:
   - the first line: the switches it needs, the check that is meant to fail (or none);
   - the PR check ... PR behind it: the checks its operations take, whatever the command line says;
+  - a body calls routines too: small ones of the program, one that is a parameter of the routine around the loop and is given another routine at
+    every call, one declared where the loop is repeated, so that its text is the same and what it reads is not (`handed`);
   - behind the head of every loop: `{ loop 3: eligible }`, `{ loop 3: no, REASON }` (`{ loop 3: no }`: for more than one reason) or, for a body that calls a routine
-    the optimiser puts in place, `{ loop 3: opt }`; behind it how many times the loop runs: `2 runs`, and each time it
+    which the launch finds no text for, `{ loop 3: kept }`; behind it how many times the loop runs: `2 runs`, and each time it
     must ask for a device, or `at most 2 runs`; the storage of the rows its body reads, the furthest from a device named:
     `rows: VEC` (a device that shares the host's memory reaches them, lent as they are), `rows: HEAP` (a device with
     memory of its own gets copies of them), `rows: LOC` (the stack: no device); and `may leave the numbers` where a value
@@ -115,17 +117,18 @@ FAILURES = ([("overflow " + o + " " + t, "overflow", t) for t in INTS for o in (
                ("real plus", "real", "r64"), ("real times", "real", "r64"), ("real short times", "real", "r32"), ("real divide by zero", "real", "r64"), ("real zero by zero", "real", "r64"),
                ("real short divide", "real", "r32"), ("real root", "real", "r64"), ("real leng", "real", "r32"), ("real shorten", "real", "r32"), ("real int divide", "real", "r64"), ("real divab", "real", "r64"),
                ("assert", None, "bool"), ("assert of the control", None, "bool")])
-# the bodies no device runs: (name, the reason the compiler gives)
+# the bodies no device runs: (name, the reason the compiler gives; kept: eligible, and a launch finds no text for what it calls; eligible: a value
+# of a frame further out that goes with the launch)
 REFUSED = [("power", "an operation of the standard environment no device does"),
            ("exponential", "an operation of the standard environment no device does"), ("text of a number", "a united value"),
            ("structure", "a captured value of a mode no device holds"), ("long real", "a value of a mode no device holds"),
            ("complex", "a widening no device makes"), ("union", "a united value"), ("names compared", "a comparison of names"),
            ("local row", "a name made in the body that is no variable of a plain value"), ("heap", "storage made on the host"), ("display", "storage made on the host"),
            ("trim in the body", "a slice that is no subscript of a captured row"), ("task", "a task"), ("C", "a call of C"),
-           ("recursion", "a captured value of a mode no device holds"), ("unwritten", "a variable or a slot of the body read where a path has not written it"),
+           ("recursion", "kept"), ("unwritten", "a variable or a slot of the body read where a path has not written it"),
            ("read by a chosen name", "a variable or a slot of the body read where a path has not written it"), ("skip", "a value of a mode no device holds"), ("truth values of bits", "a widening no device makes"), ("small real", "a value of a mode no device holds"),
-           ("routine value", "a load of a frame further out"), ("routine made in the body", "a call of a routine"), ("row held", "a value kept in a slot that a device does not hold"),
-           ("standard environment", "a load of a frame further out"), ("written in a loop", "a variable or a slot of the body read where a path has not written it"),
+           ("routine value", "a call of a routine"), ("routine made in the body", "a call of a routine"), ("row held", "a value kept in a slot that a device does not hold"),
+           ("standard environment", "eligible"), ("written in a loop", "a variable or a slot of the body read where a path has not written it"),
            ("written in a case clause", "a variable or a slot of the body read where a path has not written it"), ("text", "a value of a mode no device holds"), ("field of an element", "a captured value of a mode no device holds")]
 # variables that are declared without a value and read first
 REFUSED += [("no value given " + q, "a name made in the body that is no variable of a plain value" if q == "text" else "a variable or a slot of the body read where a path has not written it")
@@ -179,13 +182,13 @@ def certain(count):
     ints, reals = list(INTS), list(REALS); compare = ("=", "/=", "<", "<=", ">", ">="); found = []
     for every, names in (
             (30, ["result " + t for t in MODES] + ["place " + p for p in PLACES] + ["kind " + k for k in KINDS] + ["range " + r for r in RANGES]
-                 + ["range failing", "another value", "another row", "loops beside each other", "choice", "case", "elif", "while", "inner loop", "assigning statement", "repr", "rows in VEC storage alone", "rows plainly read"]),
+                 + ["range failing", "another value", "another row", "loops beside each other", "choice", "case", "elif", "while", "inner loop", "assigning statement", "repr", "a body that calls a routine", "handed top", "handed block", "handed repeat", "rows in VEC storage alone", "rows plainly read"]),
             (40, ["source " + x for x in ("vec", "heap", "loc", "yield", "trim", "column", "field")] + ["library", "completer", "jump over", "jump back"]),
             (100, ["%s %s" % (o, t) for t in ints for o in ("plus", "minus", "times", "mod", "neg", "assigning", "from max", "leng", "shorten")]
                   + ["%s %s" % (o, t) for t in ("i64", "i32") for o in ("entier", "round")] + ["%s i64" % o for o in ("sign", "abs char", "abs bool", "bounds", "id", "enquiry")]
                   + ["%s %s" % (o, t) for t in reals for o in ("plus", "minus", "times", "divide", "neg", "abs", "root", "constant", "widened", "ints divided", "leng or shorten", "id", "times and plus", "mixed", "assigning")]
                   + ["%s %s" % (o, t) for t in BITS for o in ("AND", "OR", "XOR", "NOT", "SHL", "SHR", "BIN", "elem")] + ["and", "or", "not", "andth", "odd", "included", "truths", "bits", "chars", "name held", "name chosen"]
-                  + ["two iterations fail", "many captures", "a dozen captures", "a record beyond a kilobyte", "a flag beside none", "reals without a check", "source flex", "source module", "chained"] + ["fails at the %s iteration" % p for p in POSITIONS]),
+                  + ["two routines handed", "a routine handed that reads a row", "two iterations fail", "many captures", "a dozen captures", "a record beyond a kilobyte", "a flag beside none", "reals without a check", "source flex", "source module", "chained"] + ["fails at the %s iteration" % p for p in POSITIONS]),
             (180, ["%s %s" % (o, t) for t in ints for o in ("abs", "abs bits", "over")] + ["%s %s" % (o, t) for t in BITS for o in ("leng", "shorten")]),
             (320, ["%s %s" % (o, t) for t in BITS for o in ("SET", "CLEAR", "test")]), (1000, ["by -1 " + t for t in ints]),
             (400, ["fails " + f[0] for f in FAILURES]),
@@ -264,6 +267,7 @@ class Gen:
         self.checks = self.choose_checks(); self.gnu = self.r.random() < 0.35 or self.fail is not None and self.fail[0].startswith("assert")   # (ASSERT, XOR of truth values, ANDTH, min int, infinity)
         self.count = 0; self.rows, self.scalars, self.routines = [], [], []; self.out, self.used, self.modules, self.classes = [], set(), [], []
         self.locals, self.free_special, self.ops, self.turn = [], False, [], None
+        self.h = random.Random("vec, routines handed, %d" % seed); self.what = ""; self.called = 0   # (V8g)
         self.q = random.Random("vec, the second loop, %d" % seed)   # (for what was added to the programs of a seed without another draw between the old ones)
 
     # ---- the checks of the program ----
@@ -289,10 +293,10 @@ class Gen:
     def did(self, op): self.ops.append(op)
 
     @contextlib.contextmanager
-    def other_draws(self):
+    def other_draws(self, own=None):
         """what is made here draws from a sequence of its own"""
-        kept = self.r; self.r = self.q
-        try: yield self.q
+        kept = self.r; self.r = own or self.q
+        try: yield self.r
         finally: self.r = kept
 
     # ---- denotations ----
@@ -384,8 +388,9 @@ class Gen:
         if r.random() < 0.2:
             x = self.edge(t)
             if x: return x
-        c = [q for q in self.routines if q[1] == t] if self.calls else []
+        c = [q for q in self.routines if q[1] == t] if self.calls and self.called < 4 else []   # (a launch takes eight calls, those of the routines among them)
         if c and r.random() < 0.5:
+            self.called += 1
             name, _, ps, lo, hi = r.choice(c)
             return Value("%s (%s)" % (name, ", ".join(self.argument(p, a, b, d - 1) for p, a, b in ps)), lo, hi)
         x = r.random(); b = "BOOL " if t == "bool" else ""
@@ -919,10 +924,10 @@ class Gen:
                 if self.renames and "LWB p" not in head: head, n = self.range("from", loop)
             a = self.fresh("p"); v = r.randint(-9, 99); v = abs(v) if self.vector else v; self.copied = v < 0 and place == "pure parameter"; self.scalars.append((a, "i64", -9, 99)); ps.append(("INT %s" % a, number(v)))   # (a formula, a negative number too, beside a row costs the pure routine a copy of the row)
         # the body
-        self.calls = what == "routine"; self.asks = r.random() < 0.3 and not self.vector
-        if what == "refused": name, why = deal("refused", [q for q in REFUSED if q[0] != "row held"] if self.vector else REFUSED, x // 10); loop.note = "no, " + why; self.classes.append("refused " + name); t, body = self.refused(name); self.hidden = self.hidden or name == "task"   # (the loop inside it reads rows out of the table's sight)
+        self.what = what; self.called = 0; self.calls = what == "routine"; self.asks = r.random() < 0.3 and not self.vector
+        if what == "refused": name, why = deal("refused", [q for q in REFUSED if q[0] != "row held"] if self.vector else REFUSED, x // 10); loop.note = why if why in ("kept", "eligible") else "no, " + why; self.classes.append("refused " + name); t, body = self.refused(name); self.hidden = self.hidden or name == "task"   # (the loop inside it reads rows out of the table's sight)
         else: body = self.body(t, r.randint(1, 4))
-        if what == "routine" and any(re.search(r"\b%s \(" % q[0], l) for q in self.routines for l in body): loop.note = "opt"   # (an operand drawn may have been given up again)
+        if what == "routine" and any(re.search(r"\b%s \(" % q[0], l) for q in self.routines for l in body): self.classes.append("a body that calls a routine")   # (an operand drawn may have been given up again)
         if what == "many":
             c = self.fresh("many"); self.out.append("  INT " + ", ".join("%s%s = %d" % (c, "x" * q, q * q) for q in range(1, 71)) + ";")
             body[-1:] = ["INT %s = (%s) MOD 1000;" % (c, " + ".join("%s%s" % (c, "x" * q) for q in range(1, 71))), "INT %sn := %s;" % (c, c)] + body[-1:]; self.classes.append("many captures")
@@ -1027,9 +1032,10 @@ class Gen:
         def said(ind, runs, before, after, made=first):
             """the loop's lines, with something before the first and behind the last; the note says what is expected of it"""
             loop, t, head, body, n, far, counted, free = made; k = loop.note
-            if k in ("eligible", "opt"):   # (the host computes the first iteration, and the layer is asked for the rest)
-                must = k == "eligible" and n >= 2 and counted
-                k += ", %s%d runs; rows: %s%s%s" % ("" if must else "at most ", runs, far, "; may leave the numbers" if free else "", "; fails" if failing and made is first else "")
+            if k == "kept": k += ", %d runs; rows: HEAP" % runs   # (the layer is asked for no device: it finds no text for what the loop calls)
+            if k == "eligible":   # (the host computes the first iteration, and the layer is asked for the rest)
+                must = n >= 2 and counted
+                k += ", %s%d runs; rows: %s%s%s" % ("" if must else "at most ", runs, far, "; may leave the numbers" if free else "", "; fails" if failing and loop is first[0] else "")
             put("%s%s%s  { loop %d: %s }" % (ind, before, head, loop.k, k)); self.out.extend(ind + "  " + l for l in body); put(ind + "OD" + after)
 
         def turning(made, by, rows=()):   # (a row that the body did not read before may lie further from a device)
@@ -1037,6 +1043,7 @@ class Gen:
             if made[0].note == "eligible" and made[4] >= 2 and made[6]: self.classes += ["another value"] + ["another row"] * bool(rows and far != "LOC")   # (counted where a device must run it)
             return (*made[:3], lines, made[4], far, *made[6:])
         opened, closed = ("ACCESS %s (" % module, ")") if module else ("", "")
+        if loop.note == "eligible" and place in ("top", "block", "repeat") and self.what in ("yes", "routine") and n >= 1 and (self.hidden or not self.vector) and self.h.random() < 0.6: return self.handed(first, place, said, turning if turns else None, opened, closed)
         if place in ("top", "block", "future"):
             if place == "future":
                 how = self.q.choice(["at once", "a future", "the program", "a future", "the program"]); other = None if how == "at once" else self.beside(loop, "future" if how == "a future" else "top"); s = self.fresh("s")
@@ -1086,6 +1093,46 @@ class Gen:
         else:   # nested: in the body of another parallel loop, which no device runs
             put("  [] %s %s = DPAR FOR turn TO 3 DO  { loop %d: no }" % (res, name, loop.k)); put("    INT kept = turn;"); said("    ", 3, "", "", turning(first, "kept") if turns else first); put("  OD;")
             put("  FOR turn TO 3 DO"); put("    " + self.tell(t, tag, "%s[turn]" % name)[:-1]); put("  OD;")
+
+    # ---- loops that are handed routines (V8g) ----
+    def value_routine(self, t, more=()):
+        """a pure routine text from the mode to itself, over its parameter, constants and rows that no assignation reaches; (the text, whether it reads a row)"""
+        kept = {k: getattr(self, k) for k in ("locals", "rows", "scalars", "free_special", "calls", "asks", "no_rows", "pure", "favoured", "turn")}; x = self.fresh("x"); r = self.r; self.turn = None; p = prefix(t) if t in WIDTH else ""
+        lo, hi = (-100, 100) if t in ("i8", "i16") else (-1000, 1000) if t[0] == "i" else (-1e5, 1e5) if t[0] == "r" else (None, None)
+        self.free_special = self.asks = self.pure = self.no_rows = False; self.calls = r.random() < 0.4; self.called = 3   # (one call at most)
+        self.rows = [] if self.vector else [q for q in self.rows if q.storage in ("yield", "fed") and all(u >= l for l, u in q.dims)]; self.favoured = {q.name for q in self.rows}
+        self.scalars = [q for q in self.scalars if q[0] in self.constants] + list(more); self.locals = [(x, t, lo, hi)]; read = [q.name for q in self.rows]
+        v = self.expr(t, 2).text; w = self.expr(t, 1).text
+        for k, z in kept.items(): setattr(self, k, z)
+        small = {"i": "%s > %s AND %s < %s" % (x, number(lo) if t == "i64" else "- %s%d" % (p, -lo) if lo else "", x, "%s%d" % (p, hi) if hi else ""), "r": "ABS %s < %s1.0e5" % (x, p)}.get(t[0]) if t in INTS or t in REALS else None
+        e = "(%s | %s | %s)" % (small, v, x) if small else "(%s | %s | %s)" % (x, v, w) if t == "bool" else "(%s = %s | %s | %s)" % (x, w, v, x)
+        text = "(%s %s) %s: %s" % (decl(t), x, decl(t), e)
+        return text, any(re.search(r"\b%s\b" % q, text) for q in read)
+
+    def handed(self, made, place, said, turning, opened, closed):
+        """a loop whose body hands its value on to a routine: a parameter, given another routine at every call, or one declared in every turn of a loop"""
+        loop, t, head, body, n, far, counted, free = made; put = self.out.append; d = decl(t); tag = "loop %d" % loop.k; name = self.fresh("r"); f, g, k, v = self.fresh("f"), self.fresh("g"), self.fresh("k"), self.fresh("v")
+        routine = "PURE PROC (%s) %s" % (d, d); failing = self.kind == "fail" and loop.k == self.loops
+        with self.other_draws(self.h) as r:
+            two = r.random() < 0.3; self.classes += ["handed " + place, "a body that calls a routine"] + ["two routines handed"] * two; self.hidden = True   # (the optimiser's copies of the routine around the loop are several readers of a row)
+            texts = [self.value_routine(t, [(k, "i64", -9, 99)] if place != "repeat" else [("turn", "i64", 1, 3)]) for _ in range(3)]
+        self.classes += ["a routine handed that reads a row"] * any(q for _, q in texts); far = "HEAP" if far == "VEC" and any(q for _, q in texts) else far
+        lines = body[:-1] + (["%s %s = %s;" % (d, v, body[-1]), "(ODD i | %s (%s) | %sx (%s))" % (g, v, g, v)] if two else ["%s (%s)" % (g, body[-1])]); made = (loop, t, head, lines, n, far, counted, free)
+        res = "[] " + d; formal = "(%s %s%s)" % (routine, g, ", %sx" % g if two else ""); give = lambda *a: " (%s)" % ", ".join(a[:1 + two])
+        if place == "repeat":
+            put("  FOR turn TO 3 DO"); put("    PURE PROC %s = %s;" % (g, texts[0][0]))
+            if two: put("    PURE PROC %sx = %s;" % (g, texts[1][0]))
+            said("    ", 3, "%s %s = %s" % (res, name, opened), closed + ";", turning(made, "turn") if turning and not two else made); put("    " + self.tell(t, tag, name)[:-1]); put("  OD;"); return
+        first = self.fresh("g"); constant = "  INT %s = 7;" % k; put(constant); put("  PURE PROC %s = %s;" % (first, texts[0][0])); self.constants.add(k); self.scalars.append((k, "i64", -9, 99))
+        if place == "block":   # (the routine around the loop in a range of its own, called where it is declared)
+            put("  %s %s = BEGIN" % (res, name)); said("    ", 1, "PROC %s = %s %s: %s" % (f, formal, res, opened), closed + ";", made); put("    %s%s" % (f, give(first, texts[1][0]))); put("  END;"); put("  " + self.tell(t, tag, name))
+        else:
+            said("  ", 1 if failing else 4, "PROC %s = %s %s: %s" % (f, formal, res, opened), closed + ";", made)
+            put("  %s %s = %s%s;" % (res, name, f, give(first, texts[1][0]))); put("  " + self.tell(t, tag + "a", name))
+            if not failing:   # (the same routine again at another place, and a text whose surroundings are another call's)
+                h = self.fresh("h"); put("  " + self.tell(t, tag + "b", f + give(texts[2][0], first)))
+                put("  PROC %s = (INT %s) VOID: %s;" % (h, k, self.tell(t, tag + "c", f + give(texts[1][0], first))[:-1])); put("  %s (5); %s (12);" % (h, h))
+        self.yields.append(Row(name, t, [(1, n)], *((low(t), high(t)) if t[0] == "i" else (None, None)), False, "fed", True))
 
     # ---- the routines the optimiser puts in place ----
     def small_routine(self):

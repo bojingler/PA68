@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ptxbody-check.py --pa68ir "PA68IR [FLAGS]" [--cuda DIR] [--jobs N] [--self-test] PROGRAM...: the PTX text of a body of a DPAR
+"""ptxbody-check.py --pa68ir "PA68IR [FLAGS]" [--cuda DIR] [--jobs N] [--self-test] [--hand TOOL] PROGRAM...: the PTX text of a body of a DPAR
 FOR loop (src/backend/nvptx.a68, as `pa68ir --vec-texts` prints it), without a device.  Two judges:
 
   - a reader of this tool's own (`problems`, which devtext-check.py asks for every text too), written from the PTX ISA and
@@ -21,7 +21,13 @@ FOR loop (src/backend/nvptx.a68, as `pa68ir --vec-texts` prints it), without a d
     the architectures of ARCHS, without a warning, and its machine code with contraction allowed is that with it forbidden.
     "not tried" where the toolkit is absent.
 
---self-test: a good text is taken, and each of a list of texts made wrong in one place is refused by the reader."""
+(V8g) The text of a loop that is handed a routine, or reads frames further out, is in parts, with marks no ptxas knows, and so is the
+routine's.  --hand TOOL (tests/native/hand_texts.c, the layer's own file) puts them together as the layer does at a launch, with the
+routines of the program that fit (devtext-check.py makes the lists and has the reader judge what comes), and ptxas reads what comes.
+Without --hand such a text is a problem, and so is one that is neither put together, nor kept by the layer, nor without a routine that fits.
+
+--self-test: a good text is taken, and each of a list of texts made wrong in one place is refused by the reader; with --hand, texts
+put together and then made wrong in a routine's part are refused by ptxas."""
 import argparse, importlib.util, os, re, shutil, sys, tempfile, threading
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import limited
@@ -122,6 +128,7 @@ class Text:
             if l == "  }" and block is not None: self.call_of(block); block = None; continue
             if block is not None: block.append(l); continue
             s = l.strip()
+            if re.fullmatch(r"// (PA/68: the routine at node \d+ \(routine \d+\); checks: .*|row: descriptor at \d+ of the record, \d+ dimensions, \d+ bytes an element)", s): self.notes.append(s); continue   # (V8g: a block's)
             m = re.match(r"^\.reg \.(b64|b32|f64|f32|pred) (.*);$", s)
             if m:
                 for name in m.group(2).split(", "):
@@ -317,7 +324,8 @@ def problems(text, captures, result, slices):
                 judged.pop(p[2], None)
             continue
         if op == "ret": continue
-        if op == "call":   # (V8b) a quotient behind the tests of its operands
+        if op == "call":   # (V8b) a quotient behind the tests of its operands; (V8g) a block's function is the body's with _h behind it
+            a = [a[0].removesuffix("_h")] + a[1:]
             if a[0] in ("pa_wover", "pa_wmod"):
                 xl, xh, yl, yh = (value(x) for x in a[1])
                 if (("eq", words("or.b64", yl, yh), ("n", 0)), False) not in facts: bad("a divisor not tested against 0: %r" % line)
@@ -633,18 +641,38 @@ def texts_of(out):
         else: cur = None
     return bodies
 
+def unmarked(key, text):
+    """one text of those that differ by numbers of instructions alone"""
+    names = {}; return key.sub(lambda m: names.setdefault(m.group(0), "%%#%d" % len(names)), re.sub(r"(?m)^//.*\n", "", text))
+
+def wrong_in_a_routine(text):
+    """[(what, the text with it)]: defects in the part of a routine, whose registers end in the number of its call: `%v12_1`"""
+    r = re.findall(r"(?m)^  \.reg \.\w+ (%v\d+_\d+);\n", text); out = []
+    used = [v for v in r if len(re.findall(re.escape(v) + r"\b", text)) > 2]   # (declared, written, read)
+    if used:
+        v = used[-1]; at = text.rindex(v)
+        out = [("a register of a routine never declared", re.sub(r"(?m)^  \.reg \.\w+ %s;\n" % re.escape(v), "", text)), ("a register declared twice", text.replace("  .reg .pred %over", "  .reg .b32 %s;\n  .reg .pred %%over" % v, 1)),
+               ("a register read that is never declared", text[:at] + v + "9" + text[at + len(v):])]
+    back = re.search(r"(?m)^PA_BACK_\d+:\n", text)
+    if back: out.append(("no label to come back to", text.replace(back.group(0), "", 1)))
+    return out
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--pa68ir", default=""); ap.add_argument("--cuda", default=""); ap.add_argument("--jobs", type=int, default=8); ap.add_argument("--self-test", action="store_true")
-    ap.add_argument("programs", nargs="*")
+    ap.add_argument("--hand", metavar="TOOL", help="put texts in parts together by this program"); ap.add_argument("programs", nargs="*")
     a = ap.parse_args()
     if a.self_test and self_test(): return 1
+    if a.hand and not a.programs: ap.error("--hand is for programs")
     if not a.programs: return 0
-    spec = importlib.util.spec_from_file_location("ptx_check", os.path.join(os.path.dirname(os.path.abspath(__file__)), "ptx-check.py"))
-    ptx = importlib.util.module_from_spec(spec); spec.loader.exec_module(ptx); ptx.ARCHS = ARCHS
+    def beside(name):
+        spec = importlib.util.spec_from_file_location(name.replace("-", "_"), os.path.join(os.path.dirname(os.path.abspath(__file__)), name + ".py"))
+        m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m); return m
+    ptx = beside("ptx-check"); ptx.ARCHS = ARCHS
     ptxas, nvdisasm = ptx.toolkit(a.cuda)
     if not ptxas: print("ptxbody: ptxas and nvdisasm: not tried (no CUDA Toolkit)"); return 0
     work = tempfile.mkdtemp(prefix="ptxbody.", dir=os.environ.get("TMPDIR")); fails = []; texts = {}; refused = 0
+    names = re.compile(r"%[vxs]\d+|\bL\d+\b"); parts = {}; handed = []; whole = {}; read = set(); without = set()   # (V8g: the bodies in parts; the programs with them; what the layer made of them)
     def dump(job):
         p = limited.run_limited(["bash", "-c", 'ulimit -s 8388608; exec "$@"', "x"] + a.pa68ir.split() + job[1] + ["--vec-texts", "--all", job[0]], 600); return job, p
     from concurrent.futures import ThreadPoolExecutor
@@ -655,18 +683,38 @@ def main():
                 if p.returncode != 0: fails.append("%s: pa68ir %s: status %d: %s" % (f, " ".join(extra), p.returncode, p.stderr[-200:])); continue
                 for r, (block, text) in texts_of(p.stdout).items():
                     if block[0] == "eligible" and text is None: fails.append("%s: body routine %d is eligible and has no PTX" % (f, r))
-                    elif text:   # (one text of those that differ by numbers of instructions alone)
-                        names = {}; key = re.sub(r"%[vxs]\d+|\bL\d+\b", lambda m: names.setdefault(m.group(0), "%%#%d" % len(names)), re.sub(r"(?m)^//.*\n", "", text))
-                        texts.setdefault(key, (text, "%s: body routine %d" % (f, r)))
+                    elif text and "`" in text:   # (V8g) in parts
+                        parts.setdefault(unmarked(names, text), "%s: body routine %d" % (f, r))
+                        if f not in handed: handed.append(f)
+                    elif text: texts.setdefault(unmarked(names, text), (text, "%s: body routine %d" % (f, r)))
+            if a.hand:   # (V8g) put together
+                devtext = beside("devtext-check")
+                def together(f): kept = []; return devtext.check(a.pa68ir.split(), f, a.hand, kept)[0], kept
+                for said, kept in pool.map(together, handed):
+                    if not kept: fails += said   # (what the reader says of the texts stands in check-vec; here it is why there are none)
+                    for name, body, routines, made in kept:
+                        if made is None: without.add(unmarked(names, body)); continue
+                        read.add(unmarked(names, body)); whole.setdefault(unmarked(names, made), (made, name))
+                texts.update(whole)
+            fails += ["%s: its text is in parts and was not put together" % where for key, where in parts.items() if key not in read | without]
             def judge(item):
                 text, where = item; d = tempfile.mkdtemp(dir=work); found, tried = ptx.machine(ptxas, nvdisasm, text, d); shutil.rmtree(d, ignore_errors=True)
                 return ["%s: %s: %s" % (where, arch, what) for arch, what in found]
             for x in pool.map(judge, texts.values()): fails += x
+            if a.self_test and whole:   # (V8g) ptxas alone, over the texts put together: the longest, and that of the most calls
+                some = {max((t for t, _ in whole.values()), key=len), max((t for t, _ in whole.values()), key=lambda t: t.count("PA_BACK_"))}
+                plants = [x for t in sorted(some) for x in wrong_in_a_routine(t)]
+                missed = [what for (what, _), told in zip(plants, pool.map(judge, [(t, what) for what, t in plants])) if not any("ptxas --fmad" in x for x in told)]
+                for what in missed: fails.append("self-test: ptxas says nothing of a text put together with " + what)
+                if len(plants) < 4: fails.append("self-test: %d defects could be planted into the texts put together" % len(plants))
+                print("ptxbody: self-test: %d of %d texts put together and made wrong in a routine's part refused by ptxas" % (len(plants) - len(missed), len(plants)))
     finally: shutil.rmtree(work, ignore_errors=True)
     for x in fails: print("PTXBODY FAIL: " + x)
     print("ptxbody: %d distinct texts of %d programs through ptxas and nvdisasm (%s) for %s: %d problems%s"
           % (len(texts), len(a.programs), os.path.dirname(ptxas), " ".join(ARCHS), len(fails), "; %d compilations refused by the front end" % refused if refused else ""))
-    return 1 if fails or not texts else 0
+    if a.hand: print("ptxbody: %d of them put together by the layer from the parts of %d loops and the routines they are handed; %d loops only that no routine of their program fits or that the layer keeps"
+                     % (len(whole), len(read), len(without - read)))
+    return 1 if fails or not texts or a.hand and not whole else 0
 
 if __name__ == "__main__":
     threading.stack_size(16 << 20)

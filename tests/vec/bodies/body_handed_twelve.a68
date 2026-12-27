@@ -1,0 +1,17 @@
+COMMENT a routine of twelve parameters, one of every kind and size a device holds, that yields 128 bits, handed to a loop, and another of
+  the same mode (V8g) COMMENT
+BEGIN
+  INT n = 900;
+  VEC [1 : n] INT a; FOR i TO n DO a[i] := (i * 7919) MOD 1009 - 500 OD;
+  PURE PROC over = ([] INT r, PURE PROC (INT, REAL, SHORT REAL, BOOL, CHAR, LONG INT, BITS, LONG BITS, SHORT INT, SHORT SHORT INT, INT, REAL) LONG INT f) [] LONG INT:
+    DPAR FOR i FROM LWB r TO UPB r DO
+      INT x = r[i];
+      f (x, x * 0.5, SHORTEN (x * 0.25), ODD x, REPR (ABS x MOD 90 + 33), LENG x * LONG 9000000000000, BIN (ABS x), LENG BIN (ABS x * 3), SHORTEN (x MOD 100), SHORTEN SHORTEN (x MOD 50), i, x / 7)
+    OD;
+  PURE PROC twelve = (INT p1, REAL p2, SHORT REAL p3, BOOL p4, CHAR p5, LONG INT p6, BITS p7, LONG BITS p8, SHORT INT p9, SHORT SHORT INT p10, INT p11, REAL p12) LONG INT:
+    LENG (p1 + ENTIER p2 + (p4 | 3 | 5) + ABS p5 + ABS (p7 AND 16rff) + (LENG p9 * 2) + p11 + ROUND p12) + p6 + ABS (p8 SHL 3) + LENG (p3 > SHORT 1.0 | 7 | 11) + LENG LENG LENG p10;
+  PURE PROC other = (INT p1, REAL p2, SHORT REAL p3, BOOL p4, CHAR p5, LONG INT p6, BITS p7, LONG BITS p8, SHORT INT p9, SHORT SHORT INT p10, INT p11, REAL p12) LONG INT:
+    (p4 | p6 - LENG p11 | LENG (p1 * p11) + ABS (p8 SHR 1));
+  PROC show = ([] LONG INT r) VOID: BEGIN LONG INT s := LONG 0; FOR i TO UPB r DO s := (s * LONG 31 + r[i]) MOD LONG 1000000007 OD; print ((whole (r[1], 0), " ", whole (r[n], 0), " ", whole (s, 0), newline)) END;
+  show (over (a, twelve)); show (over (a, other))
+END

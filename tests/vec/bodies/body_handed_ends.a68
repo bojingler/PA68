@@ -1,0 +1,18 @@
+COMMENT what a routine that is handed to a loop reads around itself: rows whose bounds lie far out on either side, a trim of one, a row
+  without elements, a column, and their bounds (V8g) COMMENT
+BEGIN
+  INT n = 700;
+  VEC [1 : n] INT a; FOR i TO n DO a[i] := i * 3 MOD 61 OD;
+  HEAP [2147483600 - 9 : 2147483600] INT high; FOR k FROM 0 TO 9 DO high[2147483600 - 9 + k] := k * k OD;
+  HEAP [- 2147483600 : - 2147483600 + 9] INT low; FOR k FROM 0 TO 9 DO low[- 2147483600 + k] := 100 - k OD;
+  HEAP [1 : 0] INT none; HEAP [1 : 6, 1 : 4] INT grid; FOR i TO 6 DO FOR j TO 4 DO grid[i, j] := i * 10 + j OD OD;
+  PURE PROC over = ([] INT r, PURE PROC (INT) INT f) [] INT: DPAR FOR i FROM LWB r TO UPB r DO f (r[i]) + i OD;
+  [] INT h = high, l = low, e = none, column = grid[, 3], middle = high[2147483600 - 5 : 2147483600 - 2];
+  PURE PROC from_high = (INT x) INT: h[2147483600 - x MOD 10] + UPB h - LWB h;
+  PURE PROC from_low = (INT x) INT: l[LWB l + x MOD 10] + x;
+  PURE PROC from_none = (INT x) INT: (UPB e >= LWB e | e[x] | x * 2 + UPB e);
+  PURE PROC from_column = (INT x) INT: column[x MOD 6 + 1] * 2 + UPB column;
+  PURE PROC from_middle = (INT x) INT: middle[x MOD 4 + 1] - x;
+  PROC show = ([] INT r) VOID: BEGIN INT s := 0; FOR i TO UPB r DO s := (s * 31 + r[i]) MOD 1000003 OD; print ((whole (r[1], 0), " ", whole (r[n], 0), " ", whole (s, 0), newline)) END;
+  show (over (a, from_high)); show (over (a, from_low)); show (over (a, from_none)); show (over (a, from_column)); show (over (a, from_middle))
+END

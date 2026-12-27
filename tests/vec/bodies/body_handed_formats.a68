@@ -1,0 +1,15 @@
+COMMENT one loop over integers and the formats of the routines it is handed: one that computes with integers alone, one in
+  binary32, one in binary64, and one whose binary64 is in a routine that it calls.  A device without binary64 does the first
+  two, whatever the loop's own text needs COMMENT
+BEGIN
+  INT n = 3000;
+  VEC [1 : n] INT a; FOR i TO n DO a[i] := i * 7 - 9000 OD;
+  PURE PROC over = ([] INT r, PURE PROC (INT) INT f) [] INT: DPAR FOR i FROM LWB r TO UPB r DO f (r[i]) - i OD;
+  PURE PROC whole_ones = (INT i) INT: i * 3 + 1;
+  PURE PROC short_ones = (INT i) INT: (SHORT REAL s = (i > 0 | SHORT 0.5 | SHORT 0.25); (s * SHORT 3.0 > SHORT 1.0 | i | - i));
+  PURE PROC long_ones = (INT i) INT: ENTIER (i * 0.5);
+  PURE PROC calls_long = (INT i) INT: long_ones (i + 1) * 2;
+  PROC show = ([] INT r) VOID:
+    BEGIN INT s := 0; FOR i TO UPB r DO s := (s * 31 + r[i]) MOD 1000003 OD; print ((whole (r[1], 0), " ", whole (r[n], 0), " ", whole (s, 0), newline)) END;
+  show (over (a, whole_ones)); show (over (a, short_ones)); show (over (a, long_ones)); show (over (a, calls_long))
+END

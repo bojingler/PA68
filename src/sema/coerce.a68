@@ -7,7 +7,7 @@ COMMENT COERCE - mode analysis: the a priori mode of every unit, the coercions i
   Every result is a row indexed by node; coercion steps are recorded explicitly. COMMENT
 
 MODULE COERCE =
-ACCESS LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, NUMTEXT
+ACCESS LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, NUMTEXT, PRIMITIVES
 DEF
 
   # strengths (RR 6.1) #
@@ -570,6 +570,23 @@ DEF
                  ESAC
             FI
       END;
+    # what stands for a deterministic primitive (sqrt) where a pure routine of the mode m is required: a text that calls it, or nothing #
+    PROC pure_text_for = (INT n, INT a, INT m) STRING:
+      BEGIN INT d = (kind OF nodes[n] = nk_identifier | binding[n] | 0), np = proc_params (m);
+            IF (d > 0 | (in_environment (units, env_unit, node OF decls[d]) | same (relaxed_of (m), base_of (a)) | FALSE) | FALSE) AND np > 0 AND np <= 3 THEN
+              STRING name = symbols[sym OF nodes[n]];
+              IF eligible_primitive (name) THEN
+                STRING formals := "", actuals := "";
+                FOR i TO np DO
+                  STRING x = (i | "x", "y", "z"), comma = (i = 1 | "" | ", ");
+                  formals := formals + comma + sp (proc_param (m, i)) + " " + x; actuals := actuals + comma + x
+                OD;
+                "; a routine text that calls it is one: (" + formals + ") " + sp (proc_result (m)) + ": " + name + " (" + actuals + ")"
+              ELSE ""
+              FI
+            ELSE ""
+            FI
+      END;
     # the derivation from the mode a to the mode m, recorded as the steps of node n; yields the mode #
     PROC coerce_mode = (INT n, INT a, INT m, INT s, INT position) INT:
       BEGIN INT mark = sn;
@@ -579,7 +596,7 @@ DEF
             IF r = 0 THEN
               IF (captured_root (n) /= 0 | coercible (intern_ref (t, a), m, s) | FALSE) THEN VOID (capture_error (n))   # the name would do #
               ELIF is_pure_proc (m) AND kind (base_of (a)) = mk_proc AND NOT is_pure_proc (base_of (a)) THEN
-                error (n, "E-MODE-3", sp (a) + " is an unqualified routine value and never becomes " + sp (m) + " (Foundation 2.13.4)")
+                error (n, "E-MODE-3", sp (a) + " is an unqualified routine value and never becomes " + sp (m) + " (Foundation 2.13.4)" + pure_text_for (n, a, m))
               ELIF is_transput_target (m) AND has_qualified (a) THEN
                 error (n, "E-MODE-4", sp (a) + " contains FUT or PURE PROC and cannot be transput (Foundation 2.13.7)")
               ELSE error (n, "E-MODE-110", sp (a) + " cannot be coerced to " + sp (m) + " in a " + strength_name[s] + " position")

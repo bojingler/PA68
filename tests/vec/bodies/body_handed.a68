@@ -1,0 +1,48 @@
+COMMENT body_handed.a68 (V8g): one loop, handed routine after routine: two closures of one text by turns, routines that read rows (a trim, a column, a
+  row without elements, bounds near the end of 32 bits, the loop's own operand), two parameters in every order, operands of
+  every kind COMMENT
+BEGIN
+  INT n = 2000; REAL s := 0.0; INT h := 0;
+  VEC [1 : n] REAL a; FOR i TO n DO a[i] := i * 0.5 OD; VEC [1 : n] INT b; FOR i TO n DO b[i] := i * 7919 MOD 1009 OD;
+  PROC sum = ([] REAL x) VOID: FOR i FROM LWB x TO UPB x DO s := s * 0.999 + x[i] OD;
+  PROC add = ([] INT x) VOID: FOR i FROM LWB x TO UPB x DO h := (h * 31 + x[i]) MOD 1000003 OD;
+  # one text, two closures, by turns #
+  PROC scaled = (REAL k, INT m) VOID:
+    BEGIN PURE PROC f = (REAL x) REAL: x * k + m;
+          [] REAL r = DPAR FOR i TO n DO f (a[i]) OD; sum (r)
+    END;
+  TO 3 DO scaled (2.0, 1); scaled (3.0, 5) OD;
+  # rows that a routine reads #
+  VEC [1 : 40, 1 : 3] INT table; FOR i TO 40 DO FOR j TO 3 DO table[i, j] := i * 10 + j OD OD;
+  PROC over = (PURE PROC (INT) INT f) VOID: BEGIN [] INT r = DPAR FOR i TO n DO f (b[i]) OD; add (r) END;
+  [] INT column = table[, 2]; [,] INT all = table; [] INT part = b[11 : 30]; [] INT back = b[1 : 20][@ -9]; [1 : 0] INT nothing; [] INT none = nothing;
+  [] INT far = b[1 : 20][@ 2147483600];
+  over ((INT x) INT: column[x MOD 40 + 1] * x); over ((INT x) INT: all[x MOD 40 + 1, x MOD 3 + 1] - x);
+  over ((INT x) INT: part[x MOD 20 + 1] + UPB part); over ((INT x) INT: back[x MOD 20 - 9] + LWB back);
+  over ((INT x) INT: (x >= UPB none | x + ELEMS none | none[x])); over ((INT x) INT: far[2147483619 - x MOD 20] - 1);
+  [] INT same = b; over ((INT x) INT: same[x + 1] + 1 LWB all + 2 UPB all);
+  # two parameters, in every order #
+  PURE PROC p = (INT x) INT: x + 3; PURE PROC q = (INT x) INT: x * 5; PURE PROC small = (INT x) BOOL: x < 500;
+  PROC two = (PURE PROC (INT) INT f, g) VOID: BEGIN [] INT r = DPAR FOR i TO n DO (i < 1000 | f (g (b[i])) | g (b[i]) - f (i)) OD; add (r) END;
+  two (p, q); two (q, p); two (p, p); two (q, q); two (p, (INT x) INT: x - part[1]);
+  # operands and values of every kind #
+  PROC mixed = (PURE PROC (INT, BOOL, CHAR, SHORT INT, LONG INT, BITS, SHORT REAL) LONG INT f) VOID:
+    BEGIN [] INT r = DPAR FOR i TO n DO SHORTEN (f (i, ODD i, REPR (65 + i MOD 26), SHORTEN i, LENG i * LONG 1000000007, BIN i, SHORTEN a[i]) MOD LONG 1000003) OD; add (r) END;
+  mixed ((INT i, BOOL o, CHAR c, SHORT INT k, LONG INT w, BITS z, SHORT REAL y) LONG INT:
+           (o | w * w + LENG ABS c | w - LENG (ABS (z SHL 3) + LENG k + i)) + LENG ROUND LENG y);
+  # two routines that need functions beside the kernel, the same ones and others #
+  PROC wide = (PURE PROC (LONG INT, INT) LONG INT f, g) VOID:
+    BEGIN [] INT r = DPAR FOR i TO n DO SHORTEN ((f (LENG b[i], i) - g (LENG i, b[i])) MOD LONG 1000003) OD; add (r) END;
+  PURE PROC times = (LONG INT x, INT y) LONG INT: x * LENG (y + 1) * LONG 1000000007;
+  PURE PROC part_of = (LONG INT x, INT y) LONG INT: (x * LONG 98765432109 + LONG 7) OVER LENG (y + 3);
+  wide (times, times); wide (times, part_of); wide (part_of, times);
+  PROC truth = (PURE PROC (REAL) BOOL f) VOID:
+    BEGIN [] BOOL r = DPAR FOR i TO n DO f (a[i]) OD; INT c := 0; FOR i TO n DO (r[i] | c +:= i) OD; h := (h * 31 + c) MOD 1000003 END;
+  truth ((REAL x) BOOL: x > 100.0 AND x < 700.0); truth ((REAL x) BOOL: ODD ENTIER x);
+  PROC count = (PURE PROC INT f) VOID: BEGIN [] INT r = DPAR FOR i TO n DO f + i OD; add (r) END;
+  count (INT: n * 2); count (INT: part[3]);
+  # a call within the operands of another, and in a loop of the body #
+  BEGIN [] INT r = DPAR FOR i TO n DO INT t := 0; FOR j TO 5 DO t := p (t) + q (j) - p (q (t MOD 7)) OD; t OD; add (r) END;
+  BEGIN [] INT r = DPAR FOR i TO n DO (small (b[i]) | p (b[i]) | q (b[i])) OD; add (r) END;
+  print ((fixed (s, 0, 5), " ", whole (h, 0), newline))
+END

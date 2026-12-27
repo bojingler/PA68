@@ -1,0 +1,7 @@
+COMMENT body_handed_none.a68 (V8g): a loop is handed a routine variable without a value, behind one with a value: the host's failure COMMENT
+BEGIN
+  INT n = 1200; VEC [1 : n] INT b; FOR i TO n DO b[i] := i OD; INT h := 0;
+  PROC map = (PURE PROC (INT) INT f) VOID: BEGIN [] INT r = DPAR FOR i TO n DO f (b[i]) OD; FOR i TO n DO h := (h * 31 + r[i]) MOD 1000003 OD END;
+  PURE PROC (INT) INT given := (INT x) INT: x * 3; PURE PROC (INT) INT v;
+  map (given); given := (INT x) INT: x * 5; map (given); print ((whole (h, 0), newline)); map (v); print (("not reached", newline))
+END

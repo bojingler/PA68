@@ -1,0 +1,15 @@
+COMMENT body_handed_tasks.a68 (V8g): eight tasks at once run the same loop with closures of the same texts COMMENT
+BEGIN
+  INT n = 1200, tasks = 8; VEC [1 : n] INT b; FOR i TO n DO b[i] := i * 13 MOD 509 OD; [] INT bv = b;
+  PURE PROC map = ([] INT x, PURE PROC (INT) INT f) [] INT: DPAR FOR i FROM LWB x TO UPB x DO f (x[i]) OD;
+  PURE PROC total = ([] INT x) INT: BEGIN INT t := 0; FOR i FROM LWB x TO UPB x DO t := (t * 31 + x[i]) MOD 1000003 OD; t END;
+  PURE PROC one = (INT k) INT:
+    BEGIN INT t := 0; [] INT mine = bv[k : k + 9];
+          FOR round TO 6 DO
+            t := (t * 7 + total (map (bv, (INT x) INT: x * k + round))) MOD 1000003;
+            t := (t * 7 + total (map (bv, (INT x) INT: mine[x MOD 10 + 1] - x * round))) MOD 1000003
+          OD; t
+    END;
+  [] INT r = DPAR FOR k TO tasks DO one (k) OD; INT h := 0; FOR k TO tasks DO h := (h * 1009 + r[k]) MOD 1000003 OD;
+  print ((whole (h, 0), newline))
+END

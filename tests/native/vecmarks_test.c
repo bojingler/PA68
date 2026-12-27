@@ -35,6 +35,10 @@ static void check_pays(void) {
     { 1, 0, 0, 0.8, 5, 0, "1.5 against 1.0: the part that comes back is no gain" },
   };
   for (int k = 0; k < (int)(sizeof c / sizeof *c); k++) { checks++; if (pa_vec_loop_pays(c[k].tb, c[k].marked, c[k].redo, c[k].part, c[k].th, 1.5) != c[k].pays) { failed++; printf("FAIL pays %d: %s\n", k, c[k].what); } }
+  /* (V8g) the time of the iterations: many by the device's rate, few by what one takes a processor; and which loop that keeps with the host */
+  static const struct { int64_t n; double each, alone, time; } it[] = { { 1000000, 1e-9, 1e-6, 1e-3 }, { 1000, 1e-9, 1e-6, 1e-6 }, { 10, 3e-5, 0.1, 0.1 }, { 1, 1e-9, 2, 2 }, { 7, 0.5, 0, 3.5 }, { 7, 0.5, -1, 3.5 } };
+  for (int k = 0; k < 6; k++) { checks++; double t = pa_vec_iterations_time(it[k].n, it[k].each, it[k].alone); if (t < it[k].time * 0.999999 || t > it[k].time * 1.000001) { failed++; printf("FAIL iterations %d: %g\n", k, t); } }
+  for (int w = 1; w <= 128; w *= 2) for (int64_t n = 1; n < 4000; n++) { checks++; if (pa_vec_loop_pays(pa_vec_iterations_time(n, 1e-6, 1), 0, 0, 0, (double)n / w, 1.5) != (2 * n > 3 * w)) { failed++; printf("FAIL %lld long iterations, %d workers\n", (long long)n, w); } }
   checks += 2; if (pa_vec_redo_time(200, 5000000, 0.25) != 200 * (5000000 * 1e-12)) { failed++; printf("FAIL redo: 200 iterations of 5 microseconds\n"); }
   if (pa_vec_redo_time(8, 0, 0.25) != 2.0) { failed++; printf("FAIL redo: 8 iterations at the average\n"); }
   checks += 5; if (pa_vec_share(1, 3000000) <= 0 || pa_vec_share(1, (int64_t)1 << 47) != 32) { failed++; printf("FAIL part: one mark in many is none\n"); }

@@ -1,0 +1,7 @@
+COMMENT body_kernels.a68 (the review of V8g, F2): a kernel of the library over a million numbers, in ten pieces and in a thousand, under the
+  model with a graphics processor's rates.  Its sixteen thousand threads are no help for ten iterations COMMENT
+ACCESS KERNELS
+BEGIN
+  PURE PROC in_piece = (INT lo, hi) INT: BEGIN INT c := 0; FOR i FROM lo TO hi DO (i * 37 MOD 1009 < 100 | c +:= 1) OD; c END;
+  print ((whole (count_where (1, 1000000, 100000, in_piece), 0), newline, whole (count_where (1, 1000000, 1000, in_piece), 0), newline))
+END

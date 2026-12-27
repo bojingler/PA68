@@ -108,6 +108,36 @@ What a body may contain:
 - Arithmetic, comparisons, `ABS`, `SIGN`, `ENTIER`, `ROUND`, `LENG`, `SHORTEN`, `BIN`, `REPR`, `AND`, `OR`, `NOT`, `SHL`,
   `SHR`, `ELEM` of bits, `sqrt`, choice clauses, inner loops, assignations to the body's own variables.
 - Rows of plain values from outside, by subscripts (`a[i]`, `m[i, j]`).
+- Calls of `PURE PROC`s that take and yield plain values: declared around the loop, or handed to the routine that has it.
+  Such a routine contains what a body may, reads constants and rows around it, and may call others (four deep, eight
+  calls in all).
+
+So a map of the library runs on a device for a routine of yours. A routine of the standard environment is no `PURE PROC`:
+write a text that calls it.
+
+```algol68 program handed.a68
+ACCESS PARALLEL
+BEGIN
+  INT n = 500; REAL scale = 0.5;
+  VEC [1 : n] REAL a;
+  FOR i TO n DO a[i] := i * 0.25 OD;
+  [] REAL r = map_real (a, (REAL x) REAL: sqrt (x) * scale);   { may go to a device }
+  [] REAL s = map_real (a, (REAL x) REAL: sin (x) * scale);    { the processor: no device has an exact sin }
+  print ((fixed (r[400], 0, 4), " ", fixed (s[4], 0, 4), newline))
+END
+```
+
+```output
+5.0000 .4207
+```
+
+```algol68 refused E-MODE-3
+ACCESS PARALLEL
+BEGIN
+  [1 : 2] REAL a := (4.0, 9.0);
+  print (map_real (a, sqrt)[2])               { write (REAL x) REAL: sqrt (x) }
+END
+```
 
 What keeps it on the processor:
 
@@ -118,7 +148,8 @@ What keeps it on the processor:
 - A variable that some path reads before it is written, without `--opt`: give each its value where it is declared. What is assigned
   through a choice of two names (`(b | s | t) := 1`) counts as not written.
 - A `SKIP` as a statement, also in `(b | SKIP)`. With `--opt` one that stands between two units is no hindrance.
-- A call of a routine, unless `--opt` puts the routine in place: `pa68ir --vec-bodies --opt` shows it.
+- A call of a routine that is not pure, that takes or yields a row, a name or a routine, or that calls itself; and one of a
+  routine taken from a row or a structure inside the body: take it outside, `PURE PROC (REAL) REAL f = fs[k]`.
 - More than 64 values and rows from outside.
 
 Where the device shares the program's memory (`cuda`), it reaches a row that lies in `VEC` storage and that the body reads
@@ -129,7 +160,8 @@ What a device does not give, and the processor then computes: an iteration that 
 number, and under the real check one whose real is not finite. The failure is the one without a device. The other
 iterations stay the device's; only where a loop has thousands of such iterations does the processor compute it from the
 first of them on. The report's line `bodies N:` counts the loops by what became of them (`done on a device`, `done but
-for marked iterations`, `given back by the flag`, `a row no device reaches`).
+for marked iterations`, `given back by the flag`, `a row no device reaches`), and a line for each routine that kept a loop
+on the processor, with the reason (sixteen lines at most, and how many reasons more there were).
 
 ## Keeping a row in `VEC` storage
 

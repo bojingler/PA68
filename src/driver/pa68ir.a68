@@ -79,7 +79,7 @@ BEGIN
             [] VecSite vs = vec_sites_of (instrs, routines, extra OF u, symbols, module_unit, unit_at);
             # (V7a) what DEVSUBSET says of the routine a consumer that is a body names: asked where there is one #
             BOOL any_body = BEGIN BOOL any := FALSE; FOR s TO UPB vs DO FOR q TO UPB uses OF vs[s] DO IF kind OF (uses OF vs[s])[q] = vu_body THEN any := TRUE FI OD OD; any END;
-            [] Verdict verdicts = (any_body | body_verdicts (instrs, routines, extra OF u, symbols, t, (INT nd) INT: 0) | BEGIN [1 : 0] Verdict none; none END);
+            [] Verdict verdicts = (any_body | body_verdicts (instrs, routines, extra OF u, symbols, t, (INT nd) INT: 0, FALSE, FALSE, BEGIN [1 : 0] INT none; none END) | BEGIN [1 : 0] Verdict none; none END);
             PROC body_text = (VecUse c) STRING:
               IF kind OF c /= vu_body THEN ""
               ELIF op OF c < 1 OR op OF c > UPB verdicts THEN "; several routines"
@@ -110,15 +110,15 @@ BEGIN
             REF [] Instr instr_name = HEAP [1 : UPB instrs] Instr := instrs;
             INT user_base = node_base OF (units OF p)[UPB units OF p];
             [] BOOL show = shown_routines (instr_name, routines, UPB routines OF u0, user_base, all);
-            [] Verdict verdicts = body_verdicts (instrs, routines, extra OF u, symbols OF p, t, (INT nd) INT: bits);
+            [] Verdict verdicts = body_verdicts (instrs, routines, extra OF u, symbols OF p, t, (INT nd) INT: bits, TRUE, FALSE, kept OF u);
             [] STRING texts = (vec_texts | openclc_texts (instrs, routines, extra OF u, symbols OF p, t, verdicts) | BEGIN [1 : 0] STRING none; none END);
             [] STRING ptxs = (vec_texts | ptx_texts (instrs, routines, extra OF u, symbols OF p, t, verdicts) | BEGIN [1 : 0] STRING none; none END);
             PROC listed = ([] STRING words) STRING:
               BEGIN STRING s := ""; FOR q TO UPB words DO IF words[q] /= "" THEN s := (s = "" | words[q] | s + ", " + words[q]) FI OD; (s = "" | "nothing" | s) END;
             FOR r TO UPB routines DO
-              IF (show[r] | kind OF routines[r] = rk_dpar_for_body | FALSE) THEN
+              IF (show[r] | kind OF routines[r] = rk_dpar_for_body OR (function OF verdicts[r] | reason OF verdicts[r] /= dr_not_body | FALSE) | FALSE) THEN
                 Verdict v = verdicts[r];
-                put_line (out, ("body routine ", whole (r, 0), " at ", pos (node OF routines[r]), ": ",
+                put_line (out, ((function OF v | "function routine " | "body routine "), whole (r, 0), " at ", pos (node OF routines[r]), ": ",
                                 (eligible OF v | "eligible" | "not eligible: " + verdict_text (reason OF v) + (at OF v > 0 | " (instruction " + whole (at OF v, 0) + ")" | ""))));
                 put_line (out, ("  needs ", listed (((binary64 OF v | "binary64" | ""), (binary32 OF v | "binary32" | ""))),
                                 "; checks ", listed (((ODD (checks OF v) | "bounds" | ""), (ODD (checks OF v OVER 2) | "overflow" | ""), (ODD (checks OF v OVER 4) | "real" | "")))));
@@ -130,6 +130,12 @@ BEGIN
                                    |: kind OF cp /= dk_none | body_kind_text (kind OF cp) + ", width " + whole (width OF cp, 0)
                                    | "none")))
                 OD;
+                FOR j TO UPB outer OF v DO   { (V8g) what it reads of frames further out }
+                  BodyCapture cp = (outer OF v)[j];
+                  put_line (out, ("  outer ", whole (j, 0), ": ", whole ((reads OF v)[2 * j - 1], 0), " links up, slot ", whole (slot OF cp, 0), ", offset ", whole (offset OF cp, 0), ", ", whole (bytes OF cp, 0),
+                                  " bytes, ", (dims OF cp > 0 | "row of " | "") + body_kind_text (kind OF cp), ", width ", whole (width OF cp, 0), ", dimensions ", whole (dims OF cp, 0)))
+                OD;
+                FOR j TO UPB calls OF v DO INT cx = (calls OF v)[j], nrec = UPB captures OF v; put_line (out, ("  call ", whole (j, 0), ": the routine of ", (cx > nrec | "outer " | "capture "), whole ((cx > nrec | cx - nrec | cx), 0))) OD;
                 BodyProfile pf = profile OF v;
                 put_line (out, ("  profile: read ", whole (read_bytes OF pf, 0), ", written ", whole (written_bytes OF pf, 0), ", binary64 ", whole (binary64_ops OF pf, 0),
                                 ", binary32 ", whole (binary32_ops OF pf, 0), ", integer ", whole (integer_ops OF pf, 0), ", conversions ", whole (conversions OF pf, 0),
@@ -142,7 +148,7 @@ BEGIN
                   FI;
                 IF vec_texts AND eligible OF v THEN   { (V7c) the OpenCL C text, (V7d) the PTX text }
                   text_out ("openclc", "OPENCLC", texts[r], openclc_written (texts[r]));
-                  text_out ("ptx", "NVPTX", ptxs[r], ptx_written (ptxs[r]))
+                  (UPB ptxs[r] > 0 | text_out ("ptx", "NVPTX", ptxs[r], ptx_written (ptxs[r])))
                 FI
               FI
             OD

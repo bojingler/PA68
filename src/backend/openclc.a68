@@ -139,6 +139,13 @@ DEF
            need_quotient := FALSE;
       PROC inside = (INT i) BOOL: i >= lo AND i <= hi;
       PROC refuse = VOID: (ok | refused_at := cur; ok := FALSE);
+      COMMENT (V8g) a text in parts, which the layer puts together at a launch (rt/c/pa68vec.c, composed): the text of a routine that a
+        loop is handed (fn), and the body that calls one or that reads values of frames further out.  A mark stands between two
+        backquotes, which are no character of the language: `H` where the functions of the blocks go, `B1`, `B2` the blocks of the
+        text's calls, `C1`, `C2` their numbers in the names of the operands, `E` the offset of the text's own part of the record, `N` the number of the call, behind every name of a block.  A routine's text:
+        the functions it applies, each group behind a line `G key`, then `K` and the block COMMENT
+      BOOL fn = function OF v; BOOL parts = fn OR UPB calls OF v > 0 OR UPB reads OF v > 0;
+      STRING own = (fn | "_`N`" | ""); INT ncall := 0;
 
       # the text: a buffer that doubles, the declarations apart (they stand at the head of the function: a label and its goto
         jump over none) #
@@ -155,15 +162,19 @@ DEF
       PROC line = ([] STRING pieces) VOID: BEGIN append (code, code_n, code_cap, pieces); append (code, code_n, code_cap, nl) END;
       PROC declare = ([] STRING pieces) VOID: BEGIN append (decl, decl_n, decl_cap, pieces); append (decl, decl_n, decl_cap, nl) END;
 
-      PROC reg = (INT i) STRING: "v" + cl_w (i);
-      PROC slot = (INT s) STRING: "s" + cl_w (s);
+      PROC reg = (INT i) STRING: "v" + cl_w (i) + own;
+      PROC slot = (INT s) STRING: "s" + cl_w (s) + own;
       PROC flag_if = (STRING cond) VOID: line (("  if (", cond, ") goto pa_flag;"));
       PROC checked = VOID: line ("  if (pa_bad) goto pa_flag;");
 
       # what an instruction stands for where it is not a plain value: a captured row (its capture), the result's storage #
       [lo : hi] INT row_of; FOR i FROM lo TO hi DO row_of[i] := 0 OD;
       [lo : hi] BOOL result_ld; FOR i FROM lo TO hi DO result_ld[i] := FALSE OD;
-      REF [] BodyCapture caps = captures OF v; INT ncap = UPB caps;
+      INT ncap = UPB captures OF v, nup = UPB outer OF v;   # the captures of the record, then what lies in the part of its own #
+      [] BodyCapture caps = BEGIN [1 : ncap + nup] BodyCapture c; FOR j TO ncap DO c[j] := (captures OF v)[j] OD; FOR j TO nup DO c[ncap + j] := (outer OF v)[j] OD; c END;
+      PROC outer_at = (INT d, INT s) INT:   # what a load of a frame further out yields: its capture, 0 none (a constant of the environment) #
+        BEGIN INT found := 0; FOR j TO nup WHILE found = 0 DO IF (reads OF v)[2 * j - 1] = d AND (reads OF v)[2 * j] = s THEN found := ncap + j FI OD; found END;
+      PROC place_of = (INT cap) STRING: (cap > ncap | "`E` + " | "") + cl_w (offset OF caps[cap]);
       PROC capture_at = (INT s) INT:   # the capture of parameter slot s, 0 none #
         BEGIN INT found := 0; FOR j TO ncap WHILE found = 0 DO (slot OF caps[j] = s | found := j) OD; found END;
 
@@ -173,10 +184,11 @@ DEF
         BEGIN INT m = mode OF instrs[i];
               (cl_vtype (m) /= "" | cl_vtype (m) |: cl_referent (m) /= 0 AND cl_vtype (cl_referent (m)) /= "" | cl_vtype (cl_referent (m)) + " *" | "")
         END;
+      IF fn THEN INT pm = cl_canon (mode OF rt); FOR s TO np DO slot_type[s] := cl_vtype (child (t, pm, s)); (slot_type[s] = "" | refuse) OD FI;   # its parameters #
       FOR i FROM lo TO hi DO
         Instr in = instrs[i]; cur := i;
         IF op OF in = io_st THEN
-          IF a OF in = 0 AND b OF in > np AND b OF in <= ns THEN
+          IF a OF in = 0 AND b OF in > (fn | 0 | np) AND b OF in <= ns THEN
             STRING ty = (inside (c OF in) | type_of_value (c OF in) | "");
             IF ty = "" THEN refuse ELIF slot_type[b OF in] = "" THEN slot_type[b OF in] := ty ELIF slot_type[b OF in] /= ty THEN refuse FI
           ELIF a OF in = 0 AND b OF in >= 1 AND b OF in < np THEN   # a parameter: the chunk loop steps the control and the iteration #
@@ -198,16 +210,32 @@ DEF
         END;
       PROC nothing = (INT i) VOID: SKIP;
       handler[io_nop] := nothing; handler[io_enter] := nothing; handler[io_leave] := nothing; handler[io_task_index] := nothing; handler[io_void] := nothing;
-      handler[io_label] := (INT i) VOID: line (("L", cl_w (a OF instrs[i]), ":;"));
-      handler[io_br] := (INT i) VOID: line (("  goto L", cl_w (a OF instrs[i]), ";"));
-      handler[io_brfalse] := (INT i) VOID: line (("  if (!", reg (a OF instrs[i]), ") goto L", cl_w (b OF instrs[i]), ";"));
+      handler[io_label] := (INT i) VOID: line (("L", cl_w (a OF instrs[i]), own, ":;"));
+      handler[io_br] := (INT i) VOID: line (("  goto L", cl_w (a OF instrs[i]), own, ";"));
+      handler[io_brfalse] := (INT i) VOID: line (("  if (!", reg (a OF instrs[i]), ") goto L", cl_w (b OF instrs[i]), own, ";"));
       handler[io_brcase] := (INT i) VOID:
         BEGIN Instr in = instrs[i];
               line (("  switch (", reg (a OF in), ") {"));
-              FOR j TO c OF in DO line (("  case ", cl_w (j), ": goto L", cl_w (extra[b OF in + j - 1]), ";")) OD;
+              FOR j TO c OF in DO line (("  case ", cl_w (j), ": goto L", cl_w (extra[b OF in + j - 1]), own, ";")) OD;
               line ("  default: break; }")
         END;
-      handler[io_ret] := (INT i) VOID: line ("  return 0;");
+      handler[io_ret] := (INT i) VOID: (fn | line (("  a`N`value = ", reg (a OF instrs[i]), "; goto pa_back", own, ";")) | line ("  return 0;"));
+      # (V8g) a call of a captured routine: the operands in variables that the call's block names, the block, its value #
+      PROC called = (INT i, INT first, INT many) VOID:
+        BEGIN STRING k = "`C" + cl_w (ncall +:= 1) + "`", ty = type_of_value (i);
+              IF ty = "" THEN refuse
+              ELSE
+                FOR q TO many DO
+                  INT x = extra[first + q - 1]; STRING tx = (inside (x) | type_of_value (x) | "");
+                  IF tx = "" THEN refuse
+                  ELSE declare (("  ", tx, " a", k, "x", cl_w (q), ";")); line (("  a", k, "x", cl_w (q), " = ", reg (x), ";"))
+                  FI
+                OD;
+                declare (("  ", ty, " a", k, "value;")); line (("`B", cl_w (ncall), "`")); def (i, ("a", k, "value"))
+              FI
+        END;
+      handler[io_call] := (INT i) VOID: called (i, b OF instrs[i], c OF instrs[i]);
+      handler[io_deproc] := (INT i) VOID: called (i, 0, 0);
       handler[io_relax] := (INT i) VOID: (type_of_value (i) /= "" | def (i, reg (a OF instrs[i])));
       handler[io_assert] := (INT i) VOID: flag_if ("!" + reg (a OF instrs[i]));
       handler[io_fail] := (INT i) VOID: line ("  goto pa_flag;");
@@ -279,8 +307,18 @@ DEF
         END;
       handler[io_ld] := (INT i) VOID:
         BEGIN Instr in = instrs[i]; INT d = a OF in, s = b OF in;
-              IF d > 0 THEN environment_load (i)
+              IF d > 0 THEN
+                INT cp = outer_at (d, s);
+                IF cp = 0 THEN environment_load (i)
+                ELIF dims OF caps[cp] > 0 THEN row_of[i] := cp
+                ELIF cl_kind (mode OF in) = mk_proc THEN SKIP   # (a routine it calls) #
+                ELIF kind OF caps[cp] = dk_none THEN refuse
+                ELSE STRING ty = cl_kind_type (kind OF caps[cp], width OF caps[cp]);
+                     def (i, ("*(__constant ", ty, " *)(rec + ", place_of (cp), ")"))
+                FI
+              ELIF fn THEN def (i, slot (s))
               ELIF s = np THEN result_ld[i] := TRUE
+              ELIF cl_kind (mode OF in) = mk_proc THEN SKIP   # (the routine: the launch tells which) #
               ELIF (s >= n_cap_lo AND s <= n_cap_hi | INT cp = capture_at (s); (cp > 0 | dims OF caps[cp] > 0 | FALSE) | FALSE) THEN row_of[i] := capture_at (s)
               ELIF s >= 1 AND s <= ns THEN def (i, slot (s))
               ELSE refuse
@@ -290,7 +328,7 @@ DEF
       handler[io_loc] := (INT i) VOID:
         BEGIN Instr in = instrs[i]; INT m = cl_referent (mode OF in);
               IF b OF in /= 0 OR cl_vtype (m) = "" THEN refuse
-              ELSE declare (("  ", cl_vtype (m), " x", cl_w (i), ";")); def (i, ("&x", cl_w (i)))
+              ELSE declare (("  ", cl_vtype (m), " x", cl_w (i), own, ";")); def (i, ("&x", cl_w (i), own))
               FI
         END;
       handler[io_deref] := (INT i) VOID: def (i, ("*", reg (a OF instrs[i])));
@@ -301,7 +339,7 @@ DEF
         {data, off, lw[n], up[n], st[n]} (doc/cabi.md: the lower bounds of every dimension, then the upper bounds, then the
         strides); an element's place from `rows` as the host forms it from the descriptor, in unsigned arithmetic, behind the
         test of every subscript against its bounds (under every check set) COMMENT
-      PROC field = (INT cap, INT at, STRING ty) STRING: "(*(__constant " + ty + " *)(rec + " + cl_w (offset OF caps[cap] + at) + "))";
+      PROC field = (INT cap, INT at, STRING ty) STRING: "(*(__constant " + ty + " *)(rec + " + (cap > ncap | "`E` + " | "") + cl_w (offset OF caps[cap] + at) + "))";
       PROC lw_of = (INT cap, INT d) STRING: field (cap, 16 + 8 * (d - 1), "long");
       PROC up_of = (INT cap, INT d) STRING: field (cap, 16 + 8 * dims OF caps[cap] + 8 * (d - 1), "long");
       PROC st_of = (INT cap, INT d) STRING: field (cap, 16 + 16 * dims OF caps[cap] + 8 * (d - 1), "long");
@@ -336,7 +374,7 @@ DEF
                    ELSE
                      STRING dd = reg (b OF in);
                      flag_if (dd + " < 1 || " + dd + " > " + cl_w (dims));
-                     STRING at = "(rec + " + cl_w (offset OF caps[cap]) + " + 8 * (" + dd + " - 1))";
+                     STRING at = "(rec + " + place_of (cap) + " + 8 * (" + dd + " - 1))";
                      STRING l = "(*(__constant long *)(" + at + " + 16))", u = "(*(__constant long *)(" + at + " + " + cl_w (16 + 8 * dims) + "))";
                      def (i, CASE which IN l, u, "(" + u + " < " + l + " ? 0L : " + u + " - " + l + " + 1L)" ESAC)
                    FI
@@ -539,11 +577,13 @@ DEF
       OD;
 
       FOR s TO ns DO (slot_type[s] = "double" OR slot_type[s] = "double *" | dbl := TRUE |: slot_type[s] = "pa_wide" OR slot_type[s] = "pa_wide *" | need_wide := TRUE) OD;
-      FOR j TO ncap DO (kind OF caps[j] = dk_binary64 | dbl := TRUE); (dims OF caps[j] = 0 AND kind OF caps[j] /= dk_none AND width OF caps[j] = 16 | need_wide := TRUE) OD;
+      FOR j TO ncap + nup DO (kind OF caps[j] = dk_binary64 | dbl := TRUE); (dims OF caps[j] = 0 AND kind OF caps[j] /= dk_none AND width OF caps[j] = 16 | need_wide := TRUE) OD;
       IF NOT ok THEN "!" + cl_w (refused_at)   # (no text: the instruction it has no form for) #
       ELSE
         REF [] CHAR out := HEAP [1 : 8192] CHAR; INT out_n := 0, out_cap := 8192;
         PROC emit = ([] STRING pieces) VOID: BEGIN append (out, out_n, out_cap, pieces); append (out, out_n, out_cap, nl) END;
+        PROC group = (STRING key) VOID: (fn | emit (("`G ", key, " c", cl_w (checks), "`")));   # (V8g) each once in a text put together #
+        IF NOT fn THEN
         emit ("#pragma OPENCL FP_CONTRACT OFF");
         IF dbl THEN emit ("#pragma OPENCL EXTENSION cl_khr_fp64 : enable") FI;
         emit (("/* PA/68: the body of the DPAR FOR loop at node ", cl_w (node OF rt), " (routine ", cl_w (r), "); checks: overflow ",
@@ -553,10 +593,12 @@ DEF
         emit ("#define PA_LOAD(T, b, o) (*(__global const T *)((b) + (o)))");
         emit ("#define PA_STORE(T, b, o) (*(__global T *)((b) + (o)))");
         emit ("#define PA_NOTE(m, q) (*((__global ulong *)((m) + 4) + (q)))");
-        emit ("#endif");
+        emit ("#endif")
+        FI;
         # the helpers: the host's (rt/c/pa68rt.h) where it may fail, with the flag in the place of the failure; the checks of the
           body's check set written in or left out (no test of a constant: a driver may warn of one, on the program's error stream) #
         STRING ovf = (ov | "*bad = 1; " | ""), nan_test = (rc | "isnan(x) || isinf(x)" | "isnan(x)");
+        group ("numbers");
         emit ("static long pa_fit(long v, int bits, int *bad) { ulong m = (1UL << bits) - 1UL, top = 1UL << (bits - 1); ulong u = (ulong)v & m;");
         emit (("  long r = (u & top) ? as_long(u | ~m) : as_long(u); ", (ov | "if (r != v) *bad = 1; " | "(void)bad; "), "return r; }"));
         emit (("static long pa_add(long a, long b, int *bad) { long r = as_long((ulong)a + (ulong)b); ", (ov | "if (((a ^ r) & (b ^ r)) < 0) *bad = 1; " | "(void)bad; "), "return r; }"));
@@ -577,6 +619,7 @@ DEF
         emit ("static long pa_entierf(float x, int *bad) { float f = floor(x); if (!(f >= -0x1p63f && f < 0x1p63f)) { *bad = 1; return 0; } return (long)f; }");
         emit ("static long pa_roundf(float x, int *bad) { float f = trunc(x + copysign(0x1.fffffep-2f, x)); if (!(f >= -0x1p63f && f < 0x1p63f)) { *bad = 1; return 0; } return (long)f; }");
         IF dbl THEN
+          group ("doubles"); (fn | emit ("#pragma OPENCL EXTENSION cl_khr_fp64 : enable"));
           emit (("static double pa_rd(double x, int *bad) { if (", nan_test, ") *bad = 1; return x; }"));
           emit ("static long pa_entier(double x, int *bad) { double f = floor(x); if (!(f >= -0x1p63 && f < 0x1p63)) { *bad = 1; return 0; } return (long)f; }");
           emit ("static long pa_round(double x, int *bad) { double f = trunc(x + copysign(0x1.fffffffffffffp-2, x)); if (!(f >= -0x1p63 && f < 0x1p63)) { *bad = 1; return 0; } return (long)f; }")
@@ -584,15 +627,18 @@ DEF
         COMMENT (V8b) the functions of bits and of 128-bit values, each group where the body applies one of it (an unused one would
           be compiled by every driver for nothing); the host's (rt/c/pa68rt.h: pa_shl, pa_elem, pa_bit, pa_wadd and the others) COMMENT
         IF need_shift THEN
+          group ("shift");
           emit ("static ulong pa_shl(ulong b, long n) { return n >= 64L || n <= -64L ? 0UL : n >= 0L ? b << n : b >> (-n); }")
         FI;
         IF need_place THEN
+          group ("place");
           emit (("static uchar pa_elem(long i, ulong width, ulong b, int *bad) { ulong at = width - (ulong)i; if (at >= width) { ", (bc | "*bad = 1; " | "(void)bad; "),
                  "return 0; } return (uchar)((b >> at) & 1UL); }"))
         FI;
-        IF need_bit THEN emit ("static ulong pa_bit(long n, long width) { return n >= 0L && n < width ? 1UL << n : 0UL; }") FI;
+        IF need_bit THEN group ("bit"); emit ("static ulong pa_bit(long n, long width) { return n >= 0L && n < width ? 1UL << n : 0UL; }") FI;
         IF need_wide THEN
-          emit ("typedef struct { ulong lo, hi; } pa_wide;");
+          group ("wide"); (parts | emit ("#ifndef PA_WIDE_TYPE"); emit ("#define PA_WIDE_TYPE"));
+          emit ("typedef struct { ulong lo, hi; } pa_wide;"); (parts | emit ("#endif"));
           emit ("static pa_wide pa_w(ulong hi, ulong lo) { pa_wide r; r.lo = lo; r.hi = hi; return r; }");
           emit ("static pa_wide pa_wof(long a) { return pa_w(a < 0L ? ~0UL : 0UL, (ulong)a); }");
           emit ("static int pa_wless(pa_wide a, pa_wide b) { return as_long(a.hi) < as_long(b.hi) || (a.hi == b.hi && a.lo < b.lo); }");
@@ -611,6 +657,7 @@ DEF
           emit (("static long pa_wfit(pa_wide a, int *bad) { ", (ov | "if (a.hi != (as_long(a.lo) < 0L ? ~0UL : 0UL)) *bad = 1; " | "(void)bad; "), "return as_long(a.lo); }"))
         FI;
         IF need_product THEN
+          group ("product");
           emit ("static pa_wide pa_wmul(pa_wide a, pa_wide b, int *bad) {");
           emit ("  ulong lo = a.lo * b.lo, hi = mul_hi(a.lo, b.lo) + a.lo * b.hi + a.hi * b.lo;");
           IF ov THEN   # the product of the magnitudes (that of the least integer is 2^127) beyond 2^127 - 1, or beyond 2^127 below 0 #
@@ -624,7 +671,7 @@ DEF
           emit ("  return pa_w(hi, lo);");
           emit ("}")
         FI;
-        IF need_wide_shift THEN   # (a distance of 64 is two shifts, as none may reach the width) #
+        IF need_wide_shift THEN group ("wideshift");   # (a distance of 64 is two shifts, as none may reach the width) #
           emit ("static pa_wide pa_wshl(pa_wide b, long n) {");
           emit ("  if (n >= 128L || n <= -128L) return pa_w(0UL, 0UL);");
           emit ("  if (n >= 64L) return pa_w(b.lo << (n - 64L), 0UL);");
@@ -641,6 +688,7 @@ DEF
           emit ("static int pa_wtest(pa_wide a, pa_wide b) { return ((a.hi & b.hi) | (a.lo & b.lo)) != 0UL; }")
         FI;
         IF need_quotient THEN
+          group ("quotient");
           emit ("static pa_wide pa_wdivide(pa_wide a, pa_wide b, pa_wide *rest) {   /* of magnitudes; b is not 0 */");
           emit ("  if ((a.hi | b.hi) == 0UL) { *rest = pa_w(0UL, a.lo % b.lo); return pa_w(0UL, a.lo / b.lo); }");
           emit ("  if (b.hi == 0UL && b.lo <= 0xffffffffUL) {   /* a digit of 64 bits, then two of 32: each rest is below b */");
@@ -673,6 +721,16 @@ DEF
           emit ("  return as_long(a.hi) < 0L && (r.hi | r.lo) != 0UL ? pa_wsub(y, r, &none) : r;");
           emit ("}")
         FI;
+        IF fn THEN   # (V8g) the block #
+          emit ("`K`");
+          emit (("  {   /* PA/68: the routine at node ", cl_w (node OF rt), " (routine ", cl_w (r), "); checks: overflow ", (ov | "on" | "off"), ", real ", (rc | "on" | "off"), ", bounds always */"));
+          FOR s TO ns DO (slot_type[s] /= "" | emit (("  ", slot_type[s], " ", slot (s), (s <= np | " = a`N`x" + cl_w (s) | ""), ";"))) OD;
+          emit (decl[1 : decl_n]);
+          emit (code[1 : code_n]);
+          emit ("  }");
+          emit (("pa_back", own, ":;"))
+        ELSE
+        (parts | emit ("`H`"));
         # the device function: the body routine, one iteration a call #
         emit ("static int pa_body(__constant uchar *rec, __global uchar *rows, __global uchar *res, long first, long last, long control, long k, long by) {");
         emit ("  int pa_bad = 0;");
@@ -709,8 +767,21 @@ DEF
         emit ("  ulong n = (ulong)(last - first) + 1UL;");
         emit ("  for (ulong j = get_global_id(0); j < n; j += get_global_size(0))");
         emit ("    if (pa_body(rec, rows, res, first, last, as_long((ulong)c0 + j * (ulong)by), first + (long)j, by) && pa_mark(flag, marks, j, n)) return;");
-        emit ("}");
-        out[1 : out_n]
+        emit ("}")
+        FI;
+        IF NOT fn THEN out[1 : out_n]
+        ELSE   # the functions of a block are its own by their checks: pa_add (...) of a unit with the check set 5 is pa_add_c5 (...) #
+          REF [] CHAR named = HEAP [1 : 2 * out_n] CHAR; INT nn := 0, at := 1; STRING tail = "_c" + cl_w (checks);
+          PROC word = (CHAR ch) BOOL: (ch >= "a" AND ch <= "z") OR (ch >= "0" AND ch <= "9") OR ch = "_" OR (ch >= "A" AND ch <= "Z");
+          WHILE at <= out_n DO
+            IF (at + 2 <= out_n | out[at] = "p" AND out[at + 1] = "a" AND out[at + 2] = "_" | FALSE) AND (at = 1 | TRUE | NOT word (out[at - 1])) THEN
+              WHILE (at <= out_n | word (out[at]) | FALSE) DO named[nn +:= 1] := out[at]; at +:= 1 OD;
+              IF (at <= out_n | out[at] = "(" | FALSE) THEN FOR q TO UPB tail DO named[nn +:= 1] := tail[q] OD FI
+            ELSE named[nn +:= 1] := out[at]; at +:= 1
+            FI
+          OD;
+          named[1 : nn]
+        FI
       FI
     END;
 

@@ -16,6 +16,9 @@ A program compiled natively with `--vec` carries an *entry* for every loop whose
 - the kind of the result's elements;
 - the captures of a chunk.
 
+A pure routine that the program uses as a value has an entry of its own
+([A loop that is handed a routine](#a-loop-that-is-handed-a-routine)).
+
 Without `--vec`, through C, and in the interpreters there is none.
 
 ### The start of a loop
@@ -49,6 +52,14 @@ In the device's shared memory where there is room, and otherwise on the heap. It
 - a row the body reads lies where the device does not reach it.
 
 Fresh pages of shared memory would make a loop on the host slower.
+
+### Few and long iterations
+
+A device is fast because it computes many iterations at a time. A single one takes it no less than it takes a processor.
+
+So in the model the iterations of a loop never take a device less than one of them took the host's thread.
+
+A loop with at most `margin` times as many iterations as there are workers therefore stays on the host.
 
 ### Loops the host was given
 
@@ -214,6 +225,106 @@ stream that no option stops.
 An instruction that one of the two modules has no form for gives no text of that kind. The loop then runs on the host
 where a device would need it.
 
+## A loop that is handed a routine
+
+A body may call a pure routine that it captures: a parameter of the routine around the loop, as in `map_real (a, f)`, or
+one that is declared there. Only the launch knows which routine it is.
+
+So `rt/c/pa68vec_hand.c` puts the texts together before the loop is offered. The result is an entry like any other, and
+neither the backends nor the scheduler tell the difference.
+
+### What is compiled
+
+With `--vec` every object has a table of its pure routines that are used as values (`pa_vecroutine` in
+`rt/c/pa68vec.h`), and registers it when it is loaded. A routine's line has
+
+- the address of its code, by which a routine value is recognised;
+- its texts, or the reason why it has none;
+- the kinds of its parameters and of its value;
+- what it reads around itself, and which routines it calls.
+
+The entry of a loop says of each call where the routine's value lies, and what goes in and comes out.
+
+### A block, not a function
+
+A routine stands in the text where it is called, as a block with its operands in variables. The drivers' compilers make
+the same machine code of it as of an expression written there.
+
+A function of the device's language would cost a call.
+
+The routine's names end in the number of the call, so that a routine may stand in one text twice.
+
+### The marks
+
+The compiler writes the texts in parts. Where something is put in, a mark stands between two backquotes, a character
+that neither language has:
+
+| Mark | What comes there |
+|---|---|
+| `H` | the functions that the blocks apply, each once |
+| `D` | the registers of the blocks (PTX) |
+| `P` | what the blocks load once, before the loop (PTX) |
+| `B1`, `B2` | the block of the text's first call, of its second |
+| `C1`, `C2` | the number of that call in the whole text |
+| `N` | the number of the block's own call |
+| `E`, `E+24` | a place in the text's own part of the launch's record |
+
+A routine's text has its functions, each behind a line `G` with a key, then its registers behind `D`, its loads behind
+`P`, and its block behind `K`.
+
+The key holds the checks: two routines with other checks have functions of their own.
+
+### What a routine reads
+
+Constants and rows around the routine go with the launch, as captures do. So do those that a body reads itself, where
+the optimiser has put a routine in place.
+
+The creator of the loop reads them when the loop starts, and writes them behind the loop's own captures. No frame is read
+later.
+
+So a launch that was given up may outlive the routine and everything around it.
+
+| The routine was made | Why what it reads is there when the loop starts |
+|---|---|
+| in the outermost range, or in a module elaborated once | the frame lasts for the run |
+| in a routine, and may outlive it | its values were kept with it on the heap |
+| in an activation that has not ended | the loop runs inside it |
+
+### What is remembered
+
+A text is kept by the loop and the routines it was handed, not by what these captured. Two closures of one routine text
+share it, and each launch has its own values.
+
+An object's table lies in its read-only data and is never unloaded. That holds for the inputs of a session too, so a
+routine declared again is another routine.
+
+### When the host keeps the loop
+
+If one of the routines has no text, the loop is the host's, and no device is asked.
+
+| The report says that the loop | |
+|---|---|
+| calls a routine, with the reason why no device runs that one | the reasons are those for bodies |
+| calls a routine that calls itself | also by way of others |
+| calls routines that call each other, too deep | the bound is 4 |
+| and its routines make too many calls | the bound is 8 in all |
+| and its routines capture too many values | 64, the bound of a launch |
+| and its routines capture too much | 8192 bytes in the launch's record, where a row takes the more the more dimensions it has |
+| calls a routine that was compiled without `--vec`, or that is not pure | |
+| calls a routine that has no value yet | the host fails there |
+| has been handed more lists of routines than it may have texts for | 64 for a loop, 256 for a program |
+
+A list has two routines or more. A loop that calls one routine is not bounded: it has as many texts as the program
+hands it routines.
+
+Each message names the loop by its place in the program, and the routine too where the reason lies in one. The report has
+sixteen of them, and says how many reasons more there were.
+
+### What it costs
+
+Every list of routines is a text that the driver compiles at its first launch. The choice between host and device does
+not count that.
+
 ## Devices with shared memory
 
 Such a device reads the captured rows where they lie, and writes the result where the program will find it. The
@@ -276,6 +387,9 @@ The limit is for waiting. The time that the driver's compiler takes counts neith
 
 With `host`, the values are the host's by construction. So that form tests the path: the reach, the plan, the wait, the
 marks. The other two test the text.
+
+`host` takes no loop that is [handed a routine](#a-loop-that-is-handed-a-routine). The program's own code reads the
+routine's surroundings from their frames, and a launch that was given up may outlive these.
 
 ### Compiling a text
 

@@ -1,0 +1,31 @@
+COMMENT one loop that is handed seventy-two routines, one after the other: a loop with one routine has as many texts as the program
+  hands it routines, and the bound of a loop's lists does not count it COMMENT
+BEGIN
+  INT n = 1500; INT h := 0;
+  VEC [1 : n] INT a; FOR i TO n DO a[i] := i * 13 MOD 997 OD;
+  PURE PROC over = ([] INT r, PURE PROC (INT) INT f) [] INT: DPAR FOR i FROM LWB r TO UPB r DO f (r[i]) + i OD;
+  [] PURE PROC (INT) INT fs = (
+    (INT x) INT: x * 2 + 1, (INT x) INT: (x > 14 | x - 2 | x + 2), (INT x) INT: x * 4 + 3, (INT x) INT: (x > 28 | x - 4 | x + 4),
+    (INT x) INT: x * 1 + 5, (INT x) INT: (x > 42 | x - 6 | x + 6), (INT x) INT: x * 3 + 7, (INT x) INT: (x > 56 | x - 8 | x + 8),
+    (INT x) INT: x * 5 + 9, (INT x) INT: (x > 70 | x - 10 | x + 10), (INT x) INT: x * 2 + 11, (INT x) INT: (x > 84 | x - 12 | x + 12),
+    (INT x) INT: x * 4 + 13, (INT x) INT: (x > 98 | x - 14 | x + 14), (INT x) INT: x * 1 + 15, (INT x) INT: (x > 112 | x - 16 | x + 16),
+    (INT x) INT: x * 3 + 17, (INT x) INT: (x > 126 | x - 18 | x + 18), (INT x) INT: x * 5 + 19, (INT x) INT: (x > 140 | x - 20 | x + 20),
+    (INT x) INT: x * 2 + 21, (INT x) INT: (x > 154 | x - 22 | x + 22), (INT x) INT: x * 4 + 23, (INT x) INT: (x > 168 | x - 24 | x + 24),
+    (INT x) INT: x * 1 + 25, (INT x) INT: (x > 182 | x - 26 | x + 26), (INT x) INT: x * 3 + 27, (INT x) INT: (x > 196 | x - 28 | x + 28),
+    (INT x) INT: x * 5 + 29, (INT x) INT: (x > 210 | x - 30 | x + 30), (INT x) INT: x * 2 + 31, (INT x) INT: (x > 224 | x - 32 | x + 32),
+    (INT x) INT: x * 4 + 33, (INT x) INT: (x > 238 | x - 34 | x + 34), (INT x) INT: x * 1 + 35, (INT x) INT: (x > 252 | x - 36 | x + 36),
+    (INT x) INT: x * 3 + 37, (INT x) INT: (x > 266 | x - 38 | x + 38), (INT x) INT: x * 5 + 39, (INT x) INT: (x > 280 | x - 40 | x + 40),
+    (INT x) INT: x * 2 + 41, (INT x) INT: (x > 294 | x - 42 | x + 42), (INT x) INT: x * 4 + 43, (INT x) INT: (x > 308 | x - 44 | x + 44),
+    (INT x) INT: x * 1 + 45, (INT x) INT: (x > 322 | x - 46 | x + 46), (INT x) INT: x * 3 + 47, (INT x) INT: (x > 336 | x - 48 | x + 48),
+    (INT x) INT: x * 5 + 49, (INT x) INT: (x > 350 | x - 50 | x + 50), (INT x) INT: x * 2 + 51, (INT x) INT: (x > 364 | x - 52 | x + 52),
+    (INT x) INT: x * 4 + 53, (INT x) INT: (x > 378 | x - 54 | x + 54), (INT x) INT: x * 1 + 55, (INT x) INT: (x > 392 | x - 56 | x + 56),
+    (INT x) INT: x * 3 + 57, (INT x) INT: (x > 406 | x - 58 | x + 58), (INT x) INT: x * 5 + 59, (INT x) INT: (x > 420 | x - 60 | x + 60),
+    (INT x) INT: x * 2 + 61, (INT x) INT: (x > 434 | x - 62 | x + 62), (INT x) INT: x * 4 + 63, (INT x) INT: (x > 448 | x - 64 | x + 64),
+    (INT x) INT: x * 1 + 65, (INT x) INT: (x > 462 | x - 66 | x + 66), (INT x) INT: x * 3 + 67, (INT x) INT: (x > 476 | x - 68 | x + 68),
+    (INT x) INT: x * 5 + 69, (INT x) INT: (x > 490 | x - 70 | x + 70), (INT x) INT: x * 2 + 71, (INT x) INT: (x > 504 | x - 72 | x + 72));
+  FOR k TO UPB fs DO
+    PURE PROC (INT) INT f = fs[k]; [] INT r = over (a, f);
+    h := (h * 31 + r[1]) MOD 1000003; h := (h * 31 + r[700]) MOD 1000003; h := (h * 31 + r[n]) MOD 1000003
+  OD;
+  print ((whole (UPB fs, 0), " ", whole (h, 0), newline))
+END

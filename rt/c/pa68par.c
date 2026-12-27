@@ -2153,12 +2153,25 @@ static void dpar_for(pa_dpar_for_args *a, const void *dev, void *row, const void
 void pa_x_dpar_for(const pa_dpar_for_args *a) { dpar_for((pa_dpar_for_args *)a, NULL, NULL, NULL); }   /* (dev NULL: a is not written) */
 extern int pa_x_vec_body(void *args, const void *dev, int64_t done, double ns_each, void *row, const void *desc, int64_t **marks, int64_t *count) __attribute__((weak));   /* (V7b) the layer, where a program has it */
 extern void pa_x_vec_redone(const void *dev, int64_t count, int64_t ns) __attribute__((weak));
+#define PA_VECBODY_PARTS 3       /* (rt/c/pa68vec.h) an entry whose texts are put together first */
+#define PA_VEC_HAND_ROOM 8192
+extern const void *pa_x_vec_hand(void *a, const void *dev, char *room, size_t bytes) __attribute__((weak));   /* (V8g) */
 uint8_t pa_vec_bodies = 0;   /* (V7b) a device that runs bodies is attached and ready (the layer raises it with pa_vec_on): only then
                                 does a loop with an entry measure its first chunk with one worker and ask the layer (a device
                                 that runs no bodies costs a loop nothing) */
 /* (V7b) a loop with an entry: its arguments (the record in the creator's frame, which the layer may give a row of the
    host's: results), the entry, the descriptor of the result row the program holds and its elements' descriptor */
-void pa_x_dpar_for_dev(pa_dpar_for_args *a, const void *dev, void *row, const void *desc) { dpar_for(a, dev && pa_vec_bodies && pa_x_vec_body ? dev : NULL, row, desc); }
+static __attribute__((noinline)) void dpar_for_parts(pa_dpar_for_args *a, const void *dev, void *row, const void *desc) {
+  pa_dpar_for_args longer = *a; _Alignas(16) char room[PA_VEC_HAND_ROOM];
+  dev = pa_x_vec_hand(&longer, dev, room, sizeof room); dpar_for(dev ? &longer : a, dev, row, desc);
+}
+/* (V8g) a body that calls what its loop was handed, or that reads frames further out: its entry is put together first, and the loop runs
+   with that entry and the longer record (rt/c/pa68vec_hand.c); without one it is the host's */
+void pa_x_dpar_for_dev(pa_dpar_for_args *a, const void *dev, void *row, const void *desc) {
+  if (!dev || !pa_vec_bodies || !pa_x_vec_body) dpar_for(a, NULL, row, desc);
+  else if (*(const int32_t *)dev == PA_VECBODY_PARTS && pa_x_vec_hand) dpar_for_parts(a, dev, row, desc);
+  else dpar_for(a, dev, row, desc);
+}
 /* the group grows by m tasks: so far it had the one, which has ended, and nothing else holds it; room: for chunks split from
    them (X159: run_parts) */
 static void grow_group(pa_group *g, int64_t m, int64_t room) {

@@ -1,0 +1,8 @@
+pure_primitive.a68:9:16: error E-MODE-3: PROC (REAL) REAL is an unqualified routine value and never becomes PURE PROC (REAL) REAL (Foundation 2.13.4); a routine text that calls it is one: (REAL x) REAL: sqrt (x)
+pure_primitive.a68:10:21: error E-MODE-3: PROC (LONG REAL) LONG REAL is an unqualified routine value and never becomes PURE PROC (LONG REAL) LONG REAL (Foundation 2.13.4); a routine text that calls it is one: (LONG REAL x) LONG REAL: longsin (x)
+pure_primitive.a68:11:29: error E-MODE-3: PROC (REAL) REAL is an unqualified routine value and never becomes PURE PROC (REAL) REAL (Foundation 2.13.4); a routine text that calls it is one: (REAL x) REAL: cos (x)
+pure_primitive.a68:12:26: error E-MODE-3: PROC (REAL) REAL is an unqualified routine value and never becomes PURE PROC (REAL) REAL (Foundation 2.13.4); a routine text that calls it is one: (REAL x) REAL: ln (x)
+pure_primitive.a68:12:30: error E-MODE-3: PROC (REAL) REAL is an unqualified routine value and never becomes PURE PROC (REAL) REAL (Foundation 2.13.4); a routine text that calls it is one: (REAL x) REAL: exp (x)
+pure_primitive.a68:13:21: error E-MODE-3: PROC (INT) CHAR is an unqualified routine value and never becomes PURE PROC (INT) CHAR (Foundation 2.13.4)
+pure_primitive.a68:15:16: error E-MODE-3: PROC (REAL) REAL is an unqualified routine value and never becomes PURE PROC (REAL) REAL (Foundation 2.13.4)
+pure_primitive.a68:16:21: error E-MODE-3: PROC (REAL) REAL is an unqualified routine value and never becomes PURE PROC (REAL, INT, INT) [] CHAR (Foundation 2.13.4)

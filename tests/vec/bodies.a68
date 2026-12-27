@@ -14,9 +14,9 @@ BEGIN
   STRING word = "abcdefgh";
   BOOL flag = TRUE; CHAR mark = "x";
   STRUCT (REAL x, REAL y) pt = (1.0, 2.0);
-  PURE PROC twice = (REAL x) REAL: x * 2.0 + 1.0;
-  PURE PROC fact = (INT j) INT: (j <= 1 | 1 | j * fact (j - 1));
-  PURE PROC (REAL) REAL c_floor = NEST PURE C "floor";
+  PURE PROC twice = (REAL x) REAL: x * 2.0 + 1.0;   # V7: eligible #
+  PURE PROC fact = (INT j) INT: (j <= 1 | 1 | j * fact (j - 1));   # V7: eligible #
+  PURE PROC (REAL) REAL c_floor = NEST PURE C "floor";   # V7: no, a call of C #
 
   # ---- in: what a device can run ---- #
   [] REAL r1 = DPAR FOR i TO n DO a[i] * k + 1.0 OD;   # V7: eligible #
@@ -42,8 +42,8 @@ BEGIN
   [] SHORT REAL r25 = DPAR FOR i TO n DO SHORT REAL x = SHORTEN a[i]; x * x + x / SHORT 2.0 OD;   # V7: eligible #
 
   # ---- in with the optimiser only: what it puts in place ---- #
-  [] REAL r21 = DPAR FOR i TO n DO twice (a[i]) OD;   # V7: plain no, a captured value of a mode no device holds; opt eligible #
-  [] REAL r22 = DPAR FOR i TO n DO PROC (REAL) REAL g = sqrt; g (a[i]) OD;   # V7: plain no, a load of a frame further out; opt eligible #
+  [] REAL r21 = DPAR FOR i TO n DO twice (a[i]) OD;   # V7: eligible #
+  [] REAL r22 = DPAR FOR i TO n DO PROC (REAL) REAL g = sqrt; g (a[i]) OD;   # V7: plain no, a call of a routine; opt eligible #
   [] INT r23 = DPAR FOR i TO n DO PROC g = (INT j) INT: j + 1; g (i) OD;   # V7: plain no, a call of a routine; opt eligible #
   [] REAL r24 = DPAR FOR i TO n DO [] REAL b = a; b[i] OD;   # V7: plain no, a value kept in a slot that a device does not hold; opt eligible #
 
@@ -86,7 +86,7 @@ BEGIN
   [] REAL o10 = DPAR FOR i TO n DO [] REAL t = (a[i], 1.0); t[1] OD;   # V7: no, storage made on the host #
   [] INT o11 = DPAR FOR i TO n DO [] BOOL bb = bs[i]; (bb[64] | 1 | 0) OD;   # V7: no, a widening no device makes #
   [] REAL o13 = DPAR FOR i TO n DO SHORTEN (LENG a[i] * LENG 2.0) OD;   # V7: no, a value of a mode no device holds #
-  [] INT o14 = DPAR FOR i TO n DO fact (i MOD 5) OD;   # V7: plain no, a captured value of a mode no device holds; opt no, a load of a frame further out #
+  [] INT o14 = DPAR FOR i TO n DO fact (i MOD 5) OD;   # V7: eligible #
   [] REAL o15 = DPAR FOR i TO n DO c_floor (a[i] / 3.0) OD;   # V7: no, a call of C #
   [] REAL o16 = DPAR FOR i TO n DO x OF pt * a[i] OD;   # V7: no, a captured value of a mode no device holds #
   [] STRING o17 = DPAR FOR i TO n DO "x" * i OD;   # V7: no, an operation of the standard environment no device does #

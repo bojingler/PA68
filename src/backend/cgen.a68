@@ -1594,7 +1594,7 @@ DEF
     [] INT vsite = BEGIN [1 : UPB vfacts] INT v; FOR s TO UPB vfacts DO v[s] := instr OF vfacts[s] OD; v END;
     # (V7a) what DEVSUBSET says of the routine a consumer that is a body names, as natively: format 3 where a table has one #
     BOOL any_body = BEGIN BOOL any := FALSE; FOR s TO UPB vfacts DO FOR q TO UPB uses OF vfacts[s] DO IF kind OF (uses OF vfacts[s])[q] = vu_body THEN any := TRUE FI OD OD; any END;
-    [] Verdict verdicts = (any_body | body_verdicts (instrs, routines, extra, symbols, t, (INT nd) INT: bits_at (nd)) | BEGIN [1 : 0] Verdict none; none END);   { (X222) by the node's checks }
+    [] Verdict verdicts = (any_body | body_verdicts (instrs, routines, extra, symbols, t, (INT nd) INT: bits_at (nd), FALSE, FALSE, BEGIN [1 : 0] INT none; none END) | BEGIN [1 : 0] Verdict none; none END);   { (X222) by the node's checks }
     PROC vec_referents = (BOOL whole) [] BOOL:
       BEGIN [1 : UPB vsite] BOOL v;
             FOR s TO UPB vsite DO INT rm = referent (mode OF instrs[vsite[s]]); v[s] := (whole | vec_plain (t, rm) | vec_placeable (t, rm)) OD;

@@ -87,6 +87,38 @@ TEXT_BODIES = dict({p: "1: 1 done on a device;" for p in ["body_map", "body_shor
                    body_afresh=("1: 1 done on a device;", "8: 8 done on a device;"))
 TEXT_BODIES_M0 = dict(TEXT_BODIES, body_rows2d="3: 3 done on a device;", body_rows3d="3: 3 done on a device;", body_forms_wide="12: 12 done on a device;",
                       body_wide_mixed="5: 5 done on a device;")
+# (V8g) loops that are handed routines: which of them the launch finds a text for, whole, and why the others stay.  In shared memory a
+# row that a routine reads, or that a parameter names, is a copy on the heap; with memory of its own a device reaches what is on the heap
+HANDED = ["body_handed", "body_handed_env", "body_handed_many", "body_handed_tasks", "body_handed_fail", "body_handed_none", "body_handed_formats", "body_handed_ones", "body_handed_twelve", "body_handed_ends", "handed", "handed_calls"]
+TEXT_BODIES.update(body_handed="28: 11 done on a device; 17 a row no device reaches;", body_handed_env=("19: 6 done on a device; 13 a row no device reaches;", "19: 2 done on a device; 17 a row no device reaches;"),
+                   body_handed_many=("104: 104 done on a device;", "104: 64 done on a device; 40 a row no device reaches;"), body_handed_tasks="96: 96 a row no device reaches;",
+                   body_handed_fail=("3: 1 done but for marked iterations; 2 a row no device reaches;", "3: 3 a row no device reaches;"), body_handed_none="2: 2 done on a device;", body_handed_formats="4: 4 done on a device;", body_handed_ones="72: 72 done on a device;", body_handed_twelve="2: 2 done on a device;", body_handed_ends="5: 1 done on a device; 4 a row no device reaches;", handed=None, handed_calls=None)
+TEXT_BODIES_M0.update(body_handed="28: 28 done on a device;", body_handed_env="19: 19 done on a device;", body_handed_many="104: 104 done on a device;", body_handed_tasks="96: 96 done on a device;",
+                      body_handed_fail="3: 1 done on a device; 2 done but for marked iterations;", body_handed_none="2: 2 done on a device;", body_handed_formats="4: 4 done on a device;", body_handed_ones="72: 72 done on a device;", body_handed_twelve="2: 2 done on a device;", body_handed_ends="5: 5 done on a device;", handed=("10: 10 done on a device;", "11: 11 done on a device;"),
+                      handed_calls=("9: 9 done on a device;", "11: 11 done on a device;"))
+# (the review of V8g, F1) the host form runs the loop's own code, which reaches what the routines read through a frame: it takes no such loop.
+# With the optimiser some loops have their routines in place, and are bodies like any other
+UNTAKEN = dict({"body_handed" + p: "%d: %d no device takes its text;" % (n, n) for p, n in (("_env", 19), ("_tasks", 96), ("_none", 2), ("_ones", 72), ("_twelve", 2), ("_ends", 5))},
+               body_handed=("28: 28 no device takes its text;", "28: 9 done on a device; 3 a row no device reaches; 16 no device takes its text;"),
+               body_handed_many=("104: 104 no device takes its text;", "104: 27 a row no device reaches; 77 no device takes its text;"),
+               body_handed_fail=("3: 3 no device takes its text;", "3: 1 a row no device reaches; 2 no device takes its text;"),
+               body_handed_formats=("4: 4 no device takes its text;", "4: 4 done on a device;"))
+def handed_line(texts, kept): return r"loops with routines: texts put together %d; loops the host kept for what they were handed %d$" % (texts, kept)
+def handed_why(line, col, what, times=1): return r"the loop at \S*:%d:%d%s \(%d\)$" % (line, col, what, times)
+HANDED_SAID = {   # what the report says besides: without the optimiser, with it (its copies of a routine have the routines in place)
+    "body_handed": ([handed_line(23, 0)], [handed_line(11, 0)]), "body_handed_env": ([handed_line(5, 0)], [handed_line(5, 0)]), "body_handed_fail": ([handed_line(3, 0)], [handed_line(2, 0)]),
+    "body_handed_many": ([handed_line(104, 80), r"it has been handed more lists of routines than it may have texts for \(80\)$"], [handed_line(77, 80), r"it has been handed more lists of routines than it may have texts for \(80\)$"]),
+    "body_handed_tasks": ([handed_line(2, 1)], [handed_line(2, 1)]),
+    "body_handed_ones": ([handed_line(72, 0)],) * 2,
+    "body_handed_none": ([handed_line(2, 1), r"the loop at \S*:4:66: a routine that has no value yet is called \(1\)$"],) * 2,
+    "handed": ([handed_line(7, 5), handed_why(7, 70, r" calls the routine rows at \S*:30:20: a name made in the body that is no variable of a plain value"), handed_why(7, 70, r" calls the routine fact at \S*:31:20: it calls itself"),
+                handed_why(7, 70, r" calls the routine wave at \S*:32:20: an operation of the standard environment no device does \(sin\)"), handed_why(7, 70, r" calls the routine at \S*:33:33: a call of C"),
+                handed_why(7, 70, r" calls the routine longer at \S*:35:22: a value of a mode no device holds \(real leng\)")], [handed_line(6, 1), handed_why(7, 70, r" calls the routine fact at \S*:31:20: it calls itself")]),
+    "handed_calls": ([handed_line(9, 4), handed_why(6, 70, r" calls the routine d1 at \S*:14:18: it is called by routines that call each other, more than 4 deep"),
+                      handed_why(6, 70, r": it and the routines it was handed make more than 8 calls"), handed_why(6, 70, r" calls the routine down at \S*:25:20: it calls itself"),
+                      handed_why(6, 70, r" calls the routine at \S*:30:16: an operation of the standard environment no device does \(sin\)")],
+                     [handed_line(8, 2), handed_why(6, 70, r" calls the routine down at \S*:25:20: it calls itself"),
+                      handed_why(6, 70, r" calls the routine at \S*:30:16: an operation of the standard environment no device does \(sin\)")])}
 def line_of_bodies(entry, opt): return entry[bool(opt)] if isinstance(entry, tuple) else entry   # (a pair: without the optimiser, with it)
 FORMS = ["body_forms", "body_forms_checked", "body_forms_wide", "body_forms_wide_checked", "body_wide_mixed", "body_names", "body_blank", "body_afresh"]
 def configs():   # ((V7c, the review's F3) the configurations of the text forms count every loop of their programs)
@@ -113,6 +145,28 @@ def configs_listed():
         # access held to the launch's places, a signed overflow trapping), and with memory of its own (the layer packs and copies)
         Config("bodies by their text", "body_oclc", BODIES_OK + ["body_over_min", "body_short_wrap", "body_round32", "body_rows2d", "body_rows3d", "body_rows_empty"], tune="always", want={"native": [BODY_DONE, r"launches' faults 0;"]}, never={"c": [BODIES]},
                log_want={"native": [r"^pa68 sched: body k=[1-9]"]}),
+        # (V8g) loops that are handed routines, the text of each put together at the launch: every form, few and many workers, the stress
+        *[Config("bodies by their text, handed routines, %s, %s workers%s" % (r, w, ", the collector's stress" if g else ""), r, HANDED if r == "body_oclc_copies" else HANDED[:10], tune="always",
+                 counts=TEXT_BODIES_M0 if r == "body_oclc_copies" else UNTAKEN if r == "body" else None,
+                 env=dict(QUICK, PA68_WORKERS=w, **({"PA68_GC": "stress,poison"} if g else {})), paths=("native",), limit=600)
+          for r, w, g in (("body_oclc", "4", 0), ("body_oclc", "128", 0), ("body_oclc", "4", 1), ("body_oclc_copies", "1", 0), ("body_oclc_copies", "4", 0), ("body_oclc_copies", "128", 0), ("body_oclc_copies", "4", 1), ("body_strict", "4", 0), ("body", "4", 0))],
+        # (V8g) the work of the routines counts with the loop's own where the model decides
+        Config("the model and the work of a routine that is handed to a loop", "body_integers", ["body_handed_model"], tune="model", env={"PA68_WORKERS": "1"}, paths=("native",),
+               counts={"body_handed_model": "2: 1 done on a device; 1 the model chose the host;"}),
+        # (V8g) the formats that the routines need count with the loop's own, whichever of them is handed to it
+        Config("bodies: a device without the formats of a routine", "body_oclc_b32", ["body_handed_formats"], tune="always", counts={"body_handed_formats": "4: 2 done on a device; 2 no device does it exactly;"}, env=QUICK, paths=("native",)),
+        # (V8g) what a routine reads is kept with a launch that was given up, and nothing of a frame is read behind the launch
+        # (the review, F1: on the forms that run a text; body_handed_gone gives the storage of the frames that ended other contents, by four
+        # million blocks: too many for a collection at each)
+        *[Config("bodies: a launch given up keeps what a routine reads%s%s" % (f, w), r, ["body_handed_late"] + ["body_handed_gone"] * ("stress" not in w), tune="always,min_shared=0,launch_limit=0.05", env=dict(QUICK, PA68_WORKERS="16", **g),
+                 want={"native": [r"bodies 1: 1 a device did not end in time;", r"launches kept with their storage after the offer stopped waiting: 1, given back: 1"]}, never={"native": [r"FREED BEFORE"]}, paths=("native",), limit=600)
+          for f, r in (("", "body_lag_text"), (", copies", "body_lag_copies")) for w, g in (("", {}), (", poison", {"PA68_GC": "poison"}), (", the collector's stress", {"PA68_GC": "stress,poison"}))],
+        Config("bodies: a loop with routines is not run by the program's code", "body_lag", ["body_handed_late", "body_handed_gone"], tune="always,min_shared=0,launch_limit=0.05", env=dict(QUICK, PA68_WORKERS="16"),
+               want={"native": [r"bodies 1: 1 no device takes its text;"]}, never={"native": [r"launches kept with their storage"]}, paths=("native",)),
+        # (the review, F2) ten long pieces of a kernel of the library are the host's at eight workers, a thousand short ones are not: an iteration
+        # takes no device less than it takes a processor
+        Config("the model and a loop of few and long iterations", "body_cores", ["body_kernels"], tune="model", env={"PA68_WORKERS": "8"}, paths=("native",),
+               want={"native": [r"bodies 2: 1 done on a device; 1 the model chose the host;"]}),
         Config("bodies by their text, given back by the flag", "body_oclc", BODIES_FLAG + ["body_bounds", "body_short_overflow", "body_short_product", "body_leng_inf", "body_leng_bits"], tune="always",
                want={"native": [BODY_FLAG]}, never={"native": [BODY_DONE]}),
         # (V8a) the marks: one, none, the last, as many as there is room for and one more, near each other and scattered over the
@@ -702,6 +756,7 @@ def main():
     for d in a.programs.split(","):
         for f in os.listdir(os.path.abspath(d)):
             if f.endswith(".a68"): assert f[:-4] not in where_of, "two programs named " + f; where_of[f[:-4]] = os.path.abspath(d)
+    for n in ("handed", "handed_calls"): where_of[n] = os.path.abspath("tests/vec")   # (V8g: programs that every engine runs too)
     scratch = tempfile.mkdtemp(prefix="vec-check.", dir=os.environ.get("TMPDIR"))
     check_verified(s0, records)
     names = sorted(where_of)
@@ -709,7 +764,7 @@ def main():
     def compile_one(job):
         name, path, opt = job
         progs = where_of[name]; src = os.path.join(progs, name + ".a68")
-        extra = open(os.path.join(progs, name + ".flags")).read().split() if os.path.exists(os.path.join(progs, name + ".flags")) else []
+        extra = open(os.path.join(progs, name + ".flags")).read().split() if os.path.exists(os.path.join(progs, name + ".flags")) else ["--vec=sim:/dev/null"] if name.startswith("handed") else []
         exe = os.path.join(scratch, f"{name}.{path}{'.opt' if opt else ''}")
         p = run_limited([os.path.join(s0, "pa68nc" if path == "native" else "pa68cc")] + a.flags.split() + ["--gnu", "--standard", a.gnu] + extra + (["--opt"] if opt else []) + [src, "-o", exe], 900)
         if p.returncode != 0: fail(f"{name} ({path}{' --opt' if opt else ''}): the compilation ended with {p.returncode}: {p.stderr[-300:]!r}")
@@ -786,6 +841,8 @@ def main():
             else:
                 line = line_of_bodies(c.counts[n], opt)
                 if line is not None and got != [line]: fail(f"{where}: the report's line of bodies is {got!r}, not {line!r}")
+            for w in HANDED_SAID.get(n, ([], []))[bool(opt)]:
+                if not re.search(w, report, re.M): fail(f"{where}: the report has no line like {w!r}:\n{report}")
         for m in re.findall(r"modelled time ([0-9.e+-]+) s", report):   # (a launch run from a record that is no launch: F1)
             if float(m) > 100: fail(f"{where}: the device's modelled time is {m} s")
         on = [int(x) for x in re.findall(r"granules on the device (\d+)", report)]

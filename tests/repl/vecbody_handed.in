@@ -1,0 +1,19 @@
+INT n = 3000
+VEC [1 : n] INT a
+FOR i TO n DO a[i] := i * 7 MOD 101 OD
+PROC through = (PURE PROC (INT) INT f) INT: BEGIN [] INT r = DPAR FOR i TO n DO f (a[i]) OD; INT s := 0; FOR i TO n DO s := (s * 31 + r[i]) MOD 1000003 OD; s END
+through ((INT x) INT: x + 1)
+through ((INT x) INT: x + 2)
+INT k = 5
+PURE PROC g = (INT x) INT: x * k
+through (g)
+PURE PROC g = (INT x) INT: x * k + 1
+through (g)
+INT zero = 0
+PURE PROC failing = (INT x) INT: k OVER (x - 50 + zero)
+through (failing)
+through (g)
+BEGIN PURE PROC lost = (INT x) INT: x - k; print ((through (lost), newline)); print ((k OVER zero, newline)) END
+through ((INT x) INT: x - k)
+PROC nested = (INT m) INT: through ((INT x) INT: g (x) - m)
+nested (3) + nested (4)

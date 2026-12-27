@@ -1,0 +1,36 @@
+COMMENT handed_calls.a68 (V8g): routines that a loop is handed and that call others: what a device runs of them, to four deep and to eight calls in
+  all.  Which routine is called the launch tells: the values are the same on every engine, the counts are in tests/tools/vec-check.py COMMENT
+BEGIN
+  INT n = 500; REAL s := 0.0;
+  VEC [1 : n] REAL a; FOR i TO n DO a[i] := i * 0.25 OD; REAL c = 0.5;
+  PURE PROC map = ([] REAL x, PURE PROC (REAL) REAL f) [] REAL: DPAR FOR i FROM LWB x TO UPB x DO f (x[i]) OD;   # V7: plain eligible; opt copied #
+  PROC sum = ([] REAL x) VOID: FOR i FROM LWB x TO UPB x DO s := s * 0.999 + x[i] OD;
+  # a helper, called twice by one routine and by another #
+  PURE PROC half = (REAL x) REAL: x * c;   # V7: eligible #
+  PURE PROC both = (REAL x) REAL: half (x) + half (x + 1.0);   # V7: eligible #
+  PURE PROC once = (REAL x) REAL: (x > 60.0 | half (x) | x);   # V7: eligible #
+  sum (map (a, both)); sum (map (a, once)); sum (map (a, half));
+  # four deep, and five #
+  PURE PROC d1 = (REAL x) REAL: x + 1.0;   # V7: eligible #
+  PURE PROC d2 = (REAL x) REAL: d1 (x) * 1.5;   # V7: eligible #
+  PURE PROC d3 = (REAL x) REAL: d2 (x) - 0.25;   # V7: eligible #
+  PURE PROC d4 = (REAL x) REAL: d3 (x) * d1 (x);   # V7: eligible #
+  PURE PROC d5 = (REAL x) REAL: d4 (x) + 2.0;   # V7: eligible #
+  sum (map (a, d4)); sum (map (a, d5));
+  # more than eight calls #
+  PURE PROC four = (REAL x) REAL: d1 (x) + d1 (x * 2.0) + d1 (x * 3.0) + d1 (x * 4.0);   # V7: eligible #
+  PURE PROC eight = (REAL x) REAL: four (x) - four (x + 1.0);   # V7: eligible #
+  sum (map (a, four)); sum (map (a, eight));
+  # a routine that meets itself, and two that meet each other #
+  PURE PROC down = (REAL x) REAL: (x < 1.0 | x | down (x - 1.0));   # V7: eligible #
+  sum (map (a[1 : 60], down));
+  # made of others: the routine that is called is a value that the called one has kept, another one at each call #
+  PROC after = (PURE PROC (REAL) REAL f, g) VOID: sum (map (a, (REAL x) REAL: f (g (x))));   # V7: eligible #
+  after (half, d1); after (d1, half); after (d2, d2);
+  after (half, (REAL x) REAL: sin (x));   # V7: no, an operation of the standard environment no device does #
+  # a value without a call of its operands, and failures that lie in the called routine #
+  PURE PROC quotient = (REAL x) REAL: 1.0 / (x - 3.0);   # V7: eligible #
+  PURE PROC safe = (REAL x) REAL: (x = 3.0 | 0.0 | quotient (x));   # V7: eligible #
+  sum (map (a, safe));
+  print ((fixed (s, 0, 6), newline))
+END

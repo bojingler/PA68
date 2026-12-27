@@ -1,0 +1,42 @@
+COMMENT handed.a68 (V8g): routines that a loop is handed, and what a device can do of them.  Every routine that is used as a value and every body
+  has its verdict in a comment on the line where it begins (tests/tools/devtext-check.py); the values are the same on every engine COMMENT
+BEGIN
+  INT n = 600; REAL s := 0.0; INT h := 0;
+  HEAP [1 : n] REAL a; FOR i TO n DO a[i] := i * 0.25 OD; HEAP [1 : n] INT b; FOR i TO n DO b[i] := i * 7 MOD 101 OD;
+  REAL c = 0.5; [] REAL w = a[3 : 9]; [] INT few = b[1 : 20]; INT many = 17; BOOL up = TRUE;
+  PURE PROC map = ([] REAL x, PURE PROC (REAL) REAL f) [] REAL: DPAR FOR i FROM LWB x TO UPB x DO f (x[i]) OD;   # V7: plain eligible; opt copied #
+  PURE PROC fold = ([] INT x, PURE PROC (INT, INT) INT f, PURE PROC (INT) BOOL p) [] INT: DPAR FOR i FROM LWB x TO UPB x DO (p (x[i]) | f (x[i], i) | -1) OD;   # V7: eligible #
+  PURE PROC times = (INT m, PURE PROC INT f) [] INT: DPAR FOR i TO m DO f + i OD;   # V7: eligible #
+  PROC sum = ([] REAL x) VOID: FOR i FROM LWB x TO UPB x DO s +:= x[i] OD;
+  PROC add = ([] INT x) VOID: FOR i FROM LWB x TO UPB x DO h := (h * 31 + x[i]) MOD 1000003 OD;
+
+  # ---- in: plain values in, a plain value out ---- #
+  PURE PROC square = (REAL x) REAL: x * x + 1.0;   # V7: eligible #
+  PURE PROC near = (REAL x) REAL:   # V7: eligible #
+    IF x > 100.0 THEN x * c ELSE x + w[2] + UPB w FI;
+  PURE PROC steps = (INT x, INT i) INT: BEGIN INT t := x; FOR j TO i MOD 5 DO t := (t * 3 + few[j]) MOD many OD; t END;   # V7: eligible #
+  PURE PROC odd = (INT x) BOOL: ODD x = up;   # V7: eligible #
+  sum (map (a, square)); sum (map (a, near)); add (fold (b, steps, odd));
+  sum (map (a, (REAL x) REAL: sqrt (x)));   # V7: eligible #
+  add (fold (b, (INT x, INT y) INT: x OVER 3 - y, (INT x) BOOL: x > 50));   # V7: eligible #
+  add (times (30, INT: many * 2));   # V7: eligible #
+  # a routine made for a call of another one: what it reads is an activation's #
+  PROC scaled = (REAL k) VOID: sum (map (a, (REAL x) REAL: x * k));   # V7: eligible #
+  scaled (2.0); scaled (3.0);
+  # picked where the call stands, not in the body #
+  [] PURE PROC (REAL) REAL two = (square, near); sum (map (a, two[2])); sum (map (a, (n > 5 | square | near)));
+
+  # ---- out: the host computes these loops ---- #
+  PURE PROC rows = (REAL x) REAL: BEGIN [1 : 3] REAL t; FOR j TO 3 DO t[j] := x * j OD; t[1] + t[3] END;   # V7: no, a name made in the body that is no variable of a plain value #
+  PURE PROC fact = (REAL x) REAL: (x < 2.0 | 1.0 | x / 2.0 * fact (x - 1.0) / x);   # V7: eligible #
+  PURE PROC wave = (REAL x) REAL: sin (x);   # V7: no, an operation of the standard environment no device does #
+  PURE PROC (REAL) REAL floor = NEST PURE C "floor";   # V7: no, a call of C #
+  PURE PROC total = ([] REAL x) REAL: BEGIN REAL t := 0.0; FOR j FROM LWB x TO UPB x DO t +:= x[j] OD; t END;   # V7: no, a parameter or a result of a mode no device holds #
+  PURE PROC longer = (REAL x) REAL: SHORTEN (LENG x * LONG 2.0);   # V7: no, a value of a mode no device holds #
+  sum (map (a[1 : 40], rows)); sum (map (a[1 : 40], fact)); sum (map (a, wave)); sum (map (a, floor)); sum (map (a, longer));
+  # a body that picks the routine itself, and one that hands a row on #
+  [] REAL r1 = DPAR FOR i TO n DO two[i MOD 2 + 1] (a[i]) OD;   # V7: no, a routine taken from a row or a structure #
+  [] REAL r2 = DPAR FOR i TO 40 DO total (w) + i OD;   # V7: plain no, a captured value of a mode no device holds; opt eligible #
+  sum (r1); sum (r2);
+  print ((fixed (s, 0, 4), " ", whole (h, 0), newline))
+END

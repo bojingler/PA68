@@ -1,0 +1,24 @@
+COMMENT body_handed_env.a68 (V8g): what a handed routine reads lies around it in every place there is: a program's outermost range, an activation on the
+  stack, a frozen environment on the heap, another activation of the same routine, a range of a loop, a constant that another routine was
+  given COMMENT
+BEGIN
+  INT n = 1500; VEC [1 : n] INT b; FOR i TO n DO b[i] := i * 31 MOD 211 OD; VEC [1 : n] INT c; FOR i TO n DO c[i] := i * 37 MOD 223 OD; INT h := 0;
+  PROC add = ([] INT x) VOID: FOR i FROM LWB x TO UPB x DO h := (h * 31 + x[i]) MOD 1000003 OD;
+  PROC map = (PURE PROC (INT) INT f) VOID: BEGIN [] INT r = DPAR FOR i TO n DO f (b[i]) OD; add (r) END;
+  INT outer = 11; [] INT weights = b[1 : 7];
+  map ((INT x) INT: x * outer + weights[x MOD 7 + 1]);
+  PROC nest = (INT depth, k) VOID:
+    BEGIN INT mine = k * 3 + depth; [] INT own = b[k + 1 : k + 5];
+          (depth > 0 | nest (depth - 1, k + 1));
+          map ((INT x) INT: x * mine + own[x MOD 5 + 1] + outer);
+          FOR i TO 2 DO INT held = i * mine; map ((INT x) INT: x - held + own[1]) OD
+    END;
+  nest (3, 1);
+  # called with a value that another routine was given #
+  PROC use = (PURE PROC (INT) INT f, INT id) VOID: map ((INT x) INT: f (x) * 2 + id);
+  FOR k TO 4 DO INT here = k * 100; use ((INT x) INT: x + k, here) OD;
+  # a body that reads such places itself, by a routine that the optimiser puts in place #
+  PROC deep = (INT k) VOID: BEGIN INT t = k + 2; PURE PROC small = (INT x) INT: x * t + outer; [] INT r = DPAR FOR i TO n DO small (c[i]) + k OD; add (r) END;
+  deep (4); deep (5);
+  print ((whole (h, 0), newline))
+END

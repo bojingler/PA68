@@ -46,6 +46,32 @@ DEF
           digits (a); put (","); put (" "); digits (b); put (","); put (" "); digits (c); put (","); put (" "); digits (d);
           put (REPR 10)
     END;
+  PURE PROC add_line = (REF Text tx, [] STRING s) VOID:   { (V8g) a line of pieces, as `line` and `ro` write it }
+    BEGIN INT need := n OF tx + 1; FOR p FROM LWB s TO UPB s DO need +:= UPB s[p] - LWB s[p] + 1 OD;
+          IF need > cap OF tx THEN grow (tx, 2 * need) FI;
+          FOR p FROM LWB s TO UPB s DO FOR q FROM LWB s[p] TO UPB s[p] DO (buf OF tx)[n OF tx +:= 1] := s[p][q] OD OD;
+          (buf OF tx)[n OF tx +:= 1] := REPR 10
+    END;
+  { a device's text as data: a line a directive, the C escapes of a quote, a backslash and a newline; a null behind it.  A character at a time: a
+    trim for every line would copy the whole of it each time (the bootstrap compiler).  Every line ends in a newline, the last one too }
+  PURE PROC add_ascii = (REF Text tx, STRING name, STRING s) VOID:
+    IF UPB s > 0 THEN
+      add_line (tx, (name, ":"));
+      STRING head = "        .ascii " + REPR 34;
+      INT more := UPB head + 2;
+      FOR q TO UPB s DO more +:= (s[q] = REPR 10 | UPB head + 4 |: s[q] = REPR 34 OR s[q] = REPR 92 | 2 | 1) OD;
+      IF n OF tx + more > cap OF tx THEN grow (tx, 2 * (n OF tx + more)) FI;
+      PROC put = (CHAR c) VOID: (buf OF tx)[n OF tx +:= 1] := c;
+      BOOL within := FALSE;   { a directive is begun }
+      FOR q TO UPB s DO
+        CHAR c = s[q];
+        IF NOT within THEN FOR x TO UPB head DO put (head[x]) OD; within := TRUE FI;
+        IF c = REPR 10 THEN put (REPR 92); put ("n"); put (REPR 34); put (REPR 10); within := FALSE
+        ELSE (c = REPR 34 OR c = REPR 92 | put (REPR 92)); put (c)
+        FI
+      OD;
+      add_line (tx, "        .byte 0")
+    FI;
   PURE PROC w = (INT i) STRING: whole (i, 0);
 
   { ---- the generator ---- }
@@ -1124,8 +1150,11 @@ DEF
     BOOL any_body = BEGIN BOOL any := FALSE; FOR s TO UPB vfacts DO FOR q TO UPB uses OF vfacts[s] DO IF kind OF (uses OF vfacts[s])[q] = vu_body THEN any := TRUE FI OD OD; any END;
     { (V7b) the entries of the eligible bodies: asked also where the program is compiled with --vec and has a DPAR FOR loop }
     BOOL entries = vec_bodies AND NOT runtime_unit AND BEGIN BOOL any := FALSE; FOR i TO ni WHILE NOT any DO any := op OF instrs[i] = io_dpar_for OD; any END;
-    [] Verdict verdicts = (any_body OR entries | body_verdicts (instrs, routines, extra, symbols, t,
-                                                     (INT nd) INT: BEGIN CheckSet s = checks_at (nd); (bounds OF s | 1 | 0) + (overflow OF s | 2 | 0) + (real OF s | 4 | 0) END)
+    { (V8g) with --vec the pure routines that are used as values have texts and entries too, whether the program has a loop or not:
+      another object's loop may be handed one }
+    BOOL handed = vec_bodies AND NOT runtime_unit;
+    [] Verdict verdicts = (any_body OR handed | body_verdicts (instrs, routines, extra, symbols, t,
+                                                     (INT nd) INT: BEGIN CheckSet s = checks_at (nd); (bounds OF s | 1 | 0) + (overflow OF s | 2 | 0) + (real OF s | 4 | 0) END, handed, pic, kept OF u)
                            | BEGIN [1 : 0] Verdict none; none END);
     { (V7b) what an entry takes of the verdicts, as plain rows: the handlers run in the emission's deterministic bodies, which
       capture values of shareable modes alone, and a Verdict holds the name of its capture table.  Per routine: whether it
@@ -1133,11 +1162,11 @@ DEF
       captures, where their words begin in ent_caps: kind, width, dimensions a capture); eight words of its profile, the last
       (profile_flags) whether it has a loop of its own and, doubled, the operations of integers that a device alone does }
     PROC profile_flags = (BodyProfile f) INT: 2 * emulated_ops OF f + (own_loop OF f | 1 | 0);
-    [] BOOL ent_ok = BEGIN [1 : UPB verdicts] BOOL e; FOR r TO UPB verdicts DO e[r] := entries AND eligible OF verdicts[r] OD; e END;
+    [] BOOL ent_ok = BEGIN [1 : UPB verdicts] BOOL e; FOR r TO UPB verdicts DO e[r] := entries AND eligible OF verdicts[r] AND NOT function OF verdicts[r] OD; e END;
     { (V7c) the OpenCL C text of every body with an entry (src/backend/openclc.a68): "!N" where it writes none }
-    [] STRING ent_text = (entries | openclc_texts (instrs, routines, extra, symbols, t, verdicts) | BEGIN [1 : UPB verdicts] STRING none; FOR r TO UPB verdicts DO none[r] := "" OD; none END);
+    [] STRING ent_text = (handed | openclc_texts (instrs, routines, extra, symbols, t, verdicts) | BEGIN [1 : UPB verdicts] STRING none; FOR r TO UPB verdicts DO none[r] := "" OD; none END);
     { (V7d) and its PTX text (src/backend/nvptx.a68), likewise }
-    [] STRING ent_ptx = (entries | ptx_texts (instrs, routines, extra, symbols, t, verdicts) | BEGIN [1 : UPB verdicts] STRING none; FOR r TO UPB verdicts DO none[r] := "" OD; none END);
+    [] STRING ent_ptx = (handed | ptx_texts (instrs, routines, extra, symbols, t, verdicts) | BEGIN [1 : UPB verdicts] STRING none; FOR r TO UPB verdicts DO none[r] := "" OD; none END);
     [] INT ent_head =
       BEGIN [1 : 5 * UPB verdicts] INT h; INT at := 0;
             FOR r TO UPB verdicts DO
@@ -1167,6 +1196,37 @@ DEF
               pr[base + 5] := integer_ops OF f; pr[base + 6] := conversions OF f; pr[base + 7] := branches OF f; pr[base + 8] := profile_flags (f)
             OD;
             pr
+      END;
+    { (V8g) what a text in parts has beside: per routine where its words begin in part_words, 0 none: the calls, the outer values and their
+      bytes; of a function its signature (operands, kind and width of each and of the value); for each call the capture that it calls, or where
+      it is an outer value its place in the text's own part, negative and less one, and the call's signature; for each outer value
+      the links up, the slot, the offset, kind, width, dimensions }
+    REF [] INT part_at_n = HEAP [1 : UPB verdicts] INT; INT npart := 0;
+    FOR r TO UPB verdicts DO
+      Verdict v = verdicts[r]; BOOL in_parts = eligible OF v AND (function OF v OR UPB calls OF v > 0 OR UPB outer OF v > 0);
+      part_at_n[r] := (in_parts | npart + 1 | 0);
+      (in_parts | npart +:= 3 + UPB calls OF v + UPB sigs OF v + 6 * UPB outer OF v)
+    OD;
+    [] INT part_at = part_at_n;
+    [] INT part_words =
+      BEGIN [1 : npart] INT x; INT k := 0; PROC put = (INT n) VOID: x[k +:= 1] := n;
+            FOR r TO UPB verdicts DO
+              IF part_at[r] > 0 THEN
+                Verdict v = verdicts[r]; INT nup = UPB outer OF v; INT q := 0;
+                put (UPB calls OF v); put (nup); put ((nup = 0 | 0 | offset OF (outer OF v)[nup] + bytes OF (outer OF v)[nup]));
+                PROC signature = VOID: BEGIN INT n = (sigs OF v)[q +:= 1]; put (n); FOR y TO 2 * (n + 1) DO put ((sigs OF v)[q +:= 1]) OD END;
+                (function OF v | signature);
+                FOR j TO UPB calls OF v DO
+                  INT cx = (calls OF v)[j], nrec = UPB captures OF v;
+                  put ((cx > nrec | - offset OF (outer OF v)[cx - nrec] - 1 | cx)); signature
+                OD;
+                FOR j TO nup DO
+                  BodyCapture c = (outer OF v)[j];
+                  put ((reads OF v)[2 * j - 1]); put (slot OF c); put (offset OF c); put (kind OF c); put ((kind OF c = dk_none | bytes OF c | width OF c)); put (dims OF c)   # (a routine: its value, which the layer reads) #
+                OD
+              FI
+            OD;
+            x
       END;
     PROC vec_referents = (BOOL whole) [] BOOL:   { per site: its referent is plain (whole), or some part of it is }
       BEGIN [1 : UPB vsite] BOOL v;
@@ -1389,6 +1449,27 @@ DEF
       END;
     { ---- one routine's chunk (text, thunks, rodata): a pure routine over the facts above, the body of the deterministic map
            below (X9 step 4).  Everything the emission of a routine writes lives in this activation ---- }
+    { (V8g) the words of rt/c/pa68vec.h's pa_vecread for the outer values of routine x, from word k of part_words on: a static frame's slot
+      by its address (another object's by its symbol), any other by the links up from the frame of the text and its place there }
+    PURE PROC outer_reads = (REF Text tx, INT x, INT k, INT n) VOID:
+      FOR j TO n DO
+        INT q = k + 6 * (j - 1); INT up = part_words[q], s = part_words[q + 1]; INT tr = up_routine (x, up);
+        IF slot_far (tr) THEN add_line (tx, ("        .quad ", far_slot (tr, s))); add_line (tx, "        .long 0, 0")
+        ELIF NOT is_activation (tr) THEN add_line (tx, ("        .quad ", gname (tr))); add_line (tx, ("        .long 0, ", w (slot_off[slot_base[tr] + s])))
+        ELSE add_line (tx, "        .quad 0"); add_line (tx, ("        .long ", w (up), ", ", w (slot_off[slot_base[tr] + s])))
+        FI;
+        add_line (tx, ("        .long ", w (part_words[q + 2]), ", ", w (part_words[q + 3]), ", ", w (part_words[q + 4]), ", ", w (part_words[q + 5])))
+      OD;
+    { and of its calls: where the routine's value lies (at: the captures' places in the record), the signature; yields the word behind them }
+    PURE PROC call_lines = (REF Text tx, INT first, INT many, [] INT at) INT:
+      BEGIN INT k := first;
+            TO many DO
+              INT c0 = part_words[k], n = part_words[k + 1]; k +:= 2;
+              add_line (tx, ("        .long ", w ((c0 > 0 | at[c0] | c0)), ", ", w (n)));
+              TO n + 1 DO add_line (tx, ("        .long ", w (part_words[k]), ", ", w (part_words[k + 1]))); k +:= 2 OD
+            OD;
+            k
+      END;
     PURE PROC emit_chunk = (INT r) RoutineText:
     BEGIN
     Text text := new_text; Text rodata := new_text; Text thunks := new_text; BOOL in_thunk := FALSE;
@@ -3546,37 +3627,25 @@ DEF
                     the descriptors; the offsets are the record's as args_record laid it out above }
                   INT eb = 5 * (a - 1), pb = 8 * (a - 1); INT nf = ent_head[eb + 4], c0 = ent_head[eb + 5];
                   ro ("        .balign 8"); ro ((entry, ":"));
-                  ro (("        .long 2, ", w (nf)));   { the format: PA_VECBODY_FORMAT }
+                  INT pt = part_at[a];   { (V8g) in parts: PA_VECBODY_PARTS, and the rest of pa_vecbody3 behind }
+                  ro (("        .long ", (pt > 0 | "3" | "2"), ", ", w (nf)));   { the format: PA_VECBODY_FORMAT }
                   STRING ctext = (a >= 1 AND a <= UPB ent_text | (openclc_written (ent_text[a]) | ent_text[a] | "") | "");   { (V7c) the OpenCL C text: openclc, openclc_bytes }
                   STRING ptext = (a >= 1 AND a <= UPB ent_ptx | (ptx_written (ent_ptx[a]) | ent_ptx[a] | "") | "");   { (V7d) the PTX text: ptx, ptx_bytes }
                   ro (("        .quad ", w (node OF in + (node OF in > 0 | node_key | 0)), ", ", (ptext /= "" | entry + "x" | "0"), ", ", (ctext /= "" | entry + "t" | "0"), ", ", w (UPB ptext), ", ", w (UPB ctext)));
                   ro (("        .long ", w (ent_head[eb + 1]), ", ", w (ent_head[eb + 2]), ", ", w (ent_head[eb + 3]), ", ", w (total)));
                   ro (("        .quad ", (nf > 0 | entry + "f" | "0"), ", ", entry, "p, pa_vec_layer"));
+                  IF pt > 0 THEN
+                    INT ncalls = part_words[pt], nup = part_words[pt + 1];
+                    ro (("        .long ", w (ncalls), ", ", w (nup))); ro (("        .quad ", w (part_words[pt + 2]), ", ", (ncalls > 0 | entry + "c" | "0"), ", ", (nup > 0 | entry + "o" | "0")));
+                    INT k := pt + 3;
+                    IF ncalls > 0 THEN ro ((entry, "c:")); k := call_lines (rodata, k, ncalls, aoff) FI;
+                    IF nup > 0 THEN ro ("        .balign 8"); ro ((entry, "o:")); outer_reads (rodata, a, k, nup) FI
+                  FI;
                   IF nf > 0 THEN
                     ro ((entry, "f:"));
                     FOR j TO nf DO INT q = c0 + 3 * (j - 1); ro (("        .long ", w (aoff[j]), ", ", w (ent_caps[q + 1]), ", ", w (ent_caps[q + 2]), ", ", w (ent_caps[q + 3]))) OD
                   FI;
-                  PROC entry_text = (STRING mark, STRING tx) VOID:   { a text, a line a directive, the C escapes of a quote, a backslash and a newline; a null behind it }
-                  IF UPB tx > 0 THEN
-                    ro ((entry, mark, ":"));
-                    { written where it stands: a trim of tx for every line would copy the whole of tx each time (the bootstrap compiler).
-                      Every line of a text ends in a newline, the last one too }
-                    STRING head = "        .ascii " + REPR 34;
-                    INT more := UPB head + 2;
-                    FOR q TO UPB tx DO more +:= (tx[q] = REPR 10 | UPB head + 4 |: tx[q] = REPR 34 OR tx[q] = REPR 92 | 2 | 1) OD;
-                    IF n OF rodata + more > cap OF rodata THEN grow (rodata, 2 * (n OF rodata + more)) FI;
-                    PROC put = (CHAR c) VOID: (buf OF rodata)[n OF rodata +:= 1] := c;
-                    BOOL within := FALSE;   { a directive is begun }
-                    FOR q TO UPB tx DO
-                      CHAR c = tx[q];
-                      IF NOT within THEN FOR x TO UPB head DO put (head[x]) OD; within := TRUE FI;
-                      IF c = REPR 10 THEN put (REPR 92); put ("n"); put (REPR 34); put (REPR 10); within := FALSE
-                      ELSE (c = REPR 34 OR c = REPR 92 | put (REPR 92)); put (c)
-                      FI
-                    OD;
-                    ro ("        .byte 0")
-                  FI;
-                  entry_text ("t", ctext); entry_text ("x", ptext);
+                  add_ascii (rodata, entry + "t", ctext); add_ascii (rodata, entry + "x", ptext);
                   ro ((entry, "p:"));
                   ro (("        .long ", w (ent_prof[pb + 1]), ", ", w (ent_prof[pb + 2]), ", ", w (ent_prof[pb + 3]), ", ", w (ent_prof[pb + 4]), ", ",
                        w (ent_prof[pb + 5]), ", ", w (ent_prof[pb + 6]), ", ", w (ent_prof[pb + 7]), ", ", w (ent_prof[pb + 8])))
@@ -5378,6 +5447,10 @@ DEF
     line ("        leaq .Lpa_code_lo(%rip), %rdi"); line ("        leaq .Lpa_code_hi(%rip), %rsi");
     line ("        call pa_x_code_ranges@PLT");
     IF calls_c THEN line ("        leaq .Lpa_calls_lo(%rip), %rdi"); line ("        leaq .Lpa_calls_hi(%rip), %rsi"); line ("        call pa_x_call_names@PLT") FI;
+    { (V8g) and the routines that a loop may be handed }
+    PROC is_handed = (INT x) BOOL: (x <= UPB verdicts | (function OF verdicts[x] AND reason OF verdicts[x] /= dr_not_body | own_routine (x) AND live[x] | FALSE) | FALSE);
+    INT n_handed := 0; IF handed THEN FOR x TO nr DO (is_handed (x) | n_handed +:= 1) OD FI;
+    IF n_handed > 0 THEN line (("        leaq ", prefix, "vr(%rip), %rdi")); line (("        movq $", w (n_handed), ", %rsi")); line ("        call pa_x_vec_routines@PLT") FI;
     line ("        addq $8, %rsp"); line ("        ret");
     IF isa OF cpu > floor OF cpu AND NOT pic THEN
       [] STRING level_names = ("x86-64", "x86-64-v2", "x86-64-v3", "x86-64-v4");
@@ -5396,6 +5469,43 @@ DEF
       line (("        leaq ", chk, "_m0(%rip), %rsi")); line (("        movl $", w (UPB ("pa68: error F-implementation: the program was compiled for " + level_names[want + 1] + " and the processor has " + level_names[1]) + 1), ", %edx"));
       line ((chk, "_say:")); line ("        movl $2, %edi"); line ("        call write@PLT"); line ("        movl $70, %edi"); line ("        call _exit@PLT");
       line ((chk, "_ok:")); line ("        addq $8, %rsp"); line ("        ret")
+    FI;
+    { (V8g) the table of the pure routines that are used as values (rt/c/pa68vec.h, pa_vecroutine): the address of the code, the position,
+      the name, why there is no text, and with texts what the layer needs to put them into a loop's }
+    IF n_handed > 0 THEN
+      ro ("        .balign 8"); ro ((prefix, "vr:"));
+      PROC quoted_line = (STRING s) VOID: ro (("        .string ", REPR 34, quoted (s), REPR 34));
+      FOR x TO nr DO
+        IF is_handed (x) THEN
+          Verdict v = verdicts[x]; STRING l = prefix + "vr" + w (x); INT sy = sym OF routines[x], nd = node OF routines[x]; BOOL ok = part_at[x] > 0;
+          INT nup = (ok | part_words[part_at[x] + 1] | 0), sig = (ok | part_at[x] + 3 | 0), ncalls = (ok | part_words[part_at[x]] | 0); INT np = (ok | part_words[sig] | 0);
+          STRING ctext = (openclc_written (ent_text[x]) | ent_text[x] | ""), ptext = (ptx_written (ent_ptx[x]) | ent_ptx[x] | "");
+          ro (("        .quad ", rname (x), ", ", w (nd + (nd > 0 | node_key | 0)), ", ", l, "n, ", (ok | "0" | l + "w")));
+          ro (("        .long 1, ", w (reason OF v), ", ", w ((binary64 OF v | 1 | 0) + (binary32 OF v | 2 | 0)), ", ", w (np)));
+          ro (("        .quad ", (ok | l + "s" | "0"), ", ", (nup > 0 | l + "o" | "0"), ", ", w (nup), ", ", w ((ok | part_words[part_at[x] + 2] | 0)), ", ", w (ncalls), ", ", (ncalls > 0 | l + "c" | "0")));
+          ro (("        .quad ", (ptext /= "" | l + "x" | "0"), ", ", (ctext /= "" | l + "t" | "0"), ", ", (ok | l + "p" | "0")))
+        FI
+      OD;
+      FOR x TO nr DO
+        IF is_handed (x) THEN
+          Verdict v = verdicts[x]; STRING l = prefix + "vr" + w (x); INT sy = sym OF routines[x]; BOOL ok = part_at[x] > 0;
+          ro ((l, "n:")); quoted_line ((sy >= 1 AND sy <= UPB symbols | symbols[sy] | ""));
+          IF NOT ok THEN
+            Instr in = (at OF v > 0 | instrs[at OF v] | instrs[1]); INT hs = (at OF v > 0 | (op OF in = io_hole | a OF in | 0) | 0);
+            ro ((l, "w:")); quoted_line (verdict_text (reason OF v) + (hs > 0 | " (" + strip_sizes (symbols[hs]) + ")" | ""))
+          ELSE
+            INT sig = part_at[x] + 3; INT np = part_words[sig], nup = part_words[part_at[x] + 1]; BodyProfile f = profile OF v;
+            ro ("        .balign 8");
+            INT ncalls = part_words[part_at[x]]; INT k := sig + 1 + 2 * (np + 1); [1 : 0] INT none;
+            IF ncalls > 0 THEN ro ((l, "c:")); k := call_lines (rodata, k, ncalls, none) FI;
+            IF nup > 0 THEN ro ("        .balign 8"); ro ((l, "o:")); outer_reads (rodata, x, k, nup) FI;
+            ro ((l, "s:")); FOR q TO np + 1 DO ro (("        .long ", w (part_words[sig + 2 * q - 1]), ", ", w (part_words[sig + 2 * q]))) OD;
+            ro ((l, "p:")); ro (("        .long ", w (read_bytes OF f), ", ", w (written_bytes OF f), ", ", w (binary64_ops OF f), ", ", w (binary32_ops OF f), ", ",
+                                 w (integer_ops OF f), ", ", w (conversions OF f), ", ", w (branches OF f), ", ", w (profile_flags (f))));
+            add_ascii (rodata, l + "t", (openclc_written (ent_text[x]) | ent_text[x] | "")); add_ascii (rodata, l + "x", (ptx_written (ent_ptx[x]) | ent_ptx[x] | ""))
+          FI
+        FI
+      OD
     FI;
     { source positions: (node, unit, line, column) sorted by node, the unit names; the runtime's registry formats them (pa_x_pos) }
     ro ("        .balign 8"); IF NOT apart THEN ro (("        .globl ", names_sym)) FI; ro ((names_sym, ":")); ro ("        .quad .LU0");

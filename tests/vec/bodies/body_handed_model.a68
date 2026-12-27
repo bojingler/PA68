@@ -1,0 +1,12 @@
+COMMENT the work of a routine counts where the model asks whether a loop goes to a device: one loop, handed sums and products,
+  goes; handed quotients, which take a device many times the operations that they take the host, it stays COMMENT
+BEGIN
+  INT n = 40000;
+  VEC [1 : n] INT p; FOR i TO n DO p[i] := i * 37 OD;
+  PURE PROC over = ([] INT r, PURE PROC (INT) INT f) [] INT: DPAR FOR i FROM LWB r TO UPB r DO f (r[i]) + i OD;
+  PURE PROC sums = (INT x) INT: (x * 7 + 3) * 3 - (x * 11 - 5) + x * 13;
+  PURE PROC quotients = (INT x) INT: (x * 7 + 3) MOD 1000003 - (x + 5) MOD 11 + x MOD 1009;
+  [] INT a = over (p, sums); [] INT b = over (p, quotients);
+  INT s := 0; FOR i FROM 1 BY 7 TO n DO s +:= a[i] + b[i] OD;
+  print ((whole (s, 0), newline))
+END

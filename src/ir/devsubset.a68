@@ -34,6 +34,14 @@ COMMENT DEVSUBSET - which bodies of DPAR FOR loops a device can run (V7a; plan/v
   another mode is allowed where the body never loads it (the optimiser has put the routine a body was given in place and
   left the capture): a device does not read those bytes of the record.
 
+  (V8g) A body may call a routine that it captures (a parameter of the routine around it, as in map_real), where the
+  routine takes and yields plain values alone: which routine it is, the launch tells.  So a routine that the program uses as a
+  value (`valued`: otherwise than by calling it where it is declared) is judged by the same rules as a body, as a function
+  of its parameters: it has no result's elements to write and returns a plain value.  What a function, or a body in which the
+  optimiser has put a routine in place, loads from frames further out goes with the launch as captures do (`outer`, and
+  `reads`: the static links to follow and the slot).  A pure text reads no variable, so what the frame holds at the launch
+  is what every call reads.
+
   The verdict says, beside eligible or not: the first reason it is not (a code and the instruction where it stands), the
   formats it needs, the checks of the body's unit, the capture table (each capture's offset in the record the native
   emitter makes for a chunk, args_record in amdsysv.a68: an int32, then each value at its alignment), the result's kind and
@@ -51,7 +59,7 @@ DEF
   PUB INT dr_eligible = 0, dr_not_body = 1, dr_no_maker = 2, dr_makers = 3, dr_mode = 4, dr_capture = 5, dr_outer_load = 6,
           dr_outer_store = 7, dr_kept = 8, dr_loc = 9, dr_name_used = 10, dr_storage = 11, dr_copy = 12, dr_call = 13,
           dr_widen = 14, dr_united = 15, dr_select = 16, dr_slice = 17, dr_bounds = 18, dr_assign = 19, dr_names = 20,
-          dr_hole = 21, dr_jump = 22, dr_scope = 23, dr_task = 24, dr_c = 25, dr_put = 26, dr_instruction = 27, dr_unwritten = 28;
+          dr_hole = 21, dr_jump = 22, dr_scope = 23, dr_task = 24, dr_c = 25, dr_put = 26, dr_instruction = 27, dr_unwritten = 28, dr_param = 29, dr_picked = 30;
   # the bits of a body in the table of sites (format 3: what of a consumer of kind body; rt/c/pa68vec.h, PA_VECBODY_...) #
   PUB INT db_eligible = 1, db_binary64 = 2, db_binary32 = 4, db_ptx = 8, db_openclc = 16;
 
@@ -62,7 +70,12 @@ DEF
                              BOOL binary64, BOOL binary32,                      # the formats it needs #
                              INT checks,                                         # of the body's unit: 1 bounds, 2 overflow, 4 real #
                              INT result_kind, INT result_bytes,
-                             REF [] BodyCapture captures, BodyProfile profile);
+                             REF [] BodyCapture captures, BodyProfile profile,
+                             BOOL function,                                     # (V8g) a routine used as a value, no body #
+                             REF [] BodyCapture outer,                          # what it reads of frames further out, in a part of the record of its own #
+                             REF [] INT reads,                                  # a pair for each of them: the static links up and the slot #
+                             REF [] INT sigs,                                   # of a function its parameters and result, then of each call: how many operands, kind and width of each and of the value #
+                             REF [] INT calls);                                 # a call of a captured routine after the other: which capture it is #
 
   PUB PROC verdict_text = (INT reason) STRING:
     CASE reason IN
@@ -76,7 +89,8 @@ DEF
       "an assignation to a name that is no variable of the body", "a comparison of names",
       "an operation of the standard environment no device does", "a jump out of the body", "a scope or the age of an environ",
       "a task", "a call of C", "an element put elsewhere than into the result", "an instruction no device runs",
-      "a variable or a slot of the body read where a path has not written it"
+      "a variable or a slot of the body read where a path has not written it",
+      "a parameter or a result of a mode no device holds", "a routine taken from a row or a structure"
     OUT "eligible"
     ESAC;
   PUB PROC body_kind_text = (INT kind) STRING:
@@ -86,10 +100,11 @@ DEF
     (eligible OF v | db_eligible + (binary64 OF v | db_binary64 | 0) + (binary32 OF v | db_binary32 | 0) | 0);
 
   COMMENT body_verdicts: the verdict of every routine (by its number; a routine that is no DPAR FOR body is dr_not_body),
-    made in one walk of each body.  One call a compilation: the rows given are copied at the call by the bootstrap
+    made in one walk of each body, and with `functions` of each routine used as a value.  One call a compilation: the rows given are copied at the call by the bootstrap
     compiler.  checks_of: the checks of a node's unit (bits 1 bounds, 2 overflow, 4 real) COMMENT
   PUB PROC body_verdicts = ([] Instr instrs, [] Routine routines, [] INT extra, [] STRING symbols, ModeTable t,
-                            PROC (INT) INT checks_of) [] Verdict:
+                            PROC (INT) INT checks_of,
+                            BOOL functions, every, [] INT kept) [] Verdict:   # functions: the routines used as values too; every, kept: as needed_routines has them #
   BEGIN
     INT ni = UPB instrs, nr = UPB routines;
     # the holes a device does to the host's bits (by their names without sizes; the sizes are judged by the modes) #
@@ -133,6 +148,21 @@ DEF
       END;
     PROC row_kind = (INT m) INT:   # a row of plain values a device holds: the kind of its elements #
       BEGIN INT cm = canon (m); (cm > 0 | (kind_of_mode (t, cm) = mk_row | value_kind (child (t, cm, 1)) | dk_none) | dk_none) END;
+    PROC plain_signature = (INT m) BOOL:   # (V8g) a routine whose parameters and result are plain values a device holds #
+      BEGIN INT cm = canon (m);
+            IF (cm > 0 | kind_of_mode (t, cm) /= mk_proc | TRUE) THEN FALSE
+            ELSE BOOL plain := TRUE; FOR q TO arity (t, cm) WHILE plain DO plain := value_kind (child (t, cm, q)) /= dk_none OD; plain
+            FI
+      END;
+    PROC pure_signature = (INT m) BOOL: (plain_signature (m) | flags OF (modes OF t)[canon (m)] = 1 | FALSE);
+    PROC holds_routine = (INT m) BOOL:   # a row of routines, or a structure with one #
+      BEGIN INT cm = canon (m); INT k = (cm > 0 | kind_of_mode (t, cm) | 0);
+            IF k = mk_row OR k = mk_struct THEN
+              BOOL any := FALSE;
+              FOR q TO arity (t, cm) WHILE NOT any DO INT x = canon (child (t, cm, q)); any := (x > 0 | kind_of_mode (t, x) = mk_proc | FALSE) OD; any
+            ELSE FALSE
+            FI
+      END;
     PROC dims_of = (INT m) INT: BEGIN INT cm = canon (m); (cm > 0 | (kind_of_mode (t, cm) = mk_row | count OF (modes OF t)[cm] | 0) | 0) END;
     PROC referent = (INT m) INT: BEGIN INT cm = canon (m); (cm > 0 | (kind_of_mode (t, cm) = mk_ref | child (t, cm, 1) | 0) | 0) END;
     PROC any_kind = (INT m) INT:   # what a mode holds of the kinds, for the formats a body needs #
@@ -192,31 +222,122 @@ DEF
       FI
     OD;
 
-    REF [] BodyCapture no_captures = HEAP [1 : 0] BodyCapture;
+    COMMENT (V8g) the routines used as values: a routine text whose value goes elsewhere than into the call where it stands, or into a
+      slot that is loaded for something else than a call.  Of a slot that another object or a later input of a session may
+      read nothing is known, so what is stored there counts as used COMMENT
+    [1 : nr] BOOL valued; FOR r TO nr DO valued[r] := FALSE OD;
+    IF functions THEN
+      REF [] BOOL beyond = HEAP [1 : ni + 1] BOOL; FOR i TO ni DO beyond[i] := FALSE OD;
+      REF [] BOOL slot_beyond = HEAP [1 : total + 1] BOOL; FOR q TO total + 1 DO slot_beyond[q] := every OD;
+      PROC note = (INT v) INT: BEGIN IF v >= 1 AND v <= ni THEN beyond[v] := TRUE FI; v END;
+      PROC ext = (INT q) INT: (q >= LWB extra AND q <= UPB extra | extra[q] | 0);
+      PROC makes = (INT v) BOOL: (v >= 1 AND v <= ni | op OF instrs[v] = io_closure OR op OF instrs[v] = io_capture | FALSE);
+      FOR i TO ni DO
+        Instr in = instrs[i]; INT o = op OF in;
+        IF o = io_call THEN FOR q TO c OF in DO note (ext (b OF in + q - 1)) OD
+        ELIF o = io_deproc THEN SKIP
+        ELIF o = io_st THEN (makes (c OF in) | 0 | note (c OF in))
+        ELSE visit_operands (in, ext, note)
+        FI
+      OD;
+      FOR q FROM 1 BY 2 TO UPB kept - 1 DO
+        INT kr = kept[q], ks = kept[q + 1];
+        IF kr >= 1 AND kr <= nr THEN
+          IF ks = 0 THEN valued[kr] := TRUE ELIF ks >= 1 AND ks <= nslots OF routines[kr] THEN slot_beyond[slot_base[kr] + ks] := TRUE FI
+        FI
+      OD;
+      FOR r TO nr DO
+        FOR i FROM first OF routines[r] TO first OF routines[r] + count OF routines[r] - 1 DO
+          IF (op OF instrs[i] = io_ld | beyond[i] | FALSE) THEN INT kq = key_of (r, a OF instrs[i], b OF instrs[i]); (kq > 0 | slot_beyond[kq] := TRUE) FI
+        OD
+      OD;
+      FOR r TO nr DO
+        FOR i FROM first OF routines[r] TO first OF routines[r] + count OF routines[r] - 1 DO
+          IF makes (i) THEN (beyond[i] | valued[a OF instrs[i]] := TRUE)
+          ELIF (op OF instrs[i] = io_st | makes (c OF instrs[i]) | FALSE) THEN
+            INT kq = key_of (r, a OF instrs[i], b OF instrs[i]); ((kq = 0 | TRUE | slot_beyond[kq]) | valued[a OF instrs[c OF instrs[i]]] := TRUE)
+          FI
+        OD
+      OD;
+      # only a pure text: no other can be what a deterministic body calls #
+      PROC pure_text = (INT r) BOOL:
+        BEGIN INT pm = (kind OF routines[r] = rk_routine | canon (mode OF routines[r]) | 0);
+              (pm > 0 | (kind_of_mode (t, pm) = mk_proc | flags OF (modes OF t)[pm] = 1 | FALSE) | FALSE) END;
+      FOR r TO nr DO (valued[r] | valued[r] := pure_text (r)) OD;
+      # and what a body or such a routine calls of the frames around it, until nothing is added: the slots it loads for a call #
+      BOOL more := TRUE; [1 : nr] BOOL looked; FOR r TO nr DO looked[r] := FALSE OD;
+      WHILE more DO
+        more := FALSE; BOOL slots := FALSE;
+        FOR r TO nr DO
+          IF NOT looked[r] AND (valued[r] OR kind OF routines[r] = rk_dpar_for_body) THEN
+            looked[r] := more := TRUE;
+            FOR i FROM first OF routines[r] TO first OF routines[r] + count OF routines[r] - 1 DO
+              IF op OF instrs[i] = io_call OR op OF instrs[i] = io_deproc THEN
+                INT v = a OF instrs[i];
+                IF (v >= 1 AND v <= ni | op OF instrs[v] = io_ld | FALSE) THEN
+                  INT kq = key_of (r, a OF instrs[v], b OF instrs[v]); (kq > 0 | (slot_beyond[kq] | SKIP | slot_beyond[kq] := slots := TRUE))
+                FI
+              FI
+            OD
+          FI
+        OD;
+        IF slots THEN
+          FOR r TO nr DO
+            FOR i FROM first OF routines[r] TO first OF routines[r] + count OF routines[r] - 1 DO
+              IF (op OF instrs[i] = io_st | makes (c OF instrs[i]) | FALSE) THEN
+                INT kq = key_of (r, a OF instrs[i], b OF instrs[i]), x = a OF instrs[c OF instrs[i]];
+                IF (kq > 0 | slot_beyond[kq] AND NOT valued[x] | FALSE) THEN valued[x] := pure_text (x) FI
+              FI
+            OD
+          OD
+        FI
+      OD
+    FI;
+
+    REF [] BodyCapture no_captures = HEAP [1 : 0] BodyCapture; REF [] INT no_words = HEAP [1 : 0] INT;
     BodyProfile no_profile = (0, 0, 0, 0, 0, 0, 0, 0, FALSE);
     PROC refused = (INT r, INT why) Verdict:
-      (r, FALSE, why, 0, FALSE, FALSE, checks_of (node OF routines[r]), dk_none, 0, no_captures, no_profile);
+      (r, FALSE, why, 0, FALSE, FALSE, checks_of (node OF routines[r]), dk_none, 0, no_captures, no_profile, kind OF routines[r] = rk_routine, no_captures, no_words, no_words, no_words);
 
     COMMENT the verdict of a body routine r: its parameters are the control (slot 1), the captures (2 to np - 4), the
-      first and the last iteration of the chunk, the step and the storage of the result's elements (np) COMMENT
+      first and the last iteration of the chunk, the step and the storage of the result's elements (np).  (V8g) Of a function (fn):
+      its parameters are the routine's (1 to np), and it has no captures but what it loads from frames further out COMMENT
     PROC judged = (INT r) Verdict:
     BEGIN
       Routine rt = routines[r];
       INT lo = first OF rt, hi = first OF rt + count OF rt - 1, np = nparams OF rt, ns = nslots OF rt;
-      INT ncap = np - 5, mk = maker[r];
-      IF mk = 0 THEN refused (r, dr_no_maker)
-      ELIF makers_differ[r] OR ncap < 0 OR c OF instrs[mk] /= 3 + ncap THEN refused (r, dr_makers)
+      BOOL fn = kind OF rt = rk_routine; INT mk = (fn | 0 | maker[r]);
+      # (V8g) what the text loads from frames further out, each once: the links up, the slot, the mode #
+      [1 : count OF rt + 1] INT up_d, up_s, up_m; INT nup := 0;
+      PROC up_index = (INT d, INT s) INT: BEGIN INT found := 0; FOR q TO nup WHILE found = 0 DO IF up_d[q] = d AND up_s[q] = s THEN found := q FI OD; found END;
+      FOR i FROM lo TO hi DO
+        Instr in = instrs[i];
+        IF op OF in = io_ld THEN
+          IF (a OF in > 0 | (environment_constant (r, a OF in, b OF in) | FALSE | up_index (a OF in, b OF in) = 0) | FALSE) THEN
+            nup +:= 1; up_d[nup] := a OF in; up_s[nup] := b OF in; up_m[nup] := mode OF in
+          FI
+        FI
+      OD;
+      INT ncap = (fn | 0 | np - 5);
+      PROC capture_index = (INT d, INT s) INT:   # which capture a slot is: of the record, then of the frames further out; 0 none #
+        (d > 0 | INT u = up_index (d, s); (u > 0 | ncap + u | 0) |: NOT fn AND s >= 2 AND s <= 1 + ncap | s - 1 | 0);
+      PROC capture_mode = (INT j) INT: (j > ncap | up_m[j - ncap] | mode OF instrs[extra[b OF instrs[mk] + 2 + j]]);
+      IF (fn | NOT plain_signature (mode OF rt) | FALSE) THEN refused (r, dr_param)
+      ELIF (fn | FALSE | mk = 0) THEN refused (r, dr_no_maker)
+      ELIF (fn | FALSE | makers_differ[r] OR ncap < 0 OR c OF instrs[mk] /= 3 + ncap) THEN refused (r, dr_makers)
       ELSE
-        PROC capture_mode = (INT j) INT: mode OF instrs[extra[b OF instrs[mk] + 2 + j]];
         PROC inside = (INT v) BOOL: v >= lo AND v <= hi;
-        PROC capture_slot = (INT d, INT s) BOOL: d = 0 AND s >= 2 AND s <= 1 + ncap;
+        PROC capture_slot = (INT d, INT s) BOOL: capture_index (d, s) > 0;
         PROC local_slot = (INT d, INT s) BOOL: d = 0 AND s > np AND s <= ns;
         # a captured row: a load of a parameter of a row of plain values #
         PROC captured_row = (INT v) BOOL:
           (inside (v) | Instr x = instrs[v]; (op OF x = io_ld | capture_slot (a OF x, b OF x) AND row_kind (mode OF x) /= dk_none | FALSE) | FALSE);
+        # (V8g) a pure routine that takes and yields plain values, captured or of a frame further out: a load of it, to be called #
+        PROC routine_load = (INT v) BOOL:
+          (inside (v) | Instr x = instrs[v]; (op OF x = io_ld | (capture_slot (a OF x, b OF x) | pure_signature (mode OF x) | FALSE) | FALSE) | FALSE);
         # the result's storage: a load of the last parameter #
         PROC result_storage = (INT v) BOOL:
-          (inside (v) | Instr x = instrs[v]; op OF x = io_ld AND a OF x = 0 AND b OF x = np | FALSE);
+          (inside (v) AND NOT fn | Instr x = instrs[v]; op OF x = io_ld AND a OF x = 0 AND b OF x = np | FALSE);
 
         COMMENT the variables of the body: the names a loc of a plain value makes, through the slots of the frame that
           hold such names and nothing else, and through what yields such a name again (an assignation, an assigning
@@ -405,7 +526,7 @@ DEF
           BEGIN Instr in = instrs[i]; INT a = a OF in, b = b OF in, c = c OF in;
                 CASE op OF in + 1 IN
                   dr_eligible, dr_eligible, dr_names, dr_eligible,                    # nop const nil skip #
-                  (a = 0 | dr_eligible |: environment_constant (r, a, b) | dr_eligible | dr_outer_load),   # ld #
+                  dr_eligible,                                                         # ld (of a frame further out: a capture, whose mode is judged) #
                   (a /= 0 | dr_outer_store
                    |: is_named (c) | dr_eligible
                    |: value_kind ((inside (c) | mode OF instrs[c] | 0)) /= dk_none | dr_eligible
@@ -413,12 +534,12 @@ DEF
                   (named[i] | dr_eligible | dr_loc),                                   # loc #
                   dr_storage,                                                          # heap #
                   (is_named (a) | dr_eligible | dr_copy),                              # deref #
-                  dr_call,                                                             # deproc #
+                  (routine_load (a) | dr_eligible | dr_call),                          # deproc #
                   widen_reason (in),                                                   # widen #
                   dr_united, dr_storage, dr_eligible, dr_eligible,                     # unite rowed void relax #
                   dr_select, slice_reason (in),                                        # select slice #
                   (is_named (a) AND NOT is_named (b) | dr_eligible | dr_assign),       # assign #
-                  dr_names, dr_storage, dr_call, dr_call,                              # identity display closure call #
+                  dr_names, dr_storage, dr_call, (routine_load (a) | dr_eligible | dr_call),   # identity display closure call #
                   hole_reason (i),                                                     # hole #
                   dr_eligible, dr_eligible, dr_eligible, dr_eligible, dr_eligible,     # ret label br brfalse brcase #
                   dr_jump, dr_jump,                                                    # jump stop #
@@ -449,7 +570,7 @@ DEF
                  |: named[i] | (value_kind (referent (m)) /= dk_none | dr_eligible | dr_mode)
                  |: value_kind (m) /= dk_none | dr_eligible
                  |: captured_row (i) | dr_eligible
-                 |: (op OF in = io_ld | capture_slot (a OF in, b OF in) | FALSE) | dr_capture
+                 |: (op OF in = io_ld | capture_slot (a OF in, b OF in) | FALSE) | (holds_routine (m) | dr_picked |: routine_load (i) | dr_eligible |: plain_signature (m) | dr_call | dr_capture)
                  | dr_mode)
           END;
 
@@ -520,27 +641,44 @@ DEF
 
         # ---- the capture table: the record as the native emitter lays it out (an int32, then each value at its alignment) ---- #
         REF [] BodyCapture caps = HEAP [1 : ncap] BodyCapture;
-        INT off := 4;
-        FOR j TO ncap DO
+        PROC placed = (INT j, INT slot, REF INT off) BodyCapture:   # capture j at the next place of its part of the record #
+        BEGIN
           INT m = capture_mode (j); INT al = c_align_of (t, m), sz = c_size_of (t, m);
           off := round_up (off, al);
           INT vk = value_kind (m), rk = row_kind (m);
           INT kind = (vk /= dk_none | vk |: rk /= dk_none | rk | dk_none);
           INT width = (vk /= dk_none | sz |: rk /= dk_none | c_size_of (t, element_of (m)) | 0);
-          caps[j] := (1 + j, off, sz, kind, width, (rk /= dk_none | dims_of (m) | 0));
-          off := size_sum (off, sz)
-        OD;
-        INT res_mode = element_of (mode OF instrs[mk]);
+          BodyCapture c = (slot, off, sz, kind, width, (rk /= dk_none | dims_of (m) | 0));
+          off := size_sum (off, sz); c
+        END;
+        INT off := 4, off_outer := 0;
+        FOR j TO ncap DO caps[j] := placed (j, 1 + j, off) OD;
+        REF [] BodyCapture outer = HEAP [1 : nup] BodyCapture; FOR j TO nup DO outer[j] := placed (ncap + j, up_s[j], off_outer) OD;
+        INT res_mode = (fn | INT pm = canon (mode OF rt); child (t, pm, arity (t, pm)) | element_of (mode OF instrs[mk]));
+        REF [] INT reads = HEAP [1 : 2 * nup] INT; FOR q TO nup DO reads[2 * q - 1] := up_d[q]; reads[2 * q] := up_s[q] OD;
+        PROC calls_captured = (INT i) BOOL: (op OF instrs[i] = io_call OR op OF instrs[i] = io_deproc | routine_load (a OF instrs[i]) | FALSE);
+        INT nsites := 0; FOR i FROM lo TO hi DO (calls_captured (i) | nsites +:= 1) OD;
+        REF [] INT sites = HEAP [1 : nsites] INT; nsites := 0;   # (the capture each call calls, a call after the other) #
+        FOR i FROM lo TO hi DO IF calls_captured (i) THEN Instr x = instrs[a OF instrs[i]]; sites[nsites +:= 1] := capture_index (a OF x, b OF x) FI OD;
+        COMMENT the signatures: of a function its own, then one a call: rows of integers, which the layer compares COMMENT
+        INT nsig := 0, ksig := 0; PROC sig_words = (INT m) INT: 2 * arity (t, canon (m)) + 1;
+        (fn | nsig := sig_words (mode OF rt)); FOR i FROM lo TO hi DO (calls_captured (i) | nsig +:= sig_words (mode OF instrs[a OF instrs[i]])) OD;
+        REF [] INT sigs = HEAP [1 : nsig] INT;
+        PROC put_sig = (INT m) VOID:
+          BEGIN INT pm = canon (m); INT n = arity (t, pm); sigs[ksig +:= 1] := n - 1;
+                FOR q TO n DO INT x = child (t, pm, q); sigs[ksig +:= 1] := value_kind (x); sigs[ksig +:= 1] := c_size_of (t, x) OD
+          END;
+        (fn | put_sig (mode OF rt)); FOR i FROM lo TO hi DO (calls_captured (i) | put_sig (mode OF instrs[a OF instrs[i]])) OD;
         INT res_kind = value_kind (res_mode);
         BodyProfile prof = (read_bytes, written_bytes, f64, f32, ints, conversions, branches, emulated, back > 1);
         Verdict v = (r, reason = dr_eligible, reason, at, needs64, needs32, checks_of (node OF rt), res_kind,
-                     (res_kind /= dk_none | c_size_of (t, res_mode) | 0), caps, prof);
+                     (res_kind /= dk_none | c_size_of (t, res_mode) | 0), caps, prof, fn, outer, reads, sigs, sites);
         v
       FI
     END;
 
     [1 : nr] Verdict all;
-    FOR r TO nr DO all[r] := (kind OF routines[r] = rk_dpar_for_body | judged (r) | refused (r, dr_not_body)) OD;
+    FOR r TO nr DO all[r] := (kind OF routines[r] = rk_dpar_for_body OR valued[r] | judged (r) | refused (r, dr_not_body)) OD;
     all
   END;
   SKIP

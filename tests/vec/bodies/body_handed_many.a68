@@ -1,0 +1,64 @@
+COMMENT body_handed_many.a68 (V8g): twelve routines handed two at a time, every list of them once: sixty-four have a text, the other eighty loops are
+  the host's.  And forty routines handed one at a time to one loop: all forty have one.  (Each loop has a row of its own: the users
+  of a row in two routines are one place without a verdict, and such a row is not made in shared memory) COMMENT
+BEGIN
+  INT n = 600; VEC [1 : n] INT b; FOR i TO n DO b[i] := i * 17 MOD 257 OD; VEC [1 : n] INT c; FOR i TO n DO c[i] := i * 23 MOD 251 OD; INT h := 0;
+  PROC add = ([] INT x) VOID: FOR i FROM LWB x TO UPB x DO h := (h * 31 + x[i]) MOD 1000003 OD;
+  PROC two = (PURE PROC (INT) INT f, g) VOID: BEGIN [] INT r = DPAR FOR i TO n DO f (b[i]) - g (i) OD; add (r) END;
+  PROC one = (PURE PROC (INT) INT f) VOID: BEGIN [] INT r = DPAR FOR i TO n DO f (c[i]) + i OD; add (r) END;
+  [1 : 12] PURE PROC (INT) INT p;
+  p[1] := (INT x) INT: x * 2 + 1;
+  p[2] := (INT x) INT: x * 3 + 4;
+  p[3] := (INT x) INT: x * 4 + 9;
+  p[4] := (INT x) INT: x * 5 + 16;
+  p[5] := (INT x) INT: x * 6 + 25;
+  p[6] := (INT x) INT: x * 7 + 36;
+  p[7] := (INT x) INT: x * 8 + 49;
+  p[8] := (INT x) INT: x * 9 + 64;
+  p[9] := (INT x) INT: x * 10 + 81;
+  p[10] := (INT x) INT: x * 11 + 100;
+  p[11] := (INT x) INT: x * 12 + 121;
+  p[12] := (INT x) INT: x * 13 + 144;
+  FOR i TO 12 DO FOR j TO 12 DO two (p[i], p[j]) OD OD;
+  one ((INT x) INT: x * 3 - 1);
+  one ((INT x) INT: x * 4 - 2);
+  one ((INT x) INT: x * 5 - 3);
+  one ((INT x) INT: x * 6 - 4);
+  one ((INT x) INT: x * 7 - 5);
+  one ((INT x) INT: x * 8 - 6);
+  one ((INT x) INT: x * 9 - 7);
+  one ((INT x) INT: x * 10 - 8);
+  one ((INT x) INT: x * 11 - 9);
+  one ((INT x) INT: x * 12 - 10);
+  one ((INT x) INT: x * 13 - 11);
+  one ((INT x) INT: x * 14 - 12);
+  one ((INT x) INT: x * 15 - 13);
+  one ((INT x) INT: x * 16 - 14);
+  one ((INT x) INT: x * 17 - 15);
+  one ((INT x) INT: x * 18 - 16);
+  one ((INT x) INT: x * 19 - 17);
+  one ((INT x) INT: x * 20 - 18);
+  one ((INT x) INT: x * 21 - 19);
+  one ((INT x) INT: x * 22 - 20);
+  one ((INT x) INT: x * 23 - 21);
+  one ((INT x) INT: x * 24 - 22);
+  one ((INT x) INT: x * 25 - 23);
+  one ((INT x) INT: x * 26 - 24);
+  one ((INT x) INT: x * 27 - 25);
+  one ((INT x) INT: x * 28 - 26);
+  one ((INT x) INT: x * 29 - 27);
+  one ((INT x) INT: x * 30 - 28);
+  one ((INT x) INT: x * 31 - 29);
+  one ((INT x) INT: x * 32 - 30);
+  one ((INT x) INT: x * 33 - 31);
+  one ((INT x) INT: x * 34 - 32);
+  one ((INT x) INT: x * 35 - 33);
+  one ((INT x) INT: x * 36 - 34);
+  one ((INT x) INT: x * 37 - 35);
+  one ((INT x) INT: x * 38 - 36);
+  one ((INT x) INT: x * 39 - 37);
+  one ((INT x) INT: x * 40 - 38);
+  one ((INT x) INT: x * 41 - 39);
+  one ((INT x) INT: x * 42 - 40);
+  print ((whole (h, 0), newline))
+END

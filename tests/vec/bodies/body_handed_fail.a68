@@ -1,0 +1,13 @@
+COMMENT body_handed_fail.a68 (V8g): a handed routine fails, in one iteration of three thousand: the host's failure, with its place in the routine COMMENT
+BEGIN
+  INT n = 3000; VEC [1 : n] INT b; FOR i TO n DO b[i] := i OD; INT h := 0;
+  PROC map = (PURE PROC (INT) INT f) VOID: BEGIN [] INT r = DPAR FOR i TO n DO f (b[i]) OD; FOR i TO n DO h := (h * 31 + r[i] MOD 1000003) MOD 1000003 OD END;
+  [] INT few = b[1 : 2999];
+  # what a device does not give and the host does: beyond the integers, no failure without the check #
+  map ((INT x) INT: (x MOD 1000 = 0 | ENTIER (REAL (x) * 1.0e19) | x * 2));
+  map ((INT x) INT: (x > 2999 | 7 | few[x]));
+  print ((whole (h, 0), newline));
+  PURE PROC inner = (INT x) INT: few[x] + 1;
+  map ((INT x) INT: inner (x) * 2);
+  print (("not reached", newline))
+END

@@ -94,6 +94,13 @@ Some bodies read dozens of rows, so that the record of a launch is long.
 A loop that runs again meets another value, on which its result hangs. A routine that is called again is given other
 rows and another value. So a launch that keeps something of the one before yields a wrong result.
 
+### Routines
+
+Some bodies call routines: small ones of the program, a parameter of the routine around the loop, or one that is declared
+anew in every turn of a loop.
+
+A parameter is given another routine at every call. Among them are two with the same text and other surroundings.
+
 ### Loops beside each other
 
 The constituents of a parallel clause and the units of a `DPAR` are different loops over different rows. So are a future

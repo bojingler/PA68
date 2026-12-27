@@ -1,0 +1,21 @@
+COMMENT body_handed_gone.a68 (the review of V8g, F1): as body_handed_late.a68, and the storage that the routine and its maker had is given to rows
+  of ones, on the stack and on the heap, before the launch that was given up begins.  A device whose code reached for the constant m or the row
+  `one` through the frame that has ended would read ones, or fault COMMENT
+BEGIN
+  INT n = 4096;
+  PROC map = (REF [] REAL x, PURE PROC (REAL) REAL f) [] REAL: DPAR FOR i TO n DO f (x[i]) OD;
+  PROC f = (INT k) [] REAL:
+    BEGIN VEC [1 : n] REAL a; FOR i TO n DO a[i] := REAL (i + k) OD;
+          [] REAL one = DPAR FOR i TO 1 DO REAL (k) + a[i] OD; INT m = k * 3;
+          map (a, (REAL x) REAL: x * one[1] + m)
+    END;
+  [] REAL b = f (1);
+  PROC ones = (INT d) INT: BEGIN [1 : 100] INT t; FOR i TO 100 DO t[i] := 1 OD; (d = 0 | t[7] | ones (d - 1) + t[1]) END;
+  INT z := 0; [1 : 3000] REF [] INT keep;
+  FOR r TO 1500 DO
+    REF [] REAL junk = HEAP [1 : 1000000] REAL; junk[1] := 1.0; z +:= ones (30);
+    FOR q TO 3000 DO keep[q] := HEAP [1 : q MOD 30 + 1] INT; FOR j TO q MOD 30 + 1 DO keep[q][j] := 1 OD OD
+  OD;
+  REAL s := 0.0; FOR i TO n DO s +:= b[i] OD;
+  print ((fixed (s, 0, 1), " ", whole (z, 0), newline))
+END

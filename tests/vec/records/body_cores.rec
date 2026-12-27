@@ -1,0 +1,32 @@
+pa68 device record 1
+# (the review of V8g, F2) body_oclc_copies.rec with the rates that pa68devices measured of an RTX 4090 and of a worker beside it: a device of many threads, each of them slower than a processor
+[device]
+name = sim body openclc copies, many threads
+uuid = 5049a000-0070-0000-0000-000000000063
+memory.kinds = M0
+memory.total = 256M
+shared.min_shared = 4096
+binary64 = native
+binary32.denormals = yes
+binary32.div = correct
+sim.bodies = openclc
+rate.launch_lat = 7.361e-06
+rate.copy_in_bw = 7.32896e+09
+rate.copy_out_bw = 6.09129e+09
+rate.device_bw = 8.32045e+11
+rate.binary64 = 3.33903e+11
+rate.binary32 = 3.37676e+13
+rate.int64 = 9.50037e+12
+rate.conversion = 5.64347e+11
+shared.move_in_bw = 1e11
+shared.move_out_bw = 1e11
+shared.move_lat = 1e-6
+shared.fault_in_bw = 1e11
+shared.fault_out_bw = 1e11
+shared.fault_lat = 1e-6
+[host]
+rate.device_bw = 5e10
+rate.binary64 = 2.8e9
+rate.binary32 = 2.8e9
+rate.int64 = 2.8e9
+rate.conversion = 3.9e9

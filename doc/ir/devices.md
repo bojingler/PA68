@@ -36,6 +36,16 @@ The rule names what is fine. Whatever it does not name makes a body ineligible, 
 `nop`, `label`, the branches, `ret`, `void`, `relax`, `assert`, `fail`, `enter`, `leave`, the tests and steps of loops,
 and `task-index`.
 
+### Routines
+
+A call of a pure routine whose parameters and value are plain, where the body captures it or finds it further out. Which
+routine it is, the launch tells.
+
+So the rule is applied to every pure routine that the program uses as a value, otherwise than by calling it where it is
+declared. It has parameters and a value where a body has captures and a result.
+
+What another object, or a later input of a session, may read of the program counts as used.
+
 ### Values
 
 - `const` and `skip` (the zero pattern of the mode, a blank for a character);
@@ -50,7 +60,9 @@ Left out are `**`, the functions from `exp` to `arctan`, `bits pack`, strings, t
 ### Storage
 
 - slots of the body's own frame;
-- a slot further out only where the whole program stores it once, with a constant of the environment;
+- a slot further out that holds a plain value, a row of them or a pure routine; it goes with the launch
+  ([What a routine reads](../vec/bodies.md#what-a-routine-reads));
+- of these a constant of the environment, where the whole program stores the slot once, is written into the text;
 - a captured row of plain values, by subscripts and for its bounds; a row of structures is none, also where the body
   takes a field of an element: the row of the field, taken outside the loop, is one;
 - the element of the result.
@@ -87,13 +99,15 @@ more bodies are eligible with `--opt`.
 - its captures, as the record of a piece of the loop holds them (`args_record`);
 - the kind of the result;
 - its *profile*: the operations of one pass by class, the bytes read and written, those operations of integers that a
-  device does beyond the host's (for a value of 128 bits), and whether it has a loop.
+  device does beyond the host's (of 128 bits, and every quotient), and whether it has a loop;
+- what it reads further out: the links to follow, the slot, the kind;
+- the calls it makes, each with the capture that holds the routine.
 
 The profile is a mix of operations, not a cost. The layer of devices scales it.
 
 ### Where to see it
 
-`pa68ir --vec-bodies` prints the verdicts, and the emitters write them into the table of sites. A wrong one shows in no
+`pa68ir --vec-bodies` prints the verdicts, those of routines with the word `function`, and the emitters write them into the table of sites. A wrong one shows in no
 value.
 
 The verdict is for the checks in force, from `--check=LIST` and the pragmats.
@@ -105,6 +119,9 @@ The verdict is for the checks in force, from `--check=LIST` and the pragmats.
 
 An operation that may fail on the host gives the iteration up in the text, which
 [marks it](../vec/bodies.md#an-iteration-that-the-device-would-not-give).
+
+The text of a routine, and that of a body that calls one, has
+[marks](../vec/bodies.md#the-marks) for what the launch puts in.
 
 A form that a module cannot write leaves the body
 without its text, and then no device that takes this text runs it.
@@ -120,3 +137,10 @@ Neither module decides what is eligible. That is `DEVSUBSET`'s alone.
   is judged before it is used, and no element is read or written but behind the tests of its subscripts.
 - `tests/vec/bodies/body_forms*.a68` have every operation in every size, computed by each kind of device.
 - [Generated programs](../validation/generated.md#loops-on-devices) hold the verdict of every loop they contain.
+
+### Texts put together
+
+With `--hand`, `devtext-check.py` has the layer put bodies and routines together, in every way that fits, and reads the
+whole texts: every name and every label once, every jump to a label that is there.
+
+`tests/native/hand_texts.c` does it, the layer's own file without a program around it.

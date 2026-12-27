@@ -80,6 +80,27 @@ every operation in it gives the same bits on a device.
 `pa68ir --vec-bodies` says of each loop whether it qualifies, and why not. The devices of `opencl` and of `cuda` run such
 bodies.
 
+### Loops that are handed a routine
+
+A loop may call a pure routine that it is handed. So the maps of the library run on a device for a routine of yours:
+
+    [] REAL r = map_real (a, (REAL x) REAL: sqrt (x) + 1.0)
+
+The routine takes and yields plain values, does what a loop's body may do, and may read constants and rows around it. It
+may call others, up to four deep.
+
+### Routines of the environment and of the library
+
+`sqrt` itself cannot be handed on: it is declared without `PURE`, and the compiler says what to write.
+
+A routine such as `(REAL x) REAL: sin (x)` can, but no device computes `sin` exactly. The loop stays on the processor, and
+the report names the routine and `sin`.
+
+`first_where` and the other [kernels](libraries/kernels.md) hand their routine long pieces of a row, and a device computes
+each with one of its threads. A few pieces stay on the processor, whose threads are faster. Many may go to a device.
+
+`reduce_real` and the scans have no such loop.
+
 ### When a device is chosen
 
 - An operand of an operation lies in `VEC` storage.
@@ -297,9 +318,15 @@ loops with much work an element, do.
 - A program that has no vector generator and is compiled without `--vec` pays nothing.
 - With nothing attached, an operation of the library asks one word whether a device is there.
 - A program that attaches devices starts a little later. The first one that meets a device also has it verified.
-- `--vec` makes the executable larger by a text for each loop that a device can run.
-- A driver compiles such a text at its first use, which takes the longer the more the body does. The choice of a place
-  does not count it.
+- `--vec` makes the executable larger by the texts of each loop that a device can run, and of each pure routine that is
+  used as a value.
+
+### The first use of a text
+
+A driver compiles a text at its first use, which takes the longer the more the body does. The choice of a place does not
+count it.
+
+A loop that calls routines has a text for every list of them that it is handed.
 
 ### Finding out
 

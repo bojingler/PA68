@@ -70,9 +70,13 @@ decision D105).
 - [later] Bodies that stay on the host though a device could run them: one with a `SKIP` that is voided, without `--opt`;
   one that reads through a name chosen among several variables; one that takes a field of an element of a row of
   structures (`f OF s[i]`); and one that asks `LWB`, `UPB` or `ELEMS` of a row
-  variable (the variable is copied to the heap for it, beyond the reach of a device that shares memory). And rows that
-  the table of sites lays on the heap as read by no device: where two bodies in routines of their own read the row, or a
-  loop inside another loop's body.
+  variable (the variable is copied to the heap for it, beyond the reach of a device that shares memory).
+- [later] Behind V8h: a `VEC` row that loops in two routines read is made on the heap, since the table of sites has one place
+  for a row's readers, so no device that shares memory computes either loop; so it is for a loop inside another loop's
+  body, and with `--opt` for the copies of one routine that is handed several others. Two loops over one row are the
+  ordinary program.
+- [later] A row on the stack is out of a device's reach also where the device has memory of its own and the layer copies
+  what it reads: the elements could be packed from there, as those on the heap are, since the creator of the loop waits.
 - [later] Two checks of the runtime: `tests/native/pool_test.c` waits for good now and then on a busy machine
   (`check_settle`: the main thread begins a collection while the future that holds its look has not been told to poll),
   and fails there with 128 workers (`check_stale`: its blockers have not all begun after a bounded number of polls);
@@ -85,11 +89,20 @@ decision D105).
 - [0.6.0] V9: several devices: division with budgets, joining, read copies, moves and eviction across devices, two
   libraries at once, a device lost among several (the scheduler's part, D90). V10: the documents, the conformance
   statement's rows of `VEC`, the skill, the nightly's configurations.
-- [0.6.0] Loops whose body calls a routine that it captures as a value (a `PURE PROC` declared around the loop, or a
-  parameter of the routine that has the loop): the largest single reason that a body of our tests stays on the host (132
-  of 283 without `--opt`, 72 of 245 with it). It needs, for the device's text alone, a copy of the body with the known
-  routine put in place (`copy_for` in `src/ir/opt.a68` makes such copies for the host under `--opt`), a text for each
-  routine that calls hand to the loop, and at the launch the test that the routine captured is that text's.
+- [0.6.0] V8h, behind V9: a loop's choice learns from whole turns. What a turn with a device took, from the loop's begin to
+  its end (the launch, the moves home, the marked iterations, and what the next turn pays for them), is kept for the loop
+  and corrects the next forecast; a turn on the host corrects the host's side; and a loop that lost by much is asked again
+  seldom and at little cost. Today a loop with marks scattered over its result goes to a device again and again that is
+  several times slower, and a loop without marks stays on a device that computes it far slower than was foreseen. With it
+  the price of a build, for a loop's own text and for each list of routines it is handed: a text is built when what the
+  loop has lost on the host since, or what one long launch would gain, is what the build is expected to take (on an RTX
+  4090 without the driver's cache 6 to 27 ms for a small one, 43 ms at twelve statements, 80 at 25, 203 to 225 at 50).
+- [later] Behind V8h, scattered marks made cheap: the operand's granules stay on the device where the host has read them
+  (read-mostly advice), and the host's values reach a result on the device by a list and a small kernel, not by moving its
+  granules home and back.
+- [later] Routines handed to a loop that stay the host's: one that takes a row or a name, that makes a row, or that calls
+  itself. And the kernels of the library (`first_where` and its kin), which hand out a few long pieces: a device would need
+  another loop for them, an iteration an element.
 - [later] `long_max_bits` and `long_long_max_bits` of the GNU prelude have 64 bits set on every engine and device, though
   the modes have 128 (GNU Algol 68's `LONG BITS` has 64): what they should be is not decided.
 - [later] An operation of the library with one element that a device would not give is computed whole by the host: a part
@@ -97,11 +110,9 @@ decision D105).
 - [later] The model takes an iteration's cost from the loop's first chunk, some microseconds of it. Where the result lies in
   shared memory, that chunk pays for the first touch of a page, and a short loop looks many times dearer than it is.
 - [Beta 2] Bodies beyond V7: pieces of a body whose working set exceeds the budget (it reads every captured row whole),
-  co-execution of a body, device functions for pure routines not put in place, `COMPL` and structures as value modes.
-- [Beta 2] Texts of bodies on devices: equal texts of several loops are built once each; the model does not count the
-  build, which a loop's first launch pays and which grows with the body (on an RTX 4090 without the driver's cache 6 to
-  27 ms for a small one, 43 ms at twelve statements, 80 at 25, 203 to 225 at 50); a build through OpenCL still waits for
-  a launch that another thread queues between the look for an idle device and the build (CUDA's load does not).
+  co-execution of a body, `COMPL` and structures as value modes.
+- [Beta 2] Texts of bodies on devices: equal texts of several loops are built once each; a build through OpenCL still waits
+  for a launch that another thread queues between the look for an idle device and the build (CUDA's load does not).
 - [Beta 2] OpenCL's fine-grained shared memory (SVM) as a domain: no device here offers it, and POCL has no checksummed
   item in `contrib/download_prerequisites` and conda-forge's packages do not load as fetched: our own POCL is a slice.
 - [Beta 2] CUDA's `where` and `advise`, and with the advice the facts a host's fault costs (`shared.host_fault_*`) and

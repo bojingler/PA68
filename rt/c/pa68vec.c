@@ -1703,6 +1703,7 @@ static int body_fits(int i, const pa_vecbody *e, int any) {   /* the device runs
   int c = body_caps_of(i);
   if (!(c & 2)) return 0;
   if (any == 1) return 1;
+  if (!(c & 48) && e->format != PA_VECBODY_FORMAT) return 0;   /* (V8g) put together for a launch: only its texts can run */
   if ((c & 16) && !(e->openclc && e->openclc_bytes > 0)) return 0;
   if ((c & 32) && !(e->ptx && e->ptx_bytes > 0)) return 0;
   return any == 2 || ((!(e->needs & 1) || (c & 4)) && (!(e->needs & 2) || (c & 8)));
@@ -1758,7 +1759,7 @@ static double body_time(int i, const pa_vecbody *dev, int64_t n, double ns_each,
   if (lat < 0 || dm < 0 || mv < 0) return -1.0;
   double hm = have_host ? mix_time(&host_rates, dev->profile, "rate.device_bw", 0) : -1.0;
   double each = hm > 0 && ns_each > 0 ? ns_each * 1e-9 * dm / hm : dm;
-  return lat + mv + (double)n * each;
+  return lat + mv + pa_vec_iterations_time(n, each, ns_each * 1e-9);   /* (V8g) */
 }
 /* the loops whose rest the model gave the host: the next result of such a loop is made on the heap unless the loop is more
    than twice as long (its pages in a shared domain cost a loop that runs on the host up to its own time again: the sim's
@@ -1844,6 +1845,8 @@ pa_row1 pa_x_vec_new_row_d(int64_t n, const void *desc, size_t es, const pa_vecb
   if (!atomic_load(&adopted)) adopt(1);
   int i = body_device(dev);
   if (i < 0 || !shared_domain[i] || i != placing) return none;
+  pa_dpar_for_args longer; _Alignas(16) char room[PA_VEC_HAND_ROOM];   /* (V8g) */
+  if (dev->format == PA_VECBODY_PARTS && args) { longer = *(const pa_dpar_for_args *)args; dev = pa_vec_hand(&longer, dev, room, sizeof room, 0); args = &longer; if (!dev) return none; }
   size_t bytes; if (__builtin_mul_overflow((size_t)n, es, &bytes) || bytes >= ((size_t)1 << 47)) return none;   /* (its failure is the heap's: X86) */
   pa_vec_device *d = &devices[i];
   int64_t least = tune_min_shared >= 0 ? tune_min_shared : d->min_shared;
@@ -1908,7 +1911,7 @@ static int bring_marked(int i, long comp, const char *res, int64_t es, const int
 static int vec_body(void *args, const pa_vecbody *dev, int64_t done, double ns_each, void *row, const void *desc, int64_t **marks, int64_t *count) {
   *marks = NULL; *count = done;
   pa_dpar_for_args *a = (pa_dpar_for_args *)args;
-  if (!atomic_load(&adopted) || !dev || dev->format != PA_VECBODY_FORMAT) return 0;
+  if (!atomic_load(&adopted) || !dev || (dev->format != PA_VECBODY_FORMAT && dev->format != PA_VECBODY_TOGETHER)) return 0;
   reap();
   int64_t first = done + 1, last = a->count, n = last - done;
   if (offload == 2) return body_outcome(B_NEVER);
@@ -2169,6 +2172,7 @@ static void report(void) {
              atomic_load(&body_iterations_device), atomic_load(&body_iterations_redone), atomic_load(&body_shared_results), atomic_load(&body_host_rows),
              atomic_load(&declined_noted), atomic_load(&declined_looked), atomic_load(&built_beside)); say(b);
   }
+  pa_vec_hand_report(say);   /* (V8g) */
   if (atomic_load(&split_runs)) {   /* (X177f) */
     snprintf(b, sizeof b, "pa68 vec: computations divided between a device and the host: %ld; elements on a device %lld, on the host %lld; helpers called %ld, came %ld",
              atomic_load(&split_runs), (long long)atomic_load(&split_dev_elems), (long long)atomic_load(&split_host_elems), atomic_load(&split_called), atomic_load(&split_came)); say(b);

@@ -111,10 +111,10 @@ $(S0)/modes.o: $(S0)/compilation.o $(S0)/parser.o $(S0)/skeleton.o $(S0)/lexer.o
 $(S0)/pa68modes.o: $(DRIVER_DEPS) $(S0)/modes.o $(S0)/compilation.o $(S0)/parser.o $(S0)/skeleton.o $(S0)/lexer.o $(S0)/sysio.o
 $(S0)/ident.o: $(SEMA_DEPS)
 $(S0)/pa68ident.o: $(DRIVER_DEPS) $(S0)/ident.o $(SEMA_DEPS) $(S0)/sysio.o
-$(S0)/coerce.o: $(S0)/ident.o $(SEMA_DEPS) $(S0)/numtext.o $(S0)/bignum.o $(S0)/platform.o
-$(S0)/pa68coerce.o: $(DRIVER_DEPS) $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/sysio.o
-$(S0)/scope.o: $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS)
-$(S0)/pa68scope.o: $(DRIVER_DEPS) $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/sysio.o
+$(S0)/coerce.o: $(S0)/primitives.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/numtext.o $(S0)/bignum.o $(S0)/platform.o
+$(S0)/pa68coerce.o: $(DRIVER_DEPS) $(S0)/coerce.o $(S0)/primitives.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/sysio.o
+$(S0)/scope.o: $(S0)/coerce.o $(S0)/primitives.o $(S0)/ident.o $(SEMA_DEPS)
+$(S0)/pa68scope.o: $(DRIVER_DEPS) $(S0)/scope.o $(S0)/coerce.o $(S0)/primitives.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/sysio.o
 $(S0)/primitives.o:
 $(S0)/effects.o: $(S0)/primitives.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS)
 $(S0)/pa68effects.o: $(DRIVER_DEPS) $(S0)/effects.o $(S0)/primitives.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/sysio.o
@@ -147,7 +147,7 @@ FRONT_OBJS := $(S0)/devsubset.o $(S0)/vecsites.o $(S0)/opt.o $(S0)/lower.o $(S0)
 $(S0)/realmath.o: $(S0)/platform.o $(S0)/bignum.o
 $(S0)/pa68run.o: $(DRIVER_DEPS) $(S0)/targets.o $(S0)/cabi.o $(S0)/interp.o $(S0)/values.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/realmath.o $(FRONT_OBJS) $(S0)/sysio.o
 $(S0)/pa68i.o: $(DRIVER_DEPS) $(S0)/native.o $(S0)/amdsysv.o $(S0)/cabi.o $(S0)/targets.o $(S0)/interp.o $(S0)/values.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/realmath.o $(FRONT_OBJS) $(S0)/jit.o $(S0)/sysio.o
-$(S0)/interfaces.o: $(S0)/ir.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/sysio.o
+$(S0)/interfaces.o: $(S0)/ir.o $(S0)/scope.o $(S0)/coerce.o $(S0)/primitives.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/sysio.o
 $(S0)/pa68c.o: $(DRIVER_DEPS) $(S0)/listing.o $(S0)/interfaces.o $(S0)/cgen.o $(S0)/native.o $(S0)/amdsysv.o $(S0)/cabi.o $(S0)/targets.o $(S0)/cheader.o $(S0)/numtext.o $(S0)/bignum.o $(FRONT_OBJS) $(S0)/sysio.o
 
 $(S0)/pa68lex: $(S0)/pa68lex.o $(S0)/lexer.o $(S0)/sysio.o
@@ -165,9 +165,9 @@ $(S0)/pa68modes: $(S0)/pa68modes.o $(S0)/modes.o $(S0)/compilation.o $(S0)/parse
 > $(GA68) $(GA68FLAGS) $^ -o $@
 $(S0)/pa68ident: $(S0)/pa68ident.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/driver.o $(S0)/targets.o $(S0)/sysio.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
-$(S0)/pa68coerce: $(S0)/pa68coerce.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/driver.o $(S0)/targets.o $(S0)/sysio.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/platform.o
+$(S0)/pa68coerce: $(S0)/pa68coerce.o $(S0)/coerce.o $(S0)/primitives.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/driver.o $(S0)/targets.o $(S0)/sysio.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/platform.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
-$(S0)/pa68scope: $(S0)/pa68scope.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/driver.o $(S0)/targets.o $(S0)/sysio.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/platform.o
+$(S0)/pa68scope: $(S0)/pa68scope.o $(S0)/scope.o $(S0)/coerce.o $(S0)/primitives.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/driver.o $(S0)/targets.o $(S0)/sysio.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/platform.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
 $(S0)/pa68effects: $(S0)/pa68effects.o $(S0)/effects.o $(S0)/primitives.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/driver.o $(S0)/targets.o $(S0)/sysio.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/platform.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
@@ -278,7 +278,7 @@ $(RT)/pa68ffi.o: rt/c/pa68ffi.c rt/c/pa68ffinames.h $(RT)/flags | $(RT)
 # level into a function of a higher one, never the other way round (rt/c/pa68simd.c)
 $(RT)/pa68simd.o: rt/c/pa68simd.c $(RT)/flags | $(RT)
 > $(CC) $(PA68_RT_CFLAGS) -O2 -march=x86-64 -mtune=generic -c $< -o $@
-$(RT)/libpa68rt.a: $(RT)/rtcore.c rt/c/pa68desc.c rt/c/pa68entry.c rt/c/pa68native.c rt/c/pa68par.c rt/c/pa68jit.c rt/c/pa68vec.c rt/c/pa68vec_sim.c rt/c/pa68vec_sched.c rt/c/pa68vecrec.c rt/c/pa68vec_opencl.c rt/c/pa68vec_cuda.c rt/c/pa68vec_kernels.c rt/c/pa68vecverify.c rt/c/pa68rt.h rt/c/pa68tasks.h rt/c/pa68desc.h rt/c/pa68vec.h rt/c/pa68vec_oclc.h $(RT)/pa68ffi.o $(RT)/pa68platform.o $(RT)/pa68simd.o $(RT)/flags
+$(RT)/libpa68rt.a: $(RT)/rtcore.c rt/c/pa68desc.c rt/c/pa68entry.c rt/c/pa68native.c rt/c/pa68par.c rt/c/pa68jit.c rt/c/pa68vec.c rt/c/pa68vec_hand.c rt/c/pa68vec_sim.c rt/c/pa68vec_sched.c rt/c/pa68vecrec.c rt/c/pa68vec_opencl.c rt/c/pa68vec_cuda.c rt/c/pa68vec_kernels.c rt/c/pa68vecverify.c rt/c/pa68rt.h rt/c/pa68tasks.h rt/c/pa68desc.h rt/c/pa68vec.h rt/c/pa68vec_oclc.h $(RT)/pa68ffi.o $(RT)/pa68platform.o $(RT)/pa68simd.o $(RT)/flags
 > $(CC) $(PA68_RT_CFLAGS) -c $< -o $(RT)/rtcore.o
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68desc.c -o $(RT)/pa68desc.o
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68entry.c -o $(RT)/pa68entry.o
@@ -286,6 +286,7 @@ $(RT)/libpa68rt.a: $(RT)/rtcore.c rt/c/pa68desc.c rt/c/pa68entry.c rt/c/pa68nati
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68par.c -o $(RT)/pa68par.o
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68jit.c -o $(RT)/pa68jit.o
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -DPA68_VERSION='"$(VERSION)"' -c rt/c/pa68vec.c -o $(RT)/pa68vec.o
+> $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68vec_hand.c -o $(RT)/pa68vec_hand.o
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68vec_sim.c -o $(RT)/pa68vec_sim.o
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68vec_sched.c -o $(RT)/pa68vec_sched.o
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68vecrec.c -o $(RT)/pa68vecrec.o
@@ -296,11 +297,11 @@ $(RT)/libpa68rt.a: $(RT)/rtcore.c rt/c/pa68desc.c rt/c/pa68entry.c rt/c/pa68nati
 # what the C text of the runtime calls of the core, the core exports (X96): pa68entry.o has every helper of the ABI text
 # as a function, so a helper that calls a routine the core does not hold stops the build here and not the link of
 # the first program; and the text of the core names no routine or frame that it left out
-> nm -u $(RT)/pa68desc.o $(RT)/pa68entry.o $(RT)/pa68native.o $(RT)/pa68par.o $(RT)/pa68jit.o $(RT)/pa68vec.o $(RT)/pa68vec_sim.o $(RT)/pa68vec_sched.o $(RT)/pa68vecrec.o $(RT)/pa68vec_opencl.o $(RT)/pa68vec_cuda.o $(RT)/pa68vec_kernels.o $(RT)/pa68vecverify.o $(RT)/pa68ffi.o $(RT)/pa68platform.o $(RT)/pa68simd.o | grep -o 'pa68rt_[A-Za-z0-9_]*' | sort -u > $(RT)/core.asked
+> nm -u $(RT)/pa68desc.o $(RT)/pa68entry.o $(RT)/pa68native.o $(RT)/pa68par.o $(RT)/pa68jit.o $(RT)/pa68vec.o $(RT)/pa68vec_hand.o $(RT)/pa68vec_sim.o $(RT)/pa68vec_sched.o $(RT)/pa68vecrec.o $(RT)/pa68vec_opencl.o $(RT)/pa68vec_cuda.o $(RT)/pa68vec_kernels.o $(RT)/pa68vecverify.o $(RT)/pa68ffi.o $(RT)/pa68platform.o $(RT)/pa68simd.o | grep -o 'pa68rt_[A-Za-z0-9_]*' | sort -u > $(RT)/core.asked
 > nm --defined-only $(RT)/rtcore.o | grep -o 'pa68rt_[A-Za-z0-9_]*' | sort -u > $(RT)/core.exported
 > lacking=$$(comm -23 $(RT)/core.asked $(RT)/core.exported | tr '\n' ' '); [ -z "$$lacking" ] || { echo "the runtime's C text calls what the runtime core does not export: $$lacking"; exit 1; }
 > left=$$(nm -u $(RT)/rtcore.o | grep -E ' (r|g|th|str)[0-9]+$$' | tr '\n' ' '); [ -z "$$left" ] || { echo "the text of the runtime core names what it does not hold: $$left"; exit 1; }
-> ar rcs $@ $(RT)/rtcore.o $(RT)/pa68desc.o $(RT)/pa68entry.o $(RT)/pa68native.o $(RT)/pa68par.o $(RT)/pa68jit.o $(RT)/pa68ffi.o $(RT)/pa68platform.o $(RT)/pa68simd.o $(RT)/pa68vec.o $(RT)/pa68vec_sim.o $(RT)/pa68vec_sched.o $(RT)/pa68vecrec.o $(RT)/pa68vec_opencl.o $(RT)/pa68vec_cuda.o $(RT)/pa68vec_kernels.o $(RT)/pa68vecverify.o
+> ar rcs $@ $(RT)/rtcore.o $(RT)/pa68desc.o $(RT)/pa68entry.o $(RT)/pa68native.o $(RT)/pa68par.o $(RT)/pa68jit.o $(RT)/pa68ffi.o $(RT)/pa68platform.o $(RT)/pa68simd.o $(RT)/pa68vec.o $(RT)/pa68vec_hand.o $(RT)/pa68vec_sim.o $(RT)/pa68vec_sched.o $(RT)/pa68vecrec.o $(RT)/pa68vec_opencl.o $(RT)/pa68vec_cuda.o $(RT)/pa68vec_kernels.o $(RT)/pa68vecverify.o
 # the program unit of a native program (state, positions, main): linked by pa68nc
 $(RT)/pa68main.o: rt/c/pa68main.c rt/c/pa68rt.h $(RT)/flags | $(RT)
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -c $< -o $@
@@ -1265,7 +1266,7 @@ S1          := $(O)/stage1
 ALL_MODULES := rt/prelude/standard.a68 rt/prelude/ga68compat.a68 src/sysio/hosttext_pa68.a68 src/sysio/sysio.a68 src/lex/lexer.a68 src/boot/neutralize.a68 \
                src/backend/targets.a68 src/syntax/skeleton.a68 src/syntax/parser.a68 src/syntax/compilation.a68 src/sema/modes.a68 src/sema/ident.a68 \
                src/sysio/platform_pa68.a68 rt/core/bignum.a68 rt/core/numtext.a68 \
-               src/sema/coerce.a68 src/sema/scope.a68 src/sema/primitives.a68 src/sema/effects.a68 src/ir/ir.a68 src/backend/cabi.a68 src/ir/lower.a68 src/ir/opt.a68 src/ir/devsubset.a68 src/ir/vecsites.a68 src/sysio/foreigncalls.a68 rt/prelude/jit_pa68.a68 rt/core/realmath.a68 rt/core/realmathl.a68 \
+               src/sema/primitives.a68 src/sema/coerce.a68 src/sema/scope.a68 src/sema/effects.a68 src/ir/ir.a68 src/backend/cabi.a68 src/ir/lower.a68 src/ir/opt.a68 src/ir/devsubset.a68 src/ir/vecsites.a68 src/sysio/foreigncalls.a68 rt/prelude/jit_pa68.a68 rt/core/realmath.a68 rt/core/realmathl.a68 \
                src/engine/widenum.a68 src/engine/values.a68 src/engine/interp.a68 src/backend/cheader.a68 src/backend/cgen.a68 \
                src/backend/openclc.a68 src/backend/nvptx.a68 src/backend/amdmaps.a68 src/backend/dwarf.a68 src/backend/amdsysv.a68 src/backend/native.a68 src/backend/interfaces.a68 src/driver/driver.a68 src/ir/listing.a68
 # (X134) the units of the standard environment among them, given with --standard where they stand
@@ -2050,7 +2051,7 @@ check-testlists: runtime $(S0)/pa68run $(S0)/pa68i $(S0)/pa68jrun $(S1)/pa68run 
 # compilation does against interfaces against what it does against the sources (the optimiser's account, the diagnostics)
 # (X172) the layer of devices (plan/x172_design.md): the vec tests on the four engines (the native one with the optimiser too)
 # and the tables of sites of tests/vec/sites.a68 read out of the native and the C text (no run shows a table)
-check-vec: runtime $(S0)/pa68run $(S0)/pa68i $(S0)/pa68ir $(RT)/fake/opencl/libOpenCL.so.1 $(RT)/fake/cuda/libcuda.so.1 $(RT)/fake/cuda_old/libcuda.so.1 $(RT)/fake/cuda_ancient/libcuda.so.1
+check-vec: runtime $(S0)/pa68run $(S0)/pa68i $(S0)/pa68ir $(RT)/hand_texts $(RT)/fake/opencl/libOpenCL.so.1 $(RT)/fake/cuda/libcuda.so.1 $(RT)/fake/cuda_old/libcuda.so.1 $(RT)/fake/cuda_ancient/libcuda.so.1
 > for e in pa68run pa68crun pa68nrun pa68jrun; do python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --own tests/vec/*.a68 --jobs 8 --timeout 600 || exit 1; done
 > python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68 --opt" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/vec/*.a68 --jobs 8 --timeout 600
@@ -2062,8 +2063,8 @@ check-vec: runtime $(S0)/pa68run $(S0)/pa68i $(S0)/pa68ir $(RT)/fake/opencl/libO
 # (V7a) which bodies of DPAR FOR loops a device can run (src/ir/devsubset.a68): pa68ir --vec-bodies held to the expectations of
 # tests/vec/bodies.a68 and to devtext-check.py's own predicate, without the optimiser and with it; the predicate alone over
 # every body of the tests with such loops or access clauses (the library's bodies with them)
-> python3 tests/tools/devtext-check.py --self-test --jobs $(CHECK_JOBS) --pa68ir "$(S0)/pa68ir --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" \
->   $$(grep -l -E 'DPAR FOR|ACCESS' tests/vec/*.a68 tests/run/*.a68 tests/lib/*.a68 tests/gc/*.a68) tests/vec/bodies/body_forms.a68 tests/vec/bodies/body_forms_checked.a68 tests/vec/bodies/body_forms_wide.a68 tests/vec/bodies/body_forms_wide_checked.a68 tests/vec/bodies/body_names.a68 tests/vec/bodies/body_blank.a68 tests/vec/bodies/body_afresh.a68
+> python3 tests/tools/devtext-check.py --self-test --jobs $(CHECK_JOBS) --hand $(RT)/hand_texts --pa68ir "$(S0)/pa68ir --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" \
+>   $$(grep -l -E 'DPAR FOR|ACCESS' tests/vec/*.a68 tests/run/*.a68 tests/lib/*.a68 tests/gc/*.a68) tests/vec/bodies/body_forms.a68 tests/vec/bodies/body_forms_checked.a68 tests/vec/bodies/body_forms_wide.a68 tests/vec/bodies/body_forms_wide_checked.a68 tests/vec/bodies/body_names.a68 tests/vec/bodies/body_blank.a68 tests/vec/bodies/body_afresh.a68 tests/vec/bodies/body_handed*.a68
 # (V8b) and the profile that a loop's entry carries in the native text, by which the model chooses, is the dump's
 > python3 tests/tools/devtext-check.py --entries "$(S0)/pa68c --native --vec=sim:/dev/null --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" \
 >   --pa68ir "$(S0)/pa68ir --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" tests/vec/bodies/body_wide_model.a68 tests/vec/bodies/body_forms.a68 tests/vec/bodies/body_marks_unseen.a68
@@ -2134,6 +2135,9 @@ check-vec: runtime $(S0)/pa68run $(S0)/pa68i $(S0)/pa68ir $(RT)/fake/opencl/libO
 # (V8a) the marks of a body's launch as the layer takes them, over launches of more than 2^32 iterations and heads no launch writes
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c tests/native/vecmarks_test.c -o $(RT)/vecmarks_test
 > $(RT)/vecmarks_test
+# (V8g) the texts kept for loops that are handed routines, asked for by eight threads at once beyond every bound
+> $(CC) $(PA68_RT_CFLAGS) -I rt/c tests/native/hand_lists_test.c -o $(RT)/hand_lists_test -lpthread
+> $(RT)/hand_lists_test
 > $(CC) $(PA68_RT_CFLAGS) tests/native/ptxbody_test.c $(RT)/fake/cuda/libcuda.so.1 -o $(RT)/ptxbody_test
 > LD_LIBRARY_PATH=$(RT)/fake/cuda $(RT)/ptxbody_test
 > python3 tests/tools/vecdriver-check.py --build $(S0) --library cuda --fake $(RT)/fake/cuda --jobs 8
@@ -2180,6 +2184,14 @@ check-vec: runtime $(S0)/pa68run $(S0)/pa68i $(S0)/pa68ir $(RT)/fake/opencl/libO
 >   < tests/repl/vecbody.in > $(RT)/vecbody_cuda.out 2>&1; grep -v -e '^pa68 vec: ' -e '^pa68: vector kernels ' $(RT)/vecbody_cuda.out | cmp -s - tests/repl/vecbody.out \
 >   && grep -qE 'pa68 vec: bodies 4: 4 done on a device' $(RT)/vecbody_cuda.out \
 >   || { echo "VEC SESSION: the loops of tests/repl/vecbody.in on $$v: not the transcript, or not done on the device"; tail -n 5 $(RT)/vecbody_cuda.out; exit 1; }; done
+# (V8g) a loop and the routines that it is handed in objects compiled apart, with --vec and without it on either side
+> python3 tests/tools/hand-check.py --build $(S0)
+# (V8g) loops of a session that are handed routines of other inputs, declared again and of an input that failed: ten loops, all on the device
+> for v in sim:tests/vec/records/body_oclc.rec cuda; do env $$(cat tests/repl/vecbody_handed.env) PA68_VEC=$$v LD_LIBRARY_PATH=$(RT)/fake/cuda PA68_VEC_VERBOSE=1 PA68_DEVICES=$(S0)/pa68devices \
+>   $(S0)/pa68i --native --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68 $$(cat tests/repl/vecbody_handed.flags) < tests/repl/vecbody_handed.in > $(RT)/vecbody_handed.out 2>&1; \
+>   grep -v -e '^pa68 vec: ' -e '^pa68: vector kernels ' $(RT)/vecbody_handed.out | cmp -s - tests/repl/vecbody_handed.out && grep -q 'pa68 vec: bodies 10: 9 done on a device; 1 done but for marked iterations;' $(RT)/vecbody_handed.out \
+>   && grep -q 'loops with routines: texts put together 8; loops the host kept for what they were handed 0' $(RT)/vecbody_handed.out \
+>   || { echo "VEC SESSION: the loops of tests/repl/vecbody_handed.in on $$v: not the transcript, or not done on the device"; tail -n 5 $(RT)/vecbody_handed.out; exit 1; }; done
 # (the review of V7b, F1) the device's data stack ends in a session's loop (tests/repl/vecbody_ds.in under a record with a
 # data stack of 256 KiB): the iteration is marked, the device goes on behind it, and the session has its transcript
 > env $$(cat tests/repl/vecbody_ds.env) PA68_VEC_VERBOSE=1 PA68_DEVICES=$(S0)/pa68devices $(S0)/pa68i --native --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68 \
@@ -2267,12 +2279,16 @@ check-vec-device: runtime $(S0)/pa68run $(RT)/ptxkernels
 # run time: the runtime's PTX (ptxkernels: the build's pa68vec_kernels.o) through ptxas and nvdisasm without a device (valid
 # PTX, nothing contracted), our declarations of the driver's entries held against cuda.h; each with its planted defects; the
 # parts that need the toolkit say "not tried" without it
-check-cuda-tools: runtime $(S0)/pa68ir $(RT)/ptxkernels
+check-cuda-tools: runtime $(S0)/pa68ir $(RT)/ptxkernels $(RT)/hand_texts
 > python3 tests/tools/ptx-check.py --tool $(RT)/ptxkernels --cuda $(CUDA_TOOLKIT) --self-test
 > python3 tests/tools/cudah-check.py --source rt/c/pa68vec_cuda.c --source tests/native/ptxkernels.c --cuda $(CUDA_TOOLKIT) --self-test
-# (V7d) and the PTX texts of the bodies of the tests' DPAR FOR loops (devtext-check.py in check-vec reads every one without it)
-> python3 tests/tools/ptxbody-check.py --cuda $(CUDA_TOOLKIT) --jobs 8 --pa68ir "$(S0)/pa68ir --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" \
->   tests/vec/bodies.a68 tests/vec/bodies/*.a68
+# (V7d) and the PTX texts of the bodies of the tests' DPAR FOR loops (devtext-check.py in check-vec reads every one without it);
+# (V8g) of a loop that is handed a routine, as the layer puts the two texts together
+> python3 tests/tools/ptxbody-check.py --self-test --cuda $(CUDA_TOOLKIT) --jobs 8 --hand $(RT)/hand_texts --pa68ir "$(S0)/pa68ir --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" \
+>   tests/vec/bodies.a68 tests/vec/handed.a68 tests/vec/handed_calls.a68 tests/vec/bodies/*.a68
+# (V8g) the layer's own file that puts the texts of loops with routines together, without a program
+$(RT)/hand_texts: tests/native/hand_texts.c rt/c/pa68vec_hand.c rt/c/pa68vec.h rt/c/pa68rt.h $(RT)/flags | $(RT)
+> $(CC) $(PA68_RT_CFLAGS) $< -lm -o $@
 $(RT)/ptxkernels: tests/native/ptxkernels.c $(RT)/libpa68rt.a $(RT)/flags | $(RT)
 > $(CC) $(PA68_RT_CFLAGS) $< $(RT)/pa68vec_kernels.o -ldl -o $@
 # (X176b) the driver double of CUDA: a libcuda.so.1 of its own for the checks

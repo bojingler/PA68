@@ -262,6 +262,9 @@ Nothing coerces into `PURE PROC`. So a `PURE PROC` parameter takes
 The source of `PURE PROC m = ...` is a routine text, or a routine that is pure already. `PURE` does not make another
 routine pure.
 
+The routines of the standard environment, such as `sqrt`, are not declared pure, though a pure text may call the
+deterministic ones. For those the message gives the text to write: `(REAL x) REAL: sqrt (x)`.
+
 ### `E-MODE-113`
 
 A choice that stands where a `BOOL` or an `INT` is wanted has no alternative that yields one. Such places are

@@ -7,6 +7,12 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-27
 
+- **V8g**: loops that are handed a routine run on devices: `map_real (a, (REAL x) REAL: sqrt (x) + 1.0)`, a parameter of any routine
+  around a `DPAR FOR`, a pure routine declared there, and routines that call others, to four deep. With `--vec` every pure
+  routine used as a value has a text, and the launch puts the texts of loop and routines together. What a routine reads
+  around itself goes with the launch. The report names the routine that kept a loop on the processor, its place and the
+  reason. Where `sqrt` is given for a `PURE PROC`, the message says the text to write. A loop of a few long iterations stays on
+  the processor: one takes no device less than it takes a processor.
 - **V8g0**: the choice of a place counts quotients. One of 64 bits was counted like a sum, and those of 128 bits by a guess; now all are by
   what they cost a graphics processor and the host.
 - **X274**: `map_real (a, (REAL x) REAL: x * x)` no longer copies the row `a`: a routine text written as a parameter is made into a

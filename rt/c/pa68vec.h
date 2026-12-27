@@ -56,6 +56,31 @@ typedef struct pa_vecbody {
   const char *layer;                   /* pa_vec_layer: the entry brings the layer into the link */
 } pa_vecbody;
 #define PA_VECBODY_FORMAT 2
+/* (V8g; rt/c/pa68vec_hand.c) a body whose texts have marks (format 3): it calls routines that its loop is handed, or reads values of
+   frames further out.  call: for each call the place of the routine value (in the record; -1 - n: n bytes into the text's own part of the
+   longer record), the number of operands, a pair
+   (kind, width) for each and one for the value.  A value read of a frame: `up` static links from the text's own frame, `at` bytes
+   in that frame, or at base + at where the frame is static; offset: in the text's part of the longer record */
+#define PA_VECBODY_PARTS 3
+/* the entry that comes of it.  Only its texts can run: the loop's own machine code reaches what its routines read through a frame, and a launch
+   that was given up may outlive that frame, so no device runs such a loop by the program's code (the sim's host form) */
+#define PA_VECBODY_TOGETHER 4
+typedef struct pa_vecread { const char *base; int32_t up, at, offset, kind, width, dims; } pa_vecread;
+typedef struct pa_vecbody3 { pa_vecbody b; int32_t ncalls, nouter; int64_t outer_bytes; const int32_t *call; const pa_vecread *outer; } pa_vecbody3;
+/* a pure routine that the program uses as a value, by the address of its code.  reason 0: it has texts, in parts; else why it has none,
+   in words.  sig: a pair for each parameter and one for the value; checks are written into its text */
+#define PA_VECROUTINE_FORMAT 1
+typedef struct pa_vecroutine {
+  const void *fn; int64_t node; const char *name, *why;
+  int32_t format, reason, needs, nparams;
+  const int32_t *sig; const pa_vecread *read; int64_t nreads, outer_bytes, ncalls; const int32_t *call;
+  const char *ptx, *openclc; const pa_vecprofile *profile;
+} pa_vecroutine;
+void pa_x_vec_routines(const pa_vecroutine *r, int64_t n);
+const pa_vecbody *pa_x_vec_hand(void *a, const pa_vecbody *dev, char *room, size_t bytes);   /* (a: pa_dpar_for_args) */
+const pa_vecbody *pa_vec_hand(void *a, const pa_vecbody *dev, char *room, size_t bytes, int counted);
+void pa_vec_hand_report(void (*say)(const char *line));
+#define PA_VEC_HAND_ROOM 8192   /* the longer record at most */
 #define PA_VECBODY_FIELDS 64           /* the captures a launch takes (more: the host runs the body) */
 /* (V8a) the marks of a body's launch: where the device tells which iterations it would not give.  A block of the device's
    memory: a head of four words of 32 bits (how many iterations were marked; the least of them, counted from the launch's first
@@ -356,6 +381,10 @@ int64_t pa_x_vec_offer(int kind, int op, int checks, const char *a, const char *
    row (a launch given up, or lost), the layer gives the program a row of the host's: args->results and row->data name it (the
    review of V7b, F2, F3) */
 int pa_x_vec_body(void *args, const pa_vecbody *dev, int64_t done, double ns_each, void *row, const void *desc, int64_t **marks, int64_t *count);
+/* (V8g) the time of n iterations on a device that takes `each` for one where many run at a time (seconds): never less than `alone`, what one took
+   the host's thread, for no thread of a device is faster than a processor's.  That decides for loops of few and long iterations only: where
+   n is at most the margin times the workers */
+static inline double pa_vec_iterations_time(int64_t n, double each, double alone) { return (double)n * each > alone ? (double)n * each : alone; }
 /* (V8b) whether a loop pays on a device: tb the launch as foreseen, marked the device's time for the iterations it will mark, redo the
    host's for them, part their part of the loop, th the host's time for the whole at the loop's average (seconds) */
 static inline int pa_vec_loop_pays(double tb, double marked, double redo, double part, double th, double margin) {

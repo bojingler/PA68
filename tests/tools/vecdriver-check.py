@@ -65,6 +65,7 @@ BODIES_DONE = [B + p for p in vec_check.BODIES_OK + ["body_over_min", "body_shor
 BODIES_MARKS = [B + p for p in vec_check.MARKS]   # (V8a)
 BODIES_BACK = [B + p for p in vec_check.BODIES_FLAG + ["body_over_checked", "body_short_overflow", "body_short_product", "body_leng_inf", "body_leng_bits"]]
 BODIES_BESIDE = [B + p for p in ["body_map", "body_cancel", "body_beside", "body_collect", "body_grow", "body_twice", "body_locs", "body_fail_mid"]]   # (beside other tasks)
+BODIES_HANDED = [("../" if p.startswith("handed") else B) + p for p in vec_check.HANDED]   # (V8g)
 BODY_BACK = vec_check.BODY_FLAG; BODY_ONE = r"bodies 1: 1 done but for marked iterations;"
 BODY_DONE = r"bodies \d+:.* [1-9]\d* done on a device"; BODY_BUILT = r"  cuda: bodies' programs built [1-9]"; QUIET = [r"set aside: ", r"a device failed", r"a text the driver did not take"]
 AT_WORK = r"bodies 2: 1 a device did not end in time; 1 (its device was set aside while it waited|a text not loaded on a busy device);"
@@ -163,6 +164,10 @@ def configs_listed(lib):
                never={"any": QUIET}, paths=("native",)),
         Config("bodies by their text, copies, every operation", [B + f for f in vec_check.FORMS], lst="cuda:copies", env=vec_check.QUICK, want={"any": [BODY_DONE]},
                never={"any": QUIET}, paths=("native",)),
+        # (V8g) loops that are handed routines: the text put together at the launch is read by the double, which refuses a name twice
+        Config("bodies by their text, handed routines", BODIES_HANDED[:10], tune="always,min_shared=0", env=dict(vec_check.QUICK, PA68_WORKERS="4"), never={"any": QUIET}, paths=("native",), sched=True),
+        *[Config("bodies by their text, copies, handed routines, %s workers%s" % (w, ", stress" if g else ""), BODIES_HANDED, lst="cuda:copies", env=dict(vec_check.QUICK, PA68_WORKERS=w, **({"PA68_GC": "stress,poison"} if g else {})),
+                 never={"any": QUIET}, paths=("native",)) for w, g in (("4", 0), ("128", 0), ("4", 1))],
         Config("bodies by their text, given back by the flag", BODIES_BACK, tune="always,min_shared=0", want={"any": [BODY_BACK]},
                never={"any": QUIET}, paths=("native",)),
         Config("bodies by their text, copies, given back by the flag", BODIES_BACK, lst="cuda:copies", want={"any": [BODY_BACK]},
@@ -339,6 +344,8 @@ def configs_listed(lib):
                                                                "../bodies/body_short_overflow", "../bodies/body_short_product",
                                                                "../bodies/body_leng_inf", "../bodies/body_leng_bits"],
                want={"any": [BODY_BACK]}, never={"any": [r"set aside: "]}, paths=("native",)),
+        *[Config("bodies by their text, handed routines, %s workers%s" % (w, ", stress" if g else ""), BODIES_HANDED, env=dict(vec_check.QUICK, PA68_WORKERS=w, **({"PA68_GC": "stress,poison"} if g else {})),
+                 never={"any": [r"set aside: ", r"a device failed"]}, paths=("native",)) for w, g in (("4", 0), ("128", 0), ("4", 1))],   # (V8g)
         Config("bodies by their text, marked iterations", BODIES_MARKS, want={"any": [BODY_BACK]}, never={"any": [r"set aside: ", r"a device failed", r", refused [1-9]"]}, paths=("native",)),   # (V8a)
         Config("bodies by their text, marked iterations, 128 workers", BODIES_MARKS, env=dict(vec_check.QUICK, PA68_WORKERS="128"), want={"any": [BODY_BACK]},
                never={"any": [r"set aside: ", r"a device failed"]}, paths=("native",)),
@@ -481,7 +488,7 @@ def main():
     def compile_one(job):
         n, path, opt = job
         src = os.path.join(progs, n + ".a68")
-        extra = open(os.path.join(progs, n + ".flags")).read().split() if os.path.exists(os.path.join(progs, n + ".flags")) else []
+        extra = open(os.path.join(progs, n + ".flags")).read().split() if os.path.exists(os.path.join(progs, n + ".flags")) else ["--vec=sim:/dev/null"] if os.path.basename(n).startswith("handed") else []
         exe = os.path.join(scratch, f"{os.path.basename(n)}.{path}{'.opt' if opt else ''}")
         q = run_limited([os.path.join(s0, "pa68nc" if path == "native" else "pa68cc")] + a.flags.split() + ["--gnu", "--standard", a.gnu] + extra + (["--opt"] if opt else []) + [src, "-o", exe], 900)
         if q.returncode != 0: fail(f"{n} ({path}{' --opt' if opt else ''}): the compilation ended with {q.returncode}: {q.stderr[-300:]!r}")
@@ -551,6 +558,8 @@ def main():
             else:
                 line = vec_check.line_of_bodies(c.counts[b], opt)
                 if line is not None and got != [line]: fail(f"{where}: the report's line of bodies is {got!r}, not {line!r}")
+            for w in vec_check.HANDED_SAID.get(b, ([], []))[bool(opt)]:
+                if not re.search(w, report, re.M): fail(f"{where}: the report has no line like {w!r}:\n{report}")
         if c.sched:   # (X176e) the scheduler's log made again by sched-check's rules
             log = os.path.join(run_dir, "sched.log"); text = open(log, errors="replace").read() if os.path.exists(log) else ""
             if not text: fail(f"{where}: the scheduler wrote no log")
