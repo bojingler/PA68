@@ -7,6 +7,8 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-27
 
+- **X279**: three limits of `vecdriver-check.py` on a measurement of the host are for a program that stands still, not for a
+  busy machine: beside two whole checks the measurement took longer than its 20 seconds, and `check-vec` ended there.
 - **V8i**: the tests of what the model of devices learns from iterations that come back no longer hang on the machine's load.
   One failed beside a busy whole check: the host's first five microseconds of a loop were one fresh page, and a cheap loop looked
   a thousand times as dear.

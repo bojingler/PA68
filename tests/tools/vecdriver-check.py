@@ -760,20 +760,21 @@ def main():
         # (X272) a machine that is never quiet: the record goes to host.preliminary, and the next program takes that one
         os.remove(hr); early = hr.replace("host.record", "host.preliminary"); wrote = []
         for k in range(2):
-            q = run_limited([exe], 120, env=dict(e5, PA68_HOST_QUIET="-1000", PA68_VEC_TUNE="attach=wait,probe_limit=30,offload=model"), cwd=tempfile.mkdtemp(dir=scratch))
+            q = run_limited([exe], 300, env=dict(e5, PA68_HOST_QUIET="-1000", PA68_VEC_TUNE="attach=wait,probe_limit=120,offload=model"), cwd=tempfile.mkdtemp(dir=scratch))
             if q.returncode != 0 or "the host's rates measured now" not in q.stderr or os.path.exists(hr) or not os.path.exists(early): fail(f"a machine that is never quiet, run {k + 1}: status {q.returncode}, host.record {os.path.exists(hr)}, host.preliminary {os.path.exists(early)}: {q.stderr[-400:]!r}"); break
             wrote.append(os.stat(early).st_mtime_ns)
         if len(wrote) == 2 and wrote[0] != wrote[1] and wrote[1] - wrote[0] < 55e9: fail("a machine that is never quiet: the second program measured the host again within a minute")
-        # C6: a host.record that is a named pipe holds no program
+        # C6: a host.record that is a named pipe holds no program (X279: the measurement of the host took longer than 20 s beside two whole checks,
+        # and the program went on without it, as it may; the limits here are for a program that a pipe holds for good)
         d6 = os.path.join(scratch, "facts_fifo"); shutil.copytree(facts, d6); h6 = os.path.join(d6, "pa68", "devices", "host.record"); os.remove(h6); os.mkfifo(h6)
-        q = run_limited([exe], 60, env=dict(senv, XDG_CACHE_HOME=d6, PA68_VEC_TUNE="attach=wait,probe_limit=20,offload=model"), cwd=tempfile.mkdtemp(dir=scratch))
+        q = run_limited([exe], 300, env=dict(senv, XDG_CACHE_HOME=d6, PA68_VEC_TUNE="attach=wait,probe_limit=120,offload=model"), cwd=tempfile.mkdtemp(dir=scratch))
         if q.returncode != 0 or "the host's rates measured now" not in q.stderr: fail(f"a host.record that is a named pipe: status {q.returncode}: {q.stderr[-400:]!r}")
         if os.path.exists(h6) and not os.path.isfile(h6): os.remove(h6)
         # C6: a device's facts' file that is a named pipe: refused, the device verified now
         d7 = os.path.join(scratch, "facts_fifo_device"); shutil.copytree(facts, d7); dev7 = os.path.join(d7, "pa68", "devices")
         pipes = [f for f in os.listdir(dev7) if re.fullmatch(r"[0-9a-f]{32}(-\w+)?\.record", f)]
         for f in pipes: os.remove(os.path.join(dev7, f)); os.mkfifo(os.path.join(dev7, f))
-        q = run_limited([exe], 60, env=dict(senv, XDG_CACHE_HOME=d7, PA68_VEC_TUNE="attach=wait,probe_limit=20,offload=always"), cwd=tempfile.mkdtemp(dir=scratch))
+        q = run_limited([exe], 300, env=dict(senv, XDG_CACHE_HOME=d7, PA68_VEC_TUNE="attach=wait,probe_limit=120,offload=always"), cwd=tempfile.mkdtemp(dir=scratch))
         if q.returncode != 0 or "refused (no regular file)" not in q.stderr: fail(f"a device's facts' file that is a named pipe: status {q.returncode}: {q.stderr[-400:]!r}")
         for f in pipes:
             if os.path.exists(os.path.join(dev7, f)) and not os.path.isfile(os.path.join(dev7, f)): os.remove(os.path.join(dev7, f))
