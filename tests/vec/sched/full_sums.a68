@@ -1,0 +1,12 @@
+COMMENT full_sums - (V9a) as full_own, with nothing but sums behind operations in place: the device is full when the first sum comes, and what a sum needs of the
+  device's own (its scratch, on CUDA) has never been asked for.  The plan makes room for it, and every operation is the device's COMMENT
+ACCESS ROWS, PARALLEL
+BEGIN
+  INT n = 24000;
+  [1 : 5] REF [] REAL v;
+  FOR q TO 5 DO v[q] := VEC [1 : n] REAL; FOR i TO n DO v[q][i] := i + q OD OD;
+  REAL t := 0.0;
+  FOR q TO 5 DO REF [] REAL a = v[q], b = v[q MOD 5 + 1]; [] REAL r = a + b; t +:= r[q] + r[n] OD;
+  FOR q TO 10 DO REF [] REAL w = v[(q - 1) MOD 5 + 1]; t +:= sum_real (w) OD;
+  print ((fixed (t, 0, 1), newline))
+END

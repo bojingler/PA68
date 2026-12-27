@@ -19,12 +19,13 @@ given back by the flag (more of them than a launch has room for), kept on the ho
   - The names: a configuration has a list of what may become of a body there (MAY); any other name is told.
   - The program's text (NOTE): which loops the compiler must call eligible, which not and why not (pa68ir --vec-bodies, with
     and without --opt, held to the checks and to the formats a body computes in); how often a loop runs that must ask for a
-    device; where the rows lie that its body reads.  Where the memory is the device's own, every such loop without a row on the
-    stack must be done, marked or flagged; where it is shared, every such loop whose rows are VEC storage.
+    device; where the rows lie that its body reads.  Every such loop without a row on the stack must be done, marked or flagged
+    by a device that takes a text, in place or by copies; by one that runs the host's code, every such loop whose rows are VEC storage.
   - The marks and the flag: without a failing iteration only a loop in which a value may arise that is no number is marked; and on the
     simulated device that enters the host's code a loop is whose result holds one behind the first element (the line of the
     result that begins with ~ says how many; a device's text raises the flag where it makes one, not where it copies one).
-  - The groups (GROUPS): configurations that offer every body alike and run the same executable count the same outcomes in a run.
+  - The configurations that offer every body to a device that takes a text count the same outcomes in a run of the same executable,
+    whether its memory is shared or its own.  One that runs the host's code leaves no fewer rows unreached, and has the same outcomes otherwise.
 A driver counts a launch for every body that reached it, and where every operation is offered the library's are all done on
 the device.
 A body goes to no device without a format it needs, nor by the model's choice to one that is slower than the host, nor under
@@ -92,16 +93,24 @@ CONFIGS = {
     "cuda many workers": (None, "cuda", {"PA68_VEC_TUNE": ALL, "PA68_WORKERS": "128", "PA68_VEC_SITES": "off"}),
     "sim without binary64": (None, "sim:body_b32", {"PA68_VEC_TUNE": ALL}),
     "sim without bodies": (None, "sim:body_none", {"PA68_VEC_TUNE": ALL}),
+    # (V9a) two devices of CUDA's driver, a context each, as on Windows: memory of their own alone
+    "cuda two": (None, "cuda", {"PA68_VEC_TUNE": NOW, "PA68_FAKE_DRIVER": "windows,two_devices", "PA68_WORKERS": "16"}),
+    # (V9a) two devices: of one speed, with memory of their own; the second faster and by the model; many workers beside each other on both
+    "sim two": (None, "sim:body_two", {"PA68_VEC_TUNE": ALL}), "sim two copies": (None, "sim:body_two:M0", {"PA68_VEC_TUNE": NOW, "PA68_WORKERS": "16"}),
+    "sim two by the model": (None, "sim:body_two_slow", {"PA68_VEC_TUNE": "attach=wait,offload=model,margin=1e-9,min_shared=0"}),
+    "sim two collecting": (None, "sim:body_two", {"PA68_VEC_TUNE": NOW, "PA68_GC": "stress,poison", "PA68_WORKERS": "16"}),
     "C": ("C", None, {}),
 }
-OWN = ("cuda copies", "opencl", "sim strict copies", "sim openclc copies", "cuda collecting", "sim many workers")   # the device's own memory, every loop offered
+OWN = ("cuda copies", "opencl", "sim strict copies", "sim openclc copies", "cuda collecting", "sim many workers", "sim two copies", "cuda two")   # the device's own memory, every loop offered
 SHARED = ("sim strict", "cuda many workers")   # the host's memory shared, every loop offered, and every row of a vector generator in it (no table of sites that says otherwise)
-TABLED = ("cuda", "sim openclc", "sim collecting", "sim", "sim's host entry collecting")   # as these, with the table of sites: where it sees every reader of every row
-GROUPS = (OWN, SHARED, TABLED)   # (of a program the members of a group run the same executable, and count the same outcomes)
+TABLED = ("cuda", "sim openclc", "sim collecting", "sim two", "sim", "sim's host entry collecting")   # as these, with the table of sites: where it sees every reader of every row
+GROUPS = (OWN, SHARED, TABLED)   # (of a program the members of a group run the same executable)
+COPYING = ("cuda", "sim openclc", "sim collecting", "sim strict", "cuda many workers", "sim two", "sim small on the heap", "cuda small on the heap", "sim two collecting")   # (V9a) shared memory, and copies of what does not lie there
 HOSTED = ("sim", "sim's host entry collecting")   # whose device runs the loop's code of the host: a value that is no number comes out with the host's bits and raises no flag
 HOST_FORM = HOSTED + ("sim by the model", "sim slow by the model", "sim without binary64")   # (V8g) such a device takes no loop whose text is put together for a launch: `parts' in a body's needs, or `a part' where one of the optimiser's copies is such
 EXTRA = ["sim by the model", "sim many workers", "cuda small on the heap", "sim's host entry collecting", "C", "cuda by the model", "sim without bodies", "cuda many workers",
-         "sim small on the heap", "cuda collecting", "sim slow by the model", "sim collecting", "C", "sim without binary64", "sim never", "sim many workers"]
+         "sim small on the heap", "cuda collecting", "sim slow by the model", "sim collecting", "C", "sim without binary64", "sim never", "sim many workers",
+         "sim two", "sim two copies", "cuda two", "sim two collecting", "sim two by the model", "sim two"]
 WORKERS = ["1", "4", "16"]
 REPORT = re.compile(r"^pa68 vec: bodies (\d+): (.*)$", re.M)
 ATTACHED = re.compile(r'^pa68 vec: device (\S+) \d+ "(.*)" \([^()]*\): (attached|set aside)', re.M)
@@ -119,7 +128,7 @@ BUSY, UNKNOWN = "a text not loaded on a busy device", "a rate not known"
 # what may become of a body: under offload=always it stays on the host for a row on the stack or too many captures alone.  The model of a
 # device that is measured when the program starts can lack a rate, and waits for a text's load no longer than the host would take: both on a busy machine
 STAYS = (DONE, MARK, FLAG, UNREACHED, MORE)
-MAY = {"sim without binary64": STAYS + (INEXACT,), "sim slow by the model": (UNREACHED, MORE, MODEL), "cuda by the model": STAYS + (MODEL, BUSY, UNKNOWN), "sim never": (NEVER,), "sim without bodies": ()}
+MAY = {"sim without binary64": STAYS + (INEXACT,), "sim slow by the model": (UNREACHED, MORE, MODEL), "sim two by the model": STAYS + (MODEL,), "cuda by the model": STAYS + (MODEL, BUSY, UNKNOWN), "sim never": (NEVER,), "sim without bodies": ()}
 LACKS = {"sim without binary64": "binary64"}
 # what the optimiser may take out of a body: a routine put in place, a slot replaced by its value, a variable's first value written where it is declared
 CLEARED = ("a call of a routine", "a load of a frame further out", "a value kept in a slot that a device does not hold", "a value of a mode no device holds",
@@ -146,7 +155,7 @@ EXPECTED = expected("""
 pa68: vector kernels (form @): # taken, # declined
 pa68 vec: nothing attached (no list, or the list none)
 pa68 vec: the list @ (from PA68_VEC)
-pa68 vec: device {sim|cuda|opencl} # "{sim body|sim body strict|sim body openclc|sim body openclc copies|sim body, slow integers|sim body without binary64|sim no bodies|a fake CUDA device|a fake OpenCL device}" (gpu, uuid @, by @): attached
+pa68 vec: device {sim|cuda|opencl} # "{sim body|sim body strict|sim body openclc|sim body openclc copies|sim body, slow integers|sim body without binary64|sim no bodies|sim two, the first|sim two, the second|a fake CUDA device|a fake OpenCL device}" (gpu, uuid @, by @): attached
 pa68 vec:   facts: verified now, not kept (PA68_VEC_CACHE=off)
 pa68 vec:   memory: # bytes, # free; kinds announced @, usable @; fresh shared memory zero: {yes|not known (filled)}; unified: no
 pa68 vec:   budget # (64M, from PA68_VEC_MEMORY), {shared domain #|shared domain #, takes VEC storage|no shared memory verified|no shared memory: the list asks for copies}
@@ -175,7 +184,7 @@ pa68 vec: sites not counted: # blocks, # bytes in {domain 1|shared}
 pa68 vec: site # at @: consumers #, host writes {KNOWN}, host reads {KNOWN}, escapes {none|unknown|*}
 pa68 vec:   consumer {body|offer real op #|offer int op #|offer widen op #|offer entier op #} at @: loop depth #, in loops with the generator #
 """.replace("KNOWN", "unknown|none|only before the first consumer|after a consumer"))
-MEASURED = re.compile(r"pa68 vec: the offer's settings: offload=model, margin \S+, launch_limit \S+ s, the host's rates measured now \(.*\)$")   # (the processor's name)
+MEASURED = re.compile(r"pa68 vec: the offer's settings: offload=(?:model|always), margin \S+, launch_limit \S+ s, the host's rates measured now \(.*\)$")   # (the processor's name; V9a: always, too, where a device's system ends long kernels)
 
 
 def configurations(seed):
@@ -279,13 +288,13 @@ class Judge:
             e = self.held(n, {**self.env, **self.settings(n, 0)}); spec = e.get("PA68_VEC", "none")
             if spec == "none": return n, None, None
             if spec.startswith("sim:"):
-                with open(spec[4:]) as f: want = re.search(r"^name = (.*)$", f.read(), re.M).group(1).strip()
-            else: want = STANDS[spec.split(":")[0]][1]
+                with open(spec[4:]) as f: want = [x.strip() for x in re.findall(r"^name = (.*)$", f.read(), re.M)]
+            else: want = [STANDS[spec.split(":")[0]][1]] * (2 if "two_devices" in CONFIGS[n][2].get("PA68_FAKE_DRIVER", "") else 1)
             st, out, err = self.run([os.path.join(self.s0, "pa68devices"), spec], self.work, e, 120)
             return n, want, re.findall(r"^name = (.*?) \[asked\]$", out, re.M) or (err.strip().split("\n") or [""])[-1][:160] or "status %s" % st
         with ThreadPoolExecutor(8) as pool: answers = list(pool.map(one, names))
         for n, want, found in answers:
-            if want is not None and found != [want]: raise Strayed("%s has not its device `%s': %s" % (n, want, found))
+            if want is not None and found != want: raise Strayed("%s has not its device `%s': %s" % (n, want, found))
             self.known[n] = want
 
     def on_a_device(self, n, exe, cwd, env):
@@ -293,7 +302,7 @@ class Judge:
         r = self.run([exe], cwd, self.held(n, env)); want = self.known.get(n)
         if want and "pa68 vec: the list " in r[2]:   # (without a report the run died or was ended: its status is compared)
             found = [name for _, name, _ in ATTACHED.findall(r[2])]
-            if found != [want]: raise Strayed("%s ran without its device `%s': %s" % (n, want, found or "none was attached"))
+            if found != want: raise Strayed("%s ran without its device `%s': %s" % (n, want, found or "none was attached"))
         return r
 
     # ---- a program ----
@@ -383,8 +392,8 @@ def launched(n, err, ran, path):
     m = HANDED.search(err)
     if m:   # (V8g) the loops that called a routine which calls itself are kept, and no other
         with LOCK: SEEN["texts put together"] += int(m.group(1))
-    wrong = []; m = LAUNCHES.search(err); reached = sum(path[1].get(k, 0) for k in (DONE, MARK, FLAG))
-    if m and int(m.group(1)) != reached: wrong.append("%d launches of bodies, and %d bodies reached the device" % (int(m.group(1)), reached))
+    wrong = []; m = [int(x) for x in LAUNCHES.findall(err)]; reached = sum(path[1].get(k, 0) for k in (DONE, MARK, FLAG))
+    if m and sum(m) != reached: wrong.append("%d launches of bodies, and %d bodies reached a device" % (sum(m), reached))
     if n in OWN + SHARED + TABLED:
         d = outcomes(OFFERS.search(err).group(1)) if OFFERS.search(err) else {}; least = len(re.findall(r"^library ", ran, re.M)); other = [k for k in d if k not in (DONE, "an element the device would not give")]
         if other: wrong.append("operations of the library that no device did: %s" % "; ".join("%d %s" % (d[k], k) for k in other))
@@ -424,14 +433,19 @@ def apart(text, status, ran, paths, seed):
     leaves some of them undone, which ones no rule says: such a program is not compared here.)"""
     wrong = []; words = lambda n: "%d bodies: %s" % (paths[n][0], "; ".join("%d %s" % (c, k) for k, c in paths[n][1].items()) or "none"); notes, free = noted(text)
     if status and (failing(notes) != 1 or {int(m["k"]) for _, m, _ in notes if not m["fails"]} - printed(ran)): return []
-    def said(n, merged):
+    plain = " rows: VEC, plainly read;" in text.split("\n", 1)[0]
+    def said(n, merged):   # (merged: the forms of a device that runs the host's code and of one that takes a text: the first raises no flag and has no copies)
         d = dict(paths[n][1])
-        if merged: d[DONE] = d.get(DONE, 0) + d.pop(MARK, 0) + d.pop(FLAG, 0)
+        if merged and (free > 0 or not plain): d[DONE] = d.get(DONE, 0) + d.pop(MARK, 0) + d.pop(FLAG, 0)
+        if merged and not plain: d[DONE] = d.get(DONE, 0) + d.pop(UNREACHED, 0)
         return repr(sorted((k, c) for k, c in d.items() if c))
-    for g, merged in [(g, False) for g in (OWN, SHARED, [n for n in TABLED if n not in HOSTED], HOSTED)] + [([n for n in TABLED if n in paths and NOTEXT not in paths[n][1]], free > 0)]:
+    texted = [[n for n in OWN + SHARED + TABLED if n in paths and n not in HOSTED and executable(n, seed) == how] for how in ("plain", "opt")]   # (V9a: a row that a device's memory does not hold is copied there: they reach the same loops)
+    for g, merged in [(g, False) for g in (*texted, HOSTED)] + [([n for n in TABLED if n in paths and NOTEXT not in paths[n][1]], True)]:
         here = [n for n in g if n in paths]; usual = collections.Counter(said(n, merged) for n in here).most_common(1)
         for n in here:
             if said(n, merged) != usual[0][0] and not any(w[0] == n for w in wrong): m = next(q for q in here if said(q, merged) == usual[0][0]); wrong.append((n, "apart", "%s, and under %s %s" % (words(n), m, words(m))))
+    far = [paths[n][1].get(UNREACHED, 0) for n in TABLED if n in paths and n not in HOSTED]
+    wrong += [(n, "apart", "%d bodies had a row no device reaches, and %d where a device takes a text" % (paths[n][1].get(UNREACHED, 0), max(far))) for n in HOSTED if n in paths and far and paths[n][1].get(UNREACHED, 0) + paths[n][1].get(NOTEXT, 0) < max(far)]   # (V8g: a loop with routines is refused there for its text, before its rows are looked at)
     for how in ("plain", "opt"):
         here = [n for n in paths if executable(n, seed) == how and n != "sim without bodies"]; usual = collections.Counter(paths[n][0] for n in here).most_common(1)
         wrong += [(n, "apart", "%d bodies asked for a device, and in the other runs of the executable %d" % (paths[n][0], usual[0][0])) for n in here if paths[n][0] != usual[0][0]]
@@ -462,7 +476,7 @@ def asked(text, results, paths, needs):
         if n in LACKS:   # (a body that needs the format stays on the host for it, or for its captures, which are counted before)
             runs = sum(runs for k, _, runs in must if LACKS[n] in needs[n].get(k, ()))
             if d.get(INEXACT, 0) + d.get(MORE, 0) + d.get(NOTEXT, 0) < runs: bad("%d bodies kept from a device without %s where %d loops need it" % (d.get(INEXACT, 0), LACKS[n], runs))
-        if n in OWN and reached < own: bad("%d bodies reached the device where %d loops must, whose rows are not on the stack" % (reached, own))
+        if n in OWN + COPYING and reached < own: bad("%d bodies reached the device where %d loops must, whose rows are not on the stack" % (reached, own))
         less = sum(runs for k, m, runs in must if m["rows"] == "VEC" and split and "a part" in needs[n].get(k, ()))
         if (n in SHARED or n in TABLED and plain) and reached < shared - less: bad("%d bodies reached the device where %d loops must, whose rows are VEC storage" % (reached, shared - less))
         if (n in SHARED and vector or n in TABLED and plain) and d.get(UNREACHED): bad("%d bodies had a row no device reaches in a program whose rows are all of VEC storage" % d[UNREACHED])

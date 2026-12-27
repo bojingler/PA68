@@ -428,6 +428,16 @@ static void measure_rates(verifier *v, pa_vec_record *found) {
   }
   free(H); free_bufs(v, &f);
 }
+/* (V9a) 200 000 operations of one kind, each waiting for the one before: 0 binary64, 1 binary32, 2 int64, 3 conversions (pa68devices times them) */
+#define CHAIN(T, INIT, STEP) { T x = INIT; for (long k = 0; k < 100000; k++) { STEP } __asm__ volatile ("" : : "r" (&x) : "memory"); }
+void pa_vec_chain(int cls) {
+  switch (cls) {   /* (two operations a step; what stands between them keeps the compiler from joining or dropping any) */
+    case 0: CHAIN(double, 0.5, x *= 1.0000001; __asm__ ("" : "+x" (x)); x += 1e-9; __asm__ ("" : "+x" (x));) break;
+    case 1: CHAIN(float, 0.5f, x *= 1.00001f; __asm__ ("" : "+x" (x)); x += 1e-6f; __asm__ ("" : "+x" (x));) break;
+    case 2: CHAIN(int64_t, 1, x += k; __asm__ ("" : "+r" (x)); x ^= 0x55; __asm__ ("" : "+r" (x));) break;
+    default: { double y = 7.5; for (long k = 0; k < 100000; k++) { int64_t i = (int64_t)y; __asm__ ("" : "+r" (i)); y = (double)i; __asm__ ("" : "+x" (y)); } __asm__ volatile ("" : : "x" (y)); } break;
+  }
+}
 
 int pa_vec_verify_device(const pa_vec_backend *be, pa_vec_device *d, pa_vec_record *found, double limit, FILE *detail, int big) {
   verifier v = { .be = be, .d = d, .limit = limit > 0 ? limit : 60, .detail = detail };

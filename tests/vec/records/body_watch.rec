@@ -1,0 +1,33 @@
+pa68 device record 1
+# a device with shared memory of a system that ends launches of more than three seconds
+[device]
+name = sim body openclc, launches bounded
+uuid = 5049a000-0e90-0000-0010-000000000001
+memory.kinds = M0,M2
+memory.total = 256M
+shared.min_shared = 4096
+binary64 = native
+binary32.denormals = yes
+binary32.div = correct
+sim.bodies = openclc
+limits.launch_time = 3
+rate.launch_lat = 1
+rate.copy_in_bw = 100000
+rate.copy_out_bw = 100000
+rate.device_bw = 100000
+rate.binary64 = 1e+07
+rate.binary32 = 2e+07
+rate.int64 = 1e+07
+rate.conversion = 1e+07
+shared.move_in_bw = 1e+06
+shared.move_out_bw = 1e+06
+shared.move_lat = 0.1
+shared.fault_in_bw = 1e+06
+shared.fault_out_bw = 1e+06
+shared.fault_lat = 0.1
+[host]
+rate.device_bw = 1e7
+rate.binary64 = 1e6
+rate.binary32 = 1e6
+rate.int64 = 1e6
+rate.conversion = 1e6

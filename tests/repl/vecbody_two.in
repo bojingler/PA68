@@ -1,0 +1,14 @@
+INT n = 3000
+VEC [1 : n] REAL x
+FOR i TO n DO x[i] := i OD
+HEAP [1 : n] REAL h
+FOR i TO n DO h[i] := 2 * i OD
+[] REAL a = DPAR FOR i TO n DO x[i] + h[i] OD
+fixed (a[1] + a[n], 0, 1)
+[] INT bad = DPAR FOR i TO n DO i OVER (i - 2000) OD
+[] REAL b = DPAR FOR i TO n DO a[i] * 2.0 OD
+fixed (b[1] + b[n], 0, 1)
+FOR i TO n DO h[i] := 1 OD
+[] REAL c = DPAR FOR i TO n DO b[i] + h[i] OD
+fixed (c[1] + c[n], 0, 1)
+fixed (a[1] + b[2] + c[3], 0, 1)

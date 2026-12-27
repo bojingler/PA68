@@ -1,7 +1,7 @@
 COMMENT lost_late - (from the review of X176b) a computation offered to the device does not end within launch_limit (the device is set aside as
   late, the host does the computation); a moment later the device reports its memory wrong (lost, D89) while the
-  program still holds VEC rows in its managed memory.  The contract: a device lost with blocks in use of its managed
-  memory ends the program with F-resource-exhaustion (status 71) COMMENT
+  program still holds VEC rows in its managed memory.  They came home for the computation that the host did itself (V9a): no value of the
+  program's lay on the device alone, and it goes on COMMENT
 ACCESS ROWS, PARALLEL
 BEGIN
   REF [] REAL a = VEC [1 : 20000] REAL, b = VEC [1 : 20000] REAL;

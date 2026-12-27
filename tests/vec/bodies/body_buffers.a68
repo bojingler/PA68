@@ -1,0 +1,16 @@
+COMMENT body_buffers - (V9a) twenty-four tasks beside each other, each with twenty loops over a row of the heap: the devices are busy all the while, so
+  that a buffer is never given back to a driver between two loops.  What the driver has given is held to the budget by the stand-in COMMENT
+BEGIN
+  INT n = 5000;
+  PURE PROC turns = (INT k) REAL:
+    BEGIN HEAP [1 : n] REAL x; FOR i TO n DO x[i] := i MOD 17 + k OD;
+          REAL t := 0.0;
+          FOR q TO 20 DO
+            [] REAL r = DPAR FOR i TO n DO REAL y := x[i]; TO 3 DO y := y * 0.75 + q OD; y OD;
+            FOR i FROM q BY 11 TO n DO t +:= r[i] OD
+          OD; t
+    END;
+  [] REAL t = DPAR FOR k TO 24 DO turns (k) OD;
+  REAL s := 0.0; FOR k TO 24 DO s +:= t[k] OD;
+  print ((fixed (s, 0, 6), newline))
+END

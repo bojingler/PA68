@@ -1,0 +1,10 @@
+COMMENT late_first - (V9a) a loop's result lies in a device's shared memory, its first iterations, which the host did, among it.  The launch does not end, and the program is given
+  another row: what the device holds is not read for it, for a device that does not answer may be lost.  The host computes the whole loop COMMENT
+BEGIN
+  PURE PROC (INT32) INT32 pause = NEST PURE C "usleep";
+  [] INT r = DPAR FOR i TO 20000 DO i * 7 + 1 OD;
+  INT waited := 0; TO 75 DO waited +:= LENG pause (SHORTEN 20000) OD;
+  REAL s := 0.0; TO 30 DO REF [] REAL h = HEAP [1 : 1000000] REAL; h[1] := 1.0; s +:= h[1] OD;
+  INT t := 0; FOR i TO UPB r DO t := (t * 31 + r[i]) MOD 1000000007 OD;
+  print ((whole (t, 0), " ", whole (r[1], 0), " ", fixed (s, 0, 0), " ", whole (waited, 0), newline))
+END

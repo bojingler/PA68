@@ -54,6 +54,7 @@
 #include <string.h>
 #include <time.h>
 #include "pa68vec.h"
+#include "pa68vec_pool.h"
 
 extern void *pa68_sys_load_library(const uint8_t *name, size_t len);
 extern void *pa68_sys_library_symbol(void *handle, const uint8_t *name, size_t len);
@@ -90,7 +91,7 @@ enum {
   CL_DEVICE_GLOBAL_MEM_SIZE = 0x101F, CL_DEVICE_LOCAL_MEM_SIZE = 0x1023, CL_DEVICE_NAME = 0x102B, CL_DEVICE_VENDOR = 0x102C,
   CL_DRIVER_VERSION = 0x102D, CL_DEVICE_EXTENSIONS = 0x1030, CL_DEVICE_DOUBLE_FP_CONFIG = 0x1032,
   CL_DEVICE_HOST_UNIFIED_MEMORY = 0x1035, CL_DEVICE_OPENCL_C_VERSION = 0x103D, CL_DEVICE_UUID_KHR = 0x106A,
-  CL_DEVICE_WARP_SIZE_NV = 0x4003, CL_DEVICE_PCI_BUS_ID_NV = 0x4008, CL_DEVICE_PCI_SLOT_ID_NV = 0x4009, CL_DEVICE_PCI_DOMAIN_ID_NV = 0x400A,
+  CL_DEVICE_WARP_SIZE_NV = 0x4003, CL_DEVICE_KERNEL_EXEC_TIMEOUT_NV = 0x4005, CL_DEVICE_PCI_BUS_ID_NV = 0x4008, CL_DEVICE_PCI_SLOT_ID_NV = 0x4009, CL_DEVICE_PCI_DOMAIN_ID_NV = 0x400A,
   CL_PLATFORM_NAME = 0x0902, CL_CONTEXT_PLATFORM = 0x1084, CL_MEM_READ_WRITE = 1, CL_MEM_ALLOC_HOST_PTR = 16, CL_MAP_READ = 1, CL_MAP_WRITE = 2, CL_PROGRAM_BUILD_LOG = 0x1183,
   CL_EVENT_COMMAND_EXECUTION_STATUS = 0x11D3, CL_COMPLETE = 0, CL_RUNNING = 1,
   CL_FP_DENORM = 1, CL_FP_ROUND_TO_NEAREST = 4, CL_FP_CORRECTLY_ROUNDED_DIVIDE_SQRT = 128,
@@ -139,6 +140,7 @@ typedef struct {
   pthread_mutex_t lmu; void **later; int nlater, caplater;   /* buffers released when the queues are idle (below) */
   pthread_mutex_t smu; struct ocl_stage *stage; int nstage;   /* pinned staging of the launches' reads (below) */
   _Atomic int troubled;          /* a launch was late or the device broke: nothing is released at its detach */
+  _Atomic int unflushed;         /* (V9a) a flush was refused: what stands in the queues runs only when one is taken (flush_again) */
   double built_ms;
   _Atomic long launches, flagged, copies, refused, broken, late_seen;
   /* (V7c) the programs of the bodies' texts: one an entry, built at its first launch (state 1 while one is built: its other
@@ -147,9 +149,7 @@ typedef struct {
   pthread_mutex_t bmu; pthread_cond_t bcv;
   struct ocl_body { const pa_vecbody *e; int state, waited; double since; void *program, *kernel; char why[160]; } *body; int nbody, capbody;   /* (grows by doubling) */
   double body_ms; _Atomic long body_launches, body_nomem, body_busy;
-  /* (V8a) buffers for the marks of the bodies' launches (rt/c/pa68vec.h), taken by a launch and given back by the wait that sees
-     its end (under smu): one that no iteration of its last launch wrote to has its head as it was given (fresh) */
-  struct ocl_marks { void *mem; int fresh; } *marks; int nmarks, capmarks;
+  pa_pool pool;                  /* (V9a) memory of the device's own: the layer's buffers, the sums' scratch, the flags and the bodies' marks */
 } ocl_dev;
 #define OCL_DEVICES 16
 static ocl_dev devs[OCL_DEVICES];
@@ -159,9 +159,9 @@ typedef struct { void *mem; size_t bytes; } ocl_buf;   /* memory of a device's o
 /* pinned host memory (a buffer of CL_MEM_ALLOC_HOST_PTR, mapped once): NVIDIA's OpenCL does a read into the program's
    (pageable) memory within its call, behind what its queue holds, and one into pinned memory is the copy engine's and is
    queued; so a launch's flag word and result are read into staging with the launch, behind its kernels on its queue */
-typedef struct ocl_stage { void *mem; unsigned char *ptr; size_t size; int taken; } ocl_stage;
+typedef struct ocl_stage { void *mem; unsigned char *ptr; size_t size; int taken; } ocl_stage;   /* taken by a launch */
 #define OCL_STAGES 64
-typedef struct { void *begin, *end, *flag_mem, *reads, *marks; void *pass[OCL_PASSES]; int npass; int32_t flag; ocl_stage *stg; size_t flag_at; } ocl_launch;   /* a launch's own state, at l->be */
+typedef struct { void *begin, *head, *end, *flag_read, *flag_mem, *reads, *marks; void *pass[OCL_PASSES]; int npass; void *scratch[2]; int fresh; int32_t flag; ocl_stage *stg; size_t flag_at; } ocl_launch;   /* a launch's own state, at l->be */
 
 static double now_s(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (double)t.tv_sec + (double)t.tv_nsec * 1e-9; }
 static int answer(cl_int e) {   /* what the driver's error tells the layer */
@@ -213,6 +213,7 @@ static void ask(ocl_dev *o, pa_vec_device *d, int ordinal, const char *platform_
     cl_uint bus = info_uint(o->device, CL_DEVICE_PCI_BUS_ID_NV), slot = info_uint(o->device, CL_DEVICE_PCI_SLOT_ID_NV), dom = info_uint(o->device, CL_DEVICE_PCI_DOMAIN_ID_NV);
     snprintf(b, sizeof b, "%04x:%02x:%02x.%x", dom, bus, slot >> 3, slot & 7); set(r, "pci", b);
     cl_uint warp = info_uint(o->device, CL_DEVICE_WARP_SIZE_NV); if (warp) set_num(r, "limits.sub_group", warp);
+    if (info_uint(o->device, CL_DEVICE_KERNEL_EXEC_TIMEOUT_NV)) set_num(r, "limits.launch_time", 1);   /* (V9a) as rt/c/pa68vec_cuda.c */
   }
   info_text(o->device, CL_DRIVER_VERSION, b, sizeof b); set(r, "driver.version", b);
   set(r, "backend.version", backend_version());
@@ -273,8 +274,8 @@ static void unmake(ocl_dev *o) {   /* releases what was made (the buffers, the k
   free(o->later); o->later = NULL; o->nlater = o->caplater = 0;
   for (int i = 0; o->stage && i < o->nstage; i++) clReleaseMemObject(o->stage[i].mem);
   free(o->stage); o->stage = NULL; o->nstage = 0;
-  for (int i = 0; i < o->nmarks; i++) clReleaseMemObject(o->marks[i].mem);
-  free(o->marks); o->marks = NULL; o->nmarks = o->capmarks = 0;
+  for (int i = 0; i < o->pool.n; i++) clReleaseMemObject(o->pool.b[i].h);
+  free(o->pool.b); o->pool.b = NULL; o->pool.n = o->pool.cap = 0;
   for (int k = 0; k < K_N; k++) if (o->kernel[k]) clReleaseKernel(o->kernel[k]);
   if (o->program) clReleaseProgram(o->program);
   if (o->queue) clReleaseCommandQueue(o->queue);
@@ -297,9 +298,9 @@ static int ocl_attach(const char *selector, pa_vec_device *out, int max, int *fo
       ocl_dev *o = slot_take(); if (!o) return *found > 0 ? PA_VEC_OK : PA_VEC_BROKEN;
       memset((char *)o + offsetof(ocl_dev, platform), 0, sizeof *o - offsetof(ocl_dev, platform));
       pthread_mutex_init(&o->mu, NULL); pthread_mutex_init(&o->emu, NULL);
-      pthread_mutex_init(&o->lmu, NULL); o->later = NULL; o->nlater = o->caplater = 0;
+      pthread_mutex_init(&o->lmu, NULL); o->later = NULL; o->nlater = o->caplater = 0; pool_init(&o->pool);
       pthread_mutex_init(&o->bmu, NULL); pa_vec_cond_init(&o->bcv);
-      pthread_mutex_init(&o->smu, NULL); o->stage = NULL; o->nstage = 0; o->marks = NULL; o->nmarks = o->capmarks = 0;
+      pthread_mutex_init(&o->smu, NULL); o->stage = NULL; o->nstage = 0;
       o->platform = ps[p]; o->device = ds[k];
       pa_vec_device *d = &out[*found]; memset(d, 0, sizeof *d);
       strcpy(d->library, "opencl"); d->ordinal = ordinal; d->backend_device = o; o->rec = d;
@@ -314,6 +315,16 @@ static int ocl_attach(const char *selector, pa_vec_device *out, int max, int *fo
   return *found > 0 ? PA_VEC_OK : PA_VEC_BROKEN;
 }
 
+/* (V9a, the second look) A command only stands in its queue until the queue is flushed, and a flush may be refused as anything else.  So: whatever is
+   put into a queue is flushed at once, also where the command behind it was refused; the event of the last of it is kept (last_kernel, last_write,
+   last_read), whatever became of the launch it belongs to; and a flush that was refused is made again by whoever asks whether anything runs.  A launch
+   refused at its kernel left the fills before it unflushed and unknown: nothing ran, by the events, its blocks served the next launch, and that one's
+   flush let the old fill run over the row copied there */
+static cl_int flush_queue(ocl_dev *o, void *queue) { cl_int e = clFlush(queue); if (e) atomic_store(&o->unflushed, 1); return e; }
+static int flush_again(ocl_dev *o) {   /* whether everything queued is flushed */
+  if (atomic_load(&o->unflushed) && atomic_exchange(&o->unflushed, 0)) { cl_int a = clFlush(o->queue), b = clFlush(o->xqueue); if (a || b) atomic_store(&o->unflushed, 1); }
+  return !atomic_load(&o->unflushed);
+}
 /* the event of the last command of a kind (retained here; the one before released) */
 static cl_int status_of(void *ev) { cl_int s = -1; cl_int e = clGetEventInfo(ev, CL_EVENT_COMMAND_EXECUTION_STATUS, sizeof s, &s, NULL); return e ? e : s; }
 static void keep_last(ocl_dev *o, void **slot, void *ev) {
@@ -339,21 +350,38 @@ static void later_release(ocl_dev *o, void *m) {
 static int ended(void *ev) { return !ev || status_of(ev) <= 0; }   /* (complete, or ended by an error) */
 /* (mu held: nothing is queued meanwhile) where the last kernel, copy and read queued have ended, both queues are idle and
    the buffers that waited are released: the release then waits for nothing */
-static void give_back_idle(ocl_dev *o) {
-  pthread_mutex_lock(&o->lmu); int n = o->nlater; pthread_mutex_unlock(&o->lmu);
-  if (!n) return;
+static int nothing_runs(ocl_dev *o) {   /* (where a flush was refused something runs, until a launch or a wait for everything has made it again) */
   void *ev[3] = { take_last(o, &o->last_kernel), take_last(o, &o->last_write), take_last(o, &o->last_read) };
   int idle = ended(ev[0]) && ended(ev[1]) && ended(ev[2]);
   for (int i = 0; i < 3; i++) if (ev[i]) clReleaseEvent(ev[i]);
-  if (!idle) return;
+  return idle;
+}
+static void give_back_idle(ocl_dev *o) {
+  pthread_mutex_lock(&o->lmu); int n = o->nlater; pthread_mutex_unlock(&o->lmu);
+  if (!n || !nothing_runs(o)) return;
   pthread_mutex_lock(&o->lmu); void **l = o->later; n = o->nlater; o->later = NULL; o->nlater = o->caplater = 0; pthread_mutex_unlock(&o->lmu);
   for (int i = 0; i < n; i++) clReleaseMemObject(l[i]);
   free(l);
 }
 
+/* (V9a) the pool's two calls of the driver: a buffer, and buffers back where nothing runs (mu held from the look to the last release) */
+static void *own_get(void *dev, size_t bytes) {
+  ocl_dev *o = dev; cl_int e = 0; void *m = clCreateBuffer(o->context, CL_MEM_READ_WRITE, bytes, NULL, &e);
+  return m && !e ? m : NULL;
+}
+static int own_release(void *dev, void **h, int n) {
+  ocl_dev *o = dev; pthread_mutex_lock(&o->mu); int idle = nothing_runs(o);
+  for (int i = 0; idle && i < n; i++) clReleaseMemObject(h[i]);
+  pthread_mutex_unlock(&o->mu); return idle;
+}
+static const pa_pool_ops own_ops = { own_get, own_release };
+static void *own_take(ocl_dev *o, size_t bytes, int *fresh) { return pool_take(&o->pool, &own_ops, o->rec, o, bytes, fresh); }
+static int64_t ocl_own_trim(pa_vec_device *d) { ocl_dev *o = dev_of(d); return pool_trim(&o->pool, &own_ops, o, 0); }
+
 /* (mu held) a staging buffer of at least n bytes not in use, else a new one, else NULL (the reads are then made on the
    transfer queue behind the launch's end, into the program's memory); a buffer is in use from its launch to the wait that
-   has seen the launch's reads end (a launch whose enqueue failed behind a read keeps its buffer for the run) */
+   has seen the launch's reads end.  (V9a) Where the launch was refused behind a read it is free at once: every read into it stands in the launches'
+   queue, in order, and is over before the next launch's */
 static ocl_stage *stage_take(ocl_dev *o, size_t n) {
   pthread_mutex_lock(&o->smu);
   if (!o->stage) o->stage = calloc(OCL_STAGES, sizeof *o->stage);
@@ -383,35 +411,37 @@ static void stage_give(ocl_dev *o, ocl_stage *g) {   /* (its reads have ended an
 
 /* ---- memory of its own (entries 7 to 9) ---- */
 static void *ocl_dev_alloc(pa_vec_device *d, size_t bytes) {
-  ocl_dev *o = dev_of(d); cl_int e = 0;
-  if (bytes == 0) bytes = 8;
-  pthread_mutex_lock(&o->mu); give_back_idle(o); pthread_mutex_unlock(&o->mu);
+  ocl_dev *o = dev_of(d);
   ocl_buf *b = malloc(sizeof *b); if (!b) return NULL;
-  b->mem = clCreateBuffer(o->context, CL_MEM_READ_WRITE, bytes, NULL, &e); b->bytes = bytes;
-  if (!b->mem || e) { free(b); atomic_fetch_add(&o->refused, 1); return NULL; }
+  b->mem = own_take(o, bytes, NULL); b->bytes = bytes;
+  if (!b->mem) { free(b); atomic_fetch_add(&o->refused, 1); return NULL; }
   return b;
 }
-static void ocl_dev_free(pa_vec_device *d, void *p) {   /* (released when the queues are idle: the layer frees behind collections too) */
+static void ocl_dev_free(pa_vec_device *d, void *p) {   /* (the layer gives back what the device has ended with; behind collections too) */
   if (!p) return;
-  ocl_buf *b = p; later_release(dev_of(d), b->mem); free(b);
+  ocl_buf *b = p; pool_give(&dev_of(d)->pool, b->mem, POOL_FREE, 0); free(b);
 }
-static int ocl_copy(pa_vec_device *d, void *dst, const void *src, size_t n, int to_device) {
-  ocl_dev *o = dev_of(d); cl_int e; void *ev = NULL;
-  if (to_device) {   /* (on the transfer queue: behind no kernel; the launch waits for it by its event) */
-    pthread_mutex_lock(&o->mu);   /* (a release of give_back_idle waits for nothing queued behind its look) */
-    e = clEnqueueWriteBuffer(o->xqueue, ((ocl_buf *)dst)->mem, 0, 0, n, src, 0, NULL, &ev);
-    if (!e) e = clFlush(o->xqueue);
-    if (!e) keep_last(o, &o->last_write, ev);
-    pthread_mutex_unlock(&o->mu);
-  } else {   /* (the layer copies home only through a launch; pa68vecverify.c here, alone on the device, behind its kernels) */
-    void *k = take_last(o, &o->last_kernel);
-    e = clEnqueueReadBuffer(o->xqueue, ((const ocl_buf *)src)->mem, 1, 0, n, dst, k ? 1 : 0, k ? &k : NULL, &ev);
-    if (k) clReleaseEvent(k);
-  }
+static int copied(ocl_dev *o, cl_int e, void *ev) {   /* what a copy's call answers, counted */
   if (ev) clReleaseEvent(ev);
   int r = answer(e);
   if (r == PA_VEC_OK) atomic_fetch_add(&o->copies, 1); else if (r == PA_VEC_REFUSED) atomic_fetch_add(&o->refused, 1); else atomic_store(&o->troubled, 1);
   return r;
+}
+/* to the device, from the buffer's byte at on: on the transfer queue, behind no kernel; the launch waits for it by its event */
+static int ocl_copy_at(pa_vec_device *d, void *buf, size_t at, const void *src, size_t n) {
+  ocl_dev *o = dev_of(d); void *ev = NULL;
+  pthread_mutex_lock(&o->mu);   /* (a release of give_back_idle waits for nothing queued behind its look) */
+  cl_int e = clEnqueueWriteBuffer(o->xqueue, ((ocl_buf *)buf)->mem, 0, at, n, src, 0, NULL, &ev);
+  if (!e) { keep_last(o, &o->last_write, ev); flush_queue(o, o->xqueue); }   /* (a flush refused is the launch's affair, which makes it again) */
+  pthread_mutex_unlock(&o->mu);
+  return copied(o, e, ev);
+}
+static int ocl_copy(pa_vec_device *d, void *dst, const void *src, size_t n, int to_device) {
+  if (to_device) return ocl_copy_at(d, dst, 0, src, n);
+  ocl_dev *o = dev_of(d); void *ev = NULL, *k = take_last(o, &o->last_kernel);   /* (the layer copies home only through a launch; pa68vecverify.c here, alone on the device, behind its kernels) */
+  cl_int e = clEnqueueReadBuffer(o->xqueue, ((const ocl_buf *)src)->mem, 1, 0, n, dst, k ? 1 : 0, k ? &k : NULL, &ev);
+  if (k) clReleaseEvent(k);
+  return copied(o, e, ev);
 }
 
 /* ---- a launch (entry 16) ---- */
@@ -426,20 +456,19 @@ static cl_int run(ocl_dev *o, void *k, size_t items, void **ev) {
 /* the depth of the tree over n elements whose nodes hold at most NODE elements: the largest node of depth L holds
    ceil (n / 2^L) */
 static int depth_of(int64_t n) { int L = 0; while (((n - 1) >> L) + 1 > NODE) L++; return L; }
+static int64_t ocl_launch_own(int skeleton, int64_t n) {   /* (V9a) the flag word, the marks, a sum's roots of its two first passes */
+  int L1 = skeleton == PA_VEC_TREE_SUM ? depth_of(n) : 0, L2 = L1 > 0 ? depth_of((int64_t)1 << L1) : 0; size_t up = 255;
+  return (int64_t)(256 + (skeleton == PA_VEC_BODY ? (PA_VECBODY_MARK_BYTES + up) & ~up : 0) + (L1 > 0 ? (((size_t)8 << L1) + up) & ~up : 0) + (L2 > 0 ? (((size_t)8 << L2) + up) & ~up : 0));
+}
 /* the passes of the tree: over x (from off on, n elements) into the roots of depth L, then over the roots, until the
    final pass's root goes to r; the final kernel's event in *ev */
 static cl_int tree(ocl_dev *o, ocl_launch *st, int integral, void *x, int64_t off, int64_t n, void *r, int checks, void *flag, void **ev) {
   void *k = o->kernel[integral ? K_TREE_INT : K_TREE_REAL];
-  void *in = x; int64_t at = off; cl_int e = 0;
-  void *scratch[2] = { NULL, NULL }; int which = 0;
+  void *in = x; int64_t at = off; cl_int e = 0; int which = 0;
   for (;;) {
     int L = depth_of(n), final = L == 0;
     void *roots = r;
-    if (!final) {
-      roots = clCreateBuffer(o->context, CL_MEM_READ_WRITE, (size_t)8 << L, NULL, &e);
-      if (!roots || e) { e = e ? e : CL_OUT_OF_RESOURCES; break; }
-      scratch[which] = roots;
-    }
+    if (!final && !(roots = st->scratch[which])) { e = CL_OUT_OF_RESOURCES; break; }   /* (V9a: taken before the launch) */
     cl_int L32 = L;
     e = clSetKernelArg(k, 0, sizeof in, &in);
     if (!e) e = arg(k, 1, 8, &at);
@@ -455,39 +484,24 @@ static cl_int tree(ocl_dev *o, ocl_launch *st, int integral, void *x, int64_t of
     if (!e) e = clEnqueueNDRangeKernel(o->queue, k, 1, NULL, &g, &l, 0, NULL, final ? ev : &pe);
     if (pe) { if (st->npass < OCL_PASSES) st->pass[st->npass++] = pe; else clReleaseEvent(pe); }   /* (F2: every pass's status is read) */
     if (e || final) break;
-    /* the roots are the next pass's elements; the buffer of the pass before goes when the queues are idle */
-    if (scratch[1 - which]) { later_release(o, scratch[1 - which]); scratch[1 - which] = NULL; }
+    /* the roots are the next pass's elements; the pass behind it writes into the buffer of the one before, which the queue's order has read by then */
     in = roots; at = 0; n = (int64_t)1 << L; which = 1 - which;
   }
-  for (int i = 0; i < 2; i++) if (scratch[i]) later_release(o, scratch[i]);
   return e;
 }
 /* the kernels of a launch, queued (under the device's mutex); the last kernel's event in *ev */
-/* (V8a) a buffer for a launch's marks, its head as a launch finds it: one given back, or a new one; the head is written on the
-   launches' queue, behind what stands there and before the kernel queued next (under the device's mutex) */
-static cl_int marks_take(ocl_dev *o, void **mem) {
-  static const uint32_t head[4] = PA_VECBODY_FRESH; int fresh = 0; cl_int e = 0; *mem = NULL;
-  pthread_mutex_lock(&o->smu);
-  if (o->nmarks > 0) { *mem = o->marks[--o->nmarks].mem; fresh = o->marks[o->nmarks].fresh; }
-  pthread_mutex_unlock(&o->smu);
-  if (!*mem) *mem = clCreateBuffer(o->context, CL_MEM_READ_WRITE, PA_VECBODY_MARK_BYTES, NULL, &e);
-  if (!*mem || e) return e ? e : CL_OUT_OF_RESOURCES;
-  return fresh ? 0 : clEnqueueFillBuffer(o->queue, *mem, head, sizeof head, 0, sizeof head, 0, NULL, NULL);
-}
-static void marks_give(ocl_dev *o, void *mem, int fresh) {   /* (what the device wrote of a launch that has ended is read) */
-  if (!mem) return;
-  pthread_mutex_lock(&o->smu);
-  if (o->nmarks == o->capmarks) { int cap = o->capmarks > 0 ? 2 * o->capmarks : 16; struct ocl_marks *t = realloc(o->marks, (size_t)cap * sizeof *t); if (t) { o->marks = t; o->capmarks = cap; } }
-  int kept = o->nmarks < o->capmarks; if (kept) o->marks[o->nmarks++] = (struct ocl_marks){ mem, fresh };
-  pthread_mutex_unlock(&o->smu);
-  if (!kept) later_release(o, mem);
+/* (V8a) the head of a launch's marks as a launch finds it, written on the launches' queue, behind what stands there and before the kernel queued
+   next (under the device's mutex) */
+static cl_int marks_head(ocl_dev *o, void *mem, void **ev) {
+  static const uint32_t head[4] = PA_VECBODY_FRESH;
+  return clEnqueueFillBuffer(o->queue, mem, head, sizeof head, 0, sizeof head, 0, NULL, ev);
 }
 /* the marks of a launch that has ended, read behind it on the transfer queue */
 static cl_int marks_read(ocl_dev *o, pa_vec_launch *l, void *mem) {
   uint32_t head[4] = { 0, 0, 0, 0 }; int64_t *list = NULL; size_t k = 0;
   cl_int e = clEnqueueReadBuffer(o->xqueue, mem, 1, 0, sizeof head, head, 0, NULL, NULL);
-  if (!e && head[0] > 0 && head[0] <= PA_VECBODY_MARKS && (list = malloc((size_t)head[0] * sizeof *list)) != NULL) {
-    k = head[0]; e = clEnqueueReadBuffer(o->xqueue, mem, 1, PA_VECBODY_MARK_HEAD, k * sizeof *list, list, 0, NULL, NULL);
+  if (!e && head[0] > 0 && (list = malloc((k = head[0] < PA_VECBODY_MARKS ? head[0] : PA_VECBODY_MARKS) * sizeof *list)) != NULL) {
+    e = clEnqueueReadBuffer(o->xqueue, mem, 1, PA_VECBODY_MARK_HEAD, k * sizeof *list, list, 0, NULL, NULL);
   }
   if (e) { free(list); return e; }
   pa_vec_marked(l, head, list, (int64_t)k); return 0;
@@ -503,7 +517,7 @@ static cl_int body_launch_(ocl_dev *o, ocl_launch *st, pa_vec_launch *l, void *f
   const pa_vec_body_run *b = l->body; void *k = body_kernel(o, b->dev);
   if (!k || !b->copied) return -9999;   /* (prepared before, and always copied here: never queued otherwise) */
   long first = (long)b->first, last = (long)b->last, c0 = (long)b->control, by = (long)b->by;
-  cl_int e = marks_take(o, &st->marks);
+  cl_int e = st->fresh ? 0 : marks_head(o, st->marks, &st->head);
   if (!e) e = argmem(k, 0, l->b);
   if (!e) e = argmem(k, 1, l->a);
   if (!e) e = argmem(k, 2, l->r);
@@ -572,36 +586,52 @@ static cl_int kernels(ocl_dev *o, ocl_launch *st, pa_vec_launch *l, void *flag, 
     default: return -9999;   /* (a kind this backend does not know: broken, never silently not done) */
   }
 }
+static void own_back(ocl_dev *o, ocl_launch *st, int state, int fresh) {   /* a launch's own blocks to the pool */
+  pool_give(&o->pool, st->flag_mem, state, 0); pool_give(&o->pool, st->marks, state, fresh);
+  for (int i = 0; i < 2; i++) pool_give(&o->pool, st->scratch[i], state, 0);
+}
+static void events_back(ocl_launch *st) {
+  void *ev[5] = { st->begin, st->head, st->end, st->flag_read, st->reads };
+  for (int i = 0; i < 5; i++) if (ev[i]) clReleaseEvent(ev[i]);
+  for (int i = 0; i < st->npass; i++) clReleaseEvent(st->pass[i]);
+}
 static int ocl_launch_(pa_vec_device *d, pa_vec_launch *l) {
   ocl_dev *o = dev_of(d); cl_int e = 0;
   ocl_launch *st = calloc(1, sizeof *st);
   if (!st) return PA_VEC_REFUSED;
-  st->flag_mem = clCreateBuffer(o->context, CL_MEM_READ_WRITE, 4, NULL, &e);
-  if (!st->flag_mem || e) { free(st); atomic_fetch_add(&o->refused, 1); return answer(e ? e : CL_OUT_OF_RESOURCES); }
+  /* (V9a) its memory of the device's own first, while nothing of the queue is held: the budget is asked for it */
+  int body = l->skeleton == PA_VEC_BODY, L1 = l->skeleton == PA_VEC_TREE_SUM ? depth_of(l->to - l->from) : 0, L2 = L1 > 0 ? depth_of((int64_t)1 << L1) : 0;
+  st->flag_mem = own_take(o, 4, NULL);
+  if (body && st->flag_mem) st->marks = own_take(o, PA_VECBODY_MARK_BYTES, &st->fresh);
+  if (L1 > 0 && st->flag_mem) st->scratch[0] = own_take(o, (size_t)8 << L1, NULL);
+  if (L2 > 0 && st->scratch[0]) st->scratch[1] = own_take(o, (size_t)8 << L2, NULL);
+  if (!st->flag_mem || (body && !st->marks) || (L1 > 0 && !st->scratch[0]) || (L2 > 0 && !st->scratch[1])) {
+    own_back(o, st, POOL_FREE, st->fresh); free(st); atomic_fetch_add(&o->refused, 1); return PA_VEC_REFUSED;
+  }
   int32_t zero = 0;
   void *w = take_last(o, &o->last_write);   /* (the copies of its operands, queued before it on the transfer queue) */
   pthread_mutex_lock(&o->mu);
   give_back_idle(o);
-  e = clEnqueueFillBuffer(o->queue, st->flag_mem, &zero, 4, 0, 4, w ? 1 : 0, w ? &w : NULL, &st->begin);
+  if (!flush_again(o)) e = CL_OUT_OF_RESOURCES;   /* (V9a: its fill would wait for a copy that nobody has flushed) */
+  if (!e) e = clEnqueueFillBuffer(o->queue, st->flag_mem, &zero, 4, 0, 4, w ? 1 : 0, w ? &w : NULL, &st->begin);
   if (!e) e = kernels(o, st, l, st->flag_mem, &st->end);
   /* the flag word and a result of memory of its own read with the launch, in order behind its kernels, into pinned
      staging: the launch's call does not wait for them, and the wait polls the last read's event */
   if (!e && (st->stg = stage_take(o, (l->out ? l->out_n : 0) + 64)) != NULL) {
     st->flag_at = l->out ? (l->out_n + 63) / 64 * 64 : 0;
-    e = clEnqueueReadBuffer(o->queue, st->flag_mem, 0, 0, 4, st->stg->ptr + st->flag_at, 0, NULL, l->out ? NULL : &st->reads);
+    e = clEnqueueReadBuffer(o->queue, st->flag_mem, 0, 0, 4, st->stg->ptr + st->flag_at, 0, NULL, l->out ? &st->flag_read : &st->reads);
     if (!e && l->out) e = clEnqueueReadBuffer(o->queue, ((const ocl_buf *)l->out_src)->mem, 0, 0, l->out_n, st->stg->ptr, 0, NULL, &st->reads);
   }
-  if (!e) e = clFlush(o->queue);
-  if (!e) keep_last(o, &o->last_kernel, st->reads ? st->reads : st->end);
+  /* (V9a) what was queued is flushed, and its last command kept, also where a later one was refused: whoever waits for the whole queue, or looks
+     whether anything runs, asks for it */
+  void *last = st->reads ? st->reads : st->flag_read ? st->flag_read : st->end ? st->end : st->npass ? st->pass[st->npass - 1] : st->head ? st->head : st->begin;
+  if (last) { cl_int f = flush_queue(o, o->queue); if (!e) e = f; }
+  keep_last(o, &o->last_kernel, last);
   pthread_mutex_unlock(&o->mu);
   if (w) clReleaseEvent(w);
-  if (e) {   /* what was queued writes into nothing of st's: st goes (its buffer when the queue is done with it) */
-    if (st->begin) clReleaseEvent(st->begin);
-    if (st->end) clReleaseEvent(st->end);
-    for (int i = 0; i < st->npass; i++) clReleaseEvent(st->pass[i]);
-    /* (st->stg stays in use: a read queued may still write it) */
-    if (st->reads) clReleaseEvent(st->reads);
-    later_release(o, st->flag_mem); later_release(o, st->marks); free(st);
+  if (e) {   /* what was queued writes into nothing of st's: st goes, its blocks when nothing runs */
+    events_back(st); stage_give(o, st->stg);
+    own_back(o, st, POOL_LATER, 0); free(st);
     int r = answer(e);
     if (r == PA_VEC_REFUSED) atomic_fetch_add(&o->refused, 1); else { atomic_fetch_add(&o->broken, 1); atomic_store(&o->troubled, 1); }
     return r;
@@ -634,6 +664,7 @@ static int ocl_wait(pa_vec_device *d, double limit, pa_vec_launch *l) {
   if (limit <= 0) limit = 1e9;
   double t0 = now_s();
   if (!l) {   /* everything queued: the last kernel, copy and read queued (F5: no new marker) */
+    for (long us = 50; !flush_again(o) && !poll && now_s() - t0 < limit; us = us < 1000 ? 2 * us : us) { struct timespec ts = { 0, us * 1000 }; nanosleep(&ts, NULL); }   /* (V9a) */
     void *ev[3] = { take_last(o, &o->last_kernel), take_last(o, &o->last_write), take_last(o, &o->last_read) }; cl_int s = CL_COMPLETE;
     for (int i = 0; i < 3; i++) {
       if (ev[i] && s == CL_COMPLETE) { double left = limit - (now_s() - t0); s = poll_event(ev[i], NULL, NULL, left > 0 ? left : 1e-9); }
@@ -643,7 +674,7 @@ static int ocl_wait(pa_vec_device *d, double limit, pa_vec_launch *l) {
     if (s == CL_COMPLETE) { pthread_mutex_lock(&o->mu); give_back_idle(o); pthread_mutex_unlock(&o->mu); }
     return s == CL_COMPLETE ? PA_VEC_OK : answer(s);
   }
-  ocl_launch *st = l->be;
+  ocl_launch *st = l->be; int loose = 0;
   if (!st) return PA_VEC_OK;   /* (seen ended before: its state went with it) */
   cl_int s = poll_event(st->stg ? st->reads : st->end, st->begin, l, limit);   /* (the reads queued with it end last) */
   if (s == 1) { if (!poll) { atomic_fetch_add(&o->late_seen, 1); atomic_store(&o->troubled, 1); } return PA_VEC_LATE; }
@@ -660,14 +691,15 @@ static int ocl_wait(pa_vec_device *d, double limit, pa_vec_launch *l) {
   }
   if (s == CL_COMPLETE && !st->stg && !st->reads) {   /* (no staging: read behind the end on the transfer queue) */
     pthread_mutex_lock(&o->mu);
-    s = clEnqueueReadBuffer(o->xqueue, st->flag_mem, 0, 0, 4, &st->flag, 1, &st->end, l->out ? NULL : &st->reads);
+    s = clEnqueueReadBuffer(o->xqueue, st->flag_mem, 0, 0, 4, &st->flag, 1, &st->end, l->out ? &st->flag_read : &st->reads);
     if (!s && l->out) s = clEnqueueReadBuffer(o->xqueue, ((const ocl_buf *)l->out_src)->mem, 0, 0, l->out_n, l->out, 1, &st->end, &st->reads);
-    if (!s) s = clFlush(o->xqueue);
-    if (!s) keep_last(o, &o->last_read, st->reads);
+    void *last = st->reads ? st->reads : st->flag_read;
+    if (last) { keep_last(o, &o->last_read, last); flush_queue(o, o->xqueue); }
     pthread_mutex_unlock(&o->mu);
+    if (s && last) loose = poll_event(last, NULL, NULL, limit) == 1;   /* (V9a: it writes into st, which goes behind it, or stays for good) */
   }
   if (s == CL_COMPLETE && !st->stg && st->reads) {
-    double left = limit - (now_s() - t0);
+    flush_again(o); double left = limit - (now_s() - t0);   /* (V9a: no launch need come that would do it; the layer waits in short steps) */
     s = poll_event(st->reads, NULL, NULL, left > 0 ? left : 1e-9);
     if (s == 1) { if (!poll) { atomic_fetch_add(&o->late_seen, 1); atomic_store(&o->troubled, 1); } return PA_VEC_LATE; }   /* (the next wait looks again) */
   }
@@ -676,11 +708,10 @@ static int ocl_wait(pa_vec_device *d, double limit, pa_vec_launch *l) {
   if (r == PA_VEC_OK) { if (!(st->flag && st->marks)) l->failed = st->flag ? l->from : -1; if (st->flag) atomic_fetch_add(&o->flagged, 1); }
   else if (r == PA_VEC_BROKEN) { atomic_fetch_add(&o->broken, 1); atomic_store(&o->troubled, 1); }
   else atomic_fetch_add(&o->refused, 1);
-  clReleaseEvent(st->begin); clReleaseEvent(st->end); if (st->reads) clReleaseEvent(st->reads);
-  for (int i = 0; i < st->npass; i++) clReleaseEvent(st->pass[i]);
+  events_back(st);
   stage_give(o, st->stg);   /* (its reads have ended, what they read is taken) */
-  marks_give(o, st->marks, r == PA_VEC_OK && !st->flag);
-  later_release(o, st->flag_mem); free(st); l->be = NULL;
+  own_back(o, st, loose ? POOL_LATER : POOL_FREE, r == PA_VEC_OK && !st->flag); if (!loose) free(st);
+  l->be = NULL;
   __atomic_store_n(&l->state, 2, __ATOMIC_RELEASE);
   return r;
 }
@@ -692,7 +723,7 @@ static int ocl_wait(pa_vec_device *d, double limit, pa_vec_launch *l) {
 static int idle_within(ocl_dev *o, const pa_vec_device *d, double limit) {
   double t0 = now_s(), sleep_s = 20e-6;
   for (;;) {
-    void *ev[3] = { take_last(o, &o->last_kernel), take_last(o, &o->last_write), take_last(o, &o->last_read) }; int idle = 1;
+    flush_again(o); void *ev[3] = { take_last(o, &o->last_kernel), take_last(o, &o->last_write), take_last(o, &o->last_read) }; int idle = 1;
     for (int i = 0; i < 3; i++) { if (!ended(ev[i])) idle = 0; if (ev[i]) clReleaseEvent(ev[i]); }
     if (idle || now_s() - t0 >= limit || __atomic_load_n(&d->set_aside, __ATOMIC_ACQUIRE)) return idle;
     struct timespec ts = { 0, (long)(sleep_s * 1e9) }; nanosleep(&ts, NULL);
@@ -744,18 +775,6 @@ static int ocl_body_prepare(pa_vec_device *d, const pa_vecbody *e, double limit)
   pthread_cond_broadcast(&o->bcv); pthread_mutex_unlock(&o->bmu);
   return ok ? PA_VEC_OK : nomem ? PA_VEC_REFUSED : PA_VEC_NOT_TAKEN;
 }
-static int ocl_copy_at(pa_vec_device *d, void *buf, size_t at, const void *src, size_t n) {   /* as ocl_copy to the device, from the byte at on */
-  ocl_dev *o = dev_of(d); cl_int e; void *ev = NULL;
-  pthread_mutex_lock(&o->mu);
-  e = clEnqueueWriteBuffer(o->xqueue, ((ocl_buf *)buf)->mem, 0, at, n, src, 0, NULL, &ev);
-  if (!e) e = clFlush(o->xqueue);
-  if (!e) keep_last(o, &o->last_write, ev);
-  pthread_mutex_unlock(&o->mu);
-  if (ev) clReleaseEvent(ev);
-  int r = answer(e);
-  if (r == PA_VEC_OK) atomic_fetch_add(&o->copies, 1); else if (r == PA_VEC_REFUSED) atomic_fetch_add(&o->refused, 1); else atomic_store(&o->troubled, 1);
-  return r;
-}
 
 /* ---- the rest of the entries ---- */
 static int ocl_verify(pa_vec_device *d, pa_vec_record *found, double limit) {
@@ -770,7 +789,7 @@ static int64_t ocl_resident(pa_vec_device *d, const void *p, size_t n) { (void)d
 static void ocl_detach(pa_vec_device *d) {
   ocl_dev *o = dev_of(d);
   /* (F3) only a device that never ran nor copied anything is released (a device not selected, or reached twice): a
-     release waits for the queue, and at the program's end what the process holds goes with it */
+     release waits for the queue.  At the program's end this is not called (`stays'): what the process holds goes with it */
   int untouched = !atomic_load(&o->launches) && !atomic_load(&o->copies) && !atomic_load(&o->troubled) && !atomic_load(&o->refused) && !atomic_load(&o->broken);
   if (untouched) unmake(o);
   atomic_store(&o->used, 0);
@@ -796,4 +815,5 @@ const pa_vec_backend pa_vec_opencl_backend = {
   "opencl", ocl_attach, ocl_verify, ocl_shared_map, ocl_shared_unmap, ocl_fill, ocl_discard, ocl_dev_alloc, ocl_dev_free,
   ocl_copy, ocl_prefetch, ocl_wait, NULL, ocl_detach, ocl_report, NULL, ocl_launch_, ocl_resident, NULL,
   .body_prepare = ocl_body_prepare, .copy_at = ocl_copy_at,
+  .stays = 1, .own_trim = ocl_own_trim, .launch_own = ocl_launch_own,
 };

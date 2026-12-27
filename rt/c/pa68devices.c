@@ -157,6 +157,9 @@ static int verify_all(const char *item) {
    runtime and no offer in this release, is not measured.  (X177f) Then the two terms of co-execution (rt/c/pa68devhelp.c):
    what calling idle workers of the pool costs (rate.help_at, at the same counts of threads) and the division's own cost on
    the simulated device (rate.split_lat).
+   (V9a) And what a compiled loop's body gets of one thread: rate.binary64, .binary32, .int64 and .conversion are operations a second
+   of a chain in which each waits for the one before, rate.device_bw the bytes a second of one thread's a + b.  The model scales the
+   measured time of a loop's iterations by them (body_time in rt/c/pa68vec.c).
    It is written to host.record in the facts' directory first (unless PA68_VEC_CACHE=off), then to the standard output: a
    child whose program has ended goes on, writes the file and ends (C5).  One measurement at a time: a second finds the
    lock of host.record taken and measures nothing (status 3), so no figure is taken under another measurement's load.
@@ -247,10 +250,17 @@ static double host_rate(int cls, const char *a, const char *b, char *r, size_t n
   pthread_barrier_destroy(&g.go); pthread_cond_destroy(&g.cv); pthread_mutex_destroy(&g.mu);
   return made == w ? (double)n / best : -1.0;
 }
+/* (V9a) operations a second of a chain of one kind, the least time of five rounds */
+static double chain_rate(int cls) {
+  double best = 1e9;
+  for (int round = 0; round < 5; round++) { double t0 = host_now(); pa_vec_chain(cls); double dt = host_now() - t0; if (dt < best) best = dt; }
+  return 200000.0 / best;
+}
 enum { HOST_PASSES = 12, HOST_TRIES = 11, HOST_COUNTS = 8 };
 #define HOST_QUIET 1.5
 static const char *const host_lists[] = { "rate.binary64_at", "rate.int64_at", "rate.conversion_at", "rate.tree_at", "rate.help_at" };
-typedef struct { int n, counts[HOST_COUNTS], tries; long v[5][HOST_COUNTS]; double split; } host_figures;   /* (v: the lists above, in tens of millions a second and in microseconds) */
+typedef struct { int n, counts[HOST_COUNTS], tries; long v[5][HOST_COUNTS]; double split, one[4]; } host_figures;   /* (v: the lists above, in tens of millions a second and in microseconds; one: (V9a) one thread's, below) */
+static const char *const host_ones[4] = { "rate.binary64", "rate.binary32", "rate.int64", "rate.conversion" };
 typedef struct { double busy, own, at; } host_mark;
 static host_mark host_marked(void) {   /* the processor time used on the machine, and by this process, until now */
   host_mark m = { 0, 0, host_now() }; double v[8] = { 0 }; struct timespec t; FILE *f = fopen("/proc/stat", "r");
@@ -268,6 +278,7 @@ static double host_before(const char *path, const char *brand, host_figures *g) 
     for (int i = 0; i < g->n; i++) { char *e; got.v[k][i] = strtol(p, &e, 10); if (e == p || got.v[k][i] < (k < 4) || got.v[k][i] > (k < 4 ? 10000 : 1000000)) return -1; p = e; }
   }
   got.split = pa_vec_get_number(&h, "rate.split_lat", -1.0); if (!(got.split >= 0 && got.split < 1)) return -1;
+  for (int k = 0; k < 4; k++) { got.one[k] = pa_vec_get_number(&h, host_ones[k], -1.0); if (!(got.one[k] >= 1e6 && got.one[k] <= 1e13)) return -1; }
   *g = got; double age = difftime(time(NULL), st.st_mtime); return age < 0 ? 0 : age;
 }
 /* the measurement: into g, over the figures of host.preliminary where `before` (the better of the two of each); a status, 0 where all is there */
@@ -296,6 +307,7 @@ static int host_measure(host_figures *g, int before) {
   if (pa_devices_help_at(g->counts[g->n - 1], hl, sizeof hl) < 0 || (sl = pa_devices_split_lat()) < 0) { fprintf(stderr, "pa68devices: the co-execution terms could not be measured\n"); return 1; }
   const char *p = hl; for (int i = 0; i < g->n; i++) { char *e; long us = strtol(p, &e, 10); p = e; if (!before || us < g->v[4][i]) g->v[4][i] = us; }
   if (!before || sl < g->split) g->split = sl;
+  for (int k = 0; k < 4; k++) { double r = chain_rate(k); if (r > g->one[k]) g->one[k] = r; }   /* (V9a) */
   return 0;
 }
 static int measure_host(void) {
@@ -329,9 +341,11 @@ static int measure_host(void) {
     pa_vec_set(&r, pa_vec_key_index(host_lists[k]), list, PA_VF_MEASURED);
   }
   snprintf(v, sizeof v, "%.6g", g.split); pa_vec_set(&r, pa_vec_key_index("rate.split_lat"), v, PA_VF_MEASURED);
+  for (int k = 0; k < 4; k++) { snprintf(v, sizeof v, "%.6g", g.one[k]); pa_vec_set(&r, pa_vec_key_index(host_ones[k]), v, PA_VF_MEASURED); }   /* (V9a) */
+  snprintf(v, sizeof v, "%.6g", 24.0 * 1e7 * (double)g.v[0][0]); pa_vec_set(&r, pa_vec_key_index("rate.device_bw"), v, PA_VF_MEASURED);
   pa_vec_set(&r, pa_vec_key_index("name"), brand, PA_VF_ASKED);
   pa_vec_set(&r, pa_vec_key_index("kind"), "cpu", PA_VF_ASKED);
-  pa_vec_set(&r, pa_vec_key_index("backend.version"), "host 2", PA_VF_ASKED);
+  pa_vec_set(&r, pa_vec_key_index("backend.version"), "host 3", PA_VF_ASKED);
   pa_vec_set(&r, pa_vec_key_index("pa68.version"), PA68_VERSION, PA_VF_VERIFIED);
   snprintf(v, sizeof v, "%d", g.counts[g.n - 1]); pa_vec_set(&r, pa_vec_key_index("limits.compute_units"), v, PA_VF_MEASURED);
   char with[PA_VEC_VALUE]; snprintf(with, sizeof with, "pa68devices %s", PA68_VERSION);

@@ -1,0 +1,16 @@
+COMMENT lost_moving - (V9a) an operation's result lies on the device alone.  A future's loop reads it beside a row of the heap, so the result is asked home to be copied, and
+  under that move the device is lost; for a second and a half nobody is told.  Meanwhile the program reads the result, which the scheduler believes at home
+  already: the run ends with 71 COMMENT
+ACCESS ROWS
+BEGIN
+  PURE PROC (INT32) INT32 pause = NEST PURE C "usleep";
+  INT n = 200000; REF [] REAL x = VEC [1 : n] REAL, y = VEC [1 : n] REAL; FOR i TO n DO x[i] := i; y[i] := 1.0 OD;
+  [] REAL z = x + y;
+  REAL u := 0.0; FOR i TO n DO u +:= x[i] - y[i] OD;   # (the operands are home again) #
+  HEAP [1 : n] REAL h; FOR i TO n DO h[i] := i OD;
+  PURE PROC other = ([] REAL a, b) REAL: ([] REAL r = DPAR FOR i TO n DO a[i] * 0.5 + b[i] OD; r[3000]);
+  FUT REAL loop = ASYNC (other (h, z));
+  INT waited := 0; TO 25 DO waited +:= LENG pause (SHORTEN 20000) OD;
+  REAL t := 0.0; FOR i TO n DO t +:= z[i] OD;
+  print ((fixed (t - u, 0, 1), " ", fixed (AWAIT loop, 0, 1), " ", fixed (z[1] + z[n], 0, 1), " ", whole (waited, 0), newline))
+END

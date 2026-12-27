@@ -61,6 +61,7 @@ ALL = ["ops", "noreal", "fail_overflow", "fail_division", "fail_sum", "fail_late
 LOST = (71, r"error F-resource-exhaustion: the device that held these values was lost")
 # (V7d) the bodies of DPAR FOR loops by their PTX: the programs whose every loop a device does, those it gives back by the flag
 B = "../bodies/"
+BODIES_BUDGET = ["body_marks_beside", "body_copies_beside"]   # (V9a)
 BODIES_DONE = [B + p for p in vec_check.BODIES_OK + ["body_over_min", "body_short_wrap", "body_round32", "body_rows2d", "body_rows3d", "body_rows_empty"]]
 BODIES_MARKS = [B + p for p in vec_check.MARKS]   # (V8a)
 BODIES_BACK = [B + p for p in vec_check.BODIES_FLAG + ["body_over_checked", "body_short_overflow", "body_short_product", "body_leng_inf", "body_leng_bits"]]
@@ -72,7 +73,7 @@ AT_WORK = r"bodies 2: 1 a device did not end in time; 1 (its device was set asid
 def configs(lib):   # ((V7c, the review's F3) the double's configurations of bodies' texts count every loop, memory of its own)
     cs = configs_listed(lib)
     for c in cs:
-        if c.name.startswith("bodies by their text") and c.counts is None: c.counts = vec_check.TEXT_BODIES if lib == "cuda" and c.lst is None else vec_check.TEXT_BODIES_M0
+        if c.name.startswith("bodies by their text") and c.counts is None: c.counts = vec_check.TEXT_BODIES
     return cs
 def configs_listed(lib):
     if lib == "both":
@@ -80,6 +81,21 @@ def configs_listed(lib):
                        never={"any": [r"device opencl 0 ", r"set aside: ", r"verified now"]}),
                 # (the review of X176b, findings 7, 8) the view that works, in either order of the list
                 Config("both libraries, OpenCL's view set aside", ["ops"], fake="no_fp64", want={"any": [DONE, r"device cuda 0 "]}, device=False),
+                # (V9a) two devices, a library each: loops by PTX on one and by OpenCL C on the other
+                *[Config("two devices of two libraries, four tasks%s" % w, [B + "body_two_tasks", B + "body_copies_beside"], fake="other_device", lst=l, tune=t, env=dict(vec_check.QUICK, PA68_WORKERS="16", XDG_CACHE_HOME="@FACTS:even@", **e),
+                         want={"any": [r"done on device cuda 0: [1-9]", r"done on device opencl 0: [1-9]"] if not e else [BODY_DONE]}, never={"any": [r"counts once", r"set aside: "]},
+                         paths=("native",), device=False, sched=True, counts=vec_check.TEXT_BODIES)   # (under stress the tasks seldom meet)
+                  for l, w, t, e in (("cuda,opencl", "", "always,min_shared=0", {}), ("opencl,cuda:copies", ", memory of their own", "always", {}),
+                                     ("cuda,opencl", ", the collector's stress", "always,min_shared=0", {"PA68_GC": "stress,poison"}))],
+                Config("two devices of two libraries, one task", [B + "body_copies"] + BODIES_DONE, fake="other_device", lst="cuda,opencl", tune="always,min_shared=100000", env=dict(vec_check.QUICK, XDG_CACHE_HOME="@FACTS:even@"),
+                       want={"any": [r"done on device cuda 0: [1-9]"]}, never={"any": [r"counts once", r"set aside: ", r"done on device opencl 0: "]}, paths=("native",), device=False, sched=True, counts=vec_check.TEXT_BODIES),
+                # (the first breaks while a launch runs: the host does what is left of that loop, the other device the loops that follow)
+                Config("two devices of two libraries, the first breaks", [B + "body_two_tasks"], fake="other_device,sticky:1", lst="cuda:copies,opencl", env=dict(vec_check.QUICK, PA68_WORKERS="16", XDG_CACHE_HOME="@FACTS:even@"),
+                       want={"any": [r"set aside: a computation failed on it", r"done on device opencl 0: [1-9]", r"[1-9]\d* a device failed;"]}, paths=("native",), device=False, sched=True),
+                # (the first cannot take a body's program for want of memory: nothing was queued there, and every loop is the other's)
+                Config("two devices of two libraries, the first has no memory for a text", [B + "body_copies"], fake="other_device,body_load_nomem", lst="cuda,opencl", tune="always,min_shared=100000",
+                       env=dict(vec_check.QUICK, XDG_CACHE_HOME="@FACTS:even@"), want={"any": [r"done on device opencl 0: [1-9]"]}, never={"any": [r"set aside: ", r"done on device cuda 0: ", r"memory refused;"]},
+                       paths=("native",), device=False, sched=True, counts=vec_check.TEXT_BODIES),
                 Config("both libraries, CUDA's view set aside", ["ops"], fake="ptx_fail", want={"any": [DONE, r"device opencl 0 "]}, device=False),
                 Config("CUDA's view first and set aside", ["ops"], lst="cuda,opencl", fake="ptx_fail", want={"any": [DONE, r"device opencl 0 "]}, device=False, named=False),
                 Config("CUDA's view first", ["ops"], lst="cuda,opencl", want={"any": [DONE, r"device cuda 0 ", r"the view already attached is kept"]}, never={"any": [r"verified now"]})]
@@ -98,6 +114,7 @@ def configs_listed(lib):
         Config("the model, a rate of host.record missing", ["ops"], tune="model", env={"XDG_CACHE_HOME": "@FACTS:cut@"}, want={"any": [r"the host's rates measured now \("]}, paths=("native",)),
         Config("the model, a rate of host.record out of range", ["ops"], tune="model", env={"XDG_CACHE_HOME": "@FACTS:range@"}, want={"any": [r"the host's rates measured now \("]}, paths=("native",)),
         Config("the model, host.record without the cost of calling helpers", ["ops"], tune="model", env={"XDG_CACHE_HOME": "@FACTS:helpcut@"}, want={"any": [r"the host's rates measured now \("]}, paths=("native",)),
+        Config("the model, host.record without the rates of one thread", ["ops"], tune="model", env={"XDG_CACHE_HOME": "@FACTS:onecut@"}, want={"any": [r"the host's rates measured now \("]}, paths=("native",)),
         Config("the model, host.record with a division's cost out of range", ["ops"], tune="model", env={"XDG_CACHE_HOME": "@FACTS:splitrange@"}, want={"any": [r"the host's rates measured now \("]}, paths=("native",)),
         Config("copies", ["ops", "rewrite", "tree"], lst="cuda:copies", want={"any": [DONE], "native": [r"no shared memory: the list asks for copies"]},
                never={"any": [r"set aside: "]}),
@@ -111,7 +128,7 @@ def configs_listed(lib):
         Config("its PTX is not taken", ["ops"], fake="ptx_fail", facts=False, want={"any": [r"set aside: its PTX was not taken"]},
                never={"any": [r"done on a device"]}, device=False),
         Config("wrong arithmetic, verified", ["ops"], fake="arith", facts=False, want={"any": [r"\d+ no device does it exactly", DONE]}, device=False),
-        Config("memory refused", ["ops"], fake="alloc:5", lst="cuda:copies", want={"any": [r"1 memory refused;", DONE]}, never={"any": [r"set aside: "]}, device=False),
+        Config("memory refused", ["ops"], fake="alloc:1", lst="cuda:copies", want={"any": [r"1 memory refused;", DONE]}, never={"any": [r"set aside: "]}, device=False),
         Config("a launch refused (memory)", ["ops"], fake="launch_first:1", want={"any": [r"1 memory refused;", DONE]}, never={"any": [r"set aside: "]}, device=False),
         Config("a launch without resources", ["ops"], fake="launch:2", want={"any": [r"1 a device failed;", r"set aside: a computation failed on it"]}, device=False),
         Config("a launch broken", ["ops"], fake="sticky:2", want={"any": [r"1 a device failed;", r"set aside: a computation failed on it"]}, device=False),
@@ -128,13 +145,54 @@ def configs_listed(lib):
         Config("late, an arena given back", ["late_unmap"], tune="always,launch_limit=0.5,min_shared=0", fake="late:1",
                want={"any": [r"set aside: a computation of \d+ elements did not end"]}, device=False),
         Config("late, the program's end", ["exit_offer"], tune="always,min_shared=0", fake="late:2", device=False),
-        Config("lost behind a late launch", ["lost_late"], tune="always,launch_limit=0.5,min_shared=0", fake="slow_ecc:1", expect={("lost_late", "native"): LOST}, device=False),
+        # (V9a: the operands came home for the computation that the host did itself, beside the late launch: the moves were seen to end, and nothing of the program's is lost)
+        Config("lost behind a late launch", ["lost_late"], tune="always,launch_limit=0.5,min_shared=0", fake="slow_ecc:1", want={"any": [r"set aside: a computation of \d+ elements did not end"]}, device=False),
+        # (V9a, the second look) a copy that the driver took stands in its stream also where the event behind it was refused: its block serves nothing else before
+        *[Config("a call refused behind a copy, its event, record:%d" % k, ["../late/refused_scratch"], fake="slow_copy:3000,record:%d" % k, tune="always,min_shared=100000", env=dict(vec_check.QUICK, PA68_WORKERS="1", PA68_VEC_MEMORY="4M"),
+                 want={"any": [r"bodies 8: 8 done on a device;"]}, never={"any": [r"set aside: ", r"memory refused"]}, paths=("native",), device=False) for k in (1, 3, 10, 30)],
+        *[Config("a call of a launch by copies refused behind what it had queued, %s:%d" % (w, k), ["../late/refused_early"], fake="slow_copy:300,%s:%d" % (w, k), lst="cuda:copies", limit=60,
+                 env=dict(vec_check.QUICK, PA68_WORKERS="1", PA68_VEC_MEMORY="420K"), want={"any": [r"bodies 18: 1[5-8] done on a device;"]}, never={"any": [r"set aside: "]}, paths=("native",), device=False)
+          for w, ks in (("record", (2, 4, 5, 9)), ("end", (1, 8))) for k in ks],
+        # (V9a, the second look) what the program reads between the loss and the moment when somebody is told: the page is mapped, and holds what the loss left.  The
+        # scheduler believed the row on the device, or its move home had not been seen to end; the driver alone believes nothing and counts everything
+        *[Config("lost, and a result read before anybody is told, %s" % w, [p], fake=f, tune="always,%sreturn=0,min_shared=4096" % t, env=vec_check.QUICK, expect={(p, "native"): LOST}, paths=("native",), device=False,
+                 sched=not t, log_want={} if t else {"any": [l]})
+          for w, p, f, t, l in (("under a kernel", "lost_touched", "untold_ecc:2", "", r"^pa68 sched: lost-check u=\d+ live=1$"),
+                                ("under a kernel, the driver alone", "lost_touched", "untold_ecc:2", "plan=driver,", ""),
+                                ("under its move home", "lost_moving", "slow_move_lost:1", "", r"^pa68 sched: prefetch .* to=host .* own=1$"))],
+        Config("a result read while a loop runs, nothing lost", ["lost_touched", "lost_moving"], tune="always,return=0,min_shared=4096", env=vec_check.QUICK, want={"any": [r"bodies 1: 1 done on a device;"]}, paths=("native",),
+               device=False, sched=True),
+        *[Config("lost behind a late launch, %s" % w, ["lost_late"], tune="always,launch_limit=0.5,min_shared=0", fake=f, expect={("lost_late", "native"): LOST}, paths=("native",), device=False, sched=True, log_want={"any": [l]})
+          for w, f, l in (("before anybody is told", "untold_ecc:1", r"^pa68 sched: lost-check u=\d+ live=1$"),   # (and its operands with it, on their way home)
+                          ("which had taken its operands again", "taking_ecc:1", r"^pa68 sched: lost-answer dev=0 dead=1$"))],   # (they had come home: the page table alone says that they are there no more)
+        Config("lost under loops by copies, the driver alone", ["../late/refused_early"], tune="always,plan=driver", fake="ecc:5", lst="cuda:copies", env=vec_check.QUICK, want={"any": [r"bodies 5: 4 done on a device; 1 a device was lost;"]},
+               paths=("native",), device=False),   # (nothing in use lies in its shared memory, for there is none: the program goes on)
+        # (what the layer itself reads of the device's memory, which the program never holds, so that no rule of a loss counts it: a sum's value; and the first
+        # iterations of a loop that was given up, which it does not read but computes again)
+        *[Config("lost behind the end of a sum, before its value is read, ended_ecc:%d" % k, ["lost_sum"], tune="always,plan=driver,min_shared=100000000", fake="ended_ecc:%d" % k, want={"any": [r"1 a device was lost;"]}, paths=("native",), device=False)
+          for k in (1, 2, 3)],
+        Config("lost behind a late loop whose first iterations lie there, before anybody is told", ["../late/late_first"], tune="always,launch_limit=0.5,min_shared=4096", fake="untold_ecc:1", env=vec_check.QUICK, sched=True,
+               want={"any": [r"bodies 1: 1 a device did not end in time;"]}, log_want={"any": [r"^pa68 sched: lost-answer dev=0 dead=0$"]}, paths=("native",), device=False),
+        # (the belief does not see that the host has read a row since: it counts as lost, at home though it is)
+        Config("lost, a result that the program had read before", ["lost_touched"], tune="always,return=0,min_shared=4096", fake="slow_ecc:2", env=vec_check.QUICK, expect={("lost_touched", "native"): LOST}, paths=("native",), device=False, sched=True),
+        # (the review of V9a) what a lost device held of the program were copies; what the driver has given is no more than the budget, whatever runs beside each other
+        Config("lost under a loop by copies, a row of VEC storage at home", [B + "body_lost_beside"], fake="ecc:1", tune="always,min_shared=4096", env=vec_check.QUICK, want={"any": [r"bodies 1: 1 a device was lost;"]},
+               paths=("native",), device=False, sched=True, log_want={"any": [r"^pa68 sched: lost-home dev=0$", r"^pa68 sched: place \S+ .* bytes=96000 -> shared "]}),
+        Config("lost under a loop by copies, the host's page table no source", [B + "body_lost_beside"], fake="coherent,ecc:1", tune="always,min_shared=4096", env=vec_check.QUICK, expect={(B + "body_lost_beside", "native"): LOST},
+               paths=("native",), device=False),
+        Config("a launch's memory serves the next", [B + "body_buffers"], lst="cuda:copies", fake="made:8", tune="always", env=dict(vec_check.QUICK, PA68_WORKERS="1", PA68_VEC_MEMORY="1M", XDG_CACHE_HOME="@FACTS:even@"),
+               want={"any": [r"bodies 480: 480 done on a device;"]}, never={"any": [r"set aside: "]}, paths=("native",), device=False),
+        *[Config("device memory within the budget%s" % w, [B + "body_buffers", B + "body_buffers_grow", B + "body_two_tasks"] + [B + p for p in BODIES_BUDGET], lst=l, fake=f + "held:1048576", tune="always,min_shared=%s" % m,
+                 env=dict(vec_check.QUICK, PA68_WORKERS="16", PA68_VEC_MEMORY="1M", XDG_CACHE_HOME="@FACTS:even@"), want={"any": [r"bodies \d+:.* [1-9]\d* done (on a device|but for marked iterations);"]}, never={"any": [r"set aside: "]},
+                 paths=("native",), device=False, sched=True, limit=600)
+          for w, l, f, m in ((", copies", "cuda:copies", "", "0"), (", two devices", "cuda:copies", "two_devices,", "0"), (", beside shared memory", None, "two_devices,", "100000000"), (", in shared memory", None, "two_devices,", "0"))],
         Config("lost, the program's rows on the host", ["lost_host"], tune="always,min_shared=1M", fake="ecc:1", want={"any": [r"1 a device was lost;"]}, device=False),
         Config("launches refused, then done", ["leak_launch"], fake="launch_first:4096", want={"any": [DONE]}, device=False, paths=("native",)),
         Config("the device's memory full, then free", ["leak_alloc"], fake="alloc_first:4096", want={"any": [DONE]}, device=False, paths=("native",)),
         Config("copies behind a launch that never ends, many offers", ["many_offers"], lst="cuda:copies", tune="always,launch_limit=0.5", fake="late:3",
                env={"PA68_WORKERS": "4"}, want={"any": [r"set aside: a computation of \d+ elements did not end"]}, device=False),
-        Config("a driver with the older entries", ["ops"], env={"LD_LIBRARY_PATH": "@FAKE@/cuda_old"}, want={"any": [DONE]}, device=False),
+        Config("a driver with the older entries", ["ops"], env={"LD_LIBRARY_PATH": "@FAKE@/cuda_old", "XDG_CACHE_HOME": "@FACTS:other@"},   # (V9a: another file, so another version: it writes the facts anew)
+               want={"any": [DONE]}, device=False),
         # (X176e) the scheduler of shared memory on the double: its programs with the scheduler's log judged by sched-check; the
         # backend gives no `where` and no `advise`, and the scheduler decides from its own belief
         Config("sched: three rows on a device that holds two", ["../sched/evict"], env={"PA68_VEC_MEMORY": "768K"}, tune="always,min_shared=0",
@@ -149,6 +207,19 @@ def configs_listed(lib):
         Config("sched: values, names and returns", ["../sched/values", "../sched/returns", "../plans/advkeep", "../plans/advshare", "../plans/dropread",
                                                     "../plans/neighbours2", "../plans/granshare"],
                env={"PA68_VEC_MEMORY": "1M", "PA68_WORKERS": "4"}, tune="always,min_shared=0", paths=("native",), sched=True, device=False),
+        Config("the program fails while a future's first loop is offered", ["../late/fail_first"], fake="slow_alloc:600", tune="always", env=dict(vec_check.QUICK, PA68_WORKERS="4"),   # (V9a)
+               paths=("native",), device=False),
+        # (V9a) a call refused behind a kernel of the launch that the driver had taken: what the kernel writes is kept until it has run
+        Config("a launch refused behind its kernel, which runs still", ["late_refused"], fake="end:1,slow:1", tune="always,min_shared=0,launch_limit=1", env={"PA68_GC": "stress"}, paths=("native",),
+               want={"any": [r"offers 1: 1 memory refused;", r"offer stopped waiting: 1, "]}, device=False),
+        Config("sched: a full device, and what an operation takes of its own", ["../sched/full_own"], fake="held:1048576", env={"PA68_VEC_MEMORY": "1M"}, tune="always,min_shared=0", paths=("native",), sched=True,   # (V9a)
+               want={"any": [r"offers 30: 30 done on a device;"]}, log_want={"any": [r"^pa68 sched: evict k="]}, device=False),
+        Config("sched: a full device, and the marks of a loop", ["../sched/full_loops"], fake="held:1048576", env=dict(vec_check.QUICK, PA68_VEC_MEMORY="1M"), tune="always,min_shared=0", paths=("native",), sched=True,   # (V9a)
+               want={"any": [r"bodies 10: 10 done on a device;"]}, log_want={"any": [r"^pa68 sched: evict k="]}, device=False),
+        Config("sched: a full device, and the scratch of a sum", ["../sched/full_sums"], fake="held:1048576", env={"PA68_VEC_MEMORY": "1M"}, tune="always,min_shared=0", paths=("native",), sched=True,   # (V9a)
+               want={"any": [r"offers 15: 15 done on a device;"]}, log_want={"any": [r"^pa68 sched: evict k="]}, device=False),
+        Config("sched: a full device, sums in pieces and the scratch of each", ["../sched/pieces_sum"], fake="held:1048576", env={"PA68_VEC_MEMORY": "1M"}, tune="always,min_shared=0", paths=("native",), sched=True,   # (V9a)
+               want={"any": [r"offers 18: 18 done on a device;", r"computations cut into pieces: 18, "]}, log_want={"any": [r"^pa68 sched: after k=\d+ ok=1 mode=keep "]}, device=False),
         Config("a driver without cuDeviceGetUuid", ["ops"], env={"LD_LIBRARY_PATH": "@FAKE@/cuda_ancient"}, facts=False, named=False,
                want={"any": [r"cuda:: no device \(the driver has neither cuDeviceGetUuid_v2 nor cuDeviceGetUuid"]}, never={"any": [r"done on a device"]}, device=False),
         Config("a given memory.unified", ["ops"], env={"XDG_CACHE_HOME": "@FACTS:unified@"}, want={"any": [DONE, r"unified: no"]}, device=False),
@@ -159,6 +230,29 @@ def configs_listed(lib):
         # the result and the flag word (another place is STRICT: and the end of the run).  On the device as well
         Config("bodies by their text", BODIES_DONE, tune="always,min_shared=0", want={"any": [BODY_DONE, BODY_BUILT]}, never={"any": QUIET}, paths=("native",), sched=True,
                log_want={"native": [r"^pa68 sched: body k=[1-9]"]}),
+        # (V9a) the driver as on Windows and under WSL: managed memory that the host may not touch while a kernel runs, so a device with memory of
+        # its own alone, and a system that ends a kernel after two seconds and its context with it: the host has what the launch was given
+        Config("the driver as on Windows", BODIES_DONE + [B + p for p in vec_check.COPIES], fake="windows", env=dict(vec_check.QUICK, XDG_CACHE_HOME="@FACTS:even@"), want={"any": [BODY_DONE, r"usable M0;"]},   # (even: the double computes as slowly as the host)
+              
+               never={"any": [r"managed arenas [1-9]", r"usable M0,M2", r"set aside: "]}, paths=("native",), device=False, sched=True),
+        Config("the driver as on Windows, the system ends a kernel", [B + p for p in vec_check.COPIES], fake="windows,slow:1", env=vec_check.QUICK,
+               want={"any": [r"set aside: a computation failed on it", r"[1-9]\d* a device failed;"]}, never={"any": [BODY_DONE]}, paths=("native",), device=False, sched=True),
+        # two devices of one driver, a context each: tasks beside each other use both, one task the first; where the first breaks the second goes on
+        *[Config("two devices of one driver%s, four tasks" % w, [B + "body_two_tasks", B + "body_copies_beside"], fake=f, env=dict(vec_check.QUICK, PA68_WORKERS="16", XDG_CACHE_HOME="@FACTS:even@"),
+                 want={"any": [r"done on device cuda 0: [1-9]", r"done on device cuda 1: [1-9]"]}, never={"any": [r"counts once", r"set aside: "]}, paths=("native",), device=False, sched=True, counts=vec_check.TEXT_BODIES)
+          for w, f in (("", "two_devices"), (" as on Windows", "windows,two_devices"))],
+        Config("two devices of one driver, one task", [B + "body_copies"] + BODIES_DONE, fake="two_devices", env=dict(vec_check.QUICK, XDG_CACHE_HOME="@FACTS:even@"),
+               want={"any": [r"done on device cuda 0: [1-9]"]}, never={"any": [r"counts once", r"set aside: ", r"done on device cuda 1: "]}, paths=("native",), device=False, sched=True, counts=vec_check.TEXT_BODIES),
+        Config("two devices of one driver, the library", ["ops", "tree", "rewrite"], fake="two_devices", env={"PA68_WORKERS": "4"}, want={"any": [r"offers \d+: [1-9]\d* done on a device"]}, never={"any": [r"set aside: "]}, device=False),
+        Config("two devices of one driver as on Windows, the system ends a kernel of the first", [B + "body_two_tasks"], fake="windows,two_devices,slow:1", env=dict(vec_check.QUICK, PA68_WORKERS="16", XDG_CACHE_HOME="@FACTS:even@"),
+               want={"any": [r"set aside: a computation failed on it", r"[1-9]\d* a device failed;", r"done on device cuda 1: [1-9]"]}, paths=("native",), device=False, sched=True),
+        # (V9a) shared memory, and rows too short for it: by copies; on the one side and the other of a device's own launch
+        Config("bodies by their text, rows below min_shared", BODIES_DONE + [B + p for p in vec_check.COPIES], tune="always,min_shared=100000000", env=vec_check.QUICK, want={"any": [BODY_DONE, BODY_BUILT]},
+               never={"any": QUIET}, paths=("native",), sched=True, log_want={"any": [r"^pa68 sched: on tag=\d+ dev=0 copies=1 "]}, log_never={"any": [r"^pa68 sched: on tag=\d+ dev=0 copies=0 "]}),
+        Config("bodies by their text, rows in shared memory and beside it", [B + p for p in vec_check.COPIES], tune="always,min_shared=100000", env=vec_check.QUICK, want={"any": [BODY_DONE, BODY_BUILT]},
+               never={"any": QUIET}, paths=("native",), sched=True, log_want={"any": [r"^pa68 sched: on tag=\d+ dev=0 copies=1 "]}),
+        Config("bodies by their text, rows in shared memory and beside it, 4 workers, stress", [B + p for p in vec_check.COPIES], tune="always,min_shared=100000",
+               env=dict(vec_check.QUICK, PA68_GC="stress,poison", PA68_WORKERS="4"), want={"any": [BODY_DONE, BODY_BUILT]}, never={"any": QUIET}, paths=("native",), sched=True),
         Config("bodies by their text, copies", BODIES_DONE, lst="cuda:copies", want={"any": [BODY_DONE, BODY_BUILT]}, never={"any": QUIET}, paths=("native",)),
         Config("bodies by their text, every operation", [B + f for f in vec_check.FORMS], tune="always,min_shared=0", env=vec_check.QUICK, want={"any": [BODY_DONE]},
                never={"any": QUIET}, paths=("native",)),
@@ -184,6 +278,8 @@ def configs_listed(lib):
         *[Config("bodies by their text, marked iterations, a grid of %d blocks%s" % (g, ", copies" if v else ""), BODIES_MARKS, fake="grid:%d" % g, tune="always,min_shared=0", lst=v, want={"any": [BODY_BACK]},
                  never={"any": QUIET}, paths=("native",), device=False) for g, v in ((1, None), (3, "cuda:copies"))],
         # (the review, F1) answers about the marks that contradict themselves, each way on its own: the host computes the loop
+        *[Config("nonsense about more marks than there is room for%s" % w, [B + "body_marks_lie_many"], fake="marks:9", tune="always,min_shared=0", lst=v, env=vec_check.QUICK,
+                 want={"any": [r"bodies 1: 1 given back by the flag;"]}, never={"any": QUIET}, paths=("native",), device=False) for w, v in (("", None), (", copies", "cuda:copies"))],
         *[Config("nonsense about the marks of a body's launch, %d%s" % (k, ", copies" if v else ""), [B + "body_marks_lie"], fake="marks:%d" % k, tune="always,min_shared=0", lst=v, env=vec_check.QUICK,
                  want={"any": [r"bodies 1: 1 given back by the flag;"]}, never={"any": QUIET}, paths=("native",), device=False) for k in range(1, 13) for v in (None, "cuda:copies")],
         # (the review, F2) the loop's own moves home alone are waited for: another launch, queued meanwhile, never ends
@@ -233,7 +329,7 @@ def configs_listed(lib):
                want={"any": [r"unified: no"]}, never={"any": QUIET}, paths=("native",), device=False),
         Config("bodies' texts, given memory kinds beyond the device's", [B + "body_map", B + "body_forms"], fake="no_managed", env={"XDG_CACHE_HOME": "@FACTS:kinds@"},
                want={"any": [r"usable M0;", BODY_DONE]}, never={"any": QUIET}, paths=("native",), device=False),
-        Config("bodies' texts, a driver with the older entries", [B + "body_map", B + "body_rows"], env={"LD_LIBRARY_PATH": "@FAKE@/cuda_old"}, want={"any": [BODY_DONE]},
+        Config("bodies' texts, a driver with the older entries", [B + "body_map", B + "body_rows"], env={"LD_LIBRARY_PATH": "@FAKE@/cuda_old", "XDG_CACHE_HOME": "@FACTS:other@"}, want={"any": [BODY_DONE]},
                never={"any": QUIET}, paths=("native",), device=False),
         # (what a driver does now and then: a build refused, without memory, lost, long; a launch refused, broken, lost, without an end)
         Config("a body's text built without memory", [B + "body_map"], fake="body_build_nomem", want={"any": [r"bodies \d+:.* [1-9]\d* memory refused;", r"refused for want of memory [1-9]"]},
@@ -295,6 +391,7 @@ def configs_listed(lib):
         Config("the model, a rate of host.record missing", ["ops"], tune="model", env={"XDG_CACHE_HOME": "@FACTS:cut@"}, want={"any": [r"the host's rates measured now \("]}, paths=("native",)),
         Config("the model, a rate of host.record out of range", ["ops"], tune="model", env={"XDG_CACHE_HOME": "@FACTS:range@"}, want={"any": [r"the host's rates measured now \("]}, paths=("native",)),
         Config("the model, host.record without the cost of calling helpers", ["ops"], tune="model", env={"XDG_CACHE_HOME": "@FACTS:helpcut@"}, want={"any": [r"the host's rates measured now \("]}, paths=("native",)),
+        Config("the model, host.record without the rates of one thread", ["ops"], tune="model", env={"XDG_CACHE_HOME": "@FACTS:onecut@"}, want={"any": [r"the host's rates measured now \("]}, paths=("native",)),
         Config("the model, host.record with a division's cost out of range", ["ops"], tune="model", env={"XDG_CACHE_HOME": "@FACTS:splitrange@"}, want={"any": [r"the host's rates measured now \("]}, paths=("native",)),
         Config("always, under stress, 4 workers", ["ops", "par", "rewrite", "fail_division", "tree"], env={"PA68_GC": "stress,poison", "PA68_WORKERS": "4"},
                want={"any": [DONE]}, never={"any": [r"set aside: ", r"a device failed"]}),
@@ -320,6 +417,31 @@ def configs_listed(lib):
                want={"any": [r"set aside: a computation of \d+ elements did not end"]}, device=False),
         Config("many offers behind a launch that never ends, 128 workers", ["many_offers"], tune="always,launch_limit=0.5", fake="late:3", env={"PA68_WORKERS": "128"},
                want={"any": [r"set aside: a computation of \d+ elements did not end"]}, device=False, paths=("native",)),
+        Config("a launch refused behind its kernel, which never ends", ["late_refused"], fake="read:1,late:1", tune="always,min_shared=0,launch_limit=1", env={"PA68_GC": "stress"},
+               paths=("native",), want={"any": [r"offers 1: 1 memory refused;", r"offer stopped waiting: 1, given back: 0"]}, device=False),
+        Config("a loop's launch refused behind its kernel, which never ends", [B + "body_refused"], fake="read:1,late:1", tune="always,launch_limit=0.5", env=vec_check.QUICK,
+               paths=("native",), want={"any": [r"bodies 1: 1 memory refused;", r"offer stopped waiting: 1, given back: 0"]}, device=False),
+        # (V9a, the second look) whatever a refused launch had queued runs when the queue is flushed next, and its blocks serve no other launch before; the refusal at
+        # each step of a launch: a copy, the fills, the kernel, the reads, the flush.  (A read refused behind the kernel made the program wait launch_limit for an
+        # event that nobody had flushed: here it would not end within the run's time)
+        *[Config("a call of a launch refused behind what it had queued, %s:%d" % (w, k), ["../late/refused_early"], fake="slow:300,%s:%d" % (w, k), tune="always,launch_limit=1000", limit=60,
+                 env=dict(vec_check.QUICK, PA68_WORKERS="1", PA68_VEC_MEMORY="420K"), want={"any": [r"bodies 18: 17 done on a device; 1 memory refused;"]}, never={"any": [r"set aside: "]}, paths=("native",), device=False)
+          for w, ks in (("write", (3, 8)), ("fill", (3, 10, 17)), ("first_kernel", (2, 9, 16)), ("read", (3, 6, 17, 18)), ("flush", (3, 10, 20))) for k in ks],
+        # (a flush refused is made again: a copy's before the launch that needs it, and by whoever waits, as often as it takes; so a launch whose copies' flush was
+        # refused is done, and one refused with its own flush keeps nobody waiting)
+        *[Config("a flush of a launch refused behind what it had queued, %s" % f, ["../late/refused_early"], fake="slow:300,%s" % f, tune="always,launch_limit=1000", limit=60, env=dict(vec_check.QUICK, PA68_WORKERS="1", PA68_VEC_MEMORY="420K"),
+                 want={"any": [r"bodies 18: %s;" % w]}, never={"any": [r"set aside: "]}, paths=("native",), device=False)
+          for w, fs in (("18 done on a device", ("flush:1", "flush:6", "flush:7", "no_pinned,flush:5")), ("17 done on a device; 1 memory refused", ("flush:7,flushes:3", "flush:8,flushes:3", "flush:3,flushes:40"))) for f in fs],
+        # (the head of the marks has not ended when the next loop needs the memory: whether that loop finds room is the clock's affair, that nothing is given back is not)
+        Config("a call of a launch refused behind the write of its marks' head", ["../late/refused_head"], fake="first_kernel:1,slow_fill:300000", tune="always,launch_limit=1000", limit=60, env=dict(vec_check.QUICK, PA68_WORKERS="1", PA68_VEC_MEMORY="128K"),
+               want={"any": [r"bodies 2: .*[12] memory refused;"]}, never={"any": [r"set aside: "]}, paths=("native",), device=False),
+        # (a driver may leave a write or a read standing in its queue until the queue is flushed, and touch the program's memory only then: the specification's rule, NVIDIA's does
+        # it at once.  Without pinned memory a launch's results are read so)
+        *[Config("transfers that stand in their queue, a flush of theirs refused, %s" % k, ["../late/refused_early"], fake="late_transfers,%s" % k, tune="always,launch_limit=1000", limit=60, env=dict(vec_check.QUICK, PA68_WORKERS="1", PA68_VEC_MEMORY="420K"),
+                 want={"any": [r"bodies 18: 18 done on a device;"]}, never={"any": [r"set aside: "]}, paths=("native",), device=False) for k in ("flush:2", "flush:4", "flush:7", "no_pinned,flush:4", "no_pinned,flush:7")],
+        *[Config("bodies by their text, transfers that stand in their queue%s" % w, [B + "body_rows2d", B + "body_copies", B + "body_copies_beside", B + "body_forms_checked"], fake=f, tune="always", env=vec_check.QUICK,
+                 want={"any": [r"bodies \d+:.* [1-9]\d* done on a device"]}, never={"any": [r"set aside: "]}, paths=("native",), device=False)
+          for w, f in (("", "late_transfers"), (", no pinned memory", "late_transfers,no_pinned"))],
         Config("a pass of a tree fails alone", ["one_tree"], fake="broken:1", want={"any": [r"1 a device failed;", r"set aside: a computation failed on it"]}, device=False),
         Config("the program ends behind a launch that never ends", ["end_late"], fake="late:1", device=False),
         Config("events seen ended late", ["reap_late"], fake="lazy,first_kernel:1", want={"any": [r"launches kept with their storage after the offer stopped waiting: 1, given back: 1\b"]}, device=False),
@@ -371,6 +493,11 @@ def configs_listed(lib):
         Config("a body's text the driver does not take", ["../bodies/body_map"], fake="body_build_fail",
                want={"any": [r"bodies \d+:.* 1 a text the driver did not take;", r"refused 1: the driver did not build it \(-11\)"]}, never={"any": [r"set aside: "]},
                paths=("native",), device=False),
+        # (480 loops one behind the other: what a launch used serves the next)
+        Config("a launch's memory serves the next", [B + "body_buffers"], fake="made:8", tune="always", env=dict(vec_check.QUICK, PA68_WORKERS="1", PA68_VEC_MEMORY="1M"), want={"any": [r"bodies 480: 480 done on a device;"]}, never={"any": [r"set aside: "]},
+               paths=("native",), device=False),
+        Config("device memory within the budget", [B + "body_buffers", B + "body_buffers_grow", B + "body_two_tasks"] + [B + p for p in BODIES_BUDGET], fake="held:1048576", tune="always",
+               env=dict(vec_check.QUICK, PA68_WORKERS="16", PA68_VEC_MEMORY="1M"), want={"any": [r"bodies \d+:.* [1-9]\d* done (on a device|but for marked iterations);"]}, never={"any": [r"set aside: "]}, paths=("native",), device=False, limit=600),
         Config("a long build of a text beside collections and a second launch of it", ["../bodies/body_build_beside"], fake="slow_build:1500",
                env={"PA68_GC": "stress", "PA68_WORKERS": "4"}, want={"any": [r"bodies 2: 2 done on a device;", r"collections beside the build of a text [1-9]"]},
                paths=("native",), device=False),
@@ -420,6 +547,11 @@ def main():
     if a.fake:
         v = run_limited([devices, "--verify", vlib], 900, env=dict(base, PA68_FAKE_DRIVER="arith"))
         if v.returncode == 0 or "binary64 = none [verified]" not in v.stdout: fail(f"pa68devices --verify {vlib} under arith: status {v.returncode}: {v.stdout[-400:]!r}")
+    if a.fake:   # (V9a) whether the system ends long kernels, as the driver says it
+        for one in (["opencl", "cuda"] if lib == "both" else [lib]):
+            for word, due in (("windows", True), ("", False)):
+                q = run_limited([devices, one], 120, env=dict(base, PA68_FAKE_DRIVER=word) if word else base)
+                if q.returncode != 0 or ("limits.launch_time = 1 [asked]" in q.stdout) != due: fail(f"pa68devices {one}, {word or 'no word'}: status {q.returncode}, limits.launch_time {'missing' if due else 'there'}: {q.stdout[-400:]!r}")
     # the facts, verified once without injection (with cuda: managed memory verified and measured)
     facts = os.path.join(scratch, "facts")
     for one in (["opencl", "cuda"] if lib == "both" else [lib]):
@@ -428,20 +560,40 @@ def main():
         if m.returncode != 0: fail(f"pa68devices --measure {one}: status {m.returncode}: {m.stdout[-300:]!r} {m.stderr[-300:]!r}")
         if one == "cuda" and not re.search(r"^memory.kinds = M0,M2 \[verified\]", m.stdout, re.M): fail(f"pa68devices --measure cuda: managed memory not verified: {m.stdout[-600:]!r}")
         if one == "cuda" and not re.search(r"^shared.move_in_bw = .* \[measured\]", m.stdout, re.M): fail(f"pa68devices --measure cuda: no shared.move_in_bw measured")
+    if lib == "both" and a.fake:   # (V9a) OpenCL's double as a device of its own; below both get the same rates, whatever else ran while they were measured
+        other = dict(base, PA68_FAKE_DRIVER="other_device"); q = run_limited([devices, "opencl"], 120, env=other); u1 = re.findall(r"^uuid = ([0-9a-f]{32})", q.stdout, re.M)
+        m = run_limited([devices, "--measure", "opencl", "--uuid", u1[0] if u1 else "-", "--limit", "60"], 120, env=dict(other, XDG_CACHE_HOME=facts))
+        if m.returncode != 0 or u1 == uuids[:1]: fail(f"pa68devices --measure opencl, another device: status {m.returncode}, uuid {u1}: {m.stdout[-300:]!r} {m.stderr[-300:]!r}")
+    if lib == "cuda" and a.fake:   # (V9a) the second device of the double: below both get the same rates
+        two = dict(base, PA68_FAKE_DRIVER="two_devices"); q = run_limited([devices, "cuda"], 120, env=two); u2 = re.findall(r"^uuid = ([0-9a-f]{32})", q.stdout, re.M)
+        m = run_limited([devices, "--measure", "cuda", "--uuid", u2[-1] if u2 else "-", "--limit", "60"], 120, env=dict(two, XDG_CACHE_HOME=facts))
+        if m.returncode != 0 or len(set(u2)) != 2: fail(f"pa68devices --measure cuda, the second of two devices: status {m.returncode}, uuids {u2}: {m.stdout[-300:]!r} {m.stderr[-300:]!r}")
     # (the reviews of X176a and X176b, finding 1) facts' directories whose files give what the device never announced; each run
     # of a configuration that names one takes a copy of its own (@FACTS:tag@)
-    def facts_variant(tag, pairs):
+    def facts_variant(tag, pairs, moves=(), rates=()):   # (moves: where the record has the line; a measurement may leave one out; rates: whatever it had)
         if not os.path.isdir(facts): fail(f"facts_{tag}: no facts' directory to copy (its measurement failed)"); return
         dst = os.path.join(scratch, "facts_" + tag); shutil.copytree(facts, dst)
         dev = os.path.join(dst, "pa68", "devices")
         for f in os.listdir(dev):
             if not re.fullmatch(r"[0-9a-f]{32}(-\w+)?\.record", f): continue
             p = os.path.join(dev, f); text = open(p).read()
+            for pattern, repl in moves: text = re.sub(pattern, repl, text, flags=re.M)
+            for k, v in rates: text = re.sub(r"^rate\.%s = .*\n" % k, "", text, flags=re.M).rstrip("\n") + "\nrate.%s = %s [measured]\n" % (k, v)
             for pattern, repl in pairs:
                 text, k = re.subn(pattern, repl, text, flags=re.M)
                 if k != 1: fail(f"facts_{tag}: no line {pattern!r} in {f}")
             open(p, "w").write(text)
     facts_variant("unified", [(r"^memory\.unified = .*$", "memory.unified = yes [given]")])
+    if lib in ("both", "cuda") and a.fake: facts_variant("even", [], rates=[(k, v) for k, v in
+                                                        (("launch_lat", "1e-5"), ("copy_in_bw", "1e10"), ("copy_out_bw", "1e10"), ("device_bw", "1e11"), ("binary64", "1e11"), ("binary32", "1e11"), ("int64", "1e11"), ("conversion", "1e11"))],
+                                                         moves=[(r"^shared\.move_%s = .*$" % k, "shared.move_%s = %s [measured]" % (k, v)) for k, v in (("lat", "1e-7"), ("in_bw", "1e12"), ("out_bw", "1e12"))])
+    if lib == "cuda" and a.fake:   # (V9a) the driver's release where libcuda's file names none: from the management library beside it (as under WSL), else the file stands for it
+        wsl = os.path.join(scratch, "wsl"); os.makedirs(wsl); shutil.copy(os.path.join(fakes[0], "libcuda.so.1"), os.path.join(wsl, "libcuda.so.1.1")); os.symlink("libcuda.so.1.1", os.path.join(wsl, "libcuda.so.1"))
+        q = run_limited([devices, "cuda"], 120, env=dict(base, LD_LIBRARY_PATH=wsl))
+        if not re.search(r"^driver\.version = 1\.1 \(a file of \d+ bytes, \d+\) api \d+ \[asked\]$", q.stdout, re.M): fail(f"pa68devices cuda, a library whose name tells no release: {q.stdout[:500]!r}")
+        shutil.copy(os.path.join(fakes[0], "..", "nvml", "libnvidia-ml.so.1"), wsl); q = run_limited([devices, "cuda"], 120, env=dict(base, LD_LIBRARY_PATH=wsl))
+        if not re.search(r"^driver\.version = 620\.99\.01 api \d+ \[asked\]$", q.stdout, re.M): fail(f"pa68devices cuda, the management library beside it: {q.stdout[:500]!r}")
+    facts_variant("other", [])
     facts_variant("kinds", [(r"^memory\.kinds = .*$", "memory.kinds = M0,M2 [given]")])
     # (X176c) the host's rates: a [host] section with its four rates at the counts of threads measured, kept as host.record
     # beside the devices' facts; copies of the facts' directory whose host.record is wrong in one way each (C2)
@@ -461,6 +613,9 @@ def main():
         fail(f"pa68devices --measure host: no rate.help_at in microseconds at each of {counts} threads: {h.stdout[-600:]!r}")
     m = re.search(r"^rate\.split_lat = (\S+) \[measured\]$", h.stdout, re.M)
     if not m or not (0 <= float(m.group(1)) < 1): fail(f"pa68devices --measure host: no rate.split_lat in seconds: {h.stdout[-600:]!r}")
+    for key in ("rate.binary64", "rate.binary32", "rate.int64", "rate.conversion", "rate.device_bw"):   # (V9a) what one thread does, for the time of a loop's iterations
+        m = re.search(rf"^{re.escape(key)} = (\S+) \[measured\]$", h.stdout, re.M)
+        if not m or not 1e7 <= float(m.group(1)) <= 1e12: fail(f"pa68devices --measure host: no {key} of one thread: {h.stdout[-600:]!r}")
     kept = os.path.join(facts, "pa68", "devices", "host.record")
     if not os.path.exists(kept): fail("pa68devices --measure host: no host.record in the facts' directory")
     else:
@@ -475,6 +630,7 @@ def main():
                             ("range", re.sub(r"^rate\.tree_at = [0-9 ]+ ", "rate.tree_at = " + " ".join(["0"] * len(counts)) + " ", text, flags=re.M)),
                             # (X177f) a record of an older release (without the cost of calling helpers), a division's cost out of range
                             ("helpcut", re.sub(r"^rate\.help_at = .*\n", "", text, flags=re.M)),
+                            ("onecut", re.sub(r"^rate\.binary64 = .*\n", "", text, flags=re.M)),   # (V9a) a record of before without the rates of one thread
                             ("splitrange", re.sub(r"^rate\.split_lat = \S+ ", "rate.split_lat = 2 ", text, flags=re.M))):
             if edited == text: fail(f"host.record: the edit {tag} changes nothing"); continue
             d = os.path.join(scratch, "facts_" + tag); shutil.copytree(facts, d)
@@ -610,7 +766,7 @@ def main():
         if len(wrote) == 2 and wrote[0] != wrote[1] and wrote[1] - wrote[0] < 55e9: fail("a machine that is never quiet: the second program measured the host again within a minute")
         # C6: a host.record that is a named pipe holds no program
         d6 = os.path.join(scratch, "facts_fifo"); shutil.copytree(facts, d6); h6 = os.path.join(d6, "pa68", "devices", "host.record"); os.remove(h6); os.mkfifo(h6)
-        q = run_limited([exe], 60, env=dict(senv, XDG_CACHE_HOME=d6, PA68_VEC_TUNE="attach=wait,probe_limit=2,offload=model"), cwd=tempfile.mkdtemp(dir=scratch))
+        q = run_limited([exe], 60, env=dict(senv, XDG_CACHE_HOME=d6, PA68_VEC_TUNE="attach=wait,probe_limit=20,offload=model"), cwd=tempfile.mkdtemp(dir=scratch))
         if q.returncode != 0 or "the host's rates measured now" not in q.stderr: fail(f"a host.record that is a named pipe: status {q.returncode}: {q.stderr[-400:]!r}")
         if os.path.exists(h6) and not os.path.isfile(h6): os.remove(h6)
         # C6: a device's facts' file that is a named pipe: refused, the device verified now

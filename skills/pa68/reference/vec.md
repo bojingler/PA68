@@ -144,9 +144,10 @@ What keeps it on the processor:
   routine taken from a row or a structure inside the body: take it outside, `PURE PROC (REAL) REAL f = fs[k]`.
 - More than 64 values and rows from outside.
 
-Where the device shares the program's memory (`cuda`), it reaches a row that lies in `VEC` storage and that the body reads
-in place. A row variable is copied to the heap, out of its reach, where the loop stands in an `ASYNC` clause or a unit
-of a `DPAR`, and where the body asks `LWB`, `UPB` or `ELEMS` of it: take the bounds outside.
+Where the device shares the program's memory (`cuda`), it works in place on rows that lie in `VEC` storage and that the
+body reads in place. Rows of the heap reach it by copies, which cost time. A row variable is copied to the heap where the
+loop stands in an `ASYNC` clause or a unit of a `DPAR`, and where the body asks `LWB`, `UPB` or `ELEMS` of it: take the
+bounds outside. A local row, declared without `VEC` or `HEAP`, is out of a device's reach.
 
 What a device does not give, and the processor then computes: an iteration that fails, one that makes a value that is no
 number, and under the real check one whose real is not finite. The failure is the one without a device. The other

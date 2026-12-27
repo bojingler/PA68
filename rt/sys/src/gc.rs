@@ -411,6 +411,9 @@ struct Gc {
     poison: bool,                   // PA68_GC=poison: what a collection frees and what it gives back is filled, and its account of the free memory checked (a test mode)
     stack: Vec<usize>,              // user addresses of marked blocks still to scan
     roots: Vec<(usize, usize)>,     // registered conservative ranges
+    // (V9a) ranges of blocks that the layer of devices keeps for a launch it no longer waits for: marked behind everything the
+    // program holds, so that a block of a library that these alone hold is known (`kept`, sorted): no value of the program's
+    kept_roots: Vec<(usize, usize)>, kept: Vec<usize>, keeping: bool,
     growth: usize,   // the allowance between collections, in live heaps (PA68_GC=growth=N)
     collections: usize,
     walked: usize,   // elements of marked blocks that the collections walked one by one (the report of PA68_GC=verbose)
@@ -609,7 +612,7 @@ fn gc_make() {
             GC.0 = Box::into_raw(Box::new(Gc {
                 caches: Vec::new(), map: vec![ptr::null_mut(); 1 << L1_BITS], spans: Vec::new(),
                 heap: Domain::new(false, true, none, ptr::null_mut(), ARENA_FIRST, 0), others: Vec::with_capacity(MAX_DOMAINS - 1),
-                stack: Vec::new(), roots: Vec::new(), poison,
+                stack: Vec::new(), roots: Vec::new(), kept_roots: Vec::new(), kept: Vec::new(), keeping: false, poison,
                 growth, collections: 0, walked: 0, stack_words: 0,
                 mode, verbose, asked: false, cause: Cause::None, asked_n: 0, requested_n: 0, started: None, gc_time: std::time::Duration::ZERO,
                 sites: if sites { SITES_ON.store(true, Ordering::Relaxed); Some(std::collections::HashMap::new()) } else { None },
@@ -1374,7 +1377,7 @@ impl Gc {
         let i = index(s, addr - s.base);
         if i >= s.nblocks || s.in_use[i] != IN_USE || s.marked[i] != 0 { return; }
         s.marked[i] = 1;
-        if s.domain >= 2 { return; }
+        if s.domain >= 2 { if self.keeping { self.kept.push(s.base + i * s.block + HEADER); } return; }
         self.stack.push(s.base + i * s.block + HEADER);
     }
 
@@ -1536,6 +1539,11 @@ impl Gc {
         let roots = self.roots.clone();
         for (p, n) in roots { self.mark_words(p, n); }
         self.drain();
+        if !self.kept_roots.is_empty() {   // (V9a)
+            self.kept.clear(); self.keeping = true;
+            for (p, n) in self.kept_roots.clone() { self.mark_words(p, n); }
+            self.drain(); self.keeping = false; self.kept.sort_unstable();
+        }
         let nd = self.ndoms();
         let mut before = [0usize; MAX_DOMAINS];
         for d in 0..nd { before[d] = self.dr(d).bytes; }
@@ -1869,6 +1877,9 @@ pub extern "C" fn pa68_gc_init() { let g = gc(); if g.mode == Mode::Stress { uns
 /// Registers a range the collector scans as conservative words at every collection.
 #[no_mangle]
 pub extern "C" fn pa68_gc_root_range(p: *const u8, n: usize) { gc().roots.push((p as usize, n)); }
+/// (V9a) Such a range whose blocks count as no value of the program's where nothing else holds them (`pa68_gc_live_within`).
+#[no_mangle]
+pub extern "C" fn pa68_gc_keep_range(p: *const u8, n: usize) { gc().kept_roots.push((p as usize, n)); }
 
 /// A collection begins (the world is stopped).  (X229) Said under the lock: a thread that ends waits behind it.
 #[no_mangle]
@@ -1934,7 +1945,7 @@ pub extern "C" fn pa68_gc_in_use(p: *const u8) -> i32 {
 }
 
 /// (X172d) 1 where a block in use overlaps [p, p + n): the layer of devices asks it, behind a collection, of a granule that a
-/// lost device held (plan/x172_design.md 7.6; D89).
+/// lost device held (plan/x172_design.md 7.6; D89).  (V9a) A block of a library that the layer alone keeps (`pa68_gc_keep_range`) is none.
 #[no_mangle]
 pub extern "C" fn pa68_gc_live_within(p: *const u8, n: usize) -> i32 {
     let g = gc();
@@ -1948,7 +1959,7 @@ pub extern "C" fn pa68_gc_live_within(p: *const u8, n: usize) -> i32 {
         if s.base + s.bytes <= a { a = (a | (SPAN_SIZE - 1)) + 1; continue; }
         let hi = end.min(s.base + s.bytes);
         let (mut i, last) = (index(s, a - s.base), index(s, hi - 1 - s.base));
-        while i <= last && i < s.nblocks { if s.in_use[i] == IN_USE { return 1; } i += 1; }
+        while i <= last && i < s.nblocks { if s.in_use[i] == IN_USE && g.kept.binary_search(&(s.base + i * s.block + HEADER)).is_err() { return 1; } i += 1; }
         a = hi;
     }
     0

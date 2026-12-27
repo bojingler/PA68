@@ -1,0 +1,15 @@
+COMMENT body_two_tasks.a68: loops of four tasks at once, over rows of the heap.  Where there are two devices both have work; where there
+  is one, whose budget holds the buffers of one loop and not of two, the host does what finds no room COMMENT
+BEGIN
+  INT n = 20000;
+  PURE PROC work = (INT k) REAL:
+    BEGIN HEAP [1 : n] REAL a; FOR i TO n DO a[i] := i * k OD;
+          REAL t := 0.0;
+          FOR q TO 5 DO
+            [] REAL r = DPAR FOR i TO n DO a[i] + q OD;
+            FOR i BY 7 TO n DO t +:= r[i] OD
+          OD; t
+    END;
+  [] REAL t = DPAR FOR k TO 4 DO work (k) OD;
+  FOR k TO 4 DO print ((fixed (t[k], 0, 1), (k < 4 | " " | ""))) OD; newline (stand_out)
+END

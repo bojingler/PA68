@@ -1,0 +1,8 @@
+COMMENT lost_sum - (V9a) sums of a row of the host's, whose values a device writes into its shared memory, and which the layer reads there.  The device is lost behind the
+  end of such a launch, before that read: the driver says that the launch ended, and of the loss at the next call COMMENT
+ACCESS PARALLEL
+BEGIN
+  VEC [1 : 3000] REAL a; VEC [1 : 3000] INT b; FOR i TO 3000 DO a[i] := i * 0.5; b[i] := i OD;
+  REAL s = sum_real (a), t = sum_real (a); INT u = sum_int (b);
+  print ((fixed (s, 0, 1), " ", fixed (t, 0, 1), " ", whole (u, 0), newline))
+END

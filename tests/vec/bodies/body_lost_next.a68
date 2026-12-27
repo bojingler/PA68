@@ -1,0 +1,9 @@
+COMMENT body_lost_next - (V9a) a loop's result lay on the first device, and the host has read it since.  The device is lost under the next loop.  Four loops then read
+  the result: the second device does them, though the first was the last to hold it COMMENT
+BEGIN
+  INT n = 15000; REAL t := 0.0;
+  [] REAL w = DPAR FOR i TO n DO i * 0.5 OD; FOR i TO n DO t +:= w[i] OD;
+  BEGIN [] REAL r = DPAR FOR i TO n DO i + 0.25 OD; FOR i TO n DO t +:= r[i] OD END;
+  FOR q TO 4 DO [] REAL r = DPAR FOR i TO n DO w[i] * q OD; FOR i TO n DO t +:= r[i] OD OD;
+  print ((fixed (t, 0, 2), newline))
+END

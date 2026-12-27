@@ -278,7 +278,7 @@ $(RT)/pa68ffi.o: rt/c/pa68ffi.c rt/c/pa68ffinames.h $(RT)/flags | $(RT)
 # level into a function of a higher one, never the other way round (rt/c/pa68simd.c)
 $(RT)/pa68simd.o: rt/c/pa68simd.c $(RT)/flags | $(RT)
 > $(CC) $(PA68_RT_CFLAGS) -O2 -march=x86-64 -mtune=generic -c $< -o $@
-$(RT)/libpa68rt.a: $(RT)/rtcore.c rt/c/pa68desc.c rt/c/pa68entry.c rt/c/pa68native.c rt/c/pa68par.c rt/c/pa68jit.c rt/c/pa68vec.c rt/c/pa68vec_hand.c rt/c/pa68vec_sim.c rt/c/pa68vec_sched.c rt/c/pa68vecrec.c rt/c/pa68vec_opencl.c rt/c/pa68vec_cuda.c rt/c/pa68vec_kernels.c rt/c/pa68vecverify.c rt/c/pa68rt.h rt/c/pa68tasks.h rt/c/pa68desc.h rt/c/pa68vec.h rt/c/pa68vec_oclc.h $(RT)/pa68ffi.o $(RT)/pa68platform.o $(RT)/pa68simd.o $(RT)/flags
+$(RT)/libpa68rt.a: $(RT)/rtcore.c rt/c/pa68desc.c rt/c/pa68entry.c rt/c/pa68native.c rt/c/pa68par.c rt/c/pa68jit.c rt/c/pa68vec.c rt/c/pa68vec_hand.c rt/c/pa68vec_sim.c rt/c/pa68vec_sched.c rt/c/pa68vecrec.c rt/c/pa68vec_opencl.c rt/c/pa68vec_cuda.c rt/c/pa68vec_kernels.c rt/c/pa68vecverify.c rt/c/pa68rt.h rt/c/pa68tasks.h rt/c/pa68desc.h rt/c/pa68vec.h rt/c/pa68vec_pool.h rt/c/pa68vec_oclc.h $(RT)/pa68ffi.o $(RT)/pa68platform.o $(RT)/pa68simd.o $(RT)/flags
 > $(CC) $(PA68_RT_CFLAGS) -c $< -o $(RT)/rtcore.o
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68desc.c -o $(RT)/pa68desc.o
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68entry.c -o $(RT)/pa68entry.o
@@ -2055,7 +2055,7 @@ check-testlists: runtime $(S0)/pa68run $(S0)/pa68i $(S0)/pa68jrun $(S1)/pa68run 
 # compilation does against interfaces against what it does against the sources (the optimiser's account, the diagnostics)
 # (X172) the layer of devices (plan/x172_design.md): the vec tests on the four engines (the native one with the optimiser too)
 # and the tables of sites of tests/vec/sites.a68 read out of the native and the C text (no run shows a table)
-check-vec: runtime $(S0)/pa68run $(S0)/pa68i $(S0)/pa68ir $(RT)/hand_texts $(RT)/fake/opencl/libOpenCL.so.1 $(RT)/fake/cuda/libcuda.so.1 $(RT)/fake/cuda_old/libcuda.so.1 $(RT)/fake/cuda_ancient/libcuda.so.1
+check-vec: runtime $(S0)/pa68run $(S0)/pa68i $(S0)/pa68ir $(RT)/hand_texts $(RT)/fake/opencl/libOpenCL.so.1 $(RT)/fake/cuda/libcuda.so.1 $(RT)/fake/nvml/libnvidia-ml.so.1 $(RT)/fake/cuda_old/libcuda.so.1 $(RT)/fake/cuda_ancient/libcuda.so.1
 > for e in pa68run pa68crun pa68nrun pa68jrun; do python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --own tests/vec/*.a68 --jobs 8 --timeout 600 || exit 1; done
 > python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68 --opt" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/vec/*.a68 --jobs 8 --timeout 600
@@ -2110,7 +2110,7 @@ check-vec: runtime $(S0)/pa68run $(S0)/pa68i $(S0)/pa68ir $(RT)/hand_texts $(RT)
 # that a lost move ends before a read copy's range (O2) the judge takes, one the line cannot hold it refuses.
 # The scheduler alone, a backend of the test's
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c tests/native/sched_lostmove_test.c $(RT)/pa68vec_sched.o $(RT)/pa68vecrec.o -lpthread -lm -o $(RT)/sched_lostmove_test
-> for k in rules sum host part piece wide empty advice w plan overwide; do $(RT)/sched_lostmove_test $(RT)/sched_lostmove_$$k.log $$k || exit 1; \
+> for k in rules sum host part piece wide empty advice unlisted neighbour own dead unseen seen told unsettled settled again w plan overwide; do $(RT)/sched_lostmove_test $(RT)/sched_lostmove_$$k.log $$k || exit 1; \
 >   python3 tests/tools/sched-check.py $(RT)/sched_lostmove_$$k.log > $(RT)/sched_lostmove_$$k.out; st=$$?; \
 >   case $$k in w) want="given at its end";; plan) want="of its plan line";; overwide) want="could not name whole";; *) want="";; esac; \
 >   if [ -z "$$want" ]; then [ $$st = 0 ]; else [ $$st = 1 ] && grep -q "$$want" $(RT)/sched_lostmove_$$k.out; fi \
@@ -2150,6 +2150,9 @@ check-vec: runtime $(S0)/pa68run $(S0)/pa68i $(S0)/pa68ir $(RT)/hand_texts $(RT)
 >   $(RT)/pa68vec_sim.o $(RT)/pa68vecrec.o $(RT)/pa68simd.o $(RT)/pa68platform.o $(RT)/libpa68sys.a -lpthread -ldl -lm -o $(RT)/fakecuda_test
 > LD_LIBRARY_PATH=$(RT)/fake/cuda PA68_VEC_CACHE=off $(RT)/fakecuda_test
 > LD_LIBRARY_PATH=$(RT)/fake/cuda PA68_VEC_CACHE=off PA68_FAKE_DRIVER=advise:2 $(RT)/fakecuda_test
+> LD_LIBRARY_PATH=$(RT)/fake/cuda PA68_VEC_CACHE=off PA68_FAKE_DRIVER=ecc:1 $(RT)/fakecuda_test
+# (V9a) and OpenCL's: nothing runs before a flush, and what a launch may not do to another's buffers
+> $(CC) $(PA68_CFLAGS) tests/native/fakeocl_test.c -ldl -o $(RT)/fakeocl_test && LD_LIBRARY_PATH=$(RT)/fake/opencl $(RT)/fakeocl_test && LD_LIBRARY_PATH=$(RT)/fake/opencl PA68_FAKE_DRIVER=flush:1 $(RT)/fakeocl_test && LD_LIBRARY_PATH=$(RT)/fake/opencl PA68_FAKE_DRIVER=late_transfers $(RT)/fakeocl_test
 > python3 tests/tools/vecdriver-check.py --build $(S0) --library both --fake $(RT)/fake/opencl:$(RT)/fake/cuda --jobs 8
 # (V7d) the operations of a body whose operands leave what the host computes plainly, a program each: the iteration is
 # marked, the host computes it alone, and the failure is the host's
@@ -2300,6 +2303,10 @@ $(RT)/fake/cuda/libcuda.so.1: tests/native/fakecuda.c tests/native/ptxrun.h $(RT
 > mkdir -p $(RT)/fake/cuda
 > $(CC) $(PA68_RT_CFLAGS) -fPIC -shared $< -o $@ -lm -lpthread
 # (the review of X176b, finding 9) a driver with only the older entries of CUDA 11 and 12, and one without cuDeviceGetUuid
+# (V9a) the management library that lies beside libcuda under WSL, for the driver's release
+$(RT)/fake/nvml/libnvidia-ml.so.1: tests/native/fakenvml.c $(RT)/flags | $(RT)
+> mkdir -p $(RT)/fake/nvml
+> $(CC) $(PA68_RT_CFLAGS) -fPIC -shared $< -o $@
 $(RT)/fake/cuda_old/libcuda.so.1: tests/native/fakecuda.c tests/native/ptxrun.h $(RT)/flags | $(RT)
 > mkdir -p $(RT)/fake/cuda_old
 > $(CC) $(PA68_RT_CFLAGS) -DPA68_FAKE_OLD -fPIC -shared $< -o $@ -lm -lpthread

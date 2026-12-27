@@ -1,0 +1,24 @@
+COMMENT body_alive - (V9a) a future's loop hangs on the first of two devices.  Eight tenths of a second later the program asks the library for a short sum, which the
+  model leaves to the host, and then makes a loop, and so four times.  The sum says nothing of the device: the loops go to the second one, and the program
+  ends long before the first is given up COMMENT
+ACCESS PARALLEL
+BEGIN
+  PURE PROC (INT32) INT32 pause = NEST PURE C "usleep";
+  INT n = 2500;
+  VEC [1 : n] REAL short; FOR i TO n DO short[i] := 2 * i OD;
+  HEAP [1 : n] REAL base; FOR i TO n DO base[i] := i MOD 5 OD;
+  PURE PROC steps = (INT k) REAL:
+    BEGIN HEAP [1 : n] REAL x; FOR i TO n DO x[i] := i MOD 7 + k OD;
+          [] REAL r = DPAR FOR i TO n DO REAL y := x[i]; TO 1500 DO y := y * 0.5 + 1.0 OD; y OD;
+          REAL t := 0.0; FOR i TO n DO t +:= r[i] OD; t
+    END;
+  FUT REAL hanging = ASYNC (steps (3));
+  INT done = LENG pause (SHORTEN 800000);
+  REAL t := 0.0, s := 0.0;
+  FOR q TO 4 DO
+    s +:= sum_real (short);
+    [] REAL r = DPAR FOR i TO n DO REAL y := base[i]; TO 1500 DO y := y * 0.5 + q OD; y OD;
+    FOR i TO n DO t +:= r[i] OD
+  OD;
+  print ((fixed (s, 0, 1), " ", fixed (t, 0, 1), " ", whole (done, 0), newline))
+END

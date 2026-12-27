@@ -1,0 +1,12 @@
+COMMENT refused_scratch - (V9a) loops by copies and sums of a row that lies on the device, in turns, on a device whose driver refuses one call: a copy that was queued before that
+  call is still made, and what it goes into serves no sum meanwhile COMMENT
+ACCESS PARALLEL
+BEGIN
+  INT s := 0; REAL t := 0.0; REF [] REAL v = VEC [1 : 131072] REAL; FOR i TO UPB v DO v[i] := i MOD 1000 + 0.5 OD;
+  FOR q TO 8 DO
+    HEAP [1 : 1000] INT x; FOR i TO 1000 DO x[i] := i + q OD;
+    [] INT r = DPAR FOR i TO 1000 DO x[i] * 3 - q OD;
+    t +:= sum_real (v) / q; FOR i TO 1000 DO s := (s * 31 + r[i]) MOD 1000000007 OD
+  OD;
+  print ((whole (s, 0), " ", fixed (t, 0, 6), newline))
+END

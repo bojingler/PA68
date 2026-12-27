@@ -15,7 +15,9 @@
    - advice given while the device holds a granule alone, then a host's read: the device keeps its copy (M8);
    - a withdrawal where the device holds granules alone leaves them there (M3);
    - every advice must lie in a managed block (STRICT: the double ends the process);
-   - with PA68_FAKE_DRIVER=advise:2 only the second advice is refused (run so by the Makefile, the other cases not). */
+   - with PA68_FAKE_DRIVER=advise:2 only the second advice is refused (run so by the Makefile, the other cases not);
+   - (V9a) with PA68_FAKE_DRIVER=ecc:1 the first kernel loses the device: what lay there alone is gone, what the host had
+     touched since it went there, or had never given away, is not (not measured: no card has been lost). */
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <fcntl.h>
@@ -81,6 +83,17 @@ int main(void) {
     if (e1 || e2 != 801 || e3) { char b[200]; snprintf(b, sizeof b, "advise:2: the three advices answered %d, %d, %d (0, 801, 0 wanted)", e1, e2, e3); say(b); }
     printf("fakecuda_test (advise:2): %d checks, %d failed\n", checks, failed);
     return failed != 0;
+  }
+  if (inj && !strcmp(inj, "ecc:1")) {
+    for (size_t i = 0; i < 8 * G; i++) A[i] = 7;
+    prefetch(A, 4 * G, 1); touch(A + G, G, 0);   /* granules 0, 2, 3 there alone; 1 there and home again; 4 to 7 never there */
+    pa_vec_launch l; memset(&l, 0, sizeof l); l.skeleton = PA_VEC_MAP1; l.kind = PA_VEC_REAL; l.op = 11; l.a = A + 8 * G; l.r = A + 9 * G; l.from = 0; l.to = 8; l.failed = -1;
+    if (be->launch(d, &l) != PA_VEC_OK || be->wait(d, 30, &l) != PA_VEC_LOST) say("ecc:1: the first launch did not lose the device");
+    for (int g = 0; g < 8; g++) {
+      int gone = g == 0 || g == 2 || g == 3, kept = 0; for (size_t i = 0; i < G; i += 512) kept += A[g * G + i] == 7; checks++;
+      if (kept != (gone ? 0 : (int)(G / 512))) { char b[200]; snprintf(b, sizeof b, "ecc:1: granule %d %s the loss: %d of %d values as written", g, gone ? "outlives" : "does not outlive", kept, (int)(G / 512)); say(b); }
+    }
+    printf("fakecuda_test (ecc:1): %d checks, %d failed\n", checks, failed); return failed != 0;
   }
   held("fresh", A, bytes, 0); maps("fresh", A, bytes, 0);
   touch(A, bytes, 1); held("the host wrote all", A, bytes, 0); maps("the host wrote all", A, bytes, 1);

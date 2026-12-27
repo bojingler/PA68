@@ -102,14 +102,18 @@ typedef struct {                    /* a device with a shared domain */
   double dev_bw, dev_rate;          /* (rate.device_bw, rate.binary64: read once, for never_pays) */
   int64_t on_g;                     /* granules believed on it (read copies too) */
   int64_t pinned_g;                 /* granules a computation in flight pins */
+  int64_t own_g;                    /* (V9a) memory of the device's own promised to launches in flight, in granules: the budget's too */
+  int64_t held;                     /* (V9a) and the bytes of it that the driver has given, blocks kept for later launches among them (pa_sched_own) */
   uint64_t qseq, settled;           /* moves queued, numbered from 1; every move numbered below `settled` has run */
+  uint64_t own_seen;                /* (V9a) the last move home of a computation's own (move_home) that was seen to end: those before it have too */
   sunit *lru_head[8], *lru_tail[8], *lru_tree[8];   /* eviction candidates: (repeats * 4) + (name * 2) + used; a treap each by last use */
   sdead *dead; size_t ndead, cdead; /* granules once believed on it with no unit on them (checked when taken) */
   sflight *flight; int nflight, cflight;   /* computations planned and not yet done */
 } sdev;
 typedef struct {
   uintptr_t base; size_t bytes, ng; int dev, alive, idx;
-  uint8_t *belief, *deadmark, *adv; uint32_t *pins, *nunits, *advn; uint64_t *qseq;   /* (adv: read-mostly in force; advn: the units that ask for it) */
+  uint8_t *belief, *deadmark, *adv, *sent; uint32_t *pins, *nunits, *advn; uint64_t *qseq;   /* (adv: read-mostly in force; advn: the units that ask for it;
+                                    (V9a) sent: the last move went home, 1 in the launches' order, 2 as a computation's own; 0 to the device, or none) */
 } sarena;
 struct sunit {
   uintptr_t base; size_t bytes; const pa_vecsite *site;
@@ -232,10 +236,7 @@ static void say(const char *fmt, ...) {
 /* (X177f) the layer's lines (a division's model and its run) go to the same log, in order with the scheduler's */
 void pa_sched_note(const char *fmt, ...) {
   if (!logging) return;
-  char b[1616]; memcpy(b, "pa68 sched: ", 12);
-  va_list ap; va_start(ap, fmt); int k = vsnprintf(b + 12, 1600, fmt, ap); va_end(ap);
-  k = 12 + (k < 0 ? 0 : k > 1599 ? 1599 : k); b[k++] = '\n';
-  lock_mu(); log_write(b, (size_t)k); unlock_mu();
+  lock_mu(); va_list ap; va_start(ap, fmt); say_line(fmt, ap); va_end(ap); unlock_mu();   /* (V9a: as long a line as the scheduler's: a loop's ranges) */
 }
 /* the sim's own lines (its answers to `where`, what a loss took) go to the same log, written by the sim */
 static void sim_line(const char *line) { if (logging) log_write(line, strlen(line)); }
@@ -483,6 +484,9 @@ static sunit *add_unit(uintptr_t base, size_t bytes, const pa_vecsite *site, int
 static void drop_unit(sunit *u) {   /* (its pins are gone: a pinned unit is never freed, the layer holds its block) */
   lru_remove(u); count_granules(u, -1);
   root = t_erase(root, u); nunits_all--;
+  sarena *r; size_t g0, g1;
+  if (u->dev >= 0 && granules(u->dev, u->base, u->bytes, &r, &g0, &g1))   /* (V9a) a granule it shared, on the device: the unit left on it is its candidate now */
+    for (size_t g = g0; ; g = g1 - 1) { if (r->belief[g] && r->nunits[g]) list_units_on(u->dev, r, g, g + 1, 1); if (g == g1 - 1) break; }
   free(u->touched); free(u->retset); free(u->prevtook); free(u);
 }
 
@@ -522,6 +526,13 @@ void pa_sched_adopt(int ndevice, pa_vec_device *d, const pa_vec_backend *const *
   unlock_mu();
 }
 static int sched_dev_of(const pa_vec_device *d) { for (int i = 0; i < ndevs; i++) if (devs[i].d == d) return i; return -1; }
+static int64_t room_of(const sdev *s, int64_t gb) { int64_t h = (s->held + gb - 1) / gb; return s->budget / gb - (h > s->own_g ? h : s->own_g) - s->on_g; }   /* the granules that may still come to the device */
+/* (V9a) the device that takes VEC storage from here on: the one before was set aside */
+void pa_sched_placing(const pa_vec_device *d, int runner) {
+  lock_mu(); int dev = sched_dev_of(d);
+  if (dev >= 0) { placing = dev; bodies_run = runner; say("placing dev=%d", dev); }
+  unlock_mu();
+}
 void pa_sched_arena(const pa_vec_device *d, void *p, size_t bytes, int mapped) {   /* the collector mapped or gave back an arena of d's domain */
   lock_mu();
   int dev = sched_dev_of(d);
@@ -532,18 +543,18 @@ void pa_sched_arena(const pa_vec_device *d, void *p, size_t bytes, int mapped) {
         size_t ng = (bytes + gran_of(dev) - 1) / gran_of(dev);
         sarena *r = &arenas[narenas]; memset(r, 0, sizeof *r);
         r->base = (uintptr_t)p; r->bytes = bytes; r->ng = ng; r->dev = dev; r->alive = 1; r->idx = narenas;
-        r->belief = calloc(ng, 1); r->deadmark = calloc(ng, 1); r->pins = calloc(ng, sizeof *r->pins); r->nunits = calloc(ng, sizeof *r->nunits); r->qseq = calloc(ng, sizeof *r->qseq);
+        r->belief = calloc(ng, 1); r->deadmark = calloc(ng, 1); r->pins = calloc(ng, sizeof *r->pins); r->nunits = calloc(ng, sizeof *r->nunits); r->qseq = calloc(ng, sizeof *r->qseq); r->sent = calloc(ng, 1);
         r->adv = calloc(ng, 1); r->advn = calloc(ng, sizeof *r->advn);
-        if (r->belief && r->deadmark && r->pins && r->nunits && r->qseq && r->adv && r->advn) narenas++;
-        else { free(r->belief); free(r->deadmark); free(r->pins); free(r->nunits); free(r->qseq); free(r->adv); free(r->advn); }
+        if (r->belief && r->deadmark && r->pins && r->nunits && r->qseq && r->adv && r->advn && r->sent) narenas++;
+        else { free(r->belief); free(r->deadmark); free(r->pins); free(r->nunits); free(r->qseq); free(r->adv); free(r->advn); free(r->sent); }
         say("arena dev=%d base=%#lx bytes=%zu", dev, (unsigned long)p, bytes);
       }
     } else {
       sarena *r = arena_of((uintptr_t)p);
       if (r) {
         for (size_t g = 0; g < r->ng; g++) { if (r->belief[g]) devs[dev].on_g--; if (r->pins[g]) devs[dev].pinned_g--; }
-        r->alive = 0; free(r->belief); free(r->deadmark); free(r->pins); free(r->nunits); free(r->qseq); free(r->adv); free(r->advn);
-        r->belief = r->deadmark = r->adv = NULL; r->pins = r->nunits = r->advn = NULL; r->qseq = NULL;
+        r->alive = 0; free(r->belief); free(r->deadmark); free(r->pins); free(r->nunits); free(r->qseq); free(r->adv); free(r->advn); free(r->sent);
+        r->belief = r->deadmark = r->adv = r->sent = NULL; r->pins = r->nunits = r->advn = NULL; r->qseq = NULL;
         say("arena-gone dev=%d base=%#lx", dev, (unsigned long)p);
       }
     }
@@ -689,9 +700,9 @@ void pa_sched_after_collection(void) {
 /* the belief of a unit's granules asked of the backend (where it can tell), but for granules whose last queued move is not
    known to have run; a granule that lay on the device for the unit alone and is home now was taken home by the host (a
    fault): its site's history notes it, for the return rule, and the unit notes which (F7) */
-static void refresh(int dev, sunit *u) {
+static int refresh(int dev, sunit *u) {   /* whether the backend answered */
   sarena *r; size_t g0, g1;
-  if (!granules(dev, u->base, u->bytes, &r, &g0, &g1) || !ask_where(dev, r, g0, g1)) return;
+  if (!granules(dev, u->base, u->bytes, &r, &g0, &g1) || !ask_where(dev, r, g0, g1)) return 0;
   int was = 0, now = 0, changed = 0, kept = 0, took = 0;
   for (size_t g = g0; g < g1; g++) {
     if (r->qseq[g] >= devs[dev].settled) { kept++; was += r->belief[g] != 0; now += r->belief[g] != 0; continue; }
@@ -707,6 +718,9 @@ static void refresh(int dev, sunit *u) {
   (void)changed;
   say("refresh u=%d was=%d now=%d kept=%d took=%d map=%s", u->id, was, now, kept, took, map_text(dev, u->base, u->bytes));
   if (!unit_on_device(u)) lru_remove(u);
+  else if (!u->in_lru) lru_insert(u);   /* (V9a) a launch took a granule that no plan had named (one that a division shares with the host's part): in no list, a plan
+                                           that refreshed it and did not go left it beyond the reach of every other one (invariant 3) */
+  return 1;
 }
 static int in_w_granule(int dev, sarena *r, size_t g, const pa_sched_range *w, int nw) {   /* a granule W needs */
   uintptr_t lo = r->base + g * gran_of(dev), hi = lo + gran_of(dev);
@@ -725,6 +739,17 @@ static int evictable(int dev, const sunit *u, const pa_sched_range *w, int nw) {
   for (size_t g = g0; g < g1; g++) if (r->belief[g] && !r->pins[g] && !in_w_granule(dev, r, g, w, nw)) return 1;
   return 0;
 }
+/* (V9a, the second look) whether what granule g holds may be on the device alone: believed there, or sent home by a move that nobody has seen end.  The belief
+   says home as soon as the move is asked for; a device that is lost under it never makes it, and the program may read the page meanwhile, which maps it */
+static int not_known_home(const sdev *s, const sarena *r, size_t g) {
+  return r->belief[g] == 1 || (r->sent[g] == 1 && r->qseq[g] >= s->settled) || (r->sent[g] == 2 && r->qseq[g] > s->own_seen);
+}
+static __thread uint64_t my_own[SCHED_DEVICES];   /* the last move home that this thread asked for as its computation's own, and waits for */
+void pa_sched_moves_home(const pa_vec_device *d) {   /* (V9a) that move was seen to end */
+  lock_mu(); int dev = sched_dev_of(d);
+  if (dev >= 0 && my_own[dev] > devs[dev].own_seen) { devs[dev].own_seen = my_own[dev]; say("moves-home dev=%d seq=%llu", dev, (unsigned long long)my_own[dev]); }
+  unlock_mu();
+}
 /* a run of granules [g0, g1) of an arena moved by a prefetch, the belief following it, the move numbered */
 static int move(int dev, sarena *r, size_t g0, size_t g1, int to_device, uint8_t as, long comp, const char *why, void **own) {   /* own: (V8a) home for the caller alone, its mark; else NULL */
   if (g1 <= g0) return PA_VEC_OK;
@@ -732,10 +757,11 @@ static int move(int dev, sarena *r, size_t g0, size_t g1, int to_device, uint8_t
   if (own && be->move_home) st = be->move_home(devs[dev].d, at, bytes, own);
   else { st = be->prefetch(devs[dev].d, at, bytes, to_device); if (own && st == PA_VEC_OK) *own = PA_VEC_ALL_MOVES; }
   uint64_t q = ++devs[dev].qseq;
-  if (st == PA_VEC_OK) for (size_t g = g0; g < g1; g++) { believe(dev, r, g, to_device ? as : 0); r->qseq[g] = q; }
+  if (st == PA_VEC_OK) for (size_t g = g0; g < g1; g++) { believe(dev, r, g, to_device ? as : 0); r->qseq[g] = q; r->sent[g] = to_device ? 0 : own ? 2 : 1; }
+  if (st == PA_VEC_OK && own && !to_device) my_own[dev] = q;
   if (st == PA_VEC_OK) list_units_on(dev, r, g0, g1, to_device);   /* (N3) */
-  say("prefetch k=%ld base=%#lx bytes=%zu to=%s why=%s status=%d seq=%llu", comp, (unsigned long)(r->base + g0 * gran_of(dev)), (g1 - g0) * gran_of(dev),
-      to_device ? "device" : "host", why, st, (unsigned long long)q);
+  say("prefetch k=%ld base=%#lx bytes=%zu to=%s why=%s status=%d seq=%llu%s", comp, (unsigned long)(r->base + g0 * gran_of(dev)), (g1 - g0) * gran_of(dev),
+      to_device ? "device" : "host", why, st, (unsigned long long)q, own && !to_device ? " own=1" : "");
   return st;
 }
 /* the granules [g0, g1) that lie on the device home (whole runs), but those a computation in flight pins and those W needs.
@@ -793,6 +819,7 @@ static void w_text(char *ws, size_t cap, const pa_sched_range *w, int nw) {
   for (; j < nw && o + 48 < cap; j++) o += (size_t)snprintf(ws + o, cap - o, "%s%#lx:%zu:%d", j ? "," : "", (unsigned long)(uintptr_t)w[j].p, w[j].p ? w[j].n : 0, w[j].writes);
   if (j < nw) snprintf(ws + o, cap - o, "+");
 }
+void pa_sched_ranges(char *b, size_t cap, const pa_sched_range *w, int nw) { w_text(b, cap, w, nw); }   /* (V9a) for a line of the layer's */
 /* the pins of W's granules (by +1 or -1), each granule's count; the device's pinned granules follow */
 static void pin_w(int dev, const pa_sched_range *w, int nw, int by) {
   for (int j = 0; j < nw; j++) {
@@ -820,7 +847,23 @@ static void beyond_check(int dev) {
   for (int i = 0; i < narenas && answered; i++) if (arenas[i].alive && arenas[i].dev == dev) answered = ask_where(dev, &arenas[i], 0, arenas[i].ng);
   say("beyond-check dev=%d answered=%d", dev, answered);
 }
-int pa_sched_plan(const pa_vec_device *d, const pa_sched_range *w, int nw, int collected, long *comp) {
+static int plan_ends(sdev *s, int64_t mine, int r) { s->own_g -= mine; unlock_mu(); return r; }   /* (V9a) a plan that does not go keeps no room */
+static int plan_with(const pa_vec_device *d, const pa_sched_range *w, int nw, int64_t own, int collected, long *comp);
+int pa_sched_plan(const pa_vec_device *d, const pa_sched_range *w, int nw, int collected, long *comp) { return plan_with(d, w, nw, 0, collected, comp); }
+/* (V9a) memory of the device's own for a launch on a device whose shared memory the scheduler keeps (the buffers of a launch by copies, the marks): `bytes` of
+   the budget are promised to it from here to pa_sched_buffers_done, in granules, and the granules that stand in their way go home as for any plan */
+int pa_sched_buffers(const pa_vec_device *d, int64_t bytes, int collected, long *comp) { return plan_with(d, NULL, 0, bytes, collected, comp); }
+int pa_sched_plan_own(const pa_vec_device *d, const pa_sched_range *w, int nw, int64_t bytes, int collected, long *comp) { return plan_with(d, w, nw, bytes, collected, comp); }
+/* (V9a) every byte of it that the backend asks the driver for, and what goes back (negative): 1 where the budget leaves it beside the granules on the
+   device, and it is counted; 0 where not */
+int pa_sched_own(const pa_vec_device *d, int64_t bytes) {
+  lock_mu(); int dev = sched_dev_of(d); if (dev < 0) { unlock_mu(); return 1; }
+  sdev *s = &devs[dev]; int ok = bytes <= 0 || s->on_g * (int64_t)gran_of(dev) + s->held + bytes <= s->budget;
+  if (ok) s->held += bytes;
+  say("own dev=%d bytes=%lld held=%lld -> %s", dev, (long long)bytes, (long long)s->held, ok ? "ok" : "none");
+  unlock_mu(); return ok;
+}
+static int plan_with(const pa_vec_device *d, const pa_sched_range *w, int nw, int64_t own, int collected, long *comp) {
   /* what the domain took since the last collection, asked before our lock: the collector's lock is taken before ours where
      it maps an arena (pa_sched_arena), so ours is never held while the collector's is asked for (the devices' table is
      written once, at the adoption) */
@@ -831,7 +874,9 @@ int pa_sched_plan(const pa_vec_device *d, const pa_sched_range *w, int nw, int c
   if (dev < 0) { unlock_mu(); return PA_SCHED_GO; }   /* (a device without a shared domain: its copies are the layer's) */
   long k = *comp ? *comp : next_comp++; *comp = k;
   sdev *s = &devs[dev]; int64_t gb = (int64_t)gran_of(dev);
-  if (logging) { char ws[W_TEXT]; w_text(ws, sizeof ws, w, nw); say("plan-begin k=%ld dev=%d w=%s", k, dev, ws); }
+  int64_t mine = (own + gb - 1) / gb; s->own_g += mine;
+  char os[40]; os[0] = 0; if (mine) snprintf(os, sizeof os, " own=%lld", (long long)(mine * gb));
+  if (logging) { char ws[W_TEXT]; w_text(ws, sizeof ws, w, nw); say("plan-begin k=%ld dev=%d w=%s%s", k, dev, ws, os); }
   /* the beliefs of W's units (only theirs: the candidates are asked when they come up) */
   for (int j = 0; j < nw; j++) {
     sunit *u = w[j].p ? unit_at((uintptr_t)w[j].p) : NULL;
@@ -847,12 +892,17 @@ int pa_sched_plan(const pa_vec_device *d, const pa_sched_range *w, int nw, int c
       if (!r->belief[g]) need++;
     }
   }
-  int64_t room = s->budget / gb - s->on_g;
+  if (need > room_of(s, gb) && s->held > 0 && s->be->own_trim) {   /* (V9a) memory kept for later launches stands in the way: back to the driver, where nothing runs */
+    int64_t back = s->be->own_trim(s->d);
+    if (back) { s->held -= back; say("own dev=%d bytes=%lld held=%lld -> ok", dev, (long long)-back, (long long)s->held); }
+  }
+  int64_t room = room_of(s, gb);
+  if (s->own_g) snprintf(os, sizeof os, " own=%lld", (long long)(s->own_g * gb));
   if (logging) { char ws[W_TEXT]; w_text(ws, sizeof ws, w, nw);
-    say("plan k=%ld dev=%d w=%s wset=%lld need=%lld room=%lld pinned=%lld budget=%lld collected=%d allocated_since=%lld", k, dev, ws, (long long)(wset * gb),
-        (long long)(need * gb), (long long)(room * gb), (long long)(s->pinned_g * gb), (long long)s->budget, collected, (long long)since[1]); }
-  /* beyond the budget beside the granules other computations pin (each once; W's own pinned granules count once) */
-  if ((s->pinned_g + wfree) * gb > s->budget) { say("case k=%ld beyond", k); unlock_mu(); return PA_SCHED_BEYOND; }
+    say("plan k=%ld dev=%d w=%s wset=%lld need=%lld room=%lld pinned=%lld budget=%lld collected=%d allocated_since=%lld%s", k, dev, ws, (long long)(wset * gb),
+        (long long)(need * gb), (long long)(room * gb), (long long)(s->pinned_g * gb), (long long)s->budget, collected, (long long)since[1], os); }
+  /* beyond the budget beside the granules other computations pin (each once; W's own pinned granules count once) and the buffers of launches */
+  if ((s->pinned_g + wfree + s->own_g) * gb > s->budget) { say("case k=%ld beyond", k); return plan_ends(s, mine, PA_SCHED_BEYOND); }
   if (need > room) {
     /* dead granules first: on the device with no unit on them (F6: storage of freed blocks smaller than a granule), taken off
        the list until they make the room, then home in runs, a prefetch a run (the second review: a move a granule paid the
@@ -860,7 +910,7 @@ int pa_sched_plan(const pa_vec_device *d, const pa_sched_range *w, int nw, int c
        a unit of the working set that pins it, and every unit lives until its block is freed (N1); one is said (sched-check
        refuses it) and kept */
     size_t nkeep = 0, npop = 0, cpop = 0; sdead *keep = NULL, *pop = NULL; int64_t freeing = 0;
-    while (need > s->budget / gb - (s->on_g - freeing) && s->ndead) {
+    while (need > room_of(s, gb) + freeing && s->ndead) {
       sdead x = s->dead[--s->ndead]; sarena *r = &arenas[x.a]; n_dead++;
       if (r->alive && x.g < r->ng) r->deadmark[x.g] = 0;
       if (!r->alive || x.g >= r->ng || !r->belief[x.g] || r->nunits[x.g]) continue;   /* (no longer dead) */
@@ -879,12 +929,15 @@ int pa_sched_plan(const pa_vec_device *d, const pa_sched_range *w, int nw, int c
       for (size_t q = 0; q < npop; ) {
         size_t e = q + 1;
         while (e < npop && pop[e].a == pop[q].a && pop[e].g == pop[e - 1].g + 1) e++;
-        if (move(dev, &arenas[pop[q].a], pop[q].g, pop[e - 1].g + 1, 0, 0, k, "dead", NULL) == PA_VEC_LOST) { free(pop); unlock_mu(); return PA_SCHED_LOST; }
+        if (move(dev, &arenas[pop[q].a], pop[q].g, pop[e - 1].g + 1, 0, 0, k, "dead", NULL) == PA_VEC_LOST) {
+          for (; q < npop; q++) push_dead(dev, &arenas[pop[q].a], pop[q].g);   /* (V9a: they are where they were, and another plan may come before the loss is met) */
+          free(pop); return plan_ends(s, mine, PA_SCHED_LOST);
+        }
         q = e;
       }
     }
     free(pop);
-    room = s->budget / gb - s->on_g;
+    room = room_of(s, gb);
   }
   if (need > room) {
     /* a collection first only where the domain has taken, since the last one, at least what the plan lacks: a collection gives
@@ -892,29 +945,29 @@ int pa_sched_plan(const pa_vec_device *d, const pa_sched_range *w, int nw, int c
        eight bytes) */
     int64_t shortfall = (need - room) * gb;
     if (!collected && since[1] >= shortfall) {
-      say("case k=%ld collect shortfall=%lld taken=%lld", k, (long long)shortfall, (long long)since[1]); unlock_mu(); return PA_SCHED_COLLECT;
+      say("case k=%ld collect shortfall=%lld taken=%lld", k, (long long)shortfall, (long long)since[1]); return plan_ends(s, mine, PA_SCHED_COLLECT);
     }
     /* evict: the candidates in the order of their lists, each asked where it lies when it comes up, until W's moves have room */
     say("case k=%ld evict shortfall=%lld taken=%lld", k, (long long)shortfall, (long long)since[1]);
-    for (int c = 0; c < 8 && need > s->budget / gb - s->on_g; c++) {
+    for (int c = 0; c < 8 && need > room_of(s, gb); c++) {
       sunit *u = s->lru_head[c];
-      while (u && need > s->budget / gb - s->on_g) {   /* (the next by the key: a move home may take its neighbours out of the list) */
+      while (u && need > room_of(s, gb)) {   /* (the next by the key: a move home may take its neighbours out of the list) */
         n_lists++;
         if (!evictable(dev, u, w, nw)) { u = lt_after(s->lru_tree[c], u); continue; }   /* (X177d: by granules) */
         refresh(dev, u);
         /* (the third review of X177b+c, E1) what the refresh found already home has made room without a move: the walk
            asks again whether the plan still lacks room before it sends the candidate home */
-        if (u->in_lru && evictable(dev, u, w, nw) && need > s->budget / gb - s->on_g) {
+        if (u->in_lru && evictable(dev, u, w, nw) && need > room_of(s, gb)) {
           say("evict k=%ld u=%d last=%llu kind=%s", k, u->id, (unsigned long long)u->last, u->kind == 1 ? "name" : u->kind == 3 ? "sum" : "value");
-          if (send_home(dev, u, w, nw, k, "evict", NULL) == PA_VEC_LOST) { unlock_mu(); return PA_SCHED_LOST; }
+          if (send_home(dev, u, w, nw, k, "evict", NULL) == PA_VEC_LOST) return plan_ends(s, mine, PA_SCHED_LOST);
         }
         u = lt_after(s->lru_tree[c], u);
       }
     }
-    if (need > s->budget / gb - s->on_g) {
-      say("case k=%ld beyond room=%lld", k, (long long)((s->budget / gb - s->on_g) * gb));
+    if (need > room_of(s, gb)) {
+      say("case k=%ld beyond room=%lld", k, (long long)(room_of(s, gb) * gb));
       if (logging) beyond_check(dev);
-      unlock_mu(); return PA_SCHED_BEYOND;
+      return plan_ends(s, mine, PA_SCHED_BEYOND);
     }
   } else say("case k=%ld fits", k);
   /* W's granules to the device (a read copy where the unit is advised read-mostly), then its granules pinned */
@@ -927,7 +980,7 @@ int pa_sched_plan(const pa_vec_device *d, const pa_sched_range *w, int nw, int c
     for (size_t g = g0; g <= g1; g++) {
       int take = g < g1 && !r->belief[g];
       if (take && run == g1) run = g;
-      if (!take && run != g1) { if (move(dev, r, run, g, 1, as, k, "operand", NULL) == PA_VEC_LOST) { unlock_mu(); return PA_SCHED_LOST; } run = g1; }
+      if (!take && run != g1) { if (move(dev, r, run, g, 1, as, k, "operand", NULL) == PA_VEC_LOST) return plan_ends(s, mine, PA_SCHED_LOST); run = g1; }
     }
   }
   /* (N2) a granule a range of W writes holds no read copy behind the launch: believed the device's alone already (a loss while
@@ -1032,6 +1085,34 @@ int pa_sched_done_own(const pa_vec_device *d, const pa_sched_range *w, int nw, l
 int pa_sched_done_mode(const pa_vec_device *d, const pa_sched_range *w, int nw, long comp, int ok, int mode, long cut, int64_t piece,
                        int64_t keep, int shared) { return done_mode(d, w, nw, comp, ok, mode, cut, piece, keep, shared, NULL); }
 int pa_sched_finish_own(const pa_vec_device *d, const pa_sched_range *w, int nw, int ok, long cut, int64_t piece, void **own) { return done_mode(d, w, nw, 0, ok, 3, cut, piece, 0, 0, own); }
+/* (V9a) behind such a launch: what was promised to it is the budget's again (what the driver gave stays counted until it goes back) */
+void pa_sched_own_done(const pa_vec_device *d, int64_t bytes, long comp) {
+  if (bytes <= 0) return;
+  lock_mu(); int dev = sched_dev_of(d);
+  if (dev >= 0) {
+    int64_t gb = (int64_t)gran_of(dev), mine = (bytes + gb - 1) / gb;
+    devs[dev].own_g -= mine; say("buffers k=%ld dev=%d back=%lld", comp, dev, (long long)(mine * gb));
+  }
+  unlock_mu();
+}
+void pa_sched_buffers_done(const pa_vec_device *d, int64_t bytes, long comp, int ok) { pa_sched_own_done(d, bytes, comp); (void)done_mode(d, NULL, 0, comp, ok, 0, 0, 0, 0, 0, NULL); }
+int pa_sched_plan_own_done(const pa_vec_device *d, const pa_sched_range *w, int nw, int64_t bytes, long comp, int ok, void **own) {
+  pa_sched_own_done(d, bytes, comp);
+  return own ? pa_sched_done_own(d, w, nw, comp, ok, own) : pa_sched_done(d, w, nw, comp, ok);
+}
+/* (V9a) a device was lost and no block in use lost its values: what is left of its shared memory lies at home, whatever was believed (a loop behind the
+   loss asked the lost device for a move home, and took its answer for a loss of its own) */
+void pa_sched_lost_home(const pa_vec_device *d) {
+  lock_mu(); int dev = sched_dev_of(d);
+  if (dev >= 0) {
+    devs[dev].settled = devs[dev].qseq + 1; devs[dev].own_seen = devs[dev].qseq; say("lost-home dev=%d", dev);
+    for (int i = 0; i < narenas; i++) if (arenas[i].alive && arenas[i].dev == dev) {
+      for (size_t g = 0; g < arenas[i].ng; g++) if (arenas[i].belief[g]) believe(dev, &arenas[i], g, 0);
+      list_units_on(dev, &arenas[i], 0, arenas[i].ng, 0);
+    }
+  }
+  unlock_mu();
+}
 static int done_mode(const pa_vec_device *d, const pa_sched_range *w, int nw, long comp, int ok, int mode, long cut, int64_t piece, int64_t keep, int shared, void **own) {
   lock_mu();
   int dev = sched_dev_of(d), moved = 0, lost = 0;
@@ -1206,15 +1287,14 @@ int pa_sched_lost(const pa_vec_device *d, int (*live)(const void *p, size_t n)) 
   for (long k = 0; k < na; k++) ask[k].live = live((const void *)ask[k].base, ask[k].bytes) != 0;
   qsort(ask, (size_t)na, sizeof *ask, asked_order);
   lock_mu();
-  devs[dev].settled = devs[dev].qseq + 1; say("lost-begin dev=%d", dev);
+  sdev before = devs[dev]; devs[dev].settled = devs[dev].qseq + 1; say("lost-begin dev=%d", dev);
   all = all_units(&nall);
   long *there = all ? malloc((size_t)(nall > 0 ? nall : 1) * sizeof *there) : NULL, nt = 0;
   if (!there) dead = 1;   /* (no room to look: a unit may be live) */
   for (long i = 0; there && i < nall; i++) {
     sunit *u = all[i]; sarena *r; size_t g0, g1;
     if (u->dev != dev || !granules(dev, u->base, u->bytes, &r, &g0, &g1)) continue;
-    refresh(dev, u);
-    int on = 0; for (size_t g = g0; g < g1; g++) on |= r->belief[g] == 1;
+    int told = refresh(dev, u), on = 0; for (size_t g = g0; g < g1; g++) on |= told ? r->belief[g] == 1 : not_known_home(&before, r, g);   /* (the backend's answer says where it lies) */
     if (on) there[nt++] = i;
   }
   for (long t = 0; t < nt; t++) {

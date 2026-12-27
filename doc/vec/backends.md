@@ -84,6 +84,21 @@ both ways.
 
 A backend's version names a hash of its kernels. Facts that were verified with other kernels are not taken.
 
+## The pool
+
+Both drivers free memory only when nothing of the device runs. On a busy device that may be never.
+
+So the backends keep what a launch used (`rt/c/pa68vec_pool.h`), and give it to a later one that needs as much or a
+little less. The budget counts what the driver has given, kept or in use.
+
+### When a block serves again
+
+- A block is taken again as soon as its launch has ended.
+- A block of a launch that failed behind something it had queued waits until nothing runs.
+- That is known from the last thing queued, whatever became of the launch it belongs to.
+- Where the budget has no room, blocks go back to the driver if nothing runs. Otherwise any larger free block serves.
+- Where none does, memory is refused, and the next device or the host does the work.
+
 ## The OpenCL backend
 
 ### Attaching
@@ -117,10 +132,19 @@ pinned memory is queued and returns. A copy on a queue of its own does not wait 
 The wait polls the last read's event, then reads the status of every command of the launch. OpenCL leaves open what
 follows a command that failed.
 
+### What a refused launch leaves
+
+A command only stands in its queue until the queue is flushed. So the backend flushes and keeps the event of the last
+command, also where the next one was refused.
+
+Else the old commands would run at a later launch's flush, over buffers that serve that launch by then.
+
+A flush can be refused too. It is made again before the next launch, and by whoever waits, until it is taken.
+
 ### Releasing buffers
 
-NVIDIA's release of a buffer waits for every kernel of the context. So buffers no longer needed wait in a list until all
-kernels, copies and reads queued have been seen to end.
+NVIDIA's release of a buffer waits for every kernel of the context. So a buffer is released only when the last command
+of both queues has ended. Before that it lies in [the pool](#the-pool).
 
 ### Threads
 
@@ -154,6 +178,17 @@ The backend retains the device's primary context, makes two streams, and has the
 Every entry runs between `cuCtxPushCurrent` and `cuCtxPopCurrent`. So a program's own use of CUDA through `NEST C` finds
 its context as it left it.
 
+### The driver's version
+
+Facts are kept for one version of the driver. It is the release in the name of the library's file, with the number of its
+interface.
+
+Under WSL that name has no release. There the management library beside it is asked, `libnvidia-ml.so.1`. Where it gives
+none, the size and the time of the library's file stand for the release.
+
+The question is put in the program itself, at its start, for the kept facts are taken by its answer. It has no time limit:
+a management library that hangs holds up the attaching.
+
 ### Managed memory
 
 Where it is verified, the device's domain of the collector takes its arenas from `cuMemAllocManaged`, and `VEC` storage
@@ -161,6 +196,9 @@ lies there.
 
 The driver moves pages under faults of the host and under system calls. So nothing is protected, and nothing comes home
 before a C call.
+
+Where the driver does not let the host touch such memory while a kernel runs, it is not used. That is so on Windows and
+under WSL: the device has memory of its own alone.
 
 `cuda:copies`, and every program compiled through C, use the device's own memory with copies.
 
@@ -175,12 +213,32 @@ discarded page costs a fresh fault on either side.
 
 ### Launches
 
-- The copies have a stream of their own, which a launch waits for by an event.
+- The copies have a stream of their own, which a launch waits for by an event. Where the driver refuses the event, the
+  launch asks for it again, or is refused.
 - The flag is a word of pinned memory that the kernels write.
 - The marks lie in the device's own memory: an atomic operation on the host's is not one for the host.
 - What a computation has moved home for the host goes by the copies' stream, where no kernel stands before it. The host
   waits for these moves alone.
 - An event before the kernels and one behind them say when a launch began and ended.
+
+### A system that ends long kernels
+
+Some systems end a kernel that runs too long, and the program's context with it: Windows, and Linux where the card drives
+a screen. The driver says whether, not after how long.
+
+Such a device has `limits.launch_time = 1` in its record, in seconds. A loop that [the model](bodies.md#how-long-a-loop-takes-there)
+puts beyond it is not launched there, whatever `offload` says.
+
+Another device or the host does it, and the report says `longer than a launch may take there`.
+
+`pa68devices --set` changes the figure for a device whose facts are kept, and 0 takes the bound away.
+
+#### A kernel that is ended all the same
+
+It sets the device aside. Of a loop by copies the host has everything, and does it again.
+
+What such a system leaves of rows in shared memory is not known. The driver reports a failure, no loss, so the program
+goes on with what it finds there.
 
 ### The text of a body
 
@@ -194,8 +252,10 @@ An image that could not be loaded is kept for the next launch.
 
 ### Releasing memory
 
-A free waits for every kernel that runs. So memory is given back only when both streams have been seen idle, at the next
-launch or allocation, under the lock of the queue.
+A free waits for every kernel that runs. So memory is given back only when both streams have been seen idle, under the
+lock of the queue.
+
+An arena goes at the next launch or allocation, the device's own memory from [the pool](#the-pool).
 
 ### What the driver answers
 
@@ -205,14 +265,46 @@ launch or allocation, under the lock of the queue.
 | `CUDA_ERROR_ECC_UNCORRECTABLE`, `CUDA_ERROR_DEVICE_UNAVAILABLE` | the device is lost |
 | any other | the device is set aside; managed memory outlives the context, so nothing is lost |
 
-At a loss, every block still in use in the managed memory counts as lost. Nobody can say what lay where.
+### What a lost device held
+
+Two sources are asked, and either is enough for the end of the program.
+
+#### The host's page table
+
+The driver takes a page out of it when the page goes to the device, whoever asked for the move. So a page that is missing
+may have been on the device alone, or the host has never touched it.
+
+A page that is there proves nothing. The program may have read it since the loss, and what it found then is not known.
+
+#### The scheduler's belief
+
+It knows what the runtime moved to the device, and which moves home were seen to end. It sees neither the host's faults
+nor what the driver moves by itself.
+
+So a row that a device has computed, and that the host has only read since, may count as lost though it is at home.
+
+#### What ends the program
+
+A block in use with a page that is missing, or with a part that is believed on the device or on its way home.
+
+A row that the program read between the loss and the driver's word of it, and has dropped since, leaves no trace.
+
+#### What the runtime reads there itself
+
+- The value of a sum: read, and then the driver is asked. Only where the device is not lost by then does the value count.
+- Nothing of a device that does not answer. The first iterations of a loop that was given up are computed again.
+
+#### The table
+
+The host's page table is read from `/proc/self/pagemap`. Where it cannot be read, no page counts as mapped. Nor does one
+on a machine whose host maps the device's memory in place.
 
 ### Why there is no `where` and no `advise`
 
 The scheduler would like to ask where a page lies. The driver does not tell:
 
 - it gives the advice in force and the target of the last prefetch, not the place;
-- the host's page table answers only where no advice was ever given;
+- the host's page table answers only where no advice was ever given, and a page it lacks may be new instead of away;
 - under read-mostly advice a granule can be split between the sides;
 - an answer read while a move is queued is soon wrong.
 
@@ -227,12 +319,18 @@ and with a granule that is split.
 ### What they do
 
 - They compute each kernel by a model of it, and wait where a real driver waits.
+- They run what is queued on threads of their own. OpenCL's runs nothing before a flush, or a wait that implies one.
+- By a word, OpenCL's leaves a write or a read standing in its queue too, and touches the program's memory only when it runs.
+- The CUDA stand-in loses with a device what lay on it alone: a value read there later is wrong.
 - They compute a body from its text. For PTX that is an interpreter, `tests/native/ptxrun.h`.
+#### What ends the run
+
 - They abort with `STRICT` where a kernel, a copy or a prefetch is given an address that they did not hand out.
 - They abort where a buffer is released too early, or a context is not given back.
 - They abort where a body reads or writes outside the captures, the rows these describe, the launch's part of the result,
   the flag and the marks.
 - They abort where a launch is given marks that hold those of another.
+- They abort where a launch names a buffer that work of another, still to run, reads or writes.
 - The CUDA stand-in aborts where a body is loaded while something runs.
 
 ### What can be asked of them
@@ -242,12 +340,21 @@ that fails or never ends, wrong arithmetic, a lost device.
 
 They can also run a loop's body over few work-items, so that each has many iterations.
 
+The CUDA stand-in can be two devices, each with a context of its own. It aborts where a stream, a kernel or memory of
+one is used under the other's. It can answer as the driver does on Windows.
+
 Without the pragma, the option or the `.rn` forms, they fuse and approximate as NVIDIA's compilers do.
 
 ### Managed memory
 
 The CUDA stand-in maps it twice, as the program sees it and as the device does. `tests/native/fakecuda_test.c` holds it,
 step by step, to what a real device does. The head of the file says where it differs.
+
+No card has been lost for these tests. What the stand-in leaves of such a card's memory is the worst that a driver may do.
+
+### OpenCL's queues
+
+`tests/native/fakeocl_test.c` holds that stand-in to the specification: what a flush runs, in which order, and what waits.
 
 ## The CUDA Toolkit as a judge
 

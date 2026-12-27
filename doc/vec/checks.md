@@ -53,7 +53,7 @@ may change. It is no part of the whole check.
 | `offer` | operations of the library, and their failures |
 | `plans`, `sched` | many computations beside each other, losses, budgets |
 | `split` | divided computations |
-| `bodies`, `late` | loops, and launches that are given up |
+| `bodies`, `late` | loops, on one device and on two, and launches that are given up |
 | `devices` | storage that lies on a device and is given to a system call: `home.a68`, `home_waits.a68` |
 | `cpath` | programs through C |
 

@@ -1,15 +1,20 @@
-COMMENT body_wide_model.a68 (V8b): four loops under the model, on a device whose operations of integers take a part of a
-  worker's time.  Of 64 bits and for a sum of 128 the device wins.  A quotient of 128 bits is the processor's on the
-  host and the steps of a long division on a device: that loop stays on the host.  So does one of quotients of 64 bits,
-  which take a device three times the operations that they take the host COMMENT
+COMMENT body_wide_model.a68 (V8b): four loops under the model, on a device whose operations of integers take two fifths
+  of a worker's time by its rates.  The model counts what the device does, and the host's time is measured.  Every
+  iteration has five square roots, which cost the host what they take and this device nothing to speak of.  With sums
+  and products of 64 bits beside them, or a sum of 128, the device wins.  A quotient of 128 bits is the processor's on the
+  host and the steps of a long division on a device, and one of 64 bits takes a device 33 sums: those loops stay COMMENT
 BEGIN
-  INT n = 40000;
+  INT n = 400000;
   VEC [1 : n] INT p; VEC [1 : n] LONG INT q; FOR i TO n DO p[i] := i * 37; q[i] := LENG i * LONG 98765432109876543210 OD;
   LONG INT k = LONG 12345678901;
-  [] INT a = DPAR FOR i TO n DO (p[i] * 7 + i) * 3 - (i - p[i] * 11) OD;
-  [] INT d = DPAR FOR i TO n DO (p[i] * 7 + i) MOD 1000003 - (i - p[i] MOD 11) OD;
-  [] LONG INT b = DPAR FOR i TO n DO q[i] + k OD;
-  [] LONG INT c = DPAR FOR i TO n DO q[i] OVER k OD;
+  [] INT a = DPAR FOR i TO n DO
+    (p[i] * 7 + i) * 3 - (i - p[i] * 11) + ENTIER sqrt (1 + sqrt (2 + sqrt (3 + sqrt (4 + sqrt (p[i]))))) OD;
+  [] INT d = DPAR FOR i TO n DO
+    p[i] MOD 1000003 MOD 100003 MOD 10007 MOD 1009 MOD 499 MOD 97 + ENTIER sqrt (1 + sqrt (2 + sqrt (3 + sqrt (4 + sqrt (p[i]))))) OD;
+  [] LONG INT b = DPAR FOR i TO n DO
+    q[i] + k + LENG ENTIER sqrt (1 + sqrt (2 + sqrt (3 + sqrt (4 + sqrt (p[i]))))) OD;
+  [] LONG INT c = DPAR FOR i TO n DO
+    q[i] OVER k + LENG ENTIER sqrt (1 + sqrt (2 + sqrt (3 + sqrt (4 + sqrt (p[i]))))) OD;
   LONG INT s := LONG 0; FOR i FROM 1 BY 7 TO n DO s +:= LENG a[i] + b[i] - c[i] + LENG d[i] OD;
   print ((whole (s, 0), newline))
 END

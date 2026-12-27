@@ -1,0 +1,12 @@
+COMMENT refused_head - (V9a) the loop's first launch is refused at its kernel, behind the write of the head of its marks, which has not ended.  Its second, longer one
+  needs the memory of the first: nothing may be given back to the driver before that write has ended COMMENT
+BEGIN
+  INT s := 0;
+  FOR q TO 2 DO
+    INT n = (q = 1 | 300 | 3000); HEAP [1 : n] INT x; FOR i TO n DO x[i] := i * 5 + q OD;
+    [] INT r = DPAR FOR i TO n DO x[i] * 3 - q OD;
+    FOR i TO n DO s := (s * 31 + r[i]) MOD 1000000007 OD;
+    FOR i TO 3000000 DO s := (s * 31 + i) MOD 1000003 OD
+  OD;
+  print ((whole (s, 0), newline))
+END

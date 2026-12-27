@@ -1,4 +1,5 @@
-COMMENT body_heap.a68 (V7b): a body over a row of the heap: no device that keeps its own memory reaches it, the host runs it COMMENT
+COMMENT body_heap.a68 (V7b): a body over a row of the heap: a device that runs the program's own code in its shared memory does not
+  reach it, and the host runs it; one that takes a text gets the row by copies COMMENT
 BEGIN
   INT n = 200000;
   REF [] REAL h = HEAP [1 : n] REAL; FOR i TO n DO h[i] := i OD;

@@ -1,0 +1,15 @@
+COMMENT body_kept_lost - (V9a) the first of two devices never ends a loop that it has by copies, and the loop is given up: the layer keeps the row it read for that
+  launch.  The second device then reads the row in place, and it lies there alone.  The routine that held it returns.  That device is lost: what it held is no
+  value of the program's any more, though the layer keeps it COMMENT
+BEGIN
+  INT n = 15000;
+  PROC within = REAL:
+    BEGIN VEC [1 : n] REAL v; FOR i TO n DO v[i] := i MOD 100 OD;
+          REAL t := 0.0;
+          TO 2 DO [] REAL r = DPAR FOR i TO n DO v[i] + 1.0 OD; FOR i TO n DO t +:= r[i] OD OD; t
+    END;
+  REAL before = within;
+  [] REAL r = DPAR FOR i TO n DO i * 0.25 OD;
+  REAL t := 0.0; FOR i TO n DO t +:= r[i] OD;
+  print ((fixed (before, 0, 1), " ", fixed (t, 0, 2), newline))
+END

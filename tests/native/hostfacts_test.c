@@ -46,6 +46,7 @@ static int planted_sleep(const struct timespec *t, struct timespec *r) { (void)r
 #define pa_x_vec_int_op planted_int
 #define pa_x_vec_convert planted_convert
 #define pa_x_vec_sum_real planted_sum
+#define pa_vec_chain planted_chain
 #define main tool_main
 #include "pa68devhelp.c"
 #include "pa68devices.c"
@@ -68,6 +69,10 @@ int planted_real(int l, int op, const double *a, const double *b, double s, doub
 int planted_int(int l, int op, const int64_t *a, const int64_t *b, int64_t s, int64_t *r, size_t n) { (void)l; (void)op; (void)a; (void)b; (void)s; (void)r; kernel(0, n); return 1; }
 int planted_convert(int l, int op, const void *a, void *r, size_t n) { (void)l; (void)op; (void)a; (void)r; kernel(0, n); return 1; }
 double planted_sum(int l, const double *x, int64_t st, size_t n, int *ok) { (void)l; (void)x; (void)st; (void)ok; kernel(0, n); return 0; }
+
+/* (V9a) the chains of one thread: 200 000 operations at a speed of each kind's own, `slow` times less in the first passes */
+static const double chain_speed[4] = { 1e9, 2e9, 5e9, 4e8 };
+void planted_chain(int cls) { pass_time(200000.0 / chain_speed[cls] * ((alone - 1) / 3 < first_passes ? slow : 1.0)); }
 
 /* threads refused where a computation of class `refused_class` or a later one wants more than `room` of them, from pass `refused_from` on */
 static int room = 1000, refused_from, refused_class;
@@ -103,9 +108,11 @@ static void host_rates(void) {
   int st = host_measure(&g, 0);
   EXPECT(st == 0 && alone == 3 * HOST_PASSES, "rates: status %d after %ld passes of %d", st, (long)alone / 3, HOST_PASSES);
   for (int c = 0; c < 4; c++) for (int i = 0; i < g.n; i++) EXPECT(g.v[c][i] == 1000, "rates: class %d at %d threads: %ld, not 1000, beside a load in 4 of %d passes", c, counts[i], g.v[c][i], HOST_PASSES);
+  for (int c = 0; c < 4; c++) EXPECT(fabs(g.one[c] / chain_speed[c] - 1) < 1e-6, "rates: chains of kind %d: %.6g, not %.6g, beside a load in 4 of %d passes", c, g.one[c], chain_speed[c], HOST_PASSES);
   /* over the figures of a record before: the better of each */
-  host_figures b = g; b.v[0][1] = 2500; b.v[1][0] = 7; b.split = 1e-7; b.v[4][2] = 1; alone = 0; first_passes = 0; host_measure(&b, 1);
+  host_figures b = g; b.one[1] = 7e9; b.one[2] = 1e6; b.v[0][1] = 2500; b.v[1][0] = 7; b.split = 1e-7; b.v[4][2] = 1; alone = 0; first_passes = 0; host_measure(&b, 1);
   EXPECT(b.v[0][1] == 2500 && b.v[1][0] == 1000 && b.split == 1e-7 && b.v[4][2] == 1, "rates: over a record before: %ld %ld %g %ld", b.v[0][1], b.v[1][0], b.split, b.v[4][2]);
+  EXPECT(b.one[1] == 7e9 && fabs(b.one[2] / chain_speed[2] - 1) < 1e-6, "rates: chains over a record before: %.6g %.6g", b.one[1], b.one[2]);
   /* a pass that takes 0.4 s: no fourth after a second; one that takes three: none behind the first */
   memset(g.v, 0, sizeof g.v); alone = 0; floor_time = 0.4 / 60; host_measure(&g, 0); EXPECT(alone == 9, "rates: %ld passes of 0.4 s in a second, not 3", (long)alone / 3);
   memset(g.v, 0, sizeof g.v); alone = 0; floor_time = 3.0 / 60; host_measure(&g, 0); EXPECT(alone == 3, "rates: %ld passes of 3 s, not 1", (long)alone / 3);
@@ -165,7 +172,8 @@ static void records(void) {
   slow = 1; unlink(kept); measure_beside(50, 1); preliminary("preliminary 1", "preliminary 40");
   aged(1023); measure_beside(50, 1); EXPECT(!measured, "record: after many it serves for 17 hours"); aged(1025); measure_beside(50, 1); EXPECT(measured && says("preliminary 41"), "record: and no longer than that");
   static const char *const wrong[][2] = { { PA68_VERSION " [", "0.0.1 [" }, { "name = ", "name = Another " }, { "limits.compute_units = ", "limits.compute_units = 9" }, { "rate.int64_at = ", "rate.int64_at = x" },
-    { "rate.tree_at = 40", "rate.tree_at = 0" }, { "rate.help_at = 0", "rate.help_at = -1" }, { "rate.split_lat = ", "rate.split_lat = -" }, { ", preliminary 1", "" }, { "[host]", "[device]" } };
+    { "rate.tree_at = 40", "rate.tree_at = 0" }, { "rate.help_at = 0", "rate.help_at = -1" }, { "rate.split_lat = ", "rate.split_lat = -" }, { ", preliminary 1", "" }, { "[host]", "[device]" },
+    { "rate.binary32 = ", "rate.binary32 = -" }, { "rate.int64 = ", "rate.nothing = " } };   /* (V9a: the last two) */
   for (size_t i = 0; i < sizeof wrong / sizeof wrong[0]; i++) {
     unlink(early); measure_beside(50, 1); preliminary(wrong[i][0], wrong[i][1]); measure_beside(50, 1);
     EXPECT(measured && says("preliminary 1"), "record: a host.preliminary with \"%s\" is taken", wrong[i][1]);

@@ -1,0 +1,12 @@
+COMMENT body_lost_beside - (V9a) a device is lost under a loop that it had by copies, while a row of VEC storage lies at home: no device has ever read
+  it, and what the device held of the program were copies.  The program goes on, and the row has its values COMMENT
+BEGIN
+  INT n = 12000;
+  VEC [1 : n] REAL kept; FOR i TO n DO kept[i] := i + 0.5 OD;
+  HEAP [1 : n] REAL given; FOR i TO n DO given[i] := n - i OD;
+  [] REAL half = DPAR FOR i TO n DO given[i] * 0.5 OD;
+  REAL t := 0.0; FOR i TO n DO t +:= half[i] - kept[i] OD;
+  # (a loop that would read the row on a device, so that the row is worth VEC storage; it is never reached) #
+  IF t > 0.0 THEN [] REAL twice = DPAR FOR i TO n DO kept[i] + kept[i] OD; t +:= twice[n] FI;
+  print ((fixed (t, 0, 1), newline))
+END

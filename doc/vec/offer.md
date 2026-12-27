@@ -40,7 +40,7 @@ So a device that announces what it does not do is found out, and one that was no
 | code | `code.ptx`, `code.sm`, `code.opencl_c`, `code.spirv` |
 | formats | `binary32.denormals`, `.round`, `.div`, `.sqrt`, `.contract`; `binary64`, `int128`, `fp8`, `fp4` |
 | memory | `memory.total`, `.free`, `.largest`, `.kinds`, `.unified`, `.align`; `shared.zero` |
-| limits, state | `limits.compute_units` and its kin; whether the device is set aside, and why |
+| limits, state | `limits.compute_units` and its kin; `limits.launch_time`, [the longest launch](backends.md#a-system-that-ends-long-kernels); whether the device is set aside, and why |
 
 ### The facts of time
 
@@ -80,7 +80,7 @@ A verification that still runs is ended. The report waits for the devices no lon
 
 ## Where a block of `VEC` storage goes
 
-It lies in the shared memory of the first device that has a domain, where all of these hold:
+It lies in the shared memory of [one device](#the-device-that-takes-it), where all of these hold:
 
 - the block has no pointer in it;
 - the program collects, that is, it is compiled natively;
@@ -89,6 +89,18 @@ It lies in the shared memory of the first device that has a domain, where all of
 - [the scheduler](scheduler.md#placement) says so.
 
 Every other block lies in the heap's arenas, in the domain for `VEC` storage of the host.
+
+### The device that takes it
+
+It is the same for all blocks, because a computation in place needs all its rows in one shared memory. Of the devices
+that have a domain it is
+
+1. one that computes reals exactly, where there is such a device;
+2. of these the one that reads its own memory fastest;
+3. of equal ones the first in the list.
+
+When that device is set aside, the next one by these rules takes over. What lies in the first one's memory stays there,
+and comes home where it is used.
 
 ### When a device has a domain
 
@@ -160,6 +172,8 @@ They come from the first of these that there is:
 Otherwise `pa68devices --measure host` makes the file in a child that may outlive the program. It is not started where
 the control group's memory limit leaves no room.
 
+Where a device's system ends long kernels, the record is read or made whatever `offload` says.
+
 ### How the host is measured
 
 Every rate is the best of several passes over all of them, within about a second. What runs beside a measurement only
@@ -202,7 +216,7 @@ Under `PA68_GC=stress` it collects wherever it holds something. A reference in n
 | a launch or a copy fails | is set aside | nothing |
 | a launch does not end within `launch_limit` | is set aside | nothing |
 | the device was set aside while the launch waited behind another | | nothing |
-| the device is lost | is set aside | the failure, where only the device held a block still in use; otherwise nothing |
+| the device is lost | is set aside | the failure, where the only copy of a value still in use may have been there; otherwise nothing |
 
 Where every device is set aside, `VEC` is `HEAP` again.
 
@@ -214,6 +228,12 @@ It counts from when the device begins the launch, not the work queued before it.
 
 The device may still run what was queued. The launch's record, the device's buffers and the blocks it reads and writes
 are kept until the device has ended them, or until the program ends.
+
+So it is where the driver refuses a call behind a kernel it had taken, and where another task's call finds the device
+lost: what was queued before may still run.
+
+What the layer alone keeps for such work is no value of the program's any more. A device that is lost with it ends
+nothing.
 
 ### A loss that the host meets first
 

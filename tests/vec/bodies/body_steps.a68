@@ -1,0 +1,11 @@
+COMMENT body_steps - (V9a) a loop whose body has a loop of its own with a captured count: the profile of the body counts that one once.  How long it takes on a
+  device is known from the host's measured time and the host's rates alone.  A device whose system ends long launches gets it where these say that it is short
+  enough, and not where it is longer or where they are not known COMMENT
+BEGIN
+  INT n = 3000;
+  HEAP [1 : n] REAL a; FOR i TO n DO a[i] := (i MOD 97 + 1) / 100 OD;
+  INT steps = UPB a;
+  [] REAL r = DPAR FOR i TO n DO REAL x := a[i]; TO steps DO x := 3.5 * x * (1.0 - x) OD; x OD;
+  REAL t := 0.0; FOR i TO n DO t +:= r[i] OD;
+  print ((fixed (t, 0, 9), newline))
+END

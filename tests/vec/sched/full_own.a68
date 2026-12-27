@@ -1,0 +1,17 @@
+COMMENT full_own - (V9a) five rows of shared memory in turns on a device whose budget holds few of them: it is full all the while.  Each operation takes memory of the
+  device's own beside them: a sum its scratch (CUDA), a sum of two rows the copy of the one that lies on the heap.  The plan makes room for it, and every
+  operation is the device's COMMENT
+ACCESS ROWS, PARALLEL
+BEGIN
+  INT n = 24000;
+  [1 : 5] REF [] REAL v;
+  FOR q TO 5 DO v[q] := VEC [1 : n] REAL; FOR i TO n DO v[q][i] := i + q OD OD;
+  HEAP [1 : n] REAL h; FOR i TO n DO h[i] := i MOD 9 OD;
+  REAL t := 0.0;
+  FOR q TO 15 DO
+    REF [] REAL w = v[(q - 1) MOD 5 + 1];
+    [] REAL r = w + h;
+    t +:= r[q] + r[n] + sum_real (w)
+  OD;
+  print ((fixed (t, 0, 1), newline))
+END

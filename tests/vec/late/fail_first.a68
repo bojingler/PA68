@@ -1,0 +1,14 @@
+COMMENT fail_first - (V9a) a future that nobody awaits offers the first loop of the program, and the program fails while the driver gives the device's memory for
+  it.  The device has run nothing yet, and it is not taken away under that call: the program ends with its own failure COMMENT
+BEGIN
+  PURE PROC (INT32) INT32 pause = NEST PURE C "usleep";
+  INT n = 3000;
+  PURE PROC steps = REAL:
+    BEGIN HEAP [1 : n] REAL x; FOR i TO n DO x[i] := i OD;
+          [] REAL r = DPAR FOR i TO n DO x[i] * 0.5 + 1.0 OD;
+          REAL t := 0.0; FOR i TO n DO t +:= r[i] OD; t
+    END;
+  FUT REAL nobody = ASYNC (steps);
+  INT waited = LENG pause (SHORTEN 200000);
+  print ((whole (1 OVER waited, 0), newline))
+END

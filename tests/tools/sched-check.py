@@ -97,6 +97,15 @@ class Checker:
         self.ended_ok = set()  # (V8a) the computations whose end was read well
         self.comp_seen = set() # (X177f; the review's F4) the numbers of the host parts' moves home and of the plans seen
         self.comp_w = {}       # (X177f; the review's F2) the ranges of the host parts' moves home and of the plans, by number
+        self.bodyf = {}        # (V9a) every device's facts for the choice, by the layer's numbers
+        self.moves_dev = {}    # (V9a) (tag, the scheduler's device) -> the moves in and home of a loop's ranges
+        self.loops = {}        # (V9a) the loops chosen for, by their tag
+        self.loads = {}        # (V9a) by the layer's device: tag -> nanoseconds foreseen, of what it has in flight
+        self.alive = {}        # (V9a) by the layer's device: when it last showed a sign of life (nanoseconds)
+        self.rooms = {}        # (V9a) by the layer's device: tag -> bytes of buffers in memory the scheduler does not plan
+        self.placing_due = False   # (V9a) the device that takes VEC storage was set aside, and another has a domain
+        self.aside = set()     # (V9a) the devices set aside while the log was written
+        self.own_of = {}       # (V9a) the buffers the scheduler counts for a launch by copies: computation -> (device, granules)
     def fail(self, what): raise Fail("line %d: %s" % (self.line_no, what))
     # ---- (X177f) co-execution: a division's model made again from the facts of the log (plan/x177_design.md 5.2) ----
     # The facts: every device's (devfacts, by the layer's numbers) and the host's (hostfacts) at the adoption; the moves the
@@ -115,10 +124,10 @@ class Checker:
         def lst(v): return None if v == "-" else [int(x) for x in v.split(",")]
         self.hostf = {"have": int(f["have"]), "units": int(f["units"]), "b64": lst(f["b64"]), "int": lst(f["int"]), "conv": lst(f["conv"]),
                       "tree": lst(f["tree"]), "b64_1": float(f["b64_1"]), "bw_1": float(f["bw_1"]), "int_1": float(f["int_1"]),
-                      "conv_1": float(f["conv_1"]), "help": lst(f["help"]), "split": float(f["split"]), "split_mode": int(f["split_mode"])}
+                      "conv_1": float(f["conv_1"]), "b32_1": float(f["b32_1"]), "help": lst(f["help"]), "split": float(f["split"]), "split_mode": int(f["split_mode"])}
     def moves_line(self, f, body):
         tag = int(f["tag"])
-        if " none" in body: self.moves_tag[tag] = (-1.0, -1.0); return
+        if " none" in body: self.moves_tag[tag] = (-1.0, -1.0); self.moves_dev[(tag, int(f["dev"]))] = (-1.0, -1.0, None); return
         dev = int(f["dev"]); d = self.devs[dev]; g = d["granule"]; t = h = 0.0
         for p, n, _ in self.ranges(f.get("w", "")):
             if p == 0 or n == 0: continue
@@ -129,7 +138,181 @@ class Checker:
             if on: h += d["move_lat"] + float(on) / d["move_out"]
         if not (close(t, float(f["t"])) and close(h, float(f["home"]))):
             self.fail("moves tag=%d: the beliefs say %r and %r, the line %s and %s" % (tag, t, h, f["t"], f["home"]))
-        self.moves_tag[tag] = (t, h)
+        self.moves_tag[tag] = (t, h); self.moves_dev[(tag, dev)] = (t, h, self.ranges(f.get("w", "")))
+    # ---- (V9a) a loop among the devices ----
+    # The facts: every device's for copies (bodyfacts), its load as the choice found it (what is in flight on it, by the lines choose, busy
+    # and off, must add up to it; how long it has been quiet is the run's), the iterations' time on each without the moves (alone: the
+    # body's profile at the device's rates).  Made again: which way a device takes the loop, the copies' and the moves' time, whether it
+    # pays, the device chosen; the rows brought home before copies; the buffers against the budget.
+    def bodyfacts(self, f):
+        self.bodyf[int(f["dev"])] = {k: float(v) if k in ("bw", "copy_in", "copy_out", "most", "margin", "lat", "r64", "r32", "rint", "rconv") else int(v) for k, v in f.items()}
+    # (the review: a log in which devices were left out, or asked wrongly, passed.)  Which devices a loop is asked of: every one that runs bodies
+    # (takes: 1 the simulated device's host form, 8 PTX, 16 OpenCL C) with a text of the body's that it takes, in the formats it does exactly, and that is
+    # not set aside; which way it takes it: where every range lies in its shared memory (or on the host's, unified), else by copies
+    def fits(self, D, L):
+        b = self.bodyf[D]; return b["takes"] & L["texts"] != 0 and L["needs"] & ~b["formats"] == 0
+    def way_of(self, D, w, apart):
+        b = self.bodyf[D]; sd = b["sched"]; texted = b["takes"] & 24 != 0
+        if apart: return "-"
+        if sd < 0: return "c" if texted else "p" if b["unified"] else "-"
+        return "p" if all(self.in_domain(sd, r[0]) for r in w if r[1]) else "c" if texted and b["buffers"] else "-"
+    # (the runs on two cards: a loop of 100 000 steps an iteration was foreseen as one step.)  A loop's iterations on a device: the profile's one pass at the
+    # device's rates, scaled by what an iteration took on the host over the same pass at the host's rates (nominal ones where these are not known)
+    @staticmethod
+    def mix(prof, r64, r32, rint, rconv, bw):
+        t = 0.0
+        for n, r in zip(prof, (r64, r32, rint, rconv)):
+            if n > 0:
+                if r <= 0: return -1.0
+                t += n / r
+        return -1.0 if bw <= 0 else max(prof[4] / bw, t)
+    def host_mix(self, L):
+        h = self.hostf; return self.mix(L["prof"], h["b64_1"], h["b32_1"], h["int_1"], h["conv_1"], h["bw_1"]) if h["have"] else -1.0
+    def alone_of(self, D, L, one=False):   # (one: an iteration among many)
+        b = self.bodyf[D]; p = L["prof"]; dm = self.mix(p[:2] + [p[2] + p[6]] + p[3:], b["r64"], b["r32"], b["rint"], b["rconv"], b["bw"]); hm = self.host_mix(L)
+        if hm <= 0: hm = max(sum(p[:4]) * 1e-9, p[4] * 1e-10)
+        if b["lat"] < 0 or dm < 0: return -1.0
+        each = L["ns"] * 1e-9 * dm / hm if p[5] and hm > 0 and L["ns"] > 0 else dm
+        if one: return each
+        return b["lat"] + max(L["n"] * each, L["ns"] * 1e-9)   # (scaled where the body has a loop of its own; V8g: never less than an iteration takes the host's thread)
+    def own_bytes(self, D, L, how):   # the memory of its own that a launch takes there
+        b = self.bodyf[D]; up = lambda n: (n + 255) & ~255
+        if how == "c": return up(L["rows"]) + up(L["rec"] or 8) + up(L["out"]) + b["own"]
+        return up(L["rec"] or 8) + b["own"] if b["takes"] == 8 else 0
+    def placed(self, f):
+        self.placing = int(f["dev"]); self.placing_due = False; self.placing_rule()
+    def set_aside(self, f):   # (one line, seen by every later choice; VEC storage goes to the next device by the rule, where one has a domain)
+        D = int(f["dev"]); self.aside.add(D)
+        if D in self.bodyf and self.bodyf[D]["sched"] == self.placing: self.placing_due = any(b["sched"] >= 0 and E not in self.aside for E, b in self.bodyf.items())
+    def asked(self, f, body):   # what became of the loop on the device it was given to
+        tag, D, sent, what = int(f["tag"]), int(f["dev"]), int(f["sent"]), body.split(" -> ")[1]; L = self.loops.get(tag)
+        if L is None or L["dev"] != D or not L.get("open"): self.fail("asked tag=%d dev=%d: no such choice, or told already" % (tag, D))
+        L["open"] = False; L["next"] = what == "next"
+        if sent not in (0, 1) or what not in ("next", "lost", "end"): self.fail("asked tag=%d dev=%d: sent=%d -> %s" % (tag, D, sent, what))
+        if what == "end" and not sent: self.fail("asked tag=%d dev=%d: nothing was launched there, and the next device is not asked" % (tag, D))
+        if what == "next" and sent: self.fail("asked tag=%d dev=%d: another device asked behind what was queued there" % (tag, D))
+        if L["room"] is False and what != "next": self.fail("asked tag=%d dev=%d: no room for its buffers, and the next device is not asked" % (tag, D))
+        L["due"] = what == "next" and any(E not in self.aside for E in L["others"])
+    def own_line(self, f, body):   # every byte that the driver of a device the scheduler plans is asked for, or gets back
+        dev, n, held = int(f["dev"]), int(f["bytes"]), int(f["held"]); d = self.devs[dev]
+        ok = n <= 0 or d["on_g"] * d["granule"] + d["held"] + n <= d["budget"]
+        if body.endswith("-> ok") != ok: self.fail("own dev=%d bytes=%d: %d bytes on the device, %d given, the budget %d" % (dev, n, d["on_g"] * d["granule"], d["held"], d["budget"]))
+        if ok: d["held"] += n
+        if d["held"] != held or held < 0: self.fail("own dev=%d: held=%d, the lines before make %d" % (dev, held, d["held"]))
+    def moves_home(self, f):   # (V9a) a computation has seen its own moves home end: they, and those asked for before them, have run
+        d = self.devs[int(f["dev"])]; q = int(f["seq"])
+        if q not in d["own_moves"] or q <= d["own_seen"]: self.fail("moves-home seq=%d: no move home of a computation's own that was open" % q)
+        d["own_seen"] = q
+    def lost_home(self, f):   # behind a loss that took no value: what is left of the device's shared memory lies at home
+        dev = int(f["dev"]); self.devs[dev]["settled"] = self.devs[dev]["qseq"] + 1; self.devs[dev]["own_seen"] = self.devs[dev]["qseq"]
+        for b, a in self.arenas.items():
+            if a["dev"] != dev: continue
+            for g in range(a["ng"]):
+                if a["belief"][g]: self.believe(dev, a, g, 0)
+            self.list_units_on(dev, b, 0, a["ng"], False)
+    def placing_rule(self):
+        best = None
+        for D in sorted(self.bodyf):
+            b = self.bodyf[D]
+            if D not in self.aside and b["sched"] >= 0 and (best is None or (b["exact"], b["bw"]) > (self.bodyf[best]["exact"], self.bodyf[best]["bw"])): best = D
+        if best is not None and self.bodyf[best]["sched"] != self.placing: self.fail("VEC storage goes to device %s of the scheduler's, the rule places it on %d" % (self.placing, self.bodyf[best]["sched"]))
+    def in_domain(self, sched, p):
+        b, a = self.arena_of(p); return a is not None and a["dev"] == sched
+    def rows_of(self, w, sched): return [r for r in w[:-1] if self.in_domain(sched, r[0])]
+    def load(self, D, tag, ns, at):
+        if not self.loads.setdefault(D, {}): self.alive[D] = at
+        self.loads[D][tag] = ns
+    def busy(self, f): self.load(int(f["dev"]), int(f["tag"]), int(f["ns"]), int(f["at"]))
+    def off(self, f):
+        D, tag = int(f["dev"]), int(f["tag"]); had = self.loads.get(D, {}).pop(tag, None), self.rooms.get(D, {}).pop(tag, None); ended = int(f["ended"]); L = self.loops.get(tag)
+        if L is not None and ended and not L["on"]: self.fail("off tag=%d dev=%d: a launch seen to end that was never made" % (tag, D))
+        if had == (None, None): self.fail("off tag=%d dev=%d: nothing of that number is there" % (tag, D))
+        if ended not in (0, 1): self.fail("off tag=%d dev=%d: ended=%d" % (tag, D, ended))
+        if ended: self.alive[D] = int(f["at"])   # (the review: only what ended on the device is a sign of its life)
+    def loop(self, f):
+        tag, w = int(f["tag"]), self.ranges(f["w"]); rows, rec = int(f["rows"]), int(f["rec"]); ns = float(f["ns"])
+        if tag in self.loops: self.fail("loop tag=%d: that number twice" % tag)
+        if not w[-1][2] or any(r[2] for r in w[:-1]): self.fail("loop tag=%d: its working set does not end in the result" % tag)
+        if rows != sum((r[1] + 15) & ~15 for r in w[:-1]): self.fail("loop tag=%d: rows of %d bytes packed" % (tag, rows))
+        self.loops[tag] = dict(w=w, rows=rows, rec=rec, out=w[-1][1], needs=int(f["needs"]), texts=int(f["texts"]), apart=int(f["apart"]), gone=set(self.aside), on=False, n=int(f["n"]), marked=float(f["marked"]), redo=float(f["redo"]), prof=[int(x) for x in f["prof"].split(",")], ns=ns, th=float(int(f["n"])) * ns * 1e-9 / float(int(f["workers"])),
+                               part=float(f["part"]), asked=0, dev=-1, way=None, home=set(), room=None, due=False, others=[])
+    def choose(self, f, body):
+        tag, asked = int(f["tag"]), int(f["asked"], 16); first = self.bodyf[min(self.bodyf)]; offload, margin = first["offload"], first["margin"]
+        L = self.loops.get(tag)
+        if L is None: self.fail("choose tag=%d: no loop of that number" % tag)
+        w, rows, rec, out, ns, th, part = (L[k] for k in ("w", "rows", "rec", "out", "ns", "th", "part"))
+        if asked != L["asked"]: self.fail("choose tag=%d: asked=%#x, the lines before %#x" % (tag, asked, L["asked"]))
+        homes = 0.0; way = {}; of = [int(c.split(":")[0]) for c in f["of"].split(",")]
+        for D in self.bodyf:
+            if D in of and not self.fits(D, L): self.fail("choose tag=%d: device %d does not run this body exactly, and is asked" % (tag, D))
+            if D not in of and self.fits(D, L) and D not in L["gone"]: self.fail("choose tag=%d: device %d runs this body, and is not asked" % (tag, D))
+        for D in sorted(self.bodyf):
+            sd = self.bodyf[D]["sched"]; mine = self.rows_of(w, sd) if sd >= 0 else []
+            if mine and any(c.split(":")[1] == "c" for c in f["of"].split(",")):
+                m = self.moves_dev.get((tag + 1, sd))
+                if m is None or (m[2] is not None and m[2] != mine): self.fail("choose tag=%d: the moves home of the rows on device %d were not asked" % (tag, D))
+                homes = -1.0 if homes < 0 or m[1] < 0 else homes + m[1]
+        best, least, fewest = -1, 0.0, math.inf
+        for c in f["of"].split(","):
+            D, how, alone, t, load, quiet, p = c.split(":"); D, alone, t, load, quiet, p = int(D), float(alone), float(t), int(load), int(quiet), int(p)
+            b = self.bodyf[D]; sd = b["sched"]; way[D] = how; mv = 0.0
+            if how != self.way_of(D, w, L["apart"]): self.fail("choose tag=%d: device %d is asked by %r, the way it can take the loop is %r" % (tag, D, how, self.way_of(D, w, L["apart"])))
+            full = how != "-" and self.own_bytes(D, L, how) > b["budget"]
+            if how == "p" and sd >= 0: mv = self.moves_dev[(tag, sd)][0]
+            if how == "c": mv = (rows + rec) / b["copy_in"] + out / b["copy_out"] + homes if b["copy_in"] > 0 and b["copy_out"] > 0 and homes >= 0 else -1.0
+            want = -1.0 if how == "-" or full or alone < 0 or mv < 0 else alone + mv
+            if not close(t, want): self.fail("choose tag=%d: device %d has the loop in %r s, the facts say %r" % (tag, D, t, want))
+            pays = 0 if how == "-" or full else 1 if offload == 1 else int(t >= 0 and ns > 0 and t * margin < th and (t + L["marked"] + L["redo"]) * margin < (1.0 - part) * th + L["redo"])
+            if how != "-" and not full and not close(alone, self.alone_of(D, L)): self.fail("choose tag=%d: device %d has the loop alone in %r s, the rates say %r" % (tag, D, alone, self.alone_of(D, L)))
+            if b["most"] > 0 and (alone > b["most"] or L["prof"][5] and not (self.host_mix(L) > 0 and ns > 0)): pays = 0   # (longer than the device's system lets a launch run, or not known)
+            if p == 2 and not (asked >> D & 1 or D in self.aside): self.fail("choose tag=%d: device %d passed over, and it was neither asked nor set aside" % (tag, D))
+            if p == 1 and asked >> D & 1: self.fail("choose tag=%d: device %d asked twice" % (tag, D))
+            if p == 1 and D in self.aside: self.fail("choose tag=%d: device %d is set aside, and asked" % (tag, D))
+            if (p > 0) != (pays > 0): self.fail("choose tag=%d: device %d %s, the rules say otherwise (%r s, the host %r)" % (tag, D, "pays" if p else "does not pay", t, th))
+            mine = self.loads.get(D, {})
+            still = int(f["at"]) - self.alive[D] if mine else 0
+            if load != sum(mine.values()) or quiet != still: self.fail("choose tag=%d: device %d's load is %d ns, quiet for %d; %d in flight, %d ns, quiet for %d" % (tag, D, load, quiet, len(mine), sum(mine.values()), still))
+            at = math.inf if t < 0 else float(max(load, quiet)) * 1e-9 + t
+            count = math.inf if t < 0 else L["n"] * self.alone_of(D, L, True)   # (of equal ones the faster by the rates: V8g's floor makes a short loop's times equal)
+            if p == 1 and (best < 0 or at < least or at == least and count < fewest): best, least, fewest = D, at, count
+            if D == int(f["dev"]): ns_t = int(min(t, 1e6) * 1e9 + 0.5) if t > 0 else 0
+        if best != int(f["dev"]): self.fail("choose tag=%d: device %s, the rules %d" % (tag, f["dev"], best))
+        if L.get("open"): self.fail("choose tag=%d: what became of the loop on device %d was not told (asked)" % (tag, L["dev"]))
+        L.update(dev=best, open=best >= 0, way=way.get(best), bytes=self.own_bytes(best, L, way[best]) if best >= 0 else 0, home=set(), room=None, due=False, others=[int(c.split(":")[0]) for c in f["of"].split(",") if c.endswith(":1") and int(c.split(":")[0]) != best])
+        if best >= 0:
+            L["asked"] |= 1 << best
+            if self.bodyf[best]["of"] > 1: self.load(best, tag, ns_t, int(f["at"]))
+    def room_line(self, f, body):
+        tag, D, own = int(f["tag"]), int(f["dev"]), int(f["own"]); L = self.loops.get(tag)
+        if L is None or L["dev"] != D or own != L["bytes"] or not own: self.fail("room tag=%d dev=%d: no such launch" % (tag, D))
+        held = sum(self.rooms.get(D, {}).values()); room = held + own <= self.bodyf[D]["budget"]
+        if not body.endswith("taken" if room else "none") or int(f["held"]) != held + (own if room else 0): self.fail("room tag=%d dev=%d: %d bytes held beside %d, the budget %d" % (tag, D, held, own, self.bodyf[D]["budget"]))
+        L["room"] = room; L["due"] = not room and bool(L["others"])   # (nothing is launched there: another device where the loop pays is asked next)
+        if room: self.rooms.setdefault(D, {})[tag] = own
+    def rows_home(self, f):
+        tag, D, k = int(f["tag"]), int(f["dev"]), int(f["k"]); L = self.loops.get(tag)
+        if L is None or L["way"] != "c" or self.comp_w.get(k) != self.rows_of(L["w"], self.bodyf[D]["sched"]): self.fail("rows-home tag=%d k=%d: not the rows of that loop on device %d" % (tag, k, D))
+        L["home"].add(D)
+    def on(self, f):   # the launch: on the device chosen, its rows home and its buffers counted before it
+        tag, D, copies, k = int(f["tag"]), int(f["dev"]), int(f["copies"]), int(f["k"]); L = self.loops.get(tag)
+        if L is None or L["dev"] != D or copies != (L["way"] == "c"): self.fail("on tag=%d dev=%d copies=%d: the choice was another" % (tag, D, copies))
+        if L["on"] and not L.get("next"): self.fail("on tag=%d dev=%d: launched twice" % (tag, D))
+        sd = self.bodyf[D]["sched"]; L["on"] = True; L["next"] = False
+        if sd >= 0 and L["bytes"]:
+            g = self.devs[sd]["granule"]
+            if self.own_of.get(k) != (sd, (L["bytes"] + g - 1) // g): self.fail("on tag=%d k=%d: %d bytes of its own, the plan counts %s" % (tag, k, L["bytes"], self.own_of.get(k)))
+        if copies:
+            for E in self.bodyf:
+                if self.bodyf[E]["sched"] >= 0 and self.rows_of(L["w"], self.bodyf[E]["sched"]) and E not in L["home"]: self.fail("on tag=%d: rows that lie in device %d's memory are copied, and were not brought home" % (tag, E))
+            if sd < 0 and not L["room"]: self.fail("on tag=%d dev=%d: buffers of %d bytes were not counted" % (tag, D, L["bytes"]))
+        elif sd >= 0 and self.comp_w.get(k) != L["w"]: self.fail("on tag=%d k=%d: the plan's ranges are not the loop's" % (tag, k))
+    def buffers(self, f):   # a launch by copies ended: its buffers are the budget's again
+        k = int(f["k"]); had = self.own_of.pop(k, None); g = self.devs[int(f["dev"])]["granule"]
+        if had is None or had[0] != int(f["dev"]) or had[1] * g != int(f["back"]): self.fail("buffers k=%d: %s given back, %s counted" % (k, f["back"], had))
+        self.devs[had[0]]["own_g"] -= had[1]
+    def plan_drop(self):   # a plan that does not go keeps no room for buffers
+        if self.plan is not None: self.devs[self.plan["dev"]]["own_g"] -= self.plan["own"]
+        self.plan = None
     @staticmethod
     def at_threads(at, units, w):
         counts, c = [], 1
@@ -397,6 +580,10 @@ class Checker:
     def drop_unit(self, u):
         self.lru_remove(u); self.count_granules(u, -1)
         del self.units[u["id"]]; i = bisect.bisect_left(self.bases, u["base"]); del self.bases[i]; del self.base_unit[u["base"]]
+        if u["dev"] >= 0:   # (V9a: a granule it shared, on the device: the unit left on it is listed)
+            b, a, g0, g1 = self.granules(u["dev"], u["base"], u["bytes"])
+            for g in sorted({g0, g1 - 1}) if a is not None else ():
+                if a["belief"][g] and a["nunits"][g]: self.list_units_on(u["dev"], b, g, g + 1)
     def site(self, s, make=True):
         if s in ("0", "(nil)"): return None
         if not make: return self.sites.get(s)
@@ -483,6 +670,7 @@ class Checker:
         if (int(f["u"]), int(f["was"]), int(f["now"]), int(f["kept"]), int(f["took"])) != (u["id"], was, now, kept, took):
             self.fail("refresh u=%s was=%s now=%s kept=%s took=%s: the rules (from the sim's answers) %d %d %d %d" % (f["u"], f["was"], f["now"], f["kept"], f["took"], was, now, kept, took))
         if not self.unit_on(u): self.lru_remove(u)
+        elif u.get("lru") is None: self.lru_append(u)   # (V9a: what a launch took unasked is a candidate as soon as it is seen)
     # ---- moves ----
     def runs(self, dev, base, g0, g1, take, to, why):
         gs = self.devs[dev]["granule"]; out = []; run = None
@@ -547,11 +735,12 @@ class Checker:
         if st == 0:
             b, a = self.arena_of(m[0]); gs = d["granule"]; g0 = (m[0] - b) // gs
             for g in range(g0, g0 + m[1] // gs):
-                self.believe(dev, a, g, (m[4] if len(m) > 4 else 1) if m[2] == "device" else 0); a["qseq"][g] = d["qseq"]
+                self.believe(dev, a, g, (m[4] if len(m) > 4 else 1) if m[2] == "device" else 0); a["qseq"][g] = d["qseq"]; a["sent"][g] = 0 if m[2] == "device" else 2 if f.get("own") else 1
+            if f.get("own"): d["own_moves"].add(d["qseq"])   # (V9a) a move home that its computation waits for
             self.list_units_on(dev, b, g0, g0 + m[1] // gs, m[2] == "device")
         elif st == LOST:
             self.pending = []; d["lost_move"] = True   # (the review of X177d, S1: a reason for a computation cut into pieces to stop)
-            if p is not None: self.plan = None
+            self.plan_drop()
             # (X226) the work the move belongs to ends there: the rules behind a computation give its other units nothing (its
             # current unit's own lines, return-part and handed, still follow), the host's work and host part bring no unit more
             if self.after is not None and self.after.get("phase") == "rest": self.after["rest"] = []
@@ -587,12 +776,12 @@ class Checker:
             except ValueError:
                 try: d[k] = float(v)
                 except ValueError: d[k] = v
-        d.update(on_g=0, pinned_g=0, qseq=0, settled=1, lru=[[] for _ in range(8)], flights={})
+        d.update(on_g=0, pinned_g=0, own_g=0, held=0, qseq=0, settled=1, own_seen=0, own_moves=set(), lru=[[] for _ in range(8)], flights={})
         self.devs[d["dev"]] = d
         if d["places"]: self.placing = d["dev"]
     def arena(self, f):
         b = int(f["base"], 16); n = int(f["bytes"]); dev = int(f["dev"]); g = self.devs[dev]["granule"]; ng = (n + g - 1) // g
-        self.arenas[b] = {"bytes": n, "ng": ng, "dev": dev, "belief": [0] * ng, "pins": [0] * ng, "nunits": [0] * ng, "qseq": [0] * ng,
+        self.arenas[b] = {"bytes": n, "ng": ng, "dev": dev, "belief": [0] * ng, "pins": [0] * ng, "nunits": [0] * ng, "qseq": [0] * ng, "sent": [0] * ng,
                           "adv": [0] * ng, "advn": [0] * ng, "sim_adv": [0] * ng}
     def arena_gone(self, f):
         a = self.arenas.pop(int(f["base"], 16), None)
@@ -683,7 +872,10 @@ class Checker:
         dev = int(f["dev"]); w = self.ranges(f.get("w", ""))
         todo = [u for u in self.w_units(dev, w) if u.get("seen_plan") != f["k"]]   # (a plan made again behind a collection asks no unit twice)
         for u in todo: u["seen_plan"] = f["k"]
-        self.plan = {"k": f["k"], "dev": dev, "w": w, "wtext": f.get("w", ""), "phase": "refresh", "todo": todo}
+        own = int(f.get("own", 0)); g = self.devs[dev]["granule"]   # (V9a) the buffers of a launch by copies, beside a working set of none
+        if own % g: self.fail("plan-begin k=%s: %d bytes of its own" % (f["k"], own))
+        self.devs[dev]["own_g"] += own // g
+        self.plan = {"own": own // g, "k": f["k"], "dev": dev, "w": w, "wtext": f.get("w", ""), "phase": "refresh", "todo": todo}
     def plan_refresh(self, f):
         p = self.plan
         while p["todo"]:
@@ -706,16 +898,17 @@ class Checker:
             for g in range(g0, g1):
                 if self.in_w_granule(dev, b, g, w, j): continue
                 wset += 1; wfree += a["pins"][g] == 0; need += a["belief"][g] == 0
-        room = d["budget"] // gs - d["on_g"]
+        room = self.room(p)
+        if int(f.get("own", 0)) != d["own_g"] * gs: self.fail("plan %s: the log says own=%s, the launches in flight %d" % (f["k"], f.get("own"), d["own_g"] * gs))
         for k, v in (("wset", wset * gs), ("need", need * gs), ("room", room * gs), ("pinned", d["pinned_g"] * gs)):
             if int(f[k]) != v: self.fail("plan %s: the log says %s=%s, the rules %d" % (f["k"], k, f[k], v))
         p.update(need=need, collected=int(f["collected"]), since=int(f["allocated_since"]))
-        if (d["pinned_g"] + wfree) * gs > d["budget"]: p["case"] = "beyond"
+        if (d["pinned_g"] + wfree + d["own_g"]) * gs > d["budget"]: p["case"] = "beyond"
         elif need > room: p["case"] = "short"
         else: p["case"] = "fits"
         p["phase"] = "case"
     def room(self, p):
-        d = self.devs[p["dev"]]; return d["budget"] // d["granule"] - d["on_g"]
+        d = self.devs[p["dev"]]; g = d["granule"]; return d["budget"] // g - max(d["own_g"], (d["held"] + g - 1) // g) - d["on_g"]
     def dead_granules(self, p):
         dev = p["dev"]; out = []
         for b, a in self.arenas.items():
@@ -737,8 +930,8 @@ class Checker:
         d = self.devs[dev]; d["qseq"] += 1
         if int(f["seq"]) != d["qseq"]: self.fail("prefetch seq=%s: the rules number it %d" % (f["seq"], d["qseq"]))
         if int(f["status"]) == 0:
-            for g in range(g0, g0 + n): self.believe(dev, a, g, 0); a["qseq"][g] = d["qseq"]
-        elif int(f["status"]) == LOST: self.plan = None
+            for g in range(g0, g0 + n): self.believe(dev, a, g, 0); a["qseq"][g] = d["qseq"]; a["sent"][g] = 1
+        elif int(f["status"]) == LOST: self.plan_drop()
     def beyond_check(self, f):
         """(N3, invariant 3) the sim's answers for every granule of the device, asked where a plan found no room after every
         candidate: a granule believed on the device that nothing pins, whose move has run and that lies at home fills the
@@ -764,7 +957,7 @@ class Checker:
         if p is None or p["k"] != f["k"]: self.fail("case outside its plan")
         got = line.split()[2]
         if got == "beyond" and p["phase"] == "evict":
-            self.finish_evictions(beyond=True); self.plan = None; self.beyond_due = p["dev"]; return   # (its beyond-check next)
+            self.finish_evictions(beyond=True); self.plan_drop(); self.beyond_due = p["dev"]; return   # (its beyond-check next)
         if p["phase"] != "case" and p["phase"] != "dead": self.fail("case k=%s %s where the rules have decided the case" % (f["k"], got))
         if got == "dead":
             if p["case"] != "short" or p["phase"] != "case": self.fail("case k=%s dead: the rules have no shortfall here" % f["k"])
@@ -779,7 +972,7 @@ class Checker:
                 short = (p["need"] - self.room(p)) * self.devs[p["dev"]]["granule"]
                 want = "collect" if not p["collected"] and p["since"] >= short else "evict"
         if got != want: self.fail("case k=%s: the log says %s, the rules %s" % (f["k"], got, want))
-        if got in ("collect", "beyond"): self.plan = None; return
+        if got in ("collect", "beyond"): self.plan_drop(); return
         if got == "evict":
             sh = (p["need"] - self.room(p)) * self.devs[p["dev"]]["granule"]
             if int(f["shortfall"]) != sh: self.fail("case k=%s evict: shortfall %s, the rules %d" % (f["k"], f["shortfall"], sh))
@@ -906,12 +1099,13 @@ class Checker:
         if int(f["granules"]) != d["pinned_g"]: self.fail("pinned k=%s: %s granules, the rules %d" % (f["k"], f["granules"], d["pinned_g"]))
         d["flights"][f["k"]] = d["qseq"] + 1
         self.last_w[f["k"]] = (p["dev"], p["w"], p["wtext"])
+        if p["own"]: self.own_of[int(f["k"])] = (p["dev"], p["own"])
         self.plan = None
     # ---- behind the computation ----
     def piece_seen(self, f, dev, w):
         """(the review of X177d, S1, S1b) a piece of the computation `cut`: its working set joins the whole its pieces cover,
         range by range; its size is the one size of the computation's pieces"""
-        c = self.cuts.setdefault(f["cut"], {"last": {}, "cum": 0, "n": 0, "dev": dev, "lo": {}, "hi": {}, "wr": {}, "piece": f["piece"], "bad": False})
+        c = self.cuts.setdefault(f["cut"], {"last": {}, "cum": 0, "n": 0, "dev": dev, "lo": {}, "hi": {}, "wr": {}, "piece": f["piece"], "bad": False, "own": self.own_of.get(int(f["k"]), (0, 0))[1]})
         if not int(f["ok"]): c["bad"] = True   # (a piece that ended not ok: the computation stopped)
         if c["dev"] != dev: self.fail("after k=%s: a piece of computation %s on device %d, its pieces on %d" % (f["k"], f["cut"], dev, c["dev"]))
         if f["piece"] != c["piece"]: self.fail("after k=%s: a piece of %s bytes in computation %s, whose pieces have %s" % (f["k"], f["piece"], f["cut"], c["piece"]))
@@ -948,7 +1142,7 @@ class Checker:
         return whole
     def piece_rule(self, f, dev, w, mode):
         """(X177d, Q2; the review of X177d, C3) the kept part of a computation cut into pieces: the leading granules of its working
-        set (range by range, a granule two pieces share counted once) up to budget - 2 * piece stay; the piece across that bound
+        set (range by range, a granule two pieces share counted once) up to budget - 2 * (piece + what a piece's launch takes of the device's own, V9a) stay; the piece across that bound
         keeps the granules it adds below it and the granule it shares with the piece before (edge, keep= the granules below);
         the rest stream; a piece holds at most `piece` granules.  Gives an edge's (keep, shared)"""
         d = self.devs[dev]; gs = d["granule"]; pg = int(f["piece"]) // gs
@@ -962,7 +1156,7 @@ class Checker:
             if g1 >= frm: add += g1 - frm + 1
             c["last"][q] = max(last, g1)
         if own > pg: self.fail("after k=%s: a piece of %d granules where a piece holds %d" % (f["k"], own, pg))
-        before = c["cum"]; c["cum"] += add; keep = d["budget"] // gs - 2 * pg; shared = c["n"] > 0; c["n"] += 1
+        before = c["cum"]; c["cum"] += add; keep = d["budget"] // gs - 2 * (pg + c["own"]); shared = c["n"] > 0; c["n"] += 1
         want = "keep" if c["cum"] <= keep else "edge" if before <= keep and (before < keep or shared) else "stream"
         if mode != want: self.fail("after k=%s: %s, the kept part's rule %s (%d granules so far, the kept part %d)" % (f["k"], mode, want, c["cum"], keep))
         if mode != "edge": return None
@@ -1177,14 +1371,14 @@ class Checker:
     def lose_line(self, f):
         b = int(f["base"], 16); self.lost_set.setdefault(b, set()).update(int(x) for x in f["lost"].split(",") if x)
     def lost_begin(self, f):
-        dev = int(f["dev"]); d = self.devs[dev]; d["settled"] = d["qseq"] + 1
+        dev = int(f["dev"]); d = self.devs[dev]; self.lost_settled = d["settled"]; d["settled"] = d["qseq"] + 1
         todo = [self.base_unit[b] for b in self.bases if self.base_unit[b]["dev"] == dev and self.granules(dev, b, self.base_unit[b]["bytes"])[1] is not None]
         self.lost = {"dev": dev, "todo": todo, "answered": False, "checks": []}
     def lost_refresh(self, f):
         L = self.lost
         while L["todo"]:
             u = L["todo"].pop(0)
-            if f is not None and u["id"] == int(f["u"]): self.refresh(u, f); L["answered"] = True; return
+            if f is not None and u["id"] == int(f["u"]): self.refresh(u, f); L["answered"] = True; L.setdefault("told", set()).add(u["id"]); return
             self.refresh(u, None)
         if f is not None: self.fail("refresh u=%s: no unit of the lost device is left" % f["u"])
     def lost_check(self, f):
@@ -1197,9 +1391,9 @@ class Checker:
         if L is None: self.fail("lost-end outside a loss")
         if L["todo"]: self.lost_refresh(None)
         dev = L["dev"]
-        cands = [self.base_unit[b] for b in self.bases if self.base_unit[b]["dev"] == dev and self.only_there(self.base_unit[b])]
+        cands = [self.base_unit[b] for b in self.bases if self.base_unit[b]["dev"] == dev and self.only_there(self.base_unit[b], self.base_unit[b]["id"] in L.get("told", ()))]
         if [u["id"] for u in cands] != [c[0] for c in L["checks"]]:
-            self.fail("lost: the units believed on the device alone are %s, the log asks for %s" % ([u["id"] for u in cands], [c[0] for c in L["checks"]]))
+            self.fail("lost: the units not known at home are %s, the log asks for %s" % ([u["id"] for u in cands], [c[0] for c in L["checks"]]))
         dead = 1 if any(live for uid, live in L["checks"]) else 0
         if int(f["dead"]) != dead: self.fail("lost-end dead=%s: the rules %d" % (f["dead"], dead))
         if dead: self.died = True   # (O2: the program ends here with status 71; whatever another task had begun is cut)
@@ -1211,9 +1405,10 @@ class Checker:
                     if (a["belief"][g] == 1) != (g in took) and a["nunits"][g]:
                         self.fail("lost: granule %d of %#x: the belief %d, the loss %s it" % (g, b, a["belief"][g], "took" if g in took else "did not take"))
         self.lost = None
-    def only_there(self, u):
-        b, a, g0, g1 = self.granules(u["dev"], u["base"], u["bytes"])
-        return a is not None and any(a["belief"][g] == 1 for g in range(g0, g1))
+    def only_there(self, u, told):   # (V9a) believed on the device, or, where the backend does not tell, on the way home by a move that nobody has seen end
+        b, a, g0, g1 = self.granules(u["dev"], u["base"], u["bytes"]); d = self.devs[u["dev"]]
+        open_ = lambda g: a["qseq"][g] >= self.lost_settled if a["sent"][g] == 1 else a["qseq"][g] > d["own_seen"] if a["sent"][g] == 2 else False
+        return a is not None and any(a["belief"][g] == 1 or (not told and open_(g)) for g in range(g0, g1))
 
 def check_lines(lines):
     c = Checker(); n = 0; c.last_w = {}
@@ -1278,7 +1473,22 @@ def check_lines(lines):
             elif ev == "lost-check": c.lost_check(f)
             elif ev == "lost-end": c.lost_end(f)
             elif ev == "devfacts": c.devfacts(f)   # (X177f)
-            elif ev == "hostfacts": c.hostfacts(f)
+            elif ev == "hostfacts": c.hostfacts(f); c.placing_rule()
+            elif ev == "bodyfacts": c.bodyfacts(f)   # (V9a)
+            elif ev == "loop": c.loop(f)
+            elif ev == "choose": c.choose(f, body)
+            elif ev == "busy": c.busy(f)
+            elif ev == "off": c.off(f)
+            elif ev == "room": c.room_line(f, body)
+            elif ev == "rows-home": c.rows_home(f)
+            elif ev == "on": c.on(f)
+            elif ev == "buffers": c.buffers(f)
+            elif ev == "placing": c.placed(f)
+            elif ev == "aside": c.set_aside(f)
+            elif ev == "asked": c.asked(f, body)
+            elif ev == "own": c.own_line(f, body)
+            elif ev == "lost-home": c.lost_home(f)
+            elif ev == "moves-home": c.moves_home(f)
             elif ev == "moves": c.moves_line(f, body)
             elif ev == "split": c.split(f, body)
             elif ev == "split-run": c.split_run(f)
@@ -1311,6 +1521,14 @@ def check_lines(lines):
     if c.cuts: raise Fail("the log ends with computation %s cut into pieces and not ended (no finish)" % sorted(c.cuts)[0])   # (S1)
     if c.redos: raise Fail("the log ends with the marks of computation %s and no move home for them" % sorted(c.redos)[0])   # (V8a)
     if c.splits: raise Fail("the log ends with division %s decided and not ended" % sorted(c.splits)[0])   # (X177f)
+    for D, of in list(c.loads.items()) + list(c.rooms.items()):   # (V9a)
+        if of: raise Fail("the log ends with %d of device %d still counted, and nothing in the layer" % (len(of), D))
+    due = [t for t in c.loops if c.loops[t].get("due")]
+    untold = [t for t in c.loops if c.loops[t].get("open")]
+    if untold: raise Fail("the log ends and what became of loop %d on device %d was not told (asked)" % (untold[0], c.loops[untold[0]]["dev"]))
+    if due: raise Fail("the log ends with loop %d not given to another device where it pays, though nothing was launched on its last" % due[0])
+    if c.placing_due: raise Fail("the log ends with VEC storage on a device that is set aside, and another has a domain")
+    if c.own_of: raise Fail("the log ends with the buffers of computation %s still counted" % sorted(c.own_of)[0])
     return n
 
 def self_test(path, only=None):   # (only: the alterations whose name begins so, which must be there; no minimum of kinds)
@@ -1347,6 +1565,19 @@ def self_test(path, only=None):   # (only: the alterations whose name begins so,
         if g is not None:   # (the review, F5) a run that ends in the middle of a loop's moves home: with an offer in flight, and with none
             cut = lines[:g + 1] + ["pa68 sched: log-end why=exit offers=1", ""]; check_lines(cut)
             variants.append(("marks: a run that ends in the middle of the moves home, with nothing in the layer (V8a)", cut[:-2] + ["pa68 sched: log-end why=exit offers=0", ""]))
+    # (V9a) a loop's choice: turned, by another time, by another load; its rows not brought home; its buffers' room another
+    i = first(lambda l: l.startswith("choose ") and "-> dev=-1" not in l)
+    if i is not None:
+        turned = lines[i].replace("-> dev=0", "-> dev=1") if ",1:" in lines[i] else lines[i].replace("-> dev=0", "-> dev=-1")
+        variants += [("a loop's device another", lines[:i] + [turned] + lines[i + 1:]),
+                     ("a loop's time on its device another", lines[:i] + [re.sub(r"of=(\d+):([pc]):([^:]+):([^:]+):", lambda m: "of=%s:%s:%s:%.17g:" % (m.group(1), m.group(2), m.group(3), float(m.group(4)) * 1.01), lines[i], count=1)] + lines[i + 1:]),
+                     ("a loop's device with a load nobody put there", lines[:i] + [re.sub(r"(of=\d+:[pc]:[^:]+:[^:]+:)(\d+):", lambda m: "%s%d:" % (m.group(1), int(m.group(2)) + 1000), lines[i], count=1)] + lines[i + 1:])]
+    i = first(lambda l: l.startswith("rows-home "))
+    if i is not None: variants.append(("a loop's rows copied and not brought home", lines[:i] + lines[i + 1:]))
+    i = first(lambda l: l.startswith("plan-begin ") and " own=" in l)
+    if i is not None: variants.append(("a loop's buffers counted as less than they are", lines[:i] + [re.sub(r" own=(\d+)", lambda m: " own=%d" % (int(m.group(1)) - 65536), lines[i])] + lines[i + 1:]))
+    i = first(lambda l: l.startswith("off "))
+    if i is not None: variants.append(("a loop's time left on its device", lines[:i] + lines[i + 1:]))
     j = [k for k, l in enumerate(lines) if l.startswith("pa68 sim: where ") and "refused" not in l and re.search(r"map=\d*0", l)]
     if j:
         k = j[0]; variants.append(("a sim's answer turned", lines[:k] + [re.sub(r"map=(\d*?)0", lambda m: "map=" + m.group(1) + "1", lines[k], count=1)] + lines[k + 1:]))

@@ -1,0 +1,26 @@
+COMMENT body_late_reused - (V9a) two units, a loop each, by copies.  The first loop's launch begins so late that the layer gives it up; the device still runs it
+  and copies its result home.  Before that the second loop's launch is refused: the device is lost behind what was queued before.  The first unit makes rows
+  of the size of its result all the while, and none of them is written by the late launch COMMENT
+BEGIN
+  PURE PROC (INT32) INT32 pause = NEST PURE C "usleep";
+  INT n = 300;
+  PURE PROC first = REAL:
+    BEGIN HEAP [1 : n] REAL x; FOR i TO n DO x[i] := i OD;
+          [] REAL r = DPAR FOR i TO n DO x[i] * 0.5 + 1000.0 OD;
+          INT rows = 60; [1 : rows] REF [] REAL kept; INT waited := 0;
+          FOR q TO rows DO
+            waited +:= LENG pause (SHORTEN 8000);
+            kept[q] := HEAP [1 : n] REAL; FOR i TO n DO kept[q][i] := q OD
+          OD;
+          REAL t := waited; FOR i TO n DO t +:= r[i] OD;
+          FOR q TO rows DO FOR i TO n DO t +:= kept[q][i] OD OD; t
+    END;
+  PURE PROC second = REAL:
+    BEGIN HEAP [1 : 9 * n] REAL x; FOR i TO 9 * n DO x[i] := i MOD 7 OD;
+          REAL t := LENG pause (SHORTEN 90000);
+          [] REAL r = DPAR FOR i TO 9 * n DO x[i] * 0.25 + 1.0 OD;
+          FOR i TO 9 * n DO t +:= r[i] OD; t
+    END;
+  STRUCT (REAL a, b) both = DPAR (first, second);
+  print ((fixed (a OF both, 0, 2), " ", fixed (b OF both, 0, 2), newline))
+END

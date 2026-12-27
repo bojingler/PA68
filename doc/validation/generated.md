@@ -162,8 +162,8 @@ bits begins with `~`, so that a difference in these alone can be told.
 The reference interpreter is the authority. Against it `vecfuzz-check.py` holds
 
 - the native program without a device, with and without `--opt`;
-- simulated devices, with memory shared and with copies, computing on the host's entry or from the OpenCL C text, and
-  one without `binary64`;
+- simulated devices, with memory shared and with copies, computing on the host's entry or from the OpenCL C text; one
+  without `binary64`, and two in one program;
 - [the stand-ins for the drivers](../vec/backends.md#drivers-for-the-tests);
 - few and many workers, the model's own choice, the collector's stress mode, and C.
 
@@ -186,8 +186,8 @@ That the values agree does not show that a device computed them. The judge reads
 - Each body has the verdict that its loop's comment names, needs every format it computes in, and has the program's
   checks.
 - Every loop that must ask for a device does.
-- Where the device has memory of its own, every such loop reaches it whose rows are not on the stack. Where it shares
-  the host's, every such loop reaches it whose rows are `VEC` storage.
+- Every such loop whose rows are not on the stack reaches a device that takes a text. The simulated device that enters
+  the host's code is reached by those whose rows are `VEC` storage.
 - Without a failing iteration, only a loop that may make a value that is no number has marks. On the simulated
   device that enters the host's code, every loop does whose result holds one.
 
@@ -195,7 +195,8 @@ That the values agree does not show that a device computed them. The judge reads
 
 - Every configuration has a list of what may become of a body there. Under `offload=always` a body stays on the host for
   a row that the device does not reach, or for more captures than a launch takes.
-- Configurations that offer every body alike and run the same executable count the same outcomes in a run.
+- Configurations that offer every body to a device that takes a text, and run the same executable, count the same outcomes
+  in a run, whether the device's memory is shared or its own.
 - A driver counts a launch for every body that reached it.
 - Where every operation is offered, those of the library are all done on the device.
 

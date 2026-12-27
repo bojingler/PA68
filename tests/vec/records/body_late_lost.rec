@@ -1,0 +1,21 @@
+pa68 device record 1
+# memory of its own; a launch begins half a second late; the second launch is refused, and the device is lost behind what was queued before it
+[device]
+name = sim, late and then lost
+uuid = 5049a000-0e90-0000-0019-000000000001
+memory.kinds = M0
+memory.total = 256M
+binary64 = native
+binary32.denormals = yes
+binary32.div = correct
+sim.bodies = openclc
+sim.lag = 0.5
+sim.lost_at = 2
+rate.launch_lat = 1e-5
+rate.copy_in_bw = 1e10
+rate.copy_out_bw = 1e10
+rate.device_bw = 1e12
+rate.binary64 = 1e12
+rate.binary32 = 2e12
+rate.int64 = 1e12
+rate.conversion = 1e12

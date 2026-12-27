@@ -199,6 +199,9 @@ typedef struct pa_vec_launch {
                                        from the launch's first, rising (malloc's: the layer's from the wait on); nmarks -1:
                                        more than there was room for, and everything from `failed` on is the host's */
   int state;                        /* (the device's) 0 queued, 1 running, 2 ended: read with __atomic_load_n */
+  int left;                         /* (V9a) the backend's: the call was refused behind a kernel of the launch that the driver had taken,
+                                       which may run still (the layer keeps everything as behind a late launch).  OpenCL's need not say it: a copy
+                                       is queued before each of its launches, a loop's record at least */
   void *be;                         /* (X176a) the backend's own: a real device's events, flag word and buffers of the launch,
                                        from the launch to the wait that sees it end (or the device's detach); the sim's none */
   const pa_vec_body_run *body;      /* (V7b) a body's launch: what it runs (in the same block as the record) */
@@ -269,6 +272,10 @@ typedef struct pa_vec_device {
   int32_t shared_zero;              /* fresh shared memory is zero: verified (or given) */
   int32_t unified, copies;          /* the device works on the host's memory; the item asked for copies (no shared memory) */
   int64_t memory_total, memory_free, granule, min_shared;
+  /* (V9a) every byte of the device's own memory that a backend asks its driver for: 1 where the budget leaves it (counted from here on), 0 where not
+     (nothing counted); negative: given back to the driver.  NULL: no budget (pa68devices) */
+  int (*own)(struct pa_vec_device *d, int64_t bytes);
+  double launch_most;               /* (V9a) the longest launch by the model, seconds; 0: no bound */
   int64_t budget;                   /* bytes the program's VEC storage may hold on it (6.4); 0 until the adoption */
   int32_t set_aside;                /* not used for the run */
   int32_t aside_in_run;             /* (X172d) set aside by what happened to a computation (the report still shows its counts) */
@@ -313,6 +320,13 @@ typedef struct pa_vec_backend {
      beyond the device's setting aside, and yields LATE where that did not come (a later launch looks once).  A caller whose text
      another is making ready waits limit seconds at most from the other's beginning, and yields LATE too: the other goes on */
   int (*body_prepare)(pa_vec_device *d, const pa_vecbody *e, double limit);
+  /* (V9a) optional: memory of the device's own that is kept for later launches goes back to the driver, where nothing runs on the device; the bytes.  Called
+     under the scheduler's lock (nothing of the layer is asked) */
+  int64_t (*own_trim)(pa_vec_device *d);
+  int stays;   /* (V9a) detach is for a device that is not selected, or reached twice, and at the program's end: not then where this is set.  A task that nobody
+                  awaits may offer still, and the process's end takes what the driver has given */
+  int64_t (*launch_own)(int skeleton, int64_t n);   /* (V9a) the bytes of its own memory that a launch takes beside the buffers the layer asks for, each as the pool
+                                                       rounds it: the marks of a body, the scratch of a sum over n elements, a flag word; NULL none */
   /* (V7c) optional: n bytes of the program's at src into memory of the device's own, buf, from its byte at on */
   int (*copy_at)(pa_vec_device *d, void *buf, size_t at, const void *src, size_t n);
   /* (V8a) optional, the two together: a move of shared memory home behind a launch of the caller's that has ended, and the wait for
@@ -320,7 +334,8 @@ typedef struct pa_vec_backend {
      iteration wait for every launch that other tasks queued meanwhile).  *mark, NULL at the caller's first, names all its moves
      so far; `moved` waits for them at most limit seconds and ends the mark, whatever it yields.  PA_VEC_ALL_MOVES where the
      backend could make no mark: the caller waits for the device.  A backend that has `where` runs such a move before any launch
-     queued behind it: the scheduler takes it to have run when that launch has ended (`settled`), and believes the answers then */
+     queued behind it: the scheduler takes it to have run when that launch has ended (`settled`), and believes the answers then.  Such moves run in
+     the order in which they were asked for */
   int (*move_home)(pa_vec_device *d, void *p, size_t n, void **mark);
   int (*moved)(pa_vec_device *d, double limit, void *mark);
 } pa_vec_backend;
@@ -352,6 +367,7 @@ extern const pa_vec_backend pa_vec_cuda_backend;     /* (X176b) pa68vec_cuda.c *
 /* (X176a) the verification and the measurement of a real device through the backend's own entries (pa68vecverify.c):
    found gets the verified and measured keys; `detail` (or NULL) the comparison op by op, `big` a larger operand set and
    the tree three times over (pa68devices --verify); PA_VEC_OK where it passed */
+void pa_vec_chain(int cls);   /* (V9a: rt/c/pa68vecverify.c) */
 int pa_vec_verify_device(const pa_vec_backend *be, pa_vec_device *d, pa_vec_record *found, double limit, FILE *detail, int big);
 
 /* (X172c) the layer's entries beside the allocation */
@@ -409,6 +425,11 @@ static inline int pa_vec_rising(const void *x, const void *y) { int64_t a = *(co
 static inline void pa_vec_marked(pa_vec_launch *l, const uint32_t head[4], int64_t *list, int64_t nlist) {
   int64_t n = l->to - l->from + 1, unit = (int64_t)((uint64_t)n >> 32) + 1; int sound = head[0] > 0 && (int64_t)head[1] <= (n - 1) / unit;
   l->marks = NULL; l->nmarks = -1; l->failed = l->from + (sound ? (int64_t)head[1] * unit : 0);
+  if (sound && list && head[0] > PA_VECBODY_MARKS && nlist == PA_VECBODY_MARKS) {   /* (V9a's review) more than there was room for: the host does everything from the least on, unless
+                                                                                        a mark that stands in the list is none of the launch's or lies before it */
+    int right = 1; for (int64_t k = 0; k < nlist && right; k++) right = list[k] >= 0 && list[k] < n && list[k] / unit >= (int64_t)head[1];
+    if (!right) l->failed = l->from;
+  }
   if (!sound || !list || head[0] > PA_VECBODY_MARKS || nlist != (int64_t)head[0]) { free(list); return; }
   qsort(list, (size_t)nlist, sizeof *list, pa_vec_rising);
   int right = list[0] >= 0 && list[nlist - 1] < n && list[0] / unit == (int64_t)head[1];
@@ -445,6 +466,17 @@ void pa_sched_after_collection(void);
 double pa_sched_moves(const pa_vec_device *d, const pa_sched_range *w, int nw, double *home);
 int pa_sched_plan(const pa_vec_device *d, const pa_sched_range *w, int nw, int collected, long *comp);
 int pa_sched_done(const pa_vec_device *d, const pa_sched_range *w, int nw, long comp, int ok);
+/* (V9a) a launch by copies on a device with shared memory: `bytes` of its budget for the launch's buffers (answers as pa_sched_plan), and their end */
+int pa_sched_buffers(const pa_vec_device *d, int64_t bytes, int collected, long *comp);
+void pa_sched_buffers_done(const pa_vec_device *d, int64_t bytes, long comp, int ok);
+int pa_sched_plan_own(const pa_vec_device *d, const pa_sched_range *w, int nw, int64_t bytes, int collected, long *comp);   /* a launch in place that takes memory of the device's own beside it */
+int pa_sched_plan_own_done(const pa_vec_device *d, const pa_sched_range *w, int nw, int64_t bytes, long comp, int ok, void **own);
+void pa_sched_own_done(const pa_vec_device *d, int64_t bytes, long comp);   /* the end of such a promise alone */
+int pa_sched_own(const pa_vec_device *d, int64_t bytes);     /* (V9a) `own` of the device's record, on a device the scheduler plans */
+void pa_sched_lost_home(const pa_vec_device *d);             /* (V9a) behind a loss that took no value: what is left lies at home */
+void pa_sched_placing(const pa_vec_device *d, int runner);   /* (V9a) the device that takes VEC storage from here on, and what it takes of a body */
+#define PA_SCHED_RANGES 3072   /* (V9a) the text of the largest working set, for a line of the log */
+void pa_sched_ranges(char *b, size_t cap, const pa_sched_range *w, int nw);
 /* (X177d) the end of a piece of a computation cut into pieces: 1 its granules stay (the kept part), 2 they go home behind it
    (streamed), 4 the piece across the kept part's bound: of the granules it adds, range by range, the first `keep` stay, and
    where `shared` (a piece before it) the granule each range shares with that piece, the rest go home (the review of X177d,
@@ -467,6 +499,7 @@ int pa_sched_finish_own(const pa_vec_device *d, const pa_sched_range *w, int nw,
 int pa_sched_home_part(const pa_sched_range *w, int nw, long *comp);   /* (X177f) of each range only its own granules (a division's host part) */
 void pa_sched_offered_on_host(const void *p);
 int pa_sched_lost(const pa_vec_device *d, int (*live)(const void *p, size_t n));
+void pa_sched_moves_home(const pa_vec_device *d);   /* (V9a) the moves home that this thread asked for as its computation's own have run: it saw them end */
 /* (the review of X177d, O2) the answer of a backend that tells what a lost device held (dead: a block in use lay there alone,
    and the program ends with status 71), written into the log */
 void pa_sched_lost_answered(const pa_vec_device *d, int dead);

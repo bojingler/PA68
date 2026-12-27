@@ -49,6 +49,7 @@ const pa_vec_key pa_vec_keys[] = {
   { "shared.peer_lat", PA_VK_NUMBER, NULL },
   /* limits */
   { "limits.compute_units", PA_VK_NUMBER, NULL }, { "limits.work_group", PA_VK_NUMBER, NULL }, { "limits.sub_group", PA_VK_NUMBER, NULL },
+  { "limits.launch_time", PA_VK_NUMBER, NULL },   /* (V9a) seconds: no launch that the model puts beyond them (none given: no bound) */
   /* state */
   { "state.set_aside", PA_VK_TEXT, NULL }, { "state.verification", PA_VK_TEXT, NULL }, { "state.measured_with", PA_VK_TEXT, NULL },
   /* the sim's own (3.6): no real backend reads them */

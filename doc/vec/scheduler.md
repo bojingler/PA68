@@ -1,7 +1,7 @@
 # The scheduler of shared memory
 
-`rt/c/pa68vec_sched.c` decides where `VEC` storage lies and what moves when, for one device. This is for whoever changes
-it.
+`rt/c/pa68vec_sched.c` decides where `VEC` storage lies and what moves when, for the one device that takes it. This is for
+whoever changes it.
 
 ## The idea
 
@@ -158,8 +158,10 @@ The next piece is planned and launched before the present one is waited for.
 
 ### The kept part
 
-The first granules of the working set stay on the device, as many as the budget holds beside two pieces. The rest go
-home behind their launch. A computation that comes round again finds the kept part there.
+The first granules of the working set stay on the device, as many as the budget holds beside two pieces and what these
+take of the device's own memory.
+
+The rest go home behind their launch. A computation that comes round again finds the kept part there.
 
 The bound is one of granules: a piece across it keeps those below.
 
@@ -179,6 +181,27 @@ If no two pieces fit, the host does the work.
 
 The rules behind a computation run once, behind the whole.
 
+## The buffers of loops
+
+A loop that runs [by copies](bodies.md#loops-by-copies) has buffers in the device's own memory. Its plan has no granules,
+and asks for that many bytes of the budget (`own=` in the log).
+
+Granules go home to make room for them, as for a computation in place. From there to the end of the launch every plan
+finds so much less room.
+
+Every launch in shared memory asks so for what it takes beside its granules: the record and the marks of a loop, the
+scratch of a sum, the copy of an operand that lies on the heap.
+
+### What the driver has given
+
+A backend asks before it takes memory of its driver, and tells what it gives back (`own dev=` in the log). It is given no
+byte beyond the budget, with the granules counted that are believed on the device.
+
+What a driver keeps there of freed or moved rows, unasked, is not in that count.
+
+A backend [keeps](backends.md#the-pool) what launches used, for later ones. Where a plan lacks room, it is asked to give
+that back first, which it can where nothing runs.
+
 ## A freed block
 
 It gives back every granule that lies wholly inside its storage (`pa68_gc_block_storage`), with the header and the
@@ -190,8 +213,15 @@ By its elements alone, the granules at both ends of every freed row would stay.
 
 ### What was lost
 
-The backend says so where it can. Otherwise the belief does: each unit is asked once more where it lies, if anybody can
-tell. A live unit with a granule on the device alone ends the program.
+The backend is asked first. Then the belief is: each unit is asked once more where it lies, if anybody can tell. A live
+unit with a granule on the device alone ends the program.
+
+Where nobody can tell, a granule on its way home counts as on the device, until its move was seen to end.
+
+A block that [the layer alone keeps](offer.md#work-that-was-given-up) is not live here.
+
+Where nothing was lost, everything that was believed on the device lies at home from there on (`lost-home` in the log).
+Another device may take it.
 
 With `plan=driver` there is no belief, and everything on the device counts as lost.
 
@@ -230,10 +260,17 @@ otherwise, in either direction.
 ### What it holds
 
 - the placements, the plans, the returns, the pieces and the divisions;
+- which devices are asked for a loop, and the way that each takes it;
+- its time there with the copies and the moves, the device's load, and the device chosen;
+- that the next one is asked where nothing was launched, and none that was set aside;
+- the memory of the device's own in the budget, and the rows that come home before they are copied;
+
+### What it holds of the log itself
+
 - the working set, named alike in the lines before and behind a computation;
 - the belief, against the simulated device's own answers, at a loss and where a plan found no room;
 - that every computation cut into pieces is finished, and that the log ends with its last line.
 
 ### What it takes on trust
 
-The collector's answer whether a block is live, and the times measured.
+The collector's answer whether a block is live, the times measured, and the compiler's count of a body's operations.

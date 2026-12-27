@@ -1,0 +1,17 @@
+COMMENT body_buffers_grow - (V9a) eight tasks beside each other, each with sixteen loops over longer and longer rows of the heap: no buffer that is free again holds
+  the next loop's row.  The devices are busy all the while, so that nothing goes back to a driver, and more is asked of it than the budget has: what is too
+  much is refused to the loop, and the host does it COMMENT
+BEGIN
+  PURE PROC turns = (INT k) REAL:
+    BEGIN REAL t := 0.0;
+          FOR q TO 16 DO
+            INT n = 1200 * q + 100 * k;
+            HEAP [1 : n] REAL x; FOR i TO n DO x[i] := i MOD 17 + k OD;
+            [] REAL r = DPAR FOR i TO n DO REAL y := x[i]; TO 3 DO y := y * 0.75 + q OD; y OD;
+            FOR i FROM q BY 11 TO n DO t +:= r[i] OD
+          OD; t
+    END;
+  [] REAL t = DPAR FOR k TO 8 DO turns (k) OD;
+  REAL s := 0.0; FOR k TO 8 DO s +:= t[k] OD;
+  print ((fixed (s, 0, 6), newline))
+END

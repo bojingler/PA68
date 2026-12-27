@@ -1,0 +1,11 @@
+COMMENT refused_early - (V9a) one loop behind the other, over rows that grow and over none at all, on a device whose driver refuses one call: what the refused launch had
+  queued before that call still runs, whenever the queue is flushed next, and what it reads and writes serves no other launch before COMMENT
+BEGIN
+  INT s := 0; PROC add = ([] INT r) VOID: FOR i TO UPB r DO s := (s * 31 + r[i]) MOD 1000000007 OD;
+  FOR q TO 9 DO
+    INT n = 1200 * q; HEAP [1 : n] INT x; FOR i TO n DO x[i] := i + q OD;
+    [] INT r = DPAR FOR i TO n DO x[i] * 3 - q OD; add (r);
+    [] INT b = DPAR FOR i TO n DO i * 7 - 1 OD; add (b)
+  OD;
+  print ((whole (s, 0), newline))
+END

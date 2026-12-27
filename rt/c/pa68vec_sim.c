@@ -112,7 +112,7 @@ typedef struct {
   size_t stack; int64_t data_stack;   /* (V7b) its thread's machine stack, its runner's data stack (0: a worker's) */
   double lag;                   /* (V7b) sim.lag: a body's launch begins so long after the thread took it */
   int body_text, body_strict;   /* (V7c) it runs bodies by their OpenCL C text (sim.bodies = openclc), checked (strict) */
-  char text_dir[400];           /* (V7c) where it compiles them: a directory of its own under TMPDIR, removed at the detach */
+  char text_dir[400];           /* (V7c) where it compiles them: a directory of its own under TMPDIR, removed when the text is loaded */
   struct sim_text { unsigned long key; const char *text; size_t len; pa_oclc_runner run; } *texts; int ntexts, captexts;   /* (V7c) a runner a
                                                                 text, under sim_texts_mu; the table grows by doubling */
   _Atomic long texts_built, texts_refused, texts_nomem; char text_why[240];   /* (V7c) the first refusal, for the report (under mu) */
@@ -386,15 +386,19 @@ static void *sim_dev_alloc(pa_vec_device *d, size_t bytes) {
   sim_dev *s = sim_of(d); long call = atomic_fetch_add(&s->alloc_calls, 1) + 1;
   if (!(s->kinds & PA_VEC_M0) || (s->alloc_fail && call == s->alloc_fail)) return NULL;
   pthread_mutex_lock(&s->mu);
-  if (s->dev_used + (int64_t)bytes + 16 > s->total) { pthread_mutex_unlock(&s->mu); return NULL; }
-  size_t *b = malloc(bytes + 16); if (b) { b[0] = bytes; s->dev_used += (int64_t)bytes + 16; atomic_fetch_add(&s->allocs, 1); }
+  int room = s->dev_used + (int64_t)bytes + 16 <= s->total; if (room) s->dev_used += (int64_t)bytes + 16;
   pthread_mutex_unlock(&s->mu);
-  return b ? (char *)b + 16 : NULL;
+  int64_t asked = (int64_t)((bytes + 255) & ~(size_t)255); int ours = room && (!d->own || d->own(d, asked));   /* (V9a) the budget is asked as the drivers' backends ask it */
+  size_t *b = ours ? malloc(bytes + 16) : NULL; if (b) { b[0] = bytes; atomic_fetch_add(&s->allocs, 1); return (char *)b + 16; }
+  if (ours && d->own) d->own(d, -asked);
+  if (room) { pthread_mutex_lock(&s->mu); s->dev_used -= (int64_t)bytes + 16; pthread_mutex_unlock(&s->mu); }
+  return NULL;
 }
 static void sim_dev_free(pa_vec_device *d, void *p) {
   if (!p) return;
   sim_dev *s = sim_of(d); size_t *b = (size_t *)((char *)p - 16);
   pthread_mutex_lock(&s->mu); s->dev_used -= (int64_t)b[0] + 16; pthread_mutex_unlock(&s->mu);
+  if (d->own) d->own(d, -(int64_t)((b[0] + 255) & ~(size_t)255));
   free(b);
 }
 /* the device's queue */
@@ -685,6 +689,7 @@ static pa_oclc_runner text_runner_(sim_dev *s, const pa_vecbody *e, char *why, s
   }
   static const char *const strict[] = { "-DPA_OCLC_CHECK", "-fsanitize=signed-integer-overflow,shift", "-fsanitize-trap=all", NULL };
   pa_oclc_runner run = pa_oclc_build(s->text_dir, key, e->openclc, len, s->body_strict ? strict : NULL, 120.0, why, cap);
+  rmdir(s->text_dir); s->text_dir[0] = 0;   /* (its files went when the text was loaded; at once, because a loss that ends the program detaches nothing) */
   atomic_fetch_add(run ? &s->texts_built : &s->texts_refused, 1);
   s->texts[s->ntexts++] = (struct sim_text){ key, e->openclc, len, run };
   return run;
@@ -812,6 +817,7 @@ static void run_launch(sim_dev *s, pa_vec_launch *l) {
 static void lose(sim_dev *s);   /* (below: the loss) */
 static void serve_home(sim_dev *s) {   /* (V8a) the first of the moves home of ended launches run (the lock held before and behind) */
   sim_job *j = s->home_head; s->home_head = j->next; if (!s->home_head) s->home_tail = NULL;
+  { struct timespec m; clock_gettime(CLOCK_MONOTONIC, &m); s->job_mark = (double)m.tv_sec + (double)m.tv_nsec * 1e-9; }   /* (V9a) it begins now: under sim.sleep it takes its whole time also behind an idle device */
   pthread_mutex_unlock(&s->mu);
   run_job(s, j);
   pthread_mutex_lock(&s->mu); s->home_ran++; free(j); pthread_cond_broadcast(&s->idle);
@@ -1029,7 +1035,6 @@ static void sim_detach(pa_vec_device *d) {
     if (running) { pthread_detach(s->thread); s->started = 0; return; }   /* (its arenas stay mapped: it reads and writes them) */
     pthread_join(s->thread, NULL); s->started = 0;
   }
-  if (s->text_dir[0]) { rmdir(s->text_dir); s->text_dir[0] = 0; }   /* (V7c: its files went when each text was loaded) */
   int alive = 0, n = atomic_load(&s->narenas);
   for (int i = 0; i < n; i++) alive |= atomic_load(&s->arenas[i].alive);
   if (!alive) atomic_store(&s->used, 0);   /* (an arena still mapped keeps its slot: the fault handler may yet look) */

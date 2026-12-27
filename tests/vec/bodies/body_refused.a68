@@ -1,0 +1,8 @@
+COMMENT body_refused - (V9a) a loop whose launch the driver refuses behind its kernel, which it had taken.  The layer keeps the result's row and the launch's
+  memory for the kernel, which has not ended; the host computes the loop COMMENT
+BEGIN
+  INT n = 4000;
+  [] REAL r = DPAR FOR i TO n DO i * 0.5 + 1.0 OD;
+  REAL t := 0.0; FOR i TO n DO t +:= r[i] OD;
+  print ((fixed (t, 0, 1), newline))
+END

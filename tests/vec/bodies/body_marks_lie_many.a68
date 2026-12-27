@@ -1,0 +1,11 @@
+COMMENT body_marks_lie_many - (V9a) more marked iterations than a launch has room to list: the host does everything from the least on.  A driver that answers a
+  later least than one of the marks it lists (the CUDA stand-in's marks:9) is not believed: the host computes the loop, and every value is right COMMENT
+BEGIN
+  INT n = 200000;
+  VEC [1 : n] INT a; FOR i TO n DO a[i] := i OD;
+  [] INT r = DPAR FOR i TO n DO IF i MOD 10 = 0 THEN a[i] + ENTIER (REAL (i) * 1.0e19) MOD 1000003 ELSE a[i] FI OD;
+  INT wrong := 0;
+  FOR i FROM 10 BY 10 TO n DO IF r[i] /= a[i] + ENTIER (REAL (i) * 1.0e19) MOD 1000003 THEN wrong +:= 1 FI OD;
+  INT s := 0; FOR i TO n DO IF i MOD 10 /= 0 THEN s +:= r[i] FI OD;
+  print ((whole (wrong, 0), " ", whole (s, 0), newline))
+END

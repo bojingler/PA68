@@ -7,6 +7,18 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-27
 
+- **V9a**: a `DPAR FOR` loop reaches a device with shared memory (CUDA's) also where its rows are short or lie on the
+  heap: by copies, as a device with memory of its own always had them. Before, such a loop stayed on the host whatever
+  work it did. And of several devices each loop goes to the one that will have it done first, so that two tasks use two
+  devices, and a second device goes on when the first fails. `VEC` storage lies with the device that computes reals
+  exactly and reads its memory fastest, not with the first of the list. All that the drivers are asked for counts
+  against the budget, and is used again instead of given back while a device is busy. A lost device ends a program only
+  where the only copy of a value in use may have been there; with CUDA that was any value in shared memory. A loop that
+  would run too long for a system that ends long kernels (Windows; a card that drives a screen) is not launched there.
+  Two faults of 0.5.0 are repaired with it that gave a wrong value with status 0, seen on the simulated device and on
+  the stand-in for CUDA's driver, not on a card. A launch was given up as late, another task found the same device lost,
+  and the late launch wrote its result over a row made since. Or a driver refused a call behind a kernel that it had
+  taken. And a program that failed while a future nobody awaits began its first work on a device could end with a crash.
 - **X277d**: `sessionwait-check.py` removes the directories that the sessions it ends leave behind.
 - **X277c**: the reference interpreter's list of the calls of routines that a file keeps takes a call off when it has returned,
   as the compiled engines' does. It compared the names of two fields, which never are the same. No program could tell.

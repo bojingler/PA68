@@ -209,13 +209,14 @@ AMOUNTS = (("8M", 1), ("1.5G", 1), ("50%", 1), ("100%", 1), ("100.0%", 1), ("100
 
 def check_refused(s0, jobs):
     """(V8a0) memory refused at every early call of a verification: the device has a record that says so, and the tool ends by itself (what it had was
-    given back twice, and the C library ended it on the program's standard error)"""
+    given back twice, and the C library ended it on the program's standard error).
+    (V9a) One refusal alone is no reason to say no: what lies free goes back to the driver, which is asked again; it must refuse from that call on"""
     def one(job):
-        library, k = job
-        p = run_limited([os.path.join(s0, "pa68devices"), "--verify", library], 120, env=dict(os.environ, PA68_VEC_CACHE="off", PA68_FAKE_DRIVER="alloc:%d" % k)); said = p.stdout + p.stderr
-        if p.returncode not in (0, 1) or "free()" in said: fail(f"pa68devices --verify {library}, memory refused at call {k}: status {p.returncode}: {said[-200:]!r}")
-        if 2 <= k <= 4 and "failed: buffers of 8388608 bytes refused" not in said: fail(f"pa68devices --verify {library}, a buffer refused at call {k}: {said[-200:]!r}")
-    with ThreadPoolExecutor(max_workers=jobs) as pool: list(pool.map(one, [(l, k) for l in ("opencl", "cuda") for k in range(1, 9)]))
+        library, word, k = job
+        p = run_limited([os.path.join(s0, "pa68devices"), "--verify", library], 120, env=dict(os.environ, PA68_VEC_CACHE="off", PA68_FAKE_DRIVER="%s:%d" % (word, k))); said = p.stdout + p.stderr
+        if p.returncode not in (0, 1) or "free()" in said: fail(f"pa68devices --verify {library}, {word}:{k}: status {p.returncode}: {said[-200:]!r}")
+        if word == "alloc_from" and 2 <= k <= 4 and "failed: buffers of 8388608 bytes refused" not in said: fail(f"pa68devices --verify {library}, a buffer refused at call {k}: {said[-200:]!r}")
+    with ThreadPoolExecutor(max_workers=jobs) as pool: list(pool.map(one, [(l, w, k) for l in ("opencl", "cuda") for w in ("alloc", "alloc_from") for k in range(1, 9)]))
 
 
 def check_session(session_tool, s0, records, program, flags):

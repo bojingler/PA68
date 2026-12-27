@@ -69,14 +69,21 @@ decision D105).
 
 - [later] Bodies that stay on the host though a device could run them: one with a `SKIP` that is voided, without `--opt`;
   one that reads through a name chosen among several variables; one that takes a field of an element of a row of
-  structures (`f OF s[i]`); and one that asks `LWB`, `UPB` or `ELEMS` of a row
-  variable (the variable is copied to the heap for it, beyond the reach of a device that shares memory).
+  structures (`f OF s[i]`).
+- [later] Loops that a device with shared memory gets by copies though they could run in place: the body asks `LWB`, `UPB`
+  or `ELEMS` of a row variable, which is copied to the heap for it; or one short row stands beside long ones, and could be
+  copied alone.
 - [later] Behind V8h: a `VEC` row that loops in two routines read is made on the heap, since the table of sites has one place
-  for a row's readers, so no device that shares memory computes either loop; so it is for a loop inside another loop's
-  body, and with `--opt` for the copies of one routine that is handed several others. Two loops over one row are the
+  for a row's readers, so a device that shares memory computes both loops by copies; so it is for a loop inside another
+  loop's body, and with `--opt` for the copies of one routine that is handed several others. Two loops over one row are the
   ordinary program.
-- [later] A row on the stack is out of a device's reach also where the device has memory of its own and the layer copies
-  what it reads: the elements could be packed from there, as those on the heap are, since the creator of the loop waits.
+- [later] A row on the stack is out of every device's reach, though the layer copies what lies on the heap: the elements
+  could be packed from the stack as well, since the creator of the loop waits.
+- [later] A loop beyond the longest launch that a device's system allows (`limits.launch_time`) could be cut into launches.
+  What such a system leaves of rows in shared memory when it ends a kernel (Linux, the card drives a screen) is not known.
+- [later] A driver that hands over fewer of a loop's marks than its kernel counted is not told. The kernel could add a mixed
+  value of every marked number into the head's fourth word, which is free, and the host sum the list again. It must be
+  no plain sum: two marks moved against each other leave that as it was.
 - [later] Two checks of the runtime: `tests/native/pool_test.c` waits for good now and then on a busy machine
   (`check_settle`: the main thread begins a collection while the future that holds its look has not been told to poll),
   and fails there with 128 workers (`check_stale`: its blockers have not all begun after a bounded number of polls);
@@ -86,8 +93,8 @@ decision D105).
   device's has: buffers that are never given back are told by no generated program, nor by the checks of bodies.
 - [0.6.0] V8: the precision of every mode on devices: `**` and the correctly rounded functions, FP8 and FP4. (The host
   computes the iterations a device marks, and those alone.)
-- [0.6.0] V9: several devices: division with budgets, joining, read copies, moves and eviction across devices, two
-  libraries at once, a device lost among several (the scheduler's part, D90). V10: the documents, the conformance
+- [0.6.0] V9: several devices: one loop divided among them, by copies; one shared memory over several of them, with read
+  copies, moves and eviction across devices (the scheduler's part, D90). V10: the documents, the conformance
   statement's rows of `VEC`, the skill, the nightly's configurations.
 - [0.6.0] V8h, behind V9: a loop's choice learns from whole turns. What a turn with a device took, from the loop's begin to
   its end (the launch, the moves home, the marked iterations, and what the next turn pays for them), is kept for the loop

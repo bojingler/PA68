@@ -1,5 +1,5 @@
 pa68 device record 1
-# (V8e) two devices with shared memory: the first's moves take a twentieth of a second though it says otherwise, the second has a faster bus
+# (V8e) two devices with shared memory: the first's moves take a twentieth of a second though it says otherwise, the second has a faster bus; the second's launches take longer to begin, so that the loop goes to the first
 [device]
 name = sim two, the first
 uuid = 5049a000-0070-0000-0000-000000000031
@@ -36,7 +36,7 @@ binary64 = native
 binary32.denormals = yes
 binary32.div = correct
 sim.bodies = openclc
-rate.launch_lat = 1e-5
+rate.launch_lat = 1e-4
 rate.copy_in_bw = 2.5e10
 rate.copy_out_bw = 1e10
 rate.device_bw = 1e12

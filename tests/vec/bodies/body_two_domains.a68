@@ -1,0 +1,11 @@
+COMMENT body_two_domains - (V9a) a row in the shared memory of each of two devices, the second's the result of an operation of the library, and a loop that reads both:
+  no device has them all, so it goes by copies, and both rows are asked home COMMENT
+ACCESS ROWS
+BEGIN
+  INT n = 15000;
+  VEC [1 : n] REAL v; FOR i TO n DO v[i] := i OD;
+  [] REAL w = v * 0.5;
+  [] REAL r = DPAR FOR i TO n DO v[i] - w[i] OD;
+  REAL t := 0.0; FOR i TO n DO t +:= r[i] OD;
+  print ((fixed (t, 0, 1), newline))
+END

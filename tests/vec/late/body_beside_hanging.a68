@@ -1,0 +1,23 @@
+COMMENT body_beside_hanging.a68: a future's short loop runs on the first device and never ends.  The loops that follow go to the second,
+  a hundredth as fast: what the model foresaw for the short one is a fraction of the difference, but the first device has shown no
+  sign of life for half a second.  And a row of theirs lies on the first since the first loop: it comes home beside the launch that
+  hangs.  Nobody awaits the future COMMENT
+BEGIN
+  PURE PROC (INT32) INT32 usleep = NEST PURE C "usleep";
+  INT n = 30000;
+  VEC [1 : n] REAL v; FOR i TO n DO v[i] := i OD;
+  HEAP [1 : n] REAL h; FOR i TO n DO h[i] := 5 OD;
+  PURE PROC turn = (INT k) REAL:
+    BEGIN HEAP [1 : 2000] REAL x; FOR i TO 2000 DO x[i] := i + k OD;
+          [] REAL r = DPAR FOR i TO 2000 DO x[i] * 2.0 + 1.0 OD; REAL t := 0.0; FOR i TO 2000 DO t +:= r[i] OD; t END;
+  [] REAL first = DPAR FOR i TO n DO v[i] * 2.0 + 1.0 OD;
+  FUT REAL other = ASYNC (turn (1));
+  INT slept = LENG usleep (SHORTEN 500000);
+  REAL t := 0.0;
+  FOR q TO 6 DO
+    [] REAL r = DPAR FOR i TO n DO v[i] - h[i] * q OD;
+    FOR i TO n DO t +:= r[i] OD
+  OD;
+  REAL f := 0.0; FOR i TO n DO f +:= first[i] OD;
+  print ((fixed (f, 0, 1), " ", fixed (t, 0, 1), " ", whole (slept, 0), newline))
+END

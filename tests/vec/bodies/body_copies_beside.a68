@@ -1,0 +1,16 @@
+COMMENT body_copies_beside.a68: the rows of loops by copies are read by a device while the loops' creators wait.  Every loop has rows of
+  its own on the heap, which nothing names behind it, and two units make them side by side with a future that allocates all the time: a
+  collection that took a waiting creator's rows would give their storage to the next ones, which hold other values COMMENT
+BEGIN
+  INT n = 12000;
+  PURE PROC row = (INT k) [] REAL: BEGIN HEAP [1 : n] REAL a; FOR i TO n DO a[i] := i + k OD; a END;
+  PURE PROC turn = (INT k) REAL:
+    BEGIN [] REAL a = row (k), b = row (2 * k);
+          [] REAL r = DPAR FOR i TO n DO a[i] * 2.0 - b[n + 1 - i] OD;
+          REAL t := 0.0; FOR i TO n DO t +:= r[i] OD; t
+    END;
+  FUT INT other = ASYNC (INT k := 0; TO 400 DO [] REAL a = row (- k); k +:= (a[1] > 1.0 | 2 | 1) OD; k);
+  STRUCT (REAL a, b) t = DPAR (BEGIN REAL s := 0.0; FOR k TO 6 DO s +:= turn (k) OD; s END,
+                               BEGIN REAL s := 0.0; FOR k FROM 7 TO 12 DO s +:= turn (k) OD; s END);
+  print ((fixed (a OF t, 0, 1), " ", fixed (b OF t, 0, 1), " ", whole (AWAIT other, 0), newline))
+END

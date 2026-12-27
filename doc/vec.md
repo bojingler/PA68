@@ -110,7 +110,16 @@ each with one of its threads. A few pieces stay on the processor, whose threads 
   pieces that fit; a loop is not.
 - The device is faster by the measured facts, with the moves counted.
 
-Short rows therefore stay on the processor.
+Short rows therefore stay on the processor, unless a loop does much work on them.
+
+### Several devices
+
+Each loop goes to the device that is expected to have it done first, with what that device has to do already.
+
+So the loops of several tasks run on several devices, and a second device goes on when the first one fails.
+
+`VEC` storage lies with one device: one that computes reals exactly, and of these the fastest. The library's operations on
+such rows are computed there.
 
 ### When none is chosen
 
@@ -126,6 +135,11 @@ of the program.
 | a parameter of a `PURE PROC` that only reads it in place | on a device |
 | a parameter of any other routine | on the processor: it is a copy |
 | a trim, `a[1 : n]` | on the processor: it is a copy |
+
+A loop is less strict: it may read rows of the heap, and copies, too. The device then gets a copy of them, which the
+estimate of its time counts.
+
+Only a local row, declared without `HEAP` or `VEC`, is out of its reach.
 
 ## Attaching devices
 
@@ -190,7 +204,7 @@ The first program that meets a device has `pa68devices` verify and measure it, a
 |---|---|
 | `UUID-LIBRARY.record` | a device, as one library shows it |
 | `UUID.record` | a simulated device |
-| `host.record` | the processor |
+| `host.record` | the processor: its rates with one thread and with more |
 | `host.preliminary` | the processor, while other programs kept it busy |
 
 They are measured again when the driver or PA/68 changes. `PA68_VEC_CACHE=off` keeps no file.

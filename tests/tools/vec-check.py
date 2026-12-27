@@ -43,6 +43,8 @@ QUICK = {"PA68_MEASURE_NS": "1", "PA68_CHUNK_NS": "1"}   # (the review of V7b: a
 AS_PROGRAMS = "its loops are long enough for any host: the first chunk and the offer as programs have them"
 MEASURED = "the model needs what an iteration costs, which a first chunk of one does not tell"
 TIMES = (("loops look cheap", {"PA68_MEASURE_NS": "50000", "PA68_CHUNK_NS": "200000"}), ("loops look dear", QUICK))
+COUNTED = {"PA68_WORKERS": "1", "PA68_MEASURE_NS": "100000", "PA68_CHUNK_NS": "200000"}   # (V9a: the model counts what a device does, and measures what the host takes: a tenth of a millisecond
+# of each loop, for in less the first pages of the result are most of it; such a test's loops are twice and more on their side)
 def has_loops(src, seen={}):
     if src not in seen: seen[src] = re.search(r"\bDPAR\s+FOR\b", open(src, encoding="utf-8").read()) is not None
     return seen[src]
@@ -59,10 +61,11 @@ ALL = ["ops", "noreal", "fail_overflow", "fail_division", "fail_sum", "fail_late
 # (V7b) the bodies of DPAR FOR loops (tests/vec/bodies): taken by a device that runs them (sim.bodies = host), given back by the flag
 BODIES_OK = ["body_map", "body_rows", "body_short", "body_int", "body_nest", "body_short_mixed"]
 MARKS = ["body_marks", "body_marks_lie", "body_marks_fail", "body_marks_dear", "body_marks_beside", "body_marks_lost", "body_marks_home", "body_marks_slow"]   # (V8a)
+COPIES = ["body_copies", "body_copies_beside", "body_two_tasks"]   # (V9a)
 BODIES_FLAG = ["body_fail_last", "body_fail_mid", "body_fail_on", "body_nan", "body_overflow"]
 # (V7c, the review of V7c: F3) what becomes of every loop of a program run by its text: the report's line "bodies N: ...", whole.
-# In shared memory a row named otherwise than by subscripts (a bound, a trim held by an identity) is the body's copy on the heap,
-# which no shared domain holds (X82): those loops are "a row no device reaches" there and done where the layer copies (M0)
+# A row named otherwise than by subscripts (a bound, a trim held by an identity) is the body's copy on the heap, which no shared
+# domain holds (X82): (V9a) a device with shared memory takes those loops by copies, as one with memory of its own does
 TEXT_BODIES = dict({p: "1: 1 done on a device;" for p in ["body_map", "body_short", "body_int", "body_round32"]}, body_short_mixed="2: 2 done on a device;",
                    # (V8a) the iterations a text would not give: the host computes these alone where a launch has room for them all
                    **{p: "1: 1 given back by the flag;" for p in ["body_fail_on", "body_nan", "body_leng_bits"]},
@@ -74,26 +77,22 @@ TEXT_BODIES = dict({p: "1: 1 done on a device;" for p in ["body_map", "body_shor
                    body_rows="2: 2 done on a device;", body_rows_empty="2: 2 done on a device;", body_nest="4: 4 done on a device;",
                    body_over_min="3: 3 done on a device;", body_short_wrap="3: 3 done on a device;",
                    body_over_checked="3: 2 done on a device; 1 done but for marked iterations;", body_entries="70: 70 done on a device;",
-                   body_rows2d="3: 1 done on a device; 2 a row no device reaches;", body_rows3d="3: 1 done on a device; 2 a row no device reaches;",
+                   body_rows2d="3: 3 done on a device;", body_rows3d="3: 3 done on a device;",
+                   body_copies="5: 5 done on a device;", body_copies_beside="12: 12 done on a device;", body_two_tasks="20: 20 done on a device;",   # (V9a)
                    # (V7d) every operation, size and mode a body may have, a loop each (gen_forms.py's; the second program with every check on)
                    body_forms="39: 39 done on a device;", body_forms_checked="8: 8 done on a device;",
                    # (V8b) the operations of 128 bits, the shifts and places of bits of every size (a trim is asked for its bounds)
-                   body_forms_wide="12: 11 done on a device; 1 a row no device reaches;", body_forms_wide_checked="1: 1 done on a device;",
-                   body_wide_mixed="5: 4 done on a device; 1 a row no device reaches;",
+                   body_forms_wide="12: 12 done on a device;", body_forms_wide_checked="1: 1 done on a device;",
+                   body_wide_mixed="5: 5 done on a device;",
                    body_names="7: 7 done on a device;", body_cancel=None,
                    body_blank="6: 6 done on a device;",   # (X259d) values nobody gave: the zero pattern, a blank for a character
                    # (X259b) without the optimiser and with it: a variable declared without a value has its pattern stored by the
                    # optimiser alone, and a device takes a body only where every path writes what it reads
                    body_afresh=("1: 1 done on a device;", "8: 8 done on a device;"))
-TEXT_BODIES_M0 = dict(TEXT_BODIES, body_rows2d="3: 3 done on a device;", body_rows3d="3: 3 done on a device;", body_forms_wide="12: 12 done on a device;",
-                      body_wide_mixed="5: 5 done on a device;")
-# (V8g) loops that are handed routines: which of them the launch finds a text for, whole, and why the others stay.  In shared memory a
-# row that a routine reads, or that a parameter names, is a copy on the heap; with memory of its own a device reaches what is on the heap
+# (V8g) loops that are handed routines: which of them the launch finds a text for, whole, and why the others stay.  A row
+# that a routine reads, or that a parameter names, is a copy on the heap: (V9a) a device with shared memory takes such a loop by copies
 HANDED = ["body_handed", "body_handed_env", "body_handed_many", "body_handed_tasks", "body_handed_fail", "body_handed_none", "body_handed_formats", "body_handed_ones", "body_handed_twelve", "body_handed_ends", "body_handed_wide", "handed", "handed_calls"]
-TEXT_BODIES.update(body_handed="28: 11 done on a device; 17 a row no device reaches;", body_handed_env=("19: 6 done on a device; 13 a row no device reaches;", "19: 2 done on a device; 17 a row no device reaches;"),
-                   body_handed_many=("104: 104 done on a device;", "104: 64 done on a device; 40 a row no device reaches;"), body_handed_tasks="96: 96 a row no device reaches;",
-                   body_handed_fail=("3: 1 done but for marked iterations; 2 a row no device reaches;", "3: 3 a row no device reaches;"), body_handed_none="2: 2 done on a device;", body_handed_formats="4: 4 done on a device;", body_handed_ones="72: 72 done on a device;", body_handed_twelve="2: 2 done on a device;", body_handed_ends="5: 1 done on a device; 4 a row no device reaches;", body_handed_wide="4: 4 done on a device;", handed=None, handed_calls=None)
-TEXT_BODIES_M0.update(body_handed="28: 28 done on a device;", body_handed_env="19: 19 done on a device;", body_handed_many="104: 104 done on a device;", body_handed_tasks="96: 96 done on a device;",
+TEXT_BODIES.update(body_handed="28: 28 done on a device;", body_handed_env="19: 19 done on a device;", body_handed_many="104: 104 done on a device;", body_handed_tasks="96: 96 done on a device;",
                       body_handed_fail="3: 1 done on a device; 2 done but for marked iterations;", body_handed_none="2: 2 done on a device;", body_handed_formats="4: 4 done on a device;", body_handed_ones="72: 72 done on a device;", body_handed_twelve="2: 2 done on a device;", body_handed_ends="5: 5 done on a device;", body_handed_wide="4: 4 done on a device;", handed=("10: 10 done on a device;", "11: 11 done on a device;"),
                       handed_calls=("9: 9 done on a device;", "11: 11 done on a device;"))
 # (the review of V8g, F1) the host form runs the loop's own code, which reaches what the routines read through a frame: it takes no such loop.
@@ -119,13 +118,15 @@ HANDED_SAID = {   # what the report says besides: without the optimiser, with it
                       handed_why(6, 70, r" calls the routine at \S*:30:16: an operation of the standard environment no device does \(sin\)")],
                      [handed_line(8, 2), handed_why(6, 70, r" calls the routine down at \S*:25:20: it calls itself"),
                       handed_why(6, 70, r" calls the routine at \S*:30:16: an operation of the standard environment no device does \(sin\)")])}
+TEXT_BODIES_M0 = TEXT_BODIES
+HANDED_LOST = {"body_handed_tasks": "96: 95 done on a device; 1 a device was lost;", "body_handed_env": "19: 18 done on a device; 1 a device was lost;"}   # (V9a)
+HANDED_LATE = {"body_handed_tasks": "96: 95 done on a device; 1 a device did not end in time;", "body_handed_env": "19: 18 done on a device; 1 a device did not end in time;"}
 def line_of_bodies(entry, opt): return entry[bool(opt)] if isinstance(entry, tuple) else entry   # (a pair: without the optimiser, with it)
 FORMS = ["body_forms", "body_forms_checked", "body_forms_wide", "body_forms_wide_checked", "body_wide_mixed", "body_names", "body_blank", "body_afresh"]
 def configs():   # ((V7c, the review's F3) the configurations of the text forms count every loop of their programs)
     cs = configs_listed()
     for c in cs:
-        if c.name.startswith("bodies by their text") and c.counts is None and "refused" not in c.name and "model gives" not in c.name:
-            c.counts = TEXT_BODIES_M0 if c.record == "body_oclc_copies" else TEXT_BODIES
+        if c.name.startswith("bodies by their text") and c.counts is None and "refused" not in c.name and "model gives" not in c.name: c.counts = TEXT_BODIES
     return cs
 BODY_DONE = r"bodies \d+:.* [1-9]\d* done on a device"; BODY_FLAG = r"bodies \d+:.* [1-9]\d* (?:given back by the flag|done but for marked iterations)"; BODIES = r"pa68 vec: bodies \d+:"
 LOST = (71, r"error F-resource-exhaustion: the device that held these values was lost")
@@ -146,15 +147,17 @@ def configs_listed():
         Config("bodies by their text", "body_oclc", BODIES_OK + ["body_over_min", "body_short_wrap", "body_round32", "body_rows2d", "body_rows3d", "body_rows_empty"], tune="always", want={"native": [BODY_DONE, r"launches' faults 0;"]}, never={"c": [BODIES]},
                log_want={"native": [r"^pa68 sched: body k=[1-9]"]}),
         # (V8g) loops that are handed routines, the text of each put together at the launch: every form, few and many workers, the stress
-        *[Config("bodies by their text, handed routines, %s, %s workers%s" % (r, w, ", the collector's stress" if g else ""), r, HANDED if r == "body_oclc_copies" else HANDED[:11], tune="always",
-                 counts=TEXT_BODIES_M0 if r == "body_oclc_copies" else UNTAKEN if r == "body" else None,
+        *[Config("bodies by their text, handed routines, %s, %s workers%s" % (r, w, ", the collector's stress" if g else ""), r, HANDED[:11] if r == "body" else HANDED, tune="always",
+                 counts=UNTAKEN if r == "body" else TEXT_BODIES,
                  env=dict(QUICK, PA68_WORKERS=w, **({"PA68_GC": "stress,poison"} if g else {})), paths=("native",), limit=600)
           for r, w, g in (("body_oclc", "4", 0), ("body_oclc", "128", 0), ("body_oclc", "4", 1), ("body_oclc_copies", "1", 0), ("body_oclc_copies", "4", 0), ("body_oclc_copies", "128", 0), ("body_oclc_copies", "4", 1), ("body_strict", "4", 0), ("body", "4", 0))],
         # (V8g) the work of the routines counts with the loop's own where the model decides
-        Config("the model and the work of a routine that is handed to a loop", "body_integers", ["body_handed_model"], tune="model", env={"PA68_WORKERS": "1"}, paths=("native",),
+        Config("the model and the work of a routine that is handed to a loop", "body_integers", ["body_handed_model"], tune="model", env=dict(COUNTED), paths=("native",),
                counts={"body_handed_model": "2: 1 done on a device; 1 the model chose the host;"}),
         # (V8g) the formats that the routines need count with the loop's own, whichever of them is handed to it
         Config("bodies: a device without the formats of a routine", "body_oclc_b32", ["body_handed_formats"], tune="always", counts={"body_handed_formats": "4: 2 done on a device; 2 no device does it exactly;"}, env=QUICK, paths=("native",)),
+        Config("bodies: a device with shared memory without the formats of a routine", "body_shared_b32", ["body_handed_formats"], tune="always,min_shared=0", counts={"body_handed_formats": "4: 2 done on a device; 2 no device does it exactly;"},
+               env=QUICK, paths=("native",), want={"native": [r"results made in shared memory 2,"]}),   # (V9a: asked again for what is put together)
         # (V8g) what a routine reads is kept with a launch that was given up, and nothing of a frame is read behind the launch
         # (the review, F1: on the forms that run a text; body_handed_gone gives the storage of the frames that ended other contents, by four
         # million blocks: too many for a collection at each)
@@ -197,8 +200,8 @@ def configs_listed():
         # (in shared memory too: a loop kept for that reason alone still has its result made where the device reaches it)
         Config("the model and a loop that comes back, shared memory", "body_oclc", ["body_marks_model"], tune="model", env={"PA68_WORKERS": "1"}, paths=("native",),
                want={"native": [r"bodies 32: 1[2-6] done on a device; [1-8] given back by the flag; \d+ the model chose the host;"]}),
-        # (V8b) what a device has to do more of than the host for a value of 128 bits, and for a quotient of any size, counts at the device's rates alone: the quotients stay
-        Config("the model and integers of 128 bits", "body_integers", ["body_wide_model"], tune="model", env={"PA68_WORKERS": "1"}, paths=("native",),
+        # (V8b) what a device has to do more of than the host for a value of 128 bits, and (V8g0) for a quotient of any size, counts at the device's rates: the quotients stay
+        Config("the model and integers of 128 bits", "body_integers", ["body_wide_model"], tune="model", env=dict(COUNTED), paths=("native",),
                want={"native": [r"bodies 4: 2 done on a device; 2 the model chose the host;"]}),
         # (lost while the first of the three moves is under way, the next refused; and while the last is, which its wait alone tells)
         *[Config("a device lost when the marked parts of a result come home%s" % w, r, ["body_marks_lost"], tune="always", paths=("native",),
@@ -238,6 +241,116 @@ def configs_listed():
                env={"PA68_WORKERS": "4", "PA68_GC": "stress,poison"}, paths=("native",), limit=600),
         Config("bodies by their text, copies, the collector's stress", "body_oclc_copies", ["body_map", "body_rows", "body_fail_mid"], tune="always",
                env={"PA68_WORKERS": "4", "PA68_GC": "stress,poison"}, paths=("native",), limit=600),
+        # (V9a) a device with shared memory by copies: rows of the heap, rows too short for it, rows that lie on the device and come
+        # home first, by moves (the host's own first iterations meet two granules there, the copies none); a device with memory of
+        # its own; other tasks that allocate while the rows are read; more than one worker, and one
+        *[Config("bodies by their text, by copies%s" % w, r, COPIES, tune="always", env=dict(e, **QUICK), paths=("native",), limit=600, want={"native": [BODY_DONE] + h},
+                 log_want={"native": [r"^pa68 sched: on tag=\d+ dev=0 copies=1 "]}, self_test="a loop's" if r == "body_oclc" and not e else None)
+          for r, w, e, h in (("body_oclc", "", {}, []), ("body_strict", ", strict", {}, []), ("body_oclc_copies", ", memory of its own", {}, []),
+                             ("body_oclc", ", 1 worker", {"PA68_WORKERS": "1"}, []), ("body_oclc", ", 128 workers", {"PA68_WORKERS": "128"}, []),
+                             ("body_oclc", ", the collector's stress", {"PA68_WORKERS": "4", "PA68_GC": "stress,poison"}, []),
+                             ("body_oclc_copies", ", memory of its own, the collector's stress", {"PA68_WORKERS": "4", "PA68_GC": "stress,poison"}, []))],
+        Config("bodies by their text, by copies, what lies on the device comes home first", "body_oclc", ["body_copies"], tune="always", env=QUICK, paths=("native",),
+               want={"native": [r"host faults 2 ", r"results made in shared memory 1,"]}, log_want={"native": [r"^pa68 sched: rows-home tag=\d+ dev=0 k=[1-9]", r"^pa68 sched: home-part ", r"^pa68 sched: prefetch .* why=host_part"]}),
+        # (the buffers of a launch count: granules go home for them; and a row that lies on a device whose moves take longer than launch_limit:
+        # the host does the loop)
+        Config("bodies by their text, by copies, granules make room for buffers", "body_oclc", ["body_copies"], tune="always", env=dict(QUICK, PA68_VEC_MEMORY="1M"), paths=("native",),
+               log_want={"native": [r"^pa68 sched: plan k=\d+ dev=0 w= .* own=\d+$", r"^pa68 sched: case k=\d+ evict "]}),
+        Config("bodies by their text, by copies, marked iterations", "body_oclc", ["body_marks", "body_marks_fail", "body_marks_beside"], tune="always,min_shared=100000000", env=QUICK, paths=("native",), limit=600,
+               want={"native": [BODY_FLAG, r"results made in shared memory 0,"]}),
+        Config("bodies by their text, by copies, buffers beyond the budget", "body_oclc", ["body_copies"], tune="always", env=dict(QUICK, PA68_VEC_MEMORY="400K"), paths=("native",),
+               want={"native": [r"bodies 5: 1 done on a device; 4 beyond the budget;"]}, counts={"body_copies": "5: 1 done on a device; 4 beyond the budget;"}),
+        Config("bodies by their text, by copies, rows that come home too late", "body_slowmove", ["body_copies"], tune="always,launch_limit=0.01", env=QUICK, paths=("native",),
+               want={"native": [r"[1-9]\d* a device did not end in time;"]}, never={"native": [r"set aside: "]}, counts={"body_copies": None}),
+        # (a row on a data stack is not copied: nothing would keep it for a launch that is given up)
+        *[Config("bodies by their text, by copies, a local row%s" % w, r, ["body_local"], tune="always,min_shared=0", env=QUICK, paths=("native",),
+                 want={"native": [r"bodies \d+:.* [1-9]\d* a row no device reaches"]}, never={"native": [BODY_DONE]}, counts={"body_local": "8: 8 a row no device reaches;"}) for w, r in (("", "body_oclc"), (", memory of its own", "body_oclc_copies"), (", two devices", "body_two"))],
+        # (a device without memory of its own has no copies; a loop that the model keeps from a device by copies says nothing of the same loop
+        # over rows that lie there, whose next result is then made in shared memory: none is noted)
+        Config("bodies by their text, by copies, no memory of its own", "body_noown", ["body_copies"], tune="always", env=QUICK, paths=("native",),
+               want={"native": [r"bodies 5: 1 done on a device; 4 a row no device reaches;"]}, counts={"body_copies": "5: 1 done on a device; 4 a row no device reaches;"}),
+        Config("bodies by their text, by copies, the model gives the host every loop", "body_oclc", ["body_copies"], tune="model,margin=1e9", env=QUICK, paths=("native",),
+               want={"native": [r"bodies 5: 5 the model chose the host;", r"loops the model gave the host noted 0 "]}),
+        # (V9a) a system that ends long launches (here, by the record, those beyond 0.03 ms): the loops that the model puts beyond it are not
+        # launched there, whatever offload says; another device without such a bound takes them
+        *[Config("bodies by their text, a bound on a launch's time%s" % w, "body_watch", ["body_copies"], tune=t, env=QUICK, paths=("native",),
+                 want={"native": [r"bodies 5: 1 done on a device; 4 longer than a launch may take there;"]}, counts={"body_copies": "5: 1 done on a device; 4 longer than a launch may take there;"})
+          for w, t in (("", "always"), (", by the model", "model,margin=1e-9"))],
+        Config("two devices: the first with a bound on a launch's time", "body_two_watch", ["body_copies"], tune="always", env=QUICK, paths=("native",),
+               want={"native": [r"bodies 5: 5 done on a device;", r"done on device sim 0: 1\n", r"done on device sim 1: 4\n"]}, counts={"body_copies": "5: 5 done on a device;"}),
+        # (the runs on two cards) a body with a loop of its own: the profile counts that once, so the host's measured time and its rates say how long it takes
+        *[Config("bodies by their text, a loop of its own, %s" % w, r, ["body_steps"], tune=t, env=QUICK, paths=("native",), want={"native": [c]}, counts={"body_steps": None})
+          for w, r, t, c in (("longer than a launch may take", "body_watch_steps", "always", r"bodies 1: 1 longer than a launch may take there;"),
+                             ("short enough", "body_watch_long", "always", r"bodies 1: 1 done on a device;"), ("short enough, by the model", "body_watch_long", "model", r"bodies 1: 1 done on a device;"),
+                             ("the host's rates not known", "body_watch_unknown", "always", r"bodies 1: 1 longer than a launch may take there;"),
+                             ("the host slower than its rates", "body_watch_plain", "always", r"bodies 1: 1 longer than a launch may take there;"))],
+        # (the second look at V9a) a body without one: the count says how long it takes, however slow the host is at it
+        Config("bodies by their text, no loop of their own, the host slower than its rates", "body_watch_plain", ["body_refused"], tune="always", env=QUICK, paths=("native",),
+               want={"native": [r"bodies \d+: \d+ done on a device;"]}, never={"any": [r"longer than a launch may take"]}, counts={"body_refused": "1: 1 done on a device;"}),
+        # (the review of V9a) what the library leaves to the host is no sign of life of a device; what the layer alone keeps is no value of the program's; what a
+        # lost device held and nobody lost lies at home; a move home whose rate is not known does not keep the others from being asked
+        Config("two devices: a launch on the first never ends, and the library's sums stay on the host", "body_two_quiet", ["body_alive"], tune="model,launch_limit=1000", env=dict(QUICK, PA68_WORKERS="4"),
+               paths=("native",), limit=60, want={"native": [r"done on device sim 1: 4\n"]}, never={"native": [r"set aside: ", r"done on device sim 0: "]}, counts={"body_alive": None},
+               log_want={"native": [r"^pa68 sched: off tag=\d+ dev=0 at=\d+ ended=0$"]}),
+        # (V9a) a device that is lost behind what was queued before: the launch given up as late runs still, and copies its result home into its own row
+        Config("a launch given up as late, on a device that another task finds lost before it has run", "body_late_lost", ["body_late_reused"], tune="always,launch_limit=0.3", env=dict(QUICK, PA68_WORKERS="4", PA68_VEC_MEMORY="64M"),
+               paths=("native",), limit=60, want={"native": [r"bodies 2: 1 a device did not end in time; 1 a device was lost;", r"offer stopped waiting: 2, "]}, counts={"body_late_reused": None}),
+        Config("two devices: the second is lost with a row that the layer alone keeps", "body_two_kept", ["body_kept_lost"], tune="always,launch_limit=0.3", env=dict(QUICK, PA68_WORKERS="4"), paths=("native",), limit=60,
+               want={"native": [r"bodies 3: 1 done on a device; 1 a device did not end in time; 1 a device was lost;"]}, counts={"body_kept_lost": None}, log_want={"native": [r"^pa68 sched: lost-home dev=1$"]}),
+        Config("two devices: loops behind the loss of the first, over what it held", "body_two_lost_next", ["body_lost_next"], tune="always", env=QUICK, paths=("native",),
+               want={"native": [r"bodies 6: 5 done on a device; 1 a device was lost;", r"done on device sim 1: 4\n"]}, counts={"body_lost_next": None}, log_want={"native": [r"^pa68 sched: lost-home dev=0$"]}),
+        Config("two devices: a row on each, a rate not known", "body_two_unknown", ["body_two_domains"], tune="always", env=QUICK, paths=("native",),
+               want={"native": [r"bodies 1: 1 done on a device;"]}, counts={"body_two_domains": None}, log_want={"native": [r"^pa68 sched: rows-home tag=\d+ dev=0 ", r"^pa68 sched: rows-home tag=\d+ dev=1 ", r"^pa68 sched: on tag=\d+ dev=0 copies=1 "]}),
+        Config("two devices: tasks whose loops need buffers all the while", "body_two", ["body_buffers"], tune="always", env=dict(QUICK, PA68_WORKERS="16", PA68_VEC_MEMORY="1M"), paths=("native",),
+               counts={"body_buffers": None}, never={"native": [r"set aside: "]}, log_want={"native": [r"^pa68 sched: own dev=\d bytes=\d+ held=\d+ -> ok$"]}),
+        # (V9a) two devices.  One task has the first of two equal ones, always; four tasks have both; a buffer the first refuses, a
+        # launch it fails (VEC storage goes to the second from there on), a launch it is lost at: the second goes on
+        Config("two devices: one task", "body_two", BODIES_OK + BODIES_FLAG + ["body_copies", "body_rows2d", "body_rows3d"], tune="always", env=QUICK, paths=("native",),
+               counts=dict(TEXT_BODIES), log_want={"native": [r"^pa68 sched: choose tag=\d+ asked=0 at=\d+ of=0:[pc]:\S+,1:c:\S+ -> dev=0$"]}, log_never={"native": [r"^pa68 sched: choose .* -> dev=1$"]}),
+        *[Config("two devices: four tasks%s" % w, r, ["body_two_tasks", "body_copies_beside"], tune="always", env=dict(QUICK, **e), paths=("native",), limit=600, counts=TEXT_BODIES,
+                 want={"native": [r"done on device sim 0: [1-9]", r"done on device sim 1: [1-9]"]}, self_test="a loop's" if w == "" else None)
+          for r, w, e in (("body_two_busy", "", {"PA68_WORKERS": "8"}), ("body_two_busy", ", 128 workers", {"PA68_WORKERS": "128"}), ("body_two_copies", ", memory of their own", {"PA68_WORKERS": "8"}),
+                          ("body_two_busy", ", the collector's stress", {"PA68_WORKERS": "8", "PA68_GC": "stress,poison"}))],
+        *[Config("two devices: four tasks, each device's budget holds one loop's buffers%s" % w, r, ["body_two_tasks"], tune="always", env=dict(QUICK, PA68_WORKERS="8", PA68_VEC_MEMORY=m),
+                 paths=("native",), counts={"body_two_tasks": None}, want={"native": [r"done on device sim 0: [1-9]", r"done on device sim 1: [1-9]"]}, never={"native": [r"memory refused", r"set aside: "]},
+                 log_want={"native": [l]})
+          for r, w, m, l in (("body_two_copies", ", memory of their own", "500K", r"^pa68 sched: room tag=\d+ dev=\d own=\d+ held=\d+ -> none$"), ("body_two_busy", "", "512K", r"^pa68 sched: case k=\d+ beyond"))],
+        Config("two devices: the first refuses a buffer", "body_two_refuse", ["body_copies", "body_two_tasks"], tune="always", env=QUICK, paths=("native",), counts=TEXT_BODIES,
+               never={"native": [r"set aside: "]}, log_want={"native": [r"^pa68 sched: choose tag=\d+ asked=0x1 at=\d+ of=\S+ -> dev=1$"]}),
+        Config("two devices: the first fails", "body_two_fail", ["body_copies", "body_two_tasks", "body_copies_beside"], tune="always", env=QUICK, paths=("native",), counts=TEXT_BODIES,
+               want={"native": [r"set aside: a computation failed on it", r"done on device sim 0: 2", r"done on device sim 1: [1-9]"]}, log_want={"native": [r"^pa68 sched: placing dev=1$"]}),
+        Config("two devices and a third: the first fails, and VEC storage goes to the faster of the rest", "body_three_fail", ["body_copies", "body_two_tasks"], tune="always", env=QUICK, paths=("native",), counts=TEXT_BODIES,
+               want={"native": [r"set aside: a computation failed on it", r"done on device sim 0: 2"]}, log_want={"native": [r"^pa68 sched: placing dev=1$"]}, log_never={"native": [r"^pa68 sched: placing dev=[02]$"]}),
+        Config("two devices: the first is lost", "body_two_lost", ["body_two_tasks", "body_copies_beside"], tune="always", env=QUICK, paths=("native",),
+               counts={"body_two_tasks": None, "body_copies_beside": None}, want={"native": [r"bodies \d+: \d+ done on a device; 1 a device was lost;", r"done on device sim 1: [1-9]"]}),
+        Config("two devices: the first is lost with the program's rows", "body_two_lost", ["body_copies"], tune="always", env=QUICK, paths=("native",), expect={("body_copies", "native"): LOST}),
+        # (loops that are handed routines, V8g: what is put together for a launch goes to any device that takes texts, and to another where one refuses,
+        # fails or is lost; the captured values of a launch that was given up live as long as it does)
+        *[Config("two devices: loops with routines, %s" % w, r, ["body_handed_tasks", "body_handed_env"], tune="always,launch_limit=%s" % ("2" if r == "body_two_hang" else "1000"), env=dict(QUICK, PA68_WORKERS="8", **e), paths=("native",), limit=600, counts=c, want={"native": n}, never={"native": [r"FREED BEFORE"]})
+          for r, w, e, c, n in (("body_two_busy", "both at work", {}, TEXT_BODIES, [r"done on device sim [01]: [1-9]"]),
+                                ("body_two_busy", "the collector's stress", {"PA68_GC": "stress,poison"}, TEXT_BODIES, [r"done on device sim [01]: [1-9]"]),
+                                ("body_two_refuse", "the first refuses a buffer", {}, TEXT_BODIES, [r"done on device sim [01]: [1-9]"]),
+                                ("body_two_fail", "the first fails", {}, TEXT_BODIES, [r"set aside: a computation failed on it", r"done on device sim 0: 2", r"done on device sim 1: [1-9]"]),
+                                ("body_two_lost", "the first is lost", {}, HANDED_LOST, [r"; 1 a device was lost;", r"done on device sim 1: [1-9]"]),
+                                ("body_two_hang", "a launch on the first never ends", {}, HANDED_LATE, [r" 1 a device did not end in time;", r"done on device sim 1: [1-9]"]))],
+        # (a device that runs the program's code takes none of them, as the first of two as little as alone; the loops without routines it does)
+        Config("two devices: loops with routines, the first runs the program's code", "body_two_forms", ["body_handed_tasks", "body_handed_env", "body_handed_many"], tune="always", env=dict(QUICK, PA68_WORKERS="8"), paths=("native",), limit=600,
+               counts=TEXT_BODIES, want={"native": [r"done on device sim 1: [1-9]"]}),
+        # (VEC storage, and what is computed where it lies, goes to the device that does binary64 exactly, and to the faster one)
+        *[Config("two devices: %s" % w, r, ["body_copies", "body_map", "body_rows"], tune="always", env=QUICK, paths=("native",), counts=TEXT_BODIES,
+                 want={"native": [r"done on device sim 1: [1-9]"]}, never={"native": [r"done on device sim 0: "]}, log_want={"native": [r"^pa68 sched: adopt dev=1 .* places=1 "]})
+          for r, w in (("body_two_b32", "the first has no binary64"), ("body_two_slow", "the first is slower"))],
+        # (a launch that never ends: what the model foresaw of it is little, how long the device has been quiet counts)
+        Config("two devices: a launch on the first never ends", "body_two_hang", ["body_beside_hanging"], tune="always,launch_limit=1000", env=dict(QUICK, PA68_WORKERS="4"), paths=("native",), limit=60,
+               want={"native": [r"bodies 7: 7 done on a device;", r"done on device sim 1: 6"]}, never={"native": [r"set aside: "]},
+               log_want={"native": [r"^pa68 sched: prefetch .* to=host why=host_part"]}),
+        Config("two devices: a launch on the first never ends, and is given up", "body_two_hang", ["body_two_tasks"], tune="always,launch_limit=0.3", env=dict(QUICK, PA68_WORKERS="8"), paths=("native",),
+               limit=60, want={"native": [r"1 a device did not end in time;", r"done on device sim 1: [1-9]", r"set aside: the body of a loop"]}, counts={"body_two_tasks": None}),
+        # (the model: a loop goes where it pays, and nowhere where none does; the library's operations count in the loads)
+        Config("two devices: the model", "body_two_slow", ["body_copies", "body_map", "body_marks_model"], tune="model", env={"PA68_WORKERS": "1"}, paths=("native",), counts={"body_copies": None, "body_map": None, "body_marks_model": None},
+               log_want={"native": [r"^pa68 sched: choose tag=\d+ asked=0 at=\d+ of=0:c:\S+,1:\S+ -> dev=(1|-1)$"]}, log_never={"native": [r"^pa68 sched: choose .* -> dev=0$"]}),
+        Config("two devices: the library's operations", "body_two_busy", ["ops", "par", "tree", "rewrite", "fail_overflow"], tune="always", env={"PA68_WORKERS": "8"}, paths=("native",), limit=600,
+               want={"native": [DONE]}, log_want={"native": [r"^pa68 sched: busy tag=\d+ dev=0 ns=\d+ at=", r"^pa68 sched: off tag=\d+ dev=0 at="]}),
         Config("bodies on the device, 128 workers", "body", BODIES_OK + BODIES_FLAG + ["body_cancel"], tune="always", env={"PA68_WORKERS": "128"}, paths=("native",)),
         Config("bodies on the device, a loop in a unit beside a failing one", "body", ["body_cancel"], tune="always", env={"PA68_WORKERS": "4"}),
         Config("bodies on the device, a loop in a unit beside a failing one, one worker", "body", ["body_cancel"], tune="always", env={"PA68_WORKERS": "1"}),
@@ -519,6 +632,8 @@ def configs_listed():
                log_want={"any": [r"^pa68 sched: case k=3 evict shortfall=262144 taken=\d+$", r"^pa68 sched: evict k=3 u=1 ", r"^pa68 sched: evict k=4 u=2 ", r"^pa68 sched: evict k=6 u=1 "]},
                log_never={"any": [r"^pa68 sched: case k=\d+ collect "]},   # (the domain took a few bytes since the last collection: less than any plan lacks)
                want={"any": [r"offers 6: 6 done on a device;", r"host faults 0 ", r"prefetches [1-9]\d* in, [1-9]\d* home"]}),
+        Config("sched: a full device, and what an operation takes of its own", "sched", ["full_own"], tune="always,min_shared=0", env={"PA68_VEC_MEMORY": "1M"}, paths=("native",),   # (V9a)
+               want={"native": [r"offers 30: 30 done on a device;"]}, log_want={"native": [r"^pa68 sched: plan-begin k=\d+ dev=0 w=0x\S+ own=\d+$", r"^pa68 sched: evict k="]}),
         Config("sched: a value goes home before names", "sched", ["values"], tune="always,return=0", env={"PA68_VEC_MEMORY": "768K"}, paths=("native",),
                log_want={"any": [r"^pa68 sched: case k=2 evict [^\n]*\n(?:pa68 sim: [^\n]*\n|pa68 sched: refresh [^\n]*\n)*pa68 sched: evict k=2 u=\d+ last=1 kind=value$"]}),
         # (the review of X177b+c) F4: a late launch and a loss: no wait under the scheduler's lock, no hang; F5: tasks at once on
@@ -758,6 +873,7 @@ def main():
             if f.endswith(".a68"): assert f[:-4] not in where_of, "two programs named " + f; where_of[f[:-4]] = os.path.abspath(d)
     for n in ("handed", "handed_calls"): where_of[n] = os.path.abspath("tests/vec")   # (V8g: programs that every engine runs too)
     scratch = tempfile.mkdtemp(prefix="vec-check.", dir=os.environ.get("TMPDIR"))
+    os.environ["XDG_CACHE_HOME"] = os.path.join(scratch, "cache")   # (whatever this tool starts writes its facts of devices there, not into the user's cache)
     check_verified(s0, records)
     names = sorted(where_of)
     exes = {}

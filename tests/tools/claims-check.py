@@ -13,7 +13,7 @@ second only where a cancellation is owed at the moment the layer collects, and t
 budget is short, a few microseconds no program can time from outside (the planted defect that made layer_collect the
 ordinary collection was missed by every test that runs programs).  So the rules are read from the text:
   - in offer_divided the moves home of the host part (pa_sched_home_own), their wait (own_moves_end, which parks), the
-    plan (pa_sched_plan) and its collection (layer_collect) stand before the claim;
+    plan (pa_sched_plan_own) and its collection (layer_collect) stand before the claim;
   - between the claim and the run there is no return, wait, park, collection, plan, stress point or loss;
   - every collection in rt/c/pa68vec.c (a call pa_x_collect ()) stands in layer_collect, which takes pa_x_collect_quiet;
   - pa_x_collect_quiet (rt/c/pa68native.c) is the collection with pa_x_stop_world_quiet, which is the bare world stop of
@@ -37,7 +37,7 @@ def check(vec, nat, par):
     claim = body.index("pa_x_help_claim()")
     run = body.find("pa_x_help_run(", claim)
     if run < 0: return ["offer_divided: no run behind the claim"], 0, 0
-    for before in ("pa_sched_home_own(", "own_moves_end(", "pa_sched_plan(", "layer_collect()"):
+    for before in ("pa_sched_home_own(", "own_moves_end(", "pa_sched_plan_own(", "layer_collect()"):
         if before not in body[:claim]: bad.append("offer_divided: %s does not stand before the claim" % before)
     window = body[claim:run]
     for forbidden in ("return", "pa_x_wait_begin", "pa_x_collect", "pa_x_collect_quiet", "layer_collect", "stress_point", "met_loss",

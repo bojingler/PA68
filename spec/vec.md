@@ -258,8 +258,10 @@ published.
 - §5.1 (b), on simulated devices, on OpenCL's by a text in OpenCL C, and on CUDA's by one in PTX (`doc/vec/bodies.md`).
 - §5.2 to §5.5.
 
-What is left of a loop behind the host's first iterations goes to one device whole. The division of that rest between
-devices and the host is not provided, nor is §5.1 (c).
+What is left of a loop behind the host's first iterations goes to one device whole: of those of the list on which it
+pays, the one expected to have it done first.
+
+The division of that rest between devices and the host is not provided, nor is §5.1 (c).
 
 ## 6. Attaching libraries
 
@@ -393,6 +395,13 @@ The simulated devices have the following too:
 - `PA68_VEC_SITES`, and the table of §6.4c.
 
 The words `any` and `verify` and the selector `:hmm` are recognised and do nothing.
+
+#### Several devices
+
+- `VEC` storage lies with one device of the list, chosen by exactness and by the speed of its memory.
+- A loop may go to any device of the list, of any library: in place where its rows lie in that device's shared memory, by
+  copies where they lie in other storage of the collector.
+- Two loops of two tasks may run on two devices at once.
 
 #### The scheduler of shared memory, for one device
 

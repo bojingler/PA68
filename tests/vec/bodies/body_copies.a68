@@ -1,0 +1,17 @@
+COMMENT body_copies.a68: loops whose rows lie in several kinds of memory.  A device with shared memory takes the first where the rows
+  lie, and the others by copies: a row of the heap; a row too short for shared memory, with as short a result; a row that lies on the
+  device since the first loop, beside a short one; the first loop's result, which lies on the device alone.  What lies on a device
+  comes home before it is copied: the host meets none of it there COMMENT
+BEGIN
+  INT n = 40000, m = 400;
+  VEC [1 : n] REAL v; FOR i TO n DO v[i] := i OD;
+  HEAP [1 : n] REAL h; FOR i TO n DO h[i] := 2 * i OD;
+  VEC [1 : m] REAL s; FOR i TO m DO s[i] := i * i OD;
+  [] REAL r1 = DPAR FOR i TO n DO v[i] * 3.0 + 1.0 OD;
+  [] REAL r2 = DPAR FOR i TO n DO h[i] * 0.5 - 1.0 OD;
+  [] REAL r3 = DPAR FOR i TO m DO REAL t := 0.0; FOR j TO m DO t +:= s[j] * i OD; t OD;
+  [] REAL r4 = DPAR FOR i TO n DO v[i] + s[(i - 1) MOD m + 1] OD;
+  [] REAL r5 = DPAR FOR i TO n DO r1[n + 1 - i] - h[i] OD;
+  PROC sum = ([] REAL r) REAL: BEGIN REAL t := 0.0; FOR i TO UPB r DO t +:= r[i] * (i MOD 5 + 1) OD; t END;
+  print ((fixed (sum (r2), 0, 1), " ", fixed (sum (r3), 0, 1), " ", fixed (sum (r4), 0, 1), " ", fixed (sum (r5), 0, 1), newline))
+END

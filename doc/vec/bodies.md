@@ -34,22 +34,112 @@ The creator of the loop does the first iterations and measures them, as always. 
 (`pa_x_vec_body`), which asks in this order:
 
 1. Does `offload` allow it?
-2. Is there a device that runs bodies and is not set aside?
-3. Does it do every format of the body exactly?
-4. Does it reach every captured row and the result?
-5. Is it faster than the host's workers, by the measured cost of an iteration and by what came back of the loop before?
-6. Is there room for the working set? A loop is never cut into pieces.
+2. Which devices run bodies and are not set aside?
+3. Which of them do every format of the body exactly?
+4. Which reach every captured row and the result, [where they lie or by copies](#the-way-to-the-rows)?
+5. On which is the loop faster than on the host's workers, by the measured cost of an iteration and by what came back of
+   the loop before?
+6. Which of these [has it done first](#among-several-devices)?
+7. Is there room for the working set there? A loop is never cut into pieces.
+
+#### What is launched
+
+What is left of the loop goes to that one device whole.
 
 A launch takes a bounded number of captures. A loop with more stays on the host, and the report counts it.
 
+### The way to the rows
+
+A device takes a loop in one of two ways.
+
+| Way | Where |
+|---|---|
+| in place | every row that the body reads, and the result, lie in the device's shared memory |
+| by copies | they lie in any blocks of the collector |
+
+So a device with shared memory takes by copies
+
+- rows shorter than `min_shared`, and results as short;
+- rows of the heap: a `HEAP` row, the result of a loop that the host did, the copy that a task holds of a row;
+- rows that lie in the shared memory of another device.
+
+A local row, one on a stack, is reached by no device: nothing would keep it for a launch that is
+[given up](#a-launch-that-is-given-up).
+
+#### Rows that lie on a device
+
+They come home before they are copied, by prefetches. The model counts these moves, and the loop waits for them alone.
+
+Where they do not come within `launch_limit`, the host does the loop.
+
+#### While the rows are read
+
+A driver may read them after the call that queued the copy. Until the launch has ended, three things hold:
+
+- the creator of the loop is parked, and a collection beside it finds the rows through its frame;
+- no block of the collector moves;
+- nobody writes a row that a body reads before the loop has ended.
+
+### Among several devices
+
+The loop goes to the device that will have it done first: the least of the device's *load* and the loop's own time there.
+
+Of equal ones the faster by its rates, then the first of the list. So on equal devices a program with one task uses the
+first alone.
+
+The choice and the new load are one step under a lock. So two tasks that choose at once take two devices.
+
+The next device is asked where nothing could be launched on the one chosen: its driver refused the text or memory, or
+its budget was full. A device that was set aside meanwhile is not asked.
+
+Behind a launch that went wrong, the host does the rest.
+
+#### The load
+
+It is the greater of two figures:
+
+- the sum of what the model foresaw for everything in flight on the device, the library's operations too;
+- the time since a launch was last seen to end on the device, while something is in flight there.
+
+The second keeps loops away from a launch that hangs, long before `launch_limit` sets the device aside. What stays on
+the host, a refusal and a wait given up are no signs of its life.
+
+A figure is taken off by the task that added it, when it stops waiting for its launch. With one device no loads are
+kept.
+
+The load decides between devices alone. Whether a loop leaves the host is asked without it.
+
+#### One device that hangs
+
+It has nobody to take its loops. Each one that is offered meanwhile waits until `launch_limit`, and only then does the
+host do it.
+
+### How long a loop takes there
+
+The compiler counts the operations of one pass through the body. An inner loop counts once, however often it turns.
+
+For a body without a loop of its own the count is all there is to do, and the model takes it at the device's rates.
+
+#### A body with a loop of its own
+
+There the count alone says little. The model scales it by a measurement: the host has done the first iterations, and
+knows its own rates (`host.record`).
+
+An iteration that took the host a thousand passes takes the device a thousand passes. Iterations that are unlike the
+first ones are foreseen wrongly.
+
+Where the host's rates are not known, nominal ones stand for them. A device whose system
+[ends long kernels](backends.md#a-system-that-ends-long-kernels) then gets no such loop.
+
 ### Where the result is made
 
-In the device's shared memory where there is room, and otherwise on the heap. It is on the heap at once where
+In the shared memory of the device that [takes `VEC` storage](offer.md#where-a-block-of-vec-storage-goes) where there is
+room, and otherwise on the heap. It is on the heap at once where
 
 - it is smaller than `min_shared`;
 - nothing is offloaded;
 - the model gave this loop to the host before, at about its length;
-- a row the body reads lies where the device does not reach it.
+- a row the body reads lies outside that shared memory.
 
 Fresh pages of shared memory would make a loop on the host slower.
 
@@ -112,7 +202,8 @@ The flag word says whether there is any mark. Without one, nothing more is read.
 A list that contradicts itself or its head is not believed: a mark there twice, or a least one that is not the head's. The
 host then computes the whole launch.
 
-A driver that errs without contradicting itself cannot be told.
+A driver that errs without contradicting itself cannot be told. Nor can one that lists fewer marks than it counts, where
+the least one is not in the list: the head is believed there.
 
 #### More marks than there is room for
 
@@ -132,7 +223,8 @@ A device that is lost then is one lost [during the loop](#a-lost-device).
 It did not end within `launch_limit`, or failed. It may still run later, and must then find storage that lives:
 
 - the layer keeps its record, the blocks it reads and its result until the device has ended it;
-- the program gets a new row for the result, with the first iterations copied into it.
+- the program gets a new row for the result, with the first iterations copied into it. Where the old one lies in the
+  device's shared memory, the host computes them again: a device that does not answer is not read.
 
 ### A lost device
 
@@ -325,15 +417,15 @@ sixteen of them, and says how many reasons more there were.
 Every list of routines is a text that the driver compiles at its first launch. The choice between host and device does
 not count that.
 
-## Devices with shared memory
+## Loops in place
 
-Such a device reads the captured rows where they lie, and writes the result where the program will find it. The
-launch's copy of the captures has a buffer of its own on the device.
+The device reads the captured rows where they lie, and writes the result where the program will find it. The launch's
+copy of the captures has a buffer of its own on the device.
 
 The layer writes the place of each row into that copy, as an offset from the least of the rows' elements. It tests on
 the host that the places are those of the rows, as it does for copies.
 
-## Devices with memory of their own
+## Loops by copies
 
 ### Captured rows
 
@@ -344,6 +436,15 @@ Each must lie within one block of the collector. The layer
 3. tests on the host that every place from the new descriptors lies in the buffer.
 
 If the test fails, nothing is launched.
+
+### Their buffers
+
+One holds the rows, one the captures, one the result. They count against the device's budget as long as the launch
+lasts, beside the granules of shared memory.
+
+- On a device with shared memory the scheduler makes room for them, as for any computation.
+- Two loops that fit one by one and not together do not wait for each other. The second goes to another device, or to
+  the host.
 
 ## Making a text ready
 
