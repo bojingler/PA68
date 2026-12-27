@@ -6,7 +6,7 @@
 
 This statement says, construct by construct, what the implementation does of
 
-- the Foundation Specification (Release 1.3.1 with its Amendments 1 to 7);
+- the Foundation Specification (Release 1.3.1 with its Amendments 1 to 8);
 - the Revised Report it builds on;
 - Companion M (`spec/modules.md`);
 - Companion F (`spec/foreign_interface.md`).
@@ -305,7 +305,7 @@ A size not above 0 is no bound, an extension (manifest 12, `tests/transput/estab
 | Construct | Status | Where a program meets it |
 |---|---|---|
 | events: `on logical file end`, `on physical file end`, `on page end`, `on line end`, `on format end`, `on value error`, `on char error` | yes | |
-| an event routine that yields `TRUE` and has changed nothing, and a format that begins again and ends again for the same value with nothing changed (Foundation §3.8, Amendments 2, 6 and 7) | yes | `F-event-not-mended` (below) |
+| an event routine that yields `TRUE` and has changed nothing, and a format that begins again and ends again for the same value with nothing changed (Foundation §3.8, Amendments 2, 6, 7 and 8) | yes | `F-event-not-mended` (below) |
 | an event routine whose environ has ended, called by the file | chosen | `F-scope` where the file calls it, whatever the environ is: a range, a clause of labels, a loop's control, the specification of a conformity clause; a routine of a format likewise. The message names the setter |
 | a routine of a format whose environ has ended, called by the file | chosen | `F-scope` where the file calls it; a routine whose own environ lives is called (`tests/run/fail_format_scope_block.a68`, `format_scope_own.a68`) |
 
@@ -443,6 +443,7 @@ A task's stack is the task's failure where the runtime can unwind it (manifest 1
 | a jump out of a parallel clause ends its other constituents (Foundation §4.3) | yes | |
 | a failure in a constituent is a program failure | yes | |
 | several constituents fail; a failure while the others are halted (Foundation §4.3, Amendment 1) | yes | one failure is the program's and the others are dropped, and it is never `F-deadlock` (`tests/run/fail_par_two_fail.a68`, `fail_par_fail_halted.a68`) |
+| a failure and a jump to `stop` while a sibling is inside a call of foreign code (Foundation §4.3, §8.9, Amendment 8) | yes | the program ends with that call in progress (`tests/run/fail_beside_call.a68`, `tests/run/stop_beside_call.a68`; Companion F §5.4) |
 | every task halted while a durable callback lives (Foundation §4.3, Amendment 3) | yes | the program waits for the call; released, it is `F-deadlock` (`doc/testlists.md`, “`deadlock` with durable callbacks”) |
 | a call of a C function marked `BLOCKING` in a constituent (F §5.3) | yes | the other constituents go on while it waits (F §12) |
 
@@ -509,11 +510,11 @@ The scope, the warning and the refusal are the same with devices and without.
 | `PURE PROC` and `FUT` in the mode system: equivalence, well-formedness, placement (Foundation §2.13.1 to §2.13.3) | yes | below |
 | the declarer after `FUT` and the declarers of `PURE PROC` formal in every context (Foundation §2.13.1, Amendment 4) | yes | below |
 | relaxing in strong positions only, no coercion into `PURE PROC`, none out of `FUT` (Foundation §2.13.4) | yes | `E-MODE-3`; `f + 1.0` of a future is `E-MODE-127` |
-| a routine text qualified in every local strong position of a `PURE PROC` mode (Foundation §2.13.4, §6.2) | yes | `tests/run/text_positions.a68`; below |
-| the identifier of an eligible standard routine qualified by its position (Foundation §6.3) | yes | `tests/run/std_positions.a68`, `tests/run/fail_std_positions.a68`; every routine of the classification by `make check-purity`; below |
+| a routine text qualified in every local strong position of a `PURE PROC` mode (Foundation §2.13.4, §6.2, Amendment 8) | yes | `tests/run/text_positions.a68`; below |
+| the identifier of an eligible standard routine qualified by its position (Foundation §6.3, Amendment 8) | yes | `tests/run/std_positions.a68`, `tests/run/fail_std_positions.a68`; every routine of the classification by `make check-purity`; below |
 | the preference of a derivation without relaxing (Foundation §2.13.4.1) | yes | a pure routine unites into the `PURE PROC` constituent; two operators of which neither has the preference are `E-MODE-5` (below) |
 | operator identification with qualified modes: no relaxing at a firm operand, relaxing in a strong alternative of a balanced operand (Foundation §2.13.5) | yes | the three applications of `APPLY` there come out as the section says |
-| the reference-distinguished operator families (Foundation §2.13.5.1) | otherwise | no check of its own: the Report's independence (`E-ID-7`) and hiding leave it nothing to find; `E-PURE-4` is retired (manifest 12) |
+| the reference-distinguished operator families (Foundation §2.13.5.1) | otherwise | no check of its own: the Report's independence (`E-ID-7`) and hiding leave it nothing to find; `E-PURE-4` is never told, and needs no test (Foundation §10.3.1; manifest 12) |
 
 #### Where a routine text is qualified
 
@@ -771,7 +772,7 @@ A C function sees a row as a parameter (its elements, number and stride) or behi
 | Construct | Status | Where a program meets it |
 |---|---|---|
 | diagnostics as `FILE:LINE:COLUMN: error CODE: MESSAGE`, codes per family (O-2.1, O-2.4) | yes | `doc/diagnostics.md`, held to the sources by `make check-codes`; from the release 1.0.0-beta.1 on every code keeps its meaning, its class and its number (`tests/codes.frozen`) |
-| the tests that Foundation §10.3 lists for Amendments 2 to 7, Amendment 1's rule of Foundation §4.3 and category 4 of Foundation §10.4 (Foundation §10.2: requirements linked to their tests) | yes | `doc/testlists.md`, a row an item (below) |
+| the tests that Foundation §10.3 lists for Amendments 2 to 8, Amendment 1's rule of Foundation §4.3 and category 4 of Foundation §10.4 (Foundation §10.2: requirements linked to their tests) | yes | `doc/testlists.md`, a row an item (below) |
 | the statuses 0 to 3 and 70 to 72 (O-3.4) | yes | `doc/options.md`; the tools that dump a pass end with 3 where a text is refused, and a fault of the compiler's verifier is 70 |
 | the check set: `bounds`, `overflow`, `real` (O-4.1) | otherwise | those three names (below) |
 | the standard environment given with an option of its own | chosen | `--standard`; a unit of the standard environment given with `--prelude` is `E-MOD-16` |

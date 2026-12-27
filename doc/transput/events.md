@@ -97,7 +97,6 @@ asked again behind them.
 
 - another position, or another logical end;
 - anything written through the file, also where the routine comes back to where it was;
-- the character or binary mood;
 - another event routine, terminator or book;
 - another format, or another place reached in the format.
 
@@ -105,7 +104,7 @@ asked again behind them.
 
 - reading, or moving, and coming back;
 - a value of no characters;
-- the read or write mood alone;
+- a mood of the file alone: read, write, character or binary;
 - the terminator or the routine that the file has, given again;
 - a transput of no values under a format, or a format that has come round to the same place.
 

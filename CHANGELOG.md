@@ -7,6 +7,9 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-27
 
+- **X275c**: Amendment 8 of the Foundation, the owner's text, with its list of tests. No mood of a file is a part of the state that is
+  compared behind an event routine: one that has turned the character or the binary mood and nothing else, and yields `TRUE`,
+  is the failure `F-event-not-mended` at once, as with the read and the write mood. It was called a second time before.
 - **X275b**: `map_real (a, sqrt)` is taken: the name of a standard routine that a pure routine may call stands for a `PURE PROC`
   wherever a routine text would, with exactly the routine's own parameters and result (Foundation 6.3, Amendment 8). `sqrt` stays a
   `PROC (REAL) REAL` everywhere else, so nothing that was accepted changes. A second name, `random`, transput and a `sqrt` of the

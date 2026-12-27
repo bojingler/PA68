@@ -1,5 +1,5 @@
 COMMENT the same where the character got is the end of a line that was read in: at the first logical end the routine goes back
-  to that character, which sets the moods of binary transput again, so that it is asked twice at the second COMMENT
+  to that character; at the second it has turned a mood alone, and is asked once COMMENT
 BEGIN
   FILE f; INT asked := 0; SHORT SHORT SHORT BITS a, b, c; STRING text := REPR 10; associate (f, text);
   PROC mended = (REF FILE g) BOOL:

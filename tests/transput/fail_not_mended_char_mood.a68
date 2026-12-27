@@ -1,0 +1,8 @@
+COMMENT fail_not_mended_char_mood - binary output in whose middle a line-end routine turns the file to character mood alone (a put of
+  nothing: the write mood it has already) and yields TRUE: a mood turned is no change of the file (Foundation 3.8) COMMENT
+BEGIN
+  FILE f; VOID (establish (f, (getenv ("TMPDIR") = "" | "/tmp" | getenv ("TMPDIR")) + "/pa68-char-mood.bin", stand_back_channel, 2, 2, 3));
+  on_line_end (f, (REF FILE g) BOOL: (print (("called", new_line)); put (g, ""); TRUE));
+  put_bin (f, 16r4142434445464748);
+  print (("not reached", new_line))
+END

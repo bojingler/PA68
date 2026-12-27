@@ -2,7 +2,7 @@
 
 **Manifest version:** 0.1 (draft).
 
-**Status:** companion to the Foundation Specification, Release 1.3.1 with its Amendments 1 to 7 (Foundation §0.2).
+**Status:** companion to the Foundation Specification, Release 1.3.1 with its Amendments 1 to 8 (Foundation §0.2).
 
 This document records every choice that the Revised Report leaves to the implementation and that the Foundation requires
 PA/68 to fix. The choices stand in sections 1 to 11.
@@ -1005,8 +1005,9 @@ The state is taken before the routine, and compared where the condition is asked
 
 - its view by what it holds (event routines, terminator);
 - position, logical end, and what was written;
-- the character and the binary mood;
 - the format and the place reached in it: the position and the turns left in every format that is open.
+
+No mood is a part of it: a routine that has only turned one has changed nothing (Foundation §3.8, Amendment 8).
 
 A picture taken ahead by a transput of no values is not reached. The end of a stream that is read is asked of its
 descriptor again first.
@@ -1767,8 +1768,9 @@ A compiled program depends at run time only on
 
 ### What is there
 
-- Every diagnostic code of Foundation §10.3.1 has its positive and negative test, but for two: `E-LEX-1`, which
-  Amendment 6 retired, and `E-PURE-4`, which no program is told (`doc/diagnostics.md`).
+- Every diagnostic code of Foundation §10.3.1 has its positive and negative test, but for two that need none there:
+  `E-LEX-1`, which Amendment 6 retired, and `E-PURE-4`, which no program is known to reach (`doc/diagnostics.md`).
+- `E-MODE-5` needs no test there either, and has one: two operators of which neither has the preference (below).
 - The purity classification is `doc/purity.md`.
 - The floating-point policy is implemented, and `make check-fp` shows the reference, C and native engines agreeing bit
   for bit.
@@ -1829,6 +1831,7 @@ characters of its row.
 | RR 4.6.2.c a bound that applies its own mode again | elaborated where the mode is applied; the recursion is the run's | a routine of its own (below) |
 | RR 4.7.1, 4.6.1.b deflexing | a value has no flexible row inside it, at any depth; a formal declarer specifies a deflexed mode | as specified, for values and in the mode table itself (below) |
 | Foundation §2.13.5.1 reference-distinguished operator families | rejected with `E-PURE-4` | no check of its own and no such diagnostic (below) |
+| Foundation §6.2, §6.3 what a position qualifies | a routine text or the identifier of an eligible standard routine, in a local strong position of a `PURE PROC` mode | as specified; three cases that the text leaves to be read (below) |
 
 #### A semicolon before the closing symbol
 
@@ -1844,6 +1847,38 @@ These are errors:
 - a unit behind `EXIT` with no label;
 - a declaration in front of `EXIT`;
 - an empty clause.
+
+#### What a position qualifies
+
+The rule (Foundation §6.2, Foundation §6.3, Foundation §2.13.4.1) leaves three cases to be read.
+
+##### A unit that is rowed
+
+What is rowed is a strong coercee (RR 6.6.1.a). So `[] PURE PROC (REAL) REAL fs = sqrt` is a row of one qualified
+routine, and a routine text there is a pure one.
+
+An unqualified routine value there is `E-MODE-3`, as where the element's mode itself is required.
+
+##### A routine text in a balanced operand
+
+The fourth condition of Foundation §6.3 is about identifiers. A text is treated alike: an operator that takes it as it stands
+comes before one that needs it qualified.
+
+So an operand that has a meaning without qualification gets no other one.
+
+##### Two balanced operands
+
+The operator that needs the fewest operands qualified is identified: none, then one, then both.
+
+One operator may need the first operand qualified and another the second. Each takes as it stands what the other
+qualifies, so neither is admitted: `E-MODE-5`, in one range or in two.
+
+An operator that a nearer one hides (RR 7.2.1.a) takes no part.
+
+##### The tests
+
+`tests/run/text_positions.a68`, `std_positions.a68`, `operands_by_position.a68` and `fail_operands_by_position.a68` are
+the tests of the three. `make check-qualify` compares generated cases with a model of the rule.
 
 #### A second name of a routine
 

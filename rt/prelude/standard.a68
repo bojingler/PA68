@@ -967,9 +967,9 @@ DEF
          ELSE BOOL same := TRUE; FOR k TO UPB p WHILE same DO same := p[k] = q[k] OD; same
          FI
     FI;
-  MODE Pa68Shot = STRUCT (INT view, Pa68Pos cpos, lpos, INT puts, BOOL char_mood, bin_mood, INT fgen, Pa68Place place);
+  MODE Pa68Shot = STRUCT (INT view, Pa68Pos cpos, lpos, INT puts, fgen, Pa68Place place);   # (no mood of the file: Foundation 3.8, A-62) #
   PROC pa68_shot_at = (REF FILE f, REF Pa68File r, Pa68Place place) Pa68Shot:
-    (pa68_file_handle (f), cpos OF r, lpos OF r, puts OF r, char_mood OF r, bin_mood OF r, fgen OF r, place);
+    (pa68_file_handle (f), cpos OF r, lpos OF r, puts OF r, fgen OF r, place);
   PROC pa68_shot = (REF FILE f, REF Pa68File r) Pa68Shot:
     pa68_shot_at (f, r, pa68_place (r));
   PROC pa68_same_pos = (Pa68Pos a, b) BOOL: p OF a = p OF b AND l OF a = l OF b AND c OF a = c OF b;
@@ -989,7 +989,7 @@ DEF
     END;
   PROC pa68_unchanged = (Pa68Shot a, b) BOOL:
     (view OF a = view OF b | TRUE | pa68_same_view (view OF a, view OF b)) AND pa68_same_pos (cpos OF a, cpos OF b) AND pa68_same_pos (lpos OF a, lpos OF b) AND puts OF a = puts OF b
-    AND (char_mood OF a = char_mood OF b) AND (bin_mood OF a = bin_mood OF b) AND fgen OF a = fgen OF b AND pa68_same_place (place OF a, place OF b);
+    AND fgen OF a = fgen OF b AND pa68_same_place (place OF a, place OF b);
   # (X241c, Foundation 3.8) the message names the event and the position in the file; the failure is positioned at the
     program's call of the transput (the origin, which the engines keep) #
   PROC pa68_position_text = (REF Pa68File r) STRING:

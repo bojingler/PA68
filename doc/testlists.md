@@ -9,7 +9,7 @@ This document names, for every item of those lists, the tests that hold it.
 
 | Rule | Section |
 |---|---|
-| transput events reported as mended (Amendments 2 and 6, §3.8) | [below](#transput-events-reported-as-mended) |
+| transput events reported as mended (Amendments 2, 6 and 8, §3.8) | [below](#transput-events-reported-as-mended) |
 | a format that begins again (Amendment 7, §3.8) | [below](#a-format-that-begins-again) |
 | `deadlock` with durable callbacks (Amendment 3, §4.3) | [below](#deadlock-with-durable-callbacks) |
 | the callbacks (Companion F §10.2) | [below](#the-tests-of-the-callbacks) |
@@ -17,6 +17,7 @@ This document names, for every item of those lists, the tests that hold it.
 | labels and completers in a module (Amendment 4, §4.10) | [below](#labels-and-completers-in-a-module) |
 | the declarers of the qualified modes (Amendment 4, §2.13.1) | [below](#the-declarers-of-the-qualified-modes) |
 | the operators that widen an integral operand (Amendment 5, §9.1, §10.9) | [below](#the-operators-that-widen-an-integral-operand) |
+| standard routines qualified by their position (Amendment 8, §6.3) | [below](#standard-routines-qualified-by-their-position) |
 | one failure of several constituents (Amendment 1, §4.3) | [below](#failures-of-several-constituents) |
 | the entries of §10.4's category 4 | [below](#category-4-of-the-test-categories) |
 | where PA/68 and the text differ | [Findings](#findings) |
@@ -107,7 +108,7 @@ second call.
 | E19 | "For the state of the file (§3.8) they shall include, for each part of it, a routine that changes that part alone, leaves the condition standing and returns `TRUE`, which is called again" | `tests/transput/event_turns.a68`, `tests/transput/event_mended.a68`, `tests/transput/event_view.a68`, `tests/transput/event_written.a68`, `tests/transput/event_given_other.a68`, `tests/transput/event_places.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped`, `check-testlists` | ref aot jit opt workers |
 | E20 | "and for each of the following a routine that does that alone and returns `TRUE`, which yields the failure at the first test: an event routine given to the file again" | `tests/transput/fail_not_mended_itself.a68`, `tests/transput/fail_not_mended_given_elsewhere.a68`, `tests/transput/fail_not_mended_given_by_other.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped`, `check-testlists` | ref aot jit opt workers |
 | E21 | "a position moved and taken back, and characters read with the position taken back": by `space` and `backspace`, by `set`, by reading a value | `tests/transput/fail_not_mended_moved.a68`, `tests/transput/fail_not_mended_read_char.a68`, `tests/transput/fail_not_mended_read_runs.a68`, `tests/transput/fail_not_mended_empty.a68`, `tests/transput/fail_not_mended_round.a68`, `tests/transput/fail_not_mended_flush.a68`, `tests/transput/fail_not_mended_flush_end.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped`, `check-testlists` | ref aot jit opt workers |
-| E22 | "a terminator made again as it was, the reading or the writing mood turned where the Report sets it again" | `tests/transput/fail_not_mended_term.a68`, `tests/transput/fail_not_mended_mood.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped`, `check-testlists` | ref aot jit opt workers |
+| E22 | "a terminator made again as it was, a mood of the file turned": the read, the write, the character and the binary mood, each alone | `tests/transput/fail_not_mended_term.a68`, `tests/transput/fail_not_mended_mood.a68`, `tests/transput/fail_not_mended_write_mood.a68`, `tests/transput/fail_not_mended_char_mood.a68`, `tests/transput/fail_not_mended_bin_mood.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped`, `check-testlists` | ref aot jit opt workers |
 
 The parts that E19 changes:
 
@@ -116,7 +117,7 @@ The parts that E19 changes:
 | the position, the book, the logical end | `event_turns.a68` |
 | what is written, by every way it reaches the file | `event_written.a68` |
 | the format, and the place reached in it | `event_mended.a68`, `event_places.a68` |
-| the character and binary moods, the terminator | `event_mended.a68` |
+| the terminator | `event_mended.a68` |
 | an event routine: another one, or the same text over another environ | `event_view.a68`, `event_given_other.a68` |
 
 A conversion key given again is no change, and PA/68 has no second one: `fail_not_mended_conv.a68`.
@@ -470,6 +471,43 @@ I5 compares 2^53 + 1 with 2^53 at the plain size, and 2^64 + 1 with 2^64 at `LON
   that fails at the cast.
 - I16 has integral operands beyond `L max real` too, where widening is not total.
 
+## Standard routines qualified by their position
+
+The identifier of a standard routine that a pure routine may call is a `PURE PROC` where a routine text in its place would
+be one, with exactly the routine's own parameters and result (§6.3).
+
+### What is accepted
+
+| Id | Item | Tests | Run by | §10.7 |
+|---|---|---|---|---|
+| Y1 | "`sqrt` where a `PURE PROC (REAL) REAL` is required, as an actual parameter, as the source of an identity declaration, of a variable declaration and of an assignation" | `tests/run/std_positions.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped` | ref aot jit opt |
+| Y2 | "as a unit of a row display and as the result of a routine, where a call of the value yields what a call of `sqrt` yields": and of the other functions of RR 10.2.3.12 | `tests/run/std_positions.a68`, `tests/lib/map_standard.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped`, `check-lib` | ref aot jit opt |
+| Y3 | "`whole` where a `PURE PROC` mode with exactly its parameter and result modes is required": with the prelude's indication for the union and with one of the program's own | `tests/run/std_positions.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped` | ref aot jit opt |
+| Y4 | "`sqrt` so qualified inside a deterministic body and inside a pure routine text, without `E-CAP-1`" | `tests/run/std_positions.a68`, `tests/lib/map_standard.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped`, `check-lib` | ref aot jit opt |
+
+### What is rejected
+
+| Id | Item | Tests | Run by | §10.7 |
+|---|---|---|---|---|
+| Y5 | "As rejected with `E-MODE-3`: `s` after `PROC (REAL) REAL s = sqrt`; `random`; a routine `sqrt` that the program declares itself" | `tests/run/fail_std_positions.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped` | ref aot jit opt |
+| Y6 | "`whole` where a `PURE PROC (INT, INT) STRING` is required, beside the wrapper, which is accepted there" | `tests/run/fail_std_positions.a68`, `tests/run/std_positions.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped` | ref aot jit opt |
+
+### What is unchanged
+
+| Id | Item | Tests | Run by | §10.7 |
+|---|---|---|---|---|
+| Y7 | "`sqrt` united into a union that has both `PURE PROC (REAL) REAL` and `PROC (REAL) REAL`, which contains the `PROC` constituent" | `tests/run/std_positions.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped` | ref aot jit opt |
+| Y8 | "`sqrt` where a union with the `PURE PROC` constituent alone is required, rejected as a routine text there is" | `tests/run/fail_std_positions.a68`, `tests/run/fail_text_positions.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped` | ref aot jit opt |
+| Y9 | "`sqrt` as the operand of an operator with a `PROC (REAL) REAL` operand" | `tests/run/std_positions.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped` | ref aot jit opt |
+| Y10 | "a balanced operand with a `PURE PROC` alternative and `sqrt`, for an operator declared with a `PROC (REAL) REAL` operand and with a `PURE PROC (REAL) REAL` operand, which identifies the first as before" | `tests/run/std_positions.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped` | ref aot jit opt |
+| Y11 | "and for an operator declared with the `PURE PROC` operand alone, where `sqrt` is qualified" | `tests/run/std_positions.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped` | ref aot jit opt |
+
+- `check-purity` has every routine of the classification as a value, in its own modes and in others.
+- For Y8 the second test is the routine text there.
+- For Y10 the two operators stand in one range and in two, and a formula has two such operands.
+
+`check-qualify` compares generated cases of every kind with a model of the rule, and runs those that are accepted.
+
 ## Failures of several constituents
 
 The constituents of a parallel clause are fibers of the main thread, and
@@ -484,6 +522,7 @@ number of workers.
 | P2 | "`DPAR` selects by index (§5.11.2), and still does so inside a constituent, where its outcome becomes that constituent's failure": two units that fail at once on several workers | `tests/run/fail_par_dpar_index.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped`, `check-testlists` | ref aot jit opt workers |
 | P3 | "After a failure, constituents halted at `DOWN` are terminated like any others, even if only the failed constituent could have released them": the failure is the program's, never `deadlock` | `tests/run/fail_par_fail_halted.a68`, `tests/run/fail_await_in_par.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped`, `check-testlists` | ref aot jit opt workers |
 | P4 | "`deadlock` is then the program failure, a single failure outcome however many tasks are blocked" | `tests/run/par_l4.a68`, `tests/run/fail_par_nested.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped`, `check-testlists` | ref aot jit opt workers |
+| P5 | "The failure does not wait for a call of foreign code in which a sibling is: the program ends with that call in progress, and so does a program that jumps to `stop`" | `tests/run/fail_beside_call.a68`, `tests/run/stop_beside_call.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped` | ref aot jit opt |
 
 ## Category 4 of the test categories
 

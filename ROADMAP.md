@@ -249,6 +249,8 @@ One to three lines each, what is open and where its details are. What has been d
 
 ### Transput
 
+- [later] The character and the binary mood of a file are set as the Report's routines set them, and no transput depends on
+  them any more: to be taken out of the record, or given the refusals of RR 10.3.1.4.l, m.
 - [later] A value that `put_bin` takes over the end of a line that `establish` bounds has a newline in the file there. When
   the file is read in again it is a character 10 among those of the value, which nothing tells from a byte.
 - [later] A bounded book that is opened again after `put_bin` replaced the end of a line has a line longer than its bound:

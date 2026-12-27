@@ -1,36 +1,36 @@
 routine 2026 program at 6:1: 0 parameters, 1 slots, parent 1
-  41332: enter
-  41333: closure PROC (INT) VOID routine 2027 scope primal
-  41334: st [0:1] %41333
-  41335: const INT 10
-  41336: ld PROC (INT) VOID [0:1]
-  41337: call VOID %41336 (%41335)
-  41338: leave
-  41339: ret
+  41314: enter
+  41315: closure PROC (INT) VOID routine 2027 scope primal
+  41316: st [0:1] %41315
+  41317: const INT 10
+  41318: ld PROC (INT) VOID [0:1]
+  41319: call VOID %41318 (%41317)
+  41320: leave
+  41321: ret
 routine 2027 routine use at 7:14: 1 parameters, 1 slots, parent 2026, PROC (INT) VOID
-  41340: closure PROC (REF INT, REF PROC (INT) VOID, PROC (INT) VOID, INT) VOID routine 2028
-  41341: closure PROC (PROC (REF INT, REF PROC (INT) VOID, PROC (INT) VOID, INT) VOID) VOID routine 2022 link 2 scope primal
-  41342: call VOID %41341 (%41340)
-  41343: ret
+  41322: closure PROC (REF INT, REF PROC (INT) VOID, PROC (INT) VOID, INT) VOID routine 2028
+  41323: closure PROC (PROC (REF INT, REF PROC (INT) VOID, PROC (INT) VOID, INT) VOID) VOID routine 2022 link 2 scope primal
+  41324: call VOID %41323 (%41322)
+  41325: ret
 routine 2028 routine at 7:42: 4 parameters, 4 slots, parent 2027, PROC (REF INT, REF PROC (INT) VOID, PROC (INT) VOID, INT) VOID
-  41344: ld REF PROC (INT) VOID [0:2]
-  41345: ld INT [0:4]
-  41346: ld REF INT [0:1]
-  41347: ld INT [0:4]
-  41348: capture PROC (INT) VOID routine 2030 (%41345 %41346 %41347)
-  41349: check-scope %41348 %41344
-  41350: assign REF PROC (INT) VOID %41344 %41348
-  41351: void %41350
-  41352: const INT 1
-  41353: ld PROC (INT) VOID [0:3]
-  41354: call VOID %41353 (%41352)
-  41355: ret
+  41326: ld REF PROC (INT) VOID [0:2]
+  41327: ld INT [0:4]
+  41328: ld REF INT [0:1]
+  41329: ld INT [0:4]
+  41330: capture PROC (INT) VOID routine 2030 (%41327 %41328 %41329)
+  41331: check-scope %41330 %41326
+  41332: assign REF PROC (INT) VOID %41326 %41330
+  41333: void %41332
+  41334: const INT 1
+  41335: ld PROC (INT) VOID [0:3]
+  41336: call VOID %41335 (%41334)
+  41337: ret
 routine 2029 capture at 7:54: 0 parameters, 2 slots, parent 2027
 routine 2030 routine at 7:54: 1 parameters, 1 slots, parent 2029, PROC (INT) VOID
-  41356: ld REF INT [1:1]
-  41357: ld INT [0:1]
-  41358: ld INT [2:1]
-  41359: hole INT int plus (%41357 %41358)
-  41360: hole REF INT int plusab (%41356 %41359)
-  41361: void %41360
-  41362: ret
+  41338: ld REF INT [1:1]
+  41339: ld INT [0:1]
+  41340: ld INT [2:1]
+  41341: hole INT int plus (%41339 %41340)
+  41342: hole REF INT int plusab (%41338 %41341)
+  41343: void %41342
+  41344: ret

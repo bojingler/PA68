@@ -1,0 +1,8 @@
+COMMENT fail_not_mended_write_mood - a line-end routine that only turns the file from read mood to write mood (a put of nothing) and
+  yields TRUE: no mood is a part of the state of the file (Foundation 3.8), so that nothing of the file has changed COMMENT
+BEGIN
+  [1 : 2] [1 : 4] CHAR page := ("abcd", "efgh"); [1 : 6] CHAR c; FILE f; associate (f, page);
+  on_line_end (f, (REF FILE g) BOOL: (print (("called", new_line)); put (g, ""); TRUE));
+  get (f, c);
+  print (("not reached", new_line))
+END

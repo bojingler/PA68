@@ -348,7 +348,7 @@ routine text is one of mode `PURE PROC` (Foundation §6.2).
 | `E-PURE-1` | **a free identifier of a name applied in a pure routine text, or in a bound of a mode applied there** (Foundation §6.2.1): [what to write](diagnostics/bodies.md#e-pure-1) | effects | `tests/effects/modvar.a68` |
 | `E-PURE-2` | **a pure routine text that applies a declaration not ready when the text is elaborated**: a routine declared behind it among others (Foundation §6.2.2) | effects | `tests/effects/rejected.a68` |
 | `E-PURE-3` | **a recursive dependency outside a permitted closure group** (Foundation §6.2.3) | effects | `tests/effects/rejected.a68` |
-| `E-PURE-4` | **an operator family that differs by reference layers alone** (Foundation §2.13.5.1). Retired: the Report's own rules leave it nothing to find (`E-ID-7` in one range, hiding across ranges; spec/manifest.md section 12) | retired | — |
+| `E-PURE-4` | **an operator family that differs by reference layers alone** (Foundation §2.13.5.1). Retired: the Report's own rules leave it nothing to find (`E-ID-7` in one range, hiding across ranges; spec/manifest.md section 12), and the Foundation asks no test of it (§10.3.1) | retired | — |
 
 ## Modules (`E-MOD`)
 

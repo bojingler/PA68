@@ -1,29 +1,29 @@
 > > > > > > asked 0
 input 5:1:61: error F-event-not-mended: the routine given to on line end yields TRUE and changes nothing of the file (page 1, line 1, character 2) in task main
-> asked 2
-input 5:1:61: error F-event-not-mended: the routine given to on line end yields TRUE and changes nothing of the file (page 1, line 1, character 2) in task main
-> asked 2
+> asked 1
 input 5:1:61: error F-event-not-mended: the routine given to on line end yields TRUE and changes nothing of the file (page 1, line 1, character 2) in task main
 > asked 1
 input 5:1:61: error F-event-not-mended: the routine given to on line end yields TRUE and changes nothing of the file (page 1, line 1, character 2) in task main
-> asked 2
+> asked 1
+input 5:1:61: error F-event-not-mended: the routine given to on line end yields TRUE and changes nothing of the file (page 1, line 1, character 2) in task main
+> asked 1
 got 1 2
 input 5:1:61: error F-event-not-mended: the routine given to on logical file end yields TRUE and changes nothing of the file (page 1, line 2, character 2) in task main
-> asked 2
+> asked 1
 input 5:1:61: error F-event-not-mended: the routine given to on page end yields TRUE and changes nothing of the file (page 1, line 2, character 1) in task main
-> > asked 2
+> > asked 1
 input 7:1:77: error F-event-not-mended: the routine given to on line end yields TRUE and changes nothing of the file (page 1, line 1, character 2) in task main
-> asked 2
+> asked 1
 input 7:1:20: error F-event-not-mended: the routine given to on line end yields TRUE and changes nothing of the file (page 1, line 1, character 2) in task main
-> asked 2
+> asked 1
 input 7:1:41: error F-event-not-mended: the routine given to on page end yields TRUE and changes nothing of the file (page 1, line 2, character 1) in task main
-> asked 2
+> asked 1
 input 7:1:62: error F-event-not-mended: the routine given to on physical file end yields TRUE and changes nothing of the file (page 3, line 1, character 1) in task main
 > got 97 10
-asked 2
+asked 1
 > got 10 10
 input 5:1:61: error F-event-not-mended: the routine given to on logical file end yields TRUE and changes nothing of the file (page 1, line 3, character 1) in task main
-> asked 3
+> asked 2
 > got 8 11
 got 10 12
 > 

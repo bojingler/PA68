@@ -10,8 +10,8 @@ COMMENT event_mended - event routines that yield TRUE and have mended, or have c
   routine writes a line at its end through another descriptor, and the end is asked of the descriptor again; and
   routines that change one thing of the file and not the condition, asked again, then mending: (i) what is written
   (a string written over the last two of the line, the position back at the end of the line), (k) the format (a putf with a format and no value, whose state stands where the one before
-  stood), (l) the character and binary moods (an empty put bin), (m) the place reached in the format (a value of no
-  characters written under its next picture), (n) what is written (a character).  A routine that only turned the mood, that only
+  stood), (l) the line, by a routine that turns the binary mood too (an empty put bin), (m) the place reached in the format (a value of no
+  characters written under its next picture), (n) what is written (a character).  A routine that only turned a mood, that only
   read or that moved the position and took it back changes nothing (fail_not_mended_mood, _read_char, _read_runs,
   _moved) COMMENT
 BEGIN
@@ -108,7 +108,7 @@ h_done:
   # (l) #
   FILE fl; VOID (establish (fl, dir + "/pa68-mended-bin.txt", stand_back_channel, 0, 0, 4));
   INT lcalls := 0;
-  on_line_end (fl, (REF FILE g) BOOL: (lcalls +:= 1; (lcalls = 1 | put_bin (g, ()) | new_line (g)); TRUE));
+  on_line_end (fl, (REF FILE g) BOOL: (lcalls +:= 1; put_bin (g, ()); new_line (g); TRUE));
   put (fl, "abcde");
   close (fl);
   print (("(l) ", whole (lcalls, 0), " calls", new_line));

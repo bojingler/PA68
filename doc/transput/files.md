@@ -85,7 +85,7 @@ every other file is in.
 Without an item `put`, `putf`, `get` and `getf` set no mood at all, but `put_bin` and `get_bin` set theirs.
 
 No transput is refused because of these moods: a stream can have characters behind values in binary. An event routine
-that turns one has [changed the file](events.md#what-counts-as-a-change).
+that has turned one and nothing else has [changed nothing](events.md#what-does-not-count).
 
 ### Layout routines need a mood
 

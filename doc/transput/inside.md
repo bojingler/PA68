@@ -169,10 +169,9 @@ asked again:
 - the view, by what it holds and not by which it is;
 - `cpos` and `lpos`;
 - `puts`, a count of the characters and runs that were written;
-- the character and the binary mood;
 - how many formats the file has been given, and the place reached in the present one (`pa68_place`).
 
-The read and the write mood are left out: every transput turns them. A picture that a flush took ahead counts as not
+No mood is in it: an event routine that has only turned one has changed nothing. A picture that a flush took ahead counts as not
 reached.
 
 Whether two routines are the same is asked of the engine (`same routine`): the same text over the same frame.
