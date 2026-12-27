@@ -55,6 +55,11 @@ The work is [a count](rules.md#count-what-can-be-counted), so the check says the
 A new table of the front end gets its shape there. Its key holds everything that one lookup asks, as the word and the
 range for a mode indication, and nothing that changes while the table grows.
 
+### What every compilation pays
+
+The passes over the standard prelude have a bound of their own there. A question that a pass asks once too often for every
+formula shows in that count and in no output.
+
 ## Tables of the front end that are full
 
 `tests/tools/room-check.py` writes programs of every size around the room that a table of the front end has or had. What

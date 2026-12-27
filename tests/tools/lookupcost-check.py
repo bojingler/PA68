@@ -33,12 +33,20 @@ purity of each follows from the one before; the first form of X248 went over the
 The one must cost at most TWIN (1.2) times the other (measured 1.00 and 1.10) (pa68c --native --module).  The texts are written into a
 directory of the check's own; a run that ends with a diagnostic fails.
 
---show prints the figures of every run; --only NAME,... measures those shapes alone."""
+(X276) What every compilation pays, the standard prelude, is taken off above, so a front end that did half as much again for it
+passed for two days: every operator of a formula that does not apply was asked for once more, with the strength of a
+strong position.  PRELUDE bounds that part by itself: the blocks of a program that does nothing, in thousands a
+kibibyte of the prelude's text, a tenth above what they were when the bound was set (the build before it is a sixth to
+nearly a half above the figures).  A slice that must raise one says why; behind another bootstrap compiler the table is
+taken anew (--show prints it).
+
+--show prints the figures of every run; --only NAME,... measures those shapes alone ("prelude": what the prelude costs)."""
 import argparse, concurrent.futures, os, sys, tempfile, threading
 threading.stack_size(16 << 20)
 import limited   # (the watcher on the memory in use of the programs this tool starts)
 
 RATIO, SMALL, RANGES, TWIN = 6.0, 3000, 16000, 1.2
+PRELUDE = (("pa68coerce", 370, ()), ("pa68scope", 423, ()), ("pa68effects", 448, ()), ("pa68ir", 577, ()), ("pa68c", 980, ("--native", "-o", "OUT")))
 
 def indicants(n):   # the parser's role_of and prio_of: operators with priorities in the outer range, formulas deep inside
     head = ["PRIO OP%dX = 5;\nOP OP%dX = (INT a, b) INT: a + b;" % (k, k) for k in range(n)]
@@ -185,8 +193,8 @@ def main():
             with open(path, "w") as f: f.write(text)
             return cost([os.path.join(tools, tool), "--standard", std] + [x.replace("OUT", path + ".s") for x in switches] + [path], path + ".n", d)
         one = {}
-        for tool in ("pa68coerce", "pa68scope", "pa68effects"):
-            one[tool], why = of_text(tool, "one_" + tool, "BEGIN SKIP END\n")
+        for tool, bound, switches in PRELUDE:
+            one[tool], why = of_text(tool, "one_" + tool, "BEGIN SKIP END\n", switches)
             if one[tool] is None: sys.exit("LOOKUP COST FAIL: a program of one line is refused by %s: %s" % (tool, why))
         def shape(s):
             name, make, small = s[:3]; tool = s[3] if len(s) > 3 else "pa68coerce"; got = []
@@ -205,13 +213,16 @@ def main():
                 got.append(c)
             ratio = got[0] / got[1]
             return ratio <= TWIN, "%s: %.2f million blocks for %d pure routines, %.2f for as many without the word; ratio %.3f, at most %.1f" % (name, got[0] / 1e6, n, got[1] / 1e6, ratio, TWIN)
+        def prelude(of):
+            tool, bound, _ = of; each = one[tool] / 1000 / (os.path.getsize(std) / 1024)
+            return each <= bound, "prelude: %s passes %.0f thousand blocks for a kibibyte of the standard prelude, at most %d" % (tool, each, bound)
         with concurrent.futures.ThreadPoolExecutor(AT_ONCE) as pool:
-            work = [pool.submit(shape, s) for s in SHAPES if not only or s[0] in only] + [pool.submit(twin, t) for t in TWINS if not only or t[0] in only]
+            work = [pool.submit(prelude, x) for x in PRELUDE if not only or "prelude" in only] + [pool.submit(shape, s) for s in SHAPES if not only or s[0] in only] + [pool.submit(twin, t) for t in TWINS if not only or t[0] in only]
             for w in work:
                 ok, line = w.result()
                 if not ok: failures += 1
                 if a.show or not ok: print("%s %s" % ("PASS" if ok else "LOOKUP COST FAIL", line), flush=True)
-    print("lookupcost-check: %d shapes, %d beyond the bound" % (len(work), failures))
+    print("lookupcost-check: %d figures, %d beyond the bound" % (len(work), failures))
     sys.exit(1 if failures else 0)
 
 main()

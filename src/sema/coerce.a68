@@ -553,7 +553,11 @@ DEF
             k = nk_assign OR k = nk_identity_relation OR k = nk_generator OR k = nk_cast OR k = nk_format OR k = nk_int_den OR k = nk_real_den
             OR k = nk_bits_den OR k = nk_char_den OR k = nk_string_den OR k = nk_true OR k = nk_false OR k = nk_empty
       END;
-    PROC coercible = (Apriori a, INT m, INT s) BOOL: BEGIN INT saved = sn; BOOL ok = reach_of (a, m, s, 0) = 2; sn := saved; ok END;
+    COMMENT (X276) a mode that is no balance is asked for the strength of the position alone: reach_of asks what fails at it once
+      more strongly, which only the alternatives of a balance need, and a strong position is the dearest to ask
+      (every operator of a formula that does not apply was asked so) COMMENT
+    PROC coercible = (Apriori a, INT m, INT s) BOOL:
+      BEGIN INT saved = sn; BOOL ok = CASE a IN (INT am): derive (am, m, s, 0) /= 0 OUT reach_of (a, m, s, 0) = 2 ESAC; sn := saved; ok END;
     PROC is_transput_target = (INT m) BOOL:   # a transput union, or a row of one: the positions of a transput list #
       IF is_union (m) THEN is_transput_union (m)
       ELIF kind (m) = mk_row THEN INT cm = canonical (t, m); (count OF modes[cm] = 1 | is_transput_union (child (t, cm, 1)) | FALSE)

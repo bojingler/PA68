@@ -586,20 +586,15 @@ DEF
           FI;
           known[c] - 1
     END;
-  COMMENT (X264) what a value of the mode m is firmly coerced to by dereferencing and deproceduring (RR 6.1.1.A), m itself first:
-    `found` is asked of each in turn until it says TRUE.  A chain of names and parameterless routines that ends has every
-    mode once; one that does not is not well formed (E-MODE-2), and is left when every mode has been met.  One rule for the
-    operators of a range (E-ID-7), those an inner range hides (E-MODE-127) and a union's constituents (E-MODE-138):
-    each had its own, and they left the chain after 64, 40 and 64 modes COMMENT
-  PUB PROC firm_chain = (ModeTable t, INT m, PROC (INT) BOOL found) BOOL:
-    BEGIN INT x := canonical (t, m), met := 0; BOOL yes := FALSE, more := TRUE;
-          WHILE more AND NOT yes AND met <= nm OF t DO
-            met +:= 1; yes := found (x);
-            INT kx = kind OF (modes OF t)[x];
-            IF kx = mk_ref OR (kx = mk_proc AND arity (t, x) = 1) THEN x := canonical (t, child (t, x, 1)) ELSE more := FALSE FI
-          OD;
-          yes
-    END;
+  COMMENT (X264) what a value of the canonical mode x is firmly coerced to by one dereferencing or deproceduring (RR 6.1.1.A), 0
+    where there is no such step.  A chain of names and parameterless routines that ends has every mode once; one that does
+    not is not well formed (E-MODE-2): who walks it leaves it when as many modes have been met as there are.  One step for
+    the operators of a range (E-ID-7), those an inner range hides (E-MODE-127) and a union's constituents (E-MODE-138).
+    (X276: it was one walk that was given the question as a routine.  The bootstrap compiler hands a local routine on as
+    a piece of code that it writes onto the machine stack, and code written where code has just run stalls the processor:
+    a third of the identification's time was that) COMMENT
+  PUB PROC firm_step = (ModeTable t, INT x) INT:
+    BEGIN INT kx = kind OF (modes OF t)[x]; (kx = mk_ref OR (kx = mk_proc AND arity (t, x) = 1) | canonical (t, child (t, x, 1)) | 0) END;
   COMMENT (X128) the deflexed mode (RR 4.7.1, spread 038): the mode of a value of the mode m.  A row, flexible or not,
     deflexes to the row of its deflexed element, a structure to the structure of its deflexed fields, all the way
     down; REF, PROC, UNION, FUT and the plain modes stay what they are (4.7.1.a: NONSTOWED; the kids of a PROC, a FUT
@@ -633,6 +628,8 @@ DEF
           FI
     END;
 
+  PROC has_constituent = (ModeTable t, INT u, INT m) BOOL:   # whether m is a constituent of the union u, as values #
+    BEGIN INT dm = deflex (t, m); BOOL yes := FALSE; FOR i TO arity (t, u) WHILE NOT yes DO yes := deflex (t, child (t, u, i)) = dm OD; yes END;
   COMMENT whether a value of the mode x is firmly coerced to the mode y: by dereferencing and deproceduring to y itself,
     or to a mode y is united from (RR 6.1.1.A: firm is meek and united).  Two operators of one symbol whose operand modes
     are related in this way, one to the other, are not independent (RR 7.1.1.d with 7.3.1): a formula could mean either.
@@ -640,15 +637,18 @@ DEF
     an operator are formal declarers, 4.6.1.b): `[] STRING` and `[] [] CHAR` are one mode there (X128) COMMENT
   PUB PROC firm_to = (ModeTable t, INT x0, INT y) BOOL:
     BEGIN INT cy = canonical (t, y); INT dy = deflex (t, cy); BOOL united = kind OF (modes OF t)[cy] = mk_union;
-          PROC among = (INT m) BOOL:   # a constituent of y is m #
-            BEGIN INT dm = deflex (t, m); BOOL yes := FALSE; FOR i TO arity (t, cy) WHILE NOT yes DO yes := deflex (t, child (t, cy, i)) = dm OD; yes END;
-          firm_chain (t, x0, (INT x) BOOL:
-            IF deflex (t, x) = dy THEN TRUE
-            ELIF NOT united THEN FALSE
-            ELIF kind OF (modes OF t)[x] = mk_union THEN   # (a union unites into one that has all its modes) #
-              BOOL all := arity (t, x) > 0; FOR j TO arity (t, x) WHILE all DO all := among (child (t, x, j)) OD; all
-            ELSE among (x)
-            FI)
+          INT x := canonical (t, x0), met := 0; BOOL found := FALSE;
+          WHILE x > 0 AND NOT found AND met <= nm OF t DO
+            met +:= 1;
+            found := IF deflex (t, x) = dy THEN TRUE
+                     ELIF NOT united THEN FALSE
+                     ELIF kind OF (modes OF t)[x] = mk_union THEN   # (a union unites into one that has all its modes) #
+                       BOOL all := arity (t, x) > 0; FOR j TO arity (t, x) WHILE all DO all := has_constituent (t, cy, child (t, x, j)) OD; all
+                     ELSE has_constituent (t, cy, x)
+                     FI;
+            x := firm_step (t, x)
+          OD;
+          found
     END;
   COMMENT (X219) firmly related (RR 7.1.1.k, l): one of the modes, or one constituent of it where it is a union, is firm
     the other.  A union whose constituents are not all among the other's may still share one with it, or have one
@@ -1282,11 +1282,15 @@ DEF
               BEGIN INT dx = deflex (t, x); BOOL yes := FALSE;
                     FOR b FROM first OF modes[m] TO first OF modes[m] + count OF modes[m] - 1 DO IF b /= a THEN IF deflex (t, kids[b]) = dx THEN yes := TRUE FI FI OD; yes
               END;
-            related := firm_chain (t, kids[a], (INT x) BOOL:   # (of a itself no other is one: the constituents are a set) #
-              IF kind OF modes[x] /= mk_union THEN another (x)
-              ELSE BOOL subset := count OF modes[x] > 0;
-                   FOR c FROM first OF modes[x] TO first OF modes[x] + count OF modes[x] - 1 WHILE subset DO subset := another (kids[c]) OD; subset
-              FI)
+            INT x := canonical (t, kids[a]), met := 0;   # (of a itself no other is one: the constituents are a set) #
+            WHILE x > 0 AND NOT related AND met <= nm OF t DO
+              met +:= 1;
+              related := IF kind OF modes[x] /= mk_union THEN another (x)
+                         ELSE BOOL subset := count OF modes[x] > 0;
+                              FOR c FROM first OF modes[x] TO first OF modes[x] + count OF modes[x] - 1 WHILE subset DO subset := another (kids[c]) OD; subset
+                         FI;
+              x := firm_step (t, x)
+            OD
           OD;
           IF related THEN
             INT at := 0; FOR q TO nn WHILE at = 0 DO IF mode_of_node[q] = m THEN at := q FI OD;

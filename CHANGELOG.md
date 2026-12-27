@@ -7,6 +7,9 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-27
 
+- **X276**: a compilation is as fast again as it was before X264: for every operator of a formula that does not apply, the front
+  end asked once more with the strength of a strong position, and it handed small routines on where a step does. The
+  passes over the standard prelude did half as much again as they had to. `lookupcost-check.py` bounds their work now.
 - **V8g**: loops that are handed a routine run on devices: `map_real (a, (REAL x) REAL: sqrt (x) + 1.0)`, a parameter of any routine
   around a `DPAR FOR`, a pure routine declared there, and routines that call others, to four deep. With `--vec` every pure
   routine used as a value has a text, and the launch puts the texts of loop and routines together. What a routine reads
