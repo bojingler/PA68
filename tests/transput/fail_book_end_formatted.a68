@@ -1,0 +1,8 @@
+COMMENT fail_book_end_formatted - a format asks for a character behind the last one of a string: the routine for the logical end is called
+  once, yields FALSE, and the character fails, as on a stream COMMENT
+BEGIN
+  STRING text := "one" + REPR 10 + "ab", s; FILE f; associate (f, text);
+  on_logical_file_end (f, (REF FILE g) BOOL: (print (("the end", newline)); FALSE));
+  getf (f, ($3a l$, s)); print ((s, newline));
+  getf (f, ($3a$, s)); print ("not reached")
+END

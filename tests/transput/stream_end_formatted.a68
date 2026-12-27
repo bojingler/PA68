@@ -1,0 +1,101 @@
+COMMENT stream_end_formatted - the end of a text without a newline, met by a format: where a stream has a last line without
+  a newline, a character that a format asks for behind it (a frame, a literal, the alignment q) calls the routine for the logical end,
+  as in a book in memory: (a) every kind of picture, on a stream, on the stand back channel and in a string; (b) the standard
+  input; (c) the program's line-end routine comes first, and the routine for the logical end only where it has not mended the
+  end of the line; (d) a routine that yields TRUE and has moved the position back is asked again; (e) a stream that has grown
+  when the routine yields TRUE goes on in its line, also with the rest of a longer line and a newline, and what it had is still there.  get and the alignments x
+  and l take the last line for a line like any other: (f).  (g) the routine gives the file another book, whose end is met as a
+  reader meets it COMMENT
+BEGIN
+  STRING tmp = getenv ("TMPDIR"); STRING dir = (tmp = "" | "/tmp" | tmp), name = dir + "/end.txt";
+  PROC where = (REF FILE g) STRING: "line " + whole (line_number (g), 0) + ", character " + whole (char_number (g), 0);
+  PROC written = (STRING s) VOID:
+    BEGIN FILE w; VOID (establish (w, name, stand_out_channel, 0, 0, 0)); put (w, s); close (w) END;
+  STRING what := "";
+  PROC reads = (REF FILE f, PROC (REF FILE) VOID read) VOID:
+    BEGIN on_logical_file_end (f, (REF FILE g) BOOL: (print ((" the end at ", where (g))); GOTO done));
+          read (f); print (" read through");
+    done: print (";")
+    END;
+  PROC every_book = (STRING says, STRING text, PROC (REF FILE) VOID read) VOID:
+    BEGIN print ((says, ":"));
+          written (text);
+          (FILE f; VOID (open (f, name, stand_in_channel)); reads (f, read); close (f));
+          (FILE f; VOID (open (f, name, stand_back_channel)); reads (f, read); close (f));
+          (STRING s := text; FILE f; associate (f, s); reads (f, read); close (f));
+          print (newline)
+    END;
+  # (a) #
+  every_book ("a frames", "ab", (REF FILE f) VOID: (STRING s; getf (f, ($3a$, s))));
+  every_book ("a, one at a time", "ab", (REF FILE f) VOID: (CHAR c; TO 3 DO getf (f, ($a$, c)) OD));
+  every_book ("digits", "x" + REPR 10 + "12", (REF FILE f) VOID: (CHAR c; INT n; getf (f, ($a l, 3d$, c, n))));
+  every_book ("zeros", "1", (REF FILE f) VOID: (INT n; getf (f, ($z2d$, n))));
+  every_book ("a sign", "", (REF FILE f) VOID: (INT n; getf (f, ($+d$, n))));
+  every_book ("a point", "1", (REF FILE f) VOID: (REAL x; getf (f, ($d.d$, x))));
+  every_book ("truth values", "TF", (REF FILE f) VOID: ([1 : 3] BOOL b; getf (f, ($b$, b))));
+  every_book ("a literal", "ab", (REF FILE f) VOID: (STRING s; getf (f, ($a"b"$, s))));
+  every_book ("a literal behind", "ab", (REF FILE f) VOID: (STRING s; getf (f, ($2a"c"$, s))));
+  every_book ("blanks", "ab ", (REF FILE f) VOID: (STRING s; getf (f, ($2a2q$, s))));
+  every_book ("nothing missing", "ab", (REF FILE f) VOID: (STRING s; getf (f, ($2a$, s))));
+  # (b) #
+  print ("the standard input:"); reads (stand_in, (REF FILE f) VOID: (STRING s; getf (f, ($4a$, s)))); print (newline);
+  # (c) #
+  PROC with_line_end = (STRING says, PROC (REF FILE) BOOL line_end) VOID:
+    BEGIN print ((says, ":")); FILE f; VOID (open (f, name, stand_in_channel)); on_line_end (f, line_end);
+          reads (f, (REF FILE g) VOID: (STRING s; getf (g, ($3a$, s)); print ((" got ", s)))); close (f); print (newline)
+    END;
+  written ("ab");
+  with_line_end ("a line end that yields FALSE", (REF FILE g) BOOL: (print ((" the line end at ", where (g), ",")); FALSE));
+  with_line_end ("a line end with a newline", (REF FILE g) BOOL: (print ((" the line end at ", where (g), ",")); newline (g); TRUE));
+  with_line_end ("a line end that goes back", (REF FILE g) BOOL: (print ((" the line end at ", where (g), ",")); backspace (g); TRUE));
+  with_line_end ("one that goes back and yields FALSE", (REF FILE g) BOOL: (print ((" the line end at ", where (g), ",")); backspace (g); FALSE));
+  # (d) #
+  BEGIN FILE f; VOID (open (f, name, stand_in_channel)); INT calls := 0; STRING s;
+        on_logical_file_end (f, (REF FILE g) BOOL: (calls +:= 1; backspace (g); TRUE));
+        getf (f, ($5a$, s)); print (("back three times: ", s, ", ", whole (calls, 0), " calls", newline)); close (f);
+        VOID (open (f, name, stand_in_channel)); calls := 0;
+        on_logical_file_end (f, (REF FILE g) BOOL:
+          IF (calls +:= 1) = 1 THEN on_page_end (g, (REF FILE h) BOOL: FALSE); TRUE
+          ELSE print (("changed something else: ", whole (calls, 0), " calls at ", where (g), newline)); GOTO asked FI);
+        getf (f, ($3a$, s)); print ("not reached");
+  asked: close (f)
+  END;
+  # (e) #
+  BEGIN INT w = fcreate (name, BIN 420); VOID (fputs (w, "ab"));
+        FILE f; VOID (open (f, name, stand_in_channel)); INT calls := 0;
+        on_logical_file_end (f, (REF FILE g) BOOL:
+          IF print ((" the end at ", where (g), ";")); (calls +:= 1) > 3 THEN GOTO full
+          ELSE VOID (fputs (w, CASE calls IN "cd", "e", 200 * "f" + "g" + REPR 10 + "hi" ESAC)); TRUE
+          FI);
+        STRING s; CHAR c; print ("a stream that grows:");
+        getf (f, ($4a$, s)); print ((" ", s, ","));
+        getf (f, ($2a$, s)); print ((" ", s, ","));
+        getf (f, ($200a$, s)); print ((" ", s[198 : 200], " at ", where (f), ","));
+        set_char_number (f, 2); getf (f, ($a$, c)); print ((" ", c, ","));
+        getf (f, ($l 2a$, s)); print ((" ", s, ","));
+        getf (f, ($a$, c)); print (" not reached");
+  full: print (newline); close (f); VOID (fclose (w))
+  END;
+  # (g) #
+  written ("a");
+  BEGIN FILE f, between; VOID (open (f, name, stand_in_channel)); STRING nothing := "", word := "word", s;
+        on_logical_file_end (f, (REF FILE g) BOOL:
+          BEGIN print ((" the end at ", where (g), ";")); close (g); associate (between, word); associate (g, nothing);
+                on_logical_file_end (g, (REF FILE h) BOOL: (print ((" the end of the other book at ", where (h))); GOTO over)); TRUE
+          END);
+        print ("another book:"); getf (f, ($2a$, s)); print (" not reached");
+  over: print (newline); close (f); close (between)
+  END;
+  BEGIN FILE f, between; VOID (open (f, name, stand_in_channel)); STRING other := "xy", word := "word", s;
+        on_logical_file_end (f, (REF FILE g) BOOL: (close (g); associate (between, word); associate (g, other); TRUE));
+        getf (f, ($2a$, s)); print (("a book with characters: ", s, ", at ", where (f), newline)); close (f); close (between)
+  END;
+  # (f) #
+  written ("ab" + REPR 10 + "cd");
+  BEGIN FILE f; VOID (open (f, name, stand_in_channel)); print ("get:");
+        reads (f, (REF FILE g) VOID: DO STRING s; get (g, (s, newline)); print ((" ", s, ",")) OD); close (f); print (newline)
+  END;
+  BEGIN FILE f; VOID (open (f, name, stand_in_channel)); print ("under a format:");
+        reads (f, (REF FILE g) VOID: DO STRING s; getf (g, ($2a l$, s)); print ((" ", s, ",")) OD); close (f); print (newline)
+  END
+END

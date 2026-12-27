@@ -1,0 +1,21 @@
+COMMENT a routine made in a unit of a DPAR or the body of a DPAR FOR over what an earlier input (or a module) declares uses the value the body holds: as the result of the body it is F-scope, as in a program.  It may be used inside the body, and one that needs nothing the body holds may leave; so may one made inside a pure routine that is a value itself (g), as in a program COMMENT REAL three = 3.0; [] REAL row = (3.0, 1.0); REAL kept := 3.0; MODE Fn = PURE PROC (REAL) REAL; MODE Pair = STRUCT (Fn f, INT n); BOOL yes := TRUE
+Pair a = DPAR (BEGIN PURE PROC h = (REAL x) REAL: x + three; h END, 1)
+Pair b = DPAR (BEGIN PURE PROC h = (REAL x) REAL: x + pi - pi + 3.0; h END, 1)
+print ((fixed ((f OF b) (1.0), 0, 1), new_line))
+[] Fn c = DPAR FOR i TO 2 DO PURE PROC h = (REAL x) REAL: x + kept; h OD
+[] Fn d = DPAR FOR i TO 2 DO PURE PROC h = (REAL x) REAL: x + kept, g = (REAL x) REAL: x + 5.0; (yes | g | h) OD
+print ((fixed (d[2] (1.0), 0, 1), new_line))
+[] Pair e = DPAR FOR i TO 2 DO DPAR (BEGIN PURE PROC mk = (INT k) Fn: BEGIN PURE PROC h = (REAL x) REAL: x + row[1]; h END; mk (1) END, i) OD
+[] Pair g = DPAR FOR i TO 2 DO DPAR (BEGIN PURE PROC (INT) Fn mk = BEGIN PURE PROC m = (INT k) Fn: BEGIN PURE PROC h = (REAL x) REAL: x + row[1]; h END; m END; mk (1) END, i) OD
+[] REAL v = DPAR FOR i TO 2 DO Fn u; PROC set = (REF Fn r, Fn f) VOID: r := f; BEGIN PURE PROC mk = (INT k) Fn: BEGIN PURE PROC h = (REAL x) REAL: x + row[1]; h END; set (u, mk (1)) END; u (1.0) + i OD
+print ((fixed (v[1], 0, 1), " ", fixed (v[2], 0, 1), new_line))
+REAL w = BEGIN Pair p = DPAR (BEGIN Fn u; BEGIN REAL z = 2.0; PURE PROC m = (INT k) Fn: BEGIN REAL y = z + k; PURE PROC h = (REAL x) REAL: x + three; (y > 0.0 | h | h) END; PURE PROC (INT) Fn mk := m; u := mk (1) END; BEGIN REAL got = u (1.0); (REAL x) REAL: got END; f OF b END, 1); (f OF p) (1.0) END
+w
+Pair q = DPAR ((REAL x) REAL: x + three, 1)
+print ((fixed ((f OF q) (1.0), 0, 1), new_line))
+PROC inside = REAL: BEGIN Pair p = DPAR (BEGIN PURE PROC h = (REAL x) REAL: x + three; h END, 1); (f OF p) (1.0) END
+inside
+Pair r = ACCESS HOLDER DPAR (BEGIN PURE PROC h = (REAL x) REAL: x + base; h END, 1)
+Pair s = DPAR (f OF b, 2)
+print ((fixed ((f OF s) (1.0), 0, 1), new_line))
+[] REAL t = DPAR FOR i TO 2 DO HEAP Fn u; PROC set = (REF Fn r, Fn f) VOID: r := f; BEGIN PURE PROC h = (REAL x) REAL: x + pi - pi + 3.0; set (u, h) END; u (1.0) OD; print ((fixed (t[2], 0, 1), new_line))

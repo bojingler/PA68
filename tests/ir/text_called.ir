@@ -1,33 +1,33 @@
-routine 2026 program at 5:1: 0 parameters, 1 slots, parent 1
-  41312: enter
-  41313: closure PROC (INT) VOID routine 2027 scope primal
-  41314: st [0:1] %41313
-  41315: const INT 10
-  41316: ld PROC (INT) VOID [0:1]
-  41317: call VOID %41316 (%41315)
-  41318: leave
-  41319: ret
-routine 2027 routine use at 6:14: 1 parameters, 1 slots, parent 2026, PROC (INT) VOID
-  41320: closure PROC (REF INT, PROC (INT) VOID) VOID routine 2028
-  41321: closure PROC (PROC (REF INT, PROC (INT) VOID) VOID) VOID routine 2022 link 2 scope primal
-  41322: call VOID %41321 (%41320)
-  41323: ret
-routine 2028 routine at 6:42: 2 parameters, 3 slots, parent 2027, PROC (REF INT, PROC (INT) VOID) VOID
-  41324: enter
-  41325: closure PROC (INT) INT routine 2029
-  41326: st [0:3] %41325
-  41327: const INT 1
-  41328: ld PROC (INT) INT [0:3]
-  41329: call INT %41328 (%41327)
-  41330: ld PROC (INT) VOID [0:2]
-  41331: call VOID %41330 (%41329)
-  41332: leave
-  41333: ret
-routine 2029 routine plus at 6:55: 1 parameters, 1 slots, parent 2028, PROC (INT) INT
-  41334: ld REF INT [1:1]
-  41335: deref INT %41334
-  41336: ld INT [0:1]
-  41337: hole INT int plus (%41335 %41336)
-  41338: ld INT [2:1]
-  41339: hole INT int plus (%41337 %41338)
-  41340: ret %41339
+routine 2031 program at 5:1: 0 parameters, 1 slots, parent 1
+  41639: enter
+  41640: closure PROC (INT) VOID routine 2032 scope primal
+  41641: st [0:1] %41640
+  41642: const INT 10
+  41643: ld PROC (INT) VOID [0:1]
+  41644: call VOID %41643 (%41642)
+  41645: leave
+  41646: ret
+routine 2032 routine use at 6:14: 1 parameters, 1 slots, parent 2031, PROC (INT) VOID
+  41647: closure PROC (REF INT, PROC (INT) VOID) VOID routine 2033
+  41648: closure PROC (PROC (REF INT, PROC (INT) VOID) VOID) VOID routine 2027 link 2 scope primal
+  41649: call VOID %41648 (%41647)
+  41650: ret
+routine 2033 routine at 6:42: 2 parameters, 3 slots, parent 2032, PROC (REF INT, PROC (INT) VOID) VOID
+  41651: enter
+  41652: closure PROC (INT) INT routine 2034
+  41653: st [0:3] %41652
+  41654: const INT 1
+  41655: ld PROC (INT) INT [0:3]
+  41656: call INT %41655 (%41654)
+  41657: ld PROC (INT) VOID [0:2]
+  41658: call VOID %41657 (%41656)
+  41659: leave
+  41660: ret
+routine 2034 routine plus at 6:55: 1 parameters, 1 slots, parent 2033, PROC (INT) INT
+  41661: ld REF INT [1:1]
+  41662: deref INT %41661
+  41663: ld INT [0:1]
+  41664: hole INT int plus (%41662 %41663)
+  41665: ld INT [2:1]
+  41666: hole INT int plus (%41664 %41665)
+  41667: ret %41666

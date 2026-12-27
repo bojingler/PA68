@@ -1,0 +1,10 @@
+COMMENT fail_stream_grown_line - a stream ends in a line without a newline, and the routine for the logical end, called by a format, writes the
+  rest of the line with its newline: the format goes on in the line, and behind its newline it fails without another call COMMENT
+BEGIN
+  STRING tmp = getenv ("TMPDIR"); STRING name = (tmp = "" | "/tmp" | tmp) + "/grown.txt";
+  INT w = fcreate (name, BIN 420); VOID (fputs (w, "ab"));
+  FILE f; VOID (open (f, name, stand_in_channel));
+  on_logical_file_end (f, (REF FILE g) BOOL: (print (("the end", newline)); VOID (fputs (w, "c" + REPR 10 + "d")); TRUE));
+  STRING s; getf (f, ($3a$, s)); print ((s, newline));
+  getf (f, ($a$, s)); print ("not reached")
+END

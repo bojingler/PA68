@@ -1,0 +1,7 @@
+COMMENT fail_stream_end_formatted - a format asks for a character behind the last one of a stream whose text ends without a newline,
+  and no routine is given to on logical file end: the failure (the routine that yields FALSE is the default) COMMENT
+BEGIN
+  [1 : 4] CHAR four;
+  getf (stand_in, ($2a$, four[1 : 2])); print ((four[1 : 2], newline));
+  getf (stand_in, ($4a$, four)); print ("not reached")
+END

@@ -1965,6 +1965,7 @@ The text of the Foundation stands as it is. The tests are `tests/effects/rejecte
 | RR 10.3.1.3 an event routine that yields true | below | asked again only where it changed the state of the file (below) |
 | RR 10.3.5.b, 10.3.4.1.1.dd, gg a collection repeated no times | below | passed over (below) |
 | RR 10.3.1.4.b, cc the sizes `establish` gives | `p` pages of `l` lines of `c` characters | as specified for a stream on the stand out channel and a named book on the stand back channel (below) |
+| RR 10.3.1.5.i the logical end of a text whose last line has no newline, read as a stream | in that line, behind its last character | behind that line, as if it had its newline; for a format in the line (below) |
 | RR 10.3.1.4 a file on the stand back channel | the Report's book, kept when the file is closed | a book in memory that lies in the file its identification names (below) |
 | RR 10.3.1.6 `backspace`, `set char number` | the Report's book | in every kind of book; on an output stream in the line that is being written (below) |
 
@@ -2020,6 +2021,17 @@ A size not above 0 is no bound, an extension of PA/68's. `create`, `open` and `a
 A named book opened again in the same run has the bounds `establish` gave it. One established in another run has none.
 
 The host file keeps the text, not the bounds: a difference from the Report's book (`doc/transput.md`).
+
+#### The last line of a stream
+
+A stream that is read takes a last line without a newline for a line like any other. `get`, `space`, `newline` and
+`newpage` meet the logical end on the line behind it.
+
+A format makes no newline (RR 10.3.3.2.c). Where the line-end routine has not mended the end of that line, a character
+that the format asks for calls the routine for the logical end.
+
+A book in memory has the logical end in the line, as the Report has it (`doc/transput/streams.md`, "A last line without
+a newline").
 
 #### A file on the stand back channel
 

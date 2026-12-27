@@ -1147,6 +1147,50 @@
          FI
     FI;
   PROC pa68_check_pos = (REF FILE f) BOOL: (REF Pa68File r := pa68_rec (f); pa68_check_pos_of (f, r));
+  COMMENT (X277) A stream takes its last line for a line like any other, whether a newline stands behind it or not: get
+    reads it whole, and meets the logical end on the line behind it, where its newline at a line end takes it.  A format
+    makes no newline (check pos, RR 10.3.3.2.c): behind the last character of a text without a newline it stood at a line
+    end for good, and the routine for the logical end was never called.  Nothing follows there, so that is the logical end
+    for a format: where the line-end routine, the program's if it gave one, has not mended the end of the line, the routine
+    for the logical end is called, and again while it yields TRUE and has changed something (D118).  Behind a line that has
+    its newline a format fails, as the Report's get char does.
+    pa68_open_end: the position stands behind such a last line (it is in the line held, or at character 1 behind it) COMMENT
+  PROC pa68_open_end = (REF Pa68File r) BOOL:
+    (kind OF r = pa68_stream_in AND nlines OF r > 0 | (line_end OF r)[1] < 0 AND c OF cpos OF r > (used OF r)[1] | FALSE);
+  # what the stream has now goes on in that line (it counts as what reached the file: pa68_unchanged) #
+  PROC pa68_line_on = (REF Pa68File r) VOID:
+    BEGIN STRING more = pa68_fgets (fd OF r, 0);
+          IF UPB more > 0 THEN
+            INT have = (used OF r)[1], n = (more[UPB more] = REPR 10 | UPB more - 1 | UPB more);
+            IF UPB (lines OF r)[1] < have + n THEN
+              [1 : 2 * (have + n)] CHAR longer; FOR j TO have DO longer[j] := (lines OF r)[1][j] OD; (lines OF r)[1] := longer
+            FI;
+            FOR j TO n DO (lines OF r)[1][have + j] := more[j] OD;
+            (used OF r)[1] := have + n; (n < UPB more | (line_end OF r)[1] := 10); puts OF r +:= 1
+          FI
+    END;
+  # the routine for the logical end, called there and judged as pa68_event_mended judges a routine: where it yields TRUE the
+    descriptor is asked again, for more of the line (a routine of its own: a program that reads under no format has none of this) #
+  PROC pa68_end_mended = (REF FILE f, REF REF Pa68File r) BOOL:
+    BEGIN Pa68Shot was = pa68_shot (f, r);
+          BOOL mended = pa68_mended (pa68_lfe_event, f);
+          r := pa68_rec (f);
+          IF mended THEN
+            IF pa68_open_end (r) THEN pa68_line_on (r) FI;
+            pa68_read_mood_of (r);
+            IF pa68_unchanged (was, pa68_shot (f, r)) THEN pa68_not_mended (pa68_lfe_event, r) FI
+          FI;
+          mended
+    END;
+  PROC pa68_end_asked = (REF FILE f, REF REF Pa68File r) VOID:   # where check pos has not made the position good (not in pa68_read_char_of, whose frame every character pays) #
+    BEGIN BOOL good := FALSE;
+          WHILE (good | FALSE |: pa68_open_end (r) | pa68_end_mended (f, r) | FALSE) DO good := pa68_check_pos_of (f, r) OD
+    END;
+  # a character under a format: check pos, get char (RR 10.3.5.h, i, 10.3.5.2.b, spreads 098, 103), the read mood set between them #
+  PROC pa68_read_char_of = (REF FILE f, REF REF Pa68File r, REF CHAR k) VOID:
+    BEGIN IF NOT pa68_check_pos_of (f, r) THEN pa68_end_asked (f, r) FI;
+          pa68_read_mood_of (r); pa68_get_char_of (r, k)
+    END;
   # the characters of s, each at the next good position (RR 10.3.3.1.a): a run of those the line takes #
   PROC pa68_put_string_of = (REF FILE f, REF REF Pa68File r, [] CHAR s) VOID:
     BEGIN INT k := LWB s;

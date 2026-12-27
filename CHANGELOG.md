@@ -7,6 +7,15 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-27
 
+- **X277d**: `sessionwait-check.py` removes the directories that the sessions it ends leave behind.
+- **X277c**: the reference interpreter's list of the calls of routines that a file keeps takes a call off when it has returned,
+  as the compiled engines' does. It compared the names of two fields, which never are the same. No program could tell.
+- **X277b**: `getf` at the end of a stream whose last line has no newline calls the routine for the logical end. It failed with
+  "reading beyond the end of the line", where the same text in a book in memory called it. `get` reads such a line whole,
+  as before.
+- **X277a**: a session gave out a routine made in a unit of a `DPAR` or the body of a `DPAR FOR` over a value of an earlier
+  input, `DPAR (BEGIN PURE PROC h = (REAL x) REAL: x + k; h END, 1)`, where a program fails with `F-scope`: the routine
+  uses the value that the body holds. It is `F-scope` there now too, as it was for the body of a future.
 - **X275c**: Amendment 8 of the Foundation, the owner's text, with its list of tests. No mood of a file is a part of the state that is
   compared behind an event routine: one that has turned the character or the binary mood and nothing else, and yields `TRUE`,
   is the failure `F-event-not-mended` at once, as with the read and the write mood. It was called a second time before.

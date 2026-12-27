@@ -1,0 +1,9 @@
+COMMENT fail_not_mended_open_end - the routine for the logical end, called by a format behind the last character of a stream whose
+  text ends without a newline, yields TRUE and has changed nothing: the failure of class event not mended, at its second question
+  (the first time it has moved the position) COMMENT
+BEGIN
+  INT calls := 0; [1 : 4] CHAR four;
+  on_logical_file_end (stand_in, (REF FILE f) BOOL: (calls +:= 1; print (("call ", whole (calls, 0), newline)); (calls = 1 | backspace (f)); TRUE));
+  getf (stand_in, ($4a$, four)); print ((four, newline));
+  getf (stand_in, ($4a$, four)); print ("not reached")
+END

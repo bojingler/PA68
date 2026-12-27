@@ -891,7 +891,7 @@
             TO n DO pa68_newpage_of (f, r) OD,
             pa68_set_char_number_of (f, r, n),
             TO n DO
-              IF read THEN CHAR c; VOID (pa68_check_pos_of (f, r)); pa68_read_mood_of (r); pa68_get_char_of (r, c);
+              IF read THEN CHAR c; pa68_read_char_of (f, r, c);
                            IF c /= blank THEN CHAR sugg := blank;
                              BOOL mended = pa68_char_mended (f, sugg);
                              r := pa68_rec (f);
@@ -919,7 +919,7 @@
             IF align OF item /= REPR 0 THEN pa68_alignment_of (f, r, rep OF item, align OF item, TRUE)
             ELSE TO rep OF item DO
                    FOR i FROM at OF item TO at OF item + n OF item - 1 DO
-                     CHAR c; VOID (pa68_check_pos_of (f, r)); pa68_read_mood_of (r); pa68_get_char_of (r, c);
+                     CHAR c; pa68_read_char_of (f, r, c);
                      IF c /= (chars OF p)[i] THEN
                        CHAR sugg := (chars OF p)[i];
                        BOOL mended = pa68_char_mended (f, sugg);
@@ -1320,7 +1320,7 @@
     BEGIN BOOL supp := FALSE, zs := TRUE, sign_found := FALSE, space_found := FALSE, no_sign := FALSE; INT sp := 1;
           # RR's op !: a character of set (or a blank where blank holds) is expected, with c as the suggestion on a character error #
           PROC expect = ([] CHAR set, BOOL blank, CHAR c) CHAR:   # (get char sets the read mood, op ! sets it behind the routine for character errors) #
-            BEGIN CHAR k; VOID (pa68_check_pos_of (f, r)); pa68_read_mood_of (r); pa68_get_char_of (r, k); INT i;
+            BEGIN CHAR k; pa68_read_char_of (f, r, k); INT i;
                   IF (blank AND k = " ") OR char_in_string (k, i, set) THEN k
                   ELSE CHAR sugg := c;
                        BOOL mended = pa68_char_mended (f, sugg);
@@ -1370,7 +1370,7 @@
                 add ((supp | "." | expect (pa68_point_set, FALSE, "."))),
                 BEGIN IF NOT supp THEN VOID (expect ("eE\", FALSE, "e")) FI; add ("e"); sign_found := FALSE; zs := TRUE; add ("+"); sp := n END,
                 BEGIN IF NOT supp THEN VOID (expect ("iI", FALSE, "I")) FI; add ("I"); sign_found := FALSE; zs := TRUE; add ("+"); sp := n END,
-                BEGIN IF supp THEN add (" ") ELSE CHAR c; VOID (pa68_check_pos_of (f, r)); pa68_read_mood_of (r); pa68_get_char_of (r, c); add (c) FI; no_sign := TRUE END,
+                BEGIN IF supp THEN add (" ") ELSE CHAR c; pa68_read_char_of (f, r, c); add (c) FI; no_sign := TRUE END,
                 BEGIN add (expect (pa68_truth_set, FALSE, flop)); no_sign := TRUE END,
                 SKIP
               ESAC

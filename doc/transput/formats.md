@@ -195,6 +195,9 @@ reading beyond the end of the line
 
 So put an `l` where a line is to end, or give the file a line-end routine that makes a newline.
 
+Behind the last character of a stream that ends without a newline, the routine for the logical end is called:
+[A last line without a newline](streams.md#a-last-line-without-a-newline).
+
 The alignment `x` and the general pattern `g` move to the next line as `put` does.
 
 | Book | The length of a line |

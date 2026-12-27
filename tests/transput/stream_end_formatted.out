@@ -1,0 +1,23 @@
+a frames: the end at line 1, character 3; the end at line 1, character 3; the end at line 1, character 3;
+a, one at a time: the end at line 1, character 3; the end at line 1, character 3; the end at line 1, character 3;
+digits: the end at line 2, character 3; the end at line 2, character 3; the end at line 2, character 3;
+zeros: the end at line 1, character 2; the end at line 1, character 2; the end at line 1, character 2;
+a sign: the end at line 1, character 1; the end at line 1, character 1; the end at line 1, character 1;
+a point: the end at line 1, character 2; the end at line 1, character 2; the end at line 1, character 2;
+truth values: the end at line 1, character 3; the end at line 1, character 3; the end at line 1, character 3;
+a literal: read through; read through; read through;
+a literal behind: the end at line 1, character 3; the end at line 1, character 3; the end at line 1, character 3;
+blanks: the end at line 1, character 4; the end at line 1, character 4; the end at line 1, character 4;
+nothing missing: read through; read through; read through;
+the standard input: the end at line 1, character 4;
+a line end that yields FALSE: the line end at line 1, character 3, the end at line 1, character 3;
+a line end with a newline: the line end at line 1, character 3, the end at line 2, character 1;
+a line end that goes back: the line end at line 1, character 3, got abb read through;
+one that goes back and yields FALSE: the line end at line 1, character 3, got abb read through;
+back three times: abbbb, 3 calls
+changed something else: 2 calls at line 1, character 3
+a stream that grows: the end at line 1, character 3; abcd, the end at line 1, character 5; the end at line 1, character 6; ef, ffg at line 1, character 207, b, hi, the end at line 2, character 3;
+another book: the end at line 1, character 2; the end of the other book at line 1, character 1
+a book with characters: ax, at line 1, character 2
+get: ab, cd, the end at line 3, character 1;
+under a format: ab, cd, the end at line 3, character 1;

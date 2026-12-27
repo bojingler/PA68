@@ -1,38 +1,38 @@
-routine 2022 program at 7:1: 0 parameters, 5 slots, parent 1
-  41256: enter
-  41257: closure PROC (INT) INT routine 2023 scope primal
-  41258: st [0:1] %41257
-  41259: closure PROC (INT) INT routine 2024 scope primal
-  41260: st [0:2] %41259
-  41261: loc REF PROC (INT) INT
-  41262: st [0:3] %41261
-  41263: ld PROC (INT) INT [0:1]
-  41264: assign REF PROC (INT) INT %41261 %41263
-  41265: const INT 4
-  41266: foreign INT labs (%41265)
-  41267: hole VOID blocking begin ()
-  41268: foreign INT labs (%41266)
-  41269: hole VOID blocking end ()
-  41270: st [0:4] %41268
-  41271: ld REF PROC (INT) INT [0:3]
-  41272: ld PROC (INT) INT [0:2]
-  41273: assign REF PROC (INT) INT %41271 %41272
-  41274: void %41273
-  41275: ld REF PROC (INT) INT [0:3]
-  41276: deref PROC (INT) INT %41275
-  41277: ld INT [0:4]
-  41278: call INT %41276 (%41277)
-  41279: st [0:5] %41278
-  41280: skip VOID
-  41281: leave
-  41282: ret
-routine 2023 routine at 8:28: 1 parameters, 1 slots, parent 2022, PROC (INT) INT
-  41283: ld INT [0:1]
-  41284: hole VOID blocking begin ()
-  41285: foreign INT labs (%41283)
-  41286: hole VOID blocking end ()
-  41287: ret %41285
-routine 2024 routine at 8:60: 1 parameters, 1 slots, parent 2022, PROC (INT) INT
-  41288: ld INT [0:1]
-  41289: foreign INT labs (%41288)
-  41290: ret %41289
+routine 2027 program at 7:1: 0 parameters, 5 slots, parent 1
+  41583: enter
+  41584: closure PROC (INT) INT routine 2028 scope primal
+  41585: st [0:1] %41584
+  41586: closure PROC (INT) INT routine 2029 scope primal
+  41587: st [0:2] %41586
+  41588: loc REF PROC (INT) INT
+  41589: st [0:3] %41588
+  41590: ld PROC (INT) INT [0:1]
+  41591: assign REF PROC (INT) INT %41588 %41590
+  41592: const INT 4
+  41593: foreign INT labs (%41592)
+  41594: hole VOID blocking begin ()
+  41595: foreign INT labs (%41593)
+  41596: hole VOID blocking end ()
+  41597: st [0:4] %41595
+  41598: ld REF PROC (INT) INT [0:3]
+  41599: ld PROC (INT) INT [0:2]
+  41600: assign REF PROC (INT) INT %41598 %41599
+  41601: void %41600
+  41602: ld REF PROC (INT) INT [0:3]
+  41603: deref PROC (INT) INT %41602
+  41604: ld INT [0:4]
+  41605: call INT %41603 (%41604)
+  41606: st [0:5] %41605
+  41607: skip VOID
+  41608: leave
+  41609: ret
+routine 2028 routine at 8:28: 1 parameters, 1 slots, parent 2027, PROC (INT) INT
+  41610: ld INT [0:1]
+  41611: hole VOID blocking begin ()
+  41612: foreign INT labs (%41610)
+  41613: hole VOID blocking end ()
+  41614: ret %41612
+routine 2029 routine at 8:60: 1 parameters, 1 slots, parent 2027, PROC (INT) INT
+  41615: ld INT [0:1]
+  41616: foreign INT labs (%41615)
+  41617: ret %41616

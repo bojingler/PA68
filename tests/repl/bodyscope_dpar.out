@@ -1,0 +1,13 @@
+> > input 2:1:16: error F-scope: a yield is newer than the environ it leaves in task main
+> > 4.0
+> input 4:1:16: error F-scope: a yield is newer than the environ it leaves in task main
+> > 6.0
+> input 6:1:38: error F-scope: a yield is newer than the environ it leaves in task main/DPAR FOR@input 6:1:18[1]
+> > > 5.0 6.0
+> > +4.00000000000000e  +0
+> > 4.0
+> > input 13:1:42: error F-scope: a yield is newer than the environ it leaves in task main
+> input 14:1:30: error F-scope: a yield is newer than the environ it leaves in task main
+> > 4.0
+> 4.0
+> 

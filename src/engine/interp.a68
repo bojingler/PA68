@@ -4022,8 +4022,11 @@ DEF
               INT k := 0; FOR q TO nkept DO IF kept_live (kept_calls[q]) THEN kept_calls[k +:= 1] := kept_calls[q] FI OD; nkept := k;
               IF nkept = UPB kept_calls THEN REF [] KeptCall more = HEAP [1 : 2 * nkept] KeptCall; FOR q TO nkept DO more[q] := kept_calls[q] OD; kept_calls := more FI;
               kept_calls[nkept +:= 1] := (SHORTEN int_of (a1), task, depth OF task, frame OF act)
-            ELIF variant = 4 THEN   # kept done: the call of this activation, and the calls that are no longer live #
-              INT k := 0; FOR q TO nkept DO IF (frame OF kept_calls[q] IS frame OF act | FALSE | kept_live (kept_calls[q])) THEN kept_calls[k +:= 1] := kept_calls[q] FI OD; nkept := k
+            ELIF variant = 4 THEN   # kept done: the task's innermost call has returned (as pa_x_kept_done), and those that are no longer live go too #
+              INT k := 0, returned := 0;
+              FOR q TO nkept DO IF kept_live (kept_calls[q]) THEN kept_calls[k +:= 1] := kept_calls[q]; (task OF kept_calls[k] IS task | returned := k) FI OD;
+              IF returned > 0 THEN FOR q FROM returned + 1 TO k DO kept_calls[q - 1] := kept_calls[q] OD; k -:= 1 FI;
+              nkept := k
             ELIF variant = 2 THEN
               INT k = SHORTEN int_of (a1); IF k >= 0 AND k < revoke_count THEN revoke_count := k FI
             ELIF INT k = SHORTEN int_of (a2); k >= 1 THEN

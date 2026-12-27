@@ -1609,10 +1609,17 @@ DEF
             ELSE emit (io_env, int_mode, 2, up, 0, n)
             FI
       END;
-    # the age of the necessary environ of routine text n as a value: what closure_text below names in the closure #
+    COMMENT the age of the necessary environ of routine text n as a value: what closure_text below names in the closure.  (X277; D69,
+      Foundation 5.3.1) What the outermost range of a session's input declares is primal, and so is a text over it alone.  But
+      the frozen environment of a text in a unit of a DPAR or the body of a DPAR FOR keeps the value that the body holds, and
+      the text has the scope of the body: the age of its frame, as age_value has it for what the ranges of a program declare.
+      (The scope pass names the body of a future: `depend_body`; the other bodies establish no environ there.)  Taken for
+      primal, the routine was the result of the body in a session, where a program is F-scope COMMENT
     PROC scope_value = (INT n) INT:
       BEGIN INT sk = scope_kind_of[n]; INT e = (sk = sc_exact | scope_env_of[n] | 0);
-            IF sk = sc_primal OR (sk = sc_exact AND e = 0) THEN emit (io_const, int_mode, 0, 0, 0, n)
+            IF sk = sc_primal OR (sk = sc_exact AND e = 0) THEN
+              INT home = home_of_text (0); INT k = kind OF routines[home];
+              (k = rk_dpar_unit OR k = rk_dpar_for_body | emit (io_env, int_mode, 2, depth_to (home), 0, n) | emit (io_const, int_mode, 0, 0, 0, n))
             ELIF sk /= sc_exact THEN emit (io_env, int_mode, 2, 0, 0, n)
             ELSE age_value (n, e)
             FI

@@ -23,7 +23,7 @@ time that each thread of the session has had (/proc/PID/task/TID/schedstat) and 
 The threads of one session share what the machine gives, so a figure stays where it is beside other work.  It is the
 median of two rounds; where one of them is beyond the bound five more are made and judged with them (tests/tools/timed.py).
 Usage: sessionwait-check.py --session "BUILD/stage0/pa68i --native --standard rt/prelude/standard.a68" [--show]"""
-import argparse, concurrent.futures, os, signal, subprocess, sys, threading, time
+import argparse, concurrent.futures, os, shutil, signal, subprocess, sys, tempfile, threading, time
 import limited, timed
 
 SHARE = 0.6        # (measured: 1.0; with the main thread counted as at work 0.0 to 0.1)
@@ -38,10 +38,12 @@ AWAIT = 'print (("value ", whole (AWAIT f, 0), new_line))'
 class Gone (Exception): pass
 
 class Session:
-    """a session under observation: inputs are given, answers awaited, and its threads' times read"""
+    """a session under observation: inputs are given, answers awaited, and its threads' times read; it has a TMPDIR of its own, because
+    the signal that ends it leaves the directory of its objects behind"""
     def __init__(self, command, workers):
+        self.tmp = tempfile.mkdtemp(prefix="sessionwait.")
         self.proc = limited.watched(subprocess.Popen(["bash", "-c", 'ulimit -s 8388608; exec "$@"', "x"] + command.split(), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                                     stderr=subprocess.PIPE, text=True, errors="replace", start_new_session=True, env=dict(os.environ, PA68_WORKERS=workers)))
+                                                     stderr=subprocess.PIPE, text=True, errors="replace", start_new_session=True, env=dict(os.environ, PA68_WORKERS=workers, TMPDIR=self.tmp)))
         self.lines = []; self.new = threading.Condition()
         def read():
             for l in self.proc.stdout:
@@ -81,7 +83,7 @@ class Session:
     def end(self):
         try: os.killpg(self.proc.pid, signal.SIGKILL)
         except ProcessLookupError: pass
-        self.proc.wait()
+        self.proc.wait(); shutil.rmtree(self.tmp, ignore_errors=True)
 
 def waiting(s):
     s.give(SPIN, 'print (("ready", new_line))'); s.answer("ready"); none = sum(s.workers().values())

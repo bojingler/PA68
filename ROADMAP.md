@@ -255,6 +255,9 @@ One to three lines each, what is open and where its details are. What has been d
   the file is read in again it is a character 10 among those of the value, which nothing tells from a byte.
 - [later] A bounded book that is opened again after `put_bin` replaced the end of a line has a line longer than its bound:
   `set` refuses a position beyond the bound there, though the file itself has told it.
+- [later] A stream takes a last line without a newline for a full line in `get`, `newline`, `newpage` and `space`. By the
+  letter of the Report the logical end stands in it, as in a book in memory (RR 10.3.1.5.i): a `STRING` read to the end
+  of the text would call the routine for the logical end, and its jump would lose the line.
 - [later] A format-end routine that gives the file a format of literals alone is called once: behind the literals the
   Report calls it again (RR 10.3.5.b), PA/68 fails with "the format is exhausted".
 - [Beta 2] The reference interpreter's reads of a pipe or a terminal hold the other constituents of a parallel clause,

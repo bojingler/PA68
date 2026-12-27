@@ -1,0 +1,19 @@
+COMMENT fail_jump_set_behind_nested - a routine for a line end writes on another file, whose own line-end routine is called and
+  returns, twice; then the first routine, made in the second constituent of a parallel clause, jumps to a label of the first
+  constituent, which waits: F-scope at the jump, and the message names where the routine that jumps was set, not the one that
+  has returned COMMENT
+BEGIN
+  SEMA go = LEVEL 0, done = LEVEL 0;
+  FILE f, g; [1 : 1] [1 : 1] [1 : 2] CHAR row; associate (f, row);
+  [1 : 1] [1 : 3] [1 : 2] CHAR other; associate (g, other);
+  on_line_end (g, (REF FILE x) BOOL: (print (("the inner routine", newline)); FALSE));
+  PAR ((on_line_end (f, (REF FILE x) BOOL: (print (("in the routine", newline)); put (g, "abcdef"); GOTO there));
+        UP go; DOWN done;
+        print (("first goes on", newline));
+        there: print (("at there", newline))),
+       (DOWN go;
+        put (f, "xyz");
+        print (("second goes on", newline));
+        UP done));
+  print (("after", newline))
+END

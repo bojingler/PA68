@@ -162,6 +162,17 @@ is read in little storage.
 - A read behind that finds the file as it is then, also where the program has made the file anew.
 - What a C function or another process writes is seen at the next block, as with C's own reading.
 
+### A last line without a newline
+
+A stream takes it for a line like any other:
+
+- `get` reads it to its end, and `newline` goes behind it. The next read calls the routine for the logical end.
+- A format makes no newline. Where it asks for a character behind that line, it calls the routine for the logical end
+  there. A line-end routine of the program comes first and may mend the end of the line.
+
+In a book in memory the logical end stands in such a line, behind its last character (RR 10.3.1.5.i). There a `STRING`
+that is read to the end calls the routine for the logical end, and so does a `newline`.
+
 ### Two descriptors of one pipe
 
 Descriptors of one pipe, named pipe or terminal share what has been read ahead. So the standard input can be read by
@@ -232,4 +243,4 @@ a file until a read yields nothing.
 - `tests/tools/fullout-check.py` runs programs on a full device and with a limit on the size of files.
 - `tests/run`: `outline*`, `flush_book`, `files_held`, `foreign_order`, `files_anew`, `files_flags`, `files_devices` and
   `device_full`. `tests/transput`: `stream_space`, `stream_line_ends`, `stream_over` and `fail_stream_over_*` have the
-  line that is held and the one that is out.
+  line that is held and the one that is out; `stream_end_formatted` has the last line without a newline.

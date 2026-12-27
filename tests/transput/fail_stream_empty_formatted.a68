@@ -1,0 +1,7 @@
+COMMENT fail_stream_empty_formatted - a format asks for a character of a stream that has none: the routine for the logical end is called
+  once, yields FALSE, and the character fails COMMENT
+BEGIN
+  on_logical_file_end (stand_in, (REF FILE f) BOOL: (print (("the end", newline)); FALSE));
+  CHAR c;
+  getf (stand_in, ($a$, c)); print ("not reached")
+END

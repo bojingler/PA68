@@ -115,6 +115,9 @@ Two routines are the same where they are the same text over the same environ.
 Behind `TRUE` a stream is asked for more input. So a routine may wait until a terminal, a pipe or a growing file has
 another line.
 
+Under a format, behind [a last line without a newline](streams.md#a-last-line-without-a-newline), more of that line will
+do.
+
 ### The end of a format
 
 For `on_format_end` only the format counts: a routine that yields `TRUE` must give the file another format. Otherwise

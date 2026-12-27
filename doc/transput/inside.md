@@ -158,6 +158,9 @@ Both follow the Report (RR 10.3.3.2.c, 10.3.1.6.dd):
   has still ended.
 - It makes no newline. `next pos` does.
 
+A format reads a character by `pa68_read_char_of`: `check pos`, then `get char`. Between them it calls the routine for
+the logical end where the position stands behind a last line without a newline (`pa68_open_end`).
+
 The default line-end routine is not called by `check pos`: it would yield `FALSE` and change nothing. A line-end routine
 of the program is marked in the view (`line_own`).
 

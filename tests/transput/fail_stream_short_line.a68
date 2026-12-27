@@ -1,0 +1,8 @@
+COMMENT fail_stream_short_line - a format asks for a character behind a line of a stream that has its newline, first before the last line
+  and then behind the last: that is no logical end, the routine for it is not called, and the character fails COMMENT
+BEGIN
+  on_logical_file_end (stand_in, (REF FILE f) BOOL: (print (("the end", newline)); FALSE));
+  STRING s;
+  getf (stand_in, ($2a l$, s)); print ((s, newline));
+  getf (stand_in, ($3a$, s)); print ("not reached")
+END

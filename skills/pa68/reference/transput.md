@@ -184,7 +184,8 @@ PA/68 checks the text of a format when it compiles the program (`E-SYN-46` to `E
   behind it.
 - A format makes no newline where a line ends: the line-end routine is called, and where it (the default, or yours)
   leaves the line ended, the next character fails (`F-transput`, "writing beyond the end of the line"; a character
-  read there likewise). Put an `l` where a line is to end, or give the file a line-end routine that makes a newline.
+  read there likewise; behind a stream's last line without a newline the routine for the logical end is called
+  first). Put an `l` where a line is to end, or give the file a line-end routine that makes a newline.
   `put`, `get` and the general pattern `g` make one by default. The standard output and a string as a book have no
   bound on the line being written; a book from `establish` with a number of characters and rows of characters have
   one.
