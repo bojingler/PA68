@@ -7,6 +7,8 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-27
 
+- **X276b**: the longest check, that of the foreign interface, ran its sixty transcripts of sessions one after the other. They run six
+  at a time now, and its two longest tools take more programs at once.
 - **X276**: a compilation is as fast again as it was before X264: for every operator of a formula that does not apply, the front
   end asked once more with the strength of a strong position, and it handed small routines on where a step does. The
   passes over the standard prelude did half as much again as they had to. `lookupcost-check.py` bounds their work now.

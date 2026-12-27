@@ -563,7 +563,7 @@ check-ffi: runtime $(S0)/pa68run $(S0)/pa68i $(FFI_LIBS)
 # (X267) faults inside C functions, the program tests/ffi/faults/faults.a68: E-RT-2 with the call's place behind the program's output, and the end by the
 # signal, from every place a call can stand in, on every engine, with and without the optimiser, at one worker, four and 128;
 # what is nobody's C function; both sessions; a hole in a module compiled for itself; the stores around the calls in the objects
-> python3 tests/tools/faults-check.py --lib $(RT) --flags "-L $(RT)" --compile nc=$(S0)/pa68nc --compile cc=$(S0)/pa68cc \
+> python3 tests/tools/faults-check.py --jobs 20 --lib $(RT) --flags "-L $(RT)" --compile nc=$(S0)/pa68nc --compile cc=$(S0)/pa68cc \
 >   --engine run=$(S0)/pa68run --engine runi=$(S0)/pa68i --engine jit=$(S0)/pa68jrun --session "session=$(S0)/pa68i" --session "session-native=$(S0)/pa68i --native" \
 >   --apart $(S0)/pa68nc --apart $(S0)/pa68cc --stores $(S0)/pa68nc --stores $(S0)/pa68cc
 # (X267) C's errno read behind a call: the programs of tests/ffi/errno on every engine, plain and with functions of the C library that change
@@ -656,7 +656,7 @@ check-ffi: runtime $(S0)/pa68run $(S0)/pa68i $(FFI_LIBS)
 > python3 tests/tools/run-check.py --engine $(S0)/pa68run --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS) --opt" --own tests/ffi/object_padding.a68 tests/ffi/values_kept.a68 tests/ffi/truths_row.a68 --jobs 1 --timeout 600
 > for o in "" "--opt"; do PA68_GC=stress python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS) $$o" --own tests/ffi/object_padding.a68 tests/ffi/values_kept.a68 tests/ffi/truths_row.a68 --jobs 1 --timeout 600 || exit 1; done
 # and in a session, interpreted and compiled: the object declared by one input, assigned by a later one (tests/ffi/sessions)
-> for n in "" "--native"; do python3 tests/tools/repl-check.py --tool $(S0)/pa68i --flags "$(FFI_FLAGS) --gnu $$n" tests/ffi/sessions || exit 1; done
+> for n in "" "--native"; do python3 tests/tools/repl-check.py --jobs 6 --tool $(S0)/pa68i --flags "$(FFI_FLAGS) --gnu $$n" tests/ffi/sessions || exit 1; done
 > python3 tests/tools/run-check.py --engine $(S0)/pa68i --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own tests/ffi/lend_reference.a68 --jobs 1 --timeout 600
 # (X100) the bytes of a C function's arguments that are no value are zeros for it: what the emitted texts write for that, and
 # that they write nothing for a call without such bytes (tests/tools/cpad-check.py reads the native and the C text)
@@ -671,7 +671,7 @@ check-ffi: runtime $(S0)/pa68run $(S0)/pa68i $(FFI_LIBS)
 >   --text "$(S0)/pa68c --native --standard rt/prelude/standard.a68 --gnu"
 # (X235) the libraries of link pragmats and the C symbols of holes: every engine gives one outcome and one line (the tool's
 # name masked), at 1 and 4 workers, the reference and the compiled engines with the optimiser too
-> python3 tests/tools/libs-check.py --build $(S0) --flags "$(FFI_FLAGS)" --workers 1,4 --jobs 8 $(LIBS_TESTS)
+> python3 tests/tools/libs-check.py --build $(S0) --flags "$(FFI_FLAGS)" --workers 1,4 --jobs 20 $(LIBS_TESTS)
 # (X256) and what those libraries can see of the engines, of the runtime and of a linked program, from the symbol tables
 > python3 tests/tools/exports-check.py --names rt/c/pa68ffinames.h --engine $(S0)/pa68run --host $(S0)/pa68i --runtime $(RT)/libpa68rt.a --runtime $(RT)/libpa68sys.a \
 >   $(foreach c,pa68nc pa68cc,--compile "$(S0)/$(c) $(FFI_FLAGS)" --compile "$(S0)/$(c) --opt $(FFI_FLAGS)") --program tests/ffi/libs/own_calls.a68
@@ -908,7 +908,7 @@ check-lib: runtime $(S0)/pa68run $(S0)/pa68restyle
 # Foundation 10.7 that stage 0 cannot represent (on demand: builds stage 1)
 check-fp-stage1: stage1 $(FFI_LIBS)
 > python3 tests/tools/random-check.py --library --engine "$(S1)/pa68run --standard rt/prelude/standard.a68" --long
-> python3 tests/tools/libs-check.py --build $(S1) --stage1 --flags "$(FFI_FLAGS)" --workers 1,4 --jobs 8 $(LIBS_TESTS)
+> python3 tests/tools/libs-check.py --build $(S1) --stage1 --flags "$(FFI_FLAGS)" --workers 1,4 --jobs 20 $(LIBS_TESTS)
 # (X267) a fault in a C function under the interpreter and the session that PA/68 built, whose runtime has handlers of its own
 > python3 tests/tools/faults-check.py --quick --lib $(RT) --flags "-L $(RT)" --engine run=$(S1)/pa68run --session "session=$(S1)/pa68i" --session "session-native=$(S1)/pa68i --native"
 # and C's errno behind a call there
@@ -920,7 +920,7 @@ check-fp-stage1: stage1 $(FFI_LIBS)
 # (X215, the first review's F6) the interpreter PA/68 built makes trampolines of its own at its C calls: the program's quarantine
 > python3 tests/tools/run-check.py --engine $(S1)/pa68run --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own $(X215_R1_ALL) $(X215_R1_REF) --jobs 4 --timeout 900
 > python3 tests/tools/run-check.py --engine $(S1)/pa68run --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own $(X215_R2_ALL) $(X215_R2_REF) --jobs 4 --timeout 900
-> for n in "" "--native"; do python3 tests/tools/repl-check.py --tool $(S1)/pa68i --flags "$(FFI_FLAGS) --gnu $$n" tests/ffi/sessions || exit 1; done
+> for n in "" "--native"; do python3 tests/tools/repl-check.py --jobs 6 --tool $(S1)/pa68i --flags "$(FFI_FLAGS) --gnu $$n" tests/ffi/sessions || exit 1; done
 # (F6b-2) the calls of constituents that may wait: at stage 1 the interpreter is a PA/68 program that starts C threads for them
 > python3 tests/tools/run-check.py --engine $(S1)/pa68run --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/run/foreign_blocking.a68 tests/run/foreign_blocking_par.a68 tests/run/foreign_blocking_left.a68 tests/run/fail_blocking_par.a68 tests/run/fail_blocking_deadlock.a68 --jobs 4 --timeout 900
 # (X99) a file that the system does not take: the interpreter that PA/68 built says at the close what every engine says
