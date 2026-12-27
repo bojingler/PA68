@@ -1,0 +1,8 @@
+7:18 pure routine text
+8:20 pure routine text: captures at (C1 value)
+9:34 DPAR FOR body: captures at (C1 value) x (C1 value)
+10:35 DPAR unit
+10:43 DPAR unit: captures at (C1 value) x (C1 value)
+11:24 ASYNC clause
+12:27 ASYNC clause: captures at (C1 value) x (C1 value)
+13:21 pure routine text: captures at (C1 value)

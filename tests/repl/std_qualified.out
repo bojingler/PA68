@@ -1,0 +1,8 @@
+> > T
+> > > T
+> > T
+> > input 9:1:27: error E-MODE-3: PROC (REAL) REAL is an unqualified routine value and never becomes PURE PROC (REAL) REAL (Foundation 2.13.4): this sqrt is not the routine of the standard environment (Foundation 6.3)
+> T
+> > T
+> input 12:1:20: error E-MODE-3: PROC REAL is an unqualified routine value and never becomes PURE PROC REAL (Foundation 2.13.4): random (shared read / write) is no eligible standard routine (Foundation 5.12.1, 6.3)
+> 

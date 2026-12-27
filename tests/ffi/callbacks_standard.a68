@@ -1,0 +1,12 @@
+COMMENT callbacks_standard - a standard routine given to a C function by its name where the parameter is a pure routine (Foundation
+  6.3; spec/foreign_interface.md 4.4, 5.2): to a hole marked PURE, from the program and from the iterations of a DPAR FOR, and to
+  one that takes any routine, as before.  The C function yields one more than the routine COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PURE PROC (PURE PROC (LONG REAL) LONG REAL, LONG REAL) LONG REAL apply_pure = NEST PURE C "ffitest_apply_ld";
+  PROC (PROC (LONG REAL) LONG REAL, LONG REAL) LONG REAL apply = NEST C "ffitest_apply_ld";
+  print ((whole (ENTIER apply_pure (long_sqrt, LONG 16.0), 0), " ", whole (ENTIER apply_pure ((TRUE | long_sqrt | long_exp), LONG 25.0), 0), " ",
+          whole (ENTIER apply (long_sqrt, LONG 36.0), 0), new_line));
+  [] LONG REAL r = DPAR FOR i TO 100 DO apply_pure (long_sqrt, LENG REAL (i * i)) OD;
+  BOOL ok := TRUE; FOR i TO 100 DO ok := ok AND r[i] = LENG REAL (i + 1) OD; print ((ok, new_line))
+END

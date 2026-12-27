@@ -7,6 +7,10 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-27
 
+- **X275b**: `map_real (a, sqrt)` is taken: the name of a standard routine that a pure routine may call stands for a `PURE PROC`
+  wherever a routine text would, with exactly the routine's own parameters and result (Foundation 6.3, Amendment 8). `sqrt` stays a
+  `PROC (REAL) REAL` everywhere else, so nothing that was accepted changes. A second name, `random`, transput and a `sqrt` of the
+  program's own stay `E-MODE-3`, whose message now says why. `make check-qualify` holds generated cases to a model of the rule.
 - **X275a**: a routine text is a pure one in every strong position of a `PURE PROC` mode, as the Foundation has it: in
   parentheses, in a cast, as a part of a choice, before and behind `EXIT`, as the yield of `ASYNC` and of `DPAR FOR`, as the one
   element of a row, and beside a pure routine in a balanced operand. It was `E-MODE-3` or `E-MODE-127` there. Where a text is

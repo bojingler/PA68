@@ -1,0 +1,15 @@
+COMMENT std_bodies - an eligible standard routine that its position qualifies is a facility bound statically (Foundation 5.3.1): it is
+  no capture of a deterministic body or of a pure routine text, and E-CAP-1 does not apply to it; where a condition of 6.3 fails,
+  the text says what it said COMMENT
+BEGIN
+  MODE Fn = PURE PROC (REAL) REAL;
+  BOOL c = TRUE; REAL x = 2.0; PROC (REAL) REAL s = sqrt;
+  PURE PROC at = (Fn f, REAL x) REAL: f (x);
+  PURE PROC both = (REAL x) REAL: at (sqrt, x) + at ((x > 0.0 | sin | cos), x);
+  [] REAL r = DPAR FOR i TO 3 DO at ((i = 1 | sqrt | exp), x) OD;
+  STRUCT (Fn p, REAL q) d = DPAR (cos, at (ln, x));
+  FUT Fn later = ASYNC (sqrt);
+  FUT REAL second = ASYNC (at (s, x));                                           { E-MODE-3, E-CAP-1 }
+  PURE PROC third = (REAL x) REAL: at (s, x);                                    { E-MODE-3, E-CAP-1 }
+  SKIP
+END

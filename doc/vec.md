@@ -91,10 +91,11 @@ may call others, up to four deep.
 
 ### Routines of the environment and of the library
 
-`sqrt` itself cannot be handed on: it is declared without `PURE`, and the compiler says what to write.
+A standard routine handed by its name (`map_real (a, sqrt)`) has no text for a device. With `--opt` its operation stands
+in the loop. Without, the loop stays on the processor: write `(REAL x) REAL: sqrt (x)`.
 
-A routine such as `(REAL x) REAL: sin (x)` can, but no device computes `sin` exactly. The loop stays on the processor, and
-the report names the routine and `sin`.
+`(REAL x) REAL: sin (x)` has a text, but no device computes `sin` exactly. The loop stays on the processor, and the
+report names both.
 
 `first_where` and the other [kernels](libraries/kernels.md) hand their routine long pieces of a row, and a device computes
 each with one of its threads. A few pieces stay on the processor, whose threads are faster. Many may go to a device.

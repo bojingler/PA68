@@ -78,6 +78,8 @@ A graphics processor may do the operation (`doc/vec.md`). The result is the same
 
 ### Routines to hand over
 
+A standard function goes by its name: `map_real (a, sqrt)`. Anything else is a routine text or a `PURE PROC` of yours.
+
 `real_plus`, `real_times`, `real_max`, `real_min`, `int_plus`, `int_max` and `int_min` are ready for reductions.
 
 ```algol68 program

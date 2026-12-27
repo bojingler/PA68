@@ -1,0 +1,18 @@
+COMMENT qualified_values - routine texts and standard routines qualified under clauses (Foundation 6.2, 6.3) that hold values of the ranges
+  they stand in and are used there; texts inside texts; parameterless ones; parts of structures and rows COMMENT
+BEGIN
+  MODE F = PURE PROC (REAL) REAL; BOOL yes := TRUE;
+  PROC with = (REAL k, PROC (F) REAL use) REAL: use ((yes | (REAL x) REAL: x + k | sqrt));
+  print ((fixed (with (1.0, (F f) REAL: f (10.0)), 0, 1), " ", fixed (with (2.0, (F f) REAL: f (10.0)), 0, 1), new_line));   # 11.0 12.0 #
+  PROC twice = (F f, REAL a) REAL: BEGIN F g = ((REAL x) REAL: f (f (x))); g (a) END;
+  print ((fixed (twice (sqrt, 81.0), 0, 1), " ", fixed (twice ((REAL x) REAL: x + 1.0, 0.0), 0, 1), new_line));       # 3.0 2.0 #
+  FOR i TO 4 DO REAL own = i; F f = (i = 2 | sqrt | (REAL x) REAL: x * own); print ((fixed (f (4.0), 0, 1), " ")) OD; print (new_line);   # 4.0 2.0 12.0 16.0 #
+  PROC compose = (F f, g, REAL a) REAL: BEGIN F h := F ((REAL x) REAL: f (g (x))); h (a) END;
+  print ((fixed (compose (sqrt, (REAL x) REAL: x * x, 7.0), 0, 1), " ", fixed (compose ((sqrt), (exp), 0.0), 0, 1), new_line));   # 7.0 1.0 #
+  PURE PROC fact = (INT n) INT: (n <= 1 | 1 | n * fact (n - 1));
+  PURE PROC (INT) INT g = (yes | fact | (INT n) INT: - n); print ((whole (g (5), 0), new_line));                        # 120 #
+  OP HERE = (PURE PROC REAL f) REAL: f; PURE PROC REAL one = REAL: 1.0;
+  print ((fixed (HERE (yes | REAL: 5.0 | one), 0, 1), " ", fixed (HERE (NOT yes | REAL: 5.0 | one), 0, 1), new_line));    # 5.0 1.0 #
+  STRUCT (F f, INT n, [1 : 2] F gs) s := ((sin), 2, ((yes | cos | sin), exp));
+  print ((fixed ((f OF s) (0.0), 0, 1), " ", fixed ((gs OF s)[1] (0.0), 0, 1), " ", fixed ((gs OF s)[2] (0.0), 0, 1), new_line))   # .0 1.0 1.0 #
+END

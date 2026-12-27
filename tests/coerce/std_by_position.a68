@@ -1,0 +1,20 @@
+COMMENT std_by_position - the decision about the identifier of an eligible standard routine (Foundation 6.3): where its position
+  qualifies it, it has the PURE PROC mode itself and no coercion is recorded; everywhere else it has the mode of its declaration COMMENT
+BEGIN
+  BOOL c = TRUE; REAL x = 2.0;
+  PURE PROC (REAL) REAL g = (REAL x) REAL: x;
+  PURE PROC (REAL) REAL a = sqrt;                                                { qualified }
+  PURE PROC (REAL) REAL b = (c | g | (sin));                                     { qualified }
+  [] PURE PROC (REAL) REAL r = (cos, exp), s = ln;                               { qualified, the last below a rowing }
+  PURE PROC (LONG REAL) LONG REAL l = long_sqrt;                                 { qualified }
+  PROC (REAL) REAL p = sqrt;                                                     { as it is }
+  PROC (REAL) REAL q = (c | g | sqrt);                                           { as it is; g is relaxed }
+  UNION (PURE PROC (REAL) REAL, PROC (REAL) REAL) u = sqrt;                      { united as the PROC it is }
+  REAL y = sqrt (x);                                                             { a primary }
+  OP ONE = (PURE PROC (REAL) REAL f) INT: 1;
+  INT i = ONE (c | g | sqrt);                                                    { qualified }
+  OP TWO = (PROC (REAL) REAL f) INT: 2, TWO = (PURE PROC (REAL) REAL f) INT: 3;
+  INT j = TWO (c | g | sqrt), k = TWO sqrt;                                      { as it is, twice }
+  REAL z = (c | g | sqrt) (x);                                                   { as it is }
+  SKIP
+END

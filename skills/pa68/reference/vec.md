@@ -112,8 +112,8 @@ What a body may contain:
   Such a routine contains what a body may, reads constants and rows around it, and may call others (four deep, eight
   calls in all).
 
-So a map of the library runs on a device for a routine of yours. A routine of the standard environment is no `PURE PROC`:
-write a text that calls it.
+So a map of the library runs on a device for a routine of yours. A standard routine by its name (`map_real (a, sqrt)`)
+has no text for a device, unless `--opt` puts it into the loop: write a text that calls it.
 
 ```algol68 program handed.a68
 ACCESS PARALLEL
@@ -129,14 +129,6 @@ END
 
 ```output
 5.0000 .4207
-```
-
-```algol68 refused E-MODE-3
-ACCESS PARALLEL
-BEGIN
-  [1 : 2] REAL a := (4.0, 9.0);
-  print (map_real (a, sqrt)[2])               { write (REAL x) REAL: sqrt (x) }
-END
 ```
 
 What keeps it on the processor:

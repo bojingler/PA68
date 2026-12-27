@@ -257,7 +257,8 @@ With `--fold-sizes` a tool reads a size beyond them as the longest or the shorte
 Nothing coerces into `PURE PROC`. So a `PURE PROC` parameter takes
 
 - a routine that is pure already;
-- a routine text that is written there. It becomes a pure one, and is checked as one.
+- a routine text that is written there. It becomes a pure one, and is checked as one;
+- the name of a standard routine that a pure routine may call ([below](#standard-routines)).
 
 The text may stand in parentheses, in a cast, before or behind `EXIT`, or in a part of a choice.
 
@@ -266,6 +267,48 @@ it is.
 
 The source of `PURE PROC m = ...` is a routine text, or a routine that is pure already. `PURE` does not make another
 routine pure.
+
+#### Standard routines
+
+The name of a routine that a pure routine may call ([purity.md](../purity.md)) is taken where the mode required has
+exactly the routine's own parameters and result.
+
+```algol68 program
+BEGIN
+  PURE PROC at_two = (PURE PROC (REAL) REAL f) REAL: f (2.0);
+  print ((fixed (at_two (sqrt), 0, 3), " ", fixed (at_two ((REAL x) REAL: x * x), 0, 3), newline))
+END
+```
+```output
+1.414 4.000
+```
+
+With `PURE PROC m` write the declarer: `PURE PROC (REAL) REAL m = sqrt`.
+
+`whole` takes a number of any size. Where a `PURE PROC (INT, INT) STRING` is required, a text that calls it serves:
+
+```algol68 refused E-MODE-3
+BEGIN
+  PURE PROC (INT, INT) STRING text = whole;
+  SKIP
+END
+```
+
+```algol68 program
+BEGIN
+  PURE PROC (INT, INT) STRING text = (INT n, width) STRING: whole (n, width);
+  print ((text (42, 0), newline))
+END
+```
+```output
+42
+```
+
+It is the name that is taken, not a value:
+
+- After `PROC (REAL) REAL s = sqrt` the name `s` is that of an unqualified routine.
+- A routine `sqrt` of your own is not the standard one.
+- `random` and the transput routines are never taken: they share a state, or a file.
 
 ### `E-MODE-113`
 

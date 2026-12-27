@@ -1,0 +1,14 @@
+COMMENT std_given - what the optimiser knows of a standard routine that a routine is given by its name (Foundation 6.3).  The value is
+  the routine of the standard environment, known by its declaration as one of the program is: the library's map has its copy for
+  it with the operation in place of the call, a routine of the program that calls its parameter likewise, and a body that holds
+  the choice of two calls it COMMENT
+ACCESS PARALLEL
+BEGIN
+  [1 : 4] REAL a; FOR i TO 4 DO a[i] := i * i OD;
+  PURE PROC at = (PURE PROC (REAL) REAL f, REAL x) REAL: f (x);
+  [] REAL roots = map_real (a, sqrt);
+  [] REAL own = map_real (a, (REAL x) REAL: sqrt (x));
+  REAL once = at (sqrt, a[4]);
+  [] REAL chosen = DPAR FOR i TO 4 DO at ((i > 2 | sqrt | exp), a[i]) OD;
+  print ((roots[4] = 4.0 AND own[4] = 4.0 AND once = 4.0 AND chosen[4] = 4.0, new_line))
+END

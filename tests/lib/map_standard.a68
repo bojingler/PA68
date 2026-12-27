@@ -1,0 +1,18 @@
+COMMENT map_standard - the maps of PARALLEL given an eligible standard routine by its name (Foundation 6.3): the elements are those of a
+  loop that calls it, for no element, one, and rows on both sides of the length from which tasks are made; the row may be a
+  variable, a value and a trim COMMENT
+ACCESS PARALLEL
+BEGIN
+  PROC equal = ([] REAL a, b) BOOL:
+    BEGIN BOOL ok := LWB a = LWB b AND UPB a = UPB b; FOR i FROM LWB a TO UPB a WHILE ok DO ok := a[i] = b[i] OD; ok END;
+  FOR n FROM 0 TO 4 DO
+    INT length = CASE n IN 1, 7, 1000, 20000 OUT 0 ESAC;
+    [1 : length] REAL a, roots, sines; FOR i TO length DO a[i] := i / 7.0; roots[i] := sqrt (a[i]); sines[i] := sin (a[i]) OD;
+    [] REAL held = a;
+    print ((whole (length, 0), " ", equal (map_real (a, sqrt), roots), equal (map_real (held, (n = 9 | cos | sin)), sines),
+            (length > 3 | equal (map_real (a[2 : 3], sqrt), roots[2 : 3]) | TRUE), new_line))
+  OD;
+  [] PURE PROC (REAL) REAL fs = (sqrt, exp, ln, sin); [] REAL x = (1.0, 2.0);
+  [] REAL all = DPAR FOR i TO 4 DO (map_real (x, fs[i]))[2] OD;
+  print ((all[1] = sqrt (2.0), all[2] = exp (2.0), all[3] = ln (2.0), all[4] = sin (2.0), new_line))
+END

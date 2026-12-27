@@ -20,7 +20,7 @@ import argparse, datetime, os, re, shutil, signal, subprocess, sys, time
 
 SUMMARY = [re.compile(p) for p in (r"^run: .*", r"^corpus: .*", r"^fixpoint: .*", r"^fuzz: .*", r"^math: .*", r"^golden.*", r"^opt: .*",
                                     r"^\d+ programs.*", r"^PASS .*fixpoint.*", r"^style: .*", r"^purity: .*", r"^dispatch: .*", r"^gc: .*", r"^dwarf: .*", r"^repl: .*", r"^jit: .*", r"^ffi-gen: .*", r"^ffi: .*",
-                                    r"^mod-gen: .*", r"^mod-life: .*", r"^rerun: .*", r"^septime-check: .*", r"^floor: .*", r"^vecdriver: .*", r"^vecfuzz: .*")]   # (V12: the generators of module programs and the rerun check)
+                                    r"^mod-gen: .*", r"^mod-life: .*", r"^rerun: .*", r"^septime-check: .*", r"^floor: .*", r"^vecdriver: .*", r"^vecfuzz: .*", r"^qualify: .*")]   # (V12: the generators of module programs and the rerun check)
 EXTRA = ["check-math", "check-workers", "check-diff-engines", "check-diff-native", "check-opt-corpus", "check-native-corpus",
          "check-jit-corpus", "check-fixpoint", "check-fixpoint-c", "check-fp-stage1",
          "check-septime",   # (M3, D99: the timing judge of separate compilation, about an hour)
@@ -138,6 +138,8 @@ def main():
     steps += [("fuzz-mod", make + ["fuzz-mod", "SEED=%d" % (seed + 4), "COUNT=%d" % a.count, "FUZZ_OUT=" + os.path.join(logdir, "fuzz-mod")])]
     # (X252) what modules publicize, whole and apart, against the generator's model (tests/tools/publics-gen.py)
     steps += [("fuzz-publics", make + ["fuzz-publics", "SEED=%d" % (seed + 6), "COUNT=%d" % a.count, "FUZZ_OUT=" + os.path.join(logdir, "fuzz-publics")])]
+    # (X275) units where a PURE PROC is required, against the generator's model (tests/tools/qualify-gen.py): a case is a line, not a program
+    steps += [("fuzz-qualify", make + ["fuzz-qualify", "SEED=%d" % (seed + 8), "COUNT=%d" % (20 * a.count)])]
     # (V7e) programs whose DPAR FOR bodies run on devices, against the reference interpreter (tests/tools/vecfuzz-check.py): on the
     # simulated devices and the stand-ins for the drivers alone.  Nothing generated runs on the machine's own devices unattended
     steps += [("fuzz-vec", make + ["fuzz", "SEED=%d" % (seed + 7), "COUNT=%d" % a.count, "PROFILE=vec", "FUZZ_OUT=" + fuzz_out("vec")])]

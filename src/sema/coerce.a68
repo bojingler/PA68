@@ -374,7 +374,8 @@ DEF
       END;
     PROC derive = (INT a, INT m, INT s, INT depth) INT: BEGIN nvain := 0; derived (a, m, s, depth) END;
     COMMENT ---- qualification by position (Foundation 6.2, 2.13.4): a routine text that stands in a local strong position of a
-      PURE PROC mode is a pure routine text and has that mode itself.  It is no coercion: no step is recorded, and a value never
+      PURE PROC mode is a pure routine text and has that mode itself.  So has the identifier of an eligible standard routine,
+      where the mode required is the routine's own with PURE before it (6.3).  It is no coercion: no step is recorded, and a value never
       becomes PURE.  Where the position hands its mode to the text (`apriori_routine_text`) the text is pure from the start; the
       yield of a clause is analysed before the mode is required of it, and is qualified where it is coerced to the mode.
       `derive_unit` derives from the unit n itself: `own_unit` is the unit while nothing has been done to its value (the steps are
@@ -413,8 +414,29 @@ DEF
             ELSE [1 : UPB barred + 1] INT bigger; bigger[1 : UPB barred] := barred; bigger[UPB bigger] := n; barred := bigger
             FI
       END;
+    COMMENT the identifier at node n identifies an eligible routine of the standard environment (Foundation 6.3, condition 1): by its
+      declaration, never by its spelling.  The classification (9.3) is of names, and one unit of the environment has a name once COMMENT
+    PROC of_environment = (INT n) BOOL:   # the unit at node n is an identifier that the standard environment declares #
+      IF INT d = (kind OF nodes[n] = nk_identifier | binding[n] | 0); (d <= 0 | TRUE | sym OF decls[d] <= 0) THEN FALSE
+      ELSE in_environment (units, env_unit, node OF decls[d])
+      FI;
+    PROC name_of = (INT n) STRING: symbols[sym OF decls[binding[n]]];   # (of an identifier that identifies something) #
+    PROC eligible_standard = (INT n) BOOL: (of_environment (n) | eligible_primitive (name_of (n)) | FALSE);
     PROC may_qualify = (INT n) BOOL:   # the position of the unit n may qualify it #
-      (kind OF nodes[n] = nk_routine_text | NOT is_barred (n) | FALSE);
+      (kind OF nodes[n] = nk_routine_text OR eligible_standard (n) | NOT is_barred (n) | FALSE);
+    COMMENT which condition of Foundation 6.3 the identifier at node n fails where a PURE PROC is required, for the message; nothing for a
+      unit that is an unqualified value like any other COMMENT
+    PROC why_unqualified = (INT n) STRING:
+      IF is_barred (n) THEN ": the source of a PURE OP declaration is a routine text itself (Foundation 6.3)"
+      ELIF INT d = (kind OF nodes[n] = nk_identifier | binding[n] | 0); (d <= 0 | TRUE | sym OF decls[d] <= 0) THEN ""
+      ELIF NOT of_environment (n) THEN
+        (eligible_primitive (name_of (n)) | ": this " + name_of (n) + " is not the routine of the standard environment (Foundation 6.3)" | "")
+      ELIF NOT eligible_standard (n) THEN
+        STRING class = effect_class_of (name_of (n));
+        ": " + name_of (n) + (class = "" | "" | " (" + class + ")") + " is no eligible standard routine (Foundation 5.12.1, 6.3)"
+      ELSE ": " + name_of (n) + " is qualified by its position for exactly its own parameter and result modes (Foundation 6.3);"
+             + " for others, a routine text of the mode required calls it"
+      FI;
     COMMENT the mode of the position that a unit itself has where a value of mode m is required: through rowing, whose coercee is strong,
       the element's.  An unqualified routine value there is told as where that mode itself is required.  (A row of itself is
       refused by the mode pass: every mode once) COMMENT
@@ -641,8 +663,7 @@ DEF
                 # (a routine text of other modes than its position requires: the same said as where it stands in no clause) #
                 error (n, "E-MODE-110", "PURE " + sp (a) + " cannot be coerced to " + sp (m) + " in a " + strength_name[s] + " position")
               ELIF is_pure_proc (required) AND kind (base_of (a)) = mk_proc AND NOT is_pure_proc (base_of (a)) THEN
-                error (n, "E-MODE-3", sp (a) + " is an unqualified routine value and never becomes " + sp (required) + " (Foundation 2.13.4)"
-                       + (is_barred (n) | ": the source of a PURE OP declaration is a routine text itself (Foundation 6.3)" | ""))
+                error (n, "E-MODE-3", sp (a) + " is an unqualified routine value and never becomes " + sp (required) + " (Foundation 2.13.4)" + why_unqualified (n))
               ELIF is_transput_target (m) AND has_qualified (a) THEN
                 error (n, "E-MODE-4", sp (a) + " contains FUT or PURE PROC and cannot be transput (Foundation 2.13.7)")
               ELSE error (n, "E-MODE-110", sp (a) + " cannot be coerced to " + sp (m) + " in a " + strength_name[s] + " position")
@@ -1049,7 +1070,8 @@ DEF
                        + sp (a) + " " + name + " := ...)"))
            ELIF aux OF nodes[d] = 1 AND NOT is_pure_proc (a) THEN
              error (u, "E-MODE-3", sp (a) + " is an unqualified routine value and never becomes PURE: PURE PROC " + name
-                    + " = ... qualifies a routine text, not another unit (Foundation 2.13.4, 6.3)")
+                    + " = ... qualifies a routine text, not another unit (Foundation 2.13.4, 6.3)"
+                    + (eligible_standard (u) | "; " + name_of (u) + " is qualified by its position where the declarer is written: PURE " + sp (a) + " " + name + " = " + name_of (u) | ""))
            FI
       FI;
     PROC apriori_unexpected = (INT n, INT s, INT m) Yield:

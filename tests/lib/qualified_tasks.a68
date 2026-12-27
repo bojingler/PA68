@@ -1,0 +1,19 @@
+COMMENT qualified_tasks - routines qualified by their position as the results of futures, of DPAR and DPAR FOR, held beyond the bodies that
+  made them, handed to the maps of the library in tasks and in a parallel clause (Foundation 6.2, 6.3) COMMENT
+ACCESS PARALLEL
+BEGIN
+  MODE F = PURE PROC (REAL) REAL; BOOL yes := TRUE;
+  PROC later = (INT n) FUT F: ASYNC ((n > 1 | sqrt | (REAL x) REAL: x + 0.5));
+  [1 : 6] FUT F fs; FOR i TO 6 DO fs[i] := later (i) OD;
+  FOR i TO 6 DO print ((fixed ((AWAIT fs[i]) (4.0), 0, 1), " ")) OD; print (new_line);                    # 4.5 2.0 2.0 2.0 2.0 2.0 #
+  [] F gs = DPAR FOR i TO 50 DO (ODD i | sqrt | (REAL x) REAL: x + 1.0) OD;
+  [] REAL r = DPAR FOR i TO 50 DO gs[i] (9.0) OD; print ((fixed (r[1], 0, 1), " ", fixed (r[50], 0, 1), new_line));   # 3.0 10.0 #
+  STRUCT (F a, [] REAL b) d = DPAR ((yes | sin | cos), map_real ((4.0, 9.0), (yes | sqrt | exp)));
+  print ((fixed ((a OF d) (0.0), 0, 1), " ", fixed ((b OF d)[2], 0, 1), new_line));                                     # .0 3.0 #
+  FUT REAL q = ASYNC (sum_real (map_real ((1.0, 4.0), sqrt))); print ((fixed (AWAIT q, 0, 1), new_line));       # 3.0 #
+  PAR (print ((fixed (reduce_real (map_real ((1.0, 4.0, 16.0), sqrt), (REAL x, y) REAL: (x > y | x | y), 0.0), 0, 1), new_line)), SKIP);   # 4.0 #
+  # a loop, a jump, a choice by an integer in a parameter's position #
+  FOR i TO 3 DO print ((fixed (map_real ((0.0, 1.0), CASE i IN sqrt, exp, (REAL x) REAL: BEGIN REAL t = x + 6.0; t END ESAC)[1], 0, 1), " ")) OD; print (new_line);   # .0 1.0 6.0 #
+  # what a value made so is: relaxed, kept in a variable, united #
+  PROC (REAL) REAL p := (yes | F (sqrt) | sin); UNION (INT, F) u := F ((sqrt)); print ((fixed (p (25.0), 0, 1), " ", fixed ((u | (F f): f (36.0) | 0.0), 0, 1), new_line))   # 5.0 6.0 #
+END

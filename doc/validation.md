@@ -101,6 +101,7 @@ it holds.
 | Target | What it holds |
 |---|---|
 | `check-modgen`, `check-modlife` | the module facility, against models |
+| `check-qualify` | what stands where a `PURE PROC` is required, against a model |
 | `check-sep` | separate compilation: hand tests, and programs compiled against interfaces and against sources |
 | `check-ffi` | calls of C, by hand tests and generated ones |
 | `check-vec`, `check-coexec` | `VEC` storage on simulated devices (`doc/vec.md`) |
@@ -139,7 +140,7 @@ it holds.
 | `check-septime` | that separately compiled programs are as fast as whole ones |
 | `check-vec-device` | the devices of this machine |
 | `fuzz-vec-device` | generated programs on the devices of this machine, on demand only |
-| `fuzz`, `fuzz-debug`, `fuzz-ffi`, `fuzz-mod`, `fuzz-modlife`, `fuzz-par`, `fuzz-publics`, `fuzz-trims` | generated programs, with `SEED=n COUNT=n` |
+| `fuzz`, `fuzz-debug`, `fuzz-ffi`, `fuzz-mod`, `fuzz-modlife`, `fuzz-par`, `fuzz-publics`, `fuzz-qualify`, `fuzz-trims` | generated programs, with `SEED=n COUNT=n` |
 
 ## Two checks in more detail
 

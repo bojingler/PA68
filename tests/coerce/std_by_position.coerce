@@ -1,0 +1,68 @@
+3:1 serial: VOID
+4:3 serial: VOID
+4:12 TRUE: BOOL
+4:27 real 2.0: REAL
+5:29 routine: PURE PROC (REAL) REAL
+5:44 id x: REAL
+6:29 id sqrt: PURE PROC (REAL) REAL
+7:30 serial: BOOL
+7:30 id c: BOOL
+7:29 choice: PURE PROC (REAL) REAL
+7:34 serial: PURE PROC (REAL) REAL
+7:34 id g: PURE PROC (REAL) REAL
+7:38 serial: PURE PROC (REAL) REAL
+7:39 serial: PURE PROC (REAL) REAL
+7:39 id sin: PURE PROC (REAL) REAL
+7:38 closed: PURE PROC (REAL) REAL
+8:33 collateral: [] PURE PROC (REAL) REAL
+8:33 id cos: PURE PROC (REAL) REAL
+8:38 id exp: PURE PROC (REAL) REAL
+8:48 id ln: PURE PROC (REAL) REAL -> row [] PURE PROC (REAL) REAL
+9:39 id longsqrt: PURE PROC (LONG REAL) LONG REAL
+10:24 id sqrt: PROC (REAL) REAL
+11:25 serial: BOOL
+11:25 id c: BOOL
+11:24 choice: PROC (REAL) REAL
+11:29 serial: PROC (REAL) REAL
+11:29 id g: PURE PROC (REAL) REAL -> relax PROC (REAL) REAL
+11:33 serial: PROC (REAL) REAL
+11:33 id sqrt: PROC (REAL) REAL
+12:55 id sqrt: PROC (REAL) REAL -> unite UNION (PROC (REAL) REAL, PURE PROC (REAL) REAL)
+13:12 id sqrt: PROC (REAL) REAL
+13:17 apply: REAL [call]
+13:18 id x: REAL
+14:12 routine: PROC (PURE PROC (REAL) REAL) INT
+14:43 int 1: INT
+15:11 monadic ONE: INT [14:6 PROC (PURE PROC (REAL) REAL) INT]
+15:16 serial: BOOL
+15:16 id c: BOOL
+15:15 choice: PURE PROC (REAL) REAL
+15:20 serial: PURE PROC (REAL) REAL
+15:20 id g: PURE PROC (REAL) REAL
+15:24 serial: PURE PROC (REAL) REAL
+15:24 id sqrt: PURE PROC (REAL) REAL
+16:12 routine: PROC (PROC (REAL) REAL) INT
+16:38 int 2: INT
+16:47 routine: PROC (PURE PROC (REAL) REAL) INT
+16:78 int 3: INT
+17:11 monadic TWO: INT [16:6 PROC (PROC (REAL) REAL) INT]
+17:16 serial: BOOL
+17:16 id c: BOOL
+17:15 choice: PROC (REAL) REAL
+17:20 serial: PROC (REAL) REAL
+17:20 id g: PURE PROC (REAL) REAL -> relax PROC (REAL) REAL
+17:24 serial: PROC (REAL) REAL
+17:24 id sqrt: PROC (REAL) REAL
+17:35 monadic TWO: INT [16:6 PROC (PROC (REAL) REAL) INT]
+17:39 id sqrt: PROC (REAL) REAL
+18:13 serial: BOOL
+18:13 id c: BOOL
+18:12 choice: PROC (REAL) REAL
+18:17 serial: PROC (REAL) REAL
+18:17 id g: PURE PROC (REAL) REAL -> relax PROC (REAL) REAL
+18:21 serial: PROC (REAL) REAL
+18:21 id sqrt: PROC (REAL) REAL
+18:27 apply: REAL [call]
+18:28 id x: REAL
+19:3 SKIP: VOID -> hip VOID
+3:1 closed: VOID

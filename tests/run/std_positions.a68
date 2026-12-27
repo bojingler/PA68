@@ -1,0 +1,74 @@
+COMMENT std_positions - the identifier of an eligible standard routine is qualified by its position (Foundation 6.3; the list of
+  10.3): accepted where a routine text in its place would be, with exactly the routine's own parameter and result modes; the
+  value is the routine, and a call of it yields what a call of the routine yields.  What the rule leaves alone stands at the
+  end: a union, an operand, a balanced operand COMMENT
+BEGIN
+  MODE Fn = PURE PROC (REAL) REAL;
+  MODE Number = UNION (LONG LONG REAL, INT, LONG INT, REAL, LONG LONG INT, SHORT INT, SHORT SHORT INT, SHORT SHORT SHORT INT, SHORT REAL, LONG REAL,
+                       SHORT SHORT REAL, SHORT SHORT SHORT REAL);   # the modes of the NUMBER of RR 10.3.2.1.a, in an order of their own (7.3) #
+  BOOL yes := TRUE, no := FALSE; REAL x = 0.75;
+  Fn g = (REAL x) REAL: x * x;
+  PROC same = (STRING what, BOOL b) VOID: print ((what, (b | " as called" | " OTHERWISE"), new_line));
+  # an actual parameter, sources, units of displays, a result #
+  PURE PROC at = (Fn f, REAL x) REAL: f (x);
+  same ("parameter", at (sqrt, x) = sqrt (x));
+  Fn f = exp; same ("identity", f (x) = exp (x));
+  Fn v := sin; same ("variable", v (x) = sin (x));
+  v := cos; same ("assignation", v (x) = cos (x));
+  [] Fn fs = (sqrt, exp, ln); same ("row display", fs[1] (x) = sqrt (x) AND fs[2] (x) = exp (x) AND fs[3] (x) = ln (x));
+  STRUCT (Fn p, INT n, Fn q) st = (tan, 1, arctan); same ("structure display", (p OF st) (x) = tan (x) AND (q OF st) (x) = arctan (x));
+  PROC root = Fn: sqrt; same ("result", root (x) = sqrt (x));
+  PROC pick = (INT n) Fn: CASE n IN arccos, (arcsin) OUT Fn (cos) ESAC;
+  same ("choice", pick (1) (x) = arccos (x) AND pick (2) (x) = arcsin (x) AND pick (3) (x) = cos (x));
+  [] Fn one = ln; same ("rowed", one[1] (x) = ln (x));
+  # inside a pure routine text and inside bodies: no capture, and no E-CAP-1 #
+  PURE PROC both = (REAL x) REAL: at (sqrt, x) + at ((x > 0.0 | sin | cos), x); same ("pure text", both (x) = sqrt (x) + sin (x));
+  [] REAL r = DPAR FOR i TO 3 DO Fn h = CASE i IN sqrt, exp OUT ln ESAC; at (h, x) OD; same ("loop", r[1] = sqrt (x) AND r[2] = exp (x) AND r[3] = ln (x));
+  STRUCT (Fn p, REAL q) d = DPAR (cos, at (cos, x)); same ("units", (p OF d) (x) = q OF d AND q OF d = cos (x));
+  FUT Fn later = ASYNC (BOOL b = x > 1.0; (b | ln | sqrt)); same ("future", (AWAIT later) (x) = sqrt (x));
+  # every size, and other modes: exactly the routine's own #
+  PURE PROC (LONG REAL) LONG REAL lr = long_sqrt; same ("long", lr (LONG 2.0) = long_sqrt (LONG 2.0));
+  PURE PROC (SHORT REAL) SHORT REAL sr = short_sqrt; same ("short", sr (SHORT 2.0) = short_sqrt (SHORT 2.0));
+  PURE PROC (NUMBER, INT) STRING wn = whole; PURE PROC (Number, INT) STRING wm = (whole);
+  print (("whole ", wn (17, 5), wm (-4, 0), new_line));
+  PURE PROC (Number, INT, INT) STRING fx = fixed; PURE PROC (NUMBER, INT, INT, INT) STRING fl = float;
+  same ("fixed", fx (2.5, 8, 3) = fixed (2.5, 8, 3)); same ("float", fl (2.5, 10, 3, 2) = float (2.5, 10, 3, 2));
+  PURE PROC (CHAR, REF INT, STRING) BOOL cis = char_in_string; INT at_place; BOOL found = cis ("c", at_place, "abcd");
+  print (("char in string ", found, " ", whole (at_place, 0), new_line));
+  PURE PROC (REF INT) REAL nr = next_random; INT s1 := 12345, s2 := 12345; REAL r1 = nr (s1), r2 = next_random (s2);
+  same ("next random", r1 = r2 AND s1 = s2 AND s1 /= 12345);
+  PURE PROC ([] BOOL) BITS bp = bits_pack; same ("bits pack", bp ((TRUE, FALSE, TRUE)) = 2r101);
+  # the wrapper serves as it did, and where other modes are required it alone does #
+  same ("wrapper", at ((REAL x) REAL: sqrt (x), x) = sqrt (x));
+  PURE PROC (INT, INT) STRING ww = (INT x, width) STRING: whole (x, width); print (("wrapper", ww (42, 6), new_line));
+  # it is relaxed as every pure routine is #
+  PROC (REAL) REAL rel = (yes | Fn (sqrt) | g); same ("relaxed", rel (x) = sqrt (x));
+  # ---- as before: the routine keeps its mode in every other position ---- #
+  PROC (REAL) REAL s = sqrt; same ("a second name", s (x) = sqrt (x));
+  UNION (Fn, PROC (REAL) REAL) u := sqrt;
+  print (("union: ", (u | (Fn f): "PURE PROC", (PROC (REAL) REAL f): "PROC"), new_line));
+  u := (no | g | sqrt); print (("union: ", (u | (Fn f): "PURE PROC", (PROC (REAL) REAL f): "PROC"), new_line));
+  OP APPLY = (PROC (REAL) REAL p) REAL: p (2.0); same ("operand", APPLY sqrt = sqrt (2.0));
+  same ("primary", (no | g | sqrt) (x) = sqrt (x));
+  BEGIN # with both operators the one that takes sqrt as it is; g relaxes #
+    OP WHICH = (PROC (REAL) REAL f) INT: 1, WHICH = (Fn f) INT: 2;
+    print (("both ", whole (WHICH (no | g | sqrt), 0), whole (WHICH sqrt, 0), whole (WHICH g, 0), whole (WHICH Fn (sqrt), 0), new_line));
+    Fn r = sqrt; print (("both ", whole (WHICH r, 0), new_line))
+  END;
+  BEGIN # with the qualified operand alone g supplies the mode and sqrt is qualified #
+    OP WHICH = (Fn f) INT: ROUND f (16.0); print (("alone ", whole (WHICH (no | g | sqrt), 0), " ", whole (WHICH (yes | g | sqrt), 0), new_line))
+  END;
+  BEGIN # and an operator of an outer range that takes it as it is stands before one of an inner range that does not #
+    OP WHICH = (PROC (REAL) REAL f) INT: 1;
+    BEGIN OP WHICH = (Fn f) INT: 2; print (("ranges ", whole (WHICH (no | g | sqrt), 0), whole (WHICH g, 0), new_line)) END
+  END;
+  BEGIN # two operands: the fewest that a position qualifies #
+    PRIO WITH = 5; OP WITH = (Fn a, b) INT: 1, WITH = (PROC (REAL) REAL a, Fn b) INT: 2;
+    print (("dyadic ", whole ((no | g | sqrt) WITH (no | g | cos), 0), whole (g WITH (no | g | cos), 0), new_line));
+    # and both, where no operator takes one of them as it is #
+    PRIO MEET = 5; OP MEET = (Fn a, b) REAL: a (16.0) + b (0.0); print (("both ", fixed ((no | g | sqrt) MEET (no | g | cos), 0, 1), new_line))
+  END;
+  BEGIN # the primary of a slice requires no mode: a row beside a routine that is rowed #
+    [] Fn gs = (g, g); print (("sliced ", fixed ((no | gs | sqrt)[1] (16.0), 0, 1), " ", fixed ((yes | gs | sqrt)[2] (16.0), 0, 1), new_line))
+  END
+END

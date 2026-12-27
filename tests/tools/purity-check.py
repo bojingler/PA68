@@ -33,6 +33,24 @@ def main():
         if len(bad) < n: problems.append(f"{len(bad)} diagnostics for {n} ineligible calls")
         if not codes <= {"E-EFF-2", "E-EFF-3", "E-EFF-4"}: problems.append(f"unexpected codes {sorted(codes)}")
         summary = f"purity: {n} ineligible calls rejected ({', '.join(sorted(codes))}), eligible calls accepted"
+        # (Foundation 6.3) the identifiers where a PURE PROC is required: a declaration a line, judged line by line
+        counts = {}
+        for name, wanted in (("eligible_values", None), ("ineligible_values", "E-MODE-3"), ("other_modes", "E-MODE-3")):
+            text = open(os.path.join(tmp, name + ".a68")).read().splitlines(); told = {}; parts = []
+            lines = [i for i, l in enumerate(text, 1) if l.startswith("  PURE PROC ")]
+            # (a tool tells 200 errors at most: the declarations of a program go in parts of 150)
+            for first in range(0, len(lines), 150):
+                part = lines[first:first + 150]; path = os.path.join(tmp, f"{name}.{first}.a68")
+                open(path, "w").write("BEGIN\n" + "\n".join(text[i - 1] for i in part) + "\n  SKIP\nEND\n")
+                for l in run(path):
+                    m = re.search(r":(\d+):\d+: error ([EF]-[A-Z]+-\d+)", l)
+                    if m and 0 <= int(m.group(1)) - 2 < len(part): told.setdefault(part[int(m.group(1)) - 2], []).append(m.group(2))
+                    else: problems.append(f"{name}: {l[-160:]}")
+            wrong = [text[i - 1].strip() + " " + str(told.get(i)) for i in lines if told.get(i) != (None if wanted is None else [wanted])]
+            if wrong: problems.append(f"{name}: {len(wrong)} of {len(lines)} identifiers not {'taken' if wanted is None else wanted}, first: {wrong[0]}")
+            counts[name] = len(lines)
+        summary += (f"; as a PURE PROC value {counts['eligible_values']} eligible routines taken in exactly their modes, "
+                    f"{counts['other_modes']} times refused in others, {counts['ineligible_values']} ineligible ones refused")
     if problems: print("PURITY FAIL: " + "; ".join(problems)); sys.exit(1)
     print(summary)
 

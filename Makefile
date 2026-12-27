@@ -57,7 +57,7 @@ SEMA_DEPS    := $(S0)/modes.o $(S0)/compilation.o $(S0)/parser.o $(S0)/skeleton.
 
 vpath %.a68 src/sysio src/lex src/boot src/syntax src/sema src/ir src/engine src/backend src/driver rt/core
 
-.PHONY: all stage0 runtime counted check-vec check-vec-device check-vecfuzz check-cuda-tools check-maps check-level check-baseline check-simd check-operators check-install chartables realconsts version check-version check check-one check-two print-checks check-generated check-dispatch check-limits check-start check-options check-skill check-codes check-docs check-writes check-repl check-sep check-septime check-jit check-jit-corpus check-math check-ffi fuzz-ffi fuzz-vec-device check-workers check-par fuzz-par check-modgen fuzz-mod check-modlife fuzz-modlife fuzz-publics fuzz-trims check-mcts check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf check-debug fuzz-debug classification check-purity check-fp check-fp-stage1 check-lib web check-web web-toolchain web-package check-examples check-webpage check-interp-c clean
+.PHONY: all stage0 runtime counted check-vec check-vec-device check-vecfuzz check-cuda-tools check-maps check-level check-baseline check-simd check-operators check-install chartables realconsts version check-version check check-one check-two print-checks check-generated check-dispatch check-limits check-start check-options check-skill check-codes check-docs check-writes check-repl check-sep check-septime check-jit check-jit-corpus check-math check-ffi fuzz-ffi fuzz-vec-device check-workers check-par fuzz-par check-modgen fuzz-mod check-modlife fuzz-modlife fuzz-publics fuzz-trims check-qualify fuzz-qualify check-mcts check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf check-debug fuzz-debug classification check-purity check-fp check-fp-stage1 check-lib web check-web web-toolchain web-package check-examples check-webpage check-interp-c clean
 all: stage0 runtime
 stage0: $(addprefix $(S0)/,$(PROGRAMS)) $(O)/share/pa68/level | $(O)/share/pa68/prelude $(O)/share/pa68/lib $(O)/share/pa68/gdb/pa68-gdb.py
 # (X134) the build directory has an installation's layout where its tools look for their standard prelude: from
@@ -552,7 +552,7 @@ X215_MANY := tests/ffi/callbacks_durable_many.a68
 # (X271) what a program makes of a name C gave a callback, bytes that are no value among it, in a callback for the call, durable and for
 # a thread of C's; two names of one storage, structures too; two calls that are out at once with one storage; truth values in storage that
 # nothing can write; what is left of a NaN's bits (on the compiled engines all of them): on every engine
-X215_R1_ALL := tests/ffi/callbacks_posix_exit.a68 tests/ffi/callbacks_regs.a68 tests/ffi/callbacks_regs_stack.a68 tests/ffi/callbacks_alias.a68 tests/ffi/callbacks_other_task.a68 tests/ffi/callbacks_quarantine.a68 tests/ffi/callbacks_truths.a68 tests/ffi/callbacks_fin.a68 tests/ffi/callbacks_stop_revoke.a68 tests/ffi/callbacks_pending_units.a68 tests/ffi/callbacks_name_kept.a68 tests/ffi/callbacks_name_own.a68 tests/ffi/callbacks_name_rowed.a68 tests/ffi/callbacks_name_element.a68 tests/ffi/callbacks_name_field.a68 tests/ffi/callbacks_names_bytes.a68 tests/ffi/callbacks_names_served.a68 tests/ffi/callbacks_names_one.a68 tests/ffi/calls_out_share.a68 tests/ffi/nan_kept.a68 tests/ffi/truths_constants.a68 tests/ffi/truths_anywhere.a68 tests/ffi/callbacks_names_write.a68 tests/ffi/callbacks_served_environs.a68 tests/ffi/fail_served_made.a68
+X215_R1_ALL := tests/ffi/callbacks_standard.a68 tests/ffi/callbacks_posix_exit.a68 tests/ffi/callbacks_regs.a68 tests/ffi/callbacks_regs_stack.a68 tests/ffi/callbacks_alias.a68 tests/ffi/callbacks_other_task.a68 tests/ffi/callbacks_quarantine.a68 tests/ffi/callbacks_truths.a68 tests/ffi/callbacks_fin.a68 tests/ffi/callbacks_stop_revoke.a68 tests/ffi/callbacks_pending_units.a68 tests/ffi/callbacks_name_kept.a68 tests/ffi/callbacks_name_own.a68 tests/ffi/callbacks_name_rowed.a68 tests/ffi/callbacks_name_element.a68 tests/ffi/callbacks_name_field.a68 tests/ffi/callbacks_names_bytes.a68 tests/ffi/callbacks_names_served.a68 tests/ffi/callbacks_names_one.a68 tests/ffi/calls_out_share.a68 tests/ffi/nan_kept.a68 tests/ffi/truths_constants.a68 tests/ffi/truths_anywhere.a68 tests/ffi/callbacks_names_write.a68 tests/ffi/callbacks_served_environs.a68 tests/ffi/fail_served_made.a68
 X215_R1_COMPILED := tests/ffi/callbacks_stale_fiber.a68 tests/ffi/callbacks_other_fiber.a68 tests/ffi/callbacks_par_fin.a68 tests/ffi/nan_bits.a68 tests/ffi/truths_constants_waits.a68 tests/ffi/truths_loose.a68
 X215_R1_WORKERS := tests/ffi/callbacks_other_worker.a68 tests/ffi/callbacks_cancel_values.a68
 X215_R1_REF := tests/ffi/callbacks_par_fin_ref.a68
@@ -1543,7 +1543,7 @@ check-version: stage0 runtime
 # target is placed by what the halves take (V11: in a validation the first took 12 minutes and the second 6 until
 # check-lib went to the second).
 CHECKS_ONE := check-style check-version check-prelude check-generated check-dispatch check-limits check-start check-level check-baseline check-simd check-options check-skill check-codes check-docs check-testlists check-writes check-ffi check-repl check-shipped check-jit check-mcts check-dwarf check-debug check-purity check-fuzz
-CHECKS_TWO := check-vec check-vecfuzz check-cuda-tools check-coexec check-install check-lex check-boot check-syntax check-modes check-ident check-coerce check-operators check-scope check-effects check-ir check-run check-self check-c check-native check-native-run check-maps check-par check-modgen check-modlife check-sep check-gc check-fp check-opt check-lib check-web check-examples check-webpage
+CHECKS_TWO := check-vec check-vecfuzz check-cuda-tools check-coexec check-install check-lex check-boot check-syntax check-modes check-ident check-coerce check-qualify check-operators check-scope check-effects check-ir check-run check-self check-c check-native check-native-run check-maps check-par check-modgen check-modlife check-sep check-gc check-fp check-opt check-lib check-web check-examples check-webpage
 check: $(CHECKS_ONE) $(CHECKS_TWO)
 check-one: $(CHECKS_ONE)
 check-two: $(CHECKS_TWO)
@@ -2455,6 +2455,16 @@ check-scope: $(S0)/pa68scope
 > python3 tests/tools/golden-check.py --tool $(S0)/pa68scope --ext .scope --flags "--standard rt/prelude/standard.a68" tests/scope
 > python3 tests/tools/corpus-check.py --tool $(S0)/pa68scope --prereq $(PREREQ) --flags "--standard rt/prelude/standard.a68" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/scope/corpus-allow.txt --jobs $(CHECK_JOBS)
+
+# (X275) what stands where a PURE PROC is required, and what an operator with a balanced operand is identified as: generated cases
+# against a model of Foundation 6.2, 6.3 and 2.13.4.1, the cases that are taken run.  make fuzz-qualify SEED=n COUNT=n for more
+QUALIFY := python3 tests/tools/qualify-gen.py --tool $(S0)/pa68effects --flags "--standard rt/prelude/standard.a68"
+check-qualify: runtime $(S0)/pa68effects $(S0)/pa68run
+> $(QUALIFY) --engines $(S0)/pa68run $(S0)/pa68nrun --seed 1 --count 3000
+> $(QUALIFY) --engines $(S0)/pa68nrun $(S0)/pa68crun --opt --seed 2 --count 1500
+fuzz-qualify: runtime $(S0)/pa68effects $(S0)/pa68run
+> $(QUALIFY) --engines $(S0)/pa68run $(S0)/pa68nrun $(S0)/pa68jrun --seed $(SEED) --count $(COUNT) --jobs 24
+> $(QUALIFY) --engines $(S0)/pa68nrun $(S0)/pa68crun --opt --seed $(SEED) --count $(COUNT) --jobs 24
 
 check-coerce: runtime $(S0)/pa68coerce $(S0)/pa68run
 > python3 tests/tools/golden-check.py --tool $(S0)/pa68coerce --ext .coerce --flags "--standard rt/prelude/standard.a68" tests/coerce

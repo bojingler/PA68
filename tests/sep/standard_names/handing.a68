@@ -1,0 +1,12 @@
+COMMENT handing - a packet compiled apart that publicizes eligible standard routines qualified by their position (Foundation 6.3) and
+  routine texts qualified under clauses (6.2): a value, a variable, a row, a routine's yield, and a map that takes one COMMENT
+MODULE Handing =
+DEF MODE Fn = PURE PROC (REAL) REAL;
+    BOOL yes = TRUE; REAL step = 0.5;
+    PUB PURE PROC (REAL) REAL root = sqrt;
+    PUB PURE PROC (REAL) REAL current := (yes | sin | cos);
+    PUB [] PURE PROC (REAL) REAL table = (exp, (ln), ((REAL x) REAL: x + step), root);
+    PUB PROC pick = (INT k) PURE PROC (REAL) REAL: CASE k IN sqrt, (REAL x) REAL: x - step OUT Fn (cos) ESAC;
+    PUB PURE PROC each = ([] REAL a, PURE PROC (REAL) REAL f) [] REAL: DPAR FOR i FROM LWB a TO UPB a DO f (a[i]) OD;
+    SKIP
+FED

@@ -1,0 +1,13 @@
+PURE PROC (REAL) REAL f = sqrt
+f (9.0) = 3.0
+PURE PROC (REAL) REAL v := sin
+v := (cos)
+v (0.0) = 1.0
+[] PURE PROC (REAL) REAL fs = (ln, f, ((REAL x) REAL: x + 1.0))
+fs[2] (16.0) + fs[3] (1.0) = 6.0
+PROC sqrt = (REAL x) REAL: x / 2.0
+PURE PROC (REAL) REAL h = sqrt
+f (9.0) = 3.0 AND sqrt (9.0) = 4.5
+FUT PURE PROC (REAL) REAL later = ASYNC (exp)
+(AWAIT later) (0.0) = 1.0
+PURE PROC REAL q = random

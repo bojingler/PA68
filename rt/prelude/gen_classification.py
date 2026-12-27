@@ -3,8 +3,10 @@
 Reads the prelude texts (rt/prelude/standard.a68, ga68compat.a68), finds every PUB PROC and PUB OP declaration,
 classifies each as eligible (a deterministic primitive) or ineligible with the effect class of Foundation 6.1
 that justifies it, and writes the artifact doc/purity.md and the module src/sema/primitives.a68 the effects pass
-consults. --tests DIR writes two programs for tests/tools/purity-check.py: every eligible call inside ASYNC (must
-pass) and every ineligible one (must be rejected). Run: make classification."""
+consults. --tests DIR writes the programs of tests/tools/purity-check.py: every eligible call inside ASYNC (must
+pass) and every ineligible one (must be rejected); every routine's identifier where a PURE PROC with exactly its
+parameter and result modes is required (Foundation 6.3: the eligible ones pass, every other one is E-MODE-3), and the
+eligible ones where the mode required differs from theirs (E-MODE-3). Run: make classification."""
 import os, re, sys
 here = os.path.dirname(os.path.abspath(__file__)); root = os.path.join(here, "..", "..")
 
@@ -178,6 +180,13 @@ A body that needs random numbers takes a generator of its own:
 
 An application that is not allowed is `E-EFF-2`, `E-EFF-3` or `E-EFF-4` ([diagnostics.md](diagnostics.md)).
 
+## A routine handed over by its name
+
+The name of a routine that is allowed stands where a `PURE PROC` is required, with exactly the routine's own parameters and
+result: `map_real (a, sqrt)`. Any other is [`E-MODE-3`](diagnostics/syntax.md#e-mode-3) there.
+
+This holds for the routines of the tables. An operator has no name to hand over: write a routine text that applies it.
+
 ## What the tables do not judge
 
 They are about the standard environment alone, the units that define `STANDARD`, `GA68` and `JIT`. A body applies
@@ -343,6 +352,24 @@ belongs (Foundation 5.12.1, 6.1, 9.3).
         open(os.path.join(tests_dir, "eligible_calls.a68"), "w").write(program(good, False))
         open(os.path.join(tests_dir, "ineligible_calls.a68"), "w").write(program(bad, False))
         open(os.path.join(tests_dir, "ineligible_count.txt"), "w").write(str(len(bad)) + "\n")
+        # the identifiers as values where a PURE PROC is required (Foundation 6.3), one declaration a line
+        def pure_mode(sig, change=lambda ps, result: (ps, result)):
+            ps = params_of(sig); depth = 0; result = sig
+            if sig.startswith("("):
+                for k, c in enumerate(sig):
+                    depth += (c == "(") - (c == ")")
+                    if depth == 0: result = sig[k + 1:].strip(); break
+            for name, fields in HIDDEN.items(): ps = [re.sub(rf"\b{name}\b", fields, p) for p in ps]; result = re.sub(rf"\b{name}\b", fields, result)
+            ps, result = change(ps, result)
+            return "PURE PROC " + ("(" + ", ".join(ps) + ") " if ps else "") + result
+        routines = [(n, s, ok) for _, k, n, s, ok, _ in rows if k == "PROC" and not n.replace("_", "").startswith("pa68vec")]
+        changes = (lambda ps, result: (ps + ["BOOL"], result), lambda ps, result: (ps, "BOOL" if result != "BOOL" else "CHAR"),
+                   lambda ps, result: (["BOOL" if ps[:1] != ["BOOL"] else "CHAR"] + ps[1:], result))   # one parameter more, another result, another first parameter
+        def values(items): return "BEGIN\n" + "".join(f"  {m} v{i} = {n};\n" for i, (m, n) in enumerate(items)) + "  SKIP\nEND\n"
+        good = [(pure_mode(s), n) for n, s, ok in routines if ok]; bad = [(pure_mode(s), n) for n, s, ok in routines if not ok]
+        other = [(pure_mode(s, c), n) for n, s, ok in routines if ok for c in changes]
+        for name, items in (("eligible_values", good), ("ineligible_values", bad), ("other_modes", other)):
+            open(os.path.join(tests_dir, name + ".a68"), "w").write(values(items))
     print(f"classification: {len(rows)} declarations, {ne} eligible, {ni} ineligible")
 
 if __name__ == "__main__":

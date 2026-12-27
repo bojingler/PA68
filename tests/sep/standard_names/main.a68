@@ -1,0 +1,11 @@
+COMMENT the program of the module Handing, compiled apart: what it took from the module, and standard routines that it hands to it COMMENT
+ACCESS Handing BEGIN
+  [] REAL a = (1.0, 4.0, 9.0);
+  PROC line = (STRING what, [] REAL r) VOID:
+    BEGIN print (what); FOR i FROM LWB r TO UPB r DO print ((" ", fixed (r[i], 0, 3))) OD; print (newline) END;
+  line ("root", each (a, root)); line ("sqrt", each (a, sqrt)); line ("a choice", each (a, (UPB a > 3 | exp | pick (1))));
+  line ("yields", each (a, pick (2)));
+  print (("current ", current (1.0) = sin (1.0), new_line)); current := cos; print (("current ", current (1.0) = cos (1.0), new_line));
+  print (("table ", table[1] (1.0) = exp (1.0), table[2] (2.0) = ln (2.0), table[3] (2.0) = 2.5, table[4] (4.0) = 2.0, new_line));
+  print (("the last ", pick (3) (0.0) = 1.0, new_line))
+END

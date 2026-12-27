@@ -1,0 +1,24 @@
+COMMENT fail_std_positions - an identifier for which a condition of Foundation 6.3 fails (the list of 10.3) is E-MODE-3 like any other
+  unqualified routine value, and the message says which; the wrapper beside whole is accepted COMMENT
+BEGIN
+  BOOL c = TRUE;
+  PURE PROC (REAL) REAL g = (REAL x) REAL: x;
+  PROC (REAL) REAL s = sqrt;
+  PURE PROC (REAL) REAL a = s;                                                   { a value that once was sqrt }
+  PURE PROC REAL b = random;                                                     { not eligible }
+  [] PURE PROC REAL bb = random; [] PURE PROC (REAL) REAL aa = s;                { likewise where it is rowed }
+  PURE PROC (REF FILE) VOID d = newline;                                         { not eligible }
+  PURE PROC (INT, INT) STRING e = whole;                                         { other modes: whole takes a NUMBER }
+  PURE PROC (INT, INT) STRING ee = (INT x, width) STRING: whole (x, width);      { the wrapper: x is united in the call }
+  [] PURE PROC (LONG REAL) LONG REAL ff = sqrt;                                  { and rowed }
+  PURE PROC (LONG REAL) LONG REAL f = sqrt;                                      { another size }
+  BEGIN PROC sqrt = (REAL x) REAL: x / 2.0;
+        PURE PROC (REAL) REAL h = sqrt, i = (c | g | sqrt);                      { the declaration of the program }
+        SKIP END;
+  UNION (PURE PROC (REAL) REAL, INT) u = sqrt;                                   { E-MODE-110: as a routine text there }
+  PURE OP (REAL) REAL ROOT = sqrt;                                               { the source is a routine text }
+  PURE PROC j = sqrt;                                                            { likewise }
+  OP ONE = (PURE PROC (REAL) REAL f) INT: 1;
+  INT k = ONE sqrt, l = ONE (c | sqrt | sin), m = ONE (c | g | s);               { E-MODE-127: a firm position; no alternative supplies the mode }
+  SKIP
+END

@@ -20,6 +20,13 @@ A body that needs random numbers takes a generator of its own:
 
 An application that is not allowed is `E-EFF-2`, `E-EFF-3` or `E-EFF-4` ([diagnostics.md](diagnostics.md)).
 
+## A routine handed over by its name
+
+The name of a routine that is allowed stands where a `PURE PROC` is required, with exactly the routine's own parameters and
+result: `map_real (a, sqrt)`. Any other is [`E-MODE-3`](diagnostics/syntax.md#e-mode-3) there.
+
+This holds for the routines of the tables. An operator has no name to hand over: write a routine text that applies it.
+
 ## What the tables do not judge
 
 They are about the standard environment alone, the units that define `STANDARD`, `GA68` and `JIT`. A body applies

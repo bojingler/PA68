@@ -690,6 +690,12 @@ class Gen:
             t, p, x, lost = self.fresh("t"), self.fresh("p"), self.fresh("x"), self.fresh("lost")
             self.emit("BEGIN INT %s = %s; PURE PROC %s = (INT %s) INT: (%s + %s) MOD 10007; FUT INT %s = ASYNC (%s (%s (3))); FUT INT %s = ASYNC (%s (%s)); %s; %s END;"
                       % (t, self.body_int(1, None, False), p, x, x, t, lost, p, p, v, p, self.body_int(1, None), self.show(INT, "%s (5)" % p), self.show(INT, "AWAIT %s" % v)))
+            # (X275b) standard routines handed to a pure one by their names (Foundation 6.3), from here and from a loop's body; on the line
+            # before, because other shapes are chosen by the number of the lines
+            f = ("sqrt", "ln", "arctan", "sin")[int(re.search(r"\d+", p).group()) % 4]
+            self.lines[-1] += (" BEGIN PURE PROC %ss = (PURE PROC (REAL) REAL f, INT x) INT: ENTIER (f (1 + x MOD 100) * 1000.0); PURE PROC (REAL) REAL %sf = %s; "
+                      "[] INT %sr = DPAR FOR q TO 3 DO %ss ((q = 2 | %sf | cos), q) OD; %s; %s END;"
+                      % (p, p, f, p, p, p, self.show(INT, "%ss ((outerbound > 1 | exp | %sf), 3)" % (p, p)), self.show(INT, "%sr[1] + %sr[2] + %sr[3]" % (p, p, p))))
         elif k == 7:   # a routine with a recursive group over its parameter; the routine has returned when the future it left runs
             mk, q, a, b, n, lost = self.fresh("mk"), self.fresh("q"), self.fresh("ga"), self.fresh("gb"), self.fresh("n"), self.fresh("lost")
             self.emit(("BEGIN PROC %s = (INT %s) INT: BEGIN PURE PROC (INT) INT %s = (INT %s) INT: (%s <= 0 | %s | %s (%s - 1) + 1), "

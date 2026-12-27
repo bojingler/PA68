@@ -510,6 +510,7 @@ The scope, the warning and the refusal are the same with devices and without.
 | the declarer after `FUT` and the declarers of `PURE PROC` formal in every context (Foundation §2.13.1, Amendment 4) | yes | below |
 | relaxing in strong positions only, no coercion into `PURE PROC`, none out of `FUT` (Foundation §2.13.4) | yes | `E-MODE-3`; `f + 1.0` of a future is `E-MODE-127` |
 | a routine text qualified in every local strong position of a `PURE PROC` mode (Foundation §2.13.4, §6.2) | yes | `tests/run/text_positions.a68`; below |
+| the identifier of an eligible standard routine qualified by its position (Foundation §6.3) | yes | `tests/run/std_positions.a68`, `tests/run/fail_std_positions.a68`; every routine of the classification by `make check-purity`; below |
 | the preference of a derivation without relaxing (Foundation §2.13.4.1) | yes | a pure routine unites into the `PURE PROC` constituent; two operators of which neither has the preference are `E-MODE-5` (below) |
 | operator identification with qualified modes: no relaxing at a firm operand, relaxing in a strong alternative of a balanced operand (Foundation §2.13.5) | yes | the three applications of `APPLY` there come out as the section says |
 | the reference-distinguished operator families (Foundation §2.13.5.1) | otherwise | no check of its own: the Report's independence (`E-ID-7`) and hiding leave it nothing to find; `E-PURE-4` is retired (manifest 12) |
@@ -530,6 +531,13 @@ A derivation that takes the text as it stands comes first.
 
 So an operator with a `PROC` operand is identified before one with a `PURE PROC` operand, whatever their ranges. The text
 is then not held to purity.
+
+#### Standard routines by their names
+
+- The routine is known by its declaration: a unit of the standard environment declares it, and the classification
+  (`doc/purity.md`) has it as eligible. That holds in a session, in a module and in one compiled apart.
+- The places are those of a routine text, a unit that is rowed among them.
+- The message of `E-MODE-3` says which condition an identifier fails.
 
 #### Two operands with a text each
 

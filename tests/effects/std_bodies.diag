@@ -1,0 +1,4 @@
+std_bodies.a68:12:32: error E-MODE-3: PROC (REAL) REAL is an unqualified routine value and never becomes PURE PROC (REAL) REAL (Foundation 2.13.4)
+std_bodies.a68:13:40: error E-MODE-3: PROC (REAL) REAL is an unqualified routine value and never becomes PURE PROC (REAL) REAL (Foundation 2.13.4)
+std_bodies.a68:12:32: error E-CAP-1: free identifier s is an unqualified routine
+std_bodies.a68:13:40: error E-CAP-1: free identifier s is an unqualified routine

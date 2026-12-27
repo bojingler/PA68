@@ -13,6 +13,7 @@ are in [Validation](../validation.md), and every one takes `SEED=n COUNT=n`.
 | lifetimes of what modules declare | `mod-life.py` | `check-modlife` | `fuzz-modlife` |
 | routines that modules publicize, compiled whole and apart | `publics-gen.py` | `check-sep` | `fuzz-publics` |
 | parallel clauses | `par-gen.py` | `check-par` | `fuzz-par` |
+| units where a `PURE PROC` is required, balanced operands | `qualify-gen.py` | `check-qualify` | `fuzz-qualify` |
 | trims and bounds of rows | `trims-gen.py` | `check-limits` | `fuzz-trims` |
 
 The tools lie in `tests/tools`.
@@ -444,6 +445,41 @@ There is no loop without an end and no jump back, so a program ends or comes to 
 ### What must agree
 
 The output, the failure with every halted constituent by its path and position, and the status.
+
+## What a position qualifies
+
+### Why it has a model
+
+The front end decides what a routine text and the name of a standard routine are where a `PURE PROC` is required, for all
+engines alike.
+
+So `qualify-gen.py` works the verdict out by itself. It enumerates the derivations that Foundation 6.2, 6.3 and 2.13.4.1
+admit.
+
+### What stands in the position
+
+- routine texts, with an effect and without;
+- standard routines, eligible and not, and a routine of the program's own that has such a name;
+- routine values, pure and not, and `SKIP`;
+- these under parentheses, blocks, casts, choices, `EXIT` and access clauses, three deep.
+
+### The positions
+
+- sources, parameters, units of displays, results, elements of rows, unions;
+- the bodies of `DPAR`, `DPAR FOR`, `ASYNC` and of a pure routine text;
+- operands of operators with one and two operands, declared in one range or two for `PROC`, `PURE PROC`, rows and unions;
+- the primary of a call and of a slice, and the source of a `PURE OP`.
+
+### What is compared
+
+A case that the model refuses must get the model's code. One that it takes is run, and prints which routine its value is, or
+which operator was identified.
+
+The last line counts the operands in which a qualification decides, and those in which it would fit and must not.
+
+### What it does not make
+
+Texts that hold values of the ranges around them, modules and sessions. The tests have those.
 
 ## Trims and bounds of rows
 
