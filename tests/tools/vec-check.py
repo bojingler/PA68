@@ -89,12 +89,12 @@ TEXT_BODIES_M0 = dict(TEXT_BODIES, body_rows2d="3: 3 done on a device;", body_ro
                       body_wide_mixed="5: 5 done on a device;")
 # (V8g) loops that are handed routines: which of them the launch finds a text for, whole, and why the others stay.  In shared memory a
 # row that a routine reads, or that a parameter names, is a copy on the heap; with memory of its own a device reaches what is on the heap
-HANDED = ["body_handed", "body_handed_env", "body_handed_many", "body_handed_tasks", "body_handed_fail", "body_handed_none", "body_handed_formats", "body_handed_ones", "body_handed_twelve", "body_handed_ends", "handed", "handed_calls"]
+HANDED = ["body_handed", "body_handed_env", "body_handed_many", "body_handed_tasks", "body_handed_fail", "body_handed_none", "body_handed_formats", "body_handed_ones", "body_handed_twelve", "body_handed_ends", "body_handed_wide", "handed", "handed_calls"]
 TEXT_BODIES.update(body_handed="28: 11 done on a device; 17 a row no device reaches;", body_handed_env=("19: 6 done on a device; 13 a row no device reaches;", "19: 2 done on a device; 17 a row no device reaches;"),
                    body_handed_many=("104: 104 done on a device;", "104: 64 done on a device; 40 a row no device reaches;"), body_handed_tasks="96: 96 a row no device reaches;",
-                   body_handed_fail=("3: 1 done but for marked iterations; 2 a row no device reaches;", "3: 3 a row no device reaches;"), body_handed_none="2: 2 done on a device;", body_handed_formats="4: 4 done on a device;", body_handed_ones="72: 72 done on a device;", body_handed_twelve="2: 2 done on a device;", body_handed_ends="5: 1 done on a device; 4 a row no device reaches;", handed=None, handed_calls=None)
+                   body_handed_fail=("3: 1 done but for marked iterations; 2 a row no device reaches;", "3: 3 a row no device reaches;"), body_handed_none="2: 2 done on a device;", body_handed_formats="4: 4 done on a device;", body_handed_ones="72: 72 done on a device;", body_handed_twelve="2: 2 done on a device;", body_handed_ends="5: 1 done on a device; 4 a row no device reaches;", body_handed_wide="4: 4 done on a device;", handed=None, handed_calls=None)
 TEXT_BODIES_M0.update(body_handed="28: 28 done on a device;", body_handed_env="19: 19 done on a device;", body_handed_many="104: 104 done on a device;", body_handed_tasks="96: 96 done on a device;",
-                      body_handed_fail="3: 1 done on a device; 2 done but for marked iterations;", body_handed_none="2: 2 done on a device;", body_handed_formats="4: 4 done on a device;", body_handed_ones="72: 72 done on a device;", body_handed_twelve="2: 2 done on a device;", body_handed_ends="5: 5 done on a device;", handed=("10: 10 done on a device;", "11: 11 done on a device;"),
+                      body_handed_fail="3: 1 done on a device; 2 done but for marked iterations;", body_handed_none="2: 2 done on a device;", body_handed_formats="4: 4 done on a device;", body_handed_ones="72: 72 done on a device;", body_handed_twelve="2: 2 done on a device;", body_handed_ends="5: 5 done on a device;", body_handed_wide="4: 4 done on a device;", handed=("10: 10 done on a device;", "11: 11 done on a device;"),
                       handed_calls=("9: 9 done on a device;", "11: 11 done on a device;"))
 # (the review of V8g, F1) the host form runs the loop's own code, which reaches what the routines read through a frame: it takes no such loop.
 # With the optimiser some loops have their routines in place, and are bodies like any other
@@ -102,7 +102,7 @@ UNTAKEN = dict({"body_handed" + p: "%d: %d no device takes its text;" % (n, n) f
                body_handed=("28: 28 no device takes its text;", "28: 9 done on a device; 3 a row no device reaches; 16 no device takes its text;"),
                body_handed_many=("104: 104 no device takes its text;", "104: 27 a row no device reaches; 77 no device takes its text;"),
                body_handed_fail=("3: 3 no device takes its text;", "3: 1 a row no device reaches; 2 no device takes its text;"),
-               body_handed_formats=("4: 4 no device takes its text;", "4: 4 done on a device;"))
+               body_handed_formats=("4: 4 no device takes its text;", "4: 4 done on a device;"), body_handed_wide="4: 1 done on a device; 3 no device takes its text;")
 def handed_line(texts, kept): return r"loops with routines: texts put together %d; loops the host kept for what they were handed %d$" % (texts, kept)
 def handed_why(line, col, what, times=1): return r"the loop at \S*:%d:%d%s \(%d\)$" % (line, col, what, times)
 HANDED_SAID = {   # what the report says besides: without the optimiser, with it (its copies of a routine have the routines in place)
@@ -146,7 +146,7 @@ def configs_listed():
         Config("bodies by their text", "body_oclc", BODIES_OK + ["body_over_min", "body_short_wrap", "body_round32", "body_rows2d", "body_rows3d", "body_rows_empty"], tune="always", want={"native": [BODY_DONE, r"launches' faults 0;"]}, never={"c": [BODIES]},
                log_want={"native": [r"^pa68 sched: body k=[1-9]"]}),
         # (V8g) loops that are handed routines, the text of each put together at the launch: every form, few and many workers, the stress
-        *[Config("bodies by their text, handed routines, %s, %s workers%s" % (r, w, ", the collector's stress" if g else ""), r, HANDED if r == "body_oclc_copies" else HANDED[:10], tune="always",
+        *[Config("bodies by their text, handed routines, %s, %s workers%s" % (r, w, ", the collector's stress" if g else ""), r, HANDED if r == "body_oclc_copies" else HANDED[:11], tune="always",
                  counts=TEXT_BODIES_M0 if r == "body_oclc_copies" else UNTAKEN if r == "body" else None,
                  env=dict(QUICK, PA68_WORKERS=w, **({"PA68_GC": "stress,poison"} if g else {})), paths=("native",), limit=600)
           for r, w, g in (("body_oclc", "4", 0), ("body_oclc", "128", 0), ("body_oclc", "4", 1), ("body_oclc_copies", "1", 0), ("body_oclc_copies", "4", 0), ("body_oclc_copies", "128", 0), ("body_oclc_copies", "4", 1), ("body_strict", "4", 0), ("body", "4", 0))],

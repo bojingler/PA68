@@ -1,0 +1,17 @@
+COMMENT body_handed_wide.a68 (V8g): what a routine that is handed to a loop reads around itself: integers and bits of 128 bits, whose upper halves
+  count, and constants of the standard environment that no denotation writes COMMENT
+BEGIN
+  INT n = 1200; VEC [1 : n] INT a; FOR i TO n DO a[i] := (i * 7919) MOD 1009 - 500 OD;
+  LONG INT big = LONG 170000000000000000000000000000000000001, small = - LONG 18446744073709551617;
+  LONG BITS mask = LONG 16rfedcba98765432100123456789abcdef;
+  PURE PROC over = ([] INT r, PURE PROC (INT) LONG INT f) [] LONG INT: DPAR FOR i FROM LWB r TO UPB r DO f (r[i]) OD;
+  PURE PROC marks = ([] INT r, PURE PROC (INT) CHAR f) [] CHAR: DPAR FOR i FROM LWB r TO UPB r DO f (r[i]) OD;
+  PURE PROC sum = (INT x) LONG INT: (x < 0 | big + LENG x | small * LENG x);
+  PURE PROC bits = (INT x) LONG INT: ABS ((mask SHR (ABS x MOD 100)) AND LONG 16rffffffffffffffffff);
+  PURE PROC coin = (INT x) CHAR: (ODD x | flip | flop);
+  PROC show = ([] LONG INT r) VOID: BEGIN LONG INT s := LONG 0; FOR i TO UPB r DO s := (s * LONG 31 + r[i] MOD LONG 1000000007) MOD LONG 1000000007 OD; print ((whole (r[1], 0), " ", whole (r[n], 0), " ", whole (s, 0), newline)) END;
+  show (over (a, sum)); show (over (a, bits));
+  [] CHAR c = marks (a, coin); INT t := 0; FOR i TO n DO (c[i] = flip | t +:= i) OD; print ((c[1], c[2], " ", whole (t, 0), newline));
+  { one that a device writes as a denotation is no part of a frame: this loop's text stands alone }
+  [] INT d = DPAR FOR i TO n DO (a[i] > 100 | max_int - i | a[i]) OD; INT u := 0; FOR i TO n DO u := (u * 31 + d[i] MOD 1000003) MOD 1000003 OD; print ((whole (d[1], 0), " ", whole (d[4], 0), " ", whole (u, 0), newline))
+END

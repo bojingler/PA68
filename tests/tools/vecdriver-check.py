@@ -165,7 +165,7 @@ def configs_listed(lib):
         Config("bodies by their text, copies, every operation", [B + f for f in vec_check.FORMS], lst="cuda:copies", env=vec_check.QUICK, want={"any": [BODY_DONE]},
                never={"any": QUIET}, paths=("native",)),
         # (V8g) loops that are handed routines: the text put together at the launch is read by the double, which refuses a name twice
-        Config("bodies by their text, handed routines", BODIES_HANDED[:10], tune="always,min_shared=0", env=dict(vec_check.QUICK, PA68_WORKERS="4"), never={"any": QUIET}, paths=("native",), sched=True),
+        Config("bodies by their text, handed routines", BODIES_HANDED[:11], tune="always,min_shared=0", env=dict(vec_check.QUICK, PA68_WORKERS="4"), never={"any": QUIET}, paths=("native",), sched=True),
         *[Config("bodies by their text, copies, handed routines, %s workers%s" % (w, ", stress" if g else ""), BODIES_HANDED, lst="cuda:copies", env=dict(vec_check.QUICK, PA68_WORKERS=w, **({"PA68_GC": "stress,poison"} if g else {})),
                  never={"any": QUIET}, paths=("native",)) for w, g in (("4", 0), ("128", 0), ("4", 1))],
         Config("bodies by their text, given back by the flag", BODIES_BACK, tune="always,min_shared=0", want={"any": [BODY_BACK]},
