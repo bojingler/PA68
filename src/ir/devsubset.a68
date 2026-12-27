@@ -470,18 +470,22 @@ DEF
                 FOR q TO c OF in DO INT v = extra[b OF in + q - 1]; IF inside (v) THEN IF any_kind (mode OF instrs[v]) = dk_binary32 THEN short := TRUE FI FI OD;
                 (short | f32 +:= 1 | f64 +:= 1)
           END;
-        COMMENT an operation with a value of 128 bits costs the host some operations of its words, and a device more: the numbers
-          of integral operations beyond the one that is counted for every hole (a quotient: the library's division on the
-          host, the steps of a long division on a device).  A mix for the model, no measured cost COMMENT
+        COMMENT an operation with a value of 128 bits costs the host some operations of its words, and a device more; and so does
+          every integral quotient, also one by a constant: the numbers of integral operations beyond the one that is counted for
+          every hole.  The unit is that of the rate they are divided by (rate.int64): the mean of a sum and a product of 64 bits.
+          In all a sum of 128 bits is 2 on the host and 3 on a device, a product 5 and 35, a quotient 31 and 900, a quotient of 64
+          bits 10 and 33.  One graphics processor's and one processor's: what matters is their order of size COMMENT
+        PROC quotient = (STRING w) BOOL: w = "over" OR w = "mod" OR w = "overab" OR w = "modab";
         PROC wide_costs = (INT i, STRING name) VOID:
           BEGIN Instr in = instrs[i]; BOOL wide := wide_value (mode OF in);
                 FOR q TO c OF in DO INT v = extra[b OF in + q - 1]; (inside (v) | (wide_value (mode OF instrs[v]) | wide := TRUE)) OD;
                 IF wide THEN
                   STRING w = last_word (name);
-                  IF w = "over" OR w = "mod" OR w = "overab" OR w = "modab" THEN ints +:= 30; emulated +:= 200
-                  ELIF w = "times" OR w = "timesab" THEN ints +:= 4; emulated +:= 20
-                  ELSE ints +:= 1; emulated +:= 4
+                  IF quotient (w) THEN ints +:= 30; emulated +:= 869
+                  ELIF w = "times" OR w = "timesab" THEN ints +:= 4; emulated +:= 30
+                  ELSE ints +:= 1; emulated +:= 1
                   FI
+                ELIF quotient (last_word (name)) THEN ints +:= 9; emulated +:= 23
                 FI
           END;
         FOR i FROM lo TO hi DO

@@ -143,9 +143,9 @@ def configs_listed():
         # (in shared memory too: a loop kept for that reason alone still has its result made where the device reaches it)
         Config("the model and a loop that comes back, shared memory", "body_oclc", ["body_marks_model"], tune="model", env={"PA68_WORKERS": "1"}, paths=("native",),
                want={"native": [r"bodies 32: 1[2-6] done on a device; [1-8] given back by the flag; \d+ the model chose the host;"]}),
-        # (V8b) what a device has to do more of than the host for a value of 128 bits counts at the device's rates alone: the quotient stays
+        # (V8b) what a device has to do more of than the host for a value of 128 bits, and for a quotient of any size, counts at the device's rates alone: the quotients stay
         Config("the model and integers of 128 bits", "body_integers", ["body_wide_model"], tune="model", env={"PA68_WORKERS": "1"}, paths=("native",),
-               want={"native": [r"bodies 3: 2 done on a device; 1 the model chose the host;"]}),
+               want={"native": [r"bodies 4: 2 done on a device; 2 the model chose the host;"]}),
         # (lost while the first of the three moves is under way, the next refused; and while the last is, which its wait alone tells)
         *[Config("a device lost when the marked parts of a result come home%s" % w, r, ["body_marks_lost"], tune="always", paths=("native",),
                want={"native": [r"bodies 1: 1 a device was lost;", r"iterations of bodies on a device 0, given back by it to the host 0;", r"rows of the host's given for a launch given up or lost 1\b"]}) for r, w in (("body_lost_home", ""), ("body_lost_home3", ", the last"))],

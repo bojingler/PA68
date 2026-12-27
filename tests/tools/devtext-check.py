@@ -320,9 +320,11 @@ def judge(routines, instrs, r, check_bits):
                 short = kind_of(x["mode"]) == "binary32" or any(v in inside and kind_of(I(v)["mode"]) == "binary32" for v in x["ops"])
                 prof[3 if short else 2] += 1
             else: prof[4] += 1
-            if wide(x["mode"]) or any(v in inside and wide(I(v)["mode"]) for v in x["ops"]):   # (V8b) 128 bits: more operations of words, and those a device alone needs
-                more_of = (30, 200) if w in ("over", "mod", "overab", "modab") else (4, 20) if w in ("times", "timesab") else (1, 4)
-                prof[4] += more_of[0]; emulated += more_of[1]
+            # (V8b) 128 bits, and every quotient: more operations of words, and those a device alone needs
+            quotient = w in ("over", "mod", "overab", "modab")
+            if wide(x["mode"]) or any(v in inside and wide(I(v)["mode"]) for v in x["ops"]): more_of = (30, 869) if quotient else (4, 30) if w in ("times", "timesab") else (1, 1)
+            else: more_of = (9, 23) if quotient else (0, 0)
+            prof[4] += more_of[0]; emulated += more_of[1]
         if o == "br" and backward(i, x["label"]): back += 1
         elif o == "brfalse" and backward(i, x["label"]): back += 1
         elif o == "brcase": back += sum(1 for l in x["labels"] if backward(i, l))

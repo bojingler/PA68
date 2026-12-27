@@ -1,5 +1,5 @@
 pa68 device record 1
-# (V8b) body_fast.rec with a device whose integers are four times as fast as a worker of the host
+# (V8b) body_fast.rec with a device whose integers are two and a half times as fast as a worker of the host
 [device]
 name = sim body openclc copies, integers
 uuid = 5049a000-0070-0000-0000-000000000026
@@ -16,7 +16,7 @@ rate.copy_out_bw = 1e12
 rate.device_bw = 1e12
 rate.binary64 = 1e12
 rate.binary32 = 2e12
-rate.int64 = 4e9
+rate.int64 = 2.5e9
 rate.conversion = 1e12
 shared.move_in_bw = 1e11
 shared.move_out_bw = 1e11

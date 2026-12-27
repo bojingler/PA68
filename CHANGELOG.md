@@ -7,6 +7,8 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-27
 
+- **V8g0**: the choice of a place counts quotients. One of 64 bits was counted like a sum, and those of 128 bits by a guess; now all are by
+  what they cost a graphics processor and the host.
 - **X274**: `map_real (a, (REAL x) REAL: x * x)` no longer copies the row `a`: a routine text written as a parameter is made into a
   routine and changes nothing, so a row variable beside it is lent to a call as beside an identifier. Fifty maps of 100 000
   reals ask for half the memory they did.
