@@ -46,6 +46,13 @@ the reason why not (`times=`).
 `--sweep` holds what has none: each run is made with loops that look cheap and with loops that look dear, and no verdict
 may change. It is no part of the whole check.
 
+### What the model decides
+
+The model's answer depends on the time that the host measured in the first chunk. A fresh page, or a processor lost for a
+moment, makes a cheap loop look dear.
+
+A test of that answer has a first chunk in which such a thing is little, and a `margin=` that keeps the two answers far apart.
+
 ### The programs
 
 | Directory in `tests/vec` | What it has |

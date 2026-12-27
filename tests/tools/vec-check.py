@@ -194,9 +194,10 @@ def configs_listed():
         # (a unit's loop cancelled in the middle of its marked chunks, by another unit's failure)
         *[Config("a loop cancelled in its marked iterations, %s workers%s" % (w, ", the collector's stress" if g else ""), "body_oclc", ["body_marks_stop"], tune="always",
                  env=dict(QUICK, PA68_WORKERS=w, **({"PA68_GC": "stress,poison"} if g else {})), paths=("native",), limit=600) for w, g in (("4", 0), ("128", 0), ("4", 1))],
-        # a loop that has come back is not offered again at once, and is on the device to stay when nothing comes back any more
+        # a loop that has come back is not offered again at once, and is on the device to stay when nothing comes back any more (V8i: a launch
+        # held up by a busy machine counts as the device's time, and puts that off by a turn or a few: half of the sixteen turns are wanted)
         Config("the model and a loop that comes back", "body_fast", ["body_marks_model"], tune="model", env={"PA68_WORKERS": "1"}, paths=("native",),
-               want={"native": [r"bodies 32: 1[2-6] done on a device; [1-8] given back by the flag; \d+ the model chose the host;"]}),
+               want={"native": [r"bodies 32: (?:[89]|1[0-6]) done on a device; [1-8] given back by the flag; \d+ the model chose the host;"]}),
         # (in shared memory too: a loop kept for that reason alone still has its result made where the device reaches it)
         Config("the model and a loop that comes back, shared memory", "body_oclc", ["body_marks_model"], tune="model", env={"PA68_WORKERS": "1"}, paths=("native",),
                want={"native": [r"bodies 32: 1[2-6] done on a device; [1-8] given back by the flag; \d+ the model chose the host;"]}),
@@ -414,22 +415,28 @@ def configs_listed():
         Config("bodies: dear marked iterations behind a cheap first chunk", "body_oclc_copies", ["body_marks_unseen"], tune="always", times=AS_PROGRAMS, env={"PA68_WORKERS": "4", "PA68_POOL_VERBOSE": "1"},
                want={"native": [r"bodies 4: 4 done but for marked iterations;", r"chunks split [1-9]"]}, paths=("native",)),
         # (V8b) and the model knows from then on what the host's part takes: beside it the device saves too little to be asked at every turn
-        *[Config("bodies: the model and dear marked iterations, %s workers" % w, "body_fast", ["body_marks_unseen"], tune="model", times=AS_PROGRAMS, env={"PA68_WORKERS": w},
+        # (V8i) The model compares times.  In a first chunk of five microseconds, as programs have it, a fresh page of the result or a
+        # processor lost is most of the time, and a cheap loop looks up to a thousand times as dear.  So these loops have a longer first chunk,
+        # and where a turn on the device and one on the host were near each other a margin that parts them: ten where the model must know
+        # the time of the host's part (it counts nine times against the device), one where the device's own time decides.  A model that does
+        # not know the time asks the device at every turn, and that alone is refused
+        *[Config("bodies: the model and dear marked iterations, %s workers" % w, "body_fast", ["body_marks_unseen"], tune="model", times=MEASURED, env={"PA68_WORKERS": w, "PA68_MEASURE_NS": "20000", "PA68_CHUNK_NS": "1000"},
                  want={"native": [r"bodies 4: [1-3] done but for marked iterations; [1-3] the model chose the host;"]}, paths=("native",)) for w in ("1", "4")],
-        Config("bodies: the model and dear iterations marked at once", "body_fast", ["body_marks_early"], tune="model", times=MEASURED, env={"PA68_WORKERS": "1"},
-               want={"native": [r"bodies 3: [12] done but for marked iterations; [12] the model chose the host;"]}, paths=("native",)),
+        Config("bodies: the model and dear iterations marked at once", "body_fast", ["body_marks_early"], tune="model,margin=10", times=MEASURED, env={"PA68_WORKERS": "1", "PA68_MEASURE_NS": "1000000"},
+               want={"native": [r"bodies 4: [1-3] done but for marked iterations; [1-3] the model chose the host;"]}, paths=("native",)),
         # (the second review of V8b) one dear iteration among more than a million counts too; and a collection that falls into the first iteration
         # of a loop is no part of what its iterations cost: the loops are the host's, as without it
-        *[Config("bodies: the model and one dear marked iteration in a million, %s workers" % w, "body_fast", ["body_marks_rare"], tune="model", times=MEASURED, env={"PA68_WORKERS": w},
-                 want={"native": [r"bodies 8: [1-4] done but for marked iterations; [4-7] the model chose the host;"]}, paths=("native",)) for w in ("1", "4")],
-        # (V8f: a first chunk of one iteration, into which the collection falls, and an offer from 80 ms of work on: these loops have microseconds,
-        # and with a collection in that iteration a second or two.  A creator that loses its processor in the first chunk has a cheap loop look dear)
+        *[Config("bodies: the model and one dear marked iteration in a million, %s workers" % w, "body_fast", ["body_marks_rare"], tune="model,margin=10", times=MEASURED, env={"PA68_WORKERS": w, "PA68_MEASURE_NS": "100000"},
+                 want={"native": [r"bodies 4: [1-3] done but for marked iterations; [1-3] the model chose the host;"]}, paths=("native",)) for w in ("1", "4")],
+        # (V8f: a first chunk of one iteration, into which the collection falls, and an offer from 0.3 s of work on: these loops have microseconds,
+        # and with a collection in that iteration a second or two.  A creator that loses its processor in that iteration has a cheap loop look
+        # dear, (V8i) one loop of the four and not each)
         *[Config("bodies: the model and a collection in the first iteration, %s workers" % w, "body_fast", ["body_collected"], tune="model",
-                 env={"PA68_WORKERS": w, "PA68_GC": "stress", "PA68_MEASURE_NS": "1", "PA68_CHUNK_NS": "20000000"},
-                 never={"native": [r"done on a device"]}, paths=("native",)) for w in ("1", "4")],
-        # (V8b) nor is what the device took for iterations it computed and then marked forgotten: here it is as much as all the loop saves
-        *[Config("bodies: the model and what marked iterations cost the device, %s workers" % w, "body_fast", ["body_marks_device"], tune="model", times=MEASURED, env={"PA68_WORKERS": w},
-                 want={"native": [r"bodies 6: [1-4] done but for marked iterations; [2-5] the model chose the host;"]}, paths=("native",)) for w in ("1", "4")],
+                 env={"PA68_WORKERS": w, "PA68_GC": "stress", "PA68_MEASURE_NS": "1", "PA68_CHUNK_NS": "75000000"},
+                 never={"native": [r"[2-4] done on a device"]}, paths=("native",)) for w in ("1", "4")],
+        # (V8b) nor is what the device took for iterations it computed and then marked forgotten: here it is more than all the loop saves
+        *[Config("bodies: the model and what marked iterations cost the device, %s workers" % w, "body_fast", ["body_marks_device"], tune="model,margin=1", times=MEASURED, env={"PA68_WORKERS": w, "PA68_MEASURE_NS": "500000"},
+                 want={"native": [r"bodies 4: [1-3] done but for marked iterations; [1-3] the model chose the host;"]}, paths=("native",)) for w in ("1", "4")],
         Config("bodies: the pool cuts nothing the device took", "body", ["body_map"], tune="always", env={"PA68_WORKERS": "4", "PA68_POOL_VERBOSE": "1"},
                want={"native": [BODY_DONE, r"; loops 1, cut into chunks 0;"]}, paths=("native",)),
         Config("bodies: a loop the model gave the host has its next results on the heap", "body_slow", ["body_twice"], tune="model",

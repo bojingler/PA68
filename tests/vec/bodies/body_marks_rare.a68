@@ -1,9 +1,9 @@
-COMMENT body_marks_rare.a68 (V8b): a loop of 1100000 iterations, eight turns, and one of them is dear: a device computes it and gives it
+COMMENT body_marks_rare.a68 (V8b): a loop of 1200000 iterations, four turns, and one of them is dear: a device computes it and gives it
   back, so its time is the whole loop's twice.  One in more than a million counts as well: the model does not ask the device
   at every turn COMMENT
 BEGIN
-  INT n = 1100000, dear = 1099900; INT h := 0;
-  TO 8 DO
+  INT n = 1200000, dear = 1199900; INT h := 0;
+  TO 4 DO
     [] INT r = DPAR FOR i TO n DO
       INT s := i;
       IF i = dear THEN FOR j TO 20000000 DO s := (s * 31 + j) MOD 1000003 OD; s + ENTIER (REAL (s + 1) * 1.0e19) MOD 7 ELSE s * 3 + 1 FI OD;

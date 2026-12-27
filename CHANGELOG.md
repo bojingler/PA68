@@ -7,6 +7,9 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-27
 
+- **V8i**: the tests of what the model of devices learns from iterations that come back no longer hang on the machine's load.
+  One failed beside a busy whole check: the host's first five microseconds of a loop were one fresh page, and a cheap loop looked
+  a thousand times as dear.
 - **V9a**: a `DPAR FOR` loop reaches a device with shared memory (CUDA's) also where its rows are short or lie on the
   heap: by copies, as a device with memory of its own always had them. Before, such a loop stayed on the host whatever
   work it did. And of several devices each loop goes to the one that will have it done first, so that two tasks use two

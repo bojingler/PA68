@@ -1,12 +1,12 @@
-COMMENT body_marks_device.a68 (V8b): a loop of 20000 iterations, six turns; twenty of them take as long together as all the others, and
+COMMENT body_marks_device.a68 (V8b): a loop of 20000 iterations, four turns; twenty of them take longer together than all the others, and
   are the host's, for no device gives their values.  The device has computed them all the same before it marked them.  So a turn on
   it saves nothing, and the model, which has seen one, keeps the loop on the host COMMENT
 BEGIN
   INT n = 20000; INT h := 0;
-  TO 6 DO
+  TO 4 DO
     [] INT r = DPAR FOR i TO n DO
       BOOL dear = i > 10000 AND i MOD 500 = 0; INT s := i;
-      FOR j TO (dear | 50000 | 50) DO s := (s * 31 + j) MOD 1000003 OD;
+      FOR j TO (dear | 400000 | 25) DO s := (s * 31 + j) MOD 1000003 OD;
       (dear | s + ENTIER (REAL (s + 1) * 1.0e19) | s) OD;
     FOR i TO n DO h := (h * 31 + r[i] MOD 1000003) MOD 1000003 OD
   OD;
