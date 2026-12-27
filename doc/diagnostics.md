@@ -247,7 +247,7 @@ index beside the library's modules.
 | `E-MODE-2` | **a mode that is not well formed, other than one defined only by itself** (RR 7.4), also through `FUT` or `PURE PROC` (Foundation §2.13.2) | modes | `tests/run/fail_union_cycle.a68` |
 | `E-MODE-3` | **an unqualified routine value where a `PURE PROC` is required** (Foundation §2.13.4, §6.3): [more](diagnostics/syntax.md#e-mode-3) | coercion | `tests/coerce/qualified_bad.a68` |
 | `E-MODE-4` | **transput of a value whose mode contains `FUT` or `PURE PROC`** (Foundation §2.13.7) | coercion | `tests/coerce/qualified_bad.a68` |
-| `E-MODE-5` | **an ambiguity of coercion that the extensions bring** and the preference of Foundation §2.13.4.1 does not resolve. The coercer applies that preference (uniting into the qualified constituent before relaxing) and has no path that ends in an ambiguity | never issued | — |
+| `E-MODE-5` | **an ambiguity of coercion that the extensions bring** and the preference of Foundation §2.13.4.1 does not resolve: one operator needs the first operand made pure by its place, another the second. A cast says which is meant | coercion | `tests/run/fail_operands_by_position.a68` |
 
 ### Declared modes
 
@@ -459,7 +459,7 @@ The form that the neutralizer knows is `FOR id [FROM u] [BY u] TO u DO body OD`,
 | `W-before` | **an application that is, or may be, reached before its declaration is elaborated**: [which applications, and how they are reached](diagnostics/runs.md#w-before) | effects | `tests/run/fail_before_own.a68` |
 | `W-conformity` | **a conformity clause without `OUT` that names no alternative for a constituent of its union**: for such a value it yields `SKIP` (RR 3.4.2); `OUT SKIP` says that the omission is meant | coercion | `tests/coerce/conformity.a68` |
 | `W-pragmat` | **a pragmat that the tools do not read** (spec/manifest.md 4.4): [those that they read](diagnostics/runs.md#w-pragmat) | coercion | `tests/run/pragmat_unknown.a68` |
-| `W-scope` | **a scope condition that is broken for certain or may be** (an assignation, a yield of a routine, a call, a formula, a clause, an alternative); the run checks it and fails with `F-scope` where it is | scope | `tests/scope/choice.a68` |
+| `W-scope` | **a scope condition that is broken for certain or may be** (an assignation, a yield of a routine, a call, a formula, a clause, an alternative, a task); the run checks it and fails with `F-scope` where it is | scope | `tests/scope/choice.a68` |
 | `W-separator` | **a semicolon with no unit behind it**: before the closing symbol of a clause, or behind the last unit of a program without `BEGIN` and `END` (RR 3.2.1.b). It is taken as if it were not there | parser | `tests/run/separator.a68` |
 | `W-stack` | **a stack pragmat that does not decide the size**: [why](diagnostics/runs.md#w-stack) | effects | `tests/mod/stack_below.a68` |
 | `W-vec` | **a vector generator whose mode has no part that a device could hold** (a name, a routine, a row descriptor, a format, a file, a channel, a semaphore): it is a heap generator in effect (`spec/vec.md` 3) | coercion | `tests/run/vec.a68` |

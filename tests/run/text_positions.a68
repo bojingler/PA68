@@ -1,0 +1,66 @@
+COMMENT text_positions - a routine text is a pure one in every strong position of a PURE PROC mode (Foundation 6.2, 2.6), not only
+  where it stands there itself: in parentheses, as the yield of a block, of a cast, of every kind of choice clause and before
+  and behind EXIT, as a unit of a DPAR, the yield of a DPAR FOR and of an ASYNC clause, as the one element of a row (RR 6.6.1.a:
+  what is rowed is a strong coercee), and as the alternative of a balanced operand that another one gives its mode.  Where a
+  position does not qualify it, it is an ordinary text, which may do anything COMMENT
+BEGIN
+  MODE Fn = PURE PROC (REAL) REAL;
+  BOOL yes := TRUE, no := FALSE; INT two := 2, seven := 7; REAL k = 0.5; INT calls := 0;
+  UNION (INT, REAL) i := 1, r := 1.0;
+  Fn g = (REAL x) REAL: x * x;
+  PROC show = (STRING what, Fn f) VOID: print ((what, " ", fixed (f (9.0), 0, 3), new_line));
+  # one clause and clauses in one another #
+  Fn a = ((REAL x) REAL: x + 1.0); show ("closed", a);
+  show ("closed twice", (((REAL x) REAL: x + 2.0)));
+  Fn b := BEGIN REAL d = 1.5; (REAL x) REAL: x + 3.0 END; show ("block", b);
+  b := (yes | (REAL x) REAL: x + 4.0 | g); show ("then", b);
+  b := IF no THEN g ELSE (REAL x) REAL: x + 5.0 FI; show ("else", b);
+  b := IF no THEN g ELIF yes THEN (REAL x) REAL: x + 6.0 ELSE g FI; show ("elif", b);
+  show ("case", CASE two IN g, (REAL x) REAL: x + 7.0, g OUT g ESAC);
+  show ("case out", CASE seven IN g, g OUT (REAL x) REAL: x + 8.0 ESAC);
+  show ("ouse", CASE seven IN g, g OUSE two IN g, ((REAL x) REAL: x + 9.0) OUT g ESAC);
+  show ("conformity", CASE i IN (INT n): (REAL x) REAL: x + 10.0, (REAL q): g ESAC);
+  show ("conformity out", CASE r IN (INT n): g OUT (REAL x) REAL: x + 11.0 ESAC);
+  show ("behind exit", BEGIN IF yes THEN GOTO there FI; g EXIT there: (REAL x) REAL: x + 12.0 END);
+  show ("before exit", BEGIN IF no THEN GOTO here FI; (REAL x) REAL: x + 13.0 EXIT here: g END);
+  show ("both parts", (no | (REAL x) REAL: x | (REAL x) REAL: x + 14.0));
+  show ("beside a skip", (yes | (REAL x) REAL: x + 15.0 | SKIP));
+  # a cast, whose clause is strong wherever the cast stands #
+  show ("cast", Fn ((REAL x) REAL: x + 16.0));
+  print (("cast called ", fixed (Fn ((no | g | (REAL x) REAL: x + 17.0)) (9.0), 0, 3), new_line));
+  PROC (REAL) REAL relaxed = Fn ((REAL x) REAL: x + 18.0); print (("cast relaxed ", fixed (relaxed (9.0), 0, 3), new_line));
+  # the units of displays, a result, a parameter, a generator #
+  [] Fn fs = (g, (yes | (REAL x) REAL: x + 19.0 | g), ((REAL x) REAL: x + 20.0)); show ("row display", fs[2]); show ("row display", fs[3]);
+  STRUCT (INT n, Fn f) st = (1, ((REAL x) REAL: x + 21.0)); show ("structure display", f OF st);
+  PROC pick = (INT n) Fn: CASE n IN (REAL x) REAL: x + 22.0, g ESAC; show ("result", pick (1));
+  REF Fn h = LOC Fn := ((REAL x) REAL: x + 23.0); show ("generator", h);
+  # one element is rowed, in as many dimensions as the row has #
+  [] Fn one = (REAL x) REAL: x + 24.0; show ("rowed", one[1]);
+  [, ] Fn plane = ((REAL x) REAL: x + 25.0); show ("rowed twice", plane[1, 1]);
+  Fn through = ACCESS PARALLEL ((REAL x) REAL: x + 25.5); show ("accessed", through);
+  # bodies #
+  STRUCT (Fn p, q) pair = DPAR (((REAL x) REAL: x + 26.0), (yes | (REAL x) REAL: x + 27.0 | g)); show ("unit", p OF pair); show ("unit", q OF pair);
+  [] Fn loop = DPAR FOR n TO 3 DO IF n = 2 THEN (REAL x) REAL: x + 28.0 ELSE g FI OD; show ("loop", loop[2]); show ("loop", loop[3]);
+  FUT Fn later = ASYNC ((REAL x) REAL: x + 29.0); show ("future", AWAIT later);
+  FUT REAL inside = ASYNC (Fn f = (no | g | (REAL x) REAL: x + k); f (9.0)); print (("inside a body ", fixed (AWAIT inside, 0, 3), new_line));
+  # what a text reads is frozen where it stands #
+  REAL seen := 30.0; REAL frozen = seen; Fn fr = (yes | (REAL x) REAL: x + frozen | g); seen := 0.0; show ("frozen", fr);
+  # a balanced operand: g gives the mode, firmly, and the text stands in the strong position that balancing gives it (2.6) #
+  OP TAKES = (Fn f) REAL: f (9.0); PRIO WITH = 5; OP WITH = (Fn f, REAL x) REAL: f (x); OP EACH = ([] Fn f) REAL: f[1] (9.0);
+  print (("operand ", fixed (TAKES (no | g | (REAL x) REAL: x + 31.0), 0, 3), new_line));
+  print (("operand ", fixed (TAKES (yes | (REAL x) REAL: x + 32.0 | (no | (REAL x) REAL: x | g)), 0, 3), new_line));
+  print (("left operand ", fixed ((yes | (REAL x) REAL: x + 33.0 | g) WITH 9.0, 0, 3), new_line));
+  print (("rowed operand ", fixed (EACH (no | fs | (REAL x) REAL: x + 34.0), 0, 3), new_line));
+  # where no PURE PROC is required a text is an ordinary one: these count their calls #
+  PROC count = (PROC (REAL) REAL f) REAL: f (9.0);
+  print (("a PROC ", fixed (count ((yes | (REAL x) REAL: (calls +:= 1; x) | g)), 0, 3), new_line));
+  print (("a primary ", fixed ((no | g | (REAL x) REAL: (calls +:= 1; x)) (9.0), 0, 3), new_line));
+  UNION (Fn, PROC (REAL) REAL) u = (yes | (REAL x) REAL: (calls +:= 1; x) | g);
+  CASE u IN (Fn f): print (("a pure one", new_line)), (PROC (REAL) REAL f): print (("a union ", fixed (f (9.0), 0, 3), new_line)) ESAC;
+  # and an operator that takes the text as it is comes before one that a qualification would reach (2.13.4.1), in whatever range #
+  OP WHICH = (PROC (REAL) REAL f) INT: (VOID (f (9.0)); 1), WHICH = (Fn f) INT: 2;
+  print (("operators ", whole (WHICH (no | g | (REAL x) REAL: (calls +:= 1; x)), 0), whole (WHICH (yes | g | g), 0), new_line));
+  OP OUTER = (PROC (REAL) REAL f) INT: 1;
+  BEGIN OP OUTER = (Fn f) INT: 2; print (("ranges ", whole (OUTER (no | g | (REAL x) REAL: (calls +:= 1; x)), 0), whole (OUTER g, 0), new_line)) END;
+  print (("calls ", whole (calls, 0), new_line))
+END

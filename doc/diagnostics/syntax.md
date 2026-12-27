@@ -259,11 +259,13 @@ Nothing coerces into `PURE PROC`. So a `PURE PROC` parameter takes
 - a routine that is pure already;
 - a routine text that is written there. It becomes a pure one, and is checked as one.
 
+The text may stand in parentheses, in a cast, before or behind `EXIT`, or in a part of a choice.
+
+In a choice that is an operand, a text becomes pure where another part is pure already and no operator takes the text as
+it is.
+
 The source of `PURE PROC m = ...` is a routine text, or a routine that is pure already. `PURE` does not make another
 routine pure.
-
-The routines of the standard environment, such as `sqrt`, are not declared pure, though a pure text may call the
-deterministic ones. For those the message gives the text to write: `(REAL x) REAL: sqrt (x)`.
 
 ### `E-MODE-113`
 

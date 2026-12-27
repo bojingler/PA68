@@ -908,12 +908,31 @@ DEF
       task's own frame holds (a routine text over what the task captured, a future that holds such a routine) cannot,
       and only the run knows it (Foundation 2.13.8 for the tasks of a collateral and a loop): checked where the
       construct yields, after which the value is not newer than the environ the construct stands in COMMENT
+    COMMENT the routine text that a task makes over a value declared outside it, and yields: the task holds the value as its own (rule C1), and
+      the routine cannot leave the task (Foundation 2.13.8).  u is the clause of the task.  That is so for certain where the text is the one
+      yield of u, through parentheses, casts and series.  A unit of a DPAR that is a routine text itself holds nothing: `alone`.  (A text
+      that is called there has the scope of what the call yields, which is never known for certain) COMMENT
+    PROC leaves_task = (INT u, BOOL alone) VOID:
+      BEGIN INT x := u; BOOL through := TRUE;
+            WHILE through DO
+              INT k = kind OF nodes[x]; INT last := (k = nk_closed OR k = nk_cast OR k = nk_serial | first OF nodes[x] | 0); BOOL one := last /= 0;
+              WHILE (one | next OF nodes[last] /= 0 | FALSE) DO last := next OF nodes[last]; one := kind OF nodes[last] /= nk_completer OD;
+              IF one THEN x := last ELSE through := FALSE FI
+            OD;
+            IF kind OF nodes[x] = nk_routine_text AND NOT (alone AND x = u) THEN
+              IF skind[x] = sc_exact AND is_ancestor (senv[x], env_of_node[u]) THEN
+                warn (x, "W-scope", "the routine is over a value that the task around it holds, and the task yields it: it is local to the task (Foundation 2.13.8)")
+              FI
+            FI
+      END;
     PROC published = (INT n) VOID:
       IF scoped (mode_of_unit[n]) THEN need (n, chk_publish); set (n, sc_atleast, env_of_node[n]) ELSE set (n, sc_primal, 0) FI;
     PROC scope_collateral = (INT n) VOID:
       BEGIN walk_children (n);
             IF aux OF nodes[n] = coll_par THEN set (n, sc_primal, 0)
-            ELIF aux OF nodes[n] = coll_dpar THEN published (n)
+            ELIF aux OF nodes[n] = coll_dpar THEN
+              INT u := first OF nodes[n]; WHILE u /= 0 DO leaves_task (u, TRUE); u := next OF nodes[u] OD;
+              published (n)
             ELSE INT yk := 0, ye := 0; newest_of_children (n, yk, ye); set (n, yk, ye)
             FI;
             coerced (n)
@@ -934,7 +953,14 @@ DEF
             (is_env[n] | leaves (n, n, skind[n], senv[n], "RR 5.4.2.2"));   # (MC34: the environ of its operands) #
             coerced (n)
       END;
-    PROC scope_loop = (INT n) VOID: BEGIN walk_children (n); IF aux OF nodes[n] = loop_dpar THEN published (n) ELSE set (n, sc_primal, 0) FI END;
+    PROC scope_loop = (INT n) VOID:
+      BEGIN walk_children (n);
+            IF aux OF nodes[n] = loop_dpar THEN
+              INT body := first OF nodes[n]; WHILE next OF nodes[body] /= 0 DO body := next OF nodes[body] OD;
+              leaves_task (body, FALSE); published (n)
+            ELSE set (n, sc_primal, 0)
+            FI
+      END;
     COMMENT (X132, D76) every unit of a format text is a routine of its own, with the scope of the environ necessary for
       the unit (RR 10.3.4.1.2.c): it stands on the stack of texts while it is walked, inside the format text, which
       needs what any of its units needs COMMENT
@@ -959,6 +985,7 @@ DEF
       BEGIN set (n, sc_primal, 0); push_rt (n);
             walk_children (n);
             IF rtn > 0 THEN rtn -:= 1 FI;
+            leaves_task (first OF nodes[n], FALSE);
             IF scoped (mode_of_unit[first OF nodes[n]]) THEN need (n, chk_publish) FI;   # Foundation 2.13.8 #
             coerced (n)
       END;

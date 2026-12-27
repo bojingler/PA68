@@ -509,9 +509,34 @@ The scope, the warning and the refusal are the same with devices and without.
 | `PURE PROC` and `FUT` in the mode system: equivalence, well-formedness, placement (Foundation §2.13.1 to §2.13.3) | yes | below |
 | the declarer after `FUT` and the declarers of `PURE PROC` formal in every context (Foundation §2.13.1, Amendment 4) | yes | below |
 | relaxing in strong positions only, no coercion into `PURE PROC`, none out of `FUT` (Foundation §2.13.4) | yes | `E-MODE-3`; `f + 1.0` of a future is `E-MODE-127` |
-| the preference of a derivation without relaxing (Foundation §2.13.4.1) | yes | a pure routine unites into the `PURE PROC` constituent; `E-MODE-5` is never issued |
+| a routine text qualified in every local strong position of a `PURE PROC` mode (Foundation §2.13.4, §6.2) | yes | `tests/run/text_positions.a68`; below |
+| the preference of a derivation without relaxing (Foundation §2.13.4.1) | yes | a pure routine unites into the `PURE PROC` constituent; two operators of which neither has the preference are `E-MODE-5` (below) |
 | operator identification with qualified modes: no relaxing at a firm operand, relaxing in a strong alternative of a balanced operand (Foundation §2.13.5) | yes | the three applications of `APPLY` there come out as the section says |
 | the reference-distinguished operator families (Foundation §2.13.5.1) | otherwise | no check of its own: the Report's independence (`E-ID-7`) and hiding leave it nothing to find; `E-PURE-4` is retired (manifest 12) |
+
+#### Where a routine text is qualified
+
+The place counts, not what stands around the text in it:
+
+- parentheses, the clause of a cast, every part of a choice clause, a unit before `EXIT` and one behind it;
+- a unit of a `DPAR`, the body of a `DPAR FOR`, the clause of `ASYNC`;
+- a balanced operand, where another alternative supplies the `PURE PROC` mode firmly;
+- a text that is rowed: what is rowed is a strong coercee (RR 6.6.1.a). What is united is a meek one (6.4.1.a), so a
+  union qualifies nothing.
+
+#### Where a text stays an ordinary one
+
+A derivation that takes the text as it stands comes first.
+
+So an operator with a `PROC` operand is identified before one with a `PURE PROC` operand, whatever their ranges. The text
+is then not held to purity.
+
+#### Two operands with a text each
+
+- The operator that asks for the fewest qualified operands is identified.
+- Where one operator needs the first operand qualified and another the second, neither has the preference: `E-MODE-5`, in
+  one range or in two (`tests/run/fail_operands_by_position.a68`).
+- An operator that a nearer one hides (RR 7.2.1.a) takes no part (`tests/run/operands_by_position.a68`).
 
 #### Modes of futures that are refused
 

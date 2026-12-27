@@ -36,6 +36,7 @@ DEF
     [] INT captured_of_node = captured_of_node OF e, body_of_node = body_of_node OF e, lent_arg = lent_arg OF e;
     [] INT early_of_node = early_of_node OF e, early_decl = early_decl OF e;   # (X140) the applications that may come before their declaration #
     [] INT early_mode = early_mode OF e;   # (X153) the mode declarations with a routine bound that may be applied before they are elaborated #
+    [] INT text_group = text_group OF e;   # the recursive groups of pure routine texts (Foundation 6.2.3), as the effects pass has them #
     [] INT origin_call = origin_call OF e;   # (X241c) the calls bracketed with the origin of the transput #
     REF FLEX [] ModeEntry modes = modes OF t; REF FLEX [] INT mode_of_node = mode_of_node OF t;
     INT int_mode = int_mode OF t, bool_mode = bool_mode OF t, void_mode = void_mode OF t, error_mode = error_mode OF t;
@@ -592,20 +593,6 @@ DEF
     PROC is_definition = (INT dn) BOOL: (dn = 0 | FALSE | kind OF nodes[dn] = nk_identity_decl OR kind OF nodes[dn] = nk_op_decl);
     PROC own_decl_of = (INT tn) INT:   # the identity or operation declaration a routine text is the source of, 0: none #
       BEGIN INT pn = parent_of[tn]; (is_definition (pn) | (first OF nodes[pn] = tn | pn | 0) | 0) END;
-    PROC called_text = (INT tn) BOOL:   # (X258) a routine text deprocedured where it stands: the value there is its yield #
-      (step_count[tn] = 0 | FALSE | steps[step_first[tn]] = cs_deproc);
-    PROC group_of_text = (INT tn) INT:   # the defining list of a pure text when every member of it is a pure text, uncalled (6.2.3), else 0 #
-      BEGIN INT own = own_decl_of (tn); INT g = (own = 0 | 0 | parent_of[own]);
-            IF g = 0 THEN 0
-            ELSE BOOL ok := TRUE; INT m := first OF nodes[g];
-                 WHILE m /= 0 DO
-                   INT u = (is_definition (m) | first OF nodes[m] | 0);
-                   IF (u = 0 | TRUE |: kind OF nodes[u] /= nk_routine_text | TRUE | called_text (u)) THEN ok := FALSE ELIF body_kind[u] /= body_pure THEN ok := FALSE FI;
-                   m := next OF nodes[m]
-                 OD;
-                 (ok | g | 0)
-            FI
-      END;
     PROC group_member = (INT g, INT d) BOOL:   # declaration d is made in the defining list g #
       BEGIN INT dn = (d <= 0 | 0 | node OF decls[d]); (g = 0 OR dn = 0 | FALSE | (is_definition (dn) | parent_of[dn] = g | FALSE)) END;
     COMMENT the scope of a routine made inside a frozen text is the age of its necessary environ, as anywhere (6.2.4).
@@ -746,7 +733,7 @@ DEF
       (held_outside reads its state, and the runs of the rows are contiguous). Decides the whole group of tn COMMENT
     PROC decide_frozen = (INT tn) VOID:
       BEGIN frz_state[tn] := 1;
-            INT g = group_of_text (tn);
+            INT g = text_group[tn];
             BOOL linked := FALSE;   # a member applies a member, and the list stands where it can be elaborated again #
             IF (g /= 0 | transient (decl_of_node[own_decl_of (tn)]) | FALSE) THEN   # (among the members that are values: what one of them applies is one too) #
               INT m := first OF nodes[g];

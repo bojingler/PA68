@@ -1,0 +1,24 @@
+COMMENT text_purity - the body of a routine text that its position qualifies is held to purity like any other pure routine text's
+  (Foundation 6.2), and a text that no position qualifies is not COMMENT
+BEGIN
+  MODE Fn = PURE PROC (INT) INT;
+  BOOL c = TRUE; INT n := 0; INT k = 1;
+  Fn g = (INT x) INT: x; PROC (INT) INT q = (INT x) INT: x + n; PROC f0 = (INT x) INT: x;
+  OP ONE = (Fn f) INT: 1, TWO = (PROC (INT) INT f) INT: 2, TWO = (Fn f) INT: 3;
+  Fn a = ((INT x) INT: x + n);                                                   { E-PURE-1 }
+  Fn b = (c | g | (INT x) INT: q (x));                                           { E-CAP-1, E-EFF-4 }
+  Fn d = CASE k IN (INT x) INT: (print ("x"); x), g ESAC;                        { E-EFF-2 }
+  Fn e = Fn ((INT x) INT: x + ENTIER random);                                    { E-EFF-4 }
+  [] Fn r = (INT x) INT: (n +:= 1; x);                                           { E-PURE-1, below a rowing }
+  Fn self = ((INT x) INT: (x = 0 | 0 | self (x - 1)));                           { E-PURE-3: the text is not the source itself }
+  Fn early = (c | (INT x) INT: x + late | g); INT late = 2;                      { E-PURE-2 }
+  INT i = ONE (c | g | (INT x) INT: x + n);                                      { E-PURE-1 }
+  Fn jumps = (c | (INT x) INT: (GOTO out) | g);                                  { E-CAP-3 }
+  # none of these is qualified, and none is held to it #
+  PROC (INT) INT p = (c | (INT x) INT: x + n | g);
+  INT j = TWO (c | g | (INT x) INT: (n +:= 1; x)), l = (c | g | (INT x) INT: x + n) (1);
+  UNION (Fn, PROC (INT) INT) u = ((INT x) INT: q (x));
+  # what a qualified text reads from outside is frozen with it #
+  Fn frozen = (c | (INT x) INT: x + k | g);
+  out: SKIP
+END

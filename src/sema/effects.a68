@@ -30,6 +30,7 @@ DEF
                                    FLEX [1 : 0] INT early_mode,         # per node: 1 at a mode declaration with a routine bound applied before it (X153) #
                                    FLEX [1 : 0] INT lend_facts,         # (M3) per node: a parameter of a pure text 1 where it is only read in place, the text 1 where every formal is shareable #
                                    FLEX [1 : 0] INT origin_call,        # (X241c) per node: 1 at a call the lowering brackets with the origin of the transput #
+                                   FLEX [1 : 0] INT text_group,         # per routine text: the defining list of which it is a member of a recursive group (6.2.3), else 0 #
                                    FLEX [1 : 0] DIAGNOSTIC diagnostics);
 
   PUB PROC analyse_effects = (Program p, ModeTable t, IdentResult id, CoerceResult c) EffectsResult:
@@ -94,6 +95,8 @@ DEF
     PROC kind = (INT m) INT: (m < 1 | mk_error | kind_of_mode (t, canonical (t, m)));
     PROC shareable_mode = (INT m) BOOL: (m < 1 | FALSE | (shareable OF t)[canonical (t, m)]);
     PROC is_pure = (INT m) BOOL: (kind (m) = mk_proc | flags OF modes[canonical (t, m)] = 1 | FALSE);
+    # the routine text at node n is a pure one (6.2): the mode it has where it stands says so, or, where it is rowed, the mode of its element #
+    PROC is_pure_text = (INT n) BOOL: is_pure (mode_of_unit[n]) OR (kind (mode_of_unit[n]) = mk_row | is_pure (apriori[n]) | FALSE);
     PROC referent = (INT m) INT: BEGIN INT cm = canonical (t, m); (arity (t, cm) > 0 | child (t, cm, 1) | 0) END;
     PROC is_sema = (INT m) BOOL: (m > 0 | canonical (t, m) = canonical (t, sema_mode OF t) | FALSE);   # SEMA = STRUCT (REF INT F), RR 10.2.4 #
 
@@ -183,6 +186,23 @@ DEF
       BEGIN INT k := 0; WHILE (k < step_count[u] | steps[step_first[u] + k] = cs_deproc | FALSE) DO k +:= 1 OD; k END;
     # the declaration group of an identity declaration, 0 when the unit is not directly its source #
     PROC group_of = (INT dn) INT: (dn > 0 | (kind OF nodes[dn] = nk_identity_decl OR kind OF nodes[dn] = nk_op_decl | parent[dn] | 0) | 0);
+    COMMENT the recursive closure groups (6.2.3).  A defining list is one when the source of each of its definitions is a routine text
+      whose own value is what the definition ascribes: no coercion stands between.  So a text that is called there is no member
+      (`PURE PROC INT f = PURE PROC INT: g`: the value is what the call yields), nor one that is rowed (`[] PURE PROC INT a = INT: 1`: the
+      value is a row); one that is relaxed or united is no pure text.  text_group says it for every pass, of a pure text only (the
+      texts of one list are pure or ordinary alike): a member applied by a member is the routine itself, in the lowering too
+      (frozen environments).  (A declaration read from an interface has no source) COMMENT
+    [1 : nn] INT text_group; FOR q TO nn DO text_group[q] := 0 OD;
+    PROC note_group = (INT g) VOID:   # g: a defining list #
+      BEGIN BOOL all := TRUE; INT m := first OF nodes[g];
+            WHILE (m /= 0 | all | FALSE) DO
+              INT k = kind OF nodes[m], u = first OF nodes[m];
+              all := (k = nk_identity_decl OR k = nk_op_decl | (u /= 0 | kind OF nodes[u] = nk_routine_text AND step_count[u] = 0 | FALSE) | FALSE);
+              m := next OF nodes[m]
+            OD;
+            IF all THEN m := first OF nodes[g]; WHILE m /= 0 DO text_group[first OF nodes[m]] := g; m := next OF nodes[m] OD FI
+      END;
+    FOR g TO nn DO IF kind OF nodes[g] = nk_declaration_group THEN note_group (g) FI OD;
     # a pure routine text's own declaration: the identity or operation declaration it is the unit of #
     PROC own_decl_of = (INT rt) INT:
       BEGIN INT pn = parent[rt];
@@ -205,19 +225,7 @@ DEF
       END;
     # a recursive group link (6.2.3): the declaration is in the same defining list as the pure text's own #
     PROC group_link = (INT d, INT b) BOOL:
-      BEGIN INT own = own_decl_of (b); INT dn = decl_node_of (d);
-            IF own = 0 OR dn = 0 THEN FALSE
-            ELIF group_of (own) /= group_of (dn) OR group_of (own) = 0 THEN FALSE
-            ELSE # every member of the group must be a pure routine text #
-                 BOOL ok := TRUE; INT m := first OF nodes[group_of (own)];
-                 WHILE m /= 0 DO
-                   INT u = first OF nodes[m];
-                   IF kind OF nodes[u] /= nk_routine_text OR calls_at (u) > 0 THEN ok := FALSE ELIF NOT is_pure (mode_of_unit[u]) THEN ok := FALSE FI;
-                   m := next OF nodes[m]
-                 OD;
-                 ok
-            FI
-      END;
+      BEGIN INT g = text_group[b]; (g = 0 | FALSE | group_of (decl_node_of (d)) = g) END;
 
     COMMENT a free identifier d applied at node n: every enclosing body it is declared outside of
       captures it, the outermost from the real binding under C1-C6, the inner ones as the value
@@ -430,7 +438,7 @@ DEF
     # (X258) called or not, a routine text where a PURE PROC is required is held to purity: the mode of the place decides, here
       as in the coercer (apriori_routine_text).  A body for one of the two alone has names for values, and the program died #
     PROC effects_routine_text = (INT n) VOID:
-      IF is_pure (mode_of_unit[n]) THEN inside_checks (n); enter_body (n, body_pure); walk_children (n); leave_body ELSE effects_default (n) FI;
+      IF is_pure_text (n) THEN inside_checks (n); enter_body (n, body_pure); walk_children (n); leave_body ELSE effects_default (n) FI;
     COMMENT (M2c-1) An access clause that invokes a module (Companion M 3.4; which clauses do is seen from the text:
       invocations in the parser's module).  Inside a deterministic body or a pure routine text the language refuses
       it (Companion M 7: E-EFF-9).  The implementation refuses it in a constituent of a parallel clause at whatever
@@ -1842,7 +1850,7 @@ DEF
                              |: (kind OF nodes[q] = nk_apply | own_text_call (q) | FALSE) | origin_call[q] := 0))
     OD;
     (body_kind, cap_first, cap_count, cap_decl[1 : ncaps], cap_rule[1 : ncaps], cap_mode[1 : ncaps], captured_of_node, body_of_node, lent_arg,
-     early_of_node, early_decl[1 : ndecls], early_mode, lend_facts, origin_call, diags[1 : nd])
+     early_of_node, early_decl[1 : ndecls], early_mode, lend_facts, origin_call, text_group, diags[1 : nd])
   END;
   SKIP
 FED

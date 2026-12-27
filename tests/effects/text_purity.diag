@@ -1,0 +1,10 @@
+text_purity.a68:8:28: error E-PURE-1: free identifier n of mode REF INT applied in a pure routine text
+text_purity.a68:9:32: error E-CAP-1: free identifier q is an unqualified routine
+text_purity.a68:9:34: error E-EFF-4: call of a routine of mode PROC (INT) INT, not PURE PROC, inside a pure routine text
+text_purity.a68:10:40: error E-EFF-2: call of the transput routine print inside a pure routine text
+text_purity.a68:11:38: error E-EFF-4: call of random (shared read / write), which is not in the deterministic primitive set, inside a pure routine text
+text_purity.a68:12:27: error E-PURE-1: free identifier n of mode REF INT applied in a pure routine text
+text_purity.a68:13:40: error E-PURE-3: recursive dependency on self outside a permitted closure group
+text_purity.a68:14:36: error E-PURE-2: dependency late is not ready when the pure routine is created
+text_purity.a68:15:41: error E-PURE-1: free identifier n of mode REF INT applied in a pure routine text
+text_purity.a68:16:33: error E-CAP-3: jump to label out declared outside a pure routine text

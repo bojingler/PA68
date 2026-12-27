@@ -373,6 +373,53 @@ DEF
             vain[nvain + 1] := ca; vain[nvain + 2] := cm; nvain +:= 2
       END;
     PROC derive = (INT a, INT m, INT s, INT depth) INT: BEGIN nvain := 0; derived (a, m, s, depth) END;
+    COMMENT ---- qualification by position (Foundation 6.2, 2.13.4): a routine text that stands in a local strong position of a
+      PURE PROC mode is a pure routine text and has that mode itself.  It is no coercion: no step is recorded, and a value never
+      becomes PURE.  Where the position hands its mode to the text (`apriori_routine_text`) the text is pure from the start; the
+      yield of a clause is analysed before the mode is required of it, and is qualified where it is coerced to the mode.
+      `derive_unit` derives from the unit n itself: `own_unit` is the unit while nothing has been done to its value (the steps are
+      those before it, `own_steps`), and `qualified` the mode it has by its position, 0 where the derivation went without.
+      What is rowed is a strong coercee (RR 6.6.1.a: STRONG REFLEXETY MODE FORM), so that the text of `[] PURE PROC (REAL) REAL fs
+      = (REAL x) REAL: x` is qualified; what is united is a meek one (6.4.1.a), and no text is qualified there.
+      `by_position` is FALSE while a candidate is asked whether it fits without any qualification: such a derivation has the
+      preference (identify_operator, resolve_balance), so that a program that was accepted keeps its meaning ---- COMMENT
+    INT own_unit := 0, own_steps := 0, qualified := 0; BOOL by_position := TRUE;
+    PROC derive_unit = (INT n, INT a, INT m, INT s, INT depth) INT:
+      BEGIN own_unit := (by_position | n | 0); own_steps := sn; qualified := 0;
+            INT r = derive (a, m, s, depth); own_unit := 0; r
+      END;
+    COMMENT the source of a PURE OP declaration is a routine text itself (Foundation 1.6, 6.3): where the plan is given and the source is
+      another unit, that unit and the yields of it, where it is a clause, are qualified by nothing.  `barred` holds them COMMENT
+    FLEX [1 : 0] INT barred;
+    PROC is_barred = (INT n) BOOL: BEGIN BOOL found := FALSE; FOR q TO UPB barred WHILE NOT found DO found := barred[q] = n OD; found END;
+    PROC bar_yields = (INT n) VOID:   # (as captured_root and choice_root go through the clauses) #
+      BEGIN INT k = (n = 0 | nk_omitted | kind OF nodes[n]);
+            IF k = nk_omitted THEN SKIP
+            ELIF k = nk_closed THEN bar_yields (first OF nodes[n])
+            ELIF k = nk_access THEN bar_yields (clause_of_access (n))
+            ELIF k = nk_serial THEN [] INT ys = yields_of_serial (n); FOR i TO UPB ys DO bar_yields (ys[i]) OD
+            ELIF k = nk_choice THEN
+              INT part := next OF nodes[first OF nodes[n]];
+              WHILE part /= 0 DO
+                INT e := (kind OF nodes[part] = nk_serial | first OF nodes[part] | 0);
+                IF (e = 0 | FALSE | kind OF nodes[e] = nk_conf_alt) THEN
+                  WHILE e /= 0 DO bar_yields (next OF nodes[first OF nodes[e]]); e := next OF nodes[e] OD
+                ELIF (e = 0 | FALSE | has_bit (aux OF nodes[part], serial_commas)) THEN
+                  WHILE e /= 0 DO bar_yields (e); e := next OF nodes[e] OD
+                ELSE bar_yields (part)
+                FI;
+                part := next OF nodes[part]
+              OD
+            ELSE [1 : UPB barred + 1] INT bigger; bigger[1 : UPB barred] := barred; bigger[UPB bigger] := n; barred := bigger
+            FI
+      END;
+    PROC may_qualify = (INT n) BOOL:   # the position of the unit n may qualify it #
+      (kind OF nodes[n] = nk_routine_text | NOT is_barred (n) | FALSE);
+    COMMENT the mode of the position that a unit itself has where a value of mode m is required: through rowing, whose coercee is strong,
+      the element's.  An unqualified routine value there is told as where that mode itself is required.  (A row of itself is
+      refused by the mode pass: every mode once) COMMENT
+    PROC unit_position = (INT m) INT:
+      BEGIN INT x := m, met := 0; WHILE kind (x) = mk_row AND met <= nm OF t DO x := child (t, canonical (t, x), 1); met +:= 1 OD; x END;
     PROC derived = (INT a, INT m, INT s, INT depth) INT:
       IF depth > 40 OR a < 1 OR m < 1 THEN 0
       ELIF same (a, m) THEN m
@@ -413,6 +460,12 @@ DEF
            # relaxing (Foundation 2.13.4): strong only, after dereferencing, before uniting and rowing #
            IF result = 0 AND s >= strong AND is_pure_proc (a) AND kind (m) = mk_proc THEN
              IF same (relaxed_of (a), m) THEN put (cs_relax); result := m FI
+           FI;
+           # the unit itself, qualified by its position (Foundation 6.2): strong, and nothing done to its value yet #
+           IF own_unit /= 0 THEN
+             IF (result = 0 AND s >= strong AND ka = mk_proc AND sn = own_steps | is_pure_proc (m) AND NOT is_pure_proc (a) | FALSE) THEN
+               IF (same (a, relaxed_of (m)) | may_qualify (own_unit) | FALSE) THEN qualified := result := m FI
+             FI
            FI;
            # uniting: firm and up, and never after a widening; a PURE PROC unites directly when the union has it
              (Foundation 2.13.4.1), else, in a strong position, relaxed #
@@ -475,17 +528,17 @@ DEF
       name only); a balance reaches the mode when every alternative reaches it strongly and at least one of them
       with the strength of the position (the pivot).  The answer is 2 with that strength, 1 strongly and not with it, 0 not at all:
       an alternative is asked once for both (X264: it was asked twice, and so was every clause inside it, twice at each level) COMMENT
-    PROC reach_of = (Apriori a, INT m, INT s, INT depth) INT:
+    PROC reach_of = (INT at, Apriori a, INT m, INT s, INT depth) INT:   # at: the unit that has the mode a, 0 where a is no unit's own #
       IF depth > 40 THEN 0
       ELSE CASE a IN
-             (INT am): (derive (am, m, s, depth) /= 0 | 2 |: s = strong | 0 |: derive (am, m, strong, depth) /= 0 | 1 | 0),
+             (INT am): (derive_unit (at, am, m, s, depth) /= 0 | 2 |: s = strong | 0 |: derive_unit (at, am, m, strong, depth) /= 0 | 1 | 0),
              (Tentative h): ((name_only OF h | kind (m) = mk_ref | m > 0) | (s = strong | 2 | 1) | 0),
              (Balance b):
                BEGIN BOOL ok := TRUE; BOOL pivot := FALSE; INT mark = sn;
                      FOR q FROM first OF b TO first OF b + count OF b - 1 WHILE ok DO
                        Apriori am = apriori[bal_alts[q]];
                        IF NOT is_error (am) THEN
-                         INT reached = reach_of (am, m, s, depth + 1);
+                         INT reached = reach_of (bal_alts[q], am, m, s, depth + 1);
                          IF reached = 0 THEN ok := FALSE ELIF reached = 2 THEN pivot := TRUE FI   # (a tentative mode is no pivot: 1 where the position is not strong) #
                        FI;
                        sn := mark
@@ -557,7 +610,9 @@ DEF
       more strongly, which only the alternatives of a balance need, and a strong position is the dearest to ask
       (every operator of a formula that does not apply was asked so) COMMENT
     PROC coercible = (Apriori a, INT m, INT s) BOOL:
-      BEGIN INT saved = sn; BOOL ok = CASE a IN (INT am): derive (am, m, s, 0) /= 0 OUT reach_of (a, m, s, 0) = 2 ESAC; sn := saved; ok END;
+      BEGIN INT saved = sn; BOOL ok = CASE a IN (INT am): derive (am, m, s, 0) /= 0 OUT reach_of (0, a, m, s, 0) = 2 ESAC; sn := saved; ok END;
+    PROC coercible_unit = (INT n, Apriori a, INT m, INT s) BOOL:   # the same of the unit n, which its position may qualify #
+      BEGIN INT saved = sn; BOOL ok = CASE a IN (INT am): derive_unit (n, am, m, s, 0) /= 0 OUT reach_of (n, a, m, s, 0) = 2 ESAC; sn := saved; ok END;
     PROC is_transput_target = (INT m) BOOL:   # a transput union, or a row of one: the positions of a transput list #
       IF is_union (m) THEN is_transput_union (m)
       ELIF kind (m) = mk_row THEN INT cm = canonical (t, m); (count OF modes[cm] = 1 | is_transput_union (child (t, cm, 1)) | FALSE)
@@ -574,39 +629,29 @@ DEF
                  ESAC
             FI
       END;
-    # what stands for a deterministic primitive (sqrt) where a pure routine of the mode m is required: a text that calls it, or nothing #
-    PROC pure_text_for = (INT n, INT a, INT m) STRING:
-      BEGIN INT d = (kind OF nodes[n] = nk_identifier | binding[n] | 0), np = proc_params (m);
-            IF (d > 0 | (in_environment (units, env_unit, node OF decls[d]) | same (relaxed_of (m), base_of (a)) | FALSE) | FALSE) AND np > 0 AND np <= 3 THEN
-              STRING name = symbols[sym OF nodes[n]];
-              IF eligible_primitive (name) THEN
-                STRING formals := "", actuals := "";
-                FOR i TO np DO
-                  STRING x = (i | "x", "y", "z"), comma = (i = 1 | "" | ", ");
-                  formals := formals + comma + sp (proc_param (m, i)) + " " + x; actuals := actuals + comma + x
-                OD;
-                "; a routine text that calls it is one: (" + formals + ") " + sp (proc_result (m)) + ": " + name + " (" + actuals + ")"
-              ELSE ""
-              FI
-            ELSE ""
-            FI
-      END;
     # the derivation from the mode a to the mode m, recorded as the steps of node n; yields the mode #
     PROC coerce_mode = (INT n, INT a, INT m, INT s, INT position) INT:
       BEGIN INT mark = sn;
             rowed_flexible := FALSE;
-            voiding_comorf := is_comorf (n); INT r = derive (a, m, s, 0); voiding_comorf := FALSE;
+            voiding_comorf := is_comorf (n); INT r = derive_unit (n, a, m, s, 0); voiding_comorf := FALSE;
             BOOL rowed = rowed_flexible; rowed_flexible := FALSE;
             IF r = 0 THEN
               IF (captured_root (n) /= 0 | coercible (intern_ref (t, a), m, s) | FALSE) THEN VOID (capture_error (n))   # the name would do #
-              ELIF is_pure_proc (m) AND kind (base_of (a)) = mk_proc AND NOT is_pure_proc (base_of (a)) THEN
-                error (n, "E-MODE-3", sp (a) + " is an unqualified routine value and never becomes " + sp (m) + " (Foundation 2.13.4)" + pure_text_for (n, a, m))
+              ELIF INT required = unit_position (m); (is_pure_proc (required) AND kind OF nodes[n] = nk_routine_text | is_proc (a) AND NOT is_pure_proc (a) AND may_qualify (n) | FALSE) THEN
+                # (a routine text of other modes than its position requires: the same said as where it stands in no clause) #
+                error (n, "E-MODE-110", "PURE " + sp (a) + " cannot be coerced to " + sp (m) + " in a " + strength_name[s] + " position")
+              ELIF is_pure_proc (required) AND kind (base_of (a)) = mk_proc AND NOT is_pure_proc (base_of (a)) THEN
+                error (n, "E-MODE-3", sp (a) + " is an unqualified routine value and never becomes " + sp (required) + " (Foundation 2.13.4)"
+                       + (is_barred (n) | ": the source of a PURE OP declaration is a routine text itself (Foundation 6.3)" | ""))
               ELIF is_transput_target (m) AND has_qualified (a) THEN
                 error (n, "E-MODE-4", sp (a) + " contains FUT or PURE PROC and cannot be transput (Foundation 2.13.7)")
               ELSE error (n, "E-MODE-110", sp (a) + " cannot be coerced to " + sp (m) + " in a " + strength_name[s] + " position")
               FI;
               result_mode[n] := error_mode; sn := mark; error_mode
-            ELSE IF rowed THEN   # (the name this coercion yields is transient, whatever went before the rowing) #
+            ELSE IF qualified /= 0 THEN   # (Foundation 6.2) no step: the unit has the mode from the start #
+                   apriori[n] := qualified
+                 FI;
+                 IF rowed THEN   # (the name this coercion yields is transient, whatever went before the rowing) #
                    transient[n] := rowed_transient[n] := TRUE; (position > weak | kept (n))
                  ELIF transient[n] AND position > weak THEN   # where the name itself goes on from here, it is kept #
                    BOOL used_here = (sn = mark | FALSE | scratch[mark + 1] = cs_deref OR scratch[mark + 1] = cs_void);
@@ -690,16 +735,20 @@ DEF
               ESAC
             OD;
             INT chosen := 0;
-            FOR c TO nc WHILE chosen = 0 DO
-              INT target = cands[c]; BOOL ok := TRUE; BOOL pivot := FALSE;
-              FOR i TO nl WHILE ok DO
-                Apriori am = apriori[leaves[i]];
-                IF is_error (am) THEN SKIP
-                ELIF NOT coercible (am, target, strong) THEN ok := FALSE
-                ELIF NOT is_tentative (am) THEN IF coercible (am, target, s) THEN pivot := TRUE FI
-                FI
-              OD;
-              IF ok AND pivot THEN chosen := target FI
+            FOR round TO 2 WHILE chosen = 0 DO   # (a mode that every alternative reaches as it stands, else one that a position qualifies some for) #
+              FOR c TO nc WHILE chosen = 0 DO
+                INT target = cands[c]; BOOL ok := TRUE; BOOL pivot := FALSE;
+                by_position := round = 2;
+                FOR i TO nl WHILE ok DO
+                  Apriori am = apriori[leaves[i]];
+                  IF is_error (am) THEN SKIP
+                  ELIF NOT coercible_unit (leaves[i], am, target, strong) THEN ok := FALSE
+                  ELIF NOT is_tentative (am) THEN IF coercible (am, target, s) THEN pivot := TRUE FI
+                  FI
+                OD;
+                by_position := TRUE;
+                IF ok AND pivot THEN chosen := target FI
+              OD
             OD;
             IF chosen = 0 THEN
               BOOL any_error := FALSE; FOR i TO nl DO IF is_error (apriori[leaves[i]]) THEN any_error := TRUE FI OD;
@@ -813,6 +862,7 @@ DEF
                 INT declared = (kind OF nodes[declarer] /= nk_omitted | mode_of_node[declarer] | 0);
                 IF declared /= 0 THEN
                   # the unit is strong in the declared mode (the referent for a variable with initialization) #
+                  IF (k = nk_op_decl AND kind OF nodes[u] /= nk_routine_text | is_pure_proc (declared) | FALSE) THEN bar_yields (u) FI;
                   IF kind OF nodes[u] /= nk_omitted THEN VOID (unit (u, strong, declared)) FI;
                   IF k = nk_variable_decl THEN bounds_in_declarer (declarer) FI;   # an actual declarer #
                   IF (k = nk_variable_decl | aux OF dn = gen_vec | FALSE) THEN vec_warning (d, declared) FI;
@@ -890,32 +940,57 @@ DEF
     PROC operators_related = (INT p, INT q, INT nops) BOOL:
       (firmly_related (t, proc_param (p, 1), proc_param (q, 1)) | (nops = 2 | firmly_related (t, proc_param (p, 2), proc_param (q, 2)) | TRUE) | FALSE);
     BOOL hidden_applies := FALSE;   # (for the message: the last identification passed a hidden operator that would have applied) #
+    PROC with_position = (Yield a, INT m) BOOL:   # whether the balance a comes to the mode m firmly, its units being qualified by their positions #
+      BEGIN by_position := TRUE; BOOL ok = coercible (a, m, firm); by_position := FALSE; ok END;
     PROC identify_operator = (INT n, INT nops, Yield a1, Yield a2) INT:   # yields the routine mode, 0 if none #
       BEGIN INT found := 0; INT found_mode := 0; INT found_depth := -1; BOOL ambiguous := FALSE;
             hidden_applies := FALSE;
-            [1 : cand_count[n] + 1] INT seen_mode, seen_depth; INT seen := 0;   # the operators of the ranges passed so far #
-            FOR q FROM cand_first[n] TO cand_first[n] + cand_count[n] - 1 DO
-              INT d = cands[q]; INT seen_at = cand_depths[q];   # (the depth of the range the declaration is seen in: for a revealed one the revelation's) #
-              IF found = 0 OR seen_at = found_depth THEN
-                INT rm = mode_of_decl (d);
-                IF rm /= error_mode AND is_proc (rm) AND proc_params (rm) = nops THEN
-                  BOOL hidden := FALSE;
-                  FOR i TO seen WHILE NOT hidden DO
-                    IF seen_depth[i] > seen_at THEN hidden := operators_related (seen_mode[i], rm, nops) FI
-                  OD;
-                  seen +:= 1; seen_mode[seen] := rm; seen_depth[seen] := seen_at;
-                  BOOL ok := coercible (a1, proc_param (rm, 1), firm);
-                  IF ok AND nops = 2 THEN ok := coercible (a2, proc_param (rm, 2), firm) FI;
-                  IF ok AND hidden THEN hidden_applies := TRUE; ok := FALSE FI;
-                  IF ok THEN
-                    IF found = 0 THEN found := d; found_mode := rm; found_depth := seen_at
-                    ELSE ambiguous := TRUE
+            [1 : cand_count[n] + 1] INT seen_mode, seen_depth;   # the operators of the ranges passed so far #
+            COMMENT The operators that fit with every unit of the operands as it stands come first, whatever their range: a unit that a
+              position would qualify takes nothing from them (Foundation 2.13.4.1: `WHICH (c | g | (REAL x) REAL: x)`, g a PURE
+              PROC, is the operator with a PROC operand where one is declared).  Where there is none, the ones for which one operand
+              holds a qualified unit, then those for which both do.  Where one operator needs the first operand qualified and another the
+              second, each takes as it stands what the other qualifies: neither is admitted, in whatever ranges they are declared
+              (E-MODE-5, 2.13.4.1).  An operator that is hidden is no candidate COMMENT
+            BOOL b1 = (a1 | (Balance): TRUE | FALSE), b2 = (nops = 2 | (a2 | (Balance): TRUE | FALSE) | FALSE);
+            INT most = (b1 OR b2 | nops | 0); INT found_need := 0; BOOL torn := FALSE;   # need: 1 the first operand holds a qualified unit, 2 the second, 3 both #
+            FOR allowed FROM 0 TO most WHILE found = 0 DO
+              INT seen := 0; by_position := FALSE;
+              FOR q FROM cand_first[n] TO cand_first[n] + cand_count[n] - 1 DO
+                INT d = cands[q]; INT seen_at = cand_depths[q];   # (the depth of the range the declaration is seen in: for a revealed one the revelation's) #
+                IF found = 0 OR seen_at = found_depth OR (allowed = 1 AND nops = 2) THEN
+                  INT rm = mode_of_decl (d);
+                  IF rm /= error_mode AND is_proc (rm) AND proc_params (rm) = nops THEN
+                    BOOL hidden := FALSE;
+                    FOR i TO seen WHILE NOT hidden DO
+                      IF seen_depth[i] > seen_at THEN hidden := operators_related (seen_mode[i], rm, nops) FI
+                    OD;
+                    seen +:= 1; seen_mode[seen] := rm; seen_depth[seen] := seen_at;
+                    BOOL ok := coercible (a1, proc_param (rm, 1), firm); INT need := 0;
+                    IF allowed = 0 THEN IF ok AND nops = 2 THEN ok := coercible (a2, proc_param (rm, 2), firm) FI
+                    ELSE IF NOT ok THEN need := 1; ok := (b1 | with_position (a1, proc_param (rm, 1)) | FALSE) FI;
+                         IF ok AND nops = 2 THEN
+                           IF NOT coercible (a2, proc_param (rm, 2), firm) THEN need +:= 2; ok := (b2 | with_position (a2, proc_param (rm, 2)) | FALSE) FI
+                         FI;
+                         IF need = 3 THEN ok := ok AND allowed = 2 FI
+                    FI;
+                    IF ok AND hidden THEN hidden_applies := TRUE; ok := FALSE FI;
+                    IF ok THEN
+                      IF found = 0 THEN found := d; found_mode := rm; found_depth := seen_at; found_need := need
+                      ELIF need /= found_need THEN torn := TRUE
+                      ELIF seen_at = found_depth THEN ambiguous := TRUE
+                      FI
                     FI
                   FI
                 FI
-              FI
+              OD;
+              by_position := TRUE
             OD;
-            IF ambiguous THEN error (n, "E-MODE-114", "operator " + symbols[sym OF nodes[n]] + " is ambiguous for these operands") FI;
+            IF torn THEN
+              error (n, "E-MODE-5", "operator " + symbols[sym OF nodes[n]] + " is ambiguous: one declaration needs the first operand qualified by its position and takes the second as it stands,"
+                     + " another the other way round (Foundation 2.13.4.1, 6.3); a cast says which mode an operand has")
+            ELIF ambiguous THEN error (n, "E-MODE-114", "operator " + symbols[sym OF nodes[n]] + " is ambiguous for these operands")
+            FI;
             operator_of[n] := found;
             found_mode
       END;

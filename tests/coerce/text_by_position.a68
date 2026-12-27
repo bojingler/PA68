@@ -1,0 +1,19 @@
+COMMENT text_by_position - the decision about a routine text where a PURE PROC is required (Foundation 6.2, 2.13.4): qualified, it has
+  the PURE PROC mode itself, and no coercion is recorded; elsewhere it has the mode PROC and is united, relaxed beside or called as
+  such COMMENT
+BEGIN
+  BOOL c = TRUE;
+  PURE PROC (INT) INT g = (INT x) INT: x;
+  PURE PROC (INT) INT a = ((INT x) INT: x + 1);                                  { qualified in parentheses }
+  PURE PROC (INT) INT b = (c | g | (INT x) INT: x + 2);                          { as an alternative }
+  [] PURE PROC (INT) INT r = (INT x) INT: x + 3;                                 { below a rowing: what is rowed stands strongly }
+  PROC (INT) INT p = (c | g | (INT x) INT: x + 4);                               { an ordinary text; g is relaxed }
+  UNION (PURE PROC (INT) INT, PROC (INT) INT) u = ((INT x) INT: x + 5);          { united as the PROC it is }
+  OP ONE = (PURE PROC (INT) INT f) INT: 1;
+  INT i = ONE (c | g | (INT x) INT: x + 6);                                      { g firmly, the text strongly: qualified }
+  OP TWO = (PROC (INT) INT f) INT: 2, TWO = (PURE PROC (INT) INT f) INT: 3;
+  INT j = TWO (c | g | (INT x) INT: x + 7);                                      { the operator that takes the text as it is }
+  INT k = (c | g | (INT x) INT: x + 8) (1);                                      { a primary requires no mode }
+  PURE PROC (INT) INT called = (PURE PROC (INT) INT: g);                         { called there: an ordinary text that yields one }
+  SKIP
+END

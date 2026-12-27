@@ -1,0 +1,72 @@
+5:14 routine: primal
+6:18 routine: = routine@5:14
+8:38 collateral: <= clause@6:11 [check publication]
+8:39 serial: = routine@5:14
+8:39 routine: = routine@5:14
+8:38 closed: = routine@5:14
+8:66 serial: = clause@6:11
+8:66 cast: = clause@6:11
+8:70 serial: = clause@6:11
+8:70 routine: = clause@6:11
+8:83 id g: = routine@5:14
+8:69 closed: = clause@6:11
+8:60 closed: = clause@6:11
+9:26 loop i: <= clause@6:11 [check publication]
+9:40 serial: = loop@9:26
+9:40 routine: = loop@9:26
+10:26 loop i: <= clause@6:11 [check publication]
+10:40 serial: = routine@5:14
+10:52 serial: = routine@5:14
+10:52 routine: = routine@5:14
+10:51 closed: = routine@5:14
+11:22 ASYNC: primal [check publication]
+11:29 serial: = task@11:22
+11:29 routine: = task@11:22
+11:28 closed: = task@11:22
+11:54 ASYNC: = routine@5:14 [check publication]
+11:61 serial: = task@11:54
+11:72 routine: = task@11:54
+11:85 id g: = routine@5:14
+11:60 closed: = task@11:54
+12:30 loop i: <= clause@6:11 [check publication]
+12:44 serial: primal
+12:44 ASYNC: primal [check publication]
+12:51 serial: = task@12:44
+12:51 routine: = task@12:44
+12:50 closed: = task@12:44
+14:41 collateral: <= clause@6:11 [check publication]
+14:41 routine: = routine@5:14
+14:62 serial: = routine@5:14
+14:62 id g: = routine@5:14
+14:61 closed: = routine@5:14
+14:67 serial: primal
+14:67 routine: primal
+14:66 closed: primal
+15:23 ASYNC: primal
+15:30 routine: primal
+15:51 ASYNC: = routine@5:14 [check publication]
+15:58 serial: <= task@15:51 [check clause yield]
+15:58 routine: <= clause@15:58 [check yield]
+15:62 id g: = routine@5:14
+15:57 closed: <= task@15:51
+15:70 ASYNC: = routine@5:14 [check publication]
+15:77 serial: = routine@5:14
+15:77 id g: = routine@5:14
+15:76 closed: = routine@5:14
+15:85 ASYNC: = routine@5:14 [check publication]
+15:92 serial: <= task@15:85
+15:92 choice: <= task@15:85
+15:101 serial: = routine@5:14
+15:101 id g: = routine@5:14
+15:105 serial: = task@15:85
+15:105 routine: = task@15:85
+15:91 closed: <= task@15:85
+16:22 ASYNC: = routine@5:14 [check publication]
+16:29 serial: <= task@16:22
+16:58 id g: = routine@5:14
+16:72 routine: = task@16:22
+16:28 closed: <= task@16:22
+18:23 ASYNC: primal [check publication]
+18:30 serial: <= task@18:23 [check clause yield]
+18:41 routine: = clause@18:30
+18:29 closed: <= task@18:23

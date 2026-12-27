@@ -1,0 +1,15 @@
+COMMENT fail_operands_by_position - an operator that needs the first operand's text qualified and one that needs the second's: each takes as it
+  stands what the other qualifies, and neither has the preference (E-MODE-5, Foundation 2.13.4.1), in one range or in two COMMENT
+BEGIN
+  MODE Fn = PURE PROC (INT) INT, Any = PROC (INT) INT;
+  BOOL yes = TRUE; Fn g = (INT n) INT: n; PRIO WITH = 5;
+  BEGIN OP WITH = (Any a, Fn b) INT: 1, WITH = (Fn a, Any b) INT: 2;
+        INT i = (yes | g | (INT n) INT: n) WITH (yes | g | (INT n) INT: n);
+        INT j = g WITH (yes | g | (INT n) INT: n);                               { no tie: g is as the second takes it }
+        SKIP END;
+  BEGIN OP WITH = (Any a, Fn b) INT: 1;
+        BEGIN OP WITH = (Fn a, Any b) INT: 2; INT i = (yes | (INT n) INT: n | g) WITH (yes | g | (INT n) INT: n); SKIP END END;
+  BEGIN OP WITH = (Fn a, Any b) INT: 1;
+        BEGIN OP WITH = (Any a, Fn b) INT: 2, WITH = (Fn a, b) INT: 3; INT i = (yes | g | (INT n) INT: n) WITH (yes | (INT n) INT: n | g); SKIP END END;
+  SKIP
+END

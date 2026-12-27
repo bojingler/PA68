@@ -7,7 +7,12 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-27
 
-- **X271**: the chapter on calling C (`spec/foreign_interface.md`) is a revision candidate. Every sentence of it was held against
+- **X275a**: a routine text is a pure one in every strong position of a `PURE PROC` mode, as the Foundation has it: in
+  parentheses, in a cast, as a part of a choice, before and behind `EXIT`, as the yield of `ASYNC` and of `DPAR FOR`, as the one
+  element of a row, and beside a pure routine in a balanced operand. It was `E-MODE-3` or `E-MODE-127` there. Where a text is
+  taken as it stands it stays an ordinary one: no program that was accepted changes. Two operators that need different operands made
+  pure are `E-MODE-5`. A routine that a task makes over a value it holds, and yields, is told as `W-scope`.
+- **X271** `a752f01`: the chapter on calling C (`spec/foreign_interface.md`) is a revision candidate. Every sentence of it was held against
   the engines, and a new section 1.5 says what is a promise, which refusals may be lifted and what is described only. What was
   wrong in the engines is repaired:
   - Natively a short integer beyond the sixth argument reached a C function without its extension to the whole word.
@@ -22,36 +27,36 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
     the function of another library was called without a word.
   - There too, a C function that a module declares left truth values that were neither `TRUE` nor `FALSE` in the row behind an
     element and saw stale bytes in the padding of structures. A jump out of a callback left such truth values natively.
-- **X276b**: the longest check, that of the foreign interface, ran its sixty transcripts of sessions one after the other. They run six
+- **X276b** `43cba08`: the longest check, that of the foreign interface, ran its sixty transcripts of sessions one after the other. They run six
   at a time now, and its two longest tools take more programs at once.
-- **X276**: a compilation is as fast again as it was before X264: for every operator of a formula that does not apply, the front
+- **X276** `d569db0`: a compilation is as fast again as it was before X264: for every operator of a formula that does not apply, the front
   end asked once more with the strength of a strong position, and it handed small routines on where a step does. The
   passes over the standard prelude did half as much again as they had to. `lookupcost-check.py` bounds their work now.
-- **V8g**: loops that are handed a routine run on devices: `map_real (a, (REAL x) REAL: sqrt (x) + 1.0)`, a parameter of any routine
+- **V8g** `141ad02`: loops that are handed a routine run on devices: `map_real (a, (REAL x) REAL: sqrt (x) + 1.0)`, a parameter of any routine
   around a `DPAR FOR`, a pure routine declared there, and routines that call others, to four deep. With `--vec` every pure
   routine used as a value has a text, and the launch puts the texts of loop and routines together. What a routine reads
   around itself goes with the launch. The report names the routine that kept a loop on the processor, its place and the
   reason. Where `sqrt` is given for a `PURE PROC`, the message says the text to write. A loop of a few long iterations stays on
   the processor: one takes no device less than it takes a processor.
-- **V8g0**: the choice of a place counts quotients. One of 64 bits was counted like a sum, and those of 128 bits by a guess; now all are by
+- **V8g0** `ae6cccc`: the choice of a place counts quotients. One of 64 bits was counted like a sum, and those of 128 bits by a guess; now all are by
   what they cost a graphics processor and the host.
-- **X274**: `map_real (a, (REAL x) REAL: x * x)` no longer copies the row `a`: a routine text written as a parameter is made into a
+- **X274** `c49e4b6`: `map_real (a, (REAL x) REAL: x * x)` no longer copies the row `a`: a routine text written as a parameter is made into a
   routine and changes nothing, so a row variable beside it is lent to a call as beside an identifier. Fifty maps of 100 000
   reals ask for half the memory they did.
 
 ## 2026-12-26
 
-- **V8f**: the tests of loops on devices no longer hang on how fast the host is at the moment: every loop whose offer a test
+- **V8f** `c0113f1`: the tests of loops on devices no longer hang on how fast the host is at the moment: every loop whose offer a test
   waits for has fixed times. On a quiet machine with a graphics card one had failed. `vec-check.py --sweep` and
   `vecdriver-check.py --sweep` hold what has none.
-- **V8e**: an operation of the library whose result goes home at once, and a computation that the host does because a device
+- **V8e** `f4b6933`: an operation of the library whose result goes home at once, and a computation that the host does because a device
   has no room for it, waited until the device had nothing at all to do, other tasks' launches included. They wait for their
   own moves home alone now.
-- **V8b**: the bodies of `DPAR FOR` loops with integers and bits of 128 bits, with `SHL`, `SHR`, `ELEM`, `BIN`, `LENG` and
+- **V8b** `048c836`: the bodies of `DPAR FOR` loops with integers and bits of 128 bits, with `SHL`, `SHR`, `ELEM`, `BIN`, `LENG` and
   `SHORTEN` of bits run on devices, with the host's bits: 128 bits as two words, a carry by comparison, the product and
   the quotient by functions in the loop's text. The model counts what such an operation costs a device beyond the
   host. Found by its tests: the reference interpreter did not shift `BITS` and shorter ones by -2^32 and less at all.
-- **X272**: the processor's rates in `host.record`, by which the runtime decides whether work goes to a device, no longer depend on what
+- **X272** `a312eec`: the processor's rates in `host.record`, by which the runtime decides whether work goes to a device, no longer depend on what
   ran beside the measurement. Beside programs that want the memory they came out fifty times too low and worse, the record
   stayed, and work could go to a device up to fifty times slower. The rates are the best of several passes now, the
   costs of a division are formed within a round, and a record measured on a busy machine is preliminary: it is taken for a

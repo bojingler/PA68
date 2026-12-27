@@ -1,0 +1,87 @@
+4:1 serial: VOID
+5:3 serial: VOID
+5:12 TRUE: BOOL
+6:27 routine: PURE PROC (INT) INT
+6:40 id x: INT
+7:28 serial: PURE PROC (INT) INT
+7:28 routine: PURE PROC (INT) INT
+7:41 id x: INT
+7:43 dyadic +: INT [prelude PROC (INT, INT) INT]
+7:45 int 1: INT
+7:27 closed: PURE PROC (INT) INT
+8:28 serial: BOOL
+8:28 id c: BOOL
+8:27 choice: PURE PROC (INT) INT
+8:32 serial: PURE PROC (INT) INT
+8:32 id g: PURE PROC (INT) INT
+8:36 serial: PURE PROC (INT) INT
+8:36 routine: PURE PROC (INT) INT
+8:49 id x: INT
+8:51 dyadic +: INT [prelude PROC (INT, INT) INT]
+8:53 int 2: INT
+9:30 routine: PURE PROC (INT) INT -> row [] PURE PROC (INT) INT
+9:43 id x: INT
+9:45 dyadic +: INT [prelude PROC (INT, INT) INT]
+9:47 int 3: INT
+10:23 serial: BOOL
+10:23 id c: BOOL
+10:22 choice: PROC (INT) INT
+10:27 serial: PROC (INT) INT
+10:27 id g: PURE PROC (INT) INT -> relax PROC (INT) INT
+10:31 serial: PROC (INT) INT
+10:31 routine: PROC (INT) INT
+10:44 id x: INT
+10:46 dyadic +: INT [prelude PROC (INT, INT) INT]
+10:48 int 4: INT
+11:52 serial: UNION (PROC (INT) INT, PURE PROC (INT) INT)
+11:52 routine: PROC (INT) INT -> unite UNION (PROC (INT) INT, PURE PROC (INT) INT)
+11:65 id x: INT
+11:67 dyadic +: INT [prelude PROC (INT, INT) INT]
+11:69 int 5: INT
+11:51 closed: UNION (PROC (INT) INT, PURE PROC (INT) INT)
+12:12 routine: PROC (PURE PROC (INT) INT) INT
+12:41 int 1: INT
+13:11 monadic ONE: INT [12:6 PROC (PURE PROC (INT) INT) INT]
+13:16 serial: BOOL
+13:16 id c: BOOL
+13:15 choice: PURE PROC (INT) INT
+13:20 serial: PURE PROC (INT) INT
+13:20 id g: PURE PROC (INT) INT
+13:24 serial: PURE PROC (INT) INT
+13:24 routine: PURE PROC (INT) INT
+13:37 id x: INT
+13:39 dyadic +: INT [prelude PROC (INT, INT) INT]
+13:41 int 6: INT
+14:12 routine: PROC (PROC (INT) INT) INT
+14:36 int 2: INT
+14:45 routine: PROC (PURE PROC (INT) INT) INT
+14:74 int 3: INT
+15:11 monadic TWO: INT [14:6 PROC (PROC (INT) INT) INT]
+15:16 serial: BOOL
+15:16 id c: BOOL
+15:15 choice: PROC (INT) INT
+15:20 serial: PROC (INT) INT
+15:20 id g: PURE PROC (INT) INT -> relax PROC (INT) INT
+15:24 serial: PROC (INT) INT
+15:24 routine: PROC (INT) INT
+15:37 id x: INT
+15:39 dyadic +: INT [prelude PROC (INT, INT) INT]
+15:41 int 7: INT
+16:12 serial: BOOL
+16:12 id c: BOOL
+16:11 choice: PROC (INT) INT
+16:16 serial: PROC (INT) INT
+16:16 id g: PURE PROC (INT) INT -> relax PROC (INT) INT
+16:20 serial: PROC (INT) INT
+16:20 routine: PROC (INT) INT
+16:33 id x: INT
+16:35 dyadic +: INT [prelude PROC (INT, INT) INT]
+16:37 int 8: INT
+16:40 apply: INT [call]
+16:41 int 1: INT
+17:33 serial: PURE PROC (INT) INT
+17:33 routine: PROC PURE PROC (INT) INT -> deproc PURE PROC (INT) INT
+17:54 id g: PURE PROC (INT) INT
+17:32 closed: PURE PROC (INT) INT
+18:3 SKIP: VOID -> hip VOID
+4:1 closed: VOID

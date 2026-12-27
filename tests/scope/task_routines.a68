@@ -1,0 +1,22 @@
+COMMENT the routine text that a task makes and yields (Foundation 2.13.8): over a value the task holds it is local to the task, which is
+  said (W-scope) where the text is its one yield; what is made of nothing but the standard environment, or outside, leaves it COMMENT
+BEGIN
+  MODE Fn = PURE PROC (INT) INT;
+  PROC one = (INT k) VOID:
+    BEGIN Fn g = (INT n) INT: n + k;
+          # held by a unit of a DPAR, the body of a DPAR FOR, an ASYNC clause: seven are said #
+          STRUCT (Fn a, b) p = DPAR (((INT n) INT: n + k), BEGIN Fn ((INT n) INT: g (n)) END);
+          [] Fn q = DPAR FOR i TO 2 DO (INT n) INT: n + i OD;
+          [] Fn r = DPAR FOR i TO 2 DO INT m = i; ((INT n) INT: n + k) OD;
+          FUT Fn s = ASYNC ((INT n) INT: n + k), t = ASYNC (INT h = 1; (INT n) INT: g (n));
+          [] FUT Fn u = DPAR FOR i TO 2 DO ASYNC ((INT n) INT: n + i) OD;
+          # and these are not: a unit that is a text, a routine declared outside, a text that needs nothing, one that is called, one of two yields #
+          STRUCT (Fn a, b, c) v = DPAR ((INT n) INT: n + k, (g), ((INT n) INT: n + 1));
+          FUT INT w = ASYNC (INT: k); FUT Fn ww = ASYNC (Fn: g), x = ASYNC (g), y = ASYNC ((k > 0 | g | (INT n) INT: n + k));
+          FUT Fn z = ASYNC (IF k > 0 THEN GOTO there FI; g EXIT there: (INT n) INT: n + k);
+          # over what the task declares itself: said of the clause (RR 3.2.2.a), once #
+          FUT Fn aa = ASYNC (INT h = k; (INT n) INT: n + h);
+          SKIP
+    END;
+  SKIP
+END

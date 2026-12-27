@@ -1,0 +1,30 @@
+COMMENT operands_by_position - which operator a formula applies whose operands are choices with a routine text in them (Foundation 2.13.4.1): one
+  that takes every operand as it stands, in whatever range; where there is none, one that needs one operand's text qualified; then
+  one that needs both.  An operator that a nearer one hides (RR 7.2.1.a) takes no part COMMENT
+BEGIN
+  MODE Fn = PURE PROC (INT) INT, Any = PROC (INT) INT;
+  BOOL yes := TRUE; Fn g = (INT n) INT: n; INT calls := 0;
+  PROC show = (INT x) VOID: print ((whole (x, 0), " ")); PRIO WITH = 5;
+  BEGIN OP WITH = (Any a, b) INT: 1, WITH = (Fn a, Any b) INT: 2, WITH = (Any a, Fn b) INT: 3, WITH = (Fn a, b) INT: 4;
+        show ((yes | g | (INT n) INT: (calls +:= 1; n)) WITH (yes | (INT n) INT: (calls +:= 1; n) | g)); show (g WITH g);
+        show ((yes | g | (INT n) INT: n) WITH g)
+  END;
+  # as it stands from the range around, before one of the inner range that a qualification would reach #
+  BEGIN OP WITH = (Any a, b) INT: 1; BEGIN OP WITH = (Fn a, b) INT: 2, WITH = (Fn a, Any b) INT: 3; show ((yes | g | (INT n) INT: n) WITH (yes | g | (INT n) INT: n)) END END;
+  # one operand qualified before both #
+  BEGIN OP WITH = (Any a, Fn b) INT: 1; BEGIN OP WITH = (Fn a, b) INT: 2; show ((yes | g | (INT n) INT: n) WITH (yes | g | (INT n) INT: n)); show (g WITH g) END END;
+  BEGIN OP WITH = (Fn a, b) INT: 1; show ((yes | g | (INT n) INT: n) WITH (yes | (INT n) INT: n | g)) END;
+  # the same operand qualified for two: the nearer one, which hides the other #
+  BEGIN OP WITH = (Fn a, Any b) INT: 1;
+        BEGIN OP WITH = (Fn a, UNION (Any, INT) b) INT: 2; show ((yes | g | (INT n) INT: n) WITH (yes | g | (INT n) INT: n)) END
+  END;
+  # no tie: the operator that would need the second operand qualified is hidden by one that does not apply #
+  BEGIN OP WITH = (Any a, Fn b) INT: 1, WITH = (Fn a, Any b) INT: 2;
+        BEGIN OP WITH = (UNION (Any, INT) a, UNION (Fn, BOOL) b) INT: 3;
+              show ((yes | g | (INT n) INT: n) WITH (yes | g | (INT n) INT: n))
+        END;
+        # a cast says which is meant where two would tie #
+        show (Fn (yes | g | (INT n) INT: n) WITH (yes | g | (INT n) INT: n)); show ((yes | g | (INT n) INT: n) WITH Fn (yes | g | (INT n) INT: n))
+  END;
+  show (calls); print (new_line)
+END

@@ -1,0 +1,11 @@
+COMMENT fail_text_lists - a text applies itself, or a text further on in its list, in a recursive group alone (Foundation 6.2.3): not where a text
+  of the list is rowed, stands in parentheses or is no text COMMENT
+BEGIN
+  MODE Fn = PURE PROC (INT) INT; Fn g = (INT n) INT: n;
+  [] Fn a = (INT n) INT: b[1] (n), b = (INT n) INT: n;                           { the row further on }
+  [] Fn c = (INT n) INT: (n = 0 | 1 | c[1] (n - 1));                             { the row itself }
+  Fn d = (INT n) INT: e (n), e = ((INT n) INT: n);                               { a text in parentheses }
+  Fn h = (INT n) INT: (n = 0 | 1 | h (n - 1)), i = g;                            { a member that is no text }
+  Fn j = (INT n) INT: (n = 0 | 1 | l (n - 1)), l = (INT n) INT: j (n);           { a group }
+  SKIP
+END

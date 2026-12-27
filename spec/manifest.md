@@ -1767,8 +1767,8 @@ A compiled program depends at run time only on
 
 ### What is there
 
-- Every diagnostic code of Foundation §10.3.1 has its positive and negative test, but for three: `E-LEX-1`, which
-  Amendment 6 retired, and `E-MODE-5` and `E-PURE-4`, which no program is told (`doc/diagnostics.md`).
+- Every diagnostic code of Foundation §10.3.1 has its positive and negative test, but for two: `E-LEX-1`, which
+  Amendment 6 retired, and `E-PURE-4`, which no program is told (`doc/diagnostics.md`).
 - The purity classification is `doc/purity.md`.
 - The floating-point policy is implemented, and `make check-fp` shows the reference, C and native engines agreeing bit
   for bit.

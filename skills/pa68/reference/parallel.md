@@ -235,6 +235,11 @@ receives (a pure routine yielding `(INT x) INT: f (g (x))`) cannot be pure. A pu
 values that are there when it is made (`E-PURE-2`): declare what it uses before it. Take a snapshot of a variable
 outside the text and apply the value: `INT saved = SNAPSHOT counter; PURE PROC peek = INT: saved`.
 
+A routine text is pure wherever its place requires a `PURE PROC`: as an actual parameter, a source, a unit of a display,
+a routine's result, and there also in parentheses, in a cast and as any part of a choice
+(`PURE PROC (REAL) REAL f = (coarse | (REAL x) REAL: x | g)`). Nothing else becomes pure: a routine value of an
+unqualified mode is `E-MODE-3` there.
+
 ```algol68 refused E-PURE-1
 BEGIN
   INT counter := 0;

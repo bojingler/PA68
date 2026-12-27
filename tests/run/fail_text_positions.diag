@@ -1,0 +1,21 @@
+fail_text_positions.a68:5:28: error E-MODE-110: PURE PROC (REAL) INT cannot be coerced to PURE PROC (INT) INT in a strong position
+fail_text_positions.a68:6:27: error E-MODE-110: PURE PROC (REAL) INT cannot be coerced to PURE PROC (INT) INT in a strong position
+fail_text_positions.a68:7:49: error E-MODE-3: PROC (INT) INT is an unqualified routine value and never becomes PURE PROC (INT) INT (Foundation 2.13.4)
+fail_text_positions.a68:8:40: error E-MODE-110: PROC (INT) INT cannot be coerced to UNION (INT, PURE PROC (INT) INT) in a strong position
+fail_text_positions.a68:9:46: error E-MODE-110: PROC (INT) INT cannot be coerced to UNION (INT, PURE PROC (INT) INT) in a strong position
+fail_text_positions.a68:11:11: error E-MODE-127: no declaration of operator ONE applies to a balance of PROC (INT) INT
+fail_text_positions.a68:12:11: error E-MODE-127: no declaration of operator ONE applies to a balance of a balance of PROC (INT) INT, a balance of PROC (INT) INT
+fail_text_positions.a68:13:11: error E-MODE-127: no declaration of operator ONE applies to a balance of a balance of PURE PROC (INT) INT, a balance of PROC (INT) REAL
+fail_text_positions.a68:14:28: error E-MODE-3: PROC (INT) INT is an unqualified routine value and never becomes PURE PROC (INT) INT (Foundation 2.13.4): the source of a PURE OP declaration is a routine text itself (Foundation 6.3)
+fail_text_positions.a68:15:44: error E-MODE-3: PROC (INT) INT is an unqualified routine value and never becomes PURE PROC (INT) INT (Foundation 2.13.4): the source of a PURE OP declaration is a routine text itself (Foundation 6.3)
+fail_text_positions.a68:17:43: error E-MODE-3: PROC (INT) INT is an unqualified routine value and never becomes PURE PROC (INT) INT (Foundation 2.13.4): the source of a PURE OP declaration is a routine text itself (Foundation 6.3)
+fail_text_positions.a68:17:62: error E-MODE-3: PROC (INT) INT is an unqualified routine value and never becomes PURE PROC (INT) INT (Foundation 2.13.4): the source of a PURE OP declaration is a routine text itself (Foundation 6.3)
+fail_text_positions.a68:18:47: error E-MODE-3: PROC (INT) INT is an unqualified routine value and never becomes PURE PROC (INT) INT (Foundation 2.13.4): the source of a PURE OP declaration is a routine text itself (Foundation 6.3)
+fail_text_positions.a68:19:41: error E-MODE-3: PROC (INT) INT is an unqualified routine value and never becomes PURE PROC (INT) INT (Foundation 2.13.4): the source of a PURE OP declaration is a routine text itself (Foundation 6.3)
+fail_text_positions.a68:20:46: error E-MODE-3: PROC (INT) INT is an unqualified routine value and never becomes PURE PROC (INT) INT (Foundation 2.13.4): the source of a PURE OP declaration is a routine text itself (Foundation 6.3)
+fail_text_positions.a68:21:17: error E-MODE-3: PROC (INT) INT is an unqualified routine value and never becomes PURE: PURE PROC m = ... qualifies a routine text, not another unit (Foundation 2.13.4, 6.3)
+fail_text_positions.a68:22:28: error E-MODE-110: PURE PROC PROC (INT) INT cannot be coerced to PURE PROC (INT) INT in a strong position
+fail_text_positions.a68:23:30: error E-MODE-3: PROC (INT) INT is an unqualified routine value and never becomes PURE PROC (INT) INT (Foundation 2.13.4)
+fail_text_positions.a68:23:43: error E-MODE-3: PROC (INT) INT is an unqualified routine value and never becomes PURE PROC (INT) INT (Foundation 2.13.4)
+fail_text_positions.a68:24:32: error E-MODE-110: PURE PROC (REAL) INT cannot be coerced to [,] PURE PROC (INT) INT in a strong position
+fail_text_positions.a68:25:14: error E-MODE-110: PROC (INT) INT cannot be coerced to [] INT in a strong position

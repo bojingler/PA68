@@ -1,0 +1,4 @@
+fail_text_lists.a68:5:26: error E-PURE-3: recursive dependency on b outside a permitted closure group
+fail_text_lists.a68:6:39: error E-PURE-3: recursive dependency on c outside a permitted closure group
+fail_text_lists.a68:7:23: error E-PURE-3: recursive dependency on e outside a permitted closure group
+fail_text_lists.a68:8:36: error E-PURE-3: recursive dependency on h outside a permitted closure group

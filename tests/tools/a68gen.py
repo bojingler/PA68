@@ -612,10 +612,10 @@ class Gen:
         # routine texts inside the body (X35): what they apply the body holds; a pure one freezes it when it is elaborated
         if k == 15 and inside:   # a pure text over what the body holds (a variable of the outside is a value here), called twice
             p, x = self.fresh("p"), self.fresh("x")
-            return "BEGIN PURE PROC %s = (INT %s) INT: (%s + %s) MOD 10007; %s (%s) + %s (1) END" % (p, x, x, sub(), p, sub(), p)
+            return "BEGIN %s; %s (%s) + %s (1) END" % (self.pure_text(p, x, "(%s + %s) MOD 10007" % (x, sub())), p, sub(), p)
         if k == 15:   # outside a body a pure text applies values only: one of its block
             t, p, x = self.fresh("t"), self.fresh("p"), self.fresh("x")
-            return "BEGIN INT %s = %s; PURE PROC %s = (INT %s) INT: (%s + %s) MOD 10007; %s (%s) + %s (1) END" % (t, sub(), p, x, x, t, p, sub(), p)
+            return "BEGIN INT %s = %s; %s; %s (%s) + %s (1) END" % (t, sub(), self.pure_text(p, x, "(%s + %s) MOD 10007" % (x, t)), p, sub(), p)
         if k == 16:   # an unqualified text in the body: it is the body's own
             q, x = self.fresh("q"), self.fresh("x")
             return "BEGIN PROC %s = (INT %s) INT: %s - %s; %s (%s) END" % (q, x, x, sub(), q, sub())
@@ -633,6 +633,15 @@ class Gen:
             return ("BEGIN INT %s = %s; PURE PROC %s = (INT %s) INT: %s - %s%s; FUT INT %s = ASYNC (%s (%s (3))); FUT INT %s = ASYNC (%s (%s)); AWAIT %s END"
                     % (t, sub(), p, x, x, t, (" + " + idx if idx else ""), lost, p, p, kept, p, self.body_int(d, idx), kept))
         return leaf()
+
+    @staticmethod
+    def pure_text(p, x, body):
+        """the declaration of the pure routine p of one INT, by the number in its name in one of four forms (X275): its text as the
+        source itself, in parentheses, as the yield of a block, as a part of a choice whose other part is a text too: a text is
+        pure in every strong position of a PURE PROC mode (Foundation 6.2)"""
+        text = "(INT %s) INT: %s" % (x, body); form = int(re.search(r"\d+", p).group()) % 4
+        if form == 0: return "PURE PROC %s = %s" % (p, text)
+        return "PURE PROC (INT) INT %s = " % p + ("(%s)", "BEGIN INT %s = 2; %%s END" % (x + "q"), "(outerbound > 0 | %%s | (INT %s) INT: 0)" % x)[form - 1] % text
 
     def det_statement(self):
         """a deterministic body and the values it yields, on one line"""
@@ -692,8 +701,10 @@ class Gen:
                       % (t, self.body_int(1, None, False), p, x, x, t, run, g, y, g, y, g, v, run, p, self.body_int(1, None, False), self.show(INT, "%s (4)" % p), self.show(INT, "AWAIT %s" % v)))
         else:          # a pure routine over a loop identifier, held by a row and a structure of the iteration
             i, t, p, x, r, n = self.fresh("i"), self.fresh("t"), self.fresh("p"), self.fresh("x"), self.fresh("r"), self.r.randint(1, 3)
+            # (X275: the second unit of the display is the routine, or a choice with a text that a balanced operand's kind of position makes pure)
+            second = p if int(re.search(r"\d+", p).group()) % 2 == 0 else "(%s MOD 2 = 0 | %s | (INT %s) INT: %s - %s)" % (i, p, x, x, t)
             self.emit("BEGIN INT %s = %s; FOR %s TO %d DO PURE PROC %s = (INT %s) INT: %s * %s + %s; [] PURE PROC (INT) INT %s = (%s, %s); %s OD END;"
-                      % (t, self.body_int(1, None, False), i, n, p, x, x, i, t, r, p, p, self.show(INT, "%s[1] (%s) + %s[2] (2)" % (r, i, r))))
+                      % (t, self.body_int(1, None, False), i, n, p, x, x, i, t, r, p, second, self.show(INT, "%s[1] (%s) + %s[2] (2)" % (r, i, r))))
 
     def statement(self, depth):
         if self.wide and self.chance(0.1): self.det_statement(); return

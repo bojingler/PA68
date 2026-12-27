@@ -1,0 +1,27 @@
+COMMENT fail_text_positions - where no position qualifies a routine text (Foundation 2.13.4, 6.3), and texts of other modes COMMENT
+BEGIN
+  BOOL c = TRUE;
+  PURE PROC (INT) INT g = (INT x) INT: x; PROC (INT) INT q = (INT x) INT: x + 1;
+  PURE PROC (INT) INT a = ((REAL x) INT: 1);                                     { E-MODE-110, as without the parentheses }
+  PURE PROC (INT) INT b = (REAL x) INT: 1;                                       { E-MODE-110 }
+  PURE PROC (INT) INT d = (c | (INT x) INT: x | q);                              { E-MODE-3 at q alone }
+  UNION (PURE PROC (INT) INT, INT) u = (INT x) INT: x;                           { E-MODE-110: what is united is a meek coercee }
+  UNION (PURE PROC (INT) INT, INT) v = (c | ((INT x) INT: x) | g);               { E-MODE-110 }
+  OP ONE = (PURE PROC (INT) INT f) INT: 1;
+  INT i = ONE ((INT x) INT: x);                                                  { no alternative supplies the mode }
+  INT j = ONE (c | (INT x) INT: x | (INT x) INT: x);                             { nor do two texts }
+  INT k = ONE (c | g | (INT x) REAL: x);                                         { a text of another mode }
+  PURE OP (INT) INT TWO = ((INT x) INT: x);                                      { E-MODE-3: the source is a routine text itself (6.3) }
+  PURE OP (INT) INT THREE = (c | g | BEGIN (INT x) INT: x END);                  { E-MODE-3 at the text }
+  UNION (INT, REAL) w = 1; INT one = 1;
+  PURE OP (INT) INT FOUR = CASE one IN g, (INT x) INT: x OUT (INT x) INT: x ESAC;   { E-MODE-3 twice }
+  PURE OP (INT) INT FIVE = CASE w IN (INT p): (INT x) INT: x, (REAL r): g ESAC;  { E-MODE-3 }
+  PURE OP (INT) INT SIX = (c | g |: c | (INT x) INT: x | g);                     { E-MODE-3 }
+  PURE OP (INT) INT SEVEN = ACCESS PARALLEL ((INT x) INT: x);                    { E-MODE-3 }
+  PURE PROC m = ((INT x) INT: x);                                                { E-MODE-3: likewise }
+  PURE PROC (INT) INT n = (PROC (INT) INT: q);                                   { E-MODE-110: a text of no parameters; what its call yields is q }
+  [] PURE PROC (INT) INT o = q, oo = (c | q | g);                                { E-MODE-3 twice: a unit that is rowed is told as one of the element's mode }
+  [, ] PURE PROC (INT) INT r = (REAL x) INT: 1;                                  { E-MODE-110: likewise }
+  [] INT s = q;                                                                  { E-MODE-110: no PURE PROC is asked for }
+  SKIP
+END

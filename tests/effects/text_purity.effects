@@ -1,0 +1,13 @@
+6:10 pure routine text
+8:11 pure routine text
+9:19 pure routine text
+10:20 pure routine text
+11:14 pure routine text
+12:13 pure routine text
+13:14 pure routine text: captures self (C1 value)
+14:19 pure routine text: captures late (C1 value)
+14:19 tested for the elaboration of its declaration: the captures of a body
+14:36 tested for the elaboration of its declaration: late
+15:24 pure routine text
+16:19 pure routine text
+22:20 pure routine text: captures k (C1 value)

@@ -1,0 +1,8 @@
+task_routines.a68:8:39: warning W-scope: the routine is over a value that the task around it holds, and the task yields it: it is local to the task (Foundation 2.13.8)
+task_routines.a68:8:70: warning W-scope: the routine is over a value that the task around it holds, and the task yields it: it is local to the task (Foundation 2.13.8)
+task_routines.a68:9:40: warning W-scope: the routine is over a value that the task around it holds, and the task yields it: it is local to the task (Foundation 2.13.8)
+task_routines.a68:10:52: warning W-scope: the routine is over a value that the task around it holds, and the task yields it: it is local to the task (Foundation 2.13.8)
+task_routines.a68:11:29: warning W-scope: the routine is over a value that the task around it holds, and the task yields it: it is local to the task (Foundation 2.13.8)
+task_routines.a68:11:72: warning W-scope: the routine is over a value that the task around it holds, and the task yields it: it is local to the task (Foundation 2.13.8)
+task_routines.a68:12:51: warning W-scope: the routine is over a value that the task around it holds, and the task yields it: it is local to the task (Foundation 2.13.8)
+task_routines.a68:18:30: warning W-scope: the clause yields a value of scope = clause@18:30, local to it (RR 3.2.2.a)

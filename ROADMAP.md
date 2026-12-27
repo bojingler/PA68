@@ -145,8 +145,8 @@ what it still needs (the items are under their areas below):
   still differ at the foreign interface, the chapter says so: a NaN's payload and things that overlap (its §12.2), and
   the libraries of an engine that loads them (its §12.12; [Beta 2] under Foreign interface, below).
 
-  Legal programs that are refused (`E-MODE-3` for a routine text in parentheses, calls of row elements in bodies, the
-  routine bounds in bodies) may be accepted after Beta 1: lifting a refusal keeps the promise.
+  Legal programs that are refused (calls of row elements in bodies, the routine bounds in bodies) may be accepted after
+  Beta 1: lifting a refusal keeps the promise.
 - Fourteen clean nights in a row of the nightly matrix (D82: it runs behind each day's landings): the count
   stands at six. A step that failed in the check's own script does not break the row where its cause is shown, the
   script is repaired, and what it left out runs clean on the same commit and build (D139).
@@ -165,7 +165,9 @@ One to three lines each, what is open and where its details are. What has been d
   in modules compiled apart.
 - [Beta 2] Calls in a deterministic body: through a row or field variable of the body's own (`rs[1]`, `g OF h`) or a
   second name of an element (`PROC h = fs[1]`) taken, through an element of a row identity is `E-EFF-4`: to agree
-  by accepting. And a routine text in parentheses or in a display where a `PURE PROC` is required is `E-MODE-3`.
+  by accepting.
+- [Beta 2] The primary of a call is settled in a weak position, where the Report has a meek one (RR 5.4.3.1.a): a choice
+  that has its `PROC` from a routine variable alone, `(c | v | g) (x)` with `g` a `PURE PROC`, is `E-MODE-112`.
 - [Beta 2] A routine text called where it stands whose call yields a pure routine (`PURE PROC INT: INT: v + 1` where a
   `PURE PROC INT` is required) is held to purity itself, in the coercer and the effects pass alike. Refused too much:
   `PURE PROC INT f = PURE PROC INT: (n +:= 1; g)` is `E-PURE-1`, and a unit `INT: v + 1` of a `DPAR` where an integer or

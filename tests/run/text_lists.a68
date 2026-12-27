@@ -1,0 +1,37 @@
+COMMENT text_lists - a defining list of pure routine texts is a recursive group (Foundation 6.2.3) where the value of every text is what its
+  definition ascribes.  Where a text is rowed, or stands in parentheses, the list is no group: each text freezes for itself what it
+  applies of the others, which for a rowed one is the row.  The lists stand in routines called more than once, so that their range ends COMMENT
+BEGIN
+  MODE Fn = PURE PROC (INT) INT;
+  PROC show = (INT x) VOID: print ((whole (x, 0), " "));
+  # rowed: the second applies the first, asks for its bounds, does both #
+  PROC pair = (INT k) VOID: BEGIN [] Fn a = (INT n) INT: n + k, b = (INT n) INT: a[1] (n) * 10; show (a[1] (1)); show (b[1] (1)) END;
+  PROC bound = (INT k) VOID: BEGIN [] Fn a = (INT n) INT: n * k, b = (INT n) INT: LWB a + UPB a + n; show (b[1] (1)) END;
+  PROC plane = (INT k) VOID: BEGIN [, ] Fn a = (INT n) INT: n + k, b = (INT n) INT: a[1, 1] (n) * 2 UPB a * 10; show (b[1, 1] (2)) END;
+  # three, of which the last applies both before it, and the second the first #
+  PROC three = (INT k) VOID:
+    BEGIN [] Fn a = (INT n) INT: n + k, b = (INT n) INT: a[1] (n) * 10, c = (INT n) INT: a[1] (n) + b[1] (n) + k; show (c[1] (1)) END;
+  # the last applies the first alone, the one between them nothing #
+  PROC apart = (INT k) VOID: BEGIN [] Fn a = (INT n) INT: n - k, b = (INT n) INT: k, c = (INT n) INT: a[1] (n) + 100; show (c[1] (1) + b[1] (1)) END;
+  # held behind the list: by a future, by the tasks of a loop, in another row, as a parameter #
+  PROC held = (INT k) VOID:
+    BEGIN [] Fn a = (INT n) INT: n + k, b = (INT n) INT: a[1] (n) * 10;
+          FUT [] Fn f = ASYNC (b); show ((AWAIT f)[1] (3));
+          [] INT r = DPAR FOR i TO 3 DO b[1] (i) OD; show (r[3]);
+          [] Fn both = (b[1], a[1]); show (both[1] (4) + both[2] (4));
+          PURE PROC twice = (Fn f, INT n) INT: f (f (n)); show (twice (b[1], 1))
+    END;
+  # a text in parentheses: no group either #
+  PROC closed = (INT k) VOID: BEGIN Fn a = ((INT n) INT: n + k), b = (INT n) INT: a (n) * 10; show (b (1)) END;
+  # a group: its texts apply one another in both orders, and themselves #
+  PROC group = (INT k) VOID:
+    BEGIN Fn a = (INT n) INT: (n = 0 | k | b (n - 1) + 1), b = (INT n) INT: (n = 0 | -k | a (n - 1) + 1), c = (INT n) INT: (n = 0 | a (3) | c (n - 1) + b (3));
+          show (a (3)); show (b (3)); show (c (2)); FUT Fn f = ASYNC (c); show ((AWAIT f) (1))
+    END;
+  # a group and a rowed list that applies it #
+  PROC beside = (INT k) VOID:
+    BEGIN Fn a = (INT n) INT: (n = 0 | k | b (n - 1)), b = (INT n) INT: (n = 0 | 2 * k | a (n - 1)); [] Fn c = (INT n) INT: a (n), d = (INT n) INT: b (n) + c[1] (n);
+          show (d[1] (1))
+    END;
+  FOR k TO 2 DO pair (k); bound (k); plane (k); three (k); apart (k); held (k); closed (k); group (k); beside (k); print (new_line) OD
+END
