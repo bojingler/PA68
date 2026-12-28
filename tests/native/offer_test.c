@@ -472,17 +472,17 @@ static void c_hungry(int w) {
   loop *l = new_loop(3, body_hungry); if (run_loop(l)) die("the loop failed", pa_status);
   beside(l); pa_x_await(*f, 15); pa_ds_top = ds;
 }
-/* k. a device is asked first: behind the first iteration, however long it took, with nothing of the rest begun, though workers
-   were idle; what it leaves to the host is begun beside an iteration that goes on, a chunk of the iterations it marked too */
+/* k. a device is asked first: behind the second iteration, since the dearest of those that say how long one takes is left out (the
+   first takes 20 ms), with nothing of the rest begun, though workers were idle; what it leaves to the host is begun beside an iteration that goes on, a chunk of the iterations it marked too */
 static loop *dl; static int asked, answer;
 int pa_x_vec_body(void *args, const void *dev, int64_t done, double ns_each, void *row, const void *desc, int64_t **marks, int64_t *count) {
   (void)args; (void)row; (void)desc; (void)ns_each;
-  if (dev != &entry || done != 1) die("the layer is asked behind another iteration than the first", (long)done);
-  if (atomic_load(&dl->begun) != 1) die("the layer is asked with the rest begun: iterations", atomic_load(&dl->begun));
+  if (dev != &entry || done != 2) die("the layer is asked behind another iteration than the second", (long)done);
+  if (atomic_load(&dl->begun) != 2) die("the layer is asked with the rest begun: iterations", atomic_load(&dl->begun));
   asked++;
   if (!answer) return 0;
   int64_t *m = (int64_t *)malloc(sizeof *m * (size_t)dl->n), k = 0;
-  for (int i = 2; i <= dl->n; i++) if (i % 2 == 0) m[k++] = i; else { atomic_store(&dl->ran[i], 1); dl->v[i] = 10 * i; }
+  for (int i = 3; i <= dl->n; i++) if (i % 2 == 0) m[k++] = i; else { atomic_store(&dl->ran[i], 1); dl->v[i] = 10 * i; }
   *marks = m; *count = k; return 2;
 }
 void pa_x_vec_redone(const void *dev, int64_t count, int64_t ns) { (void)dev; (void)count; (void)ns; }   /* (for a layer that is told, behind the join, how long the marked iterations took) */

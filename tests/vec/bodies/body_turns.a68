@@ -1,0 +1,11 @@
+COMMENT body_turns.a68 (V8h): the same loop three hundred times, of whose iterations a device gives a hundred back every time.  On simulated devices whose
+  records say what everything takes, the host's iterations too, the number of turns that each side has is exact COMMENT
+BEGIN
+  INT n = 1001; VEC [1 : n] INT a; FOR i TO n DO a[i] := i OD;
+  INT s := 0;
+  TO 300 DO
+    [] INT r = DPAR FOR i TO n DO (a[i] MOD 10 = 0 | ENTIER (REAL (a[i]) * 1.0e19) MOD 7 | a[i] * 3) OD;
+    FOR i FROM 1 BY 37 TO n DO s := (s * 31 + r[i]) MOD 1000003 OD
+  OD;
+  print ((whole (s, 0), newline))
+END

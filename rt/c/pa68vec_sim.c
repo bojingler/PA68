@@ -668,7 +668,8 @@ static void run_body(sim_dev *s, pa_vec_launch *l) {
   free(rec);
   if (marks->head[0] > 0) take_marks(s, l, marks);
   uint32_t marked = marks->head[0]; free(marks);
-  double t = s->lat + body_seconds(s, dev->profile, n, marked) + (tc.moved > 0 ? s->fault_lat + per((double)tc.moved, s->fault_in_bw) : 0.0) + per((double)tc.thrashed, s->thrash_bw)
+  l->modelled = s->lat + body_seconds(s, dev->profile, n, marked);
+  double t = l->modelled + (tc.moved > 0 ? s->fault_lat + per((double)tc.moved, s->fault_in_bw) : 0.0) + per((double)tc.thrashed, s->thrash_bw)
              + per((double)tc.mapped, s->mapped_bw);
   double after = tc.after > s->last_copy_end ? tc.after : s->last_copy_end;
   double end = engine(s, 0, after, t); s->last_launch_end = end;
@@ -770,7 +771,8 @@ static void run_body_text(sim_dev *s, pa_vec_launch *l) {
   }
   if (flag) take_marks(s, l, marks);
   uint32_t marked = marks->head[0]; free(marks);
-  double t = s->lat + body_seconds(s, dev->profile, n, marked) + (tc.moved > 0 ? s->fault_lat + per((double)tc.moved, s->fault_in_bw) : 0.0) + per((double)tc.thrashed, s->thrash_bw)
+  l->modelled = s->lat + body_seconds(s, dev->profile, n, marked);
+  double t = l->modelled + (tc.moved > 0 ? s->fault_lat + per((double)tc.moved, s->fault_in_bw) : 0.0) + per((double)tc.thrashed, s->thrash_bw)
              + per((double)tc.mapped, s->mapped_bw) + (b->copied ? per((double)rbytes, s->copy_out_bw) : 0.0);
   double after = tc.after > s->last_copy_end ? tc.after : s->last_copy_end;
   double t_end = engine(s, 0, after, t); s->last_launch_end = t_end;

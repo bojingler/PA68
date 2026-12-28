@@ -37,9 +37,8 @@ The creator of the loop does the first iterations and measures them, as always. 
 2. Which devices run bodies and are not set aside?
 3. Which of them do every format of the body exactly?
 4. Which reach every captured row and the result, [where they lie or by copies](#the-way-to-the-rows)?
-5. On which is the loop faster than on the host's workers, by the measured cost of an iteration and by what came back of
-   the loop before?
-6. Which of these [has it done first](#among-several-devices)?
+5. Which can take it: is its time there known, and may a launch last as long as that?
+6. Which [has it done first](place.md), the host among them?
 7. Is there room for the working set there? A loop is never cut into pieces.
 
 #### What is launched
@@ -82,32 +81,18 @@ A driver may read them after the call that queued the copy. Until the launch has
 
 ### Among several devices
 
-The loop goes to the device that will have it done first: the least of the device's *load* and the loop's own time there.
-
-Of equal ones the faster by its rates, then the first of the list. So on equal devices a program with one task uses the
-first alone.
-
-The choice and the new load are one step under a lock. So two tasks that choose at once take two devices.
+The loop goes to the one that will have it done first, [its load and the loop's own time](place.md#the-choice) counted. On equal
+devices a program with one task uses the first alone.
 
 The next device is asked where nothing could be launched on the one chosen: its driver refused the text or memory, or
 its budget was full. A device that was set aside meanwhile is not asked.
 
 Behind a launch that went wrong, the host does the rest.
 
-#### The load
+#### What decides
 
-It is the greater of two figures:
-
-- the sum of what the model foresaw for everything in flight on the device, the library's operations too;
-- the time since a launch was last seen to end on the device, while something is in flight there.
-
-The second keeps loops away from a launch that hangs, long before `launch_limit` sets the device aside. What stays on
-the host, a refusal and a wait given up are no signs of its life.
-
-A figure is taken off by the task that added it, when it stops waiting for its launch. With one device no loads are
-kept.
-
-The load decides between devices alone. Whether a loop leaves the host is asked without it.
+[Where a loop runs](place.md) says how a device's load is counted, what the model foresees, and what a loop has learnt from
+its turns. The host is one side of that choice.
 
 #### A loop divided
 
@@ -134,7 +119,7 @@ again and again keeps them on that device.
 
 A device whose budget has no room, or whose system ends kernels as long as its part, has none.
 
-[Few and long iterations](#few-and-long-iterations) are not divided: a part of them ends no sooner than the whole.
+[Few and long iterations](place.md#few-and-long-iterations) are not divided: a part of them ends no sooner than the whole.
 
 #### Before the parts are launched
 
@@ -150,66 +135,6 @@ iteration that is marked or belongs to such a part.
 
 A part that has not ended keeps its buffers and the old row, and the program gets a new row with what is done. Behind a
 lost device the host computes the whole loop.
-
-#### One device that hangs
-
-It has nobody to take its loops. Each one that is offered meanwhile waits until `launch_limit`, and only then does the
-host do it.
-
-### How long a loop takes there
-
-The compiler counts the operations of one pass through the body. An inner loop counts once, however often it turns.
-
-For a body without a loop of its own the count is all there is to do, and the model takes it at the device's rates.
-
-#### A body with a loop of its own
-
-There the count alone says little. The model scales it by a measurement: the host has done the first iterations, and
-knows its own rates (`host.record`).
-
-An iteration that took the host a thousand passes takes the device a thousand passes. Iterations that are unlike the
-first ones are foreseen wrongly.
-
-Where the host's rates are not known, nominal ones stand for them. A device whose system
-[ends long kernels](backends.md#a-system-that-ends-long-kernels) then gets no such loop.
-
-### Where the result is made
-
-In the shared memory of the device that [takes `VEC` storage](offer.md#where-a-block-of-vec-storage-goes) where there is
-room, and otherwise on the heap. It is on the heap at once where
-
-- it is smaller than `min_shared`;
-- nothing is offloaded;
-- the model gave this loop to the host before, at about its length;
-- a row the body reads lies outside that shared memory.
-
-Fresh pages of shared memory would make a loop on the host slower.
-
-### Few and long iterations
-
-A device is fast because it computes many iterations at a time. A single one takes it no less than it takes a processor.
-
-So in the model the iterations of a loop never take a device less than one of them took the host's thread.
-
-A loop with at most `margin` times as many iterations as there are workers therefore stays on the host.
-
-### Loops the host was given
-
-They are kept in a table by the entry's address. A loop that has become much longer is offered again.
-
-### Loops that came back
-
-With each loop the layer keeps the part of its iterations that the host had to compute behind the launch, and what these
-took.
-
-The host computes them whoever gets the rest, so the model has their time on both sides. A device is asked only where
-what it saves counts beside them.
-
-The device has computed such iterations too, before it marked them. What its last launch took beyond what the model had
-foreseen is charged to them, and to the device alone.
-
-A loop that the host keeps for this reason alone is not seen on a device. So each such decision makes the part smaller,
-and after some turns the loop is tried again.
 
 ### The launch
 

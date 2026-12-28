@@ -1,4 +1,4 @@
-/* learn_test.c - what a loop learns from its turns (rt/c/pa68vec_learn.h), without a clock: tables of true times are played, and the
+/* learn_test.c - what a loop learns from its turns (rt/c/pa68vec_learn.h), and how its first iterations are measured (rt/c/pa68par_look.h), without a clock: tables of true times are played, and the
    sum of all turns is held to the better side's.  The three rows are an RTX 4090's beside 128 threads (milliseconds; what the model
    had foreseen beside them): a hundred thousand iterations with a thousand marks, a million with a thousand, a million with one.
      --table   prints every line, and what a turn costs in nanoseconds with 1 and with 8 threads on one loop
@@ -10,6 +10,9 @@
 #include <string.h>
 #include <time.h>
 #include "pa68vec_learn.h"
+#include "pa68par_look.h"
+#define CHOOSE(t, e, l, n, s, m, a) pa_learn_choose (t, e, l, n, s, m, a, 0)
+#define TURN(t, e, l, n, side, f, x) pa_learn_turn (t, e, l, n, side, 0, f, x, 0)
 static int checks, failed, table;
 #define CHECK(c, ...) do { checks++; if (!(c)) { failed++; printf("FAIL line %d: ", __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
 #define CARD 1
@@ -28,13 +31,13 @@ static story play(life f, int turns, double noise, double build, int64_t bytes, 
   for (int k = 0; k < turns; k++) {
     int64_t n = 0; times x = f(k, &n); int asked = 0;
     pa_learn_side side[2] = { { PA_LEARN_HOST, was == 1 ? way * 1e-3 : 0, x.host_foreseen * 1e-3 }, { CARD, was == 1 ? 0 : way * 1e-3, x.card_foreseen * 1e-3 } };
-    int c = pa_learn_choose(&t, &loops[0], &loops[0], n, side, 2, &asked); double extra = 0;
+    int c = CHOOSE(&t, &loops[0], &loops[0], n, side, 2, &asked); double extra = 0; const int chose = c;
     if (c && !built) {
       double gain = side[0].alone * fmax(1, pa_learn_known(&t, &loops[0], pa_learn_size(n), 0)) - side[1].alone;
       if (pa_learn_build(&t, &loops[0], gain, pa_learn_build_price(&b, bytes))) { built = 1; extra = build; pa_learn_built(&b, bytes, build * 1e-3); } else c = 0;
     }
     double one = (c ? x.card : x.host) * (1 + noise * draw(&seed)) * (noise > 0 && draw(&seed) < 0.01 ? 8 : 1);
-    pa_learn_turn(&t, &loops[0], &loops[0], n, side[c].side, side[c].alone, one * 1e-3);
+    pa_learn_turn(&t, &loops[0], &loops[0], n, side[c].side, side[c].k, side[c].alone, one * 1e-3, asked && c == chose); if (asked && c != chose) pa_learn_ended(&t, &loops[0], n, side[chose].side);
     extra += side[c].ahead * 1e3; took[k] = one + extra; s.whole += took[k]; s.better += fmin(x.card, x.host); s.card += c; s.asked += asked; s.moved += was >= 0 && c != was; was = c;
     if (!asked) { s.flips += chosen >= 0 && c != chosen; chosen = c; }
     s.wrong += (c ? x.card : x.host) > 1.02 * fmin(x.card, x.host); if (k < 3) s.first[k] = c ? 'd' : 'h';
@@ -102,16 +105,16 @@ static void burdens(void) {
 
 /* ---- eight tasks in the same loop: the device takes one launch after the other, the host's workers are shared by the tasks that compute there ---- */
 static void eight(int foreseen, double card, double host, double limit) {
-  enum { T = 8 }; pa_learn_table t = fresh(256); double free_at = 0, until[T] = { 0 }, now = 0, queued[T]; int side[T], left = 8 * 300, onhost = 0, asked = 0, oncard = 0; double foresaw[T], took[T]; for (int q = 0; q < T; q++) side[q] = -1;
+  enum { T = 8 }; pa_learn_table t = fresh(256); double free_at = 0, until[T] = { 0 }, now = 0, queued[T]; int side[T], again[T] = { 0 }, left = 8 * 300, onhost = 0, asked = 0, oncard = 0; double foresaw[T], took[T]; for (int q = 0; q < T; q++) side[q] = -1;
   double last = 0;
   while (1) {
     int q = -1; for (int j = 0; j < T; j++) if (until[j] >= 0 && (q < 0 || until[j] < until[q])) q = j;
     if (q < 0) break;
     now = until[q];
-    if (side[q] >= 0) { pa_learn_turn(&t, &loops[0], &loops[0], 1000000, side[q] ? CARD : 0, foresaw[q] * 1e-3, took[q] * 1e-3); if (!side[q]) onhost--; last = now; }
+    if (side[q] >= 0) { pa_learn_turn(&t, &loops[0], &loops[0], 1000000, side[q] ? CARD : 0, 0, foresaw[q] * 1e-3, took[q] * 1e-3, again[q]); if (!side[q]) onhost--; last = now; }
     if (left-- <= 0) { until[q] = -1; side[q] = -1; continue; }
-    int again = 0; double wait = free_at > now ? free_at - now : 0; pa_learn_side s[2] = { { 0, 0, host * (foreseen ? 1 + onhost : 1) * 1e-3 }, { CARD, wait * 1e-3, 0.3e-3 } };
-    int c = pa_learn_choose(&t, &loops[0], &loops[0], 1000000, s, 2, &again); asked += again; side[q] = c; queued[q] = now;
+    double wait = free_at > now ? free_at - now : 0; pa_learn_side s[2] = { { 0, 0, host * (foreseen ? 1 + onhost : 1) * 1e-3 }, { CARD, wait * 1e-3, 0.3e-3 } };
+    int c = CHOOSE(&t, &loops[0], &loops[0], 1000000, s, 2, &again[q]); asked += again[q]; side[q] = c; queued[q] = now;
     if (c) { foresaw[q] = 0.3; took[q] = card; free_at = now + wait + card; until[q] = free_at; oncard++; }   /* (what it waited behind the others is taken off: the load has it) */
     else { onhost++; foresaw[q] = s[0].alone * 1e3; took[q] = host * onhost; until[q] = now + took[q]; }
   }
@@ -137,30 +140,128 @@ static void builds(void) {
 static void begins(void) {
   pa_learn_table t = fresh(256); const void *body = &loops[3], *list = &loops[4], *other = &loops[5]; int64_t n = 1 << 20;
   CHECK(pa_learn_start(&t, list, body, pa_learn_size(n), CARD) == 1, "nothing known: 1");
-  pa_learn_turn(&t, list, body, n, CARD, 1, 5); CHECK(pa_learn_known(&t, list, pa_learn_size(n), CARD) == 1, "one turn that disappoints is not believed"); pa_learn_turn(&t, list, body, n, CARD, 1, 6);
+  TURN(&t, list, body, n, CARD, 1, 5); CHECK(pa_learn_known(&t, list, pa_learn_size(n), CARD) == 1, "one turn that disappoints is not believed"); TURN(&t, list, body, n, CARD, 1, 6);
   CHECK(pa_learn_known(&t, list, pa_learn_size(n), CARD) == 5, "the lesser of two: %g", pa_learn_known(&t, list, pa_learn_size(n), CARD)); CHECK(pa_learn_start(&t, other, body, pa_learn_size(n), CARD) == 6, "another list begins with what the loop learnt last");
   CHECK(pa_learn_start(&t, list, body, pa_learn_size(n * 100), CARD) == 5, "another size with the nearest"); CHECK(pa_learn_start(&t, other, other, pa_learn_size(n), CARD) == 1, "another loop with nothing");
-  pa_learn_turn(&t, list, body, n, 0, 1, 0.5); pa_learn_turn(&t, list, body, n, 0, 1, 0.5); CHECK(pa_learn_known(&t, list, pa_learn_size(n), 0) == 0.5 && pa_learn_start(&t, list, body, pa_learn_size(n * 100), 0) == 1, "what went well at one size is no evidence for another");
-  pa_learn_turn(&t, list, body, n, CARD, 1, 0.8); CHECK(fabs(pa_learn_known(&t, list, pa_learn_size(n), CARD) - 0.8) < 1e-6, "what gets better counts at once"); free(t.at);
+  TURN(&t, list, body, n, 0, 1, 0.5); TURN(&t, list, body, n, 0, 1, 0.5); CHECK(pa_learn_known(&t, list, pa_learn_size(n), 0) == 0.5 && pa_learn_start(&t, list, body, pa_learn_size(n * 100), 0) == 1, "what went well at one size is no evidence for another");
+  TURN(&t, list, body, n, CARD, 1, 0.8); CHECK(fabs(pa_learn_known(&t, list, pa_learn_size(n), CARD) - 0.8) < 1e-6, "what gets better counts at once"); free(t.at);
   for (int64_t x = 1, k = 0; k < 31; x *= 4, k++) CHECK(pa_learn_size(x) == k && pa_learn_size(x + 3 * x - 1) == k, "the size of %lld", (long long)x);
   CHECK(pa_learn_size(INT64_MAX) == 31 && pa_learn_size(0) == 0, "the sizes at the ends");
-  pa_learn_table f = fresh(4); for (int j = 0; j < 4; j++) pa_learn_turn(&f, &loops[10 + j], &loops[10 + j], n, CARD, 1, 9);
+  pa_learn_table f = fresh(4); for (int j = 0; j < 4; j++) TURN(&f, &loops[10 + j], &loops[10 + j], n, CARD, 1, 9);
   pa_learn_side s[2] = { { 0, 0, 1 }, { CARD, 0, 0.5 } }, w[2] = { { 0, 0, 1 }, { CARD, 0, 0.8 } }; int asked;
-  CHECK(pa_learn_choose(&f, &loops[20], &loops[20], n, s, 2, &asked) == 1 && pa_learn_choose(&f, &loops[20], &loops[20], n, w, 2, &asked) == 0, "a full table: the model alone, at its margin"); free(f.at);
+  CHECK(CHOOSE(&f, &loops[20], &loops[20], n, s, 2, &asked) == 1 && CHOOSE(&f, &loops[20], &loops[20], n, w, 2, &asked) == 0, "a full table: the model alone, at its margin"); free(f.at);
 }
 /* ---- the rows' way counts there and back: a turn of the card is thought to lose 0.5 (the way) + 1.3 - 1, and the way back 0.5: asked behind 32 times 1.3 ---- */
 static void ways(void) {
   pa_learn_table t = fresh(256); const void *e = &loops[8]; int64_t n = 1000000; int asked; pa_learn_side s[2] = { { 0, 0, 1 }, { CARD, 0.5, 0.1 } };
-  for (int k = 0; k < 2; k++) { pa_learn_turn(&t, e, e, n, CARD, 0.1, 1.3); pa_learn_turn(&t, e, e, n, 0, 1, 1); }
-  int c = pa_learn_choose(&t, e, e, n, s, 2, &asked), at = -1; CHECK(c == 0 && !asked, "the host has the loop");
-  for (int k = 1; k < 100 && at < 0; k++) { pa_learn_turn(&t, e, e, n, 0, 1, 1); c = pa_learn_choose(&t, e, e, n, s, 2, &asked); if (asked) at = k; }
+  for (int k = 0; k < 2; k++) { TURN(&t, e, e, n, CARD, 0.1, 1.3); TURN(&t, e, e, n, 0, 1, 1); }
+  int c = CHOOSE(&t, e, e, n, s, 2, &asked), at = -1; CHECK(c == 0 && !asked, "the host has the loop");
+  for (int k = 1; k < 100 && at < 0; k++) { TURN(&t, e, e, n, 0, 1, 1); c = CHOOSE(&t, e, e, n, s, 2, &asked); if (asked) at = k; }
   CHECK(at >= 36 && at <= 42, "asked behind %d turns", at); free(t.at);
 }
 /* ---- several devices and ways: the load decides between equal ones, and a side that learnt it is slow leaves the loop to the next ---- */
 static void several(void) {
   pa_learn_table t = fresh(256); const void *e = &loops[6]; int64_t n = 1000000; int asked; pa_learn_side s[4] = { { 0, 0, 3 }, { 1, 0, 0.5 }, { 2, 0.1, 0.5 }, { 3, 0, 0.55 } };
-  CHECK(pa_learn_choose(&t, e, e, n, s, 4, &asked) == 1, "the least forecast"); pa_learn_turn(&t, e, e, n, 1, 0.5, 2.0); pa_learn_turn(&t, e, e, n, 1, 0.5, 2.0);
-  int c = pa_learn_choose(&t, e, e, n, s, 4, &asked); CHECK(c == 3 && !asked, "the next device, not the host: %d", c); s[3].ahead = 5; c = pa_learn_choose(&t, e, e, n, s, 4, &asked); CHECK(c == 2, "the first device's copies where the next is loaded: %d", c); free(t.at);
+  CHECK(CHOOSE(&t, e, e, n, s, 4, &asked) == 1, "the least forecast"); TURN(&t, e, e, n, 1, 0.5, 2.0); TURN(&t, e, e, n, 1, 0.5, 2.0);
+  int c = CHOOSE(&t, e, e, n, s, 4, &asked), at = -1; CHECK(c == 0 && !asked && s[3].k == 4 && s[2].k == 4, "both other sides begin with what the first learnt: %d, %g", c, s[3].k);
+  for (int k = 0; k < 400 && at < 0; k++) { c = CHOOSE(&t, e, e, n, s, 4, &asked); if (c == 3) at = k; pa_learn_turn(&t, e, e, n, s[c].side, s[c].k, s[c].alone, c == 1 ? 2.0 : s[c].alone, asked); }
+  c = CHOOSE(&t, e, e, n, s, 4, &asked); CHECK(at >= 0 && c == 3 && !asked, "behind a try of the copies the next device has the loop (turn %d): %d", at, c); s[3].ahead = 5; c = CHOOSE(&t, e, e, n, s, 4, &asked); CHECK(c == 2, "the first device's copies where the next is loaded: %d", c); free(t.at);
+}
+
+/* ---- a side foreseen as far slower than the one that has the loop: the host's first turn waits until 32 times its thought loss has been spent, a device's never comes ---- */
+static int turns_of(double host, double second, int turns, int which, int *first) {   /* a loop of a millisecond on the first device; how often a side has it */
+  pa_learn_table t = fresh(256); const void *e = &loops[9]; int64_t n = 1000000; int had = 0; *first = -1;
+  for (int k = 0; k < turns; k++) {
+    int asked; pa_learn_side s[3] = { { 0, 0, host, 0, 0 }, { 1, 0, 1e-3, 0, 0 }, { 3, 0, second, 0, 0 } }; int c = CHOOSE(&t, e, e, n, s, 3, &asked);
+    pa_learn_turn(&t, e, e, n, s[c].side, s[c].k, s[c].alone, s[c].alone, asked); if (c == which) { had++; if (*first < 0) *first = k; }
+  }
+  free(t.at); return had;
+}
+static void far_slower(void) {
+  int at; CHECK(turns_of(5.0, 1.0, 100, 0, &at) == 0, "a host 5000 times slower has the loop at turn %d of 100", at); CHECK(turns_of(0.1, 1.0, 1000, 0, &at) == 0, "a host a hundred times slower: turn %d of 1000", at);
+  CHECK(turns_of(0.01, 1.0, 1000, 0, &at) == 1 && at >= 288 && at <= 289, "a host ten times slower: once, at turn %d (9 losses 32 times)", at); CHECK(turns_of(5.0, 5.0, 2000, 2, &at) == 0, "a second device 5000 times slower: turn %d", at);
+  CHECK(turns_of(5.0, 2e-3, 2000, 2, &at) == 0, "a second device foreseen at twice the time: turn %d", at);
+}
+/* ---- a try is one task's: while it lasts, however long, no other task takes that side; one that fails is given up after 1024 of the losses that were thought ---- */
+static void one_tries(void) {
+  for (int ends = 0; ends < 3; ends++) {
+    pa_learn_table t = fresh(256); const void *e = &loops[10]; int64_t n = 1000000; int asked, tries = 0, second = -1, first = -1; pa_learn_side s[2] = { { 0, 0, 1e-3, 0, 0 }, { CARD, 0, 0.1e-3, 0, 0 } };
+    for (int k = 0; k < 2; k++) { TURN(&t, e, e, n, CARD, 0.1e-3, 2e-3); TURN(&t, e, e, n, 0, 1e-3, 1e-3); }   /* the card takes two, the host one: a loss of one turn */
+    for (int k = 0; k < 3000 && second < 0; k++) {
+      int c = CHOOSE(&t, e, e, n, s, 2, &asked); if (asked) { tries++; if (first < 0) { first = k; if (ends == 1) pa_learn_turn(&t, e, e, n, CARD, 0, 0.1e-3, 2e-3, 1); if (ends == 2) pa_learn_ended(&t, e, n, CARD); continue; } second = k; }
+      CHECK(c == (asked ? 1 : 0), "beside a try the host keeps the loop: %d at turn %d", c, k); TURN(&t, e, e, n, 0, 1e-3, 1e-3);
+    }
+    int behind = second - first; CHECK(ends ? behind >= 32 && behind <= 34 : behind >= 1024 && behind <= 1060, "%s: the next one %d turns behind the first", ends ? "a try that ended" : "a try that never ended", behind); free(t.at);
+  }
+}
+/* ---- a device not seen begins with the least factor of the others; and to look changes nothing ---- */
+static void others_and_looks(void) {
+  pa_learn_table t = fresh(256); const void *e = &loops[11]; int64_t n = 1000000; int asked; pa_learn_side s[4] = { { 0, 0, 1e-3, 0, 0 }, { 1, 0, 0.1e-3, 0, 0 }, { 3, 0, 0.1e-3, 0, 0 }, { 5, 0, 0.1e-3, 0, 0 } };
+  for (int k = 0; k < 2; k++) { TURN(&t, e, e, n, 1, 0.1e-3, 3e-3); TURN(&t, e, e, n, 5, 0.1e-3, 2e-3); }
+  int c = CHOOSE(&t, e, e, n, s, 4, &asked); CHECK(c == 0 && s[2].k > 19.9 && s[2].k < 20.1 && s[1].k > 29.9, "the second device begins with %g, the least of the others'", s[2].k);
+  CHECK(fabs(pa_learn_start(&t, e, e, 3, 3) - 20) < 0.1, "at another size too"); CHECK(pa_learn_start(&t, e, e, 3, 0) == 1, "the host does not begin with a device's");
+  TURN(&t, e, e, n, 3, 0.1e-3, 0.02e-3); CHECK(pa_learn_start(&t, e, e, pa_learn_size(n), 7) == 1, "never below 1"); free(t.at);
+  t = fresh(256); pa_learnt *was = malloc(256 * sizeof *was); int looks = 0; uint64_t seed = 5;
+  for (int k = 0; k < 400; k++) {   /* a look before each choice says what the choice then does, and the table is as it was */
+    s[1].alone = 0.1e-3 + 1e-3 * draw(&seed); s[0].alone = 0.2e-3 + 1e-3 * draw(&seed); int a2; memcpy(was, t.at, 256 * sizeof *was); int would = pa_learn_choose(&t, e, e, n, s, 4, &a2, 1);
+    CHECK(!memcmp(was, t.at, 256 * sizeof *was), "a look writes, turn %d", k); c = CHOOSE(&t, e, e, n, s, 4, &asked); CHECK(c == would && asked == a2, "turn %d: a look says %d (%d), the choice is %d (%d)", k, would, a2, c, asked); looks += asked;
+    pa_learn_turn(&t, e, e, n, s[c].side, s[c].k, s[c].alone, s[c].alone * (0.5 + 2 * draw(&seed)), asked);
+  }
+  CHECK(looks >= 5, "only %d tries among 400 looks", looks); free(was); free(t.at);
+  s[1].alone = s[2].alone = s[3].alone = 0.1e-3; s[0].alone = 1e-3; s[1].count = 3; s[2].count = 2; s[3].count = 2; t = fresh(256); CHECK(CHOOSE(&t, e, e, n, s, 4, &asked) == 2, "of equal devices the least count, then the first"); free(t.at);
+}
+
+/* ---- the first iterations of a loop that a device may take: PA68_MEASURE_NS 5000, PA68_CHUNK_NS 20000 ---- */
+typedef double (*cost)(int64_t k);   /* nanoseconds of the k-th iteration */
+static double each5(int64_t k) { (void)k; return 5; }
+static double each10000(int64_t k) { (void)k; return 10000; }
+static double page_first(int64_t k) { return k == 1 ? 11000 : 5; }
+static double page_later(int64_t k) { return k == 300 ? 3000000 : 5; }
+static double page_last(int64_t k) { return k == 1000 ? 25000 : 5; }
+static double twice(int64_t k) { return k < 50 ? 200.0 * (double)((int64_t)1 << k) : 1e18; }
+static double thousandfold(int64_t k) { return k < 6 ? pow(1000, (double)k) : 1e18; }
+static double dear_from_100(int64_t k) { return k <= 100 ? 5 : 1e6; }
+static double grows(int64_t k) { return (double)k * 50; }
+static void first_look(cost f, int64_t n, int workers, int64_t *common, int64_t *done, double *each) {   /* common: where any other loop would have stopped */
+  pa_look x = { 0 }; int64_t k = 0, batch = 1; double ns = 0; *common = 0;
+  for (;;) {
+    int64_t b = n - k < batch ? n - k : batch; for (int64_t q = 0; q < b; q++) ns += f(++k);
+    ns += 25; int64_t rest = n - k; if (rest == 0) break;   /* (25: a look at the clock) */
+    int over = ns >= 5000 && (double)rest * ns >= 4.0 * 20000 * (double)k; if (over && !*common) *common = k;
+    if (!(batch = pa_look_next(&x, (int64_t)ns, b, rest, over, 5000, workers))) break;
+  }
+  *done = k; *each = pa_look_each(&x, 5000);
+}
+static void looks(void) {
+  static const struct { const char *what; cost f; int64_t n; int workers; int64_t more_least, more_most; double from, to; } r[] = {   /* the iterations beyond the common measure, and the average told */
+    { "5 ns", each5, 1000000, 128, 0, 0, 5, 7 }, { "10 microseconds", each10000, 1000000, 128, 1, 1, 10000, 10030 }, { "5 ns, a page in the first", page_first, 1000000, 128, 100, 600, 5, 12 },
+    { "5 ns, a processor lost in the 300th", page_later, 1000000, 128, 0, 600, 5, 12 }, { "5 ns, a page in the 1000th", page_last, 1000000, 128, 0, 600, 5, 7 }, { "each twice the one before", twice, 1000000, 128, 0, 1, 1, 1e4 },
+    { "each a thousand times the one before", thousandfold, 1000000, 128, 1, 1, 1000, 1e9 }, { "a millisecond each from the 101st on", dear_from_100, 1000000, 128, 0, 1, 1e4, 1.2e6 }, { "growing by 50 ns each", grows, 1000000, 128, 0, 4, 100, 1000 },
+    { "10 microseconds, few left", each10000, 32 * 4, 4, 0, 0, 10000, 10030 }, { "10 microseconds, just enough left", each10000, 32 * 4 + 1, 4, 1, 1, 10000, 10030 },
+  };
+  for (int j = 0; j < (int)(sizeof r / sizeof *r); j++) {
+    int64_t common, done; double each; first_look(r[j].f, r[j].n, r[j].workers, &common, &done, &each);
+    if (table) printf("first iterations, %-40s %5lld as any loop, %5lld before an offer, %.1f ns each\n", r[j].what, (long long)common, (long long)done, each);
+    CHECK(common > 0 && done - common >= r[j].more_least && done - common <= r[j].more_most, "%s: %lld iterations beyond the common %lld", r[j].what, (long long)(done - common), (long long)common);
+    CHECK(each >= r[j].from && each <= r[j].to, "%s: %g ns each", r[j].what, each);
+  }
+  uint64_t seed = 77; static double c[4096]; int worst = 0;   /* whatever the costs: the bounds */
+  for (int round = 0; round < 20000; round++) {
+    pa_look x = { 0 }; int64_t ns = 0, k = 0, b = 1, at_over = -1, k_over = 0; int more = 0; int64_t before = 0; double rise = draw(&seed) * 3;
+    for (int q = 0; q < 4096; q++) c[q] = pow(10, draw(&seed) * rise + (draw(&seed) < 0.01 ? 3 : 0)) * pow(1 + draw(&seed) * 0.01, q);
+    while (k + b < 100000) {
+      for (int64_t q = 0; q < b; q++, k++) ns += (int64_t)c[k < 4096 ? k : 4095] + 1;
+      int over = ns >= 5000; if (at_over >= 0) { more++; CHECK(b <= (before ? 2 * before : 1), "round %d: a batch of %lld behind one of %lld", round, (long long)b, (long long)before); before = b; }
+      if (over && at_over < 0) at_over = ns, k_over = k;
+      b = pa_look_next(&x, ns, b, 1000000, over, 5000, 1);
+      if (!b) break;
+      CHECK(!more || ns < at_over + 2500, "round %d: a batch begun %lld ns behind the common end", round, (long long)(ns - at_over));
+    }
+    CHECK(more <= PA_LOOK_MORE, "round %d: %d batches more", round, more); if (more > worst) worst = more; (void)k_over;
+  }
+  CHECK(worst >= 8, "the bounds were never near: %d batches at the most", worst);
+  pa_look x = { 0 }; int batches = 0; for (int64_t b = 1; b && batches < 100; batches++) b = pa_look_next(&x, 6000, b, 1000000, 1, 5000, 1); CHECK(batches == PA_LOOK_MORE + 1, "a clock that stands: %d batches", batches);
+  x = (pa_look){ 0 }; CHECK(pa_look_next(&x, 40, 1, 1000000, 1, 1, 1) == 0 && pa_look_each(&x, 1) == 40, "a measure of a nanosecond is one iteration");
 }
 
 /* ---- real threads on one loop: every account is exchanged once ---- */
@@ -168,7 +269,7 @@ static double ns(void) { struct timespec x; clock_gettime(CLOCK_MONOTONIC, &x); 
 static pa_learn_table shared; static _Atomic int64_t asks; static double between; static _Atomic int64_t inside; static int ROUNDS = 200000;
 static void *worker(void *arg) {
   pa_learn_side s[2] = { { 0, 0, 1e-3 }, { CARD, 0, 0.1e-3 } }; (void)arg;
-  double sum = 0; for (int k = 0; k < ROUNDS; k++) { if (between > 0) { double t = ns(); while (ns() - t < between) ; } int again; double t = between > 0 ? ns() : 0; int c = pa_learn_choose(&shared, &loops[7], &loops[7], 1000000, s, 2, &again); atomic_fetch_add(&asks, again); pa_learn_turn(&shared, &loops[7], &loops[7], 1000000, s[c].side, s[c].alone, c ? 4e-3 : 1e-3); if (between > 0) sum += ns() - t; }
+  double sum = 0; for (int k = 0; k < ROUNDS; k++) { if (between > 0) { double t = ns(); while (ns() - t < between) ; } int again; double t = between > 0 ? ns() : 0; int c = CHOOSE(&shared, &loops[7], &loops[7], 1000000, s, 2, &again); atomic_fetch_add(&asks, again); pa_learn_turn(&shared, &loops[7], &loops[7], 1000000, s[c].side, s[c].k, s[c].alone, c ? 4e-3 : 1e-3, again); if (between > 0) sum += ns() - t; }
   atomic_fetch_add(&inside, (int64_t)sum); return NULL;
 }
 static void threads(void) {
@@ -185,6 +286,6 @@ static void threads(void) {
 }
 int main(int argc, char **argv) {
   table = argc > 1 && !strcmp(argv[1], "--table");
-  lives(); burdens(); eight(0, 0.33, 3.1, 1.15); eight(1, 0.33, 3.1, 1.15); eight(0, 2.0, 1.0, 1.25); eight(1, 2.0, 1.0, 1.25); builds(); begins(); ways(); several(); threads();
+  lives(); burdens(); eight(0, 0.33, 3.1, 1.15); eight(1, 0.33, 3.1, 1.15); eight(0, 2.0, 1.0, 1.25); eight(1, 2.0, 1.0, 1.25); builds(); begins(); ways(); several(); far_slower(); one_tries(); others_and_looks(); looks(); threads();
   printf("learn: %d checks, %d failed\n", checks, failed); return failed != 0;
 }

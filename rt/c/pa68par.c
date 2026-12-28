@@ -44,6 +44,7 @@
 static void walk_step(void);   /* (X206) a step over a chain of task records, counted for the pool's report */
 #define PA_TASKS_STEP() walk_step()
 #include "pa68tasks.h"
+#include "pa68par_look.h"
 static uintptr_t fiber_top_of(uintptr_t sp, uintptr_t *low);   /* (X203b) below, with the fibers */
 static int on_user_stack(uintptr_t sp);                          /* (X210) below: sp lies in the user task's own stack */
 
@@ -339,6 +340,7 @@ struct pa_group {
   int64_t *marks; int64_t nmarks;   /* (V8a) the iterations of a loop that a device has left to the host, rising: its marked chunks run these alone */
   int64_t began;               /* (X273) a loop: when its first chunk, which is measured, began */
   const pa_dpar_for_args *offered;   /* (X273) and its arguments, where the rest behind that chunk is offered while it runs; else NULL */
+  double each;                 /* (V8h) a loop that a device may take: what its first iterations took, nanoseconds each */
   _Atomic int64_t refs;        /* the tasks and the joiner */
 };
 
@@ -1232,10 +1234,26 @@ static void run_marked(pa_task *t) {
   }
   t->index = first; t->control = control;
 }
+/* (V8h) the first iterations of a loop that a device may take (kind 5): as any loop's, and then until one dear moment no longer makes the average (pa68par_look.h) */
+static __attribute__((noinline)) void run_looked(pa_task *t) {
+  int64_t first = t->index, last = t->last, control = t->control, start = work_now(), batch = 1, k = first; pa_look x = { 0 };
+  for (;;) {
+    int64_t end = last - k < batch ? last : k + batch - 1;
+    t->index = k; t->last = end; t->control = control + (k - first) * t->by;
+    t->run(t);
+    cancellation_point();
+    int64_t ns = work_now() - start, done = end - first + 1, rest = last - end;
+    batch = pa_look_next(&x, ns, end - k + 1, rest, ns >= measure_ns && (double)rest * (double)ns >= 4.0 * (double)chunk_ns * (double)done, measure_ns, nworkers);
+    if (end == last || !batch) break;   /* t->last is the last one run */
+    k = end + 1;
+  }
+  t->group->each = pa_look_each(&x, measure_ns); t->index = first; t->control = control;
+}
+static __attribute__((noinline)) void run_offered(pa_task *t) { if (t->kind == 4) run_marked(t); else run_looked(t); }   /* (apart, so that the frame of every task is no larger for them) */
 static void run_chunk(pa_task *t) {
   set_child_path(t->group, t->node); pa_task_index_base = pa_task_path_len;   /* the index is written when the path is read (pa_task_path_sync) */
   pa_task_index = t->index;
-  if (t->kind == 4) { run_marked(t); return; }
+  if (t->kind >= 4) { run_offered(t); return; }   /* (4, 5: a loop's that a device was asked for) */
   if (t->kind == 2 && !t->group->inline_mode) { run_parts(t); return; }
   if (t->kind != 3) { t->run(t); return; }
   pa_offer *o = t->group->offered && t->last > t->index ? offer_open(t, t->group->offered) : NULL;   /* (X273; before the clock is read: a program's first loop makes the taker here) */
@@ -2496,10 +2514,11 @@ static pa_task *chunk_task(pa_group *g, const pa_dpar_for_args *a, int kind, int
    iteration the row does not hold, cut as it would have been, and with one worker one chunk; and where a device was lost,
    the whole loop again (from 0), into the row of the host's the layer has given the program (the review of V7b, F3: the
    first chunk's elements may have lain on the lost device).  Without a device the loop is what it is without an entry */
-static void dpar_for(pa_dpar_for_args *a, const void *dev, void *row, const void *desc);
-void pa_x_dpar_for(const pa_dpar_for_args *a) { dpar_for((pa_dpar_for_args *)a, NULL, NULL, NULL); }   /* (dev NULL: a is not written) */
-extern int pa_x_vec_body(void *args, const void *dev, int64_t done, double ns_each, void *row, const void *desc, int64_t **marks, int64_t *count) __attribute__((weak));   /* (V7b) the layer, where a program has it */
-extern void pa_x_vec_redone(const void *dev, int64_t count, int64_t ns) __attribute__((weak));
+static void dpar_for_here(pa_dpar_for_args *a), dpar_for_offered(pa_dpar_for_args *a, const void *dev, void *row, const void *desc);
+void pa_x_dpar_for(const pa_dpar_for_args *a) { dpar_for_here((pa_dpar_for_args *)a); }   /* (a is not written) */
+#define PA_VEC_TURN_ROOM 160     /* (V8h; rt/c/pa68vec.h) what the layer keeps of a loop until its join has ended; its first word: whether it wants to hear of that */
+extern int pa_x_vec_body(void *args, const void *dev, int64_t done, double ns_each, void *row, const void *desc, int64_t **marks, int64_t *count, void *turn) __attribute__((weak));   /* (V7b) the layer, where a program has it */
+extern void pa_x_vec_turn(void *turn, int64_t ns, int ok) __attribute__((weak));
 #define PA_VECBODY_PARTS 3       /* (rt/c/pa68vec.h) an entry whose texts are put together first */
 #define PA_VEC_HAND_ROOM 8192
 extern const void *pa_x_vec_hand(void *a, const void *dev, char *room, size_t bytes) __attribute__((weak));   /* (V8g) */
@@ -2510,14 +2529,15 @@ uint8_t pa_vec_bodies = 0;   /* (V7b) a device that runs bodies is attached and 
    host's: results), the entry, the descriptor of the result row the program holds and its elements' descriptor */
 static __attribute__((noinline)) void dpar_for_parts(pa_dpar_for_args *a, const void *dev, void *row, const void *desc) {
   pa_dpar_for_args longer = *a; _Alignas(16) char room[PA_VEC_HAND_ROOM];
-  dev = pa_x_vec_hand(&longer, dev, room, sizeof room); dpar_for(dev ? &longer : a, dev, row, desc);
+  dev = pa_x_vec_hand(&longer, dev, room, sizeof room);
+  if (dev) dpar_for_offered(&longer, dev, row, desc); else dpar_for_here(a);
 }
 /* (V8g) a body that calls what its loop was handed, or that reads frames further out: its entry is put together first, and the loop runs
    with that entry and the longer record (rt/c/pa68vec_hand.c); without one it is the host's */
 void pa_x_dpar_for_dev(pa_dpar_for_args *a, const void *dev, void *row, const void *desc) {
-  if (!dev || !pa_vec_bodies || !pa_x_vec_body) dpar_for(a, NULL, row, desc);
+  if (!dev || !pa_vec_bodies || !pa_x_vec_body) dpar_for_here(a);
   else if (*(const int32_t *)dev == PA_VECBODY_PARTS && pa_x_vec_hand) dpar_for_parts(a, dev, row, desc);
-  else dpar_for(a, dev, row, desc);
+  else dpar_for_offered(a, dev, row, desc);
 }
 /* the group grows by m tasks: so far it had the one, which has ended, or whose worker does not come to the group before the
    rest beside it is cut (X273), and nothing else holds it; room: for chunks split from them (X159: run_parts) */
@@ -2583,13 +2603,17 @@ static void rest_alone(pa_group *g, const pa_dpar_for_args *a, int64_t done, int
   }
   joined(f);
 }
-static void dpar_for(pa_dpar_for_args *a, const void *dev, void *row, const void *desc) {
+/* (V8h) two routines are made of it: one for every loop where no device is attached and for loops without an entry (dev NULL), in which nothing of a device is left,
+   and one for loops that the layer is offered.  There a turn of the loop is timed, from the offer of the rest to the end of the join: that is
+   what the layer learns from, whoever had the rest */
+static inline __attribute__((always_inline)) void dpar_for(pa_dpar_for_args *a, const void *dev, void *row, const void *desc) {
   if (a->count <= 0) return;
+  _Alignas(16) char turn[PA_VEC_TURN_ROOM]; int64_t offered = 0; if (dev) memset(turn, 0, sizeof(int64_t));
   room_check();   /* (X203b) the creator runs the first chunk on this stack, and (V7b) the layer's offer of the rest */
   pa_group *g = new_group("DPAR FOR", a->node, a->count, 1);
   g->task_first[0] = 1;
   int measured = nworkers > 1 || dev;
-  pa_task *first = chunk_task(g, a, measured ? 3 : 2, 0, 1, a->count);
+  pa_task *first = chunk_task(g, a, dev ? 5 : measured ? 3 : 2, 0, 1, a->count);
   int64_t begun = measured ? work_now() : 0;
   /* (X273) A loop that a device may run offers nothing while it is measured: the layer decides by what an iteration costs
      the host and by what is left, and with the rest given away it would never get a loop of long iterations, which are
@@ -2598,13 +2622,13 @@ static void dpar_for(pa_dpar_for_args *a, const void *dev, void *row, const void
   int failed = run_task(first);
   if (g->lost) { rest_alone(g, a, first->last, failed); return; }
   int64_t done = first->last, rest = atomic_load(&g->ntasks) > 1 ? 0 : a->count - done;   /* (a first chunk that failed or was cancelled leaves no rest; (X273) nor does one whose rest was cut beside it) */
-  int64_t marked = 0;   /* (V8b) the iterations a device left to the host, computed from `begun` on */
   int64_t from = done;   /* (V7b) the iterations whose results the row holds: the host computes from + 1 to the count */
   queues[pa_worker].loops++;
   if (dev && rest > 0 && atomic_load(&g->failed) == 0 && !stops(pa_cur_task)) {   /* (V7b) the rest to a device, where the layer takes it */
-    int64_t ns = work_now() - begun, *marks = NULL, count = done;
-    int r = pa_x_vec_body(a, dev, done, (double)ns / (double)done, row, desc, &marks, &count);   /* (the layer's report counts it) */
-    if (r == 2) { g->marks = marks; g->nmarks = marked = count; begun = work_now(); if (!stops(pa_cur_task)) compute_marked(g, a, (double)ns / (double)done); }
+    int64_t *marks = NULL, count = done; offered = work_now();
+    int r = pa_x_vec_body(a, dev, done, g->each, row, desc, &marks, &count, turn);   /* (the layer's report counts it) */
+    if (r == 0 && count == done) offered = work_now();   /* (the rest is the host's: its turn begins now) */
+    if (r == 2) { g->marks = marks; g->nmarks = count; if (!stops(pa_cur_task)) compute_marked(g, a, g->each); }
     if (r > 0) rest = 0;
     else if (r < 0) { from = 0; rest = a->count; }   /* (a lost device: the whole loop again, into a row of the host's) */
     else { from = count; rest = a->count - count; }   /* (V8a: the row holds the first `count` iterations) */
@@ -2619,11 +2643,14 @@ static void dpar_for(pa_dpar_for_args *a, const void *dev, void *row, const void
     rest = 0;
   }
   if (rest > 0 && atomic_load(&g->failed) == 0 && !stops(pa_cur_task)) {
-    cut_rest(g, a, NULL, from, done, work_now() - begun);
+    cut_rest(g, a, NULL, from, dev ? 1000 : done, dev ? (int64_t)(g->each * 1000) : work_now() - begun);   /* (V8h: of a loop that a device may take by what its first iterations took without the dearest batch) */
   }
-  joined(join(g));
-  if (marked > 0) pa_x_vec_redone(dev, marked, work_now() - begun);
+  pa_failure *f = join(g);
+  if (dev && *(const int64_t *)(const void *)turn) pa_x_vec_turn(turn, work_now() - offered, f == NULL && !stops(pa_cur_task));
+  joined(f);
 }
+static __attribute__((noinline)) void dpar_for_here(pa_dpar_for_args *a) { dpar_for(a, NULL, NULL, NULL); }
+static __attribute__((noinline)) void dpar_for_offered(pa_dpar_for_args *a, const void *dev, void *row, const void *desc) { dpar_for(a, dev, row, desc); }
 
 /* ---- (X273) the taker: the thread that looks at the offers (above, at offer_rest) ----
    It is no worker and runs no compiled code.  While loops run it looks after late_ns, then after twice as long while it

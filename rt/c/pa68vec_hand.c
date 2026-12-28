@@ -164,6 +164,7 @@ static int text_of(buffer *b, const char *body, list *l, int ptx) {
 
 /* ---- the entries put together ---- */
 typedef struct handed { struct handed *next; const pa_vecbody3 *body; list l; pa_vecbody e; pa_vecprofile profile; pa_vecfield field[]; } handed;
+const void *pa_vec_hand_body(const pa_vecbody *e) { return e->format == PA_VECBODY_TOGETHER ? (const void *)((const handed *)(const void *)((const char *)e - offsetof(handed, e)))->body : (const void *)e; }
 static _Atomic(handed *) lists[HOMES];
 /* how many lists of two and more routines a loop has, and all of them (HANDED_LISTS, HANDED_ALL) */
 typedef struct tally { struct tally *next; const pa_vecbody3 *body; _Atomic int lists; } tally;

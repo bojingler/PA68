@@ -101,6 +101,7 @@ interface, vector storage and diagnostics.
 | How is a computation offered to a device, and divided with the processor? | [vec/offer.md](vec/offer.md) |
 | Where does storage shared with a device lie, and when does it move? | [vec/scheduler.md](vec/scheduler.md) |
 | How do loops run on a device? | [vec/bodies.md](vec/bodies.md) |
+| Which loops go to a device, and what do they learn? | [vec/place.md](vec/place.md) |
 | How are OpenCL and CUDA used? | [vec/backends.md](vec/backends.md) |
 | How are devices simulated? | [vec/simulated.md](vec/simulated.md) |
 | How are devices checked? | [vec/checks.md](vec/checks.md) |

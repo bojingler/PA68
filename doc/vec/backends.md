@@ -253,7 +253,7 @@ refusal or no such call the record says `shared.renew = no`, and the pages are m
 Some systems end a kernel that runs too long, and the program's context with it: Windows, and Linux where the card drives
 a screen. The driver says whether, not after how long.
 
-Such a device has `limits.launch_time = 1` in its record, in seconds. A loop that [the model](bodies.md#how-long-a-loop-takes-there)
+Such a device has `limits.launch_time = 1` in its record, in seconds. A loop that [the model](place.md#on-a-device)
 puts beyond it is not launched there, whatever `offload` says.
 
 Another device or the host does it, and the report says `longer than a launch may take there`.

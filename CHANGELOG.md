@@ -7,6 +7,10 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-28
 
+- **V8h2**: a loop goes where its whole turns took least. The layer keeps for every loop, at every size, how wrong the model was
+  about the host and about each device, and tries a side again when that costs a thirty-second. A loop's first iterations are
+  measured so that one page or one lost processor no longer sends a cheap loop to a device; a device's load counts against
+  the host with one device too. `clock=sim` gives the tests modelled times, and `sched-check.py` makes every choice again.
 - **V8h2a**: a simulated device can take another time for the iterations of a loop than its rates promise, and more for those
   that it gives back (`sim.body_each`, `sim.mark_each`): what the choice of a place has to learn.
 - **V8h1**: the rules by which the choice between the host and a device learns from whole turns of a loop, with their test; nothing uses

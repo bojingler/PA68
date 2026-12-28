@@ -1,0 +1,193 @@
+# Where a loop runs
+
+How the layer decides between the host and the devices for the rest of a `DPAR FOR` loop with an
+[entry](bodies.md#the-entry), and what it learns from the turns of the loop. For whoever changes that.
+
+The arithmetic is two files without a clock and without a device: `rt/c/pa68vec_learn.h` and `rt/c/pa68par_look.h`. The
+rest is in `rt/c/pa68vec.c`, under one lock (`load_mu`).
+
+With `offload=always` nothing of this is asked, and nothing is learnt.
+
+## The forecast
+
+### The first iterations
+
+The creator of a loop computes them and measures what one takes, batch by batch.
+
+For a loop that a device may take, one dear moment must not make the average: a fresh page of the result, or a processor that
+was lost for a while.
+
+So the creator goes on until the batches without the dearest one took half of `PA68_MEASURE_NS`. The average is theirs.
+
+Other loops, and all loops where no device is attached, are measured as always.
+
+#### The bounds
+
+They hold whatever the body does:
+
+- the batches behind the end that any loop has take less than half of `PA68_MEASURE_NS` together, but for the last one;
+- there are at most `PA_LOOK_MORE` of them;
+- the first batch of these has a single iteration, and a batch never more than double the one before.
+
+So where every iteration is dearer than all before it, just one more is computed before the offer.
+
+With `PA68_MEASURE_NS=1`, which most tests set, a loop is offered behind its first iteration.
+
+### On the host
+
+The iterations by what one takes, shared among the workers, and shared once more among the loops that the pool computes at
+that moment.
+
+### On a device
+
+The launch, and the iterations at the device's rates by the operations that the compiler counted in one pass through the
+body. An inner loop counts once, however often it turns.
+
+What stands before the launch is no part of this forecast, and is added to it: the device's [load](#the-load), the copies, and
+the moves of the rows.
+
+#### A body with a loop of its own
+
+There the count alone says little. The model scales it by a measurement: the host has done the first iterations, and
+knows its own rates (`host.record`).
+
+An iteration that took the host a thousand passes takes the device a thousand passes. Iterations that are unlike the
+first ones are foreseen wrongly.
+
+Where the host's rates are not known, nominal ones stand for them. A device whose system
+[ends long kernels](backends.md#a-system-that-ends-long-kernels) then gets no such loop.
+
+#### Few and long iterations
+
+A device is fast because it computes many iterations at a time. A single one takes it no less than it takes a processor.
+
+So in the model the iterations of a loop never take a device less than one of them took the host's thread.
+
+## What a loop has learnt
+
+### A turn
+
+A turn is the time from the offer of the rest to the end of the loop's join, whoever had the rest. It is the creator's clock,
+which stands during a collection.
+
+So everything is in it that the loop costs there: iterations that came back, the way home of their granules, and what the host
+made of them.
+
+What stood before the launch is taken off: the wait behind other launches and the build of a text as they were, the moves as
+they were foreseen. At least a sixteenth of the turn is left.
+
+A turn that failed, was cancelled, lost its device or was given up teaches nothing.
+
+### The factor
+
+It is what the turn took over what was foreseen. Of a side's last two factors the lesser counts, so
+
+- one delay changes no choice;
+- an improvement counts at once;
+- a side that disappoints is taken a second time, and then no more.
+
+### For whom
+
+A factor belongs to a loop with the routines it was handed, to a size, and to a *side*. A size is a power of four of the
+number of iterations.
+
+The sides are the host, and every device by each of its two [ways](bodies.md#the-way-to-the-rows).
+
+One loop teaches nothing about another.
+
+#### The first factor
+
+A side that has none at a size begins with the first of these that is there, and never below 1:
+
+1. its own factor at the nearest size;
+2. what the loop learnt last there under another list of routines;
+3. for a device, the least factor that any other side of a device has learnt for this loop. A count of operations that is
+   wrong is wrong on every device.
+
+## The choice
+
+A side takes what stands before it and its factor times its forecast.
+
+| Which sides have a factor at this size | The device has the loop where |
+|---|---|
+| not both | it is `margin` times faster |
+| both | it is faster by `PA_LEARN_KEEP`. If it had the loop last, the host has to be faster by that |
+
+`margin` weighs the host's forecast, so it moves the second rule as well.
+
+Of equal devices the one with the faster rates has the loop, then the first of the list.
+
+The choice and the new load are one step under the lock. So two tasks that choose at once take two devices, or one of them
+the host.
+
+### The load
+
+It is the greater of two figures:
+
+- the sum of what was expected for everything in flight on the device, the library's operations too;
+- the time since a launch was last seen to end on the device, while something is in flight there.
+
+The second keeps loops away from a launch that hangs, long before `launch_limit` sets the device aside. What stays on
+the host, a refusal and a wait given up are no signs of its life.
+
+A figure is taken off by the task that added it, when it stops waiting for its launch.
+
+### A side that is tried again
+
+A loop may change, or a turn may have come at a bad moment. So a side that its factor alone keeps out is *tried* again.
+
+It is due when the loss expected of one turn there is a thirty-second of the loop's own time since the side was asked last. At
+least a quarter of a turn counts as the loss.
+
+A device that the forecast itself puts behind the side that has the loop is not tried.
+
+#### The first turn of the host
+
+At a size where a device has the loop, it stands under the same account. Where the forecast puts the host far behind, it is
+practically never tried.
+
+## Several tasks in one loop
+
+They share what the loop has learnt.
+
+One task at a time tries a side, and the others go on where the loop is.
+
+The try sets the side's account far ahead, and the end of its turn sets it right. So a try that fails, and never tells, is
+made again later.
+
+Other loops may join a turn on the host, or leave it. The end of the turn counts how many there were on average, so the factor
+is that of the loop alone.
+
+Tasks that are no loops are not seen.
+
+## Where the next result is made
+
+The row of the result is made before the loop runs, so the turn before decides
+([`pa_x_vec_new_row_d`](bodies.md#the-start-of-a-loop)). It lies in the shared memory of the device that
+[takes `VEC` storage](offer.md#where-a-block-of-vec-storage-goes) where
+
+- that device has the loop in place;
+- or it would have it, or be tried, had the last result lain there with the rows that the body reads.
+
+A loop's first result at a size is made there too.
+
+Otherwise the row is on the heap, for fresh pages of shared memory would make a loop on the host slower. It is there at once where
+
+- it is smaller than `min_shared`;
+- nothing is offloaded;
+- a row the body reads lies outside that shared memory.
+
+## Loops at the same place in the table
+
+The table has a fixed number of places, found by the entry, the size and the side. A full table learns nothing new and forgets
+nothing: the forecast alone decides then, at its `margin`.
+
+The report says how many loops were noted, for how many the next result is on the heap, and how often a side was tried.
+
+## A clock for the tests
+
+With `PA68_VEC_TUNE=clock=sim` a turn takes what the record of a [simulated device](simulated.md#time) says, on the host too.
+Then the number of turns that each side gets is exact.
+
+`tests/tools/sched-check.py` makes every choice again from the log: the factors from the lines `turn`, every side's time, the
+side, the tries and the loads. Its rules are written from this page.

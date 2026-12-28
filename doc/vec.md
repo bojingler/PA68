@@ -10,6 +10,7 @@ as a graphics processor, may compute with the rows. `spec/vec.md` has the rules.
 | how to use a device | this one |
 | how a computation is offered to a device | [The offer of whole-row work](vec/offer.md#the-offer-of-whole-row-work) |
 | how loops run on a device | [The bodies of DPAR FOR loops](vec/bodies.md#the-bodies-of-dpar-for-loops) |
+| how a loop is given to a device or kept, and what it learns | [Where a loop runs](vec/place.md) |
 | how a device and the processor share one computation | [Co-execution](vec/offer.md#co-execution) |
 | where storage lies and when it moves | [The scheduler of shared memory](vec/scheduler.md) |
 | how the drivers are used | [The OpenCL backend](vec/backends.md#the-opencl-backend), [The CUDA backend](vec/backends.md#the-cuda-backend) |
@@ -322,6 +323,7 @@ Name a file, or a pipe that somebody reads: the program waits while nobody takes
 | `split=model`, `never`, `SHARE` | whether a computation is divided between a device and the processor |
 | `loops=model`, `whole`, `divided` | whether a loop is divided among devices: where that is expected to be faster (the default), never, or wherever two can take it |
 | `plan=model`, `driver` | whether PA/68 plans the moves, or leaves them to the driver |
+| `clock=sim` | for tests: the turns of loops take what a simulated device's record says |
 
 Another item is told in the report and ignored.
 

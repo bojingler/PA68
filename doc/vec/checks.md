@@ -10,7 +10,7 @@ For whoever changes the layer of devices. [Validation](../validation.md) has the
 | `tests/native/sched_lost_test.c`, `sched_lostmove_test.c` | the scheduler at a loss, and at a move that meets one |
 | `tests/native/devthread_test.c` | a loop's body on the thread of the simulated device |
 | `tests/native/hand_lists_test.c` | the texts of loops that are handed routines, asked for by eight threads at once and beyond every bound: one text for a list, the bounds met exactly, every refusal counted |
-| `tests/native/learn_test.c` | the rules by which the choice of a place learns from whole turns of a loop (`rt/c/pa68vec_learn.h`): tables of true times are played without a clock, and the sum of all turns is held to the better side's |
+| `tests/native/learn_test.c` | what a loop learns from its turns (`rt/c/pa68vec_learn.h`): the sum of all is held to the better side's, over tables of true times; and the bounds of its first iterations (`rt/c/pa68par_look.h`) |
 | `tests/native/vecmarks_test.c` | what the layer takes from a launch's marks, over more iterations than a program of the tests has |
 | `tests/native/vec_log_test.c` | that the log has whole lines and its last one |
 | `tests/tools/devices-check.py` | attaching, selectors, facts' files, budgets, placement, refusals, lies; the proof of CUDA's call for pages without their contents; no process is left behind, and no driver's library is opened |
@@ -18,7 +18,7 @@ For whoever changes the layer of devices. [Validation](../validation.md) has the
 | `tests/tools/vecdriver-check.py` | the same with [the stand-ins for the drivers](backends.md#drivers-for-the-tests) |
 | `tests/tools/devtext-check.py` | the texts of loops' bodies, and the profile that a loop's entry carries in the native text |
 | `tests/tools/hand-check.py` | loops and the routines they are handed in objects compiled apart, with `--vec` and without it, and with checks of their own on either side |
-| `tests/native/hand_texts.c` | puts texts of loops and routines together for `devtext-check.py`, and compares the longer record with what was captured, value by value |
+| `tests/native/hand_texts.c` | puts texts of loops and routines together for `devtext-check.py` and `ptxbody-check.py`, and compares the longer record with what was captured, value by value |
 | `tests/tools/devwide-check.py` | the texts' functions of bits and of 128-bit values, by themselves, against the processor's: the ends of the words, made dividends, every distance of a shift; every instruction of the PTX is run |
 | `tests/tools/bodyfail-check.py` | the operations of a body that fail on the host for some operand: the device marks that iteration and no other, and the failure is the host's |
 | `tests/tools/sched-check.py` | [every decision of the scheduler](scheduler.md#the-judge-of-the-log), made again from the log |
@@ -50,8 +50,11 @@ may change. It is no part of the whole check.
 
 ### What the model decides
 
-The model's answer depends on the time that the host measured in the first chunk. A fresh page, or a processor lost for a
-moment, makes a cheap loop look dear.
+How many turns of a loop each side gets is asked with [a modelled clock](place.md#a-clock-for-the-tests), and the count is
+exact.
+
+With the real clock the answer depends on what the host measured. A fresh page, or a processor lost for a moment, makes a
+cheap loop look dear.
 
 A test of that answer has a first chunk in which such a thing is little, and a `margin=` that keeps the two answers far apart.
 

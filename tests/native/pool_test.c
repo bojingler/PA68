@@ -179,8 +179,11 @@ static int device_answer(const pa_dpar_for_args *a, const for_args *fa, int64_t 
   free(m); if (how == 3) *count = to;
   return how == 1 || how == 2;
 }
-int pa_x_vec_body(void *args, const void *dev, int64_t done, double ns_each, void *row, const void *desc, int64_t **marks, int64_t *count) {
+static _Atomic int64_t n_offered, n_turns, n_turns_failed;
+int pa_x_vec_body(void *args, const void *dev, int64_t done, double ns_each, void *row, const void *desc, int64_t **marks, int64_t *count, void *turn) {
   (void)row; (void)desc;
+  int64_t *told = (int64_t *)turn; if (told[0]) die("the layer's turn begins as something else than nothing", 0);
+  atomic_fetch_add(&n_offered, 1); told[0] = 1; told[1] = (int64_t)(uintptr_t)args; told[2] = done;
   const pa_dpar_for_args *a = (const pa_dpar_for_args *)args;
   if (a->run == mc_body || a->run == ms_body) return mc_answer(a, done, marks, count);
   const for_args *fa = (const for_args *)a->args;
@@ -195,10 +198,14 @@ int pa_x_vec_body(void *args, const void *dev, int64_t done, double ns_each, voi
   if (*count != done || *marks) die("the layer's answer begins as something else than nothing", fa->key);
   return with_device == 3 ? device_answer(a, fa, done, marks, count) : 0;
 }
-static _Atomic int64_t n_redone;   /* (V8b) told behind the join: as many iterations as were marked, and a time */
-void pa_x_vec_redone(const void *dev, int64_t count, int64_t ns) {
-  if (dev != &device_entry || count < 1 || ns < 0) die("the layer is told of a redo that was none", (uint64_t)count);
-  atomic_fetch_add(&n_redone, count);
+/* (V8h) told behind the join of every loop that it was asked about, once: every iteration has run where the loop did not fail */
+void pa_x_vec_turn(void *turn, int64_t ns, int ok) {
+  int64_t *told = (int64_t *)turn; const pa_dpar_for_args *a = (const pa_dpar_for_args *)(uintptr_t)told[1];
+  if (told[0] != 1 || ns < 0) die("the layer is told of a turn that was none", (uint64_t)told[0]);
+  told[0] = 0; atomic_fetch_add(&n_turns, 1); if (!ok) { atomic_fetch_add(&n_turns_failed, 1); return; }
+  if (a->run == mc_body || a->run == ms_body) return;
+  const for_args *fa = (const for_args *)a->args;
+  for (int i = 1; i <= fa->n; i++) if (atomic_load(&fa->in->ran[i]) != 1) die("the layer is told of the end of a loop that has not ended", fa->key);
 }
 static void for_body(pa_task *t) {   /* a chunk of a DPAR FOR as the compiled chunk routine runs it: the iterations t->index to t->last, the index of each written to pa_task_index, the control stepping by t->by, the value into its element of t->results */
   int64_t lo = t->index, hi = t->last, control = t->control, by = t->by; char *results = t->results;
@@ -1200,6 +1207,8 @@ int main(int argc, char **argv) {
   dup2(saved_err, 2);
   if (with_device == 3) printf("pool_test: the device answered: nothing %lld, all %lld, marked %lld (%lld iterations), a part %lld, lost %lld\n", (long long)n_device_answer[0], (long long)n_device_answer[1],
                                 (long long)n_device_answer[2], (long long)n_device_marks, (long long)n_device_answer[3], (long long)n_device_answer[4]);
+  for (int q = 0; q < 1000 && atomic_load(&n_turns) != atomic_load(&n_offered); q++) usleep(10000);   /* (a loop of a future that nobody awaits ends beside this) */
+  if (atomic_load(&n_turns) != atomic_load(&n_offered)) die("the layer was not told of the end of every loop that it was asked about", (uint64_t)atomic_load(&n_turns));
   printf("pool_test ok: seed %llu rounds %ld: %ld values, %ld failures; groups %lld leaves %lld futures %lld waiting-for-cancellation %lld (gave up %lld) device-asked %lld\n", (unsigned long long)seed, rounds, oks, fails,
          (long long)n_groups, (long long)n_leaves, (long long)n_futures, (long long)n_forever, (long long)n_cancel_seen, (long long)atomic_load(&n_device_asked));
   printf("  groups left by a failing task %lld, tasks waiting for cancellation with a group begun %lld\n", (long long)n_left, (long long)n_open_forever);

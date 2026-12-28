@@ -64,6 +64,7 @@ sim.sleep = yes
 | `sim.sleep = yes` | it takes the time that its rates give |
 | `sim.attach_delay`, `sim.busy`, `sim.lag` | seconds more, for attaching, for every launch, before a loop's body |
 | `sim.body_each`, `sim.mark_each` | what an iteration of a loop's body takes, whatever the rates say, and a marked one more |
+| `sim.host_each`, `sim.host_mark`, `sim.first_each` | with [`clock=sim`](place.md#a-clock-for-the-tests): what an iteration takes a thread of the host, what a marked one does, and what the host's first iterations say |
 
 ### Bodies of loops
 

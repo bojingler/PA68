@@ -81,6 +81,7 @@ void pa_x_vec_routines(const pa_vecroutine *r, int64_t n);
 const pa_vecbody *pa_x_vec_hand(void *a, const pa_vecbody *dev, char *room, size_t bytes);   /* (a: pa_dpar_for_args) */
 const pa_vecbody *pa_vec_hand(void *a, const pa_vecbody *dev, char *room, size_t bytes, int counted);
 void pa_vec_hand_report(void (*say)(const char *line));
+const void *pa_vec_hand_body(const pa_vecbody *e);   /* (V8h) the loop of an entry that was put together: the same for every list of routines */
 #define PA_VEC_HAND_ROOM 8192   /* the longer record at most */
 #define PA_VECBODY_FIELDS 64           /* the captures a launch takes (more: the host runs the body) */
 /* (V8a) the marks of a body's launch: where the device tells which iterations it would not give.  A block of the device's
@@ -212,6 +213,7 @@ typedef struct pa_vec_launch {
                                        from the launch to the wait that sees it end (or the device's detach); the sim's none */
   const pa_vec_body_run *body;      /* (V7b) a body's launch: what it runs (in the same block as the record) */
   double since;                     /* (X281) when the wait for it began (pa_vec_turn); 0 before the first look (a record is one launch's) */
+  double modelled;                  /* (V8h) the simulated device's: the seconds that the launch and its iterations take by its record */
 } pa_vec_launch;
 /* (X281) How whoever waits for a launch looks for its end: again and again at first, for a short launch ends within some microseconds, then with naps
    between the looks.  A nap is a 32nd of what has been waited so far, so the end is seen a sixty-fourth of the launch late on the average, however long the launch
@@ -434,27 +436,17 @@ int64_t pa_x_vec_offer(int kind, int op, int checks, const char *a, const char *
    numbers in the loop, rising (malloc's, the caller's from here), *count how many.  Where the device may still write into the
    row (a launch given up, or lost), the layer gives the program a row of the host's: args->results and row->data name it (the
    review of V7b, F2, F3) */
-int pa_x_vec_body(void *args, const pa_vecbody *dev, int64_t done, double ns_each, void *row, const void *desc, int64_t **marks, int64_t *count);
+int pa_x_vec_body(void *args, const pa_vecbody *dev, int64_t done, double ns_each, void *row, const void *desc, int64_t **marks, int64_t *count, void *turn);
 /* (V8g) the time of n iterations on a device that takes `each` for one where many run at a time (seconds): never less than `alone`, what one took
    the host's thread, for no thread of a device is faster than a processor's.  That decides for loops of few and long iterations only: where
    n is at most the margin times the workers */
 static inline double pa_vec_iterations_time(int64_t n, double each, double alone) { return (double)n * each > alone ? (double)n * each : alone; }
-/* (V8b) whether a loop pays on a device: tb the launch as foreseen, marked the device's time for the iterations it will mark, redo the
-   host's for them, part their part of the loop, th the host's time for the whole at the loop's average (seconds) */
-static inline int pa_vec_loop_pays(double tb, double marked, double redo, double part, double th, double margin) {
-  return (tb + marked + redo) * margin < (1.0 - part) * th + redo;
-}
-/* (V8b) the part of a loop of n iterations that came back, in 2^52nds: not 0 where one did (a row has fewer than 2^47 elements), and what
-   is left of it behind a decision that kept the loop from the device */
-#define PA_VEC_WHOLE ((int64_t)1 << 52)
-static inline int64_t pa_vec_share(int64_t redone, int64_t n) { return (int64_t)((double)redone / (double)n * (double)PA_VEC_WHOLE); }
-static inline int64_t pa_vec_share_fades(int64_t was) { return was - (was + 3) / 4; }
-/* (V8b) seconds for `marked` iterations of the host's part: at ps picoseconds each as it was last, at the loop's average where that is not known (0) */
-static inline double pa_vec_redo_time(double marked, int64_t ps, double average) { return marked * (ps > 0 ? (double)ps * 1e-12 : average); }
 /* (V8b) what a launch took of the device: from when it was queued, or from the end of the one before it, to its own end (nanoseconds) */
 static inline int64_t pa_vec_took(int64_t queued, int64_t before, int64_t end) { return end - (queued > before ? queued : before); }
-/* (V8b) behind the join of such a loop: the host's `count` iterations took ns, by the clock and with all its workers */
-void pa_x_vec_redone(const pa_vecbody *dev, int64_t count, int64_t ns);
+/* (V8h) behind the join of a loop that was offered, whoever had it: ns nanoseconds since the offer, or since the layer said that the rest is the host's (the
+   creator's clock, which stands during a collection); ok 0: the loop failed or was cancelled, and its time says nothing.  turn: what the layer wrote there */
+#define PA_VEC_TURN_ROOM 160
+void pa_x_vec_turn(void *turn, int64_t ns, int ok);
 /* (V8a) what a backend read of a launch's marks (head, list) put into the launch: l->failed, l->marks (rising), l->nmarks.
    Nothing is believed that contradicts itself: a head or a mark that no launch of n iterations writes, a mark that is there
    twice, a least mark that is not the head's: everything from the first iteration on is the host's then.  A list that is
