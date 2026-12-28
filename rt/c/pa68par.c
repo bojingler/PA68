@@ -320,7 +320,7 @@ struct pa_group {
   int64_t n;                   /* children */
   _Atomic int64_t ntasks;      /* tasks (a unit, or a chunk of iterations, each); more while a loop's chunks are split (X159, under mu) */
   int64_t cap;                 /* (X159) the room of the task tables: a loop's chunks are split while there is some */
-  int64_t used, next;          /* (X273, under mu) the entries of the tables in use; where the next look for one whose task has ended begins (join_group) */
+  int64_t used, next;          /* (X273, under mu; but split_at looks at `used` without it, before it makes a chunk: join_group decides) the entries of the tables in use; where the next look for one whose task has ended begins (join_group) */
   int lost;                    /* (X273) in the child of a fork: its tasks but the first are of threads that are not there (fork_child) */
   int home;                    /* (X159) the worker of its creator, which joins it: where chunks split from its chunks are queued */
   _Atomic int64_t done;        /* how many of them have completed */
@@ -1332,7 +1332,7 @@ static int join_group(pa_task *t, pa_task *const *n, int k, int again) {
   int ok = found == k;
   if (ok) {
     for (int j = 0; j < k; j++) {
-      int64_t c = at[j]; if (c >= g->used) g->used = c + 1;
+      int64_t c = at[j]; if (c >= g->used) __atomic_store_n(&g->used, c + 1, __ATOMIC_RELAXED);   /* (split_at looks at it without the lock) */
       n[j]->tasknum = c; __atomic_store_n(&g->task_first[c], n[j]->index, __ATOMIC_RELEASE); atomic_store(&g->task_done[c], 0); __atomic_store_n(&g->tasks[c], n[j], __ATOMIC_RELEASE);
     }
     atomic_fetch_add(&g->refs, k); atomic_fetch_add(&g->ntasks, k);

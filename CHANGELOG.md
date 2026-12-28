@@ -7,6 +7,8 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-28
 
+- **X286**: the number of a loop's chunks is stored atomically, since a worker that would split its chunk looks at it without the
+  lock. The pool's native test under gcc's thread sanitizer no longer reports it; the machine code of the hot paths is the same.
 - **V8h5**: what a loop's turns took is their mean, so a place that is dear every second or third turn is judged by its average; a
   turn whose iterations all came back counts whole; and a place is tried again also where the loop's text has to be built for
   it first. The log says when a turn ended and why the next result lies where it does.
