@@ -28,8 +28,10 @@ output shows when a line came, so this tool is the program's peer and looks from
    is below 64 MB (the reader keeps a window of 64 KiB, not the file: the build before held the whole file in a buffer
    that doubled, 120 MB and more).
 6. Two constituents read one descriptor of a named pipe, one by lines (fgets (fd, 0)), one by characters (fgetc), while
-   a third writes forty lines of 1500 characters through a descriptor of its own (compiled engines, 1, 4 and 128
-   workers, twelve runs each): the characters and the newlines add up, whoever took what, and no run dies.  The reader
+   the tool writes 400 lines of 1500 characters into it, a line at a time (compiled engines, 1, 4 and 128 workers,
+   twelve runs each): the characters and the newlines add up, whoever took what, and no run dies.  (X287: a third
+   constituent wrote forty lines.  A write that waits holds the constituents beside it, so the program stood still where
+   the pipe was smaller than the text, and a pipe has two pages where its user has many of them open.)  The reader
    once handed a call the answer it had found for another (a line longer than that call's room, given to a call of
    fgetc with a room of eight bytes): the stack of fgetc was written over in 9 runs of 40.
 7. The standard input given by its name after a prompt that is no line: the prompt comes before the program waits
@@ -144,12 +146,8 @@ ANSWER = """BEGIN
 END
 """
 MIX = """BEGIN
-  STRING p = getenv ("PIPE");
-  INT keep = fopen (p, file_o_rdwr);
-  INT w = fopen (p, file_o_wronly), fd = fopen (p, file_o_rdonly);
-  VOID (fclose (keep));
+  INT fd = fopen (getenv ("PIPE"), file_o_rdonly);
   INT line_chars := 0, lines := 0, chars := 0, newlines := 0, other := 0;
-  [1 : 1500] CHAR long; FOR i TO 1500 DO long[i] := "x" OD;
   PAR (BEGIN BOOL more := TRUE;
              WHILE more DO STRING s = fgets (fd, 0); IF UPB s < 1 THEN more := FALSE ELSE line_chars +:= UPB s; lines +:= 1 FI OD
        END,
@@ -159,7 +157,6 @@ MIX = """BEGIN
                IF c = eof_char THEN more := FALSE ELSE chars +:= 1; (c = REPR 10 | newlines +:= 1) FI
              OD
        END,
-       BEGIN FOR i TO 40 DO VOID (fputs (w, long + REPR 10)) OD; VOID (fclose (w)) END,
        FOR i TO 20000 DO STRING t = whole (i, 0) + "y"; other +:= UPB t OD);
   puts ("all " + whole (line_chars + chars, 0) + " newlines " + whole (lines + newlines, 0) + REPR 10);
   VOID (fclose (fd))
@@ -535,15 +532,24 @@ def main():
                 r = limited.run_limited([os.path.join(s0, "pa68i")] + more + flags + [program], 300, cwd=d, env=dict(os.environ, TMPDIR=d))
                 if r.returncode != 0 or there() != "half":
                     bad.append("%s, a program given as a file: status %s, the file holds %r; written %r" % (what, r.returncode, there(), (r.stdout + r.stderr)[-200:]))
-        if not a.stage1:   # two constituents read one descriptor of a named pipe that a third writes, many times
+        if not a.stage1:   # two constituents read one descriptor of a named pipe that the tool writes, many times
             for what, wrapper in (("natively", "pa68nc"), ("through C", "pa68cc")):
                 exe = os.path.join(tmp, "mix_" + wrapper)
                 r = limited.run_limited([os.path.join(s0, wrapper)] + flags + [progs["mix"], "-o", exe], 600, cwd=tmp, env=dict(os.environ, TMPDIR=tmp))
                 if r.returncode != 0: tried += 1; bad.append("%s, the program of the mixed reads is not compiled: status %s %s" % (what, r.returncode, r.stderr[-300:])); continue
                 def mixed(workers, i):
                     d = tempfile.mkdtemp(dir=tmp); path = os.path.join(d, "pipe"); os.mkfifo(path)
+                    def write_lines():   # (its open waits for the program's)
+                        try:
+                            with open(path, "wb", buffering=0) as f:
+                                for _ in range(400):
+                                    line = b"x" * 1500 + b"\n"
+                                    while line: line = line[f.write(line):]
+                        except OSError: pass   # (the program has ended before: its status and its sums say how)
+                    writer = threading.Thread(target=write_lines, daemon=True); writer.start()
                     r = limited.run_limited([exe], 120, cwd=d, env=dict(os.environ, TMPDIR=d, PIPE=path, PA68_WORKERS=workers))
-                    if r.returncode != 0 or r.stdout != "all 60040 newlines 40\n":
+                    if writer.is_alive(): os.close(os.open(path, os.O_RDONLY | os.O_NONBLOCK)); writer.join(10)   # (a program that never opened the pipe leaves the writer waiting)
+                    if r.returncode != 0 or r.stdout != "all 600400 newlines 400\n":
                         return "%s with %s worker(s), run %d of the mixed reads of one named pipe: status %s, written %r%s" % (
                             what, workers, i, r.returncode, r.stdout[:60], ("; the standard error ends %r" % r.stderr[-160:]) if r.stderr else "")
                     return None

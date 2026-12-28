@@ -270,6 +270,8 @@ One to three lines each, what is open and where its details are. What has been d
   Report calls it again (RR 10.3.5.b), PA/68 fails with "the format is exhausted".
 - [Beta 2] The reference interpreter's reads of a pipe or a terminal hold the other constituents of a parallel clause,
   where the compiled runtime's reads let them go on (X151); at the first stage it reads a byte a system call.
+- [Beta 2] A write that waits (a full pipe, a halted terminal) holds the other constituents of a parallel clause on
+  every engine, also the one that would read the pipe; a read lets them go on.
 - [Beta 2] A string's book is quadratic in its lines: every newline hands the whole text to the string
   (`pa68_hand_over`, assessment A-3).
 - [later] Events the Report has none for (D32): a failing `open`, a failing read or write that a routine may have retried,

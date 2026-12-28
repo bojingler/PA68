@@ -185,6 +185,14 @@ of a parallel clause runs meanwhile, and a collection does not wait for it.
 
 The interpreter's reads hold the other constituents.
 
+### Writes that wait
+
+A write waits where a pipe is full. It holds the program's thread and with it every constituent of a parallel clause,
+on every engine.
+
+So a constituent must not write more into a pipe than it holds where only another constituent reads that pipe: the
+program would stand still. How much a pipe holds is the system's affair, and it may be two pages.
+
 ### Bytes that are no UTF-8
 
 Each ill-formed sequence is read as one character, U+FFFD. The well-formed bytes behind it are kept. This is the Unicode
