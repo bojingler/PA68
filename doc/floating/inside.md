@@ -125,6 +125,21 @@ and never shortcuts what they decide.
 
 The slow path is correct for every argument: the reduction is exact, and the series are Taylor's and that of artanh.
 
+### What the rounding test trusts
+
+The test is as good as the bound it is given. Beside each fast path the module says how near its value lies to the true
+one, and adds that up from its operations.
+
+A claim that is false seldom shows in a result: only where a middle is near. So `tests/tools/mathbound-check.py` compares the
+two words themselves, before they are rounded, with values of 200 digits, branch by branch.
+
+It does the same with the slow path's 400 bits.
+
+Two things are easily taken for exact and are not:
+
+- `1 + x` and, for an `x` below 1/2, `1 - x`; they stand as two words;
+- a value whose low word falls below the least real.
+
 ### What no approximation can round
 
 A value in the middle between two neighbouring reals goes to the even one. An approximation, however close, falls to one
@@ -165,7 +180,7 @@ The tables of the fast path were computed with MPFR (`tests/math/tables.c`).
 
 ### The limit of the reduction
 
-Pi has 1400 bits. That is enough for every binary64 argument, but not for x87 arguments beyond about 2^1300. There the
+Pi has 1400 bits. That is enough for every binary64 argument, but not for x87 arguments beyond about 2^1100. There the
 trigonometric functions are deterministic and not guaranteed to be correctly rounded.
 
 ### What a module reports
@@ -366,6 +381,9 @@ The programs are `tests/fp/binary64.a68`, `binary32.a68`, `extended.a68` and `co
 | Check | What it holds |
 |---|---|
 | `make check-math` | the functions against MPFR (`tests/tools/math-check.py`, `tests/math/oracle.c`): random, special and boundary arguments, signed zeros, both paths, three formats |
+| `tests/tools/mathbound-check.py`, in `make check-fp`, at length in `make check-math` | every path's value before it is rounded, against the bound the rounding test uses; the results with it |
+| `tests/fp/worst_real.a68`, `worst_long.a68`, in `make check-fp` | operands next to the functions' zeros, the ends of their ranges and branches, and multiples of pi / 2, with the bits of their right results |
+| `tests/math/multiples.c`, in `make check-math` | `sin`, `cos` and `tan` next to every multiple of pi / 2 as far as the fast path goes |
 | `tests/tools/middles-check.py`, in `make check-fp` | powers and arctangents made to lie in a middle or beside it, worked out in integers; every argument of a `SHORT REAL` that rounding twice would get wrong; what an exact power costs |
 | `tests/math/powers.c`, in `make check-math` | which powers can be a middle: found by trying every power of small formats, and of `SHORT REAL` |
 | `tests/fp/slowconsts.a68` | the constants of the slow path, limb by limb |

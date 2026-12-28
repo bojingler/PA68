@@ -1,6 +1,6 @@
 /* oracle.c - the correctly rounded elementary functions by MPFR (300 bits and a mark of what lies behind them, rounded once to the target format), for
    tests/tools/math-check.py (WP L2, plan/l_design.md).  Reads lines "f x" with f a function name and x the binary64
-   bit pattern of the argument (hexadecimal, or two patterns for arctan2 and pow), writes "f x r" with r the bit
+   bit pattern of the argument (hexadecimal, or two patterns for arctan2 and pow; for 80 bits two for each argument, whose sum it is), writes "f x r" with r the bit
    pattern of the correctly rounded result in the format named by the first argument (64, 32 or 80 bits).
    Build: cc -I <mpfr source>/src -I <gmp source> oracle.c -lmpfr -lgmp -o oracle (the library of the system, the
    headers of the source tree when the system has none). */
@@ -49,7 +49,7 @@ static void put_bits(mpfr_t r, int fmt) {
   else if (fmt == 80) printf("%04llx%016llx\n", ((unsigned long long)neg << 15) | (unsigned long long)bexp, mant);
   else printf("%016llx\n", ((unsigned long long)neg << 63) | ((unsigned long long)bexp << 52) | mant);
 }
-/* the binary64 a bit pattern denotes, exactly: mantissa times a power of two */
+/* the binary64 a bit pattern denotes, exactly: mantissa times a power of two.  For the x87 format an operand is the sum of two, which has 64 bits at most */
 static void set_bits(mpfr_t x, unsigned long long b) {
   int e = (int)((b >> 52) & 0x7ff); unsigned long long m = b & 0xfffffffffffffULL;
   if (e == 0x7ff) { if (m) mpfr_set_nan(x); else mpfr_set_inf(x, (b >> 63) ? -1 : 1); return; }
@@ -60,12 +60,14 @@ static void set_bits(mpfr_t x, unsigned long long b) {
 int main(int argc, char **argv) {
   int fmt = argc > 1 ? atoi(argv[1]) : 64;
   mpfr_t x, y, r; mpfr_init2(x, 64); mpfr_init2(y, 64); mpfr_init2(r, 300);
-  char f[32]; unsigned long long bx, by;
+  char f[32]; unsigned long long bx, by, lx = 0, ly = 0; mpfr_t l; mpfr_init2(l, 64);
   while (scanf("%31s %llx", f, &bx) == 2) {
     int two = strcmp(f, "arctan2") == 0 || strcmp(f, "pow") == 0;
+    if (fmt == 80 && scanf("%llx", &lx) != 1) break;
     if (two && scanf("%llx", &by) != 1) break;
-    set_bits(x, bx);
-    if (two) set_bits(y, by);
+    if (two && fmt == 80 && scanf("%llx", &ly) != 1) break;
+    set_bits(x, bx); if (lx << 1) { set_bits(l, lx); if (mpfr_add(x, x, l, MPFR_RNDN)) { fprintf(stderr, "oracle: an operand of more than 64 bits\n"); return 2; } }
+    if (two) { set_bits(y, by); if (ly << 1) { set_bits(l, ly); if (mpfr_add(y, y, l, MPFR_RNDN)) { fprintf(stderr, "oracle: an operand of more than 64 bits\n"); return 2; } } }
     int cut;   /* (X303) towards 0, and the last bit set where something was cut off: so a value beside a middle is no middle for the rounding that follows */
     mpfr_clear_flags();
     if (!strcmp(f, "exp")) cut = mpfr_exp(r, x, MPFR_RNDZ);
@@ -83,7 +85,7 @@ int main(int argc, char **argv) {
     else { fprintf(stderr, "oracle: unknown function %s\n", f); return 2; }
     if (mpfr_overflow_p()) mpfr_set_inf(r, mpfr_sgn(r));   /* towards 0 it is the largest number of MPFR */
     else if (cut && mpfr_regular_p(r) && mpfr_min_prec(r) < mpfr_get_prec(r)) { if (mpfr_sgn(r) > 0) mpfr_nextabove(r); else mpfr_nextbelow(r); }
-    if (two) printf("%s %llx %llx ", f, bx, by); else printf("%s %llx ", f, bx);
+    if (fmt == 80 && two) printf("%s %llx %llx %llx %llx ", f, bx, lx, by, ly); else if (fmt == 80) printf("%s %llx %llx ", f, bx, lx); else if (two) printf("%s %llx %llx ", f, bx, by); else printf("%s %llx ", f, bx);
     put_bits(r, fmt);
   }
   return 0;

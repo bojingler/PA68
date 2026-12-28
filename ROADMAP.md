@@ -361,6 +361,8 @@ One to three lines each, what is open and where its details are. What has been d
 - [later] A compactor for the heap (the owner's earmark; it would take a long copy of its own). And what these cost:
   the pool's walks at many workers, the heap's memory, the collector's domains, a start, the library's vector kernels,
   a routine not known at the call, the text routines.
+- [later] `ARG` of a `LONG COMPL` and `**` of two long reals work with 400 bits for every operand: milliseconds a call, and
+  through C storage that nothing gives back.
 
 ### Bootstrap stage
 

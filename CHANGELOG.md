@@ -7,6 +7,12 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-28
 
+- **X306**: elementary functions that were wrong for ordinary operands are correctly rounded now. By one unit in the last
+  place: `arccos` of a `REAL` for 12 in 100 operands, `arcsin` above 1/2 in amount for 9 in 100, `arctan` and `tan` of about
+  1e-8 for 18 in 100. By far more: `long ln` and `long log` close to 1, up to 1020 units; `long sin`, `long cos` and
+  `long tan` close to a multiple of pi / 2 from about 130 000 on, where only 11 of the 19 digits could be right. `long arccos`
+  no longer takes the slow path for every argument. A new check holds every function's value, before it is rounded, to the
+  bound that the rounding test trusts. In every release since 0.1.0.
 - **X303**: a power of two reals that lies exactly in the middle between two neighbouring values, as `208067.0 ** 3.0` does, could be wrong in
   its last bit, in every size. So could `ARG` be for results below the normal range, and that of a `SHORT COMPL`, which was rounded
   twice; the interpreter rounded every function of a `SHORT REAL` twice. Results change there alone, by one unit in the last place. An exact

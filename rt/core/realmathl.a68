@@ -83,16 +83,15 @@ DEF
 
   COMMENT ---- the fast paths on a two-word argument: the function of the high word, the low word by the derivative (the second order
          term is below 2^-106 relative and within the bound) ---- COMMENT
-  PROC ln_dd2 = (Dd x) Dd: dd_add (ln_dd (hi OF x), dd_div (dd_of (lo OF x), dd_of (hi OF x)));   # hi > 0 #
+  PROC ln_dd2 = (Dd x) Dd:   # hi > 0: ln hi + ln (1 + q), q at most 2^-53.  Its square counts beside 1, where the logarithm itself is small; its cube nowhere #
+    BEGIN Dd q = dd_div (dd_of (lo OF x), dd_of (hi OF x)); dd_add (ln_dd (hi OF x), dd_sub (q, dd_of (0.5 * hi OF q * hi OF q))) END;
   MODE SinCos = STRUCT (Dd s, c, BOOL ok);
   PROC sincos_dd2 = (Dd x) SinCos:   # |hi| below the Cody-Waite limit #
     BEGIN Reduced rd = reduce_trig (hi OF x);
-          IF NOT exact_enough OF rd THEN (dd_of (zero), dd_of (zero), FALSE)
-          ELSE Dd sr = sin_series (r OF rd), cr = cos_series (r OF rd);
-               Dd s0 = CASE quadrant OF rd + 1 IN sr, cr, dd_neg (sr), dd_neg (cr) ESAC;
-               Dd c0 = CASE quadrant OF rd + 1 IN cr, dd_neg (sr), dd_neg (cr), sr ESAC;
-               # sin (h + l) = sin h + l cos h, cos (h + l) = cos h - l sin h #
-               (dd_add (s0, dd_mul_d (c0, lo OF x)), dd_sub (c0, dd_mul_d (s0, lo OF x)), TRUE)
+          Dd ra = dd_add (r OF rd, dd_of (lo OF x));   # the low word turns by as much: 2^-33 at most, which can leave next to nothing of r #
+          IF NOT exact_enough OF rd OR (ABS hi OF ra < two_pow (-36) AND ABS hi OF r OF rd >= two_pow (-36)) THEN (dd_of (zero), dd_of (zero), FALSE)
+          ELSE Dd sr = sin_series (ra), cr = cos_series (ra);
+               (CASE quadrant OF rd + 1 IN sr, cr, dd_neg (sr), dd_neg (cr) ESAC, CASE quadrant OF rd + 1 IN cr, dd_neg (sr), dd_neg (cr), sr ESAC, TRUE)
           FI
     END;
 
@@ -115,7 +114,7 @@ DEF
     ELIF lis_inf (x) THEN status := 1; lone
     ELIF x = lone THEN status := 0; lzero
     ELSE status := 0; LONG REAL r;
-         IF x > LENG (0.5 * 2.2250738585072014e-308) AND x < LENG 1.7976931348623157e308 THEN
+         IF x > lldexp (lone, -960) AND x < LENG 1.7976931348623157e308 THEN   # (the low word of a smaller x may lie below the least real, and lose bits) #
            (decided_80 (ln_dd2 (dd_of_lreal (x)), r) | r | rounded (ln_fx (fx_of_lreal (x)), status))
          ELSE rounded (ln_fx (fx_of_lreal (x)), status) FI
     FI;
@@ -126,7 +125,7 @@ DEF
     ELIF lis_inf (x) THEN status := 1; lone
     ELIF x = lone THEN status := 0; lzero
     ELSE status := 0; LONG REAL r;
-         IF x > LENG (0.5 * 2.2250738585072014e-308) AND x < LENG 1.7976931348623157e308 THEN
+         IF x > lldexp (lone, -960) AND x < LENG 1.7976931348623157e308 THEN   # (the low word of a smaller x may lie below the least real, and lose bits) #
            (decided_80 (dd_mul (ln_dd2 (dd_of_lreal (x)), inv_ln10), r) | r | rounded (fx_div (ln_fx (fx_of_lreal (x)), ln10_fx), status))
          ELSE rounded (fx_div (ln_fx (fx_of_lreal (x)), ln10_fx), status) FI
     FI;
@@ -188,7 +187,10 @@ DEF
     ELSE status := 0;
          IF ABS x = lone THEN LONG REAL v = lconstant (pio2_fx, status); (x < lzero | -v | v)
          ELIF x = lzero OR tiny (x) THEN x
-         ELIF ABS x > LONG 0.999 THEN rounded (asin_fx (fx_of_lreal (x)), status)   # the derivative is steep: the slow path #
+         ELIF ABS x > lhalf THEN   # pi / 2 - 2 arctan sqrt ((1 - a) / (1 + a)): no derivative, which is steep there #
+              LONG REAL r; Dd a = dd_of_lreal (ABS x);
+              Dd v = dd_sub (dd_scale_pio2, dd_scale (atan_of_dd (dd_sqrt (dd_div (dd_sub (dd_of (one), a), dd_add (dd_of (one), a)))), two));
+              (decided_80 ((x < lzero | dd_neg (v) | v), r) | r | rounded (asin_fx (fx_of_lreal (x)), status))
          ELSE LONG REAL r; Dd xd = dd_of_lreal (x); REAL h = hi OF xd;
               Dd base = atan_of_dd (dd_div (dd_of (h), dd_sqrt (dd_sub (dd_of (one), dd_mul (dd_of (h), dd_of (h))))));
               Dd v = dd_add (base, dd_div (dd_of (lo OF xd), dd_sqrt (dd_sub (dd_of (one), dd_mul (dd_of (h), dd_of (h))))));
@@ -201,7 +203,9 @@ DEF
     ELSE status := 0;
          IF x = lone THEN lzero
          ELIF x = -lone THEN lconstant (pi_fx, status)
-         ELSE rounded (acos_fx (fx_of_lreal (x)), status)   # arccos: the slow path throughout (its fast path would need the two-word identity near 1) #
+         ELSE LONG REAL r; Dd xd = dd_of_lreal (x);   # 2 arctan sqrt ((1 - x) / (1 + x)), both sums of two words: beside 1 the first is the difference itself #
+              Dd v = dd_scale (atan_of_dd (dd_sqrt (dd_div (dd_sub (dd_of (one), xd), dd_add (dd_of (one), xd)))), two);
+              (decided_80 (v, r) | r | rounded (acos_fx (fx_of_lreal (x)), status))
          FI
     FI;
   PUB PROC larctan2 = (LONG REAL y, x, REF INT status) LONG REAL:

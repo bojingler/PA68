@@ -17,6 +17,12 @@ ACCESS PLATFORM, BIGNUM
 DEF
 
   # ---- double-double arithmetic: (hi, lo) with |lo| <= ulp (hi) / 2 after normalisation ---- #
+  COMMENT What an operation adds to the relative error of a path, with u = 2^-53.  Nothing: two_sum and quick_two_sum, whose result is the sum itself;
+    two_prod, while no part of it falls below 2^-1074 (least_low allows for one that does).  3 u^2 = 2^-104.4 of its result: dd_add and dd_sub, where
+    the operands cancel as well, and dd_mul_d; 7 u^2: dd_mul (Joldes, Muller, Popescu: Tight and Rigorous Error Bounds for Basic Building Blocks
+    of Double-Word Arithmetic, 2017).  Below 16 u^2 = 2^-102: dd_div and dd_sqrt, which correct a quotient or root by its residual.
+    A sum of two reals alone is a real only where its operands allow it (x - 1 for x from 1/2 to 2, 1 - x for the same): 1 + x and 1 - x
+    of a small x have more bits, and stand as a two_sum.  tests/tools/mathbound-check.py measures every path against its bound COMMENT
   PUB MODE Dd = STRUCT (TREAL hi, lo);
   TREAL zero = treal_zero, one = treal_one, half = treal_half, two = treal_one + treal_one;
   TREAL splitter = treal_of_int (134217729);   # 2^27 + 1: Veltkamp's splitting of a binary64 into two 26-bit halves #
@@ -52,7 +58,7 @@ DEF
     BEGIN TREAL s = treal_sqrt (hi OF a); Dd r = dd_sub (a, two_prod (s, s));
           dd_add (dd_of (s), dd_of (hi OF r / (two * s)))
     END;
-  PROC dd_scale = (Dd a, TREAL p) Dd: (hi OF a * p, lo OF a * p);   # p a power of two #
+  PUB PROC dd_scale = (Dd a, TREAL p) Dd: (hi OF a * p, lo OF a * p);   # p a power of two #
 
   # ---- binary64 exponents and scaling, by arithmetic alone (the text runs on two hosts) ---- #
   TREAL two64 = treal_of_int (65536) * treal_of_int (65536) * treal_of_int (65536) * treal_of_int (65536);
@@ -83,21 +89,22 @@ DEF
 
   # ---- the rounding test (Ziv): the double-double v = hi + lo with a relative error bound b * |hi| decides the correctly
          rounded value of the target format when no rounding boundary lies within the bound ---- #
-  PUB TREAL fast_bound = two_pow (-96);
+  PUB TREAL fast_bound = two_pow (-96), power_bound = two_pow (-86);   # a power's exponent y ln x, up to 745, multiplies the error of ln x: 2^-97 to 2^-87.4 #
+  TREAL least_low = ldexp (one, -1070);   # what a low word below the normal range may have lost, of a value above it: some roundings to 2^-1074 #
   TREAL huge = ldexp (one, 1023) * (two - two_pow (-52));   # the largest binary64 #
   TREAL max_float = two_pow (127) * (two - two_pow (-23));   # the largest binary32 #
-  PROC decided_64 = (Dd v, REF TREAL result) BOOL:   # the binary64 value, when decided #
+  PROC decided_64 = (Dd v, TREAL bound, REF TREAL result) BOOL:   # the binary64 value, when decided #
     BEGIN TREAL h = hi OF v, l = lo OF v;
           IF h = zero OR h /= h OR ABS h > huge THEN FALSE   # zero, NaN or infinite: the slow path decides #
           ELSE INT e; frexp (ABS h, e);
                IF e < -1022 THEN FALSE   # a subnormal result: the slow path rounds it #
                ELSE TREAL ulp_half = two_pow (e - 53);   # half an ulp of h #
                     TREAL margin = (is_power_of_two (h) AND (l < zero) = (h > zero) | ulp_half * half | ulp_half);   # the ulp below a power of two is smaller #
-                    IF ABS l + fast_bound * ABS h < margin THEN result := h; TRUE ELSE FALSE FI
+                    IF ABS l + (bound * ABS h + least_low) < margin THEN result := h; TRUE ELSE FALSE FI
                FI
           FI
     END;
-  PROC decided_32 = (Dd v, REF TREAL result) BOOL:   # the binary32 value (as the binary64 it is), when decided #
+  PROC decided_32 = (Dd v, TREAL bound, REF TREAL result) BOOL:   # the binary32 value (as the binary64 it is), when decided #
     BEGIN TREAL h = hi OF v, l = lo OF v;
           IF h = zero OR h /= h OR ABS h > huge THEN FALSE
           ELSE TREAL c = LENG SHORTEN h;   # h rounded to binary32 #
@@ -107,7 +114,7 @@ DEF
                ELSE TREAL ulp_half = two_pow (e - 24);
                     Dd d = dd_add (dd_of (h - c), dd_of (l));   # v - c, exactly enough #
                     TREAL margin = (is_power_of_two (c) AND (hi OF d < zero) = (c > zero) | ulp_half * half | ulp_half);
-                    IF ABS hi OF d + ABS lo OF d + fast_bound * ABS h < margin THEN result := c; TRUE ELSE FALSE FI
+                    IF ABS hi OF d + ABS lo OF d + bound * ABS h < margin THEN result := c; TRUE ELSE FALSE FI
                FI
                FI
           FI
@@ -180,6 +187,8 @@ DEF
   [] Dd inv_pair = BEGIN [1 : 28] Dd r; FOR k TO 28 DO r[k] := dd_div (dd_of (one), dd_of (treal_of_int (k * (k + 1)))) OD; r END;   # 1 / (k (k + 1)) #
 
   # ---- the fast paths: double-double values with a relative error below 2^-96 (the bound of the rounding test) ---- #
+  COMMENT exp: within 2^-100.  s misses x - nn ln 2 / 64 by its last product and two sums, 2^-109; the series leaves out 2^-108, its ten sums add 30 u^2, its products
+    are of terms below 2^-7 of the sum; the table's product adds 8 u^2 COMMENT
   PUB PROC exp_dd = (TREAL x) Dd:   # |x| < 746 #
     BEGIN TREAL nn = rint (x * (hi OF inv_ln2 * treal_of_int (64))); INT nnn = treal_entier (nn);
           INT n = (nnn >= 0 | nnn OVER 64 | -((-nnn + 63) OVER 64)); INT j = nnn - 64 * n;   # N = 64 n + j, 0 <= j < 64 #
@@ -197,6 +206,9 @@ DEF
   PUB PROC exp_dd2 = (Dd a) Dd:   # exp of a double-double argument with |lo| small: exp (hi) (1 + lo + lo^2 / 2 + lo^3 / 6) #
     BEGIN TREAL l = lo OF a; Dd f = dd_add (dd_of (one), dd_add (dd_of (l), dd_of (l * l * half + l * l * l / treal_of_int (6))));
           dd_mul (exp_dd (hi OF a), f) END;
+  COMMENT ln: within 2^-97.  The series ends before z^41 / 41, which is 2^-98.2 of z at the largest z, 1/5 for x = 3/2, and far less elsewhere;
+    the quotient adds 16 u^2, the first sums 3 u^2 each, the later ones next to nothing.  e ln 2 and the table's value cancel to 2/5 of the larger at most
+    (x = 3/4); nearer to 1, where they would cancel further, they are not used.  log: 7 u^2 more COMMENT
   PROC ln1p_series = (Dd u) Dd:   # ln (1 + u) = 2 artanh (u / (2 + u)) #
     BEGIN Dd z = dd_div (u, dd_add (dd_of (two), u)); Dd z2 = dd_mul (z, z);
           Dd term := z, sum := z; INT k := 1; TREAL bound = fast_bound * half * ABS hi OF z;
@@ -211,6 +223,9 @@ DEF
          Dd u = dd_div (dd_of (m - c), dd_of (c));
          dd_add (dd_add (dd_mul_d (ln2, treal_of_int (e)), ln_table[j + 1]), ln1p_series (u))
     FI;
+  COMMENT sin, cos: within 2^-99.  The series leave out 2^-108 and less; their first two or three sums count, 3 u^2 each (cos is 0.7 at least); the
+    reduction misses r by 2^-136 (nn times what pi / 2 has behind its four parts), which is 2^-100 of an r of 2^-36, and smaller ones are the slow
+    path's.  tan: the quotient of two such, within 2^-97.9 COMMENT
   PUB PROC sin_series = (Dd r) Dd:   # |r| <= pi / 4 + a little, to the 27th power #
     BEGIN Dd r2 = dd_mul (r, r); Dd term := r, sum := r;
           FOR k TO 13 DO term := dd_neg (dd_mul (dd_mul (term, r2), inv_pair[2 * k])); sum := dd_add (sum, term) OD;
@@ -232,6 +247,9 @@ DEF
           FI
     END;
   TREAL two60 = two_pow (60);
+  COMMENT arctan: within 2^-99.  t is a quotient of a sum and a difference, 25 u^2 of it, and at most 1/16 of the sum that follows, or all of it for j = 0;
+    the series leaves out t^29 / 29, 2^-117; pi / 2 - 1 / x has 1 / x rounded, 2^-53 of 2^-60 and less.  arcsin, arccos: within 2^-98: 1 - x and 1 + x exact, a quotient
+    and a root more, whose error the arctangent does not enlarge, and pi / 2 less at most half of it COMMENT
   PROC atan_dd = (TREAL x) Dd:   # finite #
     IF ABS x > two60 THEN Dd v = dd_sub (pio2, dd_of (one / ABS x)); (x < zero | dd_neg (v) | v)   # pi / 2 - 1 / x: the next term is below 2^-180 #
     ELSE TREAL a = ABS x; BOOL big = a > one; Dd y = (big | dd_div (dd_of (one), dd_of (a)) | dd_of (a));   # y in [0, 1] #
@@ -258,10 +276,10 @@ DEF
   PROC asin_dd = (TREAL x) Dd:   # |x| < 1 #
     BEGIN TREAL a = ABS x;
           Dd v = IF a <= half THEN atan_of_dd (dd_div (dd_of (a), dd_sqrt (dd_sub (dd_of (one), two_prod (a, a)))))
-                 ELSE dd_sub (pio2, dd_scale (atan_of_dd (dd_sqrt (dd_div (dd_of (one - a), dd_of (one + a)))), two)) FI;
+                 ELSE dd_sub (pio2, dd_scale (atan_of_dd (dd_sqrt (dd_div (dd_of (one - a), two_sum (one, a)))), two)) FI;   # (1 - a is a real for a from 1/2 on; 1 + a has more bits) #
           (x < zero | dd_neg (v) | v)
     END;
-  PROC acos_dd = (TREAL x) Dd: dd_scale (atan_of_dd (dd_sqrt (dd_div (dd_of (one - x), dd_of (one + x)))), two);   # |x| < 1 #
+  PROC acos_dd = (TREAL x) Dd: dd_scale (atan_of_dd (dd_sqrt (dd_div (two_sum (one, -x), two_sum (one, x)))), two);   # |x| < 1 #
 
   # ---- the slow path: fixed-point values (-1)^neg mant 2^exp over the naturals, 400 bits kept ---- #
   PUB MODE Fx = STRUCT (BOOL neg, Big mant, INT exp);
@@ -394,7 +412,7 @@ DEF
           fx_add (fx_shift (sum, 1), fx_mul_small (ln2_fx, e))
     END;
   PUB MODE ReducedFx = STRUCT (Fx r, INT quadrant);
-  PUB PROC reduce_trig_fx_of = (Fx xf, BOOL negative) ReducedFx:   # |x| = q pi / 2 + r exactly enough for arguments below 2^1300: pi at 1400 bits #
+  PUB PROC reduce_trig_fx_of = (Fx xf, BOOL negative) ReducedFx:   # |x| = q pi / 2 + r exactly enough for arguments below 2^1100: pi at 1400 bits, and a multiple of pi / 2 may lie as near as 2^-80 of the last place #
     IF fx_lead (xf) < -60 THEN ((negative | fx_neg (xf) | xf), 0)   # too small to reach pi / 4: q = 0 #
     ELSE INT sh = pi_bits + 60;   # everything scaled by 2^sh: integers #
          INT shift = exp OF xf + sh;
@@ -489,13 +507,15 @@ DEF
   PUB INT realmath_prec_64 = 53, realmath_emin_64 = -1022, realmath_emax_64 = 1023, realmath_prec_32 = 24, realmath_emin_32 = -126, realmath_emax_32 = 127;
   BOOL slow_always := FALSE;   # tests: every result through the slow path #
   PUB PROC realmath_force_slow = (BOOL on) VOID: slow_always := on;
-  PROC decided = (Dd v, INT prec, REF TREAL result) BOOL: NOT slow_always AND (prec = 53 | decided_64 (v, result) | decided_32 (v, result));
+  PROC decided_by = (Dd v, INT prec, TREAL bound, REF TREAL result) BOOL: NOT slow_always AND (prec = 53 | decided_64 (v, bound, result) | decided_32 (v, bound, result));
+  PROC decided = (Dd v, INT prec, REF TREAL result) BOOL: decided_by (v, prec, fast_bound, result);
   PROC emax_of = (INT prec) INT: (prec = 53 | realmath_emax_64 | realmath_emax_32);
   PROC emin_of = (INT prec) INT: (prec = 53 | realmath_emin_64 | realmath_emin_32);
   PROC rounded = (Fx v, INT prec, REF INT status) TREAL: round_fx (v, prec, emin_of (prec), emax_of (prec), status);
-  COMMENT a result known to be the argument x itself to within far less than a binary64 ulp (sin x, tan x, arcsin x, arctan x for tiny x): x in
+  COMMENT a result known to be nearer to the argument x than half its distance to the next binary64 value (sin x, tan x, arcsin x, arctan x for tiny
+    x, which differ from it by x^2 / 3 of it at most: 2^-55.5, and that distance is 2^-54 of it at least): x in
     binary64; for binary32 the general path runs, since x may lie on a binary32 rounding boundary COMMENT
-  PROC tiny_argument = (TREAL x, INT prec) BOOL: prec = 53 AND ABS x < two_pow (-26);
+  PROC tiny_argument = (TREAL x, INT prec) BOOL: prec = 53 AND ABS x < two_pow (-27);
   # a constant result: its double-double decides, else its fixed-point value #
   PROC constant = (Dd c, Fx cf, INT prec, REF INT status) TREAL: BEGIN TREAL r; (decided (c, prec, r) | r | rounded (cf, prec, status)) END;
   Fx pio4_fx = fx_shift (pio2_fx, -1), pi3o4_fx = fx_mul_small (pio4_fx, 3); Dd pio4 = dd_scale (pio2, half), pi3o4 = dd_scale (dd_mul_d (pio2, treal_of_int (3)), half);
@@ -653,7 +673,7 @@ DEF
          Dd l = dd_mul_d (ln_dd (a), y);   # y ln |x| #
          IF hi OF l > (prec = 53 | exp_over_64 | exp_over_32) + one THEN status := 1; (negate | -one | one)
          ELIF hi OF l < (prec = 53 | exp_under_64 | exp_under_32) - one THEN status := 4; (negate | -zero | zero)
-         ELSE TREAL v = IF decided (exp_dd2 (l), prec, r) THEN r
+         ELSE TREAL v = IF decided_by (exp_dd2 (l), prec, power_bound, r) THEN r
                         ELSE Fx e; Fx fa = fx_of_treal (a), fy = fx_of_treal (y);   # (X303) an exact power first #
                              rounded ((fx_power (fa, fy, e) | e | exp_fx (fx_mul (ln_fx (fa), fy))), prec, status) FI;
               (negate | -v | v)

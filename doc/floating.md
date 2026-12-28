@@ -102,7 +102,7 @@ END
 
 ### The one limit
 
-`long sin`, `long cos` and `long tan` of arguments beyond about 2^1300 give the same bits everywhere, but these are not
+`long sin`, `long cos` and `long tan` of arguments beyond about 2^1100 give the same bits everywhere, but these are not
 guaranteed to be the nearest ones.
 
 ## From reals to integers

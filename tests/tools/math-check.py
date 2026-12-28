@@ -13,19 +13,33 @@ TWO_ARG = ["arctan2", "pow"]
 def bits(d): return struct.unpack("<Q", struct.pack("<d", d))[0]
 def of_bits(b): return struct.unpack("<d", struct.pack("<Q", b))[0]
 
+def drawn(rnd, lo, hi):
+    """(X306) a real from lo to hi that uses every bit of its mantissa, its exponent drawn apart: random.uniform yields multiples of the last place
+    of the greater bound, so that of 1 + x and x no bit was ever lost, whatever a function took for exact"""
+    top = math.frexp(max(abs(lo), abs(hi)))[1]
+    while True:
+        x = math.ldexp(rnd.getrandbits(52) | 1 << 52, top - 53 - int(rnd.expovariate(0.5))); x = -x if rnd.getrandbits(1) else x
+        if lo <= x <= hi: return x
+
 def arguments(f, n, rnd):
     """bit patterns of arguments for f: specials, boundaries, then random ones over the function's useful range"""
     special = [0.0, -0.0, 1.0, -1.0, 0.5, -0.5, 2.0, 1e-300, 5e-324, 2.2250738585072014e-308, 1.7976931348623157e308,
                -1.7976931348623157e308, 709.782712893384, -745.1332191019411, 0.7071067811865476, 1.5707963267948966, 3.141592653589793,
                6.283185307179586, 1e22, 1e-10, 1e-5, 0.1, 0.9999999999999999, 1.0000000000000002, 10.0, 100.0]
-    if f in ("ln", "log"): rng = lambda: of_bits(rnd.getrandbits(63))   # every positive binary64
-    elif f in ("arcsin", "arccos"): rng = lambda: rnd.uniform(-1.0, 1.0) if rnd.random() < 0.8 else of_bits(rnd.getrandbits(64))
-    elif f == "exp": rng = lambda: rnd.uniform(-750.0, 710.0) if rnd.random() < 0.7 else of_bits(rnd.getrandbits(64))
-    elif f in ("sin", "cos", "tan"): rng = lambda: [rnd.uniform(-10.0, 10.0), rnd.uniform(-1e6, 1e6), of_bits(rnd.getrandbits(64)), rnd.uniform(-1e-5, 1e-5)][rnd.randrange(4)]
-    else: rng = lambda: [rnd.uniform(-10.0, 10.0), of_bits(rnd.getrandbits(64)), rnd.uniform(-1e-8, 1e-8)][rnd.randrange(3)]
+    if f in ("ln", "log"): rng = lambda: of_bits(rnd.getrandbits(63)) if rnd.random() < 0.7 else of_bits(bits(1.0) + rnd.randrange(-1 << 48, 1 << 48) // (1 << rnd.randrange(48)))   # every positive binary64, and beside 1
+    elif f in ("arcsin", "arccos"): rng = lambda: drawn(rnd, -1.0, 1.0) if rnd.random() < 0.8 else of_bits(rnd.getrandbits(64))
+    elif f == "exp": rng = lambda: drawn(rnd, -750.0, 710.0) if rnd.random() < 0.7 else of_bits(rnd.getrandbits(64))
+    elif f in ("sin", "cos", "tan"): rng = lambda: [drawn(rnd, -10.0, 10.0), drawn(rnd, -1e6, 1e6), of_bits(rnd.getrandbits(64)), drawn(rnd, -1e-5, 1e-5)][rnd.randrange(4)]
+    else: rng = lambda: [drawn(rnd, -10.0, 10.0), of_bits(rnd.getrandbits(64)), drawn(rnd, -1e-8, 1e-8)][rnd.randrange(3)]
     out = [bits(x) for x in special]
     while len(out) < n: out.append(bits(rng()))
     return out[:n]
+
+def low_word(h, rnd):
+    """(X306) what a 64-bit mantissa may have behind the 53 bits of the pattern h: a real of at most half its last place.  A long operand widened from a real
+    has 0 there, and nothing that handles those bits is ever tried"""
+    e = h >> 52 & 0x7ff
+    return 0 if e < 120 or e == 0x7ff else bits(math.ldexp(rnd.randrange(-1024, 1025), e - 1086))
 
 def pairs(f, n, rnd):
     out = [(bits(a), bits(b)) for a, b in [(1.0, 1.0), (2.0, 0.5), (2.0, 3.0), (-8.0, 1.0 / 3.0), (0.0, -1.0), (-2.0, 3.0), (10.0, -2.0), (1.0, 1e300),
@@ -35,8 +49,8 @@ def pairs(f, n, rnd):
     out += [(bits(a), bits(b)) for a, b in ([(4097.0, 2.0), (65 * 2.0 ** -32, 4.0), (841 * 2.0 ** -32, 2.5), (94906267.0, 2.0), (105 * 2.0 ** -64, 8.0), (2505889.0, 2.5), (4294967297.0, 2.0), (3.0, 41.0), (10.0, -310.0), (2.0, -1075.0), (1.5, -1830.0)] if f == "pow"
                                              else [(3 * least, 2.0), (-7 * least, 2.0), (5 * least, 2.0), (11 * least, 4.0), (3 * short, 2.0), (-7 * short, 2.0), (5 * short, 2.0), (13 * short, 8.0)])]
     while len(out) < n:
-        if f == "pow": a = rnd.uniform(0.01, 100.0) if rnd.random() < 0.8 else of_bits(rnd.getrandbits(64)); b = rnd.uniform(-20.0, 20.0) if rnd.random() < 0.8 else float(rnd.randint(-50, 50))
-        else: a, b = (rnd.uniform(-10.0, 10.0), rnd.uniform(-10.0, 10.0)) if rnd.random() < 0.8 else (of_bits(rnd.getrandbits(64)), of_bits(rnd.getrandbits(64)))
+        if f == "pow": a = drawn(rnd, 0.01, 100.0) if rnd.random() < 0.8 else of_bits(rnd.getrandbits(64)); b = drawn(rnd, -20.0, 20.0) if rnd.random() < 0.8 else float(rnd.randint(-50, 50))
+        else: a, b = (drawn(rnd, -10.0, 10.0), drawn(rnd, -10.0, 10.0)) if rnd.random() < 0.8 else (of_bits(rnd.getrandbits(64)), of_bits(rnd.getrandbits(64)))
         out.append((bits(a), bits(b)))
     return out[:n]
 
@@ -87,7 +101,7 @@ def program(cases, fmt, slow):
     return "\n".join(lines) + "\n"
 
 def program80(cases, slow):
-    """the PA/68 program for the x87 format: the prelude's long functions on arguments given as binary64 bit patterns, the results as
+    """the PA/68 program for the x87 format: the prelude's long functions on arguments given as two binary64 bit patterns each, whose sum they are, the results as
     x87 bit patterns (sign and exponent in four hexadecimal digits, the 64-bit significand in sixteen)"""
     lines = ["BEGIN",
              "  PROC ldexp = (REAL x, INT k) REAL: BEGIN REAL r := x; INT n := k; REAL two64 = 65536.0 * 65536.0 * 65536.0 * 65536.0;",
@@ -114,14 +128,13 @@ def program80(cases, slow):
              "              LONG INT mant = ENTIER (m * lldexp (LONG 1.0, 63));",
              "              hex4 (sign + biased) + hex16 (mant) FI FI;",
              "  INT st;"]
+    operand = lambda h, l: "(LENG real_of (16r%016x) + LENG real_of (16r%016x))" % (h, l) if l << 1 & (1 << 64) - 1 else "LENG real_of (16r%016x)" % h   # (the sum has 64 bits at most; without a low word none, for the sign of a zero)
     for f, args in cases:
         for a in args:
-            if f in TWO_ARG:
-                # (the prelude has no routine of two arguments: the operators that the module answers, as program_prelude has them)
-                call = "LENG real_of (16r%016x) ** LENG real_of (16r%016x)" % (a[0], a[1]) if f == "pow" else "ARG (LENG real_of (16r%016x) I LENG real_of (16r%016x))" % (a[1], a[0])
-                lines.append("  print ((\"%s \", hex (16r%016x), \" \", hex (16r%016x), \" \", bits80 (%s), \" 0\", newline));" % (f, a[0], a[1], call))
-            else:
-                lines.append("  print ((\"%s \", hex (16r%016x), \" \", bits80 (long %s (LENG real_of (16r%016x))), \" 0\", newline));" % (f, a, f, a))
+            words = [operand(*w) for w in a]; shown = ", \" \", ".join("hex (16r%016x)" % q for w in a for q in w)
+            # (the prelude has no routine of two arguments: the operators that the module answers, as program_prelude has them)
+            call = "%s ** %s" % (words[0], words[1]) if f == "pow" else "ARG (%s I %s)" % (words[1], words[0]) if f in TWO_ARG else "long %s (%s)" % (f, words[0])
+            lines.append("  print ((\"%s \", %s, \" \", bits80 (%s), \" 0\", newline));" % (f, shown, call))
     lines[-1] = lines[-1].rstrip(";")   # (no semicolon before END: W-separator)
     lines.append("END")
     return "\n".join(lines) + "\n"
@@ -136,11 +149,14 @@ def main():
     a = ap.parse_args(); rnd = random.Random(a.seed)
     funcs = a.functions.split(",") if a.functions else ONE_ARG + TWO_ARG
     cases = [(f, pairs(f, a.count, rnd) if f in TWO_ARG else arguments(f, a.count, rnd)) for f in funcs]
+    if a.format == 80:   # every operand in two words; the first cases, chosen by hand, as they are, but for the 1 among them
+        first = lambda f, i, h: i < 26 and not (f not in TWO_ARG and h == bits(1.0))
+        cases = [(f, [[(h, 0 if first(f, i, h) else low_word(h, rnd)) for h in (x if f in TWO_ARG else (x,))] for i, x in enumerate(args)]) for f, args in cases]
     # the generated program lies in a directory of its own, never in the tree (it did, in tests/math, until 2026-11-11:
     # two checks at once wrote the same file); --keep leaves it and says where
     tmp = tempfile.mkdtemp(prefix="pa68math."); src = os.path.join(tmp, "eval_gen.a68")
     open(src, "w").write(program80(cases, a.slow) if a.format == 80 else program_prelude(cases, a.format) if a.prelude else program(cases, a.format, a.slow))
-    oracle_in = "".join(("%s %x %x\n" % (f, x[0], x[1]) if f in TWO_ARG else "%s %x\n" % (f, x)) for f, args in cases for x in args)
+    oracle_in = "".join("%s %s\n" % (f, " ".join("%x %x" % w for w in x)) for f, args in cases for x in args) if a.format == 80 else "".join(("%s %x %x\n" % (f, x[0], x[1]) if f in TWO_ARG else "%s %x\n" % (f, x)) for f, args in cases for x in args)
     want = run_limited([a.oracle, str(a.format)], a.timeout, input=oracle_in).stdout.split("\n")
     got = run_limited([a.engine] + a.preludes.split() + [src], a.timeout)
     noise = lambda line: ("note:" in line or "retrying without" in line or "In function" in line or line.lstrip().startswith(("|", "^", "~"))
