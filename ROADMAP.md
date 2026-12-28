@@ -214,8 +214,9 @@ One to three lines each, what is open and where its details are. What has been d
   takes many times the front end's storage, `E-ID-7`'s pairs of operators, a mode nested deep): `doc/bootstrap.md`, "Where
   the tools' storage grows".
 - [later] `pa68nc --point -c` refuses a program that begins with a label named `MODULE`: it is taken for a module text.
-- [later] Two legal forms are refused: `FLEX M x` with an indication `M` for a mode of rows (RR 4.6.1.g), and the bounds
-  of a declarer in parentheses, `(1 : 3) INT x` (RR 9.4.1, style ii).
+- [later] Three legal forms are refused: `FLEX M x` with an indication `M` for a mode of rows (RR 4.6.1.g); the bounds
+  of a declarer in parentheses, `(1 : 3) INT x` (RR 9.4.1, style ii); and rows of different modes beside a `SKIP` as the
+  operand of `LWB`, `UPB` or `ELEMS` (RR 10.2.3.1.a, 3.2.1.e; `tests/run/fail_strong_only_rows.a68`).
 - [later] A conformity clause whose specifiers name two spellings of one mode (`PROC (STRING) VOID`, `PROC ([] CHAR)
   VOID`) never chooses the second: a warning for a specifier no value can reach (X225's review, F3).
 - [Beta 2] Under `--gnu`, `ANDTH` and `OREL` differ from GNU Algol 68's, where every operator binds more tightly and the second

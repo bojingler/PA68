@@ -1,0 +1,18 @@
+COMMENT fail_strong_only_rows - the operand of LWB, UPB and ELEMS is of a united mode (ROWS, RR 10.2.3.1.a).  A row beside it in a clause gives the others that mode, in which no
+  display stands (RR 3.3.1.d; E-MODE-130), nor a DPAR, nor a DPAR FOR, which yields a row (E-EFF-7, Foundation 5.6): whether the row is a value or a variable, and whether or not
+  a SKIP or a jump stands beside them.  A cast makes each of them a row COMMENT
+BEGIN
+  BOOL yes = FALSE; INT k = 2; [1 : 3] INT a := (1, 2, 3); [] INT r = (4, 5); [, ] REAL z = ((1.0, 2.0), (3.0, 4.0));
+  # beside a value, a variable, a row of other dimensions #
+  INT b = UPB (yes | r | DPAR FOR j TO 3 DO j OD), c = LWB (yes | a | DPAR FOR j TO 3 DO j OD), d = ELEMS (yes | z | DPAR FOR j TO 3 DO j OD), e = 1 UPB (yes | DPAR FOR j TO 3 DO j OD | r);
+  # beside a SKIP too: a display, a vacuum, a DPAR, a DPAR FOR #
+  INT f = UPB CASE k IN r, (1, 2, 3) OUT SKIP ESAC, g = UPB CASE k IN r, () OUT SKIP ESAC, h = UPB CASE k IN r, DPAR (1, 2) OUT SKIP ESAC, i = UPB CASE k IN r, DPAR FOR j TO 3 DO j OD OUT SKIP ESAC;
+  INT l = UPB (yes | SKIP |: k = 2 | (1, 2) | a), m = 1 LWB (yes | r |: k = 2 | GOTO out | DPAR FOR j TO 3 DO j OD);
+  # every DPAR FOR is told, of the displays the first #
+  INT n = UPB CASE k IN r, DPAR FOR j TO 3 DO j OD, (1, 2), DPAR FOR j TO 4 DO j OD OUT (3, 4) ESAC;
+  # legal by the Report, in which a SKIP is of any mode, and not taken yet: rows of different modes beside a SKIP (E-MODE-112, E-MODE-127) #
+  INT t = UPB CASE k IN r, z OUT SKIP ESAC;
+  # and these stand #
+  INT o = UPB (yes | r | [] INT (DPAR FOR j TO 3 DO j OD)), p = UPB CASE k IN r, [] INT (1, 2, 3) OUT SKIP ESAC, q = UPB CASE k IN r, a OUT SKIP ESAC, s = UPB (yes | r | z);
+  out: SKIP
+END

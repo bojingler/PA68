@@ -1,0 +1,19 @@
+COMMENT strong_by_balance - a DPAR, a DPAR FOR and an ASYNC in a clause whose own position is not strong: where another alternative gives the clause its mode, they stand in a strong
+  position (RR 3.2.1.e, Foundation 2.6) and are accepted, however deep the alternative that gives it lies COMMENT
+BEGIN
+  BOOL yes := TRUE, no := FALSE; INT k := 2; [1 : 3] INT a := (1, 2, 3); [] INT r = (4, 5); FUT INT f = ASYNC (10);
+  PROC show = (INT x) VOID: print ((" ", whole (x, 0))); PRIO WITH = 5;
+  OP WITH = (FUT INT x) INT: AWAIT x, WITH = ([] INT x) INT: x[1] + x[UPB x], WITH = (INT x, FUT INT y) INT: x + AWAIT y;
+  # an operand #
+  show (AWAIT (no | f | ASYNC (k + 1))); show (AWAIT (yes | f | ASYNC (k + 1))); show (WITH (no | f | ASYNC (k + 2))); show (WITH (no | r | DPAR (k, 7))); show (WITH (no | r | DPAR FOR j TO 4 DO j * j OD));
+  show (k WITH (no | f | ASYNC (k))); print (new_line);
+  # a primary #
+  show ((no | r | DPAR (k + 4, 7))[1]); show ((no | r | DPAR FOR j TO 4 DO j * j OD)[3]); show ((no | r | DPAR (k + 4, 7))[@ 5][6]); print (new_line);
+  # the alternative that gives the mode deeper than the construct, behind it, and before EXIT #
+  show (AWAIT (no | ASYNC (1) |: no | ASYNC (2) | (no | ASYNC (3) | f))); show (AWAIT (yes | (no | ASYNC (1) | ASYNC (21)) | f)); show (AWAIT CASE k IN ASYNC (30), ASYNC (31) OUT f ESAC);
+  show (AWAIT BEGIN IF yes THEN GOTO last FI; ASYNC (40) EXIT last: f END); show (AWAIT (no | f |: no | SKIP | ASYNC (50))); print (new_line);
+  # a cast gives it wherever none of the alternatives does #
+  show (AWAIT FUT INT (yes | ASYNC (60) | ASYNC (61))); show (UPB [] INT (no | DPAR (1, 2) | DPAR FOR j TO 9 DO j OD)); show (UPB (no | r | [] INT (DPAR FOR j TO 8 DO j OD))); print (new_line);
+  # a SKIP beside rows is no display: the operand of UPB takes it #
+  show (UPB CASE k IN r, a OUT SKIP ESAC); show (LWB (no | SKIP |: yes | r | a)); print (new_line)
+END

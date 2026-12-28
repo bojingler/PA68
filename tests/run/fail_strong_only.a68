@@ -1,0 +1,57 @@
+COMMENT fail_strong_only - a DPAR, a DPAR FOR and an ASYNC stand in strong positions only (E-EFF-7, Foundation 5.3.4, 5.5, 5.6, 5.8).  In every other position that is all
+  that is said, once at each of them, and nothing of what follows from it: neither the operator, the balance or the enquiry that comes to no mode, nor what stands
+  inside the construct and gets no mode from it COMMENT
+BEGIN
+  BOOL yes = TRUE; INT k := 1; [1 : 3] INT a := (1, 2, 3); PRIO WITH = 5;
+  OP WITH = (INT x, FUT INT f) INT: 1, WITH = (INT x, [] INT f) INT: 2, WITH = (FUT INT f) INT: 3, WITH = ([] INT f) INT: 4;
+  BEGIN # an operand: of an operator that would take the mode, of one that would not, of those the language knows itself #
+    INT b = 1 + (ASYNC (2)), c = (DPAR (1, 2)) + 1, d = ABS (DPAR FOR j TO 3 DO j OD);
+    INT e = AWAIT (ASYNC (2)), f = AWAIT (DPAR (1, 2)), g = AWAIT DPAR FOR j TO 3 DO j OD;
+    INT h = WITH (ASYNC (2)), i = 1 WITH (DPAR (1, 2)), l = 1 WITH DPAR FOR j TO 3 DO j OD;
+    INT m = UPB (ASYNC (2)), n = 1 LWB DPAR (1, 2), o = ELEMS (DPAR FOR j TO 3 DO j OD), p = UPB BEGIN INT z = 1; DPAR (z, 2) END;
+    INT q = (ASYNC (2)) + (DPAR (1, 2)); INT r = SNAPSHOT (ASYNC (2));
+    SKIP
+  END;
+  BEGIN # a primary, a secondary #
+    INT b = (ASYNC (2))[1], c = DPAR (1, 2)[1]; [] INT d = (DPAR FOR j TO 3 DO j OD)[2 : 3];
+    INT e = (ASYNC (2)) (1), f = (DPAR (1, 2)) (1), g = (DPAR FOR j TO 3 DO j OD) (1);
+    REAL h = re OF (ASYNC (2)), i = im OF DPAR (1, 2), l = re OF (DPAR FOR j TO 3 DO j OD);
+    SKIP
+  END;
+  BEGIN # an enquiry, in words and with strokes #
+    IF ASYNC (yes) THEN SKIP FI; IF NOT yes THEN SKIP ELIF DPAR (yes, yes) THEN SKIP FI; WHILE DPAR FOR j TO 3 DO yes OD DO SKIP OD;
+    INT b = (ASYNC (yes) | 1 | 2), c = (DPAR (yes, yes) | 1 | 2), d = (DPAR FOR j TO 3 DO yes OD | 1 | 2);
+    CASE ASYNC (1) IN SKIP, SKIP ESAC; CASE DPAR (1, 2) IN SKIP, SKIP ESAC; CASE DPAR FOR j TO 3 DO j OD IN SKIP, SKIP ESAC;
+    CASE ASYNC (1) IN (INT i): SKIP, (CHAR c): SKIP ESAC; CASE DPAR (1, 2) IN (INT i): SKIP, (CHAR c): SKIP ESAC; CASE DPAR FOR j TO 3 DO j OD IN (INT i): SKIP ESAC;
+    INT e = (ASYNC (1) | 5, 6 | 7), f = (DPAR (1, 2) | (INT i): i, (CHAR c): 1 | 2);
+    SKIP
+  END;
+  BEGIN # subscripts, bounds, the head of a loop, a replicator #
+    INT b = a[ASYNC (1)], c = a[DPAR (1, 2)], d = a[DPAR FOR j TO 3 DO j OD]; [] INT e = a[ASYNC (1) : DPAR (1, 2)], f = a[@ DPAR FOR j TO 3 DO j OD];
+    [1 : ASYNC (3)] INT g; [DPAR (1, 2) : 9] INT h; REF [] INT i = HEAP [1 : DPAR FOR j TO 3 DO j OD] INT;
+    FOR j FROM ASYNC (1) BY DPAR (1, 2) TO DPAR FOR l TO 3 DO l OD DO SKIP OD; [] INT m = DPAR FOR j TO ASYNC (3) DO j OD;
+    FORMAT n = $ n (ASYNC (3)) d, n (DPAR (1, 2)) d, n (DPAR FOR j TO 3 DO j OD) d $;
+    SKIP
+  END;
+  BEGIN # a destination, the side of an identity relation that is to give the mode #
+    (ASYNC (1)) := 3; (DPAR (1, 2)) := 3; (DPAR FOR j TO 3 DO j OD) := 3;
+    BOOL b = (ASYNC (1)) IS k, c = NIL IS (DPAR (1, 2)), d = (DPAR FOR j TO 3 DO j OD) IS k;
+    SKIP
+  END;
+  BEGIN # where a value is voided, and where a declaration takes its mode from its source #
+    ASYNC (1); DPAR (1, 2); DPAR FOR j TO 3 DO j OD; TO 1 DO ASYNC (1) OD; VOID (DPAR (1, 2)); PAR (SKIP, DPAR FOR j TO 3 DO j OD); IF yes THEN ASYNC (1) ELSE DPAR (1, 2) FI;
+    PROC b = ASYNC (1); PROC c = DPAR (1, 2); PROC d = DPAR FOR j TO 3 DO j OD;
+    SKIP
+  END;
+  BEGIN # clauses in which no alternative has a mode: said at each construct, and of a SKIP or a display beside it nothing #
+    INT b = AWAIT (yes | ASYNC (1) | ASYNC (2)), c = UPB (yes | DPAR (1, 2) | DPAR FOR j TO 3 DO j OD), d = (yes | DPAR (1, 2) | (3, 4))[1], e = AWAIT (yes | SKIP | ASYNC (1));
+    INT f = AWAIT (yes | (yes | ASYNC (1) | ASYNC (2)) | BEGIN SKIP; ASYNC (3) END); INT g = (CASE k IN ASYNC (1), DPAR (1, 2) OUT SKIP ESAC) + 1;
+    SKIP
+  END;
+  BEGIN # what stands inside gets no mode either: of the display, the vacuum, the SKIP and the inner constructs nothing is said #
+    INT b = AWAIT (ASYNC (1, 2)), c = AWAIT (ASYNC ()), d = AWAIT (ASYNC (SKIP)), e = AWAIT (ASYNC DPAR (1, 2)), f = AWAIT (ASYNC (yes | (1, 2) | ()));
+    INT g = UPB (DPAR ((1, 2), ASYNC (1))), h = UPB (DPAR FOR j TO 3 DO (j, j) OD), i = UPB (DPAR FOR j TO 3 DO DPAR FOR l TO 2 DO l OD OD);
+    SKIP
+  END;
+  SKIP
+END

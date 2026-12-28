@@ -1,7 +1,6 @@
 > > input 2:1:123: error F-division-by-zero: integral division by zero in task main
 > input 2:1:8: error E-ID-2: identifier y is not declared
 > input 2:1:1: error E-ID-1: mode indication PAIR is not declared
-input 2:1:12: error E-MODE-130: a collateral clause cannot yield ?
 > input 2:1:14: error E-SYN-29: enclosed clause expected after the declarer of a cast
 input 2:1:14: error E-SYN-10: expected ) but found int
 input 2:1:14: error E-SYN-20: unexpected int after a unit

@@ -405,7 +405,9 @@ DEF
     PROC effects_collateral = (INT n) VOID:
       IF aux OF nodes[n] /= coll_dpar THEN effects_default (n)
       ELSE INT m = mode_of_unit[n];
-           IF kind (m) /= mk_void AND NOT shareable_mode (m) THEN error (n, "E-EFF-6", "the result of DPAR, " + sp (m) + ", is not shareable") FI;
+           IF (kind (m) = mk_row OR kind (m) = mk_struct) AND NOT shareable_mode (m) THEN   # (of another mode it is none: the coercer has said so) #
+             error (n, "E-EFF-6", "the result of DPAR, " + sp (m) + ", is not shareable")
+           FI;
            COMMENT (M2e) a unit that is itself a routine text and yields the routine is walked as the text it is: its task
              only makes the routine value (lower.a68, `text_unit_of`), and the node is the text's body, not a DPAR body as
              well (as both it lay in itself).  (X258) So is a text that is called there where the unit's place requires a

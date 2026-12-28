@@ -7,6 +7,12 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-28
 
+- **X284**: a `DPAR`, a `DPAR FOR` or an `ASYNC` in a position that is not strong is `E-EFF-7`, the code the Foundation gives
+  it, in every such position and as the one message about it. As an operand, a primary or an enquiry it had other codes,
+  up to three at a time (`AWAIT (ASYNC (2))` was `E-MODE-112` and `E-MODE-126`).
+- **X284**, refused where it ran: a display, a `DPAR` or a `DPAR FOR` as an alternative of the operand of `LWB`, `UPB` or
+  `ELEMS`, as in `UPB CASE k IN row, (1, 2, 3) OUT SKIP ESAC`. That operand is of a united mode, which none of them yields. The
+  first two passed only beside a `SKIP` or a jump, a `DPAR FOR` also beside a row value. A cast makes each of them a row.
 - **X280f**: what the Report leaves open and no document said has its sentence in `spec/manifest.md`: a loop ends behind
   the last integer; of several specifications that take a value the first is chosen; every trim makes a name of its own;
   `XOR` and `ELEMS` are ours; monadic operators may end in `:=` or `=:`; a pragmat that is passed over may be given a

@@ -343,7 +343,7 @@ routine text is one of mode `PURE PROC` (Foundation §6.2).
 | `E-EFF-4` | **a routine not known to be pure that is called, applied or handed on in a body or a pure routine text, or a variable of the standard environment or a hole onto C there**: [cases](diagnostics/bodies.md#e-eff-4) | effects | `tests/effects/boundscall.a68` |
 | `E-EFF-5` | **a `PAR` clause inside a body or a pure routine text**, or as the clause after `ASYNC` (Foundation §5.8) | effects | `tests/effects/rejected.a68` |
 | `E-EFF-6` | **the result of a `DPAR`, a `DPAR FOR` or an `ASYNC` is not shareable** | effects | `tests/effects/rejected.a68` |
-| `E-EFF-7` | **a `DPAR`, a `DPAR FOR` or an `ASYNC` where no strong position gives its mode, or a `DPAR` that is voided** (Foundation §5.5) | coercion | `tests/effects/rejected.a68` |
+| `E-EFF-7` | **a `DPAR`, a `DPAR FOR` or an `ASYNC` where no strong position gives its mode, or a `DPAR` that is voided** (Foundation §5.3.4, §5.5): [where they may stand](diagnostics/bodies.md#e-eff-7) | coercion | `tests/run/fail_strong_only.a68` |
 | `E-EFF-8` | **`FUT VOID`** (Foundation §2.13.2), told at the declarer that writes it | modes | `tests/run/fail_fut_codes.a68` |
 | `E-EFF-9` | **an access clause that invokes a module inside a body or a pure routine text** | effects | `tests/mod/invoke_refused.a68` |
 | `E-EFF-100` | **a mode declared outside an `ASYNC` clause or a pure routine text and applied inside it, a bound of which is elaborated as a routine of its own**: [which bounds, and what to write](diagnostics/bodies.md#e-eff-100) | effects | `tests/run/fail_bound_body.a68` |

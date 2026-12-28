@@ -1,0 +1,15 @@
+fail_strong_only_rows.a68:7:31: error E-EFF-7: DPAR FOR yields a row, and not the united mode of the operand of UPB (ROWS, RR 10.2.3.1.a): a cast makes it one
+fail_strong_only_rows.a68:7:76: error E-EFF-7: DPAR FOR yields a row, and not the united mode of the operand of LWB (ROWS, RR 10.2.3.1.a): a cast makes it one
+fail_strong_only_rows.a68:7:123: error E-EFF-7: DPAR FOR yields a row, and not the united mode of the operand of ELEMS (ROWS, RR 10.2.3.1.a): a cast makes it one
+fail_strong_only_rows.a68:7:166: error E-EFF-7: DPAR FOR yields a row, and not the united mode of the operand of UPB (ROWS, RR 10.2.3.1.a): a cast makes it one
+fail_strong_only_rows.a68:9:29: error E-MODE-130: a collateral clause cannot yield the united mode of the operand of UPB (ROWS, RR 10.2.3.1.a): a cast makes it a row
+fail_strong_only_rows.a68:9:74: error E-MODE-130: a collateral clause cannot yield the united mode of the operand of UPB (ROWS, RR 10.2.3.1.a): a cast makes it a row
+fail_strong_only_rows.a68:9:119: error E-MODE-130: a collateral clause cannot yield the united mode of the operand of UPB (ROWS, RR 10.2.3.1.a): a cast makes it a row
+fail_strong_only_rows.a68:9:166: error E-EFF-7: DPAR FOR yields a row, and not the united mode of the operand of UPB (ROWS, RR 10.2.3.1.a): a cast makes it one
+fail_strong_only_rows.a68:10:39: error E-MODE-130: a collateral clause cannot yield the united mode of the operand of UPB (ROWS, RR 10.2.3.1.a): a cast makes it a row
+fail_strong_only_rows.a68:10:97: error E-EFF-7: DPAR FOR yields a row, and not the united mode of the operand of LWB (ROWS, RR 10.2.3.1.a): a cast makes it one
+fail_strong_only_rows.a68:12:33: error E-EFF-7: DPAR FOR yields a row, and not the united mode of the operand of UPB (ROWS, RR 10.2.3.1.a): a cast makes it one
+fail_strong_only_rows.a68:12:54: error E-MODE-130: a collateral clause cannot yield the united mode of the operand of UPB (ROWS, RR 10.2.3.1.a): a cast makes it a row
+fail_strong_only_rows.a68:12:66: error E-EFF-7: DPAR FOR yields a row, and not the united mode of the operand of UPB (ROWS, RR 10.2.3.1.a): a cast makes it one
+fail_strong_only_rows.a68:14:15: error E-MODE-112: the alternatives cannot be balanced: [] INT, [,] REAL, a display or hip
+fail_strong_only_rows.a68:14:11: error E-MODE-127: no declaration of operator UPB applies to a balance of [] INT, [,] REAL, a balance of a display or hip

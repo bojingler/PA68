@@ -1,0 +1,91 @@
+fail_strong_only.a68:8:18: error E-EFF-7: ASYNC needs a strong position of a FUT mode
+fail_strong_only.a68:8:41: error E-EFF-7: DPAR needs a strong position of a row or a structure mode
+fail_strong_only.a68:8:67: error E-EFF-7: DPAR FOR needs a strong position of a row mode
+fail_strong_only.a68:9:20: error E-EFF-7: ASYNC needs a strong position of a FUT mode
+fail_strong_only.a68:9:49: error E-EFF-7: DPAR needs a strong position of a row or a structure mode
+fail_strong_only.a68:9:72: error E-EFF-7: DPAR FOR needs a strong position of a row mode
+fail_strong_only.a68:10:19: error E-EFF-7: ASYNC needs a strong position of a FUT mode
+fail_strong_only.a68:10:49: error E-EFF-7: DPAR needs a strong position of a row or a structure mode
+fail_strong_only.a68:10:73: error E-EFF-7: DPAR FOR needs a strong position of a row mode
+fail_strong_only.a68:11:18: error E-EFF-7: ASYNC needs a strong position of a FUT mode
+fail_strong_only.a68:11:46: error E-EFF-7: DPAR needs a strong position of a row or a structure mode
+fail_strong_only.a68:11:69: error E-EFF-7: DPAR FOR needs a strong position of a row mode
+fail_strong_only.a68:11:121: error E-EFF-7: DPAR needs a strong position of a row or a structure mode
+fail_strong_only.a68:12:14: error E-EFF-7: ASYNC needs a strong position of a FUT mode
+fail_strong_only.a68:12:34: error E-EFF-7: DPAR needs a strong position of a row or a structure mode
+fail_strong_only.a68:12:60: error E-EFF-7: ASYNC needs a strong position of a FUT mode
+fail_strong_only.a68:16:14: error E-EFF-7: ASYNC needs a strong position of a FUT mode
+fail_strong_only.a68:16:39: error E-EFF-7: DPAR needs a strong position of a row or a structure mode
+fail_strong_only.a68:16:66: error E-EFF-7: DPAR FOR needs a strong position of a row mode
+fail_strong_only.a68:17:14: error E-EFF-7: ASYNC needs a strong position of a FUT mode
+fail_strong_only.a68:17:41: error E-EFF-7: DPAR needs a strong position of a row or a structure mode
+fail_strong_only.a68:17:63: error E-EFF-7: DPAR FOR needs a strong position of a row mode
+fail_strong_only.a68:18:21: error E-EFF-7: ASYNC needs a strong position of a FUT mode
+fail_strong_only.a68:18:49: error E-EFF-7: DPAR needs a strong position of a row or a structure mode
+fail_strong_only.a68:18:72: error E-EFF-7: DPAR FOR needs a strong position of a row mode
+fail_strong_only.a68:22:8: error E-EFF-7: ASYNC needs a strong position of a FUT mode
+fail_strong_only.a68:22:66: error E-EFF-7: DPAR needs a strong position of a row or a structure mode
+fail_strong_only.a68:22:101: error E-EFF-7: DPAR FOR needs a strong position of a row mode
+fail_strong_only.a68:23:14: error E-EFF-7: ASYNC needs a strong position of a FUT mode
+fail_strong_only.a68:23:47: error E-EFF-7: DPAR needs a strong position of a row or a structure mode
+fail_strong_only.a68:23:77: error E-EFF-7: DPAR FOR needs a strong position of a row mode
+fail_strong_only.a68:24:10: error E-EFF-7: ASYNC needs a strong position of a FUT mode
+fail_strong_only.a68:24:51: error E-EFF-7: DPAR needs a strong position of a row or a structure mode
+fail_strong_only.a68:24:87: error E-EFF-7: DPAR FOR needs a strong position of a row mode
+fail_strong_only.a68:25:10: error E-EFF-7: ASYNC needs a strong position of a FUT mode
+fail_strong_only.a68:25:70: error E-EFF-7: DPAR needs a strong position of a row or a structure mode
+fail_strong_only.a68:25:125: error E-EFF-7: DPAR FOR needs a strong position of a row mode
+fail_strong_only.a68:26:14: error E-EFF-7: ASYNC needs a strong position of a FUT mode
+fail_strong_only.a68:26:48: error E-EFF-7: DPAR needs a strong position of a row or a structure mode
+fail_strong_only.a68:30:15: error E-EFF-7: ASYNC needs a strong position of a FUT mode
+fail_strong_only.a68:30:39: error E-EFF-7: DPAR needs a strong position of a row or a structure mode
+fail_strong_only.a68:30:58: error E-EFF-7: DPAR FOR needs a strong position of a row mode
+fail_strong_only.a68:30:92: error E-EFF-7: ASYNC needs a strong position of a FUT mode
+fail_strong_only.a68:30:110: error E-EFF-7: DPAR needs a strong position of a row or a structure mode
+fail_strong_only.a68:30:131: error E-EFF-7: DPAR FOR needs a strong position of a row mode
+fail_strong_only.a68:31:10: error E-EFF-7: ASYNC needs a strong position of a FUT mode
+fail_strong_only.a68:31:35: error E-EFF-7: DPAR needs a strong position of a row or a structure mode
+fail_strong_only.a68:31:83: error E-EFF-7: DPAR FOR needs a strong position of a row mode
+fail_strong_only.a68:32:16: error E-EFF-7: ASYNC needs a strong position of a FUT mode
+fail_strong_only.a68:32:35: error E-EFF-7: DPAR needs a strong position of a row or a structure mode
+fail_strong_only.a68:32:49: error E-EFF-7: DPAR FOR needs a strong position of a row mode
+fail_strong_only.a68:32:105: error E-EFF-7: ASYNC needs a strong position of a FUT mode
+fail_strong_only.a68:33:21: error E-EFF-7: ASYNC needs a strong position of a FUT mode
+fail_strong_only.a68:33:44: error E-EFF-7: DPAR needs a strong position of a row or a structure mode
+fail_strong_only.a68:33:62: error E-EFF-7: DPAR FOR needs a strong position of a row mode
+fail_strong_only.a68:37:6: error E-EFF-7: ASYNC needs a strong position of a FUT mode
+fail_strong_only.a68:37:30: error E-EFF-7: DPAR needs a strong position of a row or a structure mode
+fail_strong_only.a68:37:49: error E-EFF-7: DPAR FOR needs a strong position of a row mode
+fail_strong_only.a68:38:15: error E-EFF-7: ASYNC needs a strong position of a FUT mode
+fail_strong_only.a68:38:50: error E-EFF-7: DPAR needs a strong position of a row or a structure mode
+fail_strong_only.a68:38:68: error E-EFF-7: DPAR FOR needs a strong position of a row mode
+fail_strong_only.a68:42:5: error E-EFF-7: ASYNC needs a strong position of a FUT mode
+fail_strong_only.a68:42:22: error E-EFF-7: DPAR in a void position has no language-visible effect
+fail_strong_only.a68:42:34: error E-EFF-7: DPAR FOR needs a strong position of a row mode
+fail_strong_only.a68:42:62: error E-EFF-7: ASYNC needs a strong position of a FUT mode
+fail_strong_only.a68:42:88: error E-EFF-7: DPAR in a void position has no language-visible effect
+fail_strong_only.a68:42:112: error E-EFF-7: DPAR FOR needs a strong position of a row mode
+fail_strong_only.a68:42:145: error E-EFF-7: ASYNC needs a strong position of a FUT mode
+fail_strong_only.a68:42:166: error E-EFF-7: DPAR in a void position has no language-visible effect
+fail_strong_only.a68:43:14: error E-EFF-7: ASYNC needs a strong position of a FUT mode
+fail_strong_only.a68:43:40: error E-EFF-7: DPAR needs a strong position of a row or a structure mode
+fail_strong_only.a68:43:61: error E-EFF-7: DPAR FOR needs a strong position of a row mode
+fail_strong_only.a68:47:26: error E-EFF-7: ASYNC needs a strong position of a FUT mode
+fail_strong_only.a68:47:38: error E-EFF-7: ASYNC needs a strong position of a FUT mode
+fail_strong_only.a68:47:71: error E-EFF-7: DPAR needs a strong position of a row or a structure mode
+fail_strong_only.a68:47:84: error E-EFF-7: DPAR FOR needs a strong position of a row mode
+fail_strong_only.a68:47:122: error E-EFF-7: DPAR needs a strong position of a row or a structure mode
+fail_strong_only.a68:47:166: error E-EFF-7: ASYNC needs a strong position of a FUT mode
+fail_strong_only.a68:48:33: error E-EFF-7: ASYNC needs a strong position of a FUT mode
+fail_strong_only.a68:48:45: error E-EFF-7: ASYNC needs a strong position of a FUT mode
+fail_strong_only.a68:48:70: error E-EFF-7: ASYNC needs a strong position of a FUT mode
+fail_strong_only.a68:48:105: error E-EFF-7: ASYNC needs a strong position of a FUT mode
+fail_strong_only.a68:48:122: error E-EFF-7: DPAR needs a strong position of a row or a structure mode
+fail_strong_only.a68:52:20: error E-EFF-7: ASYNC needs a strong position of a FUT mode
+fail_strong_only.a68:52:46: error E-EFF-7: ASYNC needs a strong position of a FUT mode
+fail_strong_only.a68:52:68: error E-EFF-7: ASYNC needs a strong position of a FUT mode
+fail_strong_only.a68:52:94: error E-EFF-7: ASYNC needs a strong position of a FUT mode
+fail_strong_only.a68:52:125: error E-EFF-7: ASYNC needs a strong position of a FUT mode
+fail_strong_only.a68:53:24: error E-EFF-7: DPAR needs a strong position of a row or a structure mode
+fail_strong_only.a68:53:59: error E-EFF-7: DPAR FOR needs a strong position of a row mode
+fail_strong_only.a68:53:99: error E-EFF-7: DPAR FOR needs a strong position of a row mode

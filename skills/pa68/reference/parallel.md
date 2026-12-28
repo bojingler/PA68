@@ -73,7 +73,9 @@ BEGIN INT n := 0; PAR (n := 1); SKIP END
   `ASYNC` needs a position that gives its mode, a declaration of the future:
   `AWAIT ASYNC (...)` is refused. The declarer after `FUT` is formal, as a parameter's
   is: `FUT STRING` is `FUT [] CHAR`, and `FUT [1 : 3] INT` is `E-SYN-55` wherever it stands.
-- All three stand in strong positions only, never voided (`E-EFF-7`): they make a value, or nothing.
+- All three stand in strong positions only, never voided (`E-EFF-7`): they make a value, or nothing. An operand, the
+  row in front of a subscript and a condition are no such positions: give the value a name first, or write a cast, as in
+  `UPB [] INT (DPAR FOR i TO n DO i OD)`.
 - A future that nobody gave a computation (`SKIP` in a `FUT` position, a `FUT` variable, field or element never
   assigned) is completed with an undefined value: it may be held, assigned and handed on, and `AWAIT` of it fails
   at once with `F-undefined-value` ("awaiting an undefined future"), as the call of a routine nobody assigned does.
