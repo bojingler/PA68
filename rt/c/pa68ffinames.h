@@ -197,6 +197,7 @@ static const char *const pa_ffi_runtime_names[] = {
   "pa_sched_lost_home",
   "pa_sched_moves",
   "pa_sched_moves_home",
+  "pa_sched_moves_loop",
   "pa_sched_moves_tagged",
   "pa_sched_note",
   "pa_sched_offered_on_host",

@@ -539,5 +539,7 @@ void pa_sched_bodies(int runner);   /* (V7b) the placing device runs bodies: a c
 void pa_sched_note(const char *fmt, ...) __attribute__((format(printf, 1, 2)));   /* (X177f) a line of the layer's in the scheduler's log */
 void pa_sched_log_end(const char *why);   /* (X196) an end of the run (why: exit, lost, abort): the log's last line, nothing behind it */
 double pa_sched_moves_tagged(const pa_vec_device *d, const pa_sched_range *w, int nw, double *home, long tag);   /* (X177f) pa_sched_moves, and its line */
+double pa_sched_moves_loop(const pa_vec_device *d, const pa_sched_range *w, int nw, double *home, double *back, long tag);   /* (V8h2b) the same for a loop, and in *back the way home of the rows
+                                                                            that would move in now and that the program's own code reads, by the compiler's record of the generator */
 void pa_x_vec_after_collection(void);                                  /* the end of every collection (pa68main.c) */
 #endif

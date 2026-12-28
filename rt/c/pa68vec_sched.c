@@ -828,16 +828,17 @@ static int send_home(int dev, sunit *u, const pa_sched_range *w, int nw, long co
 /* the device's time for the moves of a computation's working set as the plan would make them, and the host's for bringing
    home what lies on the device (prefetches, not faults); -1 where a rate is not known */
 static void w_text(char *ws, size_t cap, const pa_sched_range *w, int nw);
-static double moves_of(const pa_vec_device *d, const pa_sched_range *w, int nw, double *home, long tag);
-double pa_sched_moves(const pa_vec_device *d, const pa_sched_range *w, int nw, double *home) { return moves_of(d, w, nw, home, 0); }
+static double moves_of(const pa_vec_device *d, const pa_sched_range *w, int nw, double *home, double *back, long tag);
+double pa_sched_moves(const pa_vec_device *d, const pa_sched_range *w, int nw, double *home) { return moves_of(d, w, nw, home, NULL, 0); }
 /* (X177f) the same, and its line (moves tag=T): a division's model reads it, and sched-check makes it again from the beliefs */
-double pa_sched_moves_tagged(const pa_vec_device *d, const pa_sched_range *w, int nw, double *home, long tag) { return moves_of(d, w, nw, home, tag); }
-static double moves_of(const pa_vec_device *d, const pa_sched_range *w, int nw, double *home, long tag) {
+double pa_sched_moves_tagged(const pa_vec_device *d, const pa_sched_range *w, int nw, double *home, long tag) { return moves_of(d, w, nw, home, NULL, tag); }
+double pa_sched_moves_loop(const pa_vec_device *d, const pa_sched_range *w, int nw, double *home, double *back, long tag) { return moves_of(d, w, nw, home, back, tag); }
+static double moves_of(const pa_vec_device *d, const pa_sched_range *w, int nw, double *home, double *back, long tag) {
   lock_mu();
-  int dev = sched_dev_of(d); double t = 0, h = 0;
+  int dev = sched_dev_of(d); double t = 0, h = 0, b = 0;
   if (dev < 0 || devs[dev].move_in_bw <= 0 || devs[dev].move_out_bw <= 0) {
     if (tag) say("moves tag=%ld dev=%d none", tag, dev);
-    unlock_mu(); *home = -1; return -1;
+    unlock_mu(); *home = -1; if (back) *back = 0; return -1;
   }
   for (int k = 0; k < nw; k++) {
     sarena *r; size_t g0, g1;
@@ -849,8 +850,10 @@ static double moves_of(const pa_vec_device *d, const pa_sched_range *w, int nw, 
     else if (off) t += devs[dev].move_lat + (double)off / (u && u->fresh && devs[dev].fresh_bw > 0 ? devs[dev].fresh_bw : devs[dev].move_in_bw);   /* (V9e: pages nobody has touched) */
     else if (u && u->unsure) t += devs[dev].move_lat;   /* (V9e: asked for all the same) */
     if (on) h += devs[dev].move_lat + (double)on / devs[dev].move_out_bw;
+    if (off && back && !w[k].writes) { const sunit *u = unit_at((uintptr_t)w[k].p); const ssite *x = u ? site_of(u->site) : NULL; if (x && x->known && x->reads > 0) b += devs[dev].move_lat + (double)off / devs[dev].move_out_bw; }
   }
-  if (tag && logging) { char ws[W_TEXT]; w_text(ws, sizeof ws, w, nw); say("moves tag=%ld dev=%d w=%s t=%.17g home=%.17g", tag, dev, ws, t, h); }
+  if (back) *back = b;
+  if (tag && logging) { char ws[W_TEXT]; w_text(ws, sizeof ws, w, nw); if (back) say("moves tag=%ld dev=%d w=%s t=%.17g home=%.17g back=%.17g", tag, dev, ws, t, h, b); else say("moves tag=%ld dev=%d w=%s t=%.17g home=%.17g", tag, dev, ws, t, h); }
   unlock_mu();
   *home = h; return t;
 }

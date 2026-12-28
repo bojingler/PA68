@@ -2060,7 +2060,7 @@ static int bring_marked(int i, long comp, const char *res, int64_t es, const int
    no block, and a row lent to a body is written by nobody before the loop has ended (X82); a launch the layer gives up keeps their blocks
    (keep_body).  What of them lies on a device comes home first, by moves of the loop's own that the model has charged: the copies would take it
    by the host's faults, a granule each.  And the launch's buffers count against the device's budget, beside the granules the scheduler keeps there */
-typedef struct { int way, pays, why; double alone, t, count; int64_t bytes; } body_offer;   /* what a device offers: pays: it can have the loop; alone the launch and the iterations, t with the moves (-1 not known), count the iterations by the rates alone (without a floor), bytes the memory of its own that the launch takes */
+typedef struct { int way, pays, why; double alone, t, back, count; int64_t bytes; } body_offer;   /* what a device offers: pays: it can have the loop; alone the launch and the iterations, t with the moves (-1 not known), back the way home of the rows that move in and that the program reads, count the iterations by the rates alone (without a floor), bytes the memory of its own that the launch takes */
 typedef struct {
   pa_dpar_for_args *a; const pa_vecbody *dev; int64_t done, n, packed; double ns_each, th, homes; void *row; const void *desc; int64_t **marks, *count;
   const char *lo[PA_VECBODY_FIELDS]; int64_t bytes[PA_VECBODY_FIELDS], packed_at[PA_VECBODY_FIELDS]; int32_t dom[PA_VECBODY_FIELDS + 1];
@@ -2120,7 +2120,7 @@ static int rows_home(const body_job *j, int *lost) {
 static void body_look(int i, const body_job *j, body_offer *o) {   /* what device i offers the loop */
   const pa_vecbody *dev = j->dev; pa_vec_device *d = &devices[i]; int64_t record = dev->record_bytes > 0 ? dev->record_bytes : 0, rbytes = (int64_t)j->w[j->nw - 1].n;
   double mv = 0.0;
-  o->pays = 0; o->t = o->alone = -1.0; o->count = INFINITY; o->bytes = 0;
+  o->pays = 0; o->back = 0; o->t = o->alone = -1.0; o->count = INFINITY; o->bytes = 0;
   if (o->way == WAY_NONE) { o->why = B_UNREACHABLE; return; }
   /* (V9a) the memory of its own that the launch takes, as the driver gives it (by 256 bytes): the buffers, the argument record where the device
      reads a copy of it, and what the backend adds (the marks) */
@@ -2130,7 +2130,7 @@ static void body_look(int i, const body_job *j, body_offer *o) {   /* what devic
   if (o->way == WAY_COPIES) {   /* (V7c) the copies in and the result's copy home, at the record's rates */
     double cin = device_rates[i].cin, cout = device_rates[i].cout;
     mv = cin > 0 && cout > 0 && j->homes >= 0 ? (double)(j->packed + record) / cin + (double)rbytes / cout + j->homes : -1.0;
-  } else if (shared_domain[i] && !plan_driver) { double home = 0; mv = pa_sched_moves_tagged(d, j->w, j->nw, &home, j->tag); }
+  } else if (shared_domain[i] && !plan_driver) { double home = 0; mv = pa_sched_moves_loop(d, j->w, j->nw, &home, &o->back, j->tag); }
   o->t = body_time(i, dev, j->n, j->ns_each, mv);
   if (o->t >= 0) o->count = (double)j->n * body_each(i, dev, j->ns_each);
   o->alone = body_time(i, dev, j->n, j->ns_each, 0.0);
@@ -2165,10 +2165,10 @@ static int body_choose(body_job *j, const body_offer *o, unsigned fits, unsigned
   pthread_mutex_lock(&load_mu);
   int best = -1, loops = host_loops; double least = 0; int64_t now = clock_ns(); unsigned may = 0;
   for (int i = 0; i < ndevices; i++) { int64_t q = load_quiet(i, now); j->queue[i] = (double)(loads[i].sum > q ? loads[i].sum : q) * 1e-9; }   /* (what stands before each) */
-  j->tried = 0; j->m = 1; j->s[0] = (pa_learn_side){ .side = PA_LEARN_HOST, .alone = j->th * (1 + loops) * PA_LEARN_MARGIN / margin };
+  j->tried = 0; j->m = 1; j->s[0] = (pa_learn_side){ .side = PA_LEARN_HOST, .ahead = (j->homes > 0 ? j->homes : 0) * PA_LEARN_MARGIN / margin, .alone = j->th * (1 + loops) * PA_LEARN_MARGIN / margin };   /* (its rows come home first) */
   for (int i = 0; i < ndevices; i++) if ((fits & ~asked) >> i & 1 && o[i].pays && !devices[i].set_aside) may |= 1u << i;
   for (int i = 0; i < ndevices; i++) if (may >> i & 1) {
-    if (offload == 0) { j->s[j->m++] = (pa_learn_side){ .side = side_of(i, o[i].way), .ahead = j->queue[i] + (o[i].t - o[i].alone), .alone = o[i].alone, .count = o[i].count }; continue; }
+    if (offload == 0) { j->s[j->m++] = (pa_learn_side){ .side = side_of(i, o[i].way), .ahead = j->queue[i] + (o[i].t - o[i].alone) + o[i].back, .alone = o[i].alone, .count = o[i].count }; continue; }
     double at = o[i].t < 0 ? INFINITY : j->queue[i] + o[i].t;   /* (offload=always: a device whose time is not known behind all others) */
     if (best < 0 || at < least || (at == least && o[i].count < o[best].count)) best = i, least = at;
   }
@@ -2620,8 +2620,9 @@ static void next_place(const body_job *j, const body_offer *o, unsigned fits) {
       for (int q = 0; q < j->m; q++) if (j->s[q].side != side_of(p, WAY_COPIES)) s[m++] = j->s[q];
       at = m; s[m++] = (pa_learn_side){ .side = side_of(p, WAY_PLACE), .ahead = j->queue[p], .alone = alone, .count = (double)j->n * body_each(p, j->dev, j->ns_each) };
       want = pa_learn_choose(&learnt, j->dev, j->loop, j->a->count, s, m, &tried, 1) == at;
-      if (want && nw > 0 && !plan_driver) {   /* (the moves of its rows are asked only where the loop would go there without them) */
-        double home = 0, mv = pa_sched_moves(&devices[p], w, nw, &home); s[at].ahead += mv > 0 ? mv : 0;
+      if (want && !plan_driver) {   /* (the moves of its rows are asked only where the loop would go there without them) */
+        double home = 0, back = 0, mv = pa_sched_moves_loop(&devices[p], w, nw, &home, &back, 0); s[at].ahead += mv > 0 ? mv + back : 0;
+        const size_t rb = (size_t)(j->a->count * j->a->es); int used = 0; double rhome = 0; const void *rp = pa68_gc_next_lying(shared_domain[p], rb, &used); s[at].ahead += pa_sched_result(&devices[p], rp, rb, used, 0, &rhome);   /* (and the result, which would lie there: its granules are counted as well) */
         want = mv >= 0 && pa_learn_choose(&learnt, j->dev, j->loop, j->a->count, s, m, &tried, 1) == at;
       }
     }
@@ -2654,7 +2655,7 @@ static int vec_body(void *args, const pa_vecbody *dev, int64_t done, double ns_e
   for (int k = 0; k < ndevices; k++) if (fits >> k & 1) { o[k].way = body_way(k, j.dom, dev->nfields + 1); copied |= o[k].way == WAY_COPIES; }
   int several = ndevices > 1 && loops_mode != 1 && !plan_driver && __builtin_popcount(fits) > 1 && n > 1;   /* (V9b) */
   if (several) { several = 0; for (int k = 0; k < ndevices; k++) if (fits >> k & 1 && o[k].way != WAY_NONE) several++; several = several > 1; }
-  if (copied || several) j.homes = homes_time(&j);
+  if (copied || several || offload == 0) j.homes = homes_time(&j);   /* (V8h2b: before the host has the loop too) */
   int why = B_UNREACHABLE;   /* where no device takes it: what stood in the way of the one that came nearest to it */
   static const char near[B_N] = { [B_UNREACHABLE] = 1, [B_BUDGET] = 2, [B_UNKNOWN] = 3, [B_HOST] = 4, [B_LONG] = 5 };
   for (int k = 0; k < ndevices; k++) if (fits >> k & 1) {
@@ -2679,7 +2680,7 @@ static int vec_body(void *args, const pa_vecbody *dev, int64_t done, double ns_e
   if (offload == 0 && i < 0) {   /* (V8h) the choice said the host */
     if (!asked) next_place(&j, o, fits);
     int noted = j.m > 1 || pa_learn_place(&learnt, dev, pa_learn_size(a->count), PA_LEARN_LOOP, 0);   /* (a loop that no device can have as its rows lie, but that has been noted: its account goes on) */
-    *turn = (turn_record){ noted ? 1 : 2, dev, j.loop, a->count, j.host_sum, j.host_since, j.k, j.foreseen, 0, 0, (double)n, j.tag, PA_LEARN_HOST, j.tried };
+    *turn = (turn_record){ noted ? 1 : 2, dev, j.loop, a->count, j.host_sum, j.host_since, j.k, j.foreseen, j.homes > 0 ? j.homes : 0, 0, (double)n, j.tag, PA_LEARN_HOST, j.tried };
   }
   if (j.beyond) {   /* (its rows lie on the device that had no room for the loop: the host reads them next) */
     unsigned lost = home_for_host(j.w, j.nw - 1, &j.beyond);

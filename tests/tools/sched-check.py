@@ -184,8 +184,8 @@ class Checker:
                       "conv_1": float(f["conv_1"]), "b32_1": float(f["b32_1"]), "help": lst(f["help"]), "split": float(f["split"]), "split_mode": int(f["split_mode"])}
     def moves_line(self, f, body):
         tag = int(f["tag"])
-        if " none" in body: self.moves_tag[tag] = (-1.0, -1.0); self.moves_dev[(tag, int(f["dev"]))] = (-1.0, -1.0, None); return
-        dev = int(f["dev"]); d = self.devs[dev]; g = d["granule"]; t = h = 0.0
+        if " none" in body: self.moves_tag[tag] = (-1.0, -1.0); self.moves_dev[(tag, int(f["dev"]))] = (-1.0, -1.0, None, 0.0); return
+        dev = int(f["dev"]); d = self.devs[dev]; g = d["granule"]; t = h = back = 0.0
         for p, n, wr in self.ranges(f.get("w", "")):
             if p == 0 or n == 0: continue
             b, a, g0, g1 = self.granules(dev, p, n)
@@ -196,9 +196,12 @@ class Checker:
             if off and u is not None and not u["fresh"] and d["renew"]: t += d["renew_lat"] + float(off) / d["renew_bw"]   # (V9e: without their contents)
             elif off: t += d["move_lat"] + float(off) / (d["fresh"] if u is not None and u["fresh"] and d["fresh"] > 0 else d["move_in"])
             if on: h += d["move_lat"] + float(on) / d["move_out"]
+            read = self.unit_at(p); s = self.site(read["site"], make=False) if read else None
+            if off and not wr and s and s["known"] and s["reads"] > 0: back += d["move_lat"] + float(off) / d["move_out"]   # (V8h2b: what the program reads comes home again)
+        if "back" in f and not close(back, float(f["back"])): self.fail("moves tag=%d: the way home of what the program reads is %r, the line has %s" % (tag, back, f["back"]))
         if not (close(t, float(f["t"])) and close(h, float(f["home"]))):
             self.fail("moves tag=%d: the beliefs say %r and %r, the line %s and %s" % (tag, t, h, f["t"], f["home"]))
-        self.moves_tag[tag] = (t, h); self.moves_dev[(tag, dev)] = (t, h, self.ranges(f.get("w", "")))
+        self.moves_tag[tag] = (t, h); self.moves_dev[(tag, dev)] = (t, h, self.ranges(f.get("w", "")), back)
     def result_line(self, f):   # (V9e) what a result that is not made yet costs the device, where the collector would put it next
         if "p" not in f:
             if int(f["dev"]) >= 0 and self.devs[int(f["dev"])]["move_in"] > 0: self.fail("result tag=%s: the device has a rate for a move" % f["tag"])
@@ -342,13 +345,14 @@ class Checker:
             if D not in of and self.fits(D, L) and D not in L["gone"]: self.fail("choose tag=%d: device %d runs this body, and is not asked" % (tag, D))
         for D in sorted(self.bodyf):
             sd = self.bodyf[D]["sched"]; mine = self.rows_of(w, sd) if sd >= 0 else []
-            if mine and any(c.split(":")[1] == "c" for c in f["of"].split(",")):
+            if mine and (offload == 0 or any(c.split(":")[1] == "c" for c in f["of"].split(","))):   # (V8h2b: they come home before the host has the loop, too)
                 m = self.moves_dev.get((tag + 1, sd))
                 if m is None or (m[2] is not None and m[2] != mine): self.fail("choose tag=%d: the moves home of the rows on device %d were not asked" % (tag, D))
                 homes = -1.0 if homes < 0 or m[1] < 0 else homes + m[1]
         best, least, fewest = -1, 0.0, math.inf; tried = 0; loads = {}
         if int(f["loops"]) != self.on_host: self.fail("choose tag=%d: loops=%s on the pool, the lines before %d" % (tag, f["loops"], self.on_host))
-        sides = [(0, 0.0, th * (1 + self.on_host) * Learnt.MARGIN / margin, 0.0)]
+        away = homes if homes > 0 else 0.0
+        sides = [(0, away * Learnt.MARGIN / margin, th * (1 + self.on_host) * Learnt.MARGIN / margin, 0.0)]
         for c in f["of"].split(","):
             D, how, alone, t, load, quiet, p = c.split(":"); D, alone, t, load, quiet, p = int(D), float(alone), float(t), int(load), int(quiet), int(p)
             b = self.bodyf[D]; sd = b["sched"]; way[D] = how; mv = 0.0
@@ -371,13 +375,13 @@ class Checker:
             at = math.inf if t < 0 else float(max(load, quiet)) * 1e-9 + t
             count = math.inf if t < 0 else L["n"] * self.alone_of(D, L, True)   # (of equal ones the faster by the rates: V8g's floor makes a short loop's times equal)
             loads[D] = (t, alone)
-            if p == 1 and offload == 0: sides.append((1 + 2 * D + (how == "c"), float(max(load, quiet)) * 1e-9 + (t - alone), alone, count))
+            if p == 1 and offload == 0: sides.append((1 + 2 * D + (how == "c"), float(max(load, quiet)) * 1e-9 + (t - alone) + (self.moves_dev[(tag, sd)][3] if how == "p" and sd >= 0 else 0.0), alone, count))
             elif p == 1 and (best < 0 or at < least or at == least and count < fewest): best, least, fewest = D, at, count
         if offload == 0:
             side, tried, K = self.learnt.choose(L["entry"], L["of"], L["count"], sides) if len(sides) > 1 else (0, 0, {0: None})
             said = {int(x.split(":")[0]): float(x.split(":")[1]) for x in f["k"].split(",")}
             if len(sides) > 1 and (set(said) != set(K) or any(not close(said[s], K[s]) for s in K)): self.fail("choose tag=%d: the factors %s, the turns before say %s" % (tag, f["k"], K))
-            best = (side - 1) // 2 if side else -1; L.update(side=side, k=K[side] if len(sides) > 1 else 0.0, tried=tried, told=False, foreseen=th if side == 0 else loads[best][1])
+            best = (side - 1) // 2 if side else -1; L.update(side=side, k=K[side] if len(sides) > 1 else 0.0, tried=tried, told=False, away=away, foreseen=th if side == 0 else loads[best][1])
             if best < 0: self.on_host += 1
         if tried != int(f["tried"]): self.fail("choose tag=%d: tried=%s, the rules %d" % (tag, f["tried"], tried))
         if best >= 0: t, alone = loads[best]; t = t - alone + L["k"] * alone if offload == 0 else t; ns_t = int(min(t, 1e6) * 1e9 + 0.5) if t > 0 else 0
@@ -400,6 +404,7 @@ class Checker:
         if not close(took, max(whole - off, whole / 16)): self.fail("turn tag=%d: %r s are counted, of %r with %r taken off" % (tag, took, whole, off))
         if not told: return
         if not close(foreseen, L["foreseen"] * loops) or loops < 1 or side and loops != 1: self.fail("turn tag=%d: foreseen=%r with %r loops, the choice had %r" % (tag, foreseen, loops, L["foreseen"]))
+        if not side and not close(off, L["away"]): self.fail("turn tag=%d: %r s taken off, the rows' way home was foreseen as %r" % (tag, off, L["away"]))
         if side and off < -1e-12: self.fail("turn tag=%d: %r s taken off" % (tag, off))
         self.learnt.turn(L["entry"], L["of"], L["count"], side, L["k"], foreseen, took, L["tried"])
     def untold(self, f):   # (V8h) a try that came to nothing

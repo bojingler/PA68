@@ -38,6 +38,8 @@ With `PA68_MEASURE_NS=1`, which most tests set, a loop is offered behind its fir
 The iterations by what one takes, shared among the workers, and shared once more among the loops that the pool computes at
 that moment.
 
+Rows that lie on a device come home first. That is no part of the forecast, and is added to it.
+
 ### On a device
 
 The launch, and the iterations at the device's rates by the operations that the compiler counted in one pass through the
@@ -45,6 +47,14 @@ body. An inner loop counts once, however often it turns.
 
 What stands before the launch is no part of this forecast, and is added to it: the device's [load](#the-load), the copies, and
 the moves of the rows.
+
+#### The way home
+
+A row of `VEC` storage that the program's own code reads comes home behind the loop, one day. The compiler's record of the
+generator says whether it does ([where storage lies](scheduler.md)).
+
+So where such a row would have to move in now, its way home is added too. A row that lies on the device already is not charged
+again, and no result is.
 
 #### A body with a loop of its own
 

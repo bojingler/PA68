@@ -7,6 +7,8 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-28
 
+- **V8h2b**: before a loop goes to a device, the way home of the rows that the program reads counts as well as their way in; and
+  before it stays, the way home of the rows that lie there.
 - **V8h2**: a loop goes where its whole turns took least. The layer keeps for every loop, at every size, how wrong the model was
   about the host and about each device, and tries a side again when that costs a thirty-second. A loop's first iterations are
   measured so that one page or one lost processor no longer sends a cheap loop to a device; a device's load counts against

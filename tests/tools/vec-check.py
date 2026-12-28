@@ -73,6 +73,7 @@ def told_records(path, says, where):   # (V8h) records written for a run: the li
 # The counts are worked out from the rules: the loop's account grows by what its turns take, and a side is tried when 32 times its loss has been spent
 SURE = {"sim.body_each": "1e-8", "sim.mark_each": "0", "sim.host_each": "1e-6", "sim.host_mark": "1e-6", "sim.first_each": "1e-6"}; DEAR = dict(SURE, **{"sim.mark_each": "1e-5"})
 COMES_BACK = {"sim.body_each": "1e-10", "sim.host_each": "1e-7", "sim.first_each": "1e-7", "sim.host_mark": "2e-7"}
+WAY = dict(SURE, **{"sim.body_each": "1e-10", "sim.host_each": "5e-8", "sim.first_each": "5e-8", "rate.launch_lat": "1e-6", "shared.move_lat": "7e-5"})
 
 DONE = r"offers \d+:.* [1-9]\d* done on a device"
 DIVIDED = r"offers \d+:.* [1-9]\d* divided between a device and the host"   # (X177f)
@@ -238,6 +239,10 @@ def configs_listed():
         # where the turns take them; loops that fail on either side, whose turns teach nothing
         *[Config("bodies: turns by the clock, %s, %s" % (what, more or "the margin as it is"), "body_oclc_copies", programs, tune="model" + more, env=dict(QUICK, PA68_WORKERS="8"), paths=("native",), counts={p: None for p in programs}, log_want={"native": [w]})
           for what, programs, w in (("tasks", ["body_two_tasks", "body_copies_beside"], r"^pa68 sched: turn .* ok=1 told=1 "), ("failures", ["body_fail_mid", "body_fail_last", "body_fail_on"], r"^pa68 sched: turn .* ok=0 told=0 ")) for more in ("", ",margin=1e9", ",margin=1e-9")],
+        # (V8h2b) two loops that differ in one thing alone: the row of the second is read by the program too, so it would come home behind every turn of the device's.  A move takes
+        # 70 microseconds whatever its size, the device two, the host 250: the first loop is at the device every time, the second never; a third, short one, over the first row has the device where that lies there: the host would bring it home first
+        Config("bodies: turns by a modelled clock, a row that the program reads", "body_true_time_host", ["body_way"], tune="model,clock=sim,min_shared=0", says=[WAY], env=dict(QUICK, PA68_WORKERS="4"), paths=("native",),
+               want={"native": [r"bodies 150: 98 done on a device; 50 a row no device reaches; 2 the model chose the host;"]}),
         # (V8a) the marks: one, none, the last, as many as there is room for and one more, near each other and scattered over the
         # result's granules, the counts of what the device did and the host whatever the grid, the workers and the chunks (QUICK: a
         # first chunk of one iteration, the marked ones in as many chunks as there may be); the host finds what it writes at home

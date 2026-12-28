@@ -1,0 +1,17 @@
+COMMENT body_way.a68 (V8h): two rows of VEC storage are written between the turns of two loops, and one of them is read by the program too.  On a simulated device whose
+  moves take long, the loop over the row that is only written goes to the device at every turn; the other row would have to come home behind each, and its loop stays.  A short
+  loop over what lies on the device then, which would be the host's, goes there too: the row would have to come home first COMMENT
+BEGIN
+  INT n = 20001, turns = 50; INT s := 0;
+  VEC [1 : n] INT a; FOR i TO n DO a[i] := i OD;
+  VEC [1 : n] INT b; FOR i TO n DO b[i] := i OD;
+  FOR t TO turns DO
+    [] INT r = DPAR FOR i TO n DO a[i] * 3 OD;
+    [] INT p = DPAR FOR i TO 8001 DO a[i] * 7 OD;
+    [] INT q = DPAR FOR i TO n DO b[i] * 5 OD;
+    FOR i FROM t BY 997 TO 8001 DO s := (s * 31 + p[i]) MOD 1000003 OD;
+    FOR i FROM t BY 997 TO n DO s := (s * 31 + r[i] + q[i]) MOD 1000003; a[i] := s; b[i] := s OD;
+    FOR i FROM t BY 1999 TO n DO s := (s * 31 + b[i]) MOD 1000003 OD
+  OD;
+  print ((whole (s, 0), newline))
+END
