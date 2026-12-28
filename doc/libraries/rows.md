@@ -53,6 +53,8 @@ END
 | `F-real-exception` | an element's operation fails, and the check of reals is on |
 | `F-integral-overflow` | an element's operation overflows, and the check of overflow is on |
 
+Where it fails for several elements, the failure at the least index is reported.
+
 ### Rows in `VEC` storage
 
 A graphics processor may do the operation (`doc/vec.md`). The result is the same.

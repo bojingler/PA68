@@ -33,9 +33,8 @@
    millisecond, never beyond the limit), then reads the flag and copies a result of memory of its own home (a copy into
    pageable memory waits for everything queued before it on the stream: queued at the launch, it would hold the launch's
    call as long as a kernel that never ends).  What the driver says: success is OK; CUDA_ERROR_OUT_OF_MEMORY is REFUSED;
-   CUDA_ERROR_ECC_UNCORRECTABLE and CUDA_ERROR_DEVICE_UNAVAILABLE are LOST (the device's memory may be gone: D89); any other
-   error is BROKEN, a sticky error of the context included (measured: after a trap, 719, the host read and wrote every
-   word of a managed row the device had written: managed memory outlives its context).  A device that was late or broke
+   what the hardware or the driver did is LOST (the device's memory may be gone: D89); any other error is BROKEN, a context
+   that a kernel ended included (e_class).  A device that was late or broke
    releases nothing at the end (its context may never end).
 
    Every entry runs between cuCtxPushCurrent and cuCtxPopCurrent, so that a program's own use of CUDA through NEST C on the
@@ -99,6 +98,11 @@ static CUresult (*cuMemPrefetchAsync)(CUdeviceptr, size_t, CUmemLocation, unsign
 static CUresult (*cuMemDiscardAndPrefetchBatchAsync)(CUdeviceptr *, size_t *, size_t, CUmemLocation *, size_t *, size_t, unsigned long long, void *);   /* (V9e) */
 enum { CUDA_SUCCESS = 0, CUDA_ERROR_OUT_OF_MEMORY = 2, CUDA_ERROR_DEVICE_UNAVAILABLE = 46, CUDA_ERROR_ECC_UNCORRECTABLE = 214,
        CUDA_ERROR_NOT_READY = 600, CUDA_ERROR_NOT_SUPPORTED = 801,
+       CUDA_ERROR_ILLEGAL_ADDRESS = 700, CUDA_ERROR_LAUNCH_TIMEOUT = 702, CUDA_ERROR_HARDWARE_STACK_ERROR = 714,
+       CUDA_ERROR_ILLEGAL_INSTRUCTION = 715, CUDA_ERROR_MISALIGNED_ADDRESS = 716, CUDA_ERROR_INVALID_ADDRESS_SPACE = 717,
+       CUDA_ERROR_INVALID_PC = 718, CUDA_ERROR_LAUNCH_FAILED = 719, CUDA_ERROR_TENSOR_MEMORY_LEAK = 721,
+       CUDA_ERROR_NVLINK_UNCORRECTABLE = 220, CUDA_ERROR_CONTAINED = 226, CUDA_ERROR_CONTEXT_IS_DESTROYED = 709,
+       CUDA_ERROR_ASSERT = 710, CUDA_ERROR_MPS_CLIENT_TERMINATED = 810, CUDA_ERROR_EXTERNAL_DEVICE = 911,
        CUDA_ERROR_INVALID_IMAGE = 200, CUDA_ERROR_NO_BINARY_FOR_GPU = 209, CUDA_ERROR_INVALID_PTX = 218, CUDA_ERROR_JIT_COMPILER_NOT_FOUND = 221,
        CUDA_ERROR_UNSUPPORTED_PTX_VERSION = 222, CUDA_ERROR_JIT_COMPILATION_DISABLED = 223, CUDA_ERROR_NOT_FOUND = 500,
        A_MAX_THREADS = 1, A_WARP = 10, A_MULTIPROCESSORS = 16, A_KERNEL_TIMEOUT = 17, A_INTEGRATED = 18, A_CC_MAJOR = 75, A_CC_MINOR = 76,
@@ -162,12 +166,13 @@ typedef struct {
   _Atomic int used;
   CUdevice dev; void *ctx, *stream, *xstream, *copied, *module;   /* xstream: the copies to the device; copied: the event of the last */
   int unrecorded;                  /* (V9a; qmu) copies stand behind that event: it was refused (copies_event) */
-  void *real[R_OPS], *intk[R_OPS], *widen, *entier[3], *tree_real, *tree_int, *v32[4], *rounds[5];
+  void *real[R_OPS], *intk[R_OPS], *widen, *entier[3], *tree_real, *tree_int, *v32[8], *rounds[5];
   int32_t *flags; uint8_t flag_used[FLAGS]; pthread_mutex_t mu;
   pthread_mutex_t qmu;           /* held while something is queued and while idle memory is given back: nothing comes between */
   CUdeviceptr *later; int nlater, caplater; int *later_flags; int nlater_flags, caplater_flags;   /* given back when idle (under mu) */
   cu_arena arenas[CU_ARENAS]; int narenas;
   _Atomic int troubled, lost;    /* a launch was late or the device broke: nothing is released at its detach */
+  _Atomic int ended;             /* a kernel ended the context */
   double loaded_ms;
   /* (V7d) the bodies' texts, a module an entry, made at its first launch: 0 none yet, 1 one is being made, 2 there, 3 its text not
      taken; image: what the driver's compiler made of the text, kept from a launch that found the device busy until it is loaded */
@@ -185,19 +190,89 @@ static cu_dev *dev_of(pa_vec_device *d) { return (cu_dev *)d->backend_device; }
 typedef struct { void *begin, *end; int slot, queued, unmarked, fresh; CUdeviceptr scratch, marks; } cu_launch;   /* a launch's own state, at l->be (V8a: unmarked: it ended well, and wrote no mark) */
 
 static double now_s(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (double)t.tv_sec + (double)t.tv_nsec * 1e-9; }
+/* What an error means for the rows that lie in managed memory, by who did it.  The texts are NVIDIA's: CUDA Driver API Reference Manual 13.5, "Data types used by CUDA
+   driver", enum CUresult (docs.nvidia.com/cuda/cuda-driver-api/group__CUDA__TYPES.html; the same stand in cuda.h).
+     What a kernel did: "This leaves the process in an inconsistent state and any further CUDA work will return the same error."  The context is gone, at whatever call that
+       is told, and the device is set aside.  Managed memory outlives the context: a card's was measured (a trap, 719: the host read and wrote every word), and NVIDIA
+       promises nothing of it.  So the host goes on from the rows.  Where a driver is found that takes them along, BY_A_KERNEL is PA_VEC_LOST, and nothing else changes.
+     What the hardware or the driver did: an uncorrectable error of the memory or of NVLink, an error contained (226) or of a device beside (911), both with the sentence
+       above; the context destroyed; a device-side assert ("All existing device memory allocations from this context are invalid"); the client ended by MPS's server ("the
+       process must be terminated and relaunched"); the device unavailable.  Nobody can trust what such a device held: a loss.
+     Any other is a failure of the call, for NVIDIA says of none that the context or the process cannot go on: 999, "an unknown internal error", 201, a context that is no
+       valid handle, 304, 806 and 807 among them.  4, "in the process of shutting down", is what a call behind the program's end is told */
+#define BY_A_KERNEL PA_VEC_BROKEN
+static int e_class(CUresult e) {
+  switch (e) {
+    case CUDA_ERROR_ILLEGAL_ADDRESS: case CUDA_ERROR_LAUNCH_TIMEOUT: case CUDA_ERROR_HARDWARE_STACK_ERROR:
+    case CUDA_ERROR_ILLEGAL_INSTRUCTION: case CUDA_ERROR_MISALIGNED_ADDRESS: case CUDA_ERROR_INVALID_ADDRESS_SPACE:
+    case CUDA_ERROR_INVALID_PC: case CUDA_ERROR_LAUNCH_FAILED: case CUDA_ERROR_TENSOR_MEMORY_LEAK:
+      return BY_A_KERNEL;
+    case CUDA_ERROR_DEVICE_UNAVAILABLE: case CUDA_ERROR_ECC_UNCORRECTABLE: case CUDA_ERROR_NVLINK_UNCORRECTABLE:
+    case CUDA_ERROR_CONTAINED: case CUDA_ERROR_CONTEXT_IS_DESTROYED: case CUDA_ERROR_ASSERT:
+    case CUDA_ERROR_MPS_CLIENT_TERMINATED: case CUDA_ERROR_EXTERNAL_DEVICE:
+      return PA_VEC_LOST;
+    default: return 0;
+  }
+}
 static int answer(CUresult e) {   /* what the driver's error tells the layer */
   if (e == CUDA_SUCCESS) return PA_VEC_OK;
   if (e == CUDA_ERROR_OUT_OF_MEMORY || e == CUDA_ERROR_NOT_SUPPORTED) return PA_VEC_REFUSED;
-  if (e == CUDA_ERROR_ECC_UNCORRECTABLE || e == CUDA_ERROR_DEVICE_UNAVAILABLE) return PA_VEC_LOST;
-  return PA_VEC_BROKEN;
+  return e_class(e) == 0 ? PA_VEC_BROKEN : e_class(e);
 }
+/* ---- every answer of the driver is heard ----
+   A driver tells of a lost device at the call that comes next, and that may be one whose caller wanted memory, an event or a release, and makes a NULL or a refusal
+   of the answer.  The host would then compute from rows that lay with the device alone.  So from here on the names of the driver's calls are these: each hands its
+   answer to `heard', which notes a loss, and a context that a kernel ended, whatever the caller makes of it, and names the device it is for, c.  The layer looks at what was noted where a computation
+   ends (gone).  tests/tools/heard-check.py holds that no call is made otherwise */
+static CUresult heard(cu_dev *c, CUresult e) {
+  const int k = e_class(e); if (k == PA_VEC_LOST) atomic_store(&c->lost, 1); else if (k) atomic_store(&c->ended, 1);
+  if (k) atomic_store(&c->troubled, 1);
+  return e;
+}
+#define cuDeviceGet(...) heard(c, (cuDeviceGet)(__VA_ARGS__))
+#define cuDeviceGetName(...) heard(c, (cuDeviceGetName)(__VA_ARGS__))
+#define cuDeviceTotalMem(...) heard(c, (cuDeviceTotalMem)(__VA_ARGS__))
+#define cuDeviceGetUuid(...) heard(c, (cuDeviceGetUuid)(__VA_ARGS__))
+#define cuDeviceGetAttribute(...) heard(c, (cuDeviceGetAttribute)(__VA_ARGS__))
+#define cuDeviceGetPCIBusId(...) heard(c, (cuDeviceGetPCIBusId)(__VA_ARGS__))
+#define cuDevicePrimaryCtxRetain(...) heard(c, (cuDevicePrimaryCtxRetain)(__VA_ARGS__))
+#define cuDevicePrimaryCtxRelease(...) heard(c, (cuDevicePrimaryCtxRelease)(__VA_ARGS__))
+#define cuCtxPushCurrent(...) heard(c, (cuCtxPushCurrent)(__VA_ARGS__))
+#define cuCtxPopCurrent(...) heard(c, (cuCtxPopCurrent)(__VA_ARGS__))
+#define cuStreamWaitEvent(...) heard(c, (cuStreamWaitEvent)(__VA_ARGS__))
+#define cuModuleLoadDataEx(...) heard(c, (cuModuleLoadDataEx)(__VA_ARGS__))
+#define cuModuleGetFunction(...) heard(c, (cuModuleGetFunction)(__VA_ARGS__))
+#define cuModuleUnload(...) heard(c, (cuModuleUnload)(__VA_ARGS__))
+#define cuLinkCreate(...) heard(c, (cuLinkCreate)(__VA_ARGS__))
+#define cuLinkAddData(...) heard(c, (cuLinkAddData)(__VA_ARGS__))
+#define cuLinkComplete(...) heard(c, (cuLinkComplete)(__VA_ARGS__))
+#define cuLinkDestroy(...) heard(c, (cuLinkDestroy)(__VA_ARGS__))
+#define cuLaunchKernel(...) heard(c, (cuLaunchKernel)(__VA_ARGS__))
+#define cuStreamCreate(...) heard(c, (cuStreamCreate)(__VA_ARGS__))
+#define cuStreamQuery(...) heard(c, (cuStreamQuery)(__VA_ARGS__))
+#define cuStreamDestroy(...) heard(c, (cuStreamDestroy)(__VA_ARGS__))
+#define cuStreamSynchronize(...) heard(c, (cuStreamSynchronize)(__VA_ARGS__))
+#define cuEventCreate(...) heard(c, (cuEventCreate)(__VA_ARGS__))
+#define cuEventRecord(...) heard(c, (cuEventRecord)(__VA_ARGS__))
+#define cuEventQuery(...) heard(c, (cuEventQuery)(__VA_ARGS__))
+#define cuEventDestroy(...) heard(c, (cuEventDestroy)(__VA_ARGS__))
+#define cuMemAlloc(...) heard(c, (cuMemAlloc)(__VA_ARGS__))
+#define cuMemFree(...) heard(c, (cuMemFree)(__VA_ARGS__))
+#define cuMemAllocManaged(...) heard(c, (cuMemAllocManaged)(__VA_ARGS__))
+#define cuMemAllocHost(...) heard(c, (cuMemAllocHost)(__VA_ARGS__))
+#define cuMemFreeHost(...) heard(c, (cuMemFreeHost)(__VA_ARGS__))
+#define cuMemGetInfo(...) heard(c, (cuMemGetInfo)(__VA_ARGS__))
+#define cuMemcpyHtoDAsync(...) heard(c, (cuMemcpyHtoDAsync)(__VA_ARGS__))
+#define cuMemcpyDtoH(...) heard(c, (cuMemcpyDtoH)(__VA_ARGS__))
+#define cuMemPrefetchAsync(...) heard(c, (cuMemPrefetchAsync)(__VA_ARGS__))
+#define cuMemDiscardAndPrefetchBatchAsync(...) heard(c, (cuMemDiscardAndPrefetchBatchAsync)(__VA_ARGS__))
 static void push(cu_dev *c) { cuCtxPushCurrent(c->ctx); }
-static void pop(void) { void *x; cuCtxPopCurrent(&x); }
+static void pop(cu_dev *c) { void *x; cuCtxPopCurrent(&x); }
 static uint64_t fnv(const char *s, uint64_t h) { for (; *s; s++) { h ^= (unsigned char)*s; h *= 1099511628211ull; } return h; }
 static void set(pa_vec_record *r, const char *key, const char *v) { char c[PA_VEC_VALUE]; snprintf(c, sizeof c, "%s", v); pa_vec_set(r, pa_vec_key_index(key), c, PA_VF_ASKED); }
 static void set_num(pa_vec_record *r, const char *key, double v) { char b[40]; snprintf(b, sizeof b, "%.9g", v); set(r, key, b); }
 static void set_size(pa_vec_record *r, const char *key, uint64_t v) { char b[40]; snprintf(b, sizeof b, "%llu", (unsigned long long)v); set(r, key, b); }
-static int attr(CUdevice d, int a) { int v = 0; return cuDeviceGetAttribute(&v, a, d) == CUDA_SUCCESS ? v : 0; }
+static int attr(cu_dev *c, int a) { int v = 0; return cuDeviceGetAttribute(&v, a, c->dev) == CUDA_SUCCESS ? v : 0; }
 /* the backend's version: its own number and a hash of its PTX, so that facts verified with other kernels are never taken */
 static const char *backend_version(void) {
   static char v[40];
@@ -237,26 +312,26 @@ static void ask(cu_dev *c, pa_vec_device *d) {
   pa_vec_record *r = &d->rec; char b[256]; unsigned char u[16]; size_t total = 0, fr = 0, tot = 0;
   cuDeviceGetName(b, sizeof b, c->dev); set(r, "name", b[0] ? b : "a CUDA device");
   set(r, "vendor", "NVIDIA Corporation"); set(r, "kind", "gpu");
-  set(r, "integrated", attr(c->dev, A_INTEGRATED) ? "yes" : "no");
+  set(r, "integrated", attr(c, A_INTEGRATED) ? "yes" : "no");
   if (cuDeviceGetUuid(u, c->dev) == CUDA_SUCCESS) { char hex[40]; for (int i = 0; i < 16; i++) snprintf(hex + 2 * i, 3, "%02x", u[i]); set(r, "uuid", hex); }
   if (cuDeviceGetPCIBusId(b, sizeof b, c->dev) == CUDA_SUCCESS) { for (char *p = b; *p; p++) if (*p >= 'A' && *p <= 'F') *p += 'a' - 'A'; set(r, "pci", b); }
   driver_version(b, sizeof b); set(r, "driver.version", b);
-  c->coherent = attr(c->dev, A_FROM_HOST) != 0;   /* (V9a) */
+  c->coherent = attr(c, A_FROM_HOST) != 0;   /* (V9a) */
   set(r, "backend.version", backend_version());
   set(r, "code.ptx", "6.0");
-  snprintf(b, sizeof b, "sm_%d%d", attr(c->dev, A_CC_MAJOR), attr(c->dev, A_CC_MINOR)); set(r, "code.sm", b);
+  snprintf(b, sizeof b, "sm_%d%d", attr(c, A_CC_MAJOR), attr(c, A_CC_MINOR)); set(r, "code.sm", b);
   set(r, "binary32.denormals", "yes"); set(r, "binary32.round", "nearest"); set(r, "binary32.div", "correct"); set(r, "binary32.sqrt", "correct");
   set(r, "binary32.contract", "no"); set(r, "binary64", "native"); set(r, "int128", "none"); set(r, "fp8", "no"); set(r, "fp4", "no");
   cuDeviceTotalMem(&total, c->dev); set_size(r, "memory.total", total); set_size(r, "memory.largest", total);
   if (cuMemGetInfo(&fr, &tot) == CUDA_SUCCESS) set_size(r, "memory.free", fr);   /* (the context is current: attach pushes it) */
-  int managed = attr(c->dev, A_MANAGED) && attr(c->dev, A_CONCURRENT_MANAGED);
+  int managed = attr(c, A_MANAGED) && attr(c, A_CONCURRENT_MANAGED);
   set(r, "memory.kinds", managed ? "M0,M2" : "M0");
   set(r, "memory.unified", "no");
   set(r, "shared.zero", "yes"); set_size(r, "shared.granule", (uint64_t)64 << 10);   /* (a fault moves 64 KiB on this driver: P7) */
   set_size(r, "memory.align", 256);
-  set_num(r, "limits.compute_units", attr(c->dev, A_MULTIPROCESSORS)); set_num(r, "limits.work_group", attr(c->dev, A_MAX_THREADS));
-  set_num(r, "limits.sub_group", attr(c->dev, A_WARP));
-  if (attr(c->dev, A_KERNEL_TIMEOUT)) set_num(r, "limits.launch_time", 1);   /* (V9a) the system ends a kernel that runs too long (two seconds on Windows), and the context with it */
+  set_num(r, "limits.compute_units", attr(c, A_MULTIPROCESSORS)); set_num(r, "limits.work_group", attr(c, A_MAX_THREADS));
+  set_num(r, "limits.sub_group", attr(c, A_WARP));
+  if (attr(c, A_KERNEL_TIMEOUT)) set_num(r, "limits.launch_time", 1);   /* (V9a) the system ends a kernel that runs too long (two seconds on Windows), and the context with it */
 }
 /* managed memory and flag slots given back only when the stream has been seen idle (cuMemFree waits for every running kernel) */
 static void later_free(cu_dev *c, CUdeviceptr p) {
@@ -287,14 +362,14 @@ static void give_back_idle(cu_dev *c) {
 /* (V9a) the pool's two calls of the driver: a block of the device's own, and blocks back where neither stream has anything to do (the queue's lock is held
    from the look to the last release: nothing is queued between) */
 static void *own_get(void *dev, size_t bytes) {
-  cu_dev *c = dev; CUdeviceptr p = 0; push(c); CUresult e = cuMemAlloc(&p, bytes); pop();
+  cu_dev *c = dev; CUdeviceptr p = 0; push(c); CUresult e = cuMemAlloc(&p, bytes); pop(c);
   return e == CUDA_SUCCESS ? (void *)(uintptr_t)p : NULL;
 }
 static int own_release(void *dev, void **h, int n) {
   cu_dev *c = dev; push(c); pthread_mutex_lock(&c->qmu);
   int idle = cuStreamQuery(c->stream) == CUDA_SUCCESS && cuStreamQuery(c->xstream) == CUDA_SUCCESS;
   for (int i = 0; idle && i < n; i++) cuMemFree((CUdeviceptr)(uintptr_t)h[i]);
-  pthread_mutex_unlock(&c->qmu); pop(); return idle;
+  pthread_mutex_unlock(&c->qmu); pop(c); return idle;
 }
 static const pa_pool_ops own_ops = { own_get, own_release };
 static CUdeviceptr own_take(cu_dev *c, size_t bytes, int *fresh) { return (CUdeviceptr)(uintptr_t)pool_take(&c->pool, &own_ops, c->rec, c, bytes, fresh); }
@@ -323,7 +398,7 @@ static const char *make(cu_dev *c) {
   if (cuModuleGetFunction(&c->widen, c->module, "pa_widen") || cuModuleGetFunction(&c->entier[1], c->module, "pa_entier_1")
       || cuModuleGetFunction(&c->entier[2], c->module, "pa_entier_2") || cuModuleGetFunction(&c->tree_real, c->module, "pa_tree_real")
       || cuModuleGetFunction(&c->tree_int, c->module, "pa_tree_int")) return "a kernel of its PTX is missing";
-  for (int op = 1; op <= 3; op++) { snprintf(n, sizeof n, "pa_v32_%d", op); if (cuModuleGetFunction(&c->v32[op], c->module, n)) return "a kernel of its PTX is missing"; }
+  for (int op = 1; op <= 7; op++) { snprintf(n, sizeof n, "pa_v32_%d", op); if (cuModuleGetFunction(&c->v32[op], c->module, n)) return "a kernel of its PTX is missing"; }
   for (int op = 1; op <= 4; op++) { snprintf(n, sizeof n, "pa_rounds_%d", op); if (cuModuleGetFunction(&c->rounds[op], c->module, n)) return "a kernel of its PTX is missing"; }
   void *f = NULL;
   if (cuMemAllocHost(&f, FLAGS * sizeof(int32_t)) != CUDA_SUCCESS) return "no pinned memory for its flag words";
@@ -360,15 +435,16 @@ static int cu_attach(const char *selector, pa_vec_device *out, int max, int *fou
     ask(c, d);
     const char *why = make(c);
     if (why) { d->set_aside = 1; snprintf(d->why, sizeof d->why, "%s", why); unmake(c); }
-    pop();
+    pop(c);
   }
+  if (n > max && *found == max) *found = n;   /* (the caller says that the others are passed over) */
   return *found > 0 ? PA_VEC_OK : PA_VEC_BROKEN;
 }
 
 /* ---- managed memory: the collector's arenas (entries 3 to 6) ---- */
 static void *cu_shared_map(pa_vec_device *d, size_t bytes) {
   cu_dev *c = dev_of(d); CUdeviceptr p = 0;
-  push(c); CUresult e = cuMemAllocManaged(&p, bytes, CU_MEM_ATTACH_GLOBAL); pop();
+  push(c); CUresult e = cuMemAllocManaged(&p, bytes, CU_MEM_ATTACH_GLOBAL); pop(c);
   if (e != CUDA_SUCCESS || !p) return NULL;
   if (p % ((uintptr_t)256 << 10) != 0) { later_free(c, p); return NULL; }   /* (the collector's granule: cuMemAllocManaged gives at least it) */
   pthread_mutex_lock(&c->mu);
@@ -395,7 +471,7 @@ static void cu_discard(pa_vec_device *d, void *p, size_t n) { (void)d; (void)p; 
 static int cu_prefetch(pa_vec_device *d, void *p, size_t n, int to_device) {
   cu_dev *c = dev_of(d); CUmemLocation loc = { to_device ? LOC_DEVICE : LOC_HOST, to_device ? c->dev : 0 };
   if (!cuMemPrefetchAsync) return PA_VEC_REFUSED;   /* (a driver before CUDA 12.2) */
-  push(c); pthread_mutex_lock(&c->qmu); CUresult e = cuMemPrefetchAsync((CUdeviceptr)(uintptr_t)p, n, loc, 0, c->stream); pthread_mutex_unlock(&c->qmu); pop();
+  push(c); pthread_mutex_lock(&c->qmu); CUresult e = cuMemPrefetchAsync((CUdeviceptr)(uintptr_t)p, n, loc, 0, c->stream); pthread_mutex_unlock(&c->qmu); pop(c);
   return answer(e);
 }
 /* (V9e) pages to the device without their contents, for a kernel behind it that writes them whole.  The driver's two calls for that (a discard, then a prefetch)
@@ -404,7 +480,7 @@ static int cu_prefetch(pa_vec_device *d, void *p, size_t n, int to_device) {
 static int cu_renew(pa_vec_device *d, void *p, size_t n) {
   cu_dev *c = dev_of(d); if (!cuMemDiscardAndPrefetchBatchAsync) return cu_prefetch(d, p, n, 1);
   CUmemLocation loc = { LOC_DEVICE, c->dev }; CUdeviceptr q = (CUdeviceptr)(uintptr_t)p; size_t m = n, zero = 0;
-  push(c); pthread_mutex_lock(&c->qmu); CUresult e = cuMemDiscardAndPrefetchBatchAsync(&q, &m, 1, &loc, &zero, 1, 0, c->stream); pthread_mutex_unlock(&c->qmu); pop();
+  push(c); pthread_mutex_lock(&c->qmu); CUresult e = cuMemDiscardAndPrefetchBatchAsync(&q, &m, 1, &loc, &zero, 1, 0, c->stream); pthread_mutex_unlock(&c->qmu); pop(c);
   if (e != CUDA_SUCCESS) atomic_store(&c->renew_broke, 1);
   return answer(e);
 }
@@ -421,26 +497,26 @@ static int cu_move_home(pa_vec_device *d, void *p, size_t n, void **mark) {
     if (m != CUDA_SUCCESS) *mark = PA_VEC_ALL_MOVES;
     else if (cuEventRecord(*mark, c->xstream) != CUDA_SUCCESS) { cuEventDestroy(*mark); *mark = PA_VEC_ALL_MOVES; }
   }
-  pthread_mutex_unlock(&c->qmu); pop();
+  pthread_mutex_unlock(&c->qmu); pop(c);
   return answer(e);
 }
-static CUresult poll_until(CUresult (*query)(void *), void *what, void *begin_ev, pa_vec_launch *l, double limit);
+static CUresult poll_until(CUresult (*query)(cu_dev *c, void *), cu_dev *c, void *what, void *begin_ev, pa_vec_launch *l, double limit);
+static CUresult event_asked(cu_dev *c, void *ev) { return cuEventQuery(ev); }
 static int cu_moved(pa_vec_device *d, double limit, void *mark) {
   cu_dev *c = dev_of(d); push(c);
-  CUresult s = poll_until(cuEventQuery, mark, NULL, NULL, limit);
+  CUresult s = poll_until(event_asked, c, mark, NULL, NULL, limit);
   cuEventDestroy(mark);   /* (one still under way too: the driver gives it back behind it) */
-  pop();
+  pop(c);
   if (s == (CUresult)-2) { atomic_fetch_add(&c->late_seen, 1); atomic_store(&c->troubled, 1); return PA_VEC_LATE; }
-  int r = answer(s); if (r == PA_VEC_LOST) atomic_store(&c->lost, 1); else if (r == PA_VEC_BROKEN) atomic_store(&c->troubled, 1);
+  int r = answer(s); if (r == PA_VEC_BROKEN) atomic_store(&c->troubled, 1);
   return r;
 }
 /* (V11) managed memory copied to the host's by the driver, as from the device's own: it waits for no stream (measured for a kernel's marks).  That no page moves is measured by
    the script for the card (doc/vec, the word `verify`): where the driver brought them home all the same, the values would be the same and the next launch would take them again */
 static int cu_look(pa_vec_device *d, void *dst, const void *src, size_t n) {
   cu_dev *c = dev_of(d);
-  push(c); CUresult e = cuMemcpyDtoH(dst, (CUdeviceptr)(uintptr_t)src, n); pop();
-  int r = answer(e); if (r == PA_VEC_LOST) atomic_store(&c->lost, 1);
-  return r == PA_VEC_OK || r == PA_VEC_LOST ? r : PA_VEC_REFUSED;
+  push(c); CUresult e = cuMemcpyDtoH(dst, (CUdeviceptr)(uintptr_t)src, n); pop(c);
+  int r = answer(e); return r == PA_VEC_OK || r == PA_VEC_LOST ? r : PA_VEC_REFUSED;
 }
 static int64_t cu_resident(pa_vec_device *d, const void *p, size_t n) { (void)d; (void)p; (void)n; return 0; }
 
@@ -467,7 +543,7 @@ static int cu_copy(pa_vec_device *d, void *dst, const void *src, size_t n, int t
     e = cuStreamSynchronize(c->stream);
     if (e == CUDA_SUCCESS) e = cuMemcpyDtoH(dst, (CUdeviceptr)(uintptr_t)src, n);
   }
-  pop();
+  pop(c);
   int r = answer(e);
   if (r == PA_VEC_OK) atomic_fetch_add(&c->copies, 1); else if (r == PA_VEC_REFUSED) atomic_fetch_add(&c->refused, 1); else atomic_store(&c->troubled, 1);
   return r;
@@ -512,7 +588,7 @@ static CUresult marks_head(cu_dev *c, CUdeviceptr p) {
   return e;
 }
 /* the marks of a launch that has ended, copied home (the context current; the copy waits behind nothing but what has ended) */
-static CUresult marks_read(pa_vec_launch *l, CUdeviceptr p) {
+static CUresult marks_read(cu_dev *c, pa_vec_launch *l, CUdeviceptr p) {
   uint32_t head[4] = { 0, 0, 0, 0 }; int64_t *list = NULL; size_t k = 0;
   CUresult e = cuMemcpyDtoH(head, p, sizeof head);
   if (e == CUDA_SUCCESS && head[0] > 0 && (list = malloc((k = head[0] < PA_VECBODY_MARKS ? head[0] : PA_VECBODY_MARKS) * sizeof *list)) != NULL) {
@@ -555,8 +631,8 @@ static CUresult kernels(cu_dev *c, cu_launch *st, pa_vec_launch *l, CUdeviceptr 
       if (l->op != 1 && l->op != 2) return -1;
       void *args[] = { &a, &r, &from, &to, &flag }; return run(c, st, c->entier[l->op], to - from, args);
     }
-    case PA_VEC_VERIFY32: {   /* (pa68devices only) binary32 over n = to elements */
-      if (l->op < 1 || l->op > 3) return -1;
+    case PA_VEC_VERIFY32: {   /* (pa68devices only) binary32, and the root of binary64, over n = to elements */
+      if (l->op < 1 || l->op > 7) return -1;
       void *args[] = { &a, &b, &r, &to }; return run(c, st, c->v32[l->op], to, args);
     }
     case PA_VEC_ROUNDS: {   /* (pa68devices only) si rounds an element over n = to elements */
@@ -622,12 +698,11 @@ static int cu_launch_(pa_vec_device *d, pa_vec_launch *l) {
     if (st->queued) { later_flag(c, st->slot); l->left = 1; } else give_flag(c, st->slot);
     st->slot = -1;
     pool_give(&c->pool, (void *)(uintptr_t)st->scratch, POOL_LATER, 0); pool_give(&c->pool, (void *)(uintptr_t)st->marks, POOL_LATER, 0); st->scratch = st->marks = 0;
-    pop(); free(st);
+    pop(c); free(st);
     if (r == PA_VEC_REFUSED) atomic_fetch_add(&c->refused, 1); else { atomic_fetch_add(&c->broken, 1); atomic_store(&c->troubled, 1); }
-    if (r == PA_VEC_LOST) atomic_store(&c->lost, 1);
     return r;
   }
-  pop();
+  pop(c);
   l->be = st; __atomic_store_n(&l->state, 0, __ATOMIC_RELEASE);
   atomic_fetch_add(&c->launches, 1);
   return PA_VEC_OK;
@@ -635,10 +710,10 @@ static int cu_launch_(pa_vec_device *d, pa_vec_launch *l) {
 
 /* ---- the wait (entry 12) ---- */
 /* polls until query yields something but CUDA_ERROR_NOT_READY (yields it) or the limit has passed (yields -2) */
-static CUresult poll_until(CUresult (*query)(void *), void *what, void *begin_ev, pa_vec_launch *l, double limit) {
+static CUresult poll_until(CUresult (*query)(cu_dev *c, void *), cu_dev *c, void *what, void *begin_ev, pa_vec_launch *l, double limit) {
   double t0 = now_s(), own = 0, *since = l ? &l->since : &own;
   for (;;) {
-    CUresult s = query(what);
+    CUresult s = query(c, what);
     if (s != CUDA_ERROR_NOT_READY) return s;
     if (l && begin_ev && __atomic_load_n(&l->state, __ATOMIC_ACQUIRE) == 0 && cuEventQuery(begin_ev) == CUDA_SUCCESS) __atomic_store_n(&l->state, 1, __ATOMIC_RELEASE);
     double nap = pa_vec_turn(since, t0, now_s(), limit);   /* (X281) */
@@ -646,8 +721,8 @@ static CUresult poll_until(CUresult (*query)(void *), void *what, void *begin_ev
     if (nap > 0) pa_vec_doze(nap);
   }
 }
-static CUresult both_streams(void *x) {   /* (the queue as a whole: the launches' stream and the copies') */
-  cu_dev *c = x; CUresult s = cuStreamQuery(c->stream);
+static CUresult both_streams(cu_dev *c, void *none) {   /* (the queue as a whole: the launches' stream and the copies') */
+  (void)none; CUresult s = cuStreamQuery(c->stream);
   return s == CUDA_SUCCESS ? cuStreamQuery(c->xstream) : s;
 }
 static int cu_wait(pa_vec_device *d, double limit, pa_vec_launch *l) {
@@ -656,27 +731,27 @@ static int cu_wait(pa_vec_device *d, double limit, pa_vec_launch *l) {
   if (limit <= 0) limit = 1e9;
   push(c);
   if (!l) {
-    CUresult s = poll_until(both_streams, c, NULL, NULL, limit);
-    pop();
+    CUresult s = poll_until(both_streams, c, NULL, NULL, NULL, limit);
+    pop(c);
     if (s == -2) { if (!poll) { atomic_fetch_add(&c->late_seen, 1); atomic_store(&c->troubled, 1); } return PA_VEC_LATE; }
-    int r = answer(s); if (r == PA_VEC_LOST) atomic_store(&c->lost, 1); else if (r == PA_VEC_BROKEN) atomic_store(&c->troubled, 1);
+    int r = answer(s); if (r == PA_VEC_BROKEN) atomic_store(&c->troubled, 1);
     return r;
   }
   cu_launch *st = l->be;
-  if (!st) { pop(); return PA_VEC_OK; }   /* (seen ended before: its state went with it) */
-  CUresult s = poll_until(cuEventQuery, st->end, st->begin, l, limit);
-  if (s == -2) { pop(); if (!poll) { atomic_fetch_add(&c->late_seen, 1); atomic_store(&c->troubled, 1); } return PA_VEC_LATE; }
+  if (!st) { pop(c); return PA_VEC_OK; }   /* (seen ended before: its state went with it) */
+  CUresult s = poll_until(event_asked, c, st->end, st->begin, l, limit);
+  if (s == -2) { pop(c); if (!poll) { atomic_fetch_add(&c->late_seen, 1); atomic_store(&c->troubled, 1); } return PA_VEC_LATE; }
   /* the kernels have ended: the flag word, and a result of memory of its own home by a copy that waits (behind nothing
      but what has ended) */
   if (s == CUDA_SUCCESS && l->out) s = cuMemcpyDtoH(l->out, (CUdeviceptr)(uintptr_t)l->out_src, l->out_n);
   int flagged = c->flags[st->slot] != 0, marked = flagged && st->marks;
-  if (s == CUDA_SUCCESS && marked) s = marks_read(l, st->marks);   /* (V8a) */
+  if (s == CUDA_SUCCESS && marked) s = marks_read(c, l, st->marks);   /* (V8a) */
   int r = answer(s); st->unmarked = r == PA_VEC_OK && !flagged;
   if (r == PA_VEC_OK) { if (!marked) l->failed = flagged ? l->from : -1; if (flagged) atomic_fetch_add(&c->flagged, 1); }
   else if (r == PA_VEC_REFUSED) atomic_fetch_add(&c->refused, 1);
-  else { atomic_fetch_add(&c->broken, 1); atomic_store(&c->troubled, 1); if (r == PA_VEC_LOST) atomic_store(&c->lost, 1); }
+  else { atomic_fetch_add(&c->broken, 1); atomic_store(&c->troubled, 1); }
   forget(c, st); l->be = NULL;
-  pop();
+  pop(c);
   __atomic_store_n(&l->state, 2, __ATOMIC_RELEASE);
   return r;
 }
@@ -684,7 +759,7 @@ static int cu_wait(pa_vec_device *d, double limit, pa_vec_launch *l) {
 /* ---- (V7d) the bodies' texts ---- */
 /* what the driver's compiler makes of a body's text, in memory of ours (*image); the compiler waits for nothing the device runs
    (measured), which cuModuleLoadDataEx of a text does */
-static CUresult compile_body(const pa_vecbody *e, void **image, char *log, size_t cap) {
+static CUresult compile_body(cu_dev *c, const pa_vecbody *e, void **image, char *log, size_t cap) {
   int opt[2] = { CU_JIT_ERROR_LOG_BUFFER, CU_JIT_ERROR_LOG_BUFFER_SIZE_BYTES }; void *val[2] = { log, (void *)(uintptr_t)cap };
   void *link = NULL, *made = NULL; size_t n = 0;
   CUresult r = cuLinkCreate(2, opt, val, &link);
@@ -703,7 +778,7 @@ static CUresult load_body(cu_dev *c, pa_vec_device *d, const void *image, void *
   double t0 = now_s(), sleep_s = 20e-6;
   for (;;) {
     pthread_mutex_lock(&c->qmu);
-    CUresult s = both_streams(c);
+    CUresult s = both_streams(c, NULL);
     if (s == CUDA_SUCCESS) {
       give_back_idle(c); s = cuModuleLoadDataEx(module, image, 0, NULL, NULL);
       if (s == CUDA_SUCCESS) { s = cuModuleGetFunction(kernel, *module, "pa_vecbody"); if (s != CUDA_SUCCESS) cuModuleUnload(*module); }   /* (an unload waits as a load does) */
@@ -741,9 +816,9 @@ static int cu_body_prepare(pa_vec_device *d, const pa_vecbody *e, double limit) 
   double t0 = now_s(), ms = 0; c->body[j].state = 1; c->body[j].since = t0; pthread_mutex_unlock(&c->bmu);
   CUresult r = CUDA_SUCCESS;
   push(c);
-  if (image) limit = 0; else { r = compile_body(e, &image, log, sizeof log); ms = (now_s() - t0) * 1e3; }
+  if (image) limit = 0; else { r = compile_body(c, e, &image, log, sizeof log); ms = (now_s() - t0) * 1e3; }
   if (r == CUDA_SUCCESS) r = load_body(c, d, image, &module, &kernel, limit);
-  pop();
+  pop(c);
   int text = r == CUDA_ERROR_INVALID_IMAGE || r == CUDA_ERROR_NO_BINARY_FOR_GPU || r == CUDA_ERROR_INVALID_PTX || r == CUDA_ERROR_JIT_COMPILER_NOT_FOUND
              || r == CUDA_ERROR_UNSUPPORTED_PTX_VERSION || r == CUDA_ERROR_JIT_COMPILATION_DISABLED || r == CUDA_ERROR_NOT_FOUND;
   int said = r == CUDA_SUCCESS ? PA_VEC_OK : text ? PA_VEC_NOT_TAKEN : r == CUDA_ERROR_NOT_READY ? PA_VEC_LATE : answer(r);
@@ -756,7 +831,7 @@ static int cu_body_prepare(pa_vec_device *d, const pa_vecbody *e, double limit) 
   pthread_cond_broadcast(&c->bcv); pthread_mutex_unlock(&c->bmu);
   if (said == PA_VEC_REFUSED) atomic_fetch_add(&c->body_nomem, 1);
   else if (said == PA_VEC_LATE) atomic_fetch_add(&c->body_busy, 1);
-  else if (said == PA_VEC_LOST || said == PA_VEC_BROKEN) { atomic_store(&c->troubled, 1); if (said == PA_VEC_LOST) atomic_store(&c->lost, 1); }
+  else if (said == PA_VEC_BROKEN) atomic_store(&c->troubled, 1);
   return said;
 }
 static int cu_copy_at(pa_vec_device *d, void *buf, size_t at, const void *src, size_t n) { return cu_copy(d, (char *)buf + at, src, n, 1); }
@@ -791,13 +866,19 @@ static int cu_lost(pa_vec_device *d, int (*live)(const void *p, size_t n)) {
   if (fd >= 0) close(fd);
   return dead ? 1 : -1;
 }
+static int cu_gone(pa_vec_device *d, int ask) {
+  cu_dev *c = dev_of(d); if (atomic_load(&c->lost)) return 1;
+  if (!ask || !c->ctx || !c->stream) return atomic_load(&c->ended) ? 2 : 0;
+  push(c); (void)cuStreamQuery(c->stream); pop(c);   /* (heard; a kernel that still runs is an answer too, and none of a loss) */
+  return atomic_load(&c->lost) ? 1 : atomic_load(&c->ended) ? 2 : 0;
+}
 static void cu_detach(pa_vec_device *d) {
   cu_dev *c = dev_of(d);
   /* (findings 2, 3) only a device that never ran nor mapped anything is released (a device not selected, or reached
      twice): anything else may still run, and every release can wait for it.  At the program's end this is not called (`stays'): the process's end
      takes it all */
   int untouched = !atomic_load(&c->launches) && !atomic_load(&c->maps) && !atomic_load(&c->copies) && !atomic_load(&c->troubled);
-  if (c->ctx && untouched) { push(c); unmake(c); pop(); cuDevicePrimaryCtxRelease(c->dev); }
+  if (c->ctx && untouched) { push(c); unmake(c); pop(c); cuDevicePrimaryCtxRelease(c->dev); }
   atomic_store(&c->used, 0);
 }
 static void cu_report(pa_vec_device *d, void (*say)(const char *line)) {
@@ -832,7 +913,7 @@ static int verify_managed(pa_vec_device *d, pa_vec_record *found, double limit) 
   push(c);
   int got = cuMemAllocManaged(&x, bytes, CU_MEM_ATTACH_GLOBAL) == CUDA_SUCCESS && cuMemAllocManaged(&y, bytes, CU_MEM_ATTACH_GLOBAL) == CUDA_SUCCESS
             && cuMemAllocManaged(&z, bytes, CU_MEM_ATTACH_GLOBAL) == CUDA_SUCCESS;
-  pop();
+  pop(c);
   double *X = (double *)(uintptr_t)x, *Y = (double *)(uintptr_t)y, *Z = (double *)(uintptr_t)z;
   if (!got) goto out;
   /* fresh managed memory zero where the host touches it first, and where the device does (- of every element: -0) */
@@ -867,7 +948,7 @@ static int verify_managed(pa_vec_device *d, pa_vec_record *found, double limit) 
   }
   ok = 1;
 out:
-  push(c); if (x) cuMemFree(x); if (y) cuMemFree(y); if (z) cuMemFree(z); pop();
+  push(c); if (x) cuMemFree(x); if (y) cuMemFree(y); if (z) cuMemFree(z); pop(c);
   return ok;
 }
 /* (V9e) whether the one call that takes pages to the device without their contents loses nothing that is written behind it: results at places and of lengths of all
@@ -878,7 +959,7 @@ static int verify_renew(pa_vec_device *d, double limit) {
   if (!cuMemDiscardAndPrefetchBatchAsync || !cuMemPrefetchAsync) return 0;
   push(c); int got = cuMemAllocManaged(&x, n * 8, CU_MEM_ATTACH_GLOBAL) == CUDA_SUCCESS;
   for (int b = 0; b < BLOCKS; b++) got = got && cuMemAllocManaged(&z[b], n * 8, CU_MEM_ATTACH_GLOBAL) == CUDA_SUCCESS;
-  pop(); if (!got) goto out;
+  pop(c); if (!got) goto out;
   double *X = (double *)(uintptr_t)x, t0 = now_s(); uint64_t r = 0x9e3779b97f4a7c15ull; for (size_t i = 0; i < n; i++) X[i] = (double)i + 0.5;
   for (int round = 0; round < 400 && (round < 40 || now_s() - t0 < 1.0); round++) {
     int burst = round % 3 == 2 ? BLOCKS : 1; size_t from[BLOCKS], to[BLOCKS]; pa_vec_launch l[BLOCKS]; int queued = 0, good = 1;
@@ -899,7 +980,7 @@ static int verify_renew(pa_vec_device *d, double limit) {
   ok = 1;
 out:
   atomic_store(&c->renew_broke, 0);   /* (the blocks go: nobody asks what they hold) */
-  push(c); if (x) cuMemFree(x); for (int b = 0; b < BLOCKS; b++) if (z[b]) cuMemFree(z[b]); pop();
+  push(c); if (x) cuMemFree(x); for (int b = 0; b < BLOCKS; b++) if (z[b]) cuMemFree(z[b]); pop(c);
   return ok;
 }
 /* the terms of shared memory (P7 scaled down to rows of 64 MiB): moves by prefetch and their fixed part, moves by faults
@@ -908,7 +989,7 @@ static void measure_managed(pa_vec_device *d, pa_vec_record *found, double limit
   cu_dev *c = dev_of(d); size_t bytes = (size_t)64 << 20, n = bytes / 8; CUdeviceptr x = 0, y = 0;
   push(c);
   int got = cuMemAllocManaged(&x, bytes, CU_MEM_ATTACH_GLOBAL) == CUDA_SUCCESS && cuMemAllocManaged(&y, bytes, CU_MEM_ATTACH_GLOBAL) == CUDA_SUCCESS;
-  pop();
+  pop(c);
   if (!got) goto out;
   double *X = (double *)(uintptr_t)x, *Y = (double *)(uintptr_t)y, t0, t1;
   memset(X, 1, bytes); memset(Y, 2, bytes);
@@ -926,9 +1007,9 @@ static void measure_managed(pa_vec_device *d, pa_vec_record *found, double limit
   }
   /* (V9e) by prefetch, pages that nobody has touched: no contents move, the driver finds the device's pages and clears them */
   for (int k = 0; k < 3; k++) {
-    CUdeviceptr z = 0; push(c); int have = cuMemAllocManaged(&z, bytes, CU_MEM_ATTACH_GLOBAL) == CUDA_SUCCESS; pop(); if (!have) break;
+    CUdeviceptr z = 0; push(c); int have = cuMemAllocManaged(&z, bytes, CU_MEM_ATTACH_GLOBAL) == CUDA_SUCCESS; pop(c); if (!have) break;
     t0 = now_s(); int good = cu_prefetch(d, (void *)(uintptr_t)z, bytes, 1) == PA_VEC_OK && cu_wait(d, limit, NULL) == PA_VEC_OK; t1 = now_s();
-    push(c); cuMemFree(z); pop(); if (!good) goto out;
+    push(c); cuMemFree(z); pop(c); if (!good) goto out;
     if ((double)bytes / (t1 - t0) > fresh_bw) fresh_bw = (double)bytes / (t1 - t0);
   }
   /* (V9e) by the one call, over pages at home: its fixed part, and its rate */
@@ -968,7 +1049,7 @@ faults:
   /* (finding 12) where the fault's fixed cost equals the bytes it moves: the terms the cost model charges shared operands */
   if (flat > 0 && fault_in > 0) { char b[40]; snprintf(b, sizeof b, "%lld", (long long)(flat * fault_in)); pa_vec_set(found, pa_vec_key_index("shared.min_shared"), b, PA_VF_MEASURED); }
 out:
-  push(c); if (x) cuMemFree(x); if (y) cuMemFree(y); pop();
+  push(c); if (x) cuMemFree(x); if (y) cuMemFree(y); pop(c);
 }
 static int cu_verify(pa_vec_device *d, pa_vec_record *found, double limit) {
   int st = pa_vec_verify_device(&pa_vec_cuda_backend, d, found, limit, NULL, 0);
@@ -987,5 +1068,5 @@ const pa_vec_backend pa_vec_cuda_backend = {
   "cuda", cu_attach, cu_verify, cu_shared_map, cu_shared_unmap, cu_fill, cu_discard, cu_dev_alloc, cu_dev_free,
   cu_copy, cu_prefetch, cu_wait, NULL, cu_detach, cu_report, NULL, cu_launch_, cu_resident, cu_lost,
   .why_none = cu_why_none, .body_prepare = cu_body_prepare, .stays = 1, .own_trim = cu_own_trim, .launch_own = cu_launch_own, .room = cu_room, .copy_at = cu_copy_at,
-  .move_home = cu_move_home, .renew = cu_renew, .moved = cu_moved, .look = cu_look,
+  .move_home = cu_move_home, .renew = cu_renew, .moved = cu_moved, .look = cu_look, .gone = cu_gone,
 };

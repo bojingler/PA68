@@ -59,6 +59,8 @@ DONE = r"offers \d+:.* [1-9]\d* done on a device"
 TASKS = "../../gc/vec_offer"   # (tests/gc/vec_offer.a68: offers from the bodies of a parallel loop and a future at once)
 ALL = ["ops", "noreal", "fail_overflow", "fail_division", "fail_sum", "fail_late", "model", "notvec", "rewrite", "par", "home_offer", "tree"]
 LOST = (71, r"error F-resource-exhaustion: the device that held these values was lost")
+LOST_END = (71, r"error F-resource-exhaustion: a device on which this program computed was lost: what it has written may be wrong")
+LOST_END_RIGHT = LOST_END + (True,)   # (the same, and what the program has written is right: the host did the work of a launch that had not ended)
 # (V7d) the bodies of DPAR FOR loops by their PTX: the programs whose every loop a device does, those it gives back by the flag
 B = "../bodies/"
 # (X291) of two equal devices one fails and is set aside, and the other has loops.  Which of them fails is the machine's affair: the stand-in's K-th kernel is the K-th launched on either,
@@ -154,6 +156,29 @@ def configs_listed(lib):
         Config("its PTX is not taken", ["ops"], fake="ptx_fail", facts=False, want={"any": [r"set aside: its PTX was not taken"]},
                never={"any": [r"done on a device"]}, device=False),
         Config("wrong arithmetic, verified", ["ops"], fake="arith", facts=False, want={"any": [r"\d+ no device does it exactly", DONE]}, device=False),
+        # what a person gives only takes away (pa68devices --set, under the same wrong quotients): the report names it once, and the values are the host's
+        Config("wrong arithmetic, binary64 given by hand", ["ops"], fake="arith", env={"XDG_CACHE_HOME": "@FACTS:gave@"},
+               want={"any": [r"\d+ no device does it exactly", DONE, rf"{lib} 0: binary64 = native is given and not used: the verification found none, and a value given by hand only takes away",
+                             rf"{lib} 0: memory\.total = 68719476736 is given and not used: the driver says 8589934592,"]},
+               never={"any": [r"(?s)binary64 = native is given.*binary64 = native is given"]}, device=False),
+        Config("binary64 taken away by hand", ["ops"], env={"XDG_CACHE_HOME": "@FACTS:took@"}, want={"any": [r"\d+ no device does it exactly", DONE]}, never={"any": [r"given and not used"]}, device=False),
+        # square roots, which only the bodies of loops compute: six loops, three with roots of binary64, one with one of binary32
+        Config("the signs of values that are no numbers", [B + "body_nansigns"], env=vec_check.QUICK, want={"any": [r"offers 18: 4 done on a device; 14 an element the device would not give;", r"bodies 13: 13 done but for marked iterations;"]}, paths=("native",)),
+        Config("what is rounded to binary32", [B + "body_narrow"], env=vec_check.QUICK, want={"any": [r"bodies 4: 4 done on a device;"]}, paths=("native",)),
+        Config("operations by way of binary64", [B + "body_detour"], env=vec_check.QUICK, want={"any": [r"bodies 6: 6 done on a device;"]}, paths=("native",)),
+        Config("operations by way of binary64, which the device does wrongly", [B + "body_detour"], fake="arith", facts=False, env=vec_check.QUICK, want={"any": [r"bodies 6: 1 done on a device; 5 no device does it exactly;"]}, paths=("native",), device=False),
+        Config("a device that nothing has verified", [B + "body_int", B + "body_detour"] + (["ops"] if lib == "opencl" else []), facts=False, env=dict(vec_check.QUICK, PA68_DEVICES="/nonexistent"),
+               want={"any": [r"facts: none \(no pa68devices", r"usable none"]}, never={"any": [r"[1-9]\d* done on a device", r"launches [1-9]"]}, paths=("native",), device=False),
+        Config("every kind of memory taken away by hand", [B + "body_int", B + "body_detour"], env=dict(vec_check.QUICK, XDG_CACHE_HOME="@FACTS:nokinds@"),
+               want={"any": [rf"{lib} 0: memory\.kinds = \S* ?is given and counts: the verification found M0", r"usable none"]}, never={"any": [r"[1-9]\d* done on a device", r"launches [1-9]"]}, paths=("native",), device=False),
+        Config("a product and a sum of binary32 rounded once, verified", [B + "body_narrow"], fake="roots:8", facts=False, env=vec_check.QUICK, want={"any": [r"bodies 4: 1 done on a device; 3 no device does it exactly;"]}, paths=("native",), device=False),
+        Config("the rounding of a product and a sum taken away by hand", [B + "body_narrow"], env=dict(vec_check.QUICK, XDG_CACHE_HOME="@FACTS:fused@"), want={"any": [r"bodies 4: 1 done on a device; 3 no device does it exactly;",
+               rf"{lib} 0: binary32\.contract = yes is given and counts: the verification found no; to take it back: pa68devices --set [0-9a-f]{{32}} binary32\.contract=no"]}, paths=("native",), device=False),
+        Config("what is rounded to binary32, cut off, verified", [B + "body_narrow"], fake="roots:4", facts=False, env=vec_check.QUICK, want={"any": [r"bodies 4: 1 done on a device; 3 no device does it exactly;"]}, paths=("native",), device=False),
+        Config("square roots", [B + "body_roots"], env=vec_check.QUICK, want={"any": [r"bodies 6: 6 done on a device;"]}, paths=("native",)),
+        Config("wrong square roots of binary64, verified", [B + "body_roots"], fake="roots:1", facts=False, env=vec_check.QUICK, want={"any": [r"bodies 6: 3 done on a device; 3 no device does it exactly;"]}, paths=("native",), device=False),
+        Config("wrong square roots of binary32, verified", [B + "body_roots"], fake="roots:2", facts=False, env=vec_check.QUICK, want={"any": [r"bodies 6: 5 done on a device; 1 no device does it exactly;"]}, paths=("native",), device=False),
+        Config("nine devices", ["ops"], fake="devices:9", want={"any": [rf"{lib}: 9 devices are there; the first 8 are looked at, and the others passed over \(.*CUDA_VISIBLE_DEVICES", DONE]}, device=False),
         Config("memory refused", ["ops"], fake="alloc:1", lst="cuda:copies", want={"any": [r"1 memory refused;", DONE]}, never={"any": [r"set aside: "]}, device=False),
         Config("a launch refused (memory)", ["ops"], fake="launch_first:1", want={"any": [r"1 memory refused;", DONE]}, never={"any": [r"set aside: "]}, device=False),
         Config("a launch without resources", ["ops"], fake="launch:2", want={"any": [r"1 a device failed;", r"set aside: a computation failed on it"]}, device=False),
@@ -172,7 +197,7 @@ def configs_listed(lib):
                want={"any": [r"set aside: a computation of \d+ elements did not end"]}, device=False),
         Config("late, the program's end", ["exit_offer"], tune="always,min_shared=0", fake="late:2", device=False),
         # (V9a: the operands came home for the computation that the host did itself, beside the late launch: the moves were seen to end, and nothing of the program's is lost)
-        Config("lost behind a late launch", ["lost_late"], tune="always,launch_limit=0.5,min_shared=0", fake="slow_ecc:1", want={"any": [r"set aside: a computation of \d+ elements did not end"]}, device=False),
+        Config("lost behind a late launch", ["lost_late"], tune="always,launch_limit=0.5,min_shared=0", fake="slow_ecc:1", expect={("lost_late", "native"): LOST_END_RIGHT}, want={"any": [r"set aside: a computation of \d+ elements did not end"]}, device=False),
         # (V9a, the second look) a copy that the driver took stands in its stream also where the event behind it was refused: its block serves nothing else before
         *[Config("a call refused behind a copy, its event, record:%d" % k, ["../late/refused_scratch"], fake="slow_copy:3000,record:%d" % k, tune="always,min_shared=100000", env=dict(vec_check.QUICK, PA68_WORKERS="1", PA68_VEC_MEMORY="4M"),
                  want={"any": [r"bodies 8: 8 done on a device;"]}, never={"any": [r"set aside: ", r"memory refused"]}, paths=("native",), device=False) for k in (1, 3, 10, 30)],
@@ -197,9 +222,23 @@ def configs_listed(lib):
         # iterations of a loop that was given up, which it does not read but computes again)
         *[Config("lost behind the end of a sum, before its value is read, ended_ecc:%d" % k, ["lost_sum"], tune="always,plan=driver,min_shared=100000000", fake="ended_ecc:%d" % k, want={"any": [r"1 a device was lost;"]}, paths=("native",), device=False)
           for k in (1, 2, 3)],
-        Config("lost behind a late loop whose first iterations lie there, before anybody is told", ["../late/late_first"], tune="always,launch_limit=0.5,min_shared=4096", fake="untold_ecc:1", env=vec_check.QUICK, sched=True,
+        Config("lost behind a late loop whose first iterations lie there, before anybody is told", ["../late/late_first"], tune="always,launch_limit=0.5,min_shared=4096", fake="untold_ecc:1", env=vec_check.QUICK, sched=True, expect={("../late/late_first", "native"): LOST_END_RIGHT},
                want={"any": [r"bodies 1: 1 a device did not end in time;"]}, log_want={"any": [r"^pa68 sched: lost-answer dev=0 dead=0$"]}, paths=("native",), device=False),
         # (the belief does not see that the host has read a row since: it counts as lost, at home though it is)
+        # the loss behind the last work in managed memory that the program goes on from: told at the end of the run alone, or before it, where the program holds nothing of the device's any more
+        *[Config("lost behind a loop's end, %s, ended_ecc:%d" % (p, k), [p], fake="ended_ecc:%d" % k, tune="always,min_shared=0", env=vec_check.QUICK, expect={(p, "native"): LOST_END}, paths=("native",), device=False)
+          for p, k in (("lost_end", 1), ("lost_end_dropped", 1), ("lost_end_dropped", 2))],
+        # the same behind an operation of the library, done whole, in pieces (25 launches), and divided with the host; ecc: the loop behind it meets the loss
+        *[Config("lost behind an operation's end, %s, %s" % (w, f), ["lost_end_rows"], fake=f, tune="always,min_shared=0" + t, env=e, expect={("lost_end_rows", "native"): x}, paths=("native",), device=False)
+          for w, f, x, t, e in (("whole", "ended_ecc:1", LOST_END, "", {}), ("whole", "ecc:2", LOST_END_RIGHT, "", {}),
+                                ("in pieces", "ecc:26", LOST_END_RIGHT, "", {"PA68_VEC_MEMORY": "1M"}), ("divided", "ecc:2", LOST_END_RIGHT, ",split=0.5", {}))],
+        *[Config("no loss behind an operation's end, %s" % w, ["lost_end_rows"], tune="always,min_shared=0" + t, env=e, want={"any": [s]}, paths=("native",), device=False)
+          for w, s, t, e in (("in pieces", r"computations cut into pieces: 1, ", "", {"PA68_VEC_MEMORY": "1M"}), ("divided", r"offers 1: 1 divided", ",split=0.5", {}))],
+        Config("lost behind a loop by copies, beside shared memory", ["lost_end_copied"], fake="ecc:2", tune="always,min_shared=0", env=vec_check.QUICK, want={"any": [r"bodies 2: 1 done on a device; 1 a device was lost;"]},
+               paths=("native",), device=False),   # (every value was at home before: the loss is none of the run's)
+        *[Config("no loss behind a loop's end, %s" % p, [p], tune="always,min_shared=0", env=vec_check.QUICK, want={"any": [BODY_DONE]}, paths=("native",)) for p in ("lost_end", "lost_end_dropped")],
+        *[Config("lost behind a loop's end, by copies, %s, ended_ecc:%d" % (p, k), [p], fake="ended_ecc:%d" % k, lst="cuda:copies", env=vec_check.QUICK, want={"any": [r"bodies \d+:.* 1 a device was lost;"]}, paths=("native",), device=False)
+          for p, k in (("lost_end", 1), ("lost_end_dropped", 1), ("lost_end_dropped", 2))],
         Config("lost, a result that the program had read before", ["lost_touched"], tune="always,return=0,min_shared=4096", fake="slow_ecc:2", env=vec_check.QUICK, expect={("lost_touched", "native"): LOST}, paths=("native",), device=False, sched=True),
         # (the review of V9a) what a lost device held of the program were copies; what the driver has given is no more than the budget, whatever runs beside each other
         Config("lost under a loop by copies, a row of VEC storage at home", [B + "body_lost_beside"], fake="ecc:1", tune="always,min_shared=4096", env=vec_check.QUICK, want={"any": [r"bodies 1: 1 a device was lost;"]},
@@ -456,6 +495,29 @@ def configs_listed(lib):
         Config("its program does not build", ["ops"], fake="build_fail", facts=False, want={"any": [r"set aside: its program did not build"]},
                never={"any": [r"done on a device"]}, device=False),
         Config("wrong arithmetic, verified", ["ops"], fake="arith", facts=False, want={"any": [r"\d+ no device does it exactly", DONE]}, device=False),
+        # what a person gives only takes away (pa68devices --set, under the same wrong quotients): the report names it once, and the values are the host's
+        Config("wrong arithmetic, binary64 given by hand", ["ops"], fake="arith", env={"XDG_CACHE_HOME": "@FACTS:gave@"},
+               want={"any": [r"\d+ no device does it exactly", DONE, rf"{lib} 0: binary64 = native is given and not used: the verification found none, and a value given by hand only takes away",
+                             rf"{lib} 0: memory\.total = 68719476736 is given and not used: the driver says 8589934592,"]},
+               never={"any": [r"(?s)binary64 = native is given.*binary64 = native is given"]}, device=False),
+        Config("binary64 taken away by hand", ["ops"], env={"XDG_CACHE_HOME": "@FACTS:took@"}, want={"any": [r"\d+ no device does it exactly", DONE]}, never={"any": [r"given and not used"]}, device=False),
+        # square roots, which only the bodies of loops compute: six loops, three with roots of binary64, one with one of binary32
+        Config("the signs of values that are no numbers", [B + "body_nansigns"], env=vec_check.QUICK, want={"any": [r"offers 18: 4 done on a device; 14 an element the device would not give;", r"bodies 13: 13 done but for marked iterations;"]}, paths=("native",)),
+        Config("what is rounded to binary32", [B + "body_narrow"], env=vec_check.QUICK, want={"any": [r"bodies 4: 4 done on a device;"]}, paths=("native",)),
+        Config("operations by way of binary64", [B + "body_detour"], env=vec_check.QUICK, want={"any": [r"bodies 6: 6 done on a device;"]}, paths=("native",)),
+        Config("operations by way of binary64, which the device does wrongly", [B + "body_detour"], fake="arith", facts=False, env=vec_check.QUICK, want={"any": [r"bodies 6: 1 done on a device; 5 no device does it exactly;"]}, paths=("native",), device=False),
+        Config("a device that nothing has verified", [B + "body_int", B + "body_detour"] + (["ops"] if lib == "opencl" else []), facts=False, env=dict(vec_check.QUICK, PA68_DEVICES="/nonexistent"),
+               want={"any": [r"facts: none \(no pa68devices", r"usable none"]}, never={"any": [r"[1-9]\d* done on a device", r"launches [1-9]"]}, paths=("native",), device=False),
+        Config("every kind of memory taken away by hand", [B + "body_int", B + "body_detour"], env=dict(vec_check.QUICK, XDG_CACHE_HOME="@FACTS:nokinds@"),
+               want={"any": [rf"{lib} 0: memory\.kinds = \S* ?is given and counts: the verification found M0", r"usable none"]}, never={"any": [r"[1-9]\d* done on a device", r"launches [1-9]"]}, paths=("native",), device=False),
+        Config("a product and a sum of binary32 rounded once, verified", [B + "body_narrow"], fake="roots:8", facts=False, env=vec_check.QUICK, want={"any": [r"bodies 4: 1 done on a device; 3 no device does it exactly;"]}, paths=("native",), device=False),
+        Config("the rounding of a product and a sum taken away by hand", [B + "body_narrow"], env=dict(vec_check.QUICK, XDG_CACHE_HOME="@FACTS:fused@"), want={"any": [r"bodies 4: 1 done on a device; 3 no device does it exactly;",
+               rf"{lib} 0: binary32\.contract = yes is given and counts: the verification found no; to take it back: pa68devices --set [0-9a-f]{{32}} binary32\.contract=no"]}, paths=("native",), device=False),
+        Config("what is rounded to binary32, cut off, verified", [B + "body_narrow"], fake="roots:4", facts=False, env=vec_check.QUICK, want={"any": [r"bodies 4: 1 done on a device; 3 no device does it exactly;"]}, paths=("native",), device=False),
+        Config("square roots", [B + "body_roots"], env=vec_check.QUICK, want={"any": [r"bodies 6: 6 done on a device;"]}, paths=("native",)),
+        Config("wrong square roots of binary64, verified", [B + "body_roots"], fake="roots:1", facts=False, env=vec_check.QUICK, want={"any": [r"bodies 6: 3 done on a device; 3 no device does it exactly;"]}, paths=("native",), device=False),
+        Config("wrong square roots of binary32, verified", [B + "body_roots"], fake="roots:2", facts=False, env=vec_check.QUICK, want={"any": [r"bodies 6: 5 done on a device; 1 no device does it exactly;"]}, paths=("native",), device=False),
+        Config("nine devices", ["ops"], fake="devices:9", want={"any": [rf"{lib}: 9 devices are there; the first 8 are looked at, and the others passed over \(.*CUDA_VISIBLE_DEVICES", DONE]}, device=False),
         Config("memory refused", ["ops"], fake="alloc:3", want={"any": [r"1 memory refused;", DONE]}, never={"any": [r"set aside: "]}, device=False),
         Config("the first kernel refused", ["ops"], fake="first_kernel:2", want={"any": [r"1 memory refused;", DONE]}, never={"any": [r"set aside: "]}, device=False),
         Config("a launch broken", ["ops"], fake="broken:2", want={"any": [r"1 a device failed;", r"set aside: a computation failed on it"]}, device=False),
@@ -558,6 +620,28 @@ def configs_listed(lib):
                env=dict(vec_check.QUICK, PA68_WORKERS="4"), want={"any": [r"bodies 2400: 1[234]\d\d done on a device; 1[012]\d\d a text not loaded on a busy device;", r"bodies' programs built 1 in .* not loaded on a busy device 1[012]\d\d;"]}, paths=("native",), device=False),   # (V7d)
     ]
 
+def check_ends(s0, a, base, facts, scratch, fail):
+    """the ways a run ends behind a loss that nobody has told (ended_ecc:1): a run that says it ended well ends with the failure instead, one that has failed or that
+    names a status of its own keeps it; natively, on the interactive engine, and a session at its end.  Through C every value is at home when an
+    operation is done, and the loss is none of the run's.  The same without the loss ends as it says"""
+    here = os.path.join(scratch, "ends"); shutil.copytree(facts, here); flags = a.flags.split() + ["--gnu"] + (["--standard", a.gnu] if a.gnu else [])
+    env = {k: v for k, v in base.items() if not k.startswith("PA68_VEC")}
+    env.update({"XDG_CACHE_HOME": here, "PA68_VEC": "cuda", "PA68_VEC_MEMORY": "64M", "PA68_VEC_TUNE": "attach=wait,offload=always,min_shared=0", "PA68_DEVICES": os.path.join(s0, "pa68devices"), "PA68_MEASURE_NS": "1", "PA68_CHUNK_NS": "1"})
+    text = "BEGIN INT n = 40000; VEC [1 : n] REAL r; r := DPAR FOR i TO n DO i * 2.0 OD; print ((r[n] > 1.0, newline)); %s END\n"
+    rows = "ACCESS ROWS BEGIN INT n = 200000; REF [] REAL x = VEC [1 : n] REAL; FOR i TO n DO x[i] := i OD; [] REAL z = x + x; print ((z[n] > 1.0, newline)); %s END\n"
+    for name, tail, plain, lost in (("its end", "SKIP", 0, 71), ("its end through C", "SKIP", 0, 0), ("stop", "GOTO stop", 0, 71), ("an exit with 0", "posix_exit (0)", 0, 71), ("an exit with 3", "posix_exit (3)", 3, 3), ("a failure", "print (r[n + 1])", 1, 1)):
+        src = os.path.join(scratch, "end_%s.a68" % name.replace(" ", "_")); c_path = name.endswith("C"); open(src, "w").write((rows if c_path else text) % tail); exe = src[:-4] + ".n"
+        c = run_limited([os.path.join(s0, "pa68cc" if c_path else "pa68nc")] + flags + ["--vec=sim:/dev/null", src, "-o", exe], 300, env=base)
+        if c.returncode != 0: fail(f"a run's end, {name}: does not compile: {c.stderr[-300:]!r}"); continue
+        for how, cmd in (("compiled", [exe]),) if c_path else (("compiled", [exe]), ("pa68jrun", [os.path.join(s0, "pa68jrun")] + flags + ["--vec=cuda", src])):
+            for word, due in ((None, plain), ("ended_ecc:1", lost)):
+                q = run_limited(cmd, 300, env=dict(env, **({"PA68_FAKE_DRIVER": word} if word else {}))); says = re.search(LOST_END[1], q.stderr) is not None
+                if q.returncode != due or says != (word is not None and lost == 71): fail(f"a run's end, {name}, {how}, {word or 'no loss'}: status {q.returncode}, {due} expected: {q.stdout[-60:]!r} {q.stderr[-300:]!r}")
+    lines = "INT n = 40000\nVEC [1 : n] REAL r\nr := DPAR FOR i TO n DO i * 2.0 OD\nr[n] > 1.0\n1 + 1\n"
+    for word, due in ((None, 0), ("ended_ecc:1", 71)):
+        q = run_limited([os.path.join(s0, "pa68i"), "--native", "--vec=cuda"] + flags, 300, env=dict(env, **({"PA68_FAKE_DRIVER": word} if word else {})), input=lines)
+        if q.returncode != due or "+2" not in q.stdout or (re.search(LOST_END[1], q.stderr) is not None) != (due == 71): fail(f"a session's end, {word or 'no loss'}: status {q.returncode}, {due} expected: {q.stdout[-100:]!r} {q.stderr[-300:]!r}")
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--build", required=True); ap.add_argument("--library", required=True, choices=("opencl", "cuda", "both"))
@@ -595,11 +679,18 @@ def main():
     v = run_limited([devices, "--verify", vlib], 900, env=base)
     if v.returncode != 0 or "the verification passed: binary64 native" not in v.stdout or re.search(r": [1-9]\d* of \d+ (lengths )?.*differ", v.stdout):
         fail(f"pa68devices --verify {vlib}: status {v.returncode}: {v.stdout[-600:]!r}")
-    for key in ("binary64 = native", "binary32.div = correct", "binary32.contract = no", "binary32.denormals = yes", "memory.kinds = M0"):
+    for key in ("binary64 = native", "binary32.div = correct", "binary32.contract = no", "binary32.denormals = yes", "memory.kinds = M0", "binary64.sqrt = correct", "binary32.sqrt = correct", "binary32.round = nearest"):
         if f"{key} [verified]" not in v.stdout: fail(f"pa68devices --verify {vlib}: no {key} [verified]")
     if a.fake:
         v = run_limited([devices, "--verify", vlib], 900, env=dict(base, PA68_FAKE_DRIVER="arith"))
         if v.returncode == 0 or "binary64 = none [verified]" not in v.stdout: fail(f"pa68devices --verify {vlib} under arith: status {v.returncode}: {v.stdout[-400:]!r}")
+        for k, words in ((1, ("approximate", "correct", "nearest")), (2, ("correct", "approximate", "nearest")), (4, ("correct", "correct", "other")), (8, ("correct", "correct", "nearest"))):   # (a root a unit in the last place off, a value cut off to binary32: its verification finds it, and nothing else)
+            v = run_limited([devices, "--verify", vlib], 900, env=dict(base, PA68_FAKE_DRIVER=f"roots:{k}"))
+            if v.returncode == 0 or not all(f"{key} = {w} [verified]" in v.stdout for key, w in zip(("binary64.sqrt", "binary32.sqrt", "binary32.round", "binary64", "binary32.div"), words + ("native", "correct"))):
+                fail(f"pa68devices --verify {vlib} under roots:{k}: status {v.returncode}: {v.stdout[-600:]!r}")
+        for one in (["opencl", "cuda"] if lib == "both" else [lib]):   # (more devices than a program looks at: the tool says so too)
+            q = run_limited([devices, one], 120, env=dict(base, PA68_FAKE_DRIVER="devices:9"))
+            if q.returncode != 0 or f"pa68devices: {one}: 9 devices are there; the first 8 are looked at" not in q.stderr or q.stdout.count("[device]") != 8: fail(f"pa68devices {one} with nine devices: status {q.returncode}: {q.stdout.count('[device]')} listed, {q.stderr[-300:]!r}")
     if a.fake:   # (V9a) whether the system ends long kernels, as the driver says it
         for one in (["opencl", "cuda"] if lib == "both" else [lib]):
             for word, due in (("windows", True), ("", False)):
@@ -637,7 +728,19 @@ def main():
                 text, k = re.subn(pattern, repl, text, flags=re.M)
                 if k != 1: fail(f"facts_{tag}: no line {pattern!r} in {f}")
             open(p, "w").write(text)
-    facts_variant("unified", [(r"^memory\.unified = .*$", "memory.unified = yes [given]")])
+    if a.fake:   # what a person gives, by the tool itself: a capability that the verification did not find, and one taken away
+        for tag, inject, words, told in (("gave", "arith", ["binary64=native", "memory.total=64G"], True), ("took", None, ["binary64=none"], False)):
+            env = dict(base, XDG_CACHE_HOME=os.path.join(scratch, "facts_" + tag))
+            if inject: env["PA68_FAKE_DRIVER"] = inject
+            for one in (["opencl", "cuda"] if lib == "both" else [lib]):
+                m = run_limited([devices, "--measure", one, "--uuid", uuids[0], "--limit", "60"], 120, env=env)
+                if m.returncode != 0: fail(f"pa68devices --measure {one}, facts_{tag}: status {m.returncode}: {m.stderr[-300:]!r}")
+            m = run_limited([devices, "--set", uuids[0]] + words, 60, env=env)
+            says = [f"pa68devices: {one}: binary64 = native is noted and not used: the verification found none, and a value given by hand only takes away" for one in (["opencl", "cuda"] if lib == "both" else [lib])]
+            if m.returncode != 0 or (told and not all(w in m.stderr for w in says)) or (not told and m.stderr): fail(f"pa68devices --set {words}: status {m.returncode}: {m.stderr[-500:]!r}")
+            q = run_limited([devices, "cuda" if lib == "both" else lib], 60, env=env); both = ("binary64 = none [verified]\nbinary64 = native [given]\n" if told else "binary64 = native [verified]\nbinary64 = none [given]\n")
+            if both not in q.stdout: fail(f"pa68devices {lib}, facts_{tag}: what was found and what was given do not stand together: {q.stdout[-900:]!r}")
+    facts_variant("unified", [(r"^memory\.unified = .*$", r"\g<0>\nmemory.unified = yes [given]")])
     if lib == "cuda" and a.fake: facts_variant("unproven", [(r"^shared\.renew = yes .*$", "shared.renew = no [verified]"), (r"^shared\.renew_lat = .*\n", ""), (r"^shared\.renew_bw = .*\n", "")])   # (V9e)
     if lib in ("both", "cuda") and a.fake: facts_variant("even", [], rates=[(k, v) for k, v in
                                                         (("launch_lat", "1e-5"), ("copy_in_bw", "1e10"), ("copy_out_bw", "1e10"), ("device_bw", "1e11"), ("binary64", "1e11"), ("binary32", "1e11"), ("int64", "1e11"), ("conversion", "1e11"))],
@@ -649,7 +752,10 @@ def main():
         shutil.copy(os.path.join(fakes[0], "..", "nvml", "libnvidia-ml.so.1"), wsl); q = run_limited([devices, "cuda"], 120, env=dict(base, LD_LIBRARY_PATH=wsl))
         if not re.search(r"^driver\.version = 620\.99\.01 api \d+ \[asked\]$", q.stdout, re.M): fail(f"pa68devices cuda, the management library beside it: {q.stdout[:500]!r}")
     facts_variant("other", [])
-    facts_variant("kinds", [(r"^memory\.kinds = .*$", "memory.kinds = M0,M2 [given]")])
+    if lib == "cuda" and a.fake: check_ends(s0, a, base, facts, scratch, fail)
+    facts_variant("nokinds", [(r"^memory\.kinds = (\S+) \[verified\]$", r"\g<0>\nmemory.kinds =  [given]")])
+    facts_variant("fused", [(r"^binary32\.contract = no \[verified\]$", r"\g<0>\nbinary32.contract = yes [given]")])
+    facts_variant("kinds", [(r"^memory\.kinds = .*$", r"\g<0>\nmemory.kinds = M0,M2 [given]")])
     # (X176c) the host's rates: a [host] section with its four rates at the counts of threads measured, kept as host.record
     # beside the devices' facts; copies of the facts' directory whose host.record is wrong in one way each (C2)
     h = run_limited([devices, "--measure", "host"], 300, env=dict(base, XDG_CACHE_HOME=facts))
@@ -753,7 +859,8 @@ def main():
         special = c.expect.get((n, path))
         if special:
             if q.returncode != special[0] or not re.search(special[1], said): fail(f"{where}: status {q.returncode}, {special[0]} expected with {special[1]!r}: {said[-300:]!r}")
-            shutil.rmtree(run_dir, ignore_errors=True); return   # (a program that ends by the loss writes no report)
+            if len(special) < 3: shutil.rmtree(run_dir, ignore_errors=True); return   # (a program that ends by the loss writes no report)
+            status, diag = special[0], said_cmp
         if q.returncode != status: fail(f"{where}: status {q.returncode}, {status} expected: {said[-300:]!r}")
         if q.stdout != out: fail(f"{where}: the output differs from {n}.out: {q.stdout[:300]!r}")
         if said_cmp != diag: fail(f"{where}: the error stream is not {n}.diag's: {said_cmp[-300:]!r}")

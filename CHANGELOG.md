@@ -7,6 +7,12 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-28
 
+- **X285**: the companion on vector generators and devices is a revision candidate: held against the engines sentence by
+  sentence, with what binds and what may change. A device does nothing until it is verified, square roots, the rounding to
+  `SHORT REAL` and a product and a sum of `SHORT REAL` included. A capability that a person gives only takes away, and goes
+  on doing so when the facts are found anew. A loss is met whichever call of the driver tells of it, and a run no longer
+  ends well where a device was lost with which it shared memory. The report names the devices beyond the eighth, which are
+  not used.
 - **X305**: the manifest gets back references and terms that its new form had lost, and says plainly that `1 ** x` and
   `x ** 0` are 1 even where x is a NaN; a test holds that at every size.
 - **X283d**, for programs that use the library: names of its modules are changed before they are frozen. CHARS:

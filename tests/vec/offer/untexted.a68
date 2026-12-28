@@ -1,0 +1,8 @@
+COMMENT untexted.a68: a program compiled without --vec carries no text of its loops, so a device takes its operation on whole rows and leaves the loop to
+  the host (spec/vec.md 6.5) COMMENT
+ACCESS ROWS
+BEGIN
+  INT n = 4000; VEC [1 : n] REAL a; FOR i TO n DO a[i] := i OD;
+  [] REAL r = DPAR FOR i TO n DO a[i] + 0.5 OD; VEC [1 : n] REAL b; b := a + a;
+  print ((fixed (r[4], 0, 1), " ", fixed (b[n], 0, 1), newline))
+END

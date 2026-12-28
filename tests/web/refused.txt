@@ -73,6 +73,7 @@ std_positions.a68                    long-real
 tan-1.a68                            long-real
 union_long_copies.a68                long-real
 union_long_parts.a68                 long-real
+vec_heap.a68                         long-real
 wide.a68                             long-real
 widening-2.a68                       long-real
 widening-compl-1.a68                 long-real

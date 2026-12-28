@@ -1,0 +1,53 @@
+COMMENT vec_heap - a vector generator beside the heap generator of the same declarer (spec/vec.md 2.2, 3.2, 3.4): the four forms, the
+  initial value for every kind of mode, the bounds elaborated as often and in the same order, and declarers of any mode.  Every line has
+  the value with VEC and then the one with HEAP COMMENT
+BEGIN
+  MODE Grid = [1 : 2, 1 : 3] REAL, Mixed = STRUCT (INT i, REAL x, BOOL b, CHAR c, BITS t, COMPL z);
+  PROC both = (STRING what, a, b) VOID: print ((what, ": ", a, " ", b, (a = b | "" | " OTHER"), newline));
+  INT n = 4;
+  { a generator, sample generators, a flexible row, a generator in an assignation's destination: names with subnames, as old as a heap name }
+  BEGIN
+    Grid zero_grid; FOR i TO 2 DO FOR j TO 3 DO zero_grid[i, j] := i * 10 + j OD OD;
+    REF [] REAL out_v := NIL, out_h := NIL;
+    BEGIN REF [] REAL r = VEC [1 : n] REAL, q = HEAP [1 : n] REAL; FOR i TO n DO r[i] := q[i] := i / 4 OD; out_v := r; out_h := q END;
+    both ("a generator", fixed (out_v[3], 0, 2), fixed (out_h[3], 0, 2));
+    VEC [1 : n] REAL a, b; HEAP [1 : n] REAL c, d; FOR i TO n DO a[i] := c[i] := i; b[i] := d[i] := - i OD;
+    both ("sample generators", fixed (a[2] + 10 * b[4], 0, 0), fixed (c[2] + 10 * d[4], 0, 0));
+    VEC FLEX [1 : 0] SHORT REAL s; HEAP FLEX [1 : 0] SHORT REAL t; s := t := (SHORT 1.5, SHORT 2.5, SHORT 3.5);
+    both ("a flexible row", whole (UPB s, 0) + fixed (LENG s[3], 0, 1), whole (UPB t, 0) + fixed (LENG t[3], 0, 1));
+    REF Grid g = VEC Grid := zero_grid, h = HEAP Grid := zero_grid; REF REAL e = g[1, 2], f = h[1, 2]; e := f := 7.0;
+    both ("in an assignation", fixed (g[1, 2] + g[2, 3], 0, 0), fixed (h[1, 2] + h[2, 3], 0, 0))
+  END;
+  { what a program finds in a value that nobody has given yet }
+  BEGIN
+    PROC shown = (REF Mixed r) STRING:
+      whole (i OF r, 0) + "," + fixed (x OF r, 0, 1) + "," + (b OF r | "T" | "F") + "," + whole (ABS (c OF r), 0) + "," + whole (ABS (t OF r), 0) + "," + fixed (RE z OF r, 0, 1) + "," + fixed (IM z OF r, 0, 1);
+    VEC Mixed v; HEAP Mixed h; both ("a structure", shown (v), shown (h));
+    VEC [1 : 2] Mixed vs; HEAP [1 : 2] Mixed hs; both ("a row of them", shown (vs[2]), shown (hs[2]));
+    VEC INT i; HEAP INT j; both ("an integer", whole (i, 0), whole (j, 0));
+    VEC [1 : 3] CHAR c; HEAP [1 : 3] CHAR d; both ("characters", "[" + c + "]", "[" + d + "]");
+    VEC [1 : 3, 1 : 2] LONG INT li; HEAP [1 : 3, 1 : 2] LONG INT lh; both ("two dimensions", whole (li[3, 2], 0), whole (lh[3, 2], 0));
+    VEC [1 : 2] LONG REAL lr; HEAP [1 : 2] LONG REAL lq; both ("a long real", fixed (lr[1], 0, 1), fixed (lq[1], 0, 1));
+    VEC [1 : 2] SHORT SHORT REAL fr; HEAP [1 : 2] SHORT SHORT REAL fh; both ("a short short real", fixed (LENG LENG fr[1], 0, 1), fixed (LENG LENG fh[1], 0, 1));
+    VEC STRING vt; HEAP STRING ht; both ("a string", "[" + vt + "]", "[" + ht + "]")
+  END;
+  { the declarer is elaborated once a generator, from the left, a declared mode's bounds too }
+  BEGIN
+    STRING order := ""; INT calls := 0; PROC k = (INT q) INT: BEGIN order +:= whole (q, 0); calls +:= 1; q END;
+    VEC [k (2) : k (4), k (1) : k (3)] INT a; STRING first = order; order := ""; HEAP [k (2) : k (4), k (1) : k (3)] INT b;
+    both ("bounds", first, order);
+    MODE Counted = [1 : k (5)] INT; calls := 0; VEC Counted p, q; REF Counted r = VEC Counted; INT vec_calls = calls;
+    calls := 0; HEAP Counted u, v; REF Counted w = HEAP Counted;
+    both ("bounds of a mode", whole (vec_calls, 0) + "," + whole (UPB p + UPB q + UPB r, 0), whole (calls, 0) + "," + whole (UPB u + UPB v + UPB w, 0))
+  END;
+  { declarers of every kind; a mode of which no part could lie with a device draws a warning and no more }
+  BEGIN
+    MODE Node = STRUCT (INT v, REF Node next); VEC Node m := (1, NIL); HEAP Node o := (1, NIL); both ("a list", (next OF m IS REF Node (NIL) | "ends" | "goes on"), (next OF o IS REF Node (NIL) | "ends" | "goes on"));
+    VEC PROC (INT) INT p := (INT i) INT: i + 1; HEAP PROC (INT) INT q := (INT i) INT: i + 1; both ("a routine", whole (p (2), 0), whole (q (2), 0));
+    VEC UNION (INT, REAL) u := 3; HEAP UNION (INT, REAL) w := 3; both ("a union", (u | (INT i): whole (i, 0) | "real"), (w | (INT i): whole (i, 0) | "real"));
+    VEC SEMA se := LEVEL 2; HEAP SEMA sh := LEVEL 2; both ("a semaphore", whole (LEVEL se, 0), whole (LEVEL sh, 0));
+    VEC [1 : 2] FUT INT fu; fu[1] := ASYNC (40 + 2); HEAP [1 : 2] FUT INT fh; fh[1] := ASYNC (40 + 2); both ("a future", whole (AWAIT fu[1], 0), whole (AWAIT fh[1], 0));
+    VEC [1 : 2] STRUCT (INT a, STRING t) st; t OF st[2] := "x"; HEAP [1 : 2] STRUCT (INT a, STRING t) sq; t OF sq[2] := "x"; both ("a string within", t OF st[2], t OF sq[2]);
+    VEC BYTES by := bytes_pack ("abc"); HEAP BYTES bh := bytes_pack ("abc"); both ("bytes", STRING (by)[1 : 3], STRING (bh)[1 : 3])
+  END
+END

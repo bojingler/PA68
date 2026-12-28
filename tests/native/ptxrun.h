@@ -29,6 +29,14 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* the square roots as the double's device computes them: 1 of binary64, 2 of binary32 a unit in the last place off; 4: what it rounds to binary32
+   is cut off (PA68_FAKE_DRIVER=roots:K) */
+static int px_roots;
+static double px_root_d(double x) { double z = sqrt(x); return (px_roots & 1) && isfinite(z) && z != 0 ? nextafter(z, INFINITY) : z; }
+static float px_root_f(float x) { float z = sqrtf(x); return (px_roots & 2) && isfinite(z) && z != 0 ? nextafterf(z, INFINITY) : z; }
+static float px_narrow(double x) { float z = (float)x; return (px_roots & 4) && fabs((double)z) > fabs(x) ? nextafterf(z, 0.0f) : z; }
+static float px_narrow_l(int64_t x) { float z = (float)x; return (px_roots & 4) && fabsl((long double)z) > fabsl((long double)x) ? nextafterf(z, 0.0f) : z; }
+
 enum { PX_L = 1, PX_W, PX_D, PX_F, PX_P };   /* the types of registers: .b64, .b32, .f64, .f32, .pred */
 #define PX_ALU(X) \
   X(MOV_L, "mov.b64", "ll") X(MOV_W, "mov.b32", "ww") X(MOV_D, "mov.f64", "dd") X(MOV_F, "mov.f32", "ff") \
@@ -452,8 +460,8 @@ static int px_frame(px_text *t, px_text *all, uint64_t *r, uint8_t *def, uint8_t
         case PX_LE_F: TO = FA <= FB; break; case PX_GT_F: TO = FA > FB; break; case PX_GE_F: TO = FA >= FB; break;
         case PX_S32: TO = (uint64_t)(int64_t)(int32_t)A; break; case PX_S16: TO = (uint64_t)(int64_t)(int16_t)A; break; case PX_S8: TO = (uint64_t)(int64_t)(int8_t)A; break;
         case PX_U32: case PX_W_L: TO = (uint32_t)A; break; case PX_U16: TO = (uint16_t)A; break; case PX_U8: TO = (uint8_t)A; break;
-        case PX_D_L: TO = px_ud((double)SA); break; case PX_F_L: TO = px_uf((float)SA); break;
-        case PX_D_F: TO = px_ud((double)FA); break; case PX_F_D: TO = px_uf((float)DA); break;
+        case PX_D_L: TO = px_ud((double)SA); break; case PX_F_L: TO = px_uf(px_narrow_l(SA)); break;
+        case PX_D_F: TO = px_ud((double)FA); break; case PX_F_D: TO = px_uf(px_narrow(DA)); break;
         case PX_FLOOR_D: TO = px_ud(floor(DA)); break; case PX_FLOOR_F: TO = px_uf(floorf(FA)); break;
         case PX_TRUNC_D: TO = px_ud(trunc(DA)); break; case PX_TRUNC_F: TO = px_uf(truncf(FA)); break;
         case PX_L_D: case PX_L_F: {
@@ -462,9 +470,9 @@ static int px_frame(px_text *t, px_text *all, uint64_t *r, uint8_t *def, uint8_t
           TO = (uint64_t)(int64_t)v; break;
         }
         case PX_ADD_D: TO = px_ud(DA + DB); break; case PX_SUB_D: TO = px_ud(DA - DB); break; case PX_MUL_D: TO = px_ud(DA * DB); break;
-        case PX_DIV_D: TO = px_ud(DA / DB); break; case PX_SQRT_D: TO = px_ud(sqrt(DA)); break;
+        case PX_DIV_D: TO = px_ud(DA / DB); break; case PX_SQRT_D: TO = px_ud(px_root_d(DA)); break;
         case PX_ADD_F: TO = px_uf(FA + FB); break; case PX_SUB_F: TO = px_uf(FA - FB); break; case PX_MUL_F: TO = px_uf(FA * FB); break;
-        case PX_DIV_F: TO = px_uf(FA / FB); break; case PX_SQRT_F: TO = px_uf(sqrtf(FA)); break;
+        case PX_DIV_F: TO = px_uf(FA / FB); break; case PX_SQRT_F: TO = px_uf(px_root_f(FA)); break;
         case PX_NEG_D: TO = A ^ (1ull << 63); break; case PX_ABS_D: TO = A & ~(1ull << 63); break;
         case PX_NEG_F: TO = A ^ (1ull << 31); break; case PX_ABS_F: TO = A & ~(1ull << 31); break;
         case PX_SIGN_D: TO = (B & ~(1ull << 63)) | (A & (1ull << 63)); break;   /* (the sign of the first operand, the value of the second) */

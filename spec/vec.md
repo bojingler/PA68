@@ -1,9 +1,12 @@
 # Vector Generators and Devices — Parallel ALGOL-68 ("PA/68")
 
-## Companion document V, Draft 3 — candidate chapter for Foundation Release 1.4
+## Companion document V — candidate chapter for Foundation Release 1.4
 
-**Status:** Draft 3, beside companion F (`spec/foreign_interface.md`) and companion M (`spec/modules.md`). Everything
-here is **[EXT]**.
+**Status:** Revision candidate. Every rule has been held against the engines, sentence by sentence; from here on a rule
+changes only in the ways that [§1.5](#15-what-is-promised-and-what-may-change) names.
+
+It stands beside companion F (`spec/foreign_interface.md`) and companion M (`spec/modules.md`). Everything here is
+**[EXT]**.
 
 Foundation §1.7 lists `VEC` among the reserved words of the extended profile, and Foundation §10.3.1 has `E-SYN-53`.
 
@@ -14,7 +17,7 @@ diagnostics (§9). `VEC` is then `HEAP` on every engine.
 
 The compiler numbers every vector generator of a unit as its *site*, for the table of §6.4c.
 
-Sections 5 to 8 say what the libraries of devices add. Each ends with what PA/68 provides of it.
+Sections 5 to 8 say what the libraries of devices add. Each, and section 4, ends with what PA/68 provides of it.
 
 ### Reading conventions
 
@@ -31,7 +34,7 @@ An item of a section is cited by the two numbers: §6.4c is item 4c of section 6
 
 | Section | Subject | Parts |
 |---|---|---|
-| [1](#1-principles) | one meaning, whatever computes | [1.1](#11-one-meaning), [1.2](#12-placement-is-not-meaning), [1.3](#13-exactness), [1.4](#14-configuration-not-text) |
+| [1](#1-principles) | one meaning, whatever computes, and what of this document is a promise | [1.1](#11-one-meaning), [1.2](#12-placement-is-not-meaning), [1.3](#13-exactness), [1.4](#14-configuration-not-text), [1.5](#15-what-is-promised-and-what-may-change) |
 | [2](#2-syntax) | the vector symbol, the forms of a generator, the reserved word | [2.1](#21-the-vector-symbol), [2.2](#22-the-forms-of-a-vector-generator), [2.3](#23-the-reserved-word) |
 | [3](#3-semantics) | the name a vector generator yields, and what the generator states | [3.1](#31-the-name-that-is-yielded), [3.2](#32-elaboration), [3.3](#33-what-a-vector-generator-states-pragmatics), [3.4](#34-modes-whose-values-hold-names) |
 | [4](#4-what-a-program-may-observe) | values, failures, transput, and a device that is lost | [4.1](#41-yields), [4.2](#42-failures), [4.3](#43-transput), [4.4](#44-a-device-that-fails), [4.4a](#44a-where-storage-lies), [4.5](#45-the-hosts-resources) |
@@ -70,6 +73,35 @@ implementation's reference engine yields, bit for bit. Foundation §5.12.3 appli
 
 Which libraries are attached and which devices are used is chosen outside the program's text (§6). No program text names
 a device.
+
+### 1.5 What is promised, and what may change
+
+#### The promise
+
+A program that is accepted keeps its meaning, with devices and without. Sections 1 to 5, 7 and 9 promise that for every
+list of devices, every number of workers and every engine.
+
+§4.4 names the one failure that devices add.
+
+#### What binds of section 6
+
+The words and selectors of a list (§6.1), the forms of an amount (§6.4b), and that a list or an amount which is refused
+is told.
+
+A capability that no verification found is never used (§6.4).
+
+#### What may change
+
+- Which work goes to a device, which device does it, and where storage lies.
+- The report, the facts and their files, the table of the generators, and what `PA68_VEC_TUNE` takes.
+- The passages “What PA/68 provides of section …”, which describe the engines of today.
+
+A list may take more words and selectors. A device whose name is a new selector is then chosen by its ordinal or its
+UUID.
+
+#### A refusal may be lifted
+
+What is refused today may be accepted later, since a refused program has no meaning to keep. A code keeps its meaning.
 
 ## 2. Syntax
 
@@ -130,14 +162,16 @@ The elaboration of a vector generator or vector sample generator is otherwise th
 - the same actual declarer is elaborated (RR 4.6.2), with the same bounds;
 - the failures are the same;
 - the initial value is the same, PA/68's documented fixed pattern (Foundation §5.12.2);
-- the effects on the collector's accounting of the heap are the same.
+- the storage is the collector's, which gives it back as it gives back the heap's.
 
 ### 3.3 What a vector generator states (pragmatics)
 
 A vector generator states that computations on the value may profitably run on a device.
 
-Where a device is attached (§6), the implementation may place the parts of the value that hold no name, routine, format,
-file or row descriptor in storage that a device can reach. It may perform operations on them there (§5).
+Where a device is attached (§6), the implementation may place the parts of the value that hold nothing of what §3.4
+names in storage that a device can reach. It may perform operations on them there (§5).
+
+What such operations yield may lie there too, whatever generator made their operands.
 
 By default that storage is memory which the host and the devices share, wherever a device's capabilities are verified.
 
@@ -147,8 +181,12 @@ Where no device is attached, a vector generator is a heap generator in every res
 
 A vector generator may be applied to any actual declarer.
 
-Parts of a value that hold names, routines, formats, files, channels, semaphores or row descriptors are never placed in
-device storage. Where no part of a value of the mode can be so placed, the implementation should warn (`W-vec`).
+Parts of a value that hold names, routines, formats, files, channels, semaphores, futures or row descriptors are never
+placed in device storage. Where no part of a value of the mode can be so placed, the implementation should warn
+(`W-vec`).
+
+PA/68 places a block whole or not at all. A structure with a name beside a number stays on the heap, and no warning says
+so.
 
 ## 4. What a program may observe
 
@@ -180,10 +218,33 @@ Transput, its text and its order are unaffected. No operation that performs tran
 The exhaustion, failure or disappearance of a device is not a failure of the program. The implementation shall complete
 the affected operation on the host or on another device.
 
+#### The exception
+
 There is one exception: a device is lost while it holds the only copy of values the program still holds. The elaboration
 then fails with the class `resource exhaustion` ("the device that held these values was lost").
 
 It fails at the operation that meets the loss, or at the first use of such a value by the host, whichever comes first.
+
+The exception covers values of which the driver does not tell where they lay. So a program may end whose values were at
+home.
+
+#### A kernel that fails
+
+A kernel may fail on a device that is not lost, or be ended by the system. The device is then not used any more.
+
+That is no failure of the program: the host goes on from the rows in shared memory.
+
+#### A loss that is told late
+
+Where a driver tells of a loss only later, the program may have read a wrong value before it ends with that failure.
+
+Whichever call of the driver tells of it, the loss is met before the host computes from what lay there.
+
+A run does not end well behind such a loss. Before it ends, the driver is asked whether a device was lost in whose
+shared memory the program has worked. If so the run fails, with the same class.
+
+A run that has failed already keeps its failure, and one that names a status other than 0 itself keeps that. A loss of
+which the driver knows nothing even then is not told.
 
 ### 4.4a Where storage lies
 
@@ -199,8 +260,19 @@ The implementation may
 
 ### 4.5 The host's resources
 
-The exhaustion of the host's resources remains the failure `resource exhaustion` (manifest §10). Its position may depend
-on the configuration.
+The exhaustion of the host's resources remains the failure `resource exhaustion` (manifest §10). Whether it comes, and
+where, may depend on the configuration.
+
+### What PA/68 provides of section 4
+
+With copies every value is at home when an operation or a loop is done. So a lost device ends no program, and leaves it
+no wrong value. That holds with `:copies`, and always through OpenCL.
+
+In shared memory, as CUDA has it by default, a value may lie with the device alone. CUDA's driver does not tell where a
+value lay, and may tell of a loss late (`doc/vec/backends.md`, "What a lost device held").
+
+What a failed kernel leaves in shared memory NVIDIA does not promise. That the rows are whole rests on a trial with a
+card (`doc/vec/backends.md`, "Who did it").
 
 ## 5. Execution on devices
 
@@ -219,7 +291,7 @@ A body of a `DPAR FOR` that a device takes satisfies the conservative eligibilit
 - contains only operations that the device performs exactly (§7);
 - creates no rows or routines, and no names but those of local variables of plain modes, which stay in the body;
 - performs no transput and starts no tasks;
-- captures only rows whose elements hold no names.
+- of what it captures uses only plain values, rows of plain values, and pure routines that keep to this list.
 
 #### 5.1.2 What stays on the host
 
@@ -238,13 +310,15 @@ item 7), whatever the division of the work between devices and the host.
 Where a device cannot perform an operation on some element exactly, the implementation shall perform that element's work
 on the host.
 
-Such an operation is an elementary function whose rounding cannot be decided by its fast path, or one of a format the
-device lacks.
+Such an operation yields a NaN, fails, is refused by a check, or yields what its mode cannot hold. A body with an
+operation that the device does exactly for no operand, or not verifiably, stays on the host whole.
 
 ### 5.4 Waiting
 
-A task that starts work on a device waits for its completion. Within a `PAR` clause, the other constituents do not
-proceed on account of that wait.
+A task that starts work on a device waits until that work is done, there or on the host in its place. It may do a part of
+it itself meanwhile.
+
+Within a `PAR` clause, the other constituents do not proceed on account of that wait.
 
 ### 5.5 Cancellation
 
@@ -255,11 +329,21 @@ published.
 
 - §5.1 (a), for the operations of `ROWS` and the sums of `PARALLEL` (`doc/vec/offer.md`, "The offer of whole-row work"):
   each done whole on one side, in pieces, or divided between a device and the host as section 6 says.
-- §5.1 (b), on simulated devices, on OpenCL's by a text in OpenCL C, and on CUDA's by one in PTX (`doc/vec/bodies.md`).
-- §5.2 to §5.5.
+- §5.1 (b), on simulated devices, on OpenCL's by a text in OpenCL C, and on CUDA's by one in PTX (`doc/vec/bodies.md`):
+  for programs compiled natively and in the compiled session, not through C.
+- §5.2 to §5.5, and §5.3 with one limit.
 
-What is left of a loop behind the host's first iterations goes to devices: whole to the one expected to have it done
-first, or divided among several of them, where they are expected to have it done sooner together.
+#### What nobody has tried
+
+The verification tries the library's operations. Of what only a loop's body computes it tries square roots, what is
+rounded to `SHORT REAL`, and a product and a sum of `SHORT REAL`.
+
+The other operations of a body are taken to be exact on a device that has their format and passed the verification.
+
+#### Where a loop goes
+
+What is left of a loop behind the host's first iterations goes where it is expected to be done first: to the host's
+workers, to one device whole, or to several devices that divide it.
 
 The division of that rest between a device and the host is not provided, nor is §5.1 (c).
 
@@ -333,21 +417,30 @@ it.
 The capabilities of each device are discovered at attachment and verified before use. The installation's tool
 `pa68devices` does that, run as a child process with a time limit.
 
-A device that fails a verification is not used. A capability that fails one is not used.
+A device that was not verified, or that failed, is not used. A capability that fails its verification is not used.
+
+#### What a person gives
+
+What a person gives for a capability, or for a device's memory, only takes away. A capability that the verification did
+not find is not used, whatever is given.
+
+What the facts are of, and what the verification said, nobody gives.
+
+#### How long facts hold
 
 The measured facts of a device are kept in a file, one for each library that reaches it. `PA68_VEC_CACHE=off` keeps
 none.
 
 They hold for the versions of the driver and of the implementation that the file names. For others they are measured
-again.
+again, and what a person took away stays taken away.
 
 ### 6.4a The costs that steer placement
 
 The costs that steer placement and offloading are facts of each device, measured and kept as in §6.4. They change time
 only.
 
-They may be set for a run by `PA68_VEC_TUNE=ITEM=VALUE,...`. The items are listed in `doc/vec.md`, "PA68_VEC_TUNE". Among
-them are
+A cost is given by hand with `pa68devices --set`. What is weighed with the costs is set for a run by
+`PA68_VEC_TUNE=ITEM=VALUE,...`. The items are listed in `doc/vec.md`, "PA68_VEC_TUNE". Among them are
 
 - the margin by which a device must beat the host;
 - the size below which results are returned to the host at once;
@@ -363,7 +456,7 @@ take `--vec`. The compiler records it as the executable's default. The reference
 | AMOUNT | Example | Meaning |
 |---|---|---|
 | a size | `18G` | that much |
-| a share | `75%` | of the memory free when the device is attached |
+| a share | `75%` | of the memory free when the device is attached; of all its memory where the driver does not tell what is free |
 | `default` | `default` | that free memory less a tenth of it or 1 GiB, whichever is larger |
 | a list of such, with selectors of `--vec` | `8G,cuda:1=20G` | an amount for the devices selected |
 
@@ -376,8 +469,8 @@ A compiler describes every vector generator of a program in a table that the imp
 Whether the storage a vector generator makes lies in shared memory or on the heap is decided at run time from that
 description and the device's facts, never at compile time.
 
-A description holds the generator's mode, its bounds where known, the operations that may run on a device over its
-value, whether host code writes it, and where it is elaborated.
+A description holds the bytes of an element that may lie in device storage, the bounds where known, the operations that
+may run on a device over the value, whether host code writes it, and where it is elaborated.
 
 The table is a hint: a missing, unknown or wrong description changes time only. `PA68_VEC_SITES=off` makes the
 implementation ignore the table: an aid for tests.
@@ -385,7 +478,7 @@ implementation ignore the table: an aid for tests.
 #### What PA/68's table holds
 
 - the generator's position;
-- the bytes of an element of the part that may lie in device storage;
+- the bytes of an element of the part that may lie in device storage, and natively the mode's descriptor;
 - its dimensions, the bounds that are constants, and the loops around it;
 - the operations of an extension library and the bodies of `DPAR FOR` that take its value in place, with their places
   against its loops;
@@ -411,15 +504,38 @@ The simulated devices have the following too:
 
 - the list and its selectors, the facts and their files (`pa68devices`), and the budgets;
 - the items `attach`, `min_shared`, `probe_limit`, `offload`, `margin`, `launch_limit`, `return`, `plan`, `piece`,
-  `split` and `loops` of `PA68_VEC_TUNE`;
+  `split` and `loops` of `PA68_VEC_TUNE`, and for tests `clock` and `place_wait`;
 - `PA68_VEC_SITES`, and the table of §6.4c.
 
-`verify` compares the operations of the library and the bodies of loops.
+#### The word `verify`
 
-The reference interpreter attaches no device. It makes no check, and writes no line.
+The word compares the operations of the library and the bodies of loops (`doc/vec/verify.md`).
+
+The report describes 64 differences, and counts further ones. Where there is no storage for a second result, the last line says
+how many computations were not compared.
+
+The lines come at every end that PA/68 makes itself. They do not come where a signal ends the process, or a C function
+does so with `_exit`.
+
+#### Who attaches
+
+Programs compiled natively or through C, and `pa68i --native`. The reference interpreter, and a session that interprets,
+read `--vec` and `--vec-memory`, attach nothing, and write no line for `verify`.
+
+#### What a list and an amount may be
+
+- The empty list is `none`, as is an empty `PA68_VEC`.
+- A list has at most eight items. An item has at most six selectors of 63 bytes, and the name of a record file 255
+  bytes.
+- A name is a device's whole name, in capital or small letters.
+- A prefix of a UUID has at least eight hexadecimal digits. Digits alone are an ordinal: such a prefix is written with
+  its dash, as `1234-5678`.
+- Of several amounts that select a device the last counts. An amount above a device's memory counts as that memory.
 
 #### Several devices
 
+- A program uses eight devices at the most, and looks at the first eight of a library's: an ordinal beyond them selects
+  none. The report names what is passed over, or says how many it left out.
 - `VEC` storage lies with one device of the list, chosen by exactness and by the speed of its memory.
 - A loop may go to any device of the list, of any library: in place where its rows lie in that device's shared memory, by
   copies where they lie in other storage of the collector.
@@ -436,12 +552,13 @@ That division lies at the granule of a map and at a node of a sum's tree. The bi
 
 #### OpenCL and CUDA
 
-- `opencl` attaches the devices of every OpenCL platform, verified and measured by `pa68devices` (`doc/vec/backends.md`,
-  "The OpenCL backend").
+- `opencl` attaches the devices of every OpenCL platform, the first eight in all, verified and measured by `pa68devices`
+  (`doc/vec/backends.md`, "The OpenCL backend").
 - `cuda` attaches CUDA's devices (`doc/vec/backends.md`, "The CUDA backend"). `pa68devices` verifies their managed
   memory and measures its terms.
 - `VEC` storage lies in CUDA's managed memory by default. `cuda:copies` uses the device's own memory with copies.
-- A device reached through both counts once. The view that works is kept, and CUDA's where both do.
+- A device reached through both counts once, where both libraries tell the same UUID. The view that works is kept, and
+  CUDA's where both do.
 
 ## 7. Floating-point and integral policy on devices
 
@@ -481,7 +598,8 @@ devices:
 
 They keep it on CUDA's devices too, by kernels in PTX's `.rn` forms.
 
-Every device's kernels are verified against the host's, bit for bit, before they are used.
+Every device's kernels are verified against the host's, bit for bit, before they are used. So are the
+square roots of both formats, and the rounding to `SHORT REAL`, which only the bodies of loops compute.
 
 #### Values that are no numbers
 
@@ -532,11 +650,23 @@ A value of `PA68_VEC` that the tools would refuse attaches nothing, and the repo
 
 ## 10. Not provided
 
+#### In the language
+
 - Program text that names, selects or enquires devices. An extension library of enquiries, whose values may change only
   time, may come later, as the platform record.
 - Asynchronous transfers, streams, events, or explicit residency control in the language.
 - Device code written by the programmer (kernels). The programmer's own use of a vendor library goes through the foreign
   interface (companion F), and may be given the storage of a `VEC` row.
-- `LONG REAL` and `LONG COMPL` work on devices, until a software format is provided.
+
+#### Of work on devices
+
+- `LONG REAL` work on devices, until a software format is provided.
+- Work on devices with complex numbers of any size, with the two smallest real modes, with `**`, or with an elementary
+  function other than `sqrt`: a loop that has one stays on the host.
+- One shared memory over several devices.
+- §5.1 (c), and bodies of loops in programs compiled through C.
+
+#### Of libraries
+
 - Libraries other than CUDA and OpenCL in release 1.0. The layer is written so that HIP, Level Zero and Metal (a Mac,
   behind a port of PA/68 to macOS) fit without changing it.

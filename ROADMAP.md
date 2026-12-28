@@ -95,6 +95,9 @@ decision D105).
   since their entries became smaller.
 - [later] The report of a driver's backend has no count of the device's buffers in use at its end, as the simulated
   device's has: buffers that are never given back are told by no generated program, nor by the checks of bodies.
+- [0.6.0] The verification of a device tries every operation that a loop's body can have, by loops that the compiler
+  wrote. Now it tries of these the square roots, the roundings, and a product and a sum of `SHORT REAL` (`spec/vec.md`,
+  "What nobody has tried"); a product and a sum of `REAL` rounded at once are found by nothing.
 - [0.6.0] V8: the precision of every mode on devices: `**` and the correctly rounded functions, FP8 and FP4. (The host
   computes the iterations a device marks, and those alone.)
 - [Beta 2] One shared memory over several devices of a library, with read copies, moves and eviction across devices (the

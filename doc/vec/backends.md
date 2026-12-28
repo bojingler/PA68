@@ -73,8 +73,8 @@ Behind a launch whose flag is raised the wait reads the head, then as many numbe
 
 ## The verification
 
-One routine serves every real backend, through the backend's own entries. So what is verified is what the layer will
-use.
+One routine serves every real backend, through the backend's own entries. So the kernels of the library's operations are
+verified as the layer will use them.
 
 ### What it tries
 
@@ -83,8 +83,18 @@ use.
 - the tree at lengths around every boundary of its nodes, with values of unlike magnitude, where another tree gives
   other bits;
 - the flag, by one case for each reason;
-- short reals: a quotient, a product below the normal range, and a product followed by a sum;
+- short reals: a quotient, a product below the normal range, a product followed by a sum, and what is rounded to them
+  from reals and from integers;
+- the square roots of both sizes, near the middles between two values among others;
 - for CUDA, managed memory.
+
+#### What it does not try
+
+The text of a loop's body has operations that no kernel of the library has. Of these it tries the square roots, the
+roundings to a short real, and a short product and sum.
+
+The others are taken to be exact where the device has their format and passed the verification: integral operations,
+comparisons and conversions among them.
 
 ### What it measures
 
@@ -173,6 +183,7 @@ another thread queues between the look and the build is still waited for.
 |---|---|
 | success | the result is the program's |
 | `-4`, `-5`, `-6`, `-61` | memory refused; the device stays |
+| `-2`, `CL_DEVICE_NOT_AVAILABLE`, and `-1121`, `CL_CONTEXT_TERMINATED_KHR` | the device is lost, with nothing of the program's |
 | any other error | the device is set aside; nothing is lost, for the host holds every value |
 
 ## The CUDA backend
@@ -288,9 +299,31 @@ An arena goes at the next launch or allocation, the device's own memory from [th
 
 | Answer | Outcome |
 |---|---|
-| `CUDA_ERROR_OUT_OF_MEMORY` | memory refused; the device stays |
-| `CUDA_ERROR_ECC_UNCORRECTABLE`, `CUDA_ERROR_DEVICE_UNAVAILABLE` | the device is lost |
-| any other | the device is set aside; managed memory outlives the context, so nothing is lost |
+| 2, 801: no memory, not supported | memory refused; the device stays |
+| 700, 702, 714 to 719, 721: what a kernel did | the device is set aside at whichever call tells it, and nothing is lost |
+| 46, 214, 220, 226, 709, 710, 810, 911: what the hardware or the driver did | the device is lost |
+| any other | the call failed; a launch or a copy that fails sets the device aside |
+
+#### Who did it
+
+NVIDIA says of nearly all in the two middle rows that no call of the process succeeds any more (CUDA Driver API,
+`CUresult`). It says nothing of what lies in managed memory then.
+
+Behind a kernel that failed the host read every word there, and wrote it. So the program goes on from the rows. NVIDIA
+does not promise that.
+
+Where a driver takes the rows along, one word in `rt/c/pa68vec_cuda.c` makes each of these a loss (`BY_A_KERNEL`).
+
+Behind an error of the hardware nobody can trust what the device held.
+
+#### Every answer is heard
+
+The call that tells of a loss may be one whose caller wanted memory, an event or a release. So in both backends each name
+of the driver's calls is a macro.
+
+It hands the answer to `heard`, which notes a loss, and a context that a kernel ended, whatever the caller makes of it.
+
+`tests/tools/heard-check.py` reads the source: no call is made otherwise.
 
 ### What a lost device held
 
@@ -314,7 +347,26 @@ So a row that a device has computed, and that the host has only read since, may 
 
 A block in use with a page that is missing, or with a part that is believed on the device or on its way home.
 
-A row that the program read between the loss and the driver's word of it, and has dropped since, leaves no trace.
+A row that the program read between the loss and the driver's word of it, and has dropped since, leaves no trace here.
+
+#### The end of a run
+
+Before a run ends that has not failed, it asks the library, through the backend's entry `gone`. It asks each device from
+whose work in shared memory the program has gone on.
+
+Rows that were moved to a device count as work there, also where no launch followed.
+
+CUDA's answer comes from `cuStreamQuery`, which waits for nothing.
+
+A device that is lost then, or was lost before, makes the run a failed one. An operation or a loop that itself met the
+loss does not count: the program has had nothing of it.
+
+A backend without shared memory needs no such entry: what a copy brings home is checked where it arrives.
+
+#### What a user can do
+
+`cuda:copies` holds no value on the device alone: a result is home before the program goes on, and a loss behind that
+takes nothing with it.
 
 #### What the runtime reads there itself
 
@@ -367,6 +419,14 @@ and with a granule that is split.
 that fails or never ends, wrong arithmetic, one wrong bit in a kernel's results, a lost device.
 
 They can also run a loop's body over few work-items, so that each has many iterations.
+
+#### A loss at every moment
+
+`lost_after:N` takes the device away behind the program's N-th call of the driver. So every moment between two calls can
+be tried.
+
+`failed_after:N` ends the context there, as a kernel that fails does, and takes nothing. `lost_word:K` and
+`failed_word:K` choose the error that tells of it.
 
 The CUDA stand-in can be two devices, each with a context of its own. It aborts where a stream, a kernel or memory of
 one is used under the other's. It can answer as the driver does on Windows.

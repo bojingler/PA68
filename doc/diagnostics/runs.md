@@ -200,6 +200,9 @@ program's text, and a call of a C function.
 The machine stack, the data stack, the memory or another resource is at its end or lost, or a row is asked for that is
 larger than the address space.
 
+A device that is lost may end a program that [worked in its shared memory](../vec.md#the-one-failure-of-its-own), also
+where its values were right.
+
 [In a browser](../web.md) it is also the stack of the browser's engine, and its limit of memory. How to ask for a larger
 stack is in [the pragmats](../options/pragmats.md#stacks).
 

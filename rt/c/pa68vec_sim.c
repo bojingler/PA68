@@ -78,7 +78,7 @@ typedef struct {
   int kinds, unified, zero, resident;
   int64_t granule, total;
   long map_fail, alloc_fail, copy_fail;
-  int b64_none, flush, div_approx, sleeps;   /* (X172d) how it computes: binary32 for binary64, denormals flushed, division by a reciprocal; time slept */
+  int b64_none, flush, div_approx, root64_approx, root32_approx, cuts, fuses, sleeps;   /* (X172d) how it computes: binary32 for binary64, denormals flushed, division by a reciprocal; time slept */
   long launch_fail, lost_at, late;           /* (X172d) faults injected at the k-th launch */
   long lost_at_move; _Atomic long move_calls;   /* (X177b) the device lost at the k-th move to it */
   long lost_at_home; _Atomic long home_calls;   /* (V8a) and at the k-th move home */
@@ -170,7 +170,7 @@ static int sim_attach(const char *file, pa_vec_device *out, int max, int *found)
       pa_vec_set(&d->rec, pa_vec_key_index("uuid"), u, PA_VF_ASKED);
     }
     pa_vec_set(&d->rec, pa_vec_key_index("driver.version"), version, PA_VF_ASKED);
-    pa_vec_set(&d->rec, pa_vec_key_index("backend.version"), "sim 2", PA_VF_ASKED);   /* (X172d: 2, its verification finds the formats: older facts are not taken) */
+    pa_vec_set(&d->rec, pa_vec_key_index("backend.version"), "sim 3", PA_VF_ASKED);   /* (3: its verification finds the formats and the square roots: older facts are not taken) */
     /* how it behaves */
     s->kinds = pa_vec_kinds_of(pa_vec_get_text(t, "memory.kinds", "M0"));
     s->unified = pa_vec_get_bool(t, "memory.unified", 0);
@@ -187,6 +187,10 @@ static int sim_attach(const char *file, pa_vec_device *out, int max, int *found)
     s->b64_none = strcmp(pa_vec_get_text(t, "binary64", "native"), "none") == 0;
     s->flush = !pa_vec_get_bool(t, "binary32.denormals", 1);
     s->div_approx = strcmp(pa_vec_get_text(t, "binary32.div", "correct"), "approximate") == 0;
+    s->root64_approx = strcmp(pa_vec_get_text(t, "binary64.sqrt", "correct"), "approximate") == 0;   /* (a unit in the last place off, in the texts of bodies) */
+    s->cuts = strcmp(pa_vec_get_text(t, "binary32.round", "nearest"), "other") == 0;   /* (what the texts of bodies round to binary32 it cuts off) */
+    s->fuses = pa_vec_get_bool(t, "binary32.contract", 0);   /* (a product and a sum of binary32 in one rounding, where its verification looks) */
+    s->root32_approx = strcmp(pa_vec_get_text(t, "binary32.sqrt", "correct"), "approximate") == 0;
     s->sleeps = pa_vec_get_bool(t, "sim.sleep", 0);
     s->launch_fail = (long)pa_vec_get_number(t, "sim.launch_fail", 0);
     s->lost_at = (long)pa_vec_get_number(t, "sim.lost_at", 0);
@@ -731,7 +735,9 @@ static pa_oclc_runner text_runner_(sim_dev *s, const pa_vecbody *e, char *why, s
     if (!mkdtemp(s->text_dir)) { s->text_dir[0] = 0; snprintf(why, cap, "no directory to compile in"); return NULL; }
   }
   static const char *const strict[] = { "-DPA_OCLC_CHECK", "-fsanitize=signed-integer-overflow,shift", "-fsanitize-trap=all", NULL };
-  pa_oclc_runner run = pa_oclc_build(s->text_dir, key, e->openclc, len, s->body_strict ? strict : NULL, 120.0, why, cap);
+  char roots[24]; snprintf(roots, sizeof roots, "-DPA_OCLC_ROOTS=%d", s->root64_approx + 2 * s->root32_approx + 4 * s->cuts);
+  const char *flags[5] = { roots }; for (int i = 0; s->body_strict && strict[i]; i++) flags[i + 1] = strict[i];
+  pa_oclc_runner run = pa_oclc_build(s->text_dir, key, e->openclc, len, s->root64_approx || s->root32_approx || s->cuts ? flags : s->body_strict ? strict : NULL, 120.0, why, cap);
   rmdir(s->text_dir); s->text_dir[0] = 0;   /* (its files went when the text was loaded; at once, because a loss that ends the program detaches nothing) */
   atomic_fetch_add(run ? &s->texts_built : &s->texts_refused, 1);
   s->texts[s->ntexts++] = (struct sim_text){ key, e->openclc, len, run };
@@ -834,6 +840,13 @@ static void run_launch(sim_dev *s, pa_vec_launch *l) {
         double x = held(s, ((const double *)a)[i]), v = l->op == 1 ? floor(x) : round(x);
         if (!(v >= -0x1p63 && v < 0x1p63)) ok = 0; else ((int64_t *)r)[i] = (int64_t)v;
       }
+      break;
+    case PA_VEC_VERIFY32:   /* (sim_verify only) the square root of binary32 (4) and of binary64 (5) */
+      if (l->op == 5) for (size_t i = 0; i < n; i++) { double v = sqrt(((const double *)a)[i]); ((double *)r)[i] = s->root64_approx ? nextafter(v, INFINITY) : v; }
+      else if (l->op == 4) for (size_t i = 0; i < n; i++) { float v = sqrtf(((const float *)a)[i]); ((float *)r)[i] = s->root32_approx ? nextafterf(v, INFINITY) : v; }
+      else if (l->op == 3) for (size_t i = 0; i < n; i++) { float x = ((const float *)a)[i], y = ((const float *)b)[i]; volatile float p = x * y; ((float *)r)[i] = s->fuses ? fmaf(x, y, y) : p + y; }
+      else if (l->op == 6) for (size_t i = 0; i < n; i++) { double x = ((const double *)a)[i]; float v = (float)x; ((float *)r)[i] = s->cuts && fabs((double)v) > fabs(x) ? nextafterf(v, 0.0f) : v; }
+      else ok = 0;
       break;
     default: ok = 0;
   }
@@ -1225,6 +1238,16 @@ static int sim_verify(pa_vec_device *d, pa_vec_record *found, double limit) {
   double three[1] = { 3.0 };
   l.op = 9; l.a = three; l.s = native ? 5.0 : 7.0; run_launch(s, &l);
   int correct = got[0] == (native ? 3.0 / 5.0 : (double)(float)(3.0 / 7.0));
+  double two[1] = { 2.0 }; float two32[2] = { 2.0f, 2.0f };   /* (its roots, as the texts of bodies compute them) */
+  l.skeleton = PA_VEC_MAP_SCALAR; l.kind = PA_VEC_VERIFY32; l.b = NULL; l.op = 5; l.a = two; run_launch(s, &l); int root64 = got[0] == sqrt(2.0);
+  float root[2]; l.op = 4; l.a = two32; l.r = root; run_launch(s, &l); int root32 = root[0] == sqrtf(2.0f);
+  double near[1] = { 0x1.0000019p0 }; l.op = 6; l.a = near; run_launch(s, &l); int nearest = root[0] == 0x1.000002p0f;
+  float x3[1] = { 0x1.000002p0f }, y3[1] = { 0x1.000004p0f };   /* (rounded once 0x1.000006p1, twice 0x1.000004p1) */
+  l.op = 3; l.skeleton = PA_VEC_MAP2; l.a = x3; l.b = y3; run_launch(s, &l); int twice = root[0] == 0x1.000004p1f;
+  pa_vec_set(found, pa_vec_key_index("binary32.contract"), twice ? "no" : "yes", PA_VF_VERIFIED);
+  pa_vec_set(found, pa_vec_key_index("binary32.round"), nearest ? "nearest" : "other", PA_VF_VERIFIED);
+  pa_vec_set(found, pa_vec_key_index("binary64.sqrt"), root64 ? "correct" : "approximate", PA_VF_VERIFIED);
+  pa_vec_set(found, pa_vec_key_index("binary32.sqrt"), root32 ? "correct" : "approximate", PA_VF_VERIFIED);
   pa_vec_set(found, pa_vec_key_index("binary64"), native ? "native" : "none", PA_VF_VERIFIED);
   pa_vec_set(found, pa_vec_key_index("binary32.denormals"), denormals ? "yes" : "no", PA_VF_VERIFIED);
   pa_vec_set(found, pa_vec_key_index("binary32.div"), correct ? "correct" : "approximate", PA_VF_VERIFIED);

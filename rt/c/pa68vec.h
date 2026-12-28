@@ -50,13 +50,19 @@ typedef struct pa_vecbody {
   int64_t node;                        /* the loop's position */
   const char *ptx, *openclc;           /* the texts: NULL where not written (V7c, V7d) */
   int64_t ptx_bytes, openclc_bytes;
-  int32_t needs, result_kind;          /* 1 binary64, 2 binary32; the kind of the result's elements */
+  int32_t needs, result_kind;          /* PA_VECNEED_...; the kind of the result's elements */
   int32_t result_bytes, record_bytes;  /* the bytes of an element of the result; of the argument record */
   const pa_vecfield *field;            /* the capture table */
   const pa_vecprofile *profile;        /* one pass through the body (5.1) */
   const char *layer;                   /* pa_vec_layer: the entry brings the layer into the link */
 } pa_vecbody;
 #define PA_VECBODY_FORMAT 2
+/* what a body needs of a device (pa_vecbody, pa_vecroutine: needs; written from src/ir/devsubset.a68), each a capability that is verified:
+   a format, and its correctly rounded square root, which no operation of the library tries */
+#define PA_VECNEED_BINARY64 1
+#define PA_VECNEED_BINARY32 2   /* its denormals, its quotients, what is rounded to it from binary64 and from integers, and a product and a sum rounded apart */
+#define PA_VECNEED_SQRT64 4
+#define PA_VECNEED_SQRT32 8
 /* (V8g; rt/c/pa68vec_hand.c) a body whose texts have marks (format 3): it calls routines that its loop is handed, or reads values of
    frames further out.  call: for each call the place of the routine value (in the record; -1 - n: n bytes into the text's own part of the
    longer record), the number of operands, a pair
@@ -189,11 +195,9 @@ extern void pa68_gc_domain_stats(int32_t d, int64_t *out);
 #define PA_VEC_WIDEN 3        /* INT to REAL */
 #define PA_VEC_ENTIER 4       /* REAL to INT (op 1 ENTIER, 2 ROUND) */
 #define PA_VEC_SUM 21         /* the op of a sum (ROWS's codes are 1 to 12: rt/lib/rows.a68) */
-#define PA_VEC_CAP_B64 1      /* (X176a) caps_announced: binary64 native */
-#define PA_VEC_CAP_DENORMALS 2
-#define PA_VEC_CAP_DIV 4      /* binary32's quotient correctly rounded */
-#define PA_VEC_CAP_ZERO 8     /* fresh shared memory zero */
-#define PA_VEC_VERIFY32 30    /* (X176a; pa68vecverify.c only, never the layer) binary32 over [0, to): op 1 a / b, 2 a * b, 3 a * b + c, c being b read from its end */
+#define PA_VEC_VERIFY32 30    /* (X176a; pa68vecverify.c only, never the layer) binary32 over [0, to): op 1 a / b, 2 a * b, 3 a * b + c, c being b read from its end;
+                                 4 the square root of a, 5 that of a over binary64, 6 a REAL a and 7 an integer a
+                                 rounded to binary32 (b is not read) */
 #define PA_VEC_ROUNDS 31      /* (X176a; pa68vecverify.c only) si rounds an element of a chain over [0, to) into r: op 1 binary64, 2 int64, 3 conversions, 4 binary32 */
 typedef struct pa_vec_launch {
   int skeleton, kind, op, checks;   /* checks: pa_native_checks (bit 2 overflow, bit 4 the real check) */
@@ -268,19 +272,31 @@ typedef struct { const char *name; int kind; const char *values; } pa_vec_key;
 #define PA_VEC_KEYS 105
 #define PA_VEC_VALUE 48
 #define PA_VEC_LIES 8
+#define PA_VEC_GIVEN 24   /* the keys whose given value only takes away (held_keys in pa68vecrec.c) are fewer */
 extern const pa_vec_key pa_vec_keys[];
 extern const int pa_vec_nkeys;
 extern const char *const pa_vec_states[5];
-/* a record: every key's value as canonical text, with its state; the sim's lies (sim.lie.KEY = VALUE) beside */
+/* a record: every key's value as canonical text, with its state; the sim's lies (sim.lie.KEY = VALUE) beside.  A capability, and
+   a size of the device's memory, is what the device was found to have; what a person gives for such a key stands beside it (given_key,
+   given_value) and only takes away: the smaller of the two counts (pa_vec_least).  Every other key holds the value given */
 typedef struct pa_vec_record {
   char value[PA_VEC_KEYS][PA_VEC_VALUE];
   uint8_t state[PA_VEC_KEYS];
   int nlies; int16_t lie_key[PA_VEC_LIES]; char lie_value[PA_VEC_LIES][PA_VEC_VALUE];
+  int ngiven; int16_t given_key[PA_VEC_GIVEN]; char given_value[PA_VEC_GIVEN][PA_VEC_VALUE];
 } pa_vec_record;
 int pa_vec_key_index(const char *key);
 int64_t pa_vec_size_of(const char *v);
 int pa_vec_canonical(int k, const char *v, char *out, size_t cap);
 int pa_vec_set(pa_vec_record *r, int k, const char *v, int state);
+int pa_vec_give(pa_vec_record *r, int k, const char *v);
+const char *pa_vec_given(const pa_vec_record *r, int k);
+int pa_vec_giveable(int k);   /* whether a person may give a value for key k: not where it says which device, driver or version it is, what a verification found, nor where nothing asks for it */
+/* the values that a person gave in a facts' file, of whatever version and however damaged: those that take away (a capability, a size of the device's memory) go into r as
+   given.  say, where it is not null, has a line for each that is passed over.  1; 0 the file is no whole record: what else was given there is not known; -1 it cannot be read */
+int pa_vec_read_given(const char *path, const char *uuid, pa_vec_record *r, void (*say)(const char *line));
+int pa_vec_least(const pa_vec_record *r, int k, char *out);
+const char *pa_vec_found_text(const pa_vec_record *r, int k, char *out, size_t cap);
 int pa_vec_read_records(const char *path, pa_vec_record *out, int max, pa_vec_record *host, int in_sim, int *unknown);
 void pa_vec_write_record(FILE *f, const pa_vec_record *r, const char *section);
 int pa_vec_has(const pa_vec_record *r, int k);
@@ -296,13 +312,12 @@ int pa_vec_kinds_of(const char *v);
 typedef struct pa_vec_device {
   char library[16];                 /* the library word: "sim" */
   int32_t ordinal;                  /* within its library (for the sim: within its record file), from 0 */
-  char item[256];                   /* the item of LIST it was attached by */
+  char item[16 + 256];              /* the item of LIST it was attached by: a word, a colon and the name of a file, whole */
   pa_vec_record rec;
-  int32_t kinds;                    /* the memory kinds that may be used: verified (or given) */
-  int32_t kinds_announced;          /* the memory kinds the backend announced at attach (the report; and no given fact exceeds them) */
+  int32_t kinds;                    /* the memory kinds that may be used: verified, and not taken away by hand */
+  int32_t kinds_announced;          /* the memory kinds the backend announced at attach (the report; and no fact exceeds them) */
   int32_t unified_announced;        /* (X176a) memory.unified as the backend announced it at attach */
-  int32_t caps_announced;           /* (X176a) PA_VEC_CAP_*: what the backend announced at attach; a given fact never exceeds it */
-  int32_t shared_zero;              /* fresh shared memory is zero: verified (or given) */
+  int32_t shared_zero;              /* fresh shared memory is zero: verified */
   int32_t unified, copies;          /* the device works on the host's memory; the item asked for copies (no shared memory) */
   int64_t memory_total, memory_free, granule, min_shared;
   /* (V9a) every byte of the device's own memory that a backend asks its driver for: 1 where the budget leaves it (counted from here on), 0 where not
@@ -313,14 +328,16 @@ typedef struct pa_vec_device {
   int32_t set_aside;                /* not used for the run */
   int32_t aside_in_run;             /* (X172d) set aside by what happened to a computation (the report still shows its counts) */
   char why[160];                    /* why it was set aside, or why it has no shared memory, for the report */
-  char facts[320];                  /* where its facts came from, for the report */
+  char facts[800];                  /* where its facts came from, for the report */
+  uint32_t carried;                 /* which of its given values are from a facts' file that was refused, a bit each */
   void *backend_device;             /* the backend's own: its first word names this record (the layer moves records) */
 } pa_vec_device;
 
 /* a backend: a table of entries (2.1).  The sim (pa68vec_sim.c) is the first; V5 and V6 add theirs */
+/* attach: at most `max` devices into out, from the first; *found is how many there are, which may be more */
 typedef struct pa_vec_backend {
   const char *word;                                                        /* "sim" */
-  int (*attach)(const char *selector, pa_vec_device *out, int max, int *found);   /* fills the asked part of each record */
+  int (*attach)(const char *selector, pa_vec_device *out, int max, int *found);   /* fills the asked part of each record: max of them, from the first; found: how many there are */
   int (*verify)(pa_vec_device *d, pa_vec_record *found, double limit);     /* pa68devices only: what was found, with states */
   void *(*shared_map)(pa_vec_device *d, size_t bytes);                     /* an arena of shared memory, NULL refused */
   int (*shared_unmap)(pa_vec_device *d, void *p, size_t bytes);
@@ -381,6 +398,10 @@ typedef struct pa_vec_backend {
   /* (V11) optional: n bytes of shared memory as they are now, copied to dst in the host's memory from where they lie: no page moves, and it waits for nothing that
      is queued.  OK; REFUSED, or none: the caller reads them where they lie, and the host's faults bring them home; LOST */
   int (*look)(pa_vec_device *d, void *dst, const void *src, size_t n);
+  /* optional: 1 where the device is lost, 2 where a kernel ended its context and nothing of the shared memory is lost: by what its library has told, at whatever call of
+     the backend's, and where ask is 1 by what it answers now, without waiting for anything the device does.  For a library that tells of a loss only where it is called: the layer looks where a computation ends (ended_as) and where the program
+     does (pa_x_vec_lost_at_end) */
+  int (*gone)(pa_vec_device *d, int ask);
 } pa_vec_backend;
 #define PA_VEC_ALL_MOVES ((void *)(intptr_t)-1)
 /* (V7d) a wait that ends at a time: a condition on the monotonic clock, which nobody sets, and a wait on it until `at`, seconds of

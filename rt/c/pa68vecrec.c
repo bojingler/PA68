@@ -25,7 +25,7 @@ const pa_vec_key pa_vec_keys[] = {
   /* the formats */
   { "binary32.denormals", PA_VK_BOOL, NULL }, { "binary32.round", PA_VK_ENUM, "nearest other" },
   { "binary32.div", PA_VK_ENUM, "correct approximate" }, { "binary32.sqrt", PA_VK_ENUM, "correct approximate" },
-  { "binary32.contract", PA_VK_BOOL, NULL }, { "binary64", PA_VK_ENUM, "none emulated native" },
+  { "binary32.contract", PA_VK_BOOL, NULL }, { "binary64", PA_VK_ENUM, "none emulated native" }, { "binary64.sqrt", PA_VK_ENUM, "correct approximate" },
   { "int128", PA_VK_ENUM, "none emulated native" }, { "fp8", PA_VK_BOOL, NULL }, { "fp4", PA_VK_BOOL, NULL },
   /* memory */
   { "memory.total", PA_VK_SIZE, NULL }, { "memory.free", PA_VK_SIZE, NULL }, { "memory.largest", PA_VK_SIZE, NULL },
@@ -154,6 +154,93 @@ int pa_vec_set(pa_vec_record *r, int k, const char *v, int st) {
   strcpy(r->value[k], c); r->state[k] = (uint8_t)st;
   return 1;
 }
+/* what a person gives only takes away (spec/vec.md 6.4): a capability, for which the verification decides, and a size of the device's
+   memory, for which the driver does.  A value given for another key (a rate, a granule, a bound on the time of a launch) changes time, and
+   replaces what was measured */
+static const char *const held_keys[] = { "binary32.denormals", "binary32.round", "binary32.div", "binary32.sqrt", "binary32.contract", "binary64", "binary64.sqrt",
+                                         "memory.total", "memory.free", "memory.kinds", "memory.unified", "shared.zero", "shared.renew" };
+/* what is found and never given: which device and driver the facts are of, and by which versions; the state of a verification; and what is there to be read
+   alone, for nothing asks for it */
+static const char *const found_keys[] = { "name", "vendor", "kind", "integrated", "uuid", "pci", "driver.version", "backend.version", "pa68.version", "code.ptx", "code.sm", "code.opencl_c",
+                                          "code.spirv", "state.set_aside", "state.verification", "state.measured_with", "int128", "fp8", "fp4", "memory.largest", "memory.align",
+                                          "limits.compute_units", "limits.work_group", "limits.sub_group" };
+_Static_assert(sizeof held_keys / sizeof held_keys[0] <= PA_VEC_GIVEN, "a record holds a value given for each");
+static int held_key(int k) {
+  for (size_t i = 0; i < sizeof held_keys / sizeof held_keys[0]; i++) if (!strcmp(pa_vec_keys[k].name, held_keys[i])) return 1;
+  return 0;
+}
+int pa_vec_giveable(int k) {
+  for (size_t i = 0; k >= 0 && i < sizeof found_keys / sizeof found_keys[0]; i++) if (!strcmp(pa_vec_keys[k].name, found_keys[i])) return 0;
+  return k >= 0;
+}
+/* a value given by hand (pa68devices --set, a line with [given]); 0 where it is not of the key's kind, or the key is none that is given */
+int pa_vec_give(pa_vec_record *r, int k, const char *v) {
+  char c[PA_VEC_VALUE];
+  if (!pa_vec_giveable(k)) return 0;
+  if (!held_key(k)) return pa_vec_set(r, k, v, PA_VF_GIVEN);
+  if (!pa_vec_canonical(k, v, c, sizeof c)) return 0;
+  int i = 0; while (i < r->ngiven && r->given_key[i] != k) i++;
+  if (i == r->ngiven) { r->given_key[i] = (int16_t)k; r->ngiven++; }
+  strcpy(r->given_value[i], c);
+  return 1;
+}
+const char *pa_vec_given(const pa_vec_record *r, int k) {   /* what a person gave beside what was found; NULL: nothing */
+  for (int i = 0; i < r->ngiven; i++) if (r->given_key[i] == k) return r->given_value[i];
+  return NULL;
+}
+static int word_at(const char *v, const char *list) {   /* the place of a word in a list of words, from 0; -1 it is none of them */
+  int at = 0; size_t n = strlen(v);
+  for (const char *p = list; p; at++) { const char *e = strchr(p, ' '); size_t m = e ? (size_t)(e - p) : strlen(p); if (m == n && !strncmp(p, v, n)) return at; p = e ? e + 1 : NULL; }
+  return -1;
+}
+/* the value of key k that counts, into out: what was found, less what a person took away; 1 where the value given would add to it and does not.
+   A capability that nothing found stays so, and one that the driver only announces keeps that state: neither is used, whatever is given */
+int pa_vec_least(const pa_vec_record *r, int k, char *out) {
+  const char *g = pa_vec_given(r, k), *f = r->state[k] != PA_VF_ABSENT ? r->value[k] : ""; int kind = pa_vec_keys[k].kind;
+  strcpy(out, f);
+  if (!g || !strcmp(f, g)) return 0;
+  if (!*f) return 1;
+  switch (kind) {
+  case PA_VK_SIZE: if (pa_vec_size_of(g) > pa_vec_size_of(f)) return 1; strcpy(out, g); return 0;
+  case PA_VK_BOOL: {   /* yes is the capability, but for the one that is a fault: products and sums fused */
+    const char *less = strcmp(pa_vec_keys[k].name, "binary32.contract") ? "no" : "yes";
+    if (strcmp(g, less)) return 1; strcpy(out, g); return 0; }
+  case PA_VK_ENUM: {   /* the formats' words ascend (none emulated native), those of a rounding descend (correct approximate) */
+    const char *words = pa_vec_keys[k].values; int up = !strncmp(words, "none ", 5), a = word_at(f, words), b = word_at(g, words);
+    if (up ? b > a : b < a) return 1; strcpy(out, g); return 0; }
+  case PA_VK_KINDS: {
+    int a = pa_vec_kinds_of(f), b = pa_vec_kinds_of(g); out[0] = 0;
+    for (int i = 0; i < 4; i++) if (a & b & (1 << i)) { size_t l = strlen(out); snprintf(out + l, PA_VEC_VALUE - l, "%sM%d", l ? "," : "", i); }
+    return (b & ~a) != 0; }
+  default: return 1;
+  }
+}
+int pa_vec_read_given(const char *path, const char *uuid, pa_vec_record *r, void (*say)(const char *line)) {
+  FILE *f = fopen(path, "r"); if (!f) return -1;
+  char *line = NULL; size_t cap = 0; int first = 1, format = 0, whole = 0, read = 0, before = r->ngiven; char b[320];
+  while (getline(&line, &cap, f) >= 0) {
+    char *l = trim(line); read = 1;
+    if (first) { format = !strcmp(l, "pa68 device record 1"); first = 0; continue; }
+    char *eq = strchr(l, '='), *br = strrchr(l, '['); if (!eq || !br || br < eq || l[strlen(l) - 1] != ']') continue;   /* (a line that is cut has no state) */
+    *eq = 0; *br = 0; char *key = trim(l), *v = trim(eq + 1); int k = pa_vec_key_index(key);
+    if (!strcmp(key, "state.measured_with")) whole = 1;   /* (written last) */
+    if (!strcmp(key, "uuid") && uuid && strcmp(v, uuid) != 0) {
+      r->ngiven = before; if (say) say("the file is another device's: nothing that is given there is taken over"); whole = format = 1; break;
+    }
+    if (strcmp(br + 1, "given]") != 0) continue;
+    if (k < 0) { snprintf(b, sizeof b, "%.60s = %.60s, given by hand, is passed over: this version knows no such key", key, v); if (say) say(b); }
+    else if (!pa_vec_giveable(k)) { snprintf(b, sizeof b, "%.60s = %.60s, given by hand, is passed over: that is found, and never given", key, v); if (say) say(b); }
+    else if (held_key(k) && !pa_vec_give(r, k, v)) { snprintf(b, sizeof b, "%.60s = %.60s, given by hand, is passed over: it is no value of that key", key, v); if (say) say(b); }
+  }
+  int bad = ferror(f); free(line); fclose(f);
+  return bad || !read ? -1 : format && whole;
+}
+/* in words, what stands against a value given for key k (the report of a run, and pa68devices --set) */
+const char *pa_vec_found_text(const pa_vec_record *r, int k, char *out, size_t cap) {
+  if (r->state[k] == PA_VF_ABSENT) snprintf(out, cap, "nothing found it");
+  else snprintf(out, cap, "the %s %s", r->state[k] == PA_VF_ASKED ? "driver says" : "verification found", r->value[k]);
+  return out;
+}
 /* reads a record file.  `in_sim`: a value without a state is asked (the device's announcement), and sim.lie keys are
    taken; otherwise such a value is not taken.  Yields the number of [device] sections read (at most max), or -1 where
    the file is no record of this format; *unknown counts the keys skipped */
@@ -190,16 +277,20 @@ int pa_vec_read_records(const char *path, pa_vec_record *out, int max, pa_vec_re
       continue;
     }
     int k = pa_vec_key_index(key);
-    if (k < 0 || (strncmp(key, "sim.", 4) == 0 && !in_sim) || !pa_vec_set(r, k, v, st)) { skipped++; continue; }
+    if (k < 0 || (strncmp(key, "sim.", 4) == 0 && !in_sim) || !(st == PA_VF_GIVEN && r != host ? pa_vec_give(r, k, v) : pa_vec_set(r, k, v, st))) { skipped++; continue; }
   }
   free(line); fclose(f);
   if (unknown) *unknown = skipped;
   return n;
 }
-/* the canonical form of one record: its known keys in the table's order, each with its state; the lies behind */
+/* the canonical form of one record: its known keys in the table's order, each with its state, a value given behind what was found; the lies last */
 void pa_vec_write_record(FILE *f, const pa_vec_record *r, const char *section) {
   fprintf(f, "%s\n", section);
-  for (int k = 0; k < pa_vec_nkeys; k++) if (r->state[k] != PA_VF_ABSENT) fprintf(f, "%s = %s [%s]\n", pa_vec_keys[k].name, r->value[k], pa_vec_states[r->state[k]]);
+  for (int k = 0; k < pa_vec_nkeys; k++) {
+    const char *g = pa_vec_given(r, k);
+    if (r->state[k] != PA_VF_ABSENT) fprintf(f, "%s = %s [%s]\n", pa_vec_keys[k].name, r->value[k], pa_vec_states[r->state[k]]);
+    if (g) fprintf(f, "%s = %s [given]\n", pa_vec_keys[k].name, g);
+  }
   for (int i = 0; i < r->nlies; i++) fprintf(f, "sim.lie.%s = %s\n", pa_vec_keys[r->lie_key[i]].name, r->lie_value[i]);
 }
 int pa_vec_has(const pa_vec_record *r, int k) { return k >= 0 && r->state[k] != PA_VF_ABSENT; }

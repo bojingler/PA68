@@ -1,0 +1,21 @@
+a generator: .75 .75
+sample generators: -38 -38
+a flexible row: 33.5 33.5
+in an assignation: 30 30
+a structure: 0,.0,F,32,0,.0,.0 0,.0,F,32,0,.0,.0
+a row of them: 0,.0,F,32,0,.0,.0 0,.0,F,32,0,.0,.0
+an integer: 0 0
+characters: [   ] [   ]
+two dimensions: 0 0
+a long real: .0 .0
+a short short real: .0 .0
+a string: [] []
+bounds: 2413 2413
+bounds of a mode: 2,15 2,15
+a list: ends ends
+a routine: 3 3
+a union: 3 3
+a semaphore: 2 2
+a future: 42 42
+a string within: x x
+bytes: abc abc

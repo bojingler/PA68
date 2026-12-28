@@ -835,6 +835,9 @@ DEF
               STRING last = BEGIN INT k := UPB name; WHILE (k >= LWB name | name[k] /= " " | FALSE) DO k -:= 1 OD; name[k + 1 : UPB name] END;
               STRING lead = BEGIN INT k := LWB name; WHILE (k <= UPB name | name[k] /= " " | FALSE) DO k +:= 1 OD; name[LWB name : k - 1] END;
               BOOL mixed = words (name) = 3 AND (lead = "int" OR lead = "real");   # int real ..., real int ... #
+              PROC kind = (INT mj) INT: (NOT is_real (mj) | dk_none |: is_single (mj) | dk_binary32 | dk_binary64);
+              INT referent = (na >= 1 | px_referent (am (1)) | 0);
+              BOOL in_single = NOT in_binary64 (name, kind ((is_real (referent) | referent | m)), kind (am (1)), kind (am (2)));   # (DEVSUBSET: the loop's needs are noted by it) #
               [] STRING cmp_words = ("eq", "ne", "lt", "le", "gt", "ge");
               INT cmp := 0; FOR q TO 6 WHILE cmp = 0 DO (cmp_words[q] = last | cmp := q) OD;
               [] STRING ab_words = ("plusab", "minusab", "timesab", "overab", "modab", "divab");
@@ -872,7 +875,6 @@ DEF
                        truth (compare ("eq.s64", rest, "0"), def (i))
                   FI
                 ELIF mixed OR is_real (am (1)) THEN
-                  BOOL in_single = NOT mixed AND is_single (am (1)) AND is_single (am (2));
                   STRING x = (in_single | a1 | as_double (1)), y = (in_single | a2 | as_double (2));
                   truth (compare ((cmp = 2 | "neu" | cmp_words[cmp]) + "." + real_type (in_single), x, y), def (i))
                 ELSE truth (compare (cmp_words[cmp] + (px_class (am (1)) = rc_half | ".u32" |: is_int (am (1)) | ".s64" | ".u64"), a1, a2), def (i))
@@ -884,7 +886,7 @@ DEF
                   STRING z = fresh (rc_word), to = fresh (rc_word);
                   IF NOT is_int (am (2)) THEN refuse ELIF int_op (operation, variable (x), a2, z) THEN fitted (vm, z, to); ins (("mov.b64 ", variable (x), ", ", to)) ELSE refuse FI
                 ELIF is_real (vm) AND real_word (operation) /= "" THEN
-                  BOOL to_single = is_single (vm); BOOL in_single = to_single AND is_single (am (2)); STRING to = fresh ((to_single | rc_single | rc_double));
+                  BOOL to_single = is_single (vm); STRING to = fresh ((to_single | rc_single | rc_double));
                   STRING own = (to_single AND NOT in_single | converted ("f64.f32", rc_double, variable (x)) | variable (x));
                   real_op (real_word (operation), own, (in_single | a2 | as_double (2)), in_single, to_single, to);
                   ins ((mov ((to_single | rc_single | rc_double)), variable (x), ", ", to))
@@ -910,7 +912,6 @@ DEF
               ELIF lead = "real" OR mixed THEN
                 BOOL single = is_single (am (1)); STRING ty = real_type (single);
                 IF real_word (last) /= "" AND na = 2 THEN
-                  BOOL in_single = NOT mixed AND is_single (m) AND single AND is_single (am (2));
                   STRING x = (in_single | a1 | as_double (1)), y = (in_single | a2 | as_double (2));
                   real_op (real_word (last), x, y, in_single, is_single (m), def (i))
                 ELIF last = "neg" OR last = "id" OR last = "abs" THEN
@@ -931,7 +932,6 @@ DEF
                 ELSE refuse
                 FI
               ELIF name = "sqrt" THEN
-                BOOL in_single = is_single (m) AND is_single (am (1));
                 real_op ("sqrt.rn.", (in_single | a1 | as_double (1)), "", in_single, is_single (m), def (i))
               ELIF lead = "bool" THEN
                 STRING w = (last = "or" OR last = "orel" | "or.b32 " |: last = "and" OR last = "andth" | "and.b32 " |: last = "xor" | "xor.b32 " | "");

@@ -471,7 +471,7 @@ The form that the neutralizer knows is `FOR id [FROM u] [BY u] TO u DO body OD`,
 | `W-scope` | **a scope condition that is broken for certain or may be** (an assignation, a yield of a routine, a call, a formula, a clause, an alternative, a task); the run checks it and fails with `F-scope` where it is | scope | `tests/scope/choice.a68` |
 | `W-separator` | **a semicolon with no unit behind it**: before the closing symbol of a clause, or behind the last unit of a program without `BEGIN` and `END` (RR 3.2.1.b). It is taken as if it were not there | parser | `tests/run/separator.a68` |
 | `W-stack` | **a stack pragmat that does not decide the size**: [why](diagnostics/runs.md#w-stack) | effects | `tests/mod/stack_below.a68` |
-| `W-vec` | **a vector generator whose mode has no part that a device could hold** (a name, a routine, a row descriptor, a format, a file, a channel, a semaphore): it is a heap generator in effect (`spec/vec.md` 3) | coercion | `tests/run/vec.a68` |
+| `W-vec` | **a vector generator whose mode has no part that a device could hold** (a name, a routine, a row descriptor, a format, a file, a channel, a semaphore, a future): it is a heap generator in effect (`spec/vec.md` 3) | coercion | `tests/run/vec.a68` |
 
 ## Failures at run time (`F-`)
 

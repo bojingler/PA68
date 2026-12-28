@@ -33,6 +33,7 @@ static void note_given(const body_job *j, int i, int64_t off, int64_t n) {
 void pa_x_vec_second_end(void *given) {
   loop_given *g = given, **at = &loop_notes; while (*at != g) at = &(*at)->next;   /* (mostly the first: a loop in a callback may end behind the one that it began in) */
   *at = g->next; free(g->lay); free(g);
+  if (!forked) (void)told_and_unmet();   /* (a context that a kernel ended while the loop was looked at again: the device is set aside; a loss was met by what the look was answered) */
 }
 /* between which iterations devices gave what the note says */
 void pa_x_vec_second_asked(const void *given, int64_t *from, int64_t *to) {

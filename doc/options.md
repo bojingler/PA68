@@ -427,7 +427,7 @@ machine.
 | 2 | the command line is wrong, a file cannot be read, or a text cannot be written |
 | 3 | the text is refused: lines `error E-...` |
 | 70 | a fault or a limit of the implementation (`F-implementation`, `E-IR-1`), or a processor that is too old |
-| 71 | the program ran out of stack or memory, or asked for a row that no memory can hold (`F-resource-exhaustion`) |
+| 71 | the program ran out of stack or memory, asked for a row that no memory can hold, or lost a device with values (`F-resource-exhaustion`) |
 | 72 | every task of the program waits, and nothing can wake one (`F-deadlock`) |
 | 128 and a signal's number, as a shell shows it | the signal ended the program: a C function that it called has failed (`E-RT-2`), or somebody sent it. 139 is a segmentation fault, 134 an abort |
 

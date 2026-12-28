@@ -38,11 +38,20 @@
                       driver do
      read:K           (V9a) the K-th clEnqueueReadBuffer refuses (CL_OUT_OF_RESOURCES); what was queued before it stays queued
      broken:K         the K-th kernel's event ends with an error (-9999: the device is broken)
+     lost_after:N     behind the program's N-th call of the driver, which has returned and whose work has run, the device is lost (CL_DEVICE_NOT_AVAILABLE), and every later call says so.  So N
+                      from 1 on is every moment between two calls.  A question that finds something still running is not counted: how often one is
+                      asked differs from run to run.  PA68_FAKE_CALLS=FILE: a byte written there a call, so its size is their
+                      number: a point, or a mark (!) for one that told of the loss
+     lost_word:K      a loss is told by the code K, not by -2 (CL_DEVICE_NOT_AVAILABLE)
      late:K           the K-th kernel never ends (its event stays queued; what follows it in the queue is not done either,
                       a read that waits behind it never returns, and the queue's release never returns)
      grid:K           (V8a) a body's kernel runs with at most K work-items (the layer asks for one an iteration where it can):
                       every one has many iterations then, as in a loop longer than the largest grid
      arith            a binary64 quotient is one unit in the last place off for every eighth element
+     roots:K          square roots are a unit in the last place off, in the verification's kernel and in bodies' texts: K 1 of binary64, 2 of binary32, 3 of both;
+                      4 more: what is rounded to binary32 is cut off; 8 more: the
+                      verification's product and sum of binary32 are rounded once
+     devices:K        the platform tells of K devices (each the same one)
      wrong_int        an integral sum is one off
      lazy             an event is seen ended only 2 ms after its command was queued (as NVIDIA's markers and events are
                       seen late: the review of X176a, F5)
@@ -67,6 +76,7 @@
    whatever the build's options (it takes no option of clang's, -fno-caret-diagnostics included); the double writes
    nothing there, so a test's streams hold what PA/68 writes and nothing else. */
 #define _GNU_SOURCE
+#include <fcntl.h>
 #include <math.h>
 #include <pthread.h>
 #include <stdint.h>
@@ -94,6 +104,7 @@ static void own_process(const char *name) {
 /* ---- the injections ---- */
 static int ready; static long at_alloc = -1, alloc_from = -1, at_first_kernel = -1, at_broken = -1, at_late = -1;
 static int other_device, windows, no_device, no_fp64, build_fail, arith, wrong_int, lazy;
+static long wrong_roots, ndevices = 1, lost_after = -1, n_calls; static _Atomic int is_lost; static cl_int NOT_AVAILABLE = -2;
 static int body_build_fail, body_build_nomem; static long slow_build_ms;   /* (V7c) a body's text refused; no memory for its build; a build that takes so long */
 static long most_items;   /* (V8a) */
 static long at_wrong = -1;   /* (V11) the K-th kernel gives another value for the middle one of its results: its last bit */
@@ -110,6 +121,7 @@ static void read_env(void) {
     char *c = strchr(w, ':'); long k = 0; if (c) { *c = 0; k = atol(c + 1); }
     if (!strcmp(w, "other_device")) other_device = 1; else if (!strcmp(w, "windows")) windows = 1; else if (!strcmp(w, "no_device")) no_device = 1; else if (!strcmp(w, "no_fp64")) no_fp64 = 1; else if (!strcmp(w, "build_fail")) build_fail = 1;
     else if (!strcmp(w, "arith")) arith = 1; else if (!strcmp(w, "no_pinned")) no_pinned = 1; else if (!strcmp(w, "wrong_int")) wrong_int = 1; else if (!strcmp(w, "lazy")) lazy = 1;
+    else if (!strcmp(w, "roots")) wrong_roots = k; else if (!strcmp(w, "devices")) ndevices = k; else if (!strcmp(w, "lost_after")) lost_after = k; else if (!strcmp(w, "lost_word")) NOT_AVAILABLE = (cl_int)k;
     else if (!strcmp(w, "alloc")) at_alloc = k; else if (!strcmp(w, "alloc_from")) alloc_from = k; else if (!strcmp(w, "first_kernel")) at_first_kernel = k;
     else if (!strcmp(w, "wrong")) at_wrong = k; else if (!strcmp(w, "broken")) at_broken = k; else if (!strcmp(w, "late")) at_late = k;
     else if (!strcmp(w, "body_build_fail")) body_build_fail = 1; else if (!strcmp(w, "slow_build")) slow_build_ms = k;
@@ -247,8 +259,27 @@ static void strict(const char *what) {   /* (a rule of the real driver's timing 
   abort();
 }
 
+/* ---- a call is over (lost_after:N): counted, and where it is the one, the device lost when what stands in the queues has run ---- */
+static int calls_fd = -2; static __thread int told;   /* told: this thread's call answers with the loss */
+static void call_over(const int *counted) {
+  if (!*counted) return;
+  LOCK; read_env(); n_calls++;
+  if (calls_fd == -2) { const char *f = getenv("PA68_FAKE_CALLS"); calls_fd = f && *f ? open(f, O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0644) : -1; }
+  if (calls_fd >= 0 && write(calls_fd, told ? "!" : ".", 1) < 0) {}
+  told = 0;
+  if (n_calls == lost_after) {
+    for (queue *q = queues; q && !stuck_any; q = q->link) drain(q);
+    for (size_t i = 0; i < nlive; i++) { mem *m = live[i]; if (!m->pinned) memset(m->p, 0xAB, m->bytes); }
+    is_lost = 1;
+  }
+  UNLOCK;
+}
+#define CALL int call_ __attribute__((cleanup(call_over), unused)) = 1;
+#define GONE if (is_lost) { told = 1; return NOT_AVAILABLE; }
+#define GONE_AT if (is_lost) { told = 1; if (err) *err = NOT_AVAILABLE; return NULL; }
+
 /* ---- platforms and devices ---- */
-cl_int clGetPlatformIDs(cl_uint n, void **ps, cl_uint *np) {
+cl_int clGetPlatformIDs(cl_uint n, void **ps, cl_uint *np) { CALL
   LOCK; read_env(); UNLOCK;
   if (no_device) { if (np) *np = 0; return CL_PLATFORM_NOT_FOUND_KHR; }
   if (np) *np = 1;
@@ -260,17 +291,17 @@ static cl_int put(const void *v, size_t len, size_t cap, void *out, size_t *got)
   if (out) { if (cap < len) return CL_INVALID_VALUE; memcpy(out, v, len); }
   return CL_SUCCESS;
 }
-cl_int clGetPlatformInfo(void *p, cl_uint what, size_t cap, void *out, size_t *got) {
+cl_int clGetPlatformInfo(void *p, cl_uint what, size_t cap, void *out, size_t *got) { CALL
   (void)p; const char *s = what == 0x0902 ? "Fake OpenCL" : what == 0x0903 ? "PA/68 tests" : "OpenCL 1.2 fake";
   return put(s, strlen(s) + 1, cap, out, got);
 }
-cl_int clGetDeviceIDs(void *p, cl_ulong type, cl_uint n, void **ds, cl_uint *nd) {
+cl_int clGetDeviceIDs(void *p, cl_ulong type, cl_uint n, void **ds, cl_uint *nd) { CALL
   (void)p; (void)type;
-  if (nd) *nd = 1;
-  if (ds && n > 0) ds[0] = &device_obj;
+  if (nd) *nd = (cl_uint)ndevices;
+  for (cl_uint k = 0; ds && k < n && k < (cl_uint)ndevices; k++) ds[k] = &device_obj;
   return CL_SUCCESS;
 }
-cl_int clGetDeviceInfo(void *d, cl_uint what, size_t cap, void *out, size_t *got) {
+cl_int clGetDeviceInfo(void *d, cl_uint what, size_t cap, void *out, size_t *got) { CALL
   (void)d; read_env();
   cl_ulong u = 0; cl_uint w = 0; const char *s = NULL; unsigned char uuid[16];
   switch (what) {
@@ -299,15 +330,15 @@ cl_int clGetDeviceInfo(void *d, cl_uint what, size_t cap, void *out, size_t *got
 }
 
 /* ---- contexts, queues, programs, kernels ---- */
-void *clCreateContext(const intptr_t *props, cl_uint n, void *const *ds, void *notify, void *data, cl_int *err) {
+void *clCreateContext(const intptr_t *props, cl_uint n, void *const *ds, void *notify, void *data, cl_int *err) { CALL GONE_AT
   (void)props; (void)n; (void)ds; (void)notify; (void)data;
   context *c = calloc(1, sizeof *c); c->refs = 1; if (err) *err = CL_SUCCESS; return c;
 }
-void *clCreateCommandQueue(void *c, void *d, cl_ulong props, cl_int *err) {
+void *clCreateCommandQueue(void *c, void *d, cl_ulong props, cl_int *err) { CALL GONE_AT
   (void)c; (void)d; (void)props; queue *q = calloc(1, sizeof *q); q->refs = 1; pthread_cond_init(&q->cv, NULL);
   LOCK; q->link = queues; queues = q; UNLOCK; if (err) *err = CL_SUCCESS; return q;
 }
-void *clCreateProgramWithSource(void *c, cl_uint n, const char **texts, const size_t *lens, cl_int *err) {
+void *clCreateProgramWithSource(void *c, cl_uint n, const char **texts, const size_t *lens, cl_int *err) { CALL GONE_AT
   (void)c; program *p = calloc(1, sizeof *p); p->refs = 1;
   p->contract = 1;
   for (cl_uint i = 0; i < n; i++) {
@@ -320,7 +351,7 @@ void *clCreateProgramWithSource(void *c, cl_uint n, const char **texts, const si
   if (err) *err = CL_SUCCESS;
   return p;
 }
-cl_int clBuildProgram(void *pr, cl_uint n, void *const *ds, const char *opts, void *notify, void *data) {
+cl_int clBuildProgram(void *pr, cl_uint n, void *const *ds, const char *opts, void *notify, void *data) { CALL GONE
   (void)n; (void)ds; (void)notify; (void)data; read_env();
   program *p = pr;
   p->approx_div = !(opts && strstr(opts, "-cl-fp32-correctly-rounded-divide-sqrt"));
@@ -334,7 +365,8 @@ cl_int clBuildProgram(void *pr, cl_uint n, void *const *ds, const char *opts, vo
     if (body_build_nomem) { snprintf(p->why, sizeof p->why, "the fake driver has no memory for a body's build (PA68_FAKE_DRIVER=body_build_nomem)"); return -6; }
     char dir[400]; const char *tmp = getenv("TMPDIR");   /* (a directory of its own a build, removed behind it: builds may run side by side) */
     snprintf(dir, sizeof dir, "%s/pa68fakeocl.XXXXXX", tmp && *tmp ? tmp : "/tmp"); if (!mkdtemp(dir)) dir[0] = 0;
-    const char *flags[6]; int nf = 0;
+    const char *flags[7]; int nf = 0; char roots[32]; snprintf(roots, sizeof roots, "-DPA_OCLC_ROOTS=%ld", wrong_roots);
+    if (wrong_roots > 0) flags[nf++] = roots;
     flags[nf++] = "-DPA_OCLC_CHECK";
     if (p->contract) { flags[nf++] = "-ffp-contract=fast"; flags[nf++] = "-mfma"; }
     if (p->approx_div) flags[nf++] = "-freciprocal-math";
@@ -346,17 +378,17 @@ cl_int clBuildProgram(void *pr, cl_uint n, void *const *ds, const char *opts, vo
   }
   return CL_SUCCESS;
 }
-cl_int clGetProgramBuildInfo(void *p, void *d, cl_uint what, size_t cap, void *out, size_t *got) {
+cl_int clGetProgramBuildInfo(void *p, void *d, cl_uint what, size_t cap, void *out, size_t *got) { CALL
   (void)d; (void)what; const char *s = p && ((program *)p)->why[0] ? ((program *)p)->why : "the fake driver refuses to build (PA68_FAKE_DRIVER=build_fail)";
   return put(s, strlen(s) + 1, cap, out, got);
 }
-void *clCreateKernel(void *pr, const char *name, cl_int *err) {
+void *clCreateKernel(void *pr, const char *name, cl_int *err) { CALL GONE_AT
   for (int k = 0; k < (int)(sizeof names / sizeof names[0]); k++)
     if (!strcmp(names[k], name)) { kernel *x = calloc(1, sizeof *x); x->refs = 1; x->which = k; x->prog = pr; if (err) *err = CL_SUCCESS; return x; }
   if (err) *err = CL_INVALID_KERNEL_NAME;
   return NULL;
 }
-cl_int clSetKernelArg(void *k, cl_uint i, size_t n, const void *v) {
+cl_int clSetKernelArg(void *k, cl_uint i, size_t n, const void *v) { CALL
   kernel *x = k;
   if (i >= 12 || (v && n > 16)) return CL_INVALID_ARG_INDEX;   /* (a local argument has a size and no value) */
   LOCK; x->sizes[i] = (int)n; memset(x->args[i], 0, 16); if (v) memcpy(x->args[i], v, n); UNLOCK;
@@ -364,7 +396,7 @@ cl_int clSetKernelArg(void *k, cl_uint i, size_t n, const void *v) {
 }
 
 /* ---- memory ---- */
-void *clCreateBuffer(void *c, cl_ulong flags, size_t bytes, void *host, cl_int *err) {
+void *clCreateBuffer(void *c, cl_ulong flags, size_t bytes, void *host, cl_int *err) { CALL GONE_AT
   (void)c;
   if ((flags & 8) || host) violation("clCreateBuffer over the host's memory", 0, host);   /* (CL_MEM_USE_HOST_PTR: a device on the host's pages) */
   LOCK; read_env(); long k = ++n_alloc; UNLOCK;
@@ -377,14 +409,14 @@ void *clCreateBuffer(void *c, cl_ulong flags, size_t bytes, void *host, cl_int *
   if (most_held >= 0 && held > most_held) strict("more device memory created than `held' allows"); UNLOCK;
   return m;
 }
-cl_int clReleaseMemObject(void *x) {
+cl_int clReleaseMemObject(void *x) { CALL
   mem *m = x; LOCK; if (!is_live(m)) violation("clReleaseMemObject", 0, m);
   if (m->refs == 1 && (stuck_any || anything_stands() || fnow() < busy_until))   /* (the 4090's last release waits for every kernel the context runs) */
     strict("clReleaseMemObject of a buffer while a command of the context has not been seen ended: NVIDIA's release waits for it");
   if (--m->refs == 0) { unreg(m); if (!m->pinned) held -= (long)m->bytes; if (m->named) m->dead = 1; else { free(m->p); free(m); } }
   UNLOCK; return CL_SUCCESS;
 }
-cl_int clEnqueueWriteBuffer(void *qu, void *b, cl_uint blocking, size_t off, size_t n, const void *src, cl_uint nw, void *const *wl, void **ev) {
+cl_int clEnqueueWriteBuffer(void *qu, void *b, cl_uint blocking, size_t off, size_t n, const void *src, cl_uint nw, void *const *wl, void **ev) { CALL GONE
   queue *q = qu; mem *m = b;
   LOCK; if (!is_live(m)) violation("clEnqueueWriteBuffer", 1, m);
   read_env(); if (hit(at_write, ++n_write)) { UNLOCK; return -5; }
@@ -398,7 +430,7 @@ cl_int clEnqueueWriteBuffer(void *qu, void *b, cl_uint blocking, size_t off, siz
   if (ev) *ev = new_event(0);
   UNLOCK; return CL_SUCCESS;
 }
-cl_int clEnqueueReadBuffer(void *qu, void *b, cl_uint blocking, size_t off, size_t n, void *dst, cl_uint nw, void *const *wl, void **ev) {
+cl_int clEnqueueReadBuffer(void *qu, void *b, cl_uint blocking, size_t off, size_t n, void *dst, cl_uint nw, void *const *wl, void **ev) { CALL GONE
   queue *q = qu; mem *m = b;
   LOCK; if (!is_live(m)) violation("clEnqueueReadBuffer", 1, m);
   read_env(); if (hit(at_read, ++n_read)) { UNLOCK; return -5; }
@@ -413,7 +445,7 @@ cl_int clEnqueueReadBuffer(void *qu, void *b, cl_uint blocking, size_t off, size
   if (ev) *ev = new_event(0);
   UNLOCK; return CL_SUCCESS;
 }
-cl_int clEnqueueFillBuffer(void *qu, void *b, const void *pat, size_t plen, size_t off, size_t n, cl_uint nw, void *const *wl, void **ev) {
+cl_int clEnqueueFillBuffer(void *qu, void *b, const void *pat, size_t plen, size_t off, size_t n, cl_uint nw, void *const *wl, void **ev) { CALL GONE
   queue *q = qu; mem *m = b;
   LOCK; if (!is_live(m)) violation("clEnqueueFillBuffer", 1, m);
   read_env(); if (hit(at_fill, ++n_fill)) { UNLOCK; return -5; }
@@ -422,7 +454,7 @@ cl_int clEnqueueFillBuffer(void *qu, void *b, const void *pat, size_t plen, size
   cmd *c = enqueue(q, C_FILL, 0, nw, wl, ev); names_buffer(c, q, m, "a fill"); c->off = off; c->n = n; c->plen = plen; memcpy(c->pat, pat, plen);
   UNLOCK; return CL_SUCCESS;
 }
-cl_int clEnqueueMarkerWithWaitList(void *qu, cl_uint nw, void *const *wl, void **ev) {
+cl_int clEnqueueMarkerWithWaitList(void *qu, cl_uint nw, void *const *wl, void **ev) { CALL GONE
   LOCK; enqueue(qu, C_MARK, 0, nw, wl, ev); UNLOCK; return CL_SUCCESS;
 }
 
@@ -522,7 +554,11 @@ static void execute(kernel *x) {
       for (int64_t i = 0; i < n; i++) {
         if (op == 1) r[i] = x->prog->approx_div ? a[i] * (1.0f / b[i]) : a[i] / b[i];
         else if (op == 2) r[i] = a[i] * b[i];
-        else if (x->prog->contract) r[i] = fmaf(a[i], b[i], b[n - 1 - i]);
+        else if (op == 4) { float z = sqrtf(a[i]); r[i] = (wrong_roots & 2) && isfinite(z) && z != 0 ? nextafterf(z, INFINITY) : z; }
+        else if (op == 6) { double v = ((double *)a)[i]; float z = (float)v; r[i] = (wrong_roots & 4) && fabs((double)z) > fabs(v) ? nextafterf(z, 0.0f) : z; }
+        else if (op == 7) { int64_t v = ((int64_t *)a)[i]; float z = (float)v; r[i] = (wrong_roots & 4) && fabsl((long double)z) > fabsl((long double)v) ? nextafterf(z, 0.0f) : z; }
+        else if (op == 5) { double z = sqrt(((double *)a)[i]); ((double *)r)[i] = (wrong_roots & 1) && isfinite(z) && z != 0 ? nextafter(z, INFINITY) : z; }
+        else if (x->prog->contract || (wrong_roots & 8)) r[i] = fmaf(a[i], b[i], b[n - 1 - i]);
         else { volatile float p = a[i] * b[i]; r[i] = p + b[n - 1 - i]; }
       }
       break;
@@ -566,7 +602,7 @@ static int buffers_of(kernel *x, mem **out) {
   }
   return k;
 }
-cl_int clEnqueueNDRangeKernel(void *qu, void *k, cl_uint dims, const size_t *off, const size_t *g, const size_t *l, cl_uint nw, void *const *wl, void **ev) {
+cl_int clEnqueueNDRangeKernel(void *qu, void *k, cl_uint dims, const size_t *off, const size_t *g, const size_t *l, cl_uint nw, void *const *wl, void **ev) { CALL GONE
   (void)dims; (void)off; (void)l; queue *q = qu; kernel *x = k; mem *m[5];
   LOCK; read_env(); int nm = buffers_of(x, m); x->global = g ? g[0] : 1;
   if (x->which == 8 && most_items > 0 && x->global > (size_t)most_items) x->global = (size_t)most_items;   /* (V8a) */
@@ -582,24 +618,24 @@ cl_int clEnqueueNDRangeKernel(void *qu, void *k, cl_uint dims, const size_t *off
 }
 
 /* ---- events and the rest ---- */
-cl_int clGetEventInfo(void *ev, cl_uint what, size_t cap, void *out, size_t *got) {
+cl_int clGetEventInfo(void *ev, cl_uint what, size_t cap, void *out, size_t *got) { CALL
   (void)what; event *e = ev; LOCK; if (++n_queries > most_queries && most_queries >= 0) strict("clGetEventInfo was asked more often than `queries' allows");
-  cl_int s = e->status; if (lazy && s == 0 && fnow() - e->born < 0.002) s = 2; UNLOCK;   /* (CL_SUBMITTED) */
+  cl_int s = e->status; if (is_lost && s > 0) { s = NOT_AVAILABLE; told = 1; } if (lazy && s == 0 && fnow() - e->born < 0.002) s = 2; UNLOCK; call_ = s <= 0;   /* (CL_SUBMITTED) */
   return put(&s, sizeof s, cap, out, got);
 }
-cl_int clFlush(void *q) { LOCK; read_env(); ++n_flush; int no = at_flush > 0 && n_flush >= at_flush && n_flush < at_flush + flushes; if (!no) flush(q); UNLOCK; return no ? -6 : CL_SUCCESS; }
-cl_int clRetainEvent(void *ev) { event *e = ev; LOCK; e->refs++; UNLOCK; return CL_SUCCESS; }
-void *clEnqueueMapBuffer(void *qu, void *b, cl_uint blocking, cl_ulong flags, size_t off, size_t n, cl_uint nw, void *const *wl, void **ev, cl_int *err) {
+cl_int clFlush(void *q) { CALL GONE LOCK; read_env(); ++n_flush; int no = at_flush > 0 && n_flush >= at_flush && n_flush < at_flush + flushes; if (!no) flush(q); UNLOCK; return no ? -6 : CL_SUCCESS; }
+cl_int clRetainEvent(void *ev) { CALL event *e = ev; LOCK; e->refs++; UNLOCK; return CL_SUCCESS; }
+void *clEnqueueMapBuffer(void *qu, void *b, cl_uint blocking, cl_ulong flags, size_t off, size_t n, cl_uint nw, void *const *wl, void **ev, cl_int *err) { CALL GONE_AT
   (void)blocking; (void)flags; mem *m = b;
   LOCK; if (!is_live(m)) violation("clEnqueueMapBuffer", 1, m);
   if (!((queue *)qu)->stuck) { wait_events(nw, wl); drain(qu); } UNLOCK;
   if (off + n > m->bytes) { if (err) *err = CL_INVALID_VALUE; return NULL; }
   give_event(ev, 0); if (err) *err = CL_SUCCESS; return m->p + off;
 }
-cl_int clReleaseEvent(void *ev) { event *e = ev; if (!e) return CL_SUCCESS; LOCK; int gone = --e->refs == 0; UNLOCK; if (gone) free(e); return CL_SUCCESS; }
-cl_int clReleaseKernel(void *k) { free(k); return CL_SUCCESS; }
-cl_int clReleaseProgram(void *p) { free(p); return CL_SUCCESS; }
-cl_int clReleaseCommandQueue(void *qu) {   /* (a queue with a kernel that never ends: its release never ends either, as a driver's may not) */
+cl_int clReleaseEvent(void *ev) { CALL event *e = ev; if (!e) return CL_SUCCESS; LOCK; int gone = --e->refs == 0; UNLOCK; if (gone) free(e); return CL_SUCCESS; }
+cl_int clReleaseKernel(void *k) { CALL free(k); return CL_SUCCESS; }
+cl_int clReleaseProgram(void *p) { CALL free(p); return CL_SUCCESS; }
+cl_int clReleaseCommandQueue(void *qu) { CALL   /* (a queue with a kernel that never ends: its release never ends either, as a driver's may not) */
   queue *q = qu; LOCK; int stuck = q->stuck;
   if (stuck) { UNLOCK; for (;;) pause(); }
   drain(q); for (queue **p = &queues; *p; p = &(*p)->link) if (*p == q) { *p = q->link; break; }
@@ -607,4 +643,4 @@ cl_int clReleaseCommandQueue(void *qu) {   /* (a queue with a kernel that never 
   if (!served) { pthread_cond_destroy(&q->cv); free(q); }
   return CL_SUCCESS;
 }
-cl_int clReleaseContext(void *c) { free(c); return CL_SUCCESS; }
+cl_int clReleaseContext(void *c) { CALL free(c); return CL_SUCCESS; }

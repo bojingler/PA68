@@ -67,7 +67,8 @@ END
   verification) is done again on the processor, and the program sees nothing of it. An element that fails (an
   overflow under `--check=overflow`, a real that is not finite under the real check) fails where and as it fails
   without devices. The one exception: a device lost while it held the only copy of values the program still holds
-  ends the program with `F-resource-exhaustion` (status 71).
+  ends the program with `F-resource-exhaustion` (status 71), and so does, at the program's end, a lost device in whose
+  shared memory it has worked: what the program printed may be wrong then. `cuda:copies` holds no value there alone.
 
 ## Loops that a device runs
 

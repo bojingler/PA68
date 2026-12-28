@@ -1,0 +1,40 @@
+COMMENT body_roots.a68: square roots in the bodies of loops, of both sizes and of a value lengthened first, each held bit for bit to the root that
+  the same program takes outside a loop.  The rounding of such a root is a capability of its own, which no operation of the library tries: a device
+  that rounds it otherwise does the loops without a root alone.  The operands are exact squares and their neighbours, values whose root lies next to
+  the middle between two numbers, subnormal numbers, zeros of both signs, large and small ones, and the largest of each size.  Loops: the root of a
+  REAL, one within a longer expression, one of a SHORT REAL, one of a SHORT REAL lengthened, and two without a root COMMENT
+BEGIN
+  INT n = 6000; REAL unit = 1.0 / 4503599627370496.0;
+  PROC operand = (INT i) REAL:
+    BEGIN INT k = i OVER 8 + 1; REAL q = REAL (k) * REAL (k);
+          CASE i MOD 8 + 1
+          IN q, q * (1.0 + unit), q * (1.0 - unit / 2.0), (ODD k | 1.0 + (2 * k + 1) * unit | 4.0 - (4 * k + 2) * unit), REAL (k) * 1.0e-320, q * 1.0e290,
+             (k = 1 | 0.0 |: k = 2 | - 0.0 |: k = 3 | max_real |: k = 4 | max_real / 4.0 | 1.0 / q), REAL (k) + 1.0 / REAL (k)
+          ESAC
+    END;
+  PROC short_operand = (INT i) SHORT REAL:
+    BEGIN INT k = i OVER 6 + 1; REAL q = REAL (k) * REAL (k);
+          CASE i MOD 6 + 1
+          IN SHORTEN q, SHORTEN (q * 1.0000001), SHORTEN (q / 1048576.0), SHORTEN (k * 1.0e-43),
+             (k = 1 | SHORTEN 0.0 |: k = 2 | - SHORTEN 0.0 |: k = 3 | short_max_real | SHORTEN (1.0 / q)), SHORTEN (REAL (k) + 1.0 / REAL (k))
+          ESAC
+    END;
+  VEC [1 : n] REAL a; VEC [1 : n] SHORT REAL s; FOR i TO n DO a[i] := operand (i); s[i] := short_operand (i) OD;
+  { equal, and of one sign where both are zero }
+  PROC told = (STRING what, [] REAL r, PROC (INT) REAL due) VOID:
+    BEGIN INT others := 0; FOR i TO n DO REAL x = r[i], y = due (i); IF x /= y THEN others +:= 1 ELIF 1.0 / x /= 1.0 / y THEN others +:= 1 FI OD;
+          print ((what, ": ", whole (others, 0), " of ", whole (n, 0), " are others", newline))
+    END;
+  PROC told_short = (STRING what, [] SHORT REAL r, PROC (INT) SHORT REAL due) VOID:
+    BEGIN [1 : n] REAL w; FOR i TO n DO w[i] := LENG r[i] OD; told (what, w, (INT i) REAL: LENG due (i)) END;
+  [] REAL root = DPAR FOR i TO n DO sqrt (a[i]) OD;
+  told ("roots", root, (INT i) REAL: sqrt (a[i]));
+  told ("within", DPAR FOR i TO n DO sqrt (a[i] / 4.0) + 0.5 OD, (INT i) REAL: sqrt (a[i] / 4.0) + 0.5);
+  [] SHORT REAL short_root = DPAR FOR i TO n DO short_sqrt (s[i]) OD;
+  told_short ("short roots", short_root, (INT i) SHORT REAL: short_sqrt (s[i]));
+  told ("lengthened", DPAR FOR i TO n DO sqrt (LENG s[i]) OD, (INT i) REAL: sqrt (LENG s[i]));
+  told ("no root", DPAR FOR i TO n DO a[i] * 0.5 OD, (INT i) REAL: a[i] * 0.5);
+  told_short ("no short root", DPAR FOR i TO n DO s[i] * SHORTEN 0.5 OD, (INT i) SHORT REAL: s[i] * SHORTEN 0.5);
+  { some roots in digits: of 2.0, of max real, of the largest SHORT REAL, and of a hundred subnormal units of 1.0e-320 }
+  print ((fixed (root[7], 0, 15), " ", float (root[22], 23, 16, 4), " ", fixed (LENG short_root[16] / 1.0e12, 0, 6), " ", float (root[796], 14, 7, 4), newline))
+END

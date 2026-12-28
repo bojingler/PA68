@@ -19,8 +19,10 @@ For whoever changes the layer of devices. [Validation](../validation.md) has the
 | `tests/tools/vec-check.py` | the programs of `tests/vec` under many records and settings: the output of the reference interpreter, and the report says where the work went |
 | `tests/tools/fork-check.py` | a fork: every child ends, calls no driver, and has no row that lay in shared memory. With `fork_held=yes` in `PA68_VEC_TUNE` the child finds the layer's locks taken |
 | `tests/tools/vecdriver-check.py` | the same as `vec-check.py` with [the stand-ins for the drivers](backends.md#drivers-for-the-tests) |
+| `tests/tools/losses-check.py` | a device lost, or its context ended by a kernel, behind every call of the driver: a run ends as without the device, or says that it was lost, and no loss that a call told is passed over |
+| `tests/tools/heard-check.py` | the source of the two backends: no answer of a driver's passes [unheard](backends.md#every-answer-is-heard) |
 | `tests/tools/verify-check.py` | [`verify`](verify.md): right devices, one wrong bit in every launch in turn, the last line at every end, lost devices; and that the word moves no work: the log is the same with it and without |
-| `tests/tools/devtext-check.py` | the texts of loops' bodies, and the profile that a loop's entry carries in the native text |
+| `tests/tools/devtext-check.py` | the texts of loops' bodies; what a loop needs of a device, read from its two texts alone; and the profile that a loop's entry carries in the native text |
 | `tests/tools/hand-check.py` | loops and the routines they are handed in objects compiled apart, with `--vec` and without it, and with checks of their own on either side |
 | `tests/native/hand_texts.c` | puts texts of loops and routines together for `devtext-check.py` and `ptxbody-check.py`, and compares the longer record with what was captured, value by value |
 | `tests/tools/devwide-check.py` | the texts' functions of bits and of 128-bit values, by themselves, against the processor's: the ends of the words, made dividends, every distance of a shift; every instruction of the PTX is run |

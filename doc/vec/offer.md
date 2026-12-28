@@ -26,9 +26,17 @@ A device's record is a list of facts (`rt/c/pa68vecrec.c`), each in one state:
 | given | by the user, with `pa68devices --set` |
 | absent | nothing is known |
 
-A capability counts only where it is verified, or given and announced. A size or a rate counts in any state.
+A capability counts only where it is verified. A rate, a granule and the bound on a launch's time count in any state.
 
-So a device that announces what it does not do is found out, and one that was not verified gets no shared memory.
+So a device that announces what it does not do is found out. Where `state.verification` is not `passed`, no kind of
+memory counts, and the device does nothing, integers included.
+
+### Facts given by hand
+
+What is given for a capability, or for a size of the device's memory, stands beside what was found, and the smaller of
+the two counts (`pa_vec_least`). The report names each, and says whether it is used.
+
+A key that nothing asks for is not given, nor one that says of what the facts are (`pa_vec_giveable`).
 
 ### The facts of a record
 
@@ -38,7 +46,7 @@ So a device that announces what it does not do is found out, and one that was no
 |---|---|
 | identity | `name`, `vendor`, `kind`, `uuid`, `pci`, the versions of the driver, the backend and PA/68 |
 | code | `code.ptx`, `code.sm`, `code.opencl_c`, `code.spirv` |
-| formats | `binary32.denormals`, `.round`, `.div`, `.sqrt`, `.contract`; `binary64`, `int128`, `fp8`, `fp4` |
+| formats | `binary32.denormals`, `.round`, `.div`, `.sqrt`, `.contract`; `binary64`, `binary64.sqrt`, `int128`, `fp8`, `fp4` |
 | memory | `memory.total`, `.free`, `.largest`, `.kinds`, `.unified`, `.align`; `shared.zero` |
 | limits, state | `limits.compute_units` and its kin; `limits.launch_time`, [the longest launch](backends.md#a-system-that-ends-long-kernels); whether the device is set aside, and why |
 
@@ -67,6 +75,9 @@ The rates of the processor are lists: `rate.binary64_at`, `rate.int64_at`, `rate
 - A file is taken only where it is a regular file, and the driver's, the backend's and PA/68's versions in it are the
   present ones.
 - It is written under a temporary name first, so that no program reads half a record.
+- What was given by hand in a file that is not taken goes into the new one (`pa_vec_read_given`), but for the rates. So it
+  does from a file that is cut off or of another format.
+- Nothing is taken over from another device's file.
 
 ### The verification
 
@@ -236,6 +247,16 @@ lost: what was queued before may still run.
 
 What the layer alone keeps for such work is no value of the program's any more. A device that is lost with it ends
 nothing.
+
+### A loss that any call told
+
+A driver tells of a loss at the next call, whatever that is. The backend notes it (its entry `gone`).
+
+The layer looks where a computation ends, and where an operation or a loop leaves it.
+
+So the loss is met before the host computes from rows that lay there, also where the call wanted memory and got none.
+
+Where rows were moved and the host is to do the work, the driver is asked once more.
 
 ### A loss that the host meets first
 

@@ -17,7 +17,7 @@ Usage: devices-check.py --build S0 [--records DIR] [--program FILE] [--nolayer F
 4. No library of a driver is opened where the list does not name its word, and the one it names is opened (strace,
    where it can trace its child; X176a: the check runs with the drivers' doubles first on LD_LIBRARY_PATH, --fake, so
    that no check of the repository opens a real driver), and a program that writes no VEC (--nolayer) attaches nothing
-   whatever PA68_VEC says: no report, no pa68devices started.
+   whatever PA68_VEC says: no report, no pa68devices started.  A list that names no device starts no thread (spec/vec.md 6.2).
 5. The switches (the second part of X172c): pa68c --vec and --vec-memory refuse what the layer does not understand,
    by one table of lists (against pa68devices) and one of amounts (against the layer's report); recorded in the
    program's text, natively and through C, and only where given; the recorded default and the environment over it; the
@@ -85,7 +85,16 @@ def check_tool(s0, records, update, scratch):
         text = open(facts).read()
         if p.returncode != 0 or "shared.min_shared = 1048576 [given]" not in text or "rate.binary64 = 2e+11 [given]" not in text:
             fail(f"pa68devices --set: status {p.returncode}: {text!r}")
+        # a capability, and the device's memory: what is given stands beside what was found, and where it would add the tool says that it is not used
+        p = tool(["--set", "5049a000000200000000000000000001", "memory.total=1T", "shared.zero=no", "memory.kinds=M0,M2,M3", "memory.kinds=M0"], s0, env); text = open(facts).read()
+        if p.returncode != 0 or "memory.total = 67108864 [asked]\nmemory.total = 1099511627776 [given]\n" not in text or "shared.zero = yes [verified]\nshared.zero = no [given]\n" not in text \
+           or "memory.kinds = M0,M2 [verified]\nmemory.kinds = M0 [given]\n" not in text \
+           or p.stderr != "pa68devices: memory.total = 1099511627776 is noted and not used: the driver says 67108864, and a value given by hand only takes away\n" \
+                          "pa68devices: memory.kinds = M0,M2,M3 is noted and not used: the verification found M0,M2, and a value given by hand only takes away\n":
+            fail(f"pa68devices --set of capabilities: status {p.returncode}: {p.stderr!r} {text!r}")
         for bad in (["--set", "5049a000000200000000000000000001", "sim.zero=no"], ["--set", "5049a000000200000000000000000001", "memory.total=lots"],
+                    *[["--set", "5049a000000200000000000000000001", w] for w in ("driver.version=sim 1 record 0", "backend.version=sim 3", "pa68.version=1", "uuid=5049a000000200000000000000000002", "state.verification=passed",
+                                                                               "state.set_aside=no", "memory.largest=1M", "fp8=no", "limits.work_group=1")],   # (what is found, or there to be read alone)
                     ["--set", "5049a000000200000000000000000001"]):
             if tool(bad, s0, env).returncode != 2: fail(f"pa68devices {' '.join(bad[2:]) or '--set without values'}: status 2 expected")
     return shown
@@ -128,6 +137,8 @@ def cases(records):
         Case("select uuid", lst=sim("four", ":6049A000-40"), env={"PA68_VEC_MEMORY": "8M"}, want=(r"device sim 3 \"accelerator\".*attached",), never=(r"device sim [012] ",)),
         Case("select two", lst=sim("four", ":gpu:1"), env={"PA68_VEC_MEMORY": "8M"}, want=(r"device sim 1 \"second card\"",), never=(r"device sim [023] ",)),
         Case("copies", lst=sim("four", ":copies"), env={"PA68_VEC_MEMORY": "8M"}, want=(r"no shared memory: the list asks for copies",), never=(r"in shared", r"shared domain \d")),
+        Case("more than eight devices", lst=",".join(sim(r) for r in ("four", "c8", "c7", "m2")), env={"PA68_VEC_MEMORY": "8M"},
+             want=(r"passed over \(a program uses eight devices at the most\)",), never=(r"(device sim [^\n]*\n(.*\n)*?){9}",)),
         # (V11a) the reserved selector is no name of a device, wherever it stands, and a list that has it attaches nothing
         Case("hmm", lst=sim("m2", ":hmm"), env={"PA68_VEC_MEMORY": "8M"}, want=(r"the list sim:\S*m2\.rec:hmm \(from", r"the list is not understood: nothing is attached"), never=(r"device sim",)),
         Case("hmm behind another selector", lst=sim("m2", ":0:hmm") + ",cuda", env={"PA68_VEC_MEMORY": "8M"}, want=(r"the list is not understood: nothing is attached",), never=(r"device (sim|cuda)",)),
@@ -194,7 +205,7 @@ def cases(records):
         Case("facts of another version", lst=sim("m2"), cache="facts", env={"PA68_VEC_MEMORY": "8M", "PA68_VEC_CACHE": ""}, before="another version",
              want=(r"facts: .*5049a000000200000000000000000001\.record refused \(another version\); verified now, kept in",)),
         Case("facts of another format", lst=sim("m2"), cache="facts", env={"PA68_VEC_MEMORY": "8M", "PA68_VEC_CACHE": ""}, before="another format",
-             want=(r"refused \(no record of this format\); verified now, kept in",)),
+             want=(r"refused \(no record of this format; what was given there by hand is lost\); verified now, kept in",)),
         # a facts' file in which the shared memory is verified and its being zero is not: only what is verified is leaned on
         Case("facts without zero", lst=sim("lie_zero"), cache="handfacts", env={"PA68_VEC_MEMORY": "8M", "PA68_VEC_CACHE": ""}, before="hand facts",
              want=(r"facts: from .*5049a000000400000000000000000001\.record", r"usable M0,M2; fresh shared memory zero: not known \(filled\)", r"in shared")),
@@ -230,6 +241,19 @@ def check_refused(s0, jobs):
         if p.returncode not in (0, 1) or "free()" in said: fail(f"pa68devices --verify {library}, {word}:{k}: status {p.returncode}: {said[-200:]!r}")
         if word == "alloc_from" and 2 <= k <= 4 and "failed: buffers of 8388608 bytes refused" not in said: fail(f"pa68devices --verify {library}, a buffer refused at call {k}: {said[-200:]!r}")
     with ThreadPoolExecutor(max_workers=jobs) as pool: list(pool.map(one, [(l, w, k) for l in ("opencl", "cuda") for w in ("alloc", "alloc_from") for k in range(1, 9)]))
+def check_long(exe, expected, s0, scratch):
+    """a record file whose name has the most bytes that a list may give (255): its device is verified and does its work, for the item is handed on whole; and of
+    more notes than the report keeps it says how many it left out"""
+    d = os.path.join(scratch, "long"); os.makedirs(d); path = "x" * 120 + "/" + "r" * 134; os.mkdir(os.path.join(d, "x" * 120))
+    shutil.copy("tests/vec/records/m2.rec", os.path.join(d, path)); base = {k: v for k, v in os.environ.items() if not k.startswith("PA68_VEC")}
+    base.update(PA68_VEC_VERBOSE="1", PA68_VEC_CACHE="off", PA68_DEVICES=os.path.join(s0, "pa68devices"), PA68_VEC_TUNE="attach=wait")
+    p = run_limited([exe], 120, env=dict(base, PA68_VEC="sim:" + path), cwd=d)
+    if p.returncode != 0 or p.stdout != expected or "attached" not in p.stderr or "set aside" in p.stderr or "facts: verified now" not in p.stderr: fail(f"a record file whose name has 255 bytes: status {p.returncode}: {p.stderr[-500:]!r}")
+    text = open("tests/vec/records/m2.rec").read(); one = text[text.index("[device]"):]; four = os.path.join(d, "four.rec")
+    open(four, "w").write("pa68 device record 1\n" + "".join(re.sub(r"(?m)^uuid = .*$", "uuid = 5049a000-0999-0000-0000-%012d" % k, one).split("[host]")[0] for k in range(4)))
+    p = run_limited([exe], 120, env=dict(base, PA68_VEC=",".join(["sim:" + four + ":nosuch"] * 8))); n = p.stderr.count("not selected by the list's selectors")
+    if p.returncode != 0 or n != 24 or "pa68 vec: 8 notes like these are left out\n" not in p.stderr: fail(f"32 notes in a report that keeps 24: status {p.returncode}, {n} told: {p.stderr[-400:]!r}")
+
 def check_renew(s0, jobs):
     """(V9e) CUDA's one call that takes pages to the device without their contents: proven by values for this driver before anything uses it.  A driver whose call
     takes effect late, or refuses it, has a record that says no, and every other measurement of shared memory; the right one says yes, with its two times"""
@@ -363,8 +387,8 @@ def run_case(c, exe, expected, s0, scratch):
         hand = os.path.join(env["XDG_CACHE_HOME"], "pa68", "devices", "5049a000000400000000000000000001.record")
         os.makedirs(os.path.dirname(hand), exist_ok=True)
         open(hand, "w").write("pa68 device record 1\n[device]\nuuid = 5049a000000400000000000000000001 [asked]\n"
-                              "driver.version = sim 1 record %016x [asked]\nbackend.version = sim 2 [asked]\npa68.version = %s [verified]\n"
-                              "memory.kinds = M0,M2 [verified]\n" % (h, version))
+                              "driver.version = sim 1 record %016x [asked]\nbackend.version = sim 3 [asked]\npa68.version = %s [verified]\n"
+                              "memory.kinds = M0,M2 [verified]\nstate.verification = passed [verified]\nstate.measured_with = a hand [measured]\n" % (h, version))
     run_dir = tempfile.mkdtemp(dir=scratch)
     if c.program: exe, expected = PROGRAMS[c.program]
     p = run_limited([exe], 120, env=env, cwd=run_dir)
@@ -403,7 +427,59 @@ def strace_judge(exe, records, s0, scratch):
             lines = [l for l in trace.split("\n") if lib in l and "ENOENT" not in l]
             if lib not in opened and lines: fail(f"PA68_VEC={lst}: {lib} was opened: {lines[0][:200]!r}")
             if lib in opened and not any(d and d in l for l in lines for d in fakes.split(":")): fail(f"PA68_VEC={lst}: the double's {lib} was not opened")
-    return "a driver's library opened (the double's) where the list names its word and only there"
+    for lst, threads in (("none", 0), ("", 0), ("verify", 0), ("junk", 0), ("cuda:hmm", 0), ("sim:" + os.path.join(records, "m2.rec"), 1)):   # (the last: that a thread is seen at all)
+        env = dict(os.environ, PA68_VEC=lst, PA68_DEVICES=os.path.join(s0, "pa68devices"), PA68_VEC_CACHE="off", PA68_WORKERS="1"); env.pop("PA68_VEC_TUNE", None)
+        if os.path.exists(out): os.remove(out)
+        p = run_limited([strace, "-f", "-e", "trace=clone,clone3,fork,vfork", "-o", out, exe], 120, env=env, cwd=scratch)
+        made = len(re.findall(r"(?:clone3?|v?fork)\(", open(out).read())) if os.path.exists(out) else -1
+        if p.returncode != 0 or made < threads or made > 0 and not threads: fail(f"PA68_VEC={lst!r}: {made} threads or processes begun, {'some' if threads else 'none'} expected (status {p.returncode})")
+    return "a driver's library opened (the double's) where the list names its word and only there; no thread for a list without a device"
+
+def check_carried(exe, expected, records, s0, scratch):
+    """what a person took away from a device goes on counting when the facts' file is written anew: a program's run that refuses it (another version, cut off, another format), twice in a row,
+    and pa68devices --measure; the report and the tool name it, --verify too.  A rate that was given goes: it is measured anew"""
+    uuid, m2 = "5049a000000200000000000000000001", "sim:" + os.path.join(records, "m2.rec"); cache = os.path.join(scratch, "carried"); path = os.path.join(cache, "pa68", "devices", uuid + ".record")
+    env = {k: v for k, v in os.environ.items() if not k.startswith("PA68_VEC")}; env["XDG_CACHE_HOME"] = cache
+    def dev(*args):
+        p = tool(list(args), s0, env)
+        if p.returncode != 0: fail(f"carried over: pa68devices {' '.join(args)}: status {p.returncode}: {p.stderr[-300:]!r}")
+        return p
+    def program(where, want, never=()):
+        p = run_limited([exe], 120, env=dict(env, PA68_VEC=m2, PA68_VEC_MEMORY="8M", PA68_DEVICES=os.path.join(s0, "pa68devices"), PA68_VEC_VERBOSE="1", PA68_VEC_TUNE="attach=wait,plan=driver"), cwd=scratch)
+        if p.returncode != 0 or p.stdout != expected: fail(f"carried over, {where}: status {p.returncode}, {p.stdout[-100:]!r} {p.stderr[-300:]!r}")
+        for w in want:
+            if not re.search(w, p.stderr): fail(f"carried over, {where}: the report has no line like {w!r}: {p.stderr[:1500]!r}")
+        for w in never:
+            if re.search(w, p.stderr): fail(f"carried over, {where}: the report has a line like {w!r}")
+    def file_has(where, lines, never=()):
+        text = open(path).read()
+        for l in lines:
+            if l + "\n" not in text: fail(f"carried over, {where}: the file has no line {l!r}: {text!r}")
+        for l in never:
+            if l in text: fail(f"carried over, {where}: the file has {l!r}")
+    GIVEN = ["memory.kinds = M0,M2 [verified]\nmemory.kinds = M0 [given]", "memory.total = 67108864 [asked]\nmemory.total = 1048576 [given]"]
+    def counts(over): return [rf"sim 0: memory\.kinds = M0 is given{over} and counts: the verification found M0,M2; to take it back: pa68devices --set {uuid} memory\.kinds=M0,M2",
+                              rf"sim 0: memory\.total = 1048576 is given{over} and counts: the driver says 67108864; to take it back: pa68devices --set {uuid} memory\.total=67108864", r"usable M0; "]
+    OVER = ", carried over from the refused facts,"
+    dev("--measure", m2, "--uuid", uuid); dev("--set", uuid, "memory.kinds=M0", "memory.total=1M", "rate.binary64=2e11"); file_has("given", GIVEN + ["rate.binary64 = 2e+11 [given]"])
+    program("the file as it is", counts("") + [r"facts: from "], [OVER])
+    for turn, version in (("once", "0.0.0"), ("twice", "0.0.1")):
+        open(path, "a").write("" if turn == "once" else "fp99 = no [given]\ndriver.version = 7 [given]\n"); s = open(path).read(); open(path, "w").write(re.sub(r"pa68\.version = [^\[]*\[", "pa68.version = %s [" % version, s))
+        program("another version, " + turn, counts(OVER) + [r"facts: \S+ refused \(another version\); verified now, kept in "] + ([] if turn == "once" else
+                [r"sim 0: fp99 = no, given by hand, is passed over: this version knows no such key", r"sim 0: driver\.version = 7, given by hand, is passed over: that is found, and never given"]), [r"is lost"])
+        file_has("another version, " + turn, GIVEN, ["rate.binary64 = 2e+11", "fp99", "[given]\ndriver.version", version])
+        program("behind another version, " + turn, counts("") + [r"facts: from "], [OVER])
+    whole = open(path).read(); open(path, "w").write(whole[:whole.index("memory.kinds = M0 [given]")])   # (cut off between the two)
+    program("a file cut off", [r"facts: \S+ refused \(it is cut off; what else was given there by hand is lost\); verified now", r"memory\.total = 1048576 is given" + OVER + " and counts", r"usable M0,M2; "], [r"memory\.kinds = \S+ is given"])
+    file_has("a file cut off", GIVEN[1:], ["memory.kinds = M0 [given]"])
+    dev("--set", uuid, "memory.kinds=M0"); s = open(path).read(); open(path, "w").write(s.replace("pa68 device record 1", "pa68 device record 0"))
+    program("another format", counts(OVER) + [r"refused \(no record of this format; what else was given there by hand is lost\)"]); file_has("another format", GIVEN)
+    p = dev("--measure", m2, "--uuid", uuid); file_has("measured again by hand", GIVEN)
+    if "memory.kinds = M0 [given]" not in p.stdout or p.stderr: fail(f"carried over: pa68devices --measure: {p.stdout[-600:]!r} {p.stderr!r}")
+    p = tool(["--verify", m2], s0, env)
+    for l in (f"given by hand: memory.kinds = M0 (the verification found M0,M2); to take it back: pa68devices --set {uuid} memory.kinds=M0,M2\n", f"given by hand: memory.total = 1048576 (the driver says 67108864); to take it back: "):
+        if l not in p.stdout: fail(f"pa68devices --verify names no {l!r}: {p.stdout[-900:]!r}")
+    dev("--set", uuid, "memory.kinds=M0,M2", "memory.total=64M"); program("taken back", [r"usable M0,M2; ", r"facts: from "], [r"is given"])
 
 PROGRAMS = {}   # name: (executable, expected output), the programs of tests/vec/devices and the recursion of tests/limits
 
@@ -585,7 +661,9 @@ def main():
     check_switches(s0, records, a.program, a.flags, exes, scratch, a.jobs)
     check_hangs(s0, records, scratch)
     check_refused(s0, a.jobs)
+    check_carried(exes["native"], expected, records, s0, scratch)
     check_renew(s0, a.jobs)
+    check_long(exes["native"], expected, s0, scratch)
     judged = check_parse_table(s0, os.path.abspath("rt/c"), os.path.join(os.path.dirname(s0), "rt"), scratch, a.jobs)
     shutil.rmtree(scratch, ignore_errors=True)
     if failures:

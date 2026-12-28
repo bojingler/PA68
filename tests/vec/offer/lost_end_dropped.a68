@@ -1,0 +1,11 @@
+COMMENT lost_end_dropped.a68: two loops whose results the program reads and drops, garbage collected between them.  A device that is lost behind the first
+  loop's end is told so at the second, when the program holds nothing that lay there; what it has read meanwhile nobody knows, so the run may not
+  end well (spec/vec.md 4.4) COMMENT
+BEGIN
+  INT n = 40000;
+  PROC once = (REAL f) VOID:
+    BEGIN REF [] REAL r = VEC [1 : n] REAL; r := DPAR FOR i TO n DO i * f OD;
+          REAL s := 0.0; FOR i TO n DO s +:= r[i] OD; print ((fixed (s, 0, 1), newline))
+    END;
+  once (2.0); FOR i TO 40 DO REF [] INT garbage = HEAP [1 : 900000] INT; garbage[1] := i OD; once (3.0)
+END

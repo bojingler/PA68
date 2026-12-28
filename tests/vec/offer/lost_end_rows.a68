@@ -1,0 +1,14 @@
+COMMENT lost_end_rows.a68: an operation of the library, done whole, in pieces, or divided with the host, whose rows the program reads and drops, garbage
+  collected behind it, and a loop that uses no row.  The loop meets the loss of the device when nothing that the program holds lay there: as
+  lost_end_dropped.a68, spec/vec.md 4.4 COMMENT
+ACCESS ROWS
+BEGIN
+  INT n = 200000;
+  PROC once = VOID:
+    BEGIN REF [] REAL x = VEC [1 : n] REAL; FOR i TO n DO x[i] := i OD;
+          [] REAL z = x + x;
+          REAL s := 0.0; FOR i TO n DO s +:= z[i] OD; print ((fixed (s, 0, 1), " ", fixed (z[n], 0, 1), newline))
+    END;
+  once; FOR i TO 40 DO REF [] INT garbage = HEAP [1 : 900000] INT; garbage[1] := i OD;
+  [] REAL r = DPAR FOR i TO 3000 DO i * 0.5 OD; print ((fixed (r[3000], 0, 1), newline))
+END

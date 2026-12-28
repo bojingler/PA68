@@ -1,0 +1,8 @@
+COMMENT lost_end_copied.a68: two loops over a row of the heap, which a device gets by a copy, though it shares memory with the host too.  A result comes
+  home with its loop's end, so a device that is lost in the second loop takes nothing with it, and the run ends well (spec/vec.md 4.4) COMMENT
+BEGIN
+  INT n = 40000; REF [] REAL a = HEAP [1 : n] REAL; FOR i TO n DO a[i] := i OD;
+  PROC told = ([] REAL r) VOID: BEGIN REAL s := 0.0; FOR i TO n DO s +:= r[i] OD; print ((fixed (s, 0, 1), " ", fixed (r[20000], 0, 1), newline)) END;
+  told (DPAR FOR i TO n DO a[i] * 2.0 OD);
+  told (DPAR FOR i TO n DO a[i] * 3.0 OD)
+END

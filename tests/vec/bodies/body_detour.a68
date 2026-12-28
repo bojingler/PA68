@@ -1,0 +1,19 @@
+COMMENT body_detour.a68: operations of the shorter sizes that are computed in REAL and rounded once behind it, as the host computes them: a quotient of
+  two SHORT INT, whatever joins a SHORT REAL and a SHORT INT, and their comparison.  No value in these loops is a REAL, and a device without it does none
+  of them.  One loop has SHORT REAL alone: that is computed in it COMMENT
+BEGIN
+  INT n = 6000; VEC [1 : n] SHORT INT a, b; VEC [1 : n] SHORT REAL f;
+  FOR i TO n DO a[i] := SHORTEN (i * 7919 MOD 100003 - 40000); b[i] := SHORTEN (i MOD 977 + 3); f[i] := SHORTEN (i / 7.0) OD;
+  PROC told = (STRING what, [] SHORT REAL r, PROC (INT) SHORT REAL due) VOID:
+    BEGIN INT others := 0; REAL s := 0.0; FOR i TO n DO IF r[i] /= due (i) THEN others +:= 1 FI; s +:= LENG r[i] OD;
+          print ((what, ": ", whole (others, 0), " of ", whole (n, 0), " are others, ", fixed (s, 0, 4), newline))
+    END;
+  told ("SHORT INT / SHORT INT", DPAR FOR i TO n DO a[i] / b[i] OD, (INT i) SHORT REAL: a[i] / b[i]);
+  told ("SHORT REAL / SHORT INT", DPAR FOR i TO n DO f[i] / b[i] OD, (INT i) SHORT REAL: f[i] / b[i]);
+  told ("SHORT INT + SHORT REAL", DPAR FOR i TO n DO a[i] + f[i] OD, (INT i) SHORT REAL: a[i] + f[i]);
+  told ("SHORT REAL /:= SHORT INT", DPAR FOR i TO n DO SHORT REAL s := f[i]; s /:= b[i]; s OD, (INT i) SHORT REAL: (SHORT REAL s := f[i]; s /:= b[i]; s));
+  [] INT c = DPAR FOR i TO n DO (a[i] > f[i] | 1 | 0) OD; INT others := 0, more := 0;
+  FOR i TO n DO IF c[i] /= (a[i] > f[i] | 1 | 0) THEN others +:= 1 FI; more +:= c[i] OD;
+  print (("SHORT INT > SHORT REAL: ", whole (others, 0), " of ", whole (n, 0), " are others, ", whole (more, 0), newline));
+  told ("SHORT REAL / SHORT REAL", DPAR FOR i TO n DO f[i] / f[n + 1 - i] OD, (INT i) SHORT REAL: f[i] / f[n + 1 - i])
+END

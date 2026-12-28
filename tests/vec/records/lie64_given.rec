@@ -1,7 +1,6 @@
 pa68 device record 1
-# it computes binary64 in binary32 and announces binary64; its other formats are given (the user's word), so that the
-# announcement of binary64 alone stands between it and the computations of reals when nothing is verified (it is
-# reached by copies, also given)
+# it computes binary64 in binary32 and announces binary64; what a person gives for it (its kind of memory, its other formats) was found by
+# nobody, and a value given by hand only takes away: nothing of it is used
 [device]
 name = sim lie64 given
 uuid = 5049a000-0012-0000-0000-000000000002

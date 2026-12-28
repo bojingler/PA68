@@ -770,7 +770,17 @@ def configs_listed():
         # (the defects of X172d) the other formats and the memory given, nothing verified: the announcement of binary64
         # alone stands between the device and the computations of reals (a layer that leans on what is asked computes
         # them in binary32)
-        Config("a lie of binary64, the rest given", "lie64_given", ["ops"], tool=False, want={"any": [r"\d+ no device does it exactly", DONE]}),
+        Config("a lie of binary64, the rest verified", "lie64_rest", ["ops"], tool=False, want={"any": [r"\d+ no device does it exactly", DONE]}),
+        Config("what is given alone, nothing verified", "lie64_given", ["ops"], tool=False,
+               want={"any": [r"sim 0: memory\.kinds = M0 is given and not used: nothing found it", r"sim 0: binary32\.div = correct is given and not used: nothing found it"]}, never={"any": [DONE]}),
+        Config("square roots of binary64 rounded otherwise", "body_roots64", ["body_roots"], env=QUICK, want={"any": [r"bodies 6: 3 done on a device; 3 no device does it exactly;"]}, paths=("native",)),
+        Config("square roots of binary32 rounded otherwise", "body_roots32", ["body_roots"], env=QUICK, want={"any": [r"bodies 6: 5 done on a device; 1 no device does it exactly;"]}, paths=("native",)),
+        Config("the signs of values that are no numbers", "body_strict", ["body_nansigns"], env=QUICK, want={"any": [r"offers 18: 4 done on a device; 14 an element the device would not give;", r"bodies 13: 13 done but for marked iterations;"]}, paths=("native",)),
+        Config("a program without the texts of its loops", "body_strict", ["untexted"], env=QUICK, want={"any": [r"offers 1: 1 done on a device;"]}, never={"any": [r"^pa68 vec: bodies \d"]}, paths=("native",)),
+        Config("what is rounded to binary32", "body_strict", ["body_narrow"], env=QUICK, want={"any": [r"bodies 4: 4 done on a device;"]}, paths=("native",)),
+        Config("a product and a sum of binary32 rounded once", "body_fused32", ["body_narrow"], env=QUICK, want={"any": [r"bodies 4: 1 done on a device; 3 no device does it exactly;"]}, paths=("native",)),
+        Config("what is rounded to binary32, cut off", "body_narrow", ["body_narrow"], env=QUICK, want={"any": [r"bodies 4: 1 done on a device; 3 no device does it exactly;"]}, paths=("native",)),
+        Config("square roots", "body_strict", ["body_roots"], env=QUICK, want={"any": [r"bodies 6: 6 done on a device;"]}, paths=("native",)),
         Config("flush", "flush", ["ops"], want={"any": [r"\d+ no device does it exactly", DONE]}),
         Config("division by a reciprocal", "divapprox", ["ops"], want={"any": [r"\d+ no device does it exactly", DONE]}),
         Config("copies", "copies", ["ops", "rewrite"], want={"any": [DONE, r"copies [1-9]"]}, never={"any": [r"moves to the device [1-9]"]}),

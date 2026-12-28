@@ -408,7 +408,8 @@ def lost_jobs(b):
         want = b.compile(name); p, _ = b.run(want[0], lst + ",verify", {"PA68_FAKE_DRIVER": "%s:%d" % (word, k), "XDG_CACHE_HOME": facts, "PA68_VEC_CACHE": None}, tune="offload=always" + (",min_shared=4096" if name == "verify/short" else ""), memory=memory); last, diffs = told(p.stderr); where = "lost behind a kernel or a copy home: %s, %s, %s, %s:%d" % (name, lst, memory, word, k)
         died = p.returncode == 71 and "the device that held these values was lost" in p.stderr
         with lock: ends[(name, word, memory)] = ends.get((name, word, memory), 0) + died
-        if not died and not same_text(where, p, want): return
+        at_end = p.returncode == 71 and "a device on which this program computed was lost" in p.stderr   # (it held nothing any more, and nobody knows what the program had read there: spec/vec.md 4.4)
+        if not died and not at_end and not same_text(where, p, want): return
         if not isinstance(last, tuple) or diffs or last[2]: fail("%s: %r" % (where, LINE.findall(p.stderr) or p.stderr[-200:]))
     def lost_there():   # (that something lay on the device alone and went with it, or nothing was tried)
         for (name, word, memory), n in sorted(ends.items()):

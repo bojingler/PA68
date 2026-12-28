@@ -1,0 +1,9 @@
+COMMENT lost_end.a68: the last work that a program gives a device is one loop.  A device that is lost behind the loop's end takes the result with it
+  where it lies in memory that the two share, and the driver would tell of the loss at the next call: there is none but the question at the end of the
+  run (spec/vec.md 4.4).  Without a loss the program ends well COMMENT
+BEGIN
+  INT n = 40000; VEC [1 : n] REAL a; FOR i TO n DO a[i] := i OD;
+  VEC [1 : n] REAL r; r := DPAR FOR i TO n DO a[i] * 2.0 OD;
+  REAL s := 0.0; FOR i TO n DO s +:= r[i] OD;
+  print ((fixed (s, 0, 1), " ", fixed (r[20000], 0, 1), newline))
+END

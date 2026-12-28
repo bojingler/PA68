@@ -15,9 +15,13 @@
      does not (but for the NaN);
    - binary32 (no element function of the library is binary32 yet, but the record's keys say what a later one may
      lean on, and this is how a dropped build option or contraction shows): a quotient correctly rounded, a product
-     below the normal range kept, a product followed by a sum rounded twice.
+     below the normal range kept, a product followed by a sum rounded twice;
+   - the square roots of both formats, which only the body of a loop computes: exact squares and their neighbours, values whose root lies next to
+     the middle between two values, subnormal values, the largest, zeros of both signs, and values of every exponent;
+   - what a body rounds to binary32, a value of binary64 and an integer of 64 bits: the middles between two values and their neighbours, both
+     signs, the ends of the format, what falls below its normal range, and values of every size.
    What it finds: `binary64 = native [verified]` where every binary64 kernel and the real tree agreed (else `none`), the
-   binary32 keys, `memory.kinds` with M0 where a copy there and back held, and `state.verification`: passed, or failed
+   binary32 keys, `binary64.sqrt` and `binary32.sqrt`, `memory.kinds` with M0 where a copy there and back held, and `state.verification`: passed, or failed
    where an integral kernel, the integral tree or a flag disagreed (the layer takes integral work as always exact).
    Then the rates, measured: the latency of a launch as the layer waits for it, the copies each way, the device's
    bandwidth, the rates of rounds of binary64, int64, conversions and binary32. */
@@ -380,6 +384,97 @@ static void verify_binary32(verifier *v, pa_vec_record *found) {
   free(A); free(B); free(R);
 }
 
+/* the square roots: a value of every kind that tells a rounding, in turns, of binary64 or (single) of binary32 */
+static double root_operand(int64_t i, int single) {
+  uint64_t r = rnd(); int64_t k = (int64_t)(r >> 8) % (single ? 4095 : (int64_t)1 << 26) + 1; int e = 2 * ((int)(rnd() % (single ? 50 : 480)) - (single ? 25 : 240));
+  double square = ldexp((double)(k * k), e);   /* (of at most 24 and 52 bits: exact in its format) */
+  double top = single ? (double)3.40282346638528859812e38f : 0x1.fffffffffffffp1023, least = single ? 0x1p-149 : 0x1p-1074;
+  switch (i % 12) {
+    case 0: return square;
+    case 1: return single ? (double)nextafterf((float)square, INFINITY) : nextafter(square, INFINITY);
+    case 2: return single ? (double)nextafterf((float)square, 0.0f) : nextafter(square, 0.0);
+    case 3: case 4: case 5: {   /* the root lies next to the middle between two neighbours of the format: (1 + k u + u / 2) ** 2 = 1 + (2 k + 1) u and a
+                                   little, (2 - k u - u / 2) ** 2 = 4 - (4 k + 2) u and a little */
+      double u = single ? 0x1p-23 : 0x1p-52, m = (double)((r >> 8) % (single ? 256 : 1 << 20));
+      return ldexp((r >> 60) & 1 ? 1.0 + (2.0 * m + 1.0) * u : 4.0 - (4.0 * m + 2.0) * u, e); }
+    case 6: return ldexp((double)(single ? r & 0x7fffff : r & 0xfffffffffffffull), single ? -149 : -1074);   /* subnormal (or zero) */
+    case 7: { static const double few[] = { 0.0, -0.0, 1.0, 2.0, 3.0, 0.25 }; int q = (int)(r % 10);
+      return q < 6 ? few[q] : q == 6 ? top : q == 7 ? least : q == 8 ? INFINITY : single ? 0x1p-126 : 0x1p-1022; }
+    case 8: return single ? (double)nextafterf((float)top, 0.0f) * (1.0 - (double)(r & 1023) * 0x1p-20) : top * (1.0 - (double)(r & 1023) * 0x1p-50);
+    case 9: return -square;                    /* no root: a NaN of the device where the host has one */
+    default: if (single) { uint32_t u = (uint32_t)(r >> 33) % 0x7f800000u; float f; memcpy(&f, &u, 4); return (double)f; }   /* any exponent */
+             return bits_d((r >> 1) % 0x7ff0000000000000ull);
+  }
+}
+static void verify_roots(verifier *v, pa_vec_record *found, int rounds) {
+  enum { N = 65536 }; double *A = malloc(N * 8), *R = malloc(N * 8); void *ba = v->be->dev_alloc(v->d, N * 8), *br = v->be->dev_alloc(v->d, N * 8);
+  for (int single = 0; single <= 1; single++) {
+    int64_t bad = 0, ran = 0; size_t es = single ? 4 : 8;
+    for (int q = 0; q < rounds && A && R && ba && br; q++) {
+      for (int i = 0; i < N; i++) { double x = root_operand(i, single); if (single) ((float *)A)[i] = (float)x; else A[i] = x; }
+      int c = copy_wait(v, ba, A, N * es, 1);
+      pa_vec_launch l = { .skeleton = PA_VEC_MAP2, .kind = PA_VEC_VERIFY32, .op = single ? 4 : 5, .a = ba, .b = ba, .r = br, .from = 0, .to = N, .out = R, .out_src = br, .out_n = N * es };
+      if (c == PA_VEC_OK) c = run_launch(v, &l);
+      if (c != PA_VEC_OK) break;
+      ran++;
+      for (int i = 0; i < N; i++) {
+        if (single) { volatile float w = sqrtf(((float *)A)[i]); float x = w, y = ((float *)R)[i]; bad += !((isnan(x) && isnan(y)) || !memcmp(&x, &y, 4)); }
+        else { volatile double w = sqrt(A[i]); bad += !same_real(w, R[i]); }
+      }
+    }
+    if (v->detail) fprintf(v->detail, "the square root of binary%d: %lld of %lld differ\n", single ? 32 : 64, (long long)bad, (long long)ran * N);
+    if (ran == rounds) pa_vec_set(found, pa_vec_key_index(single ? "binary32.sqrt" : "binary64.sqrt"), bad ? "approximate" : "correct", PA_VF_VERIFIED);
+  }
+  v->be->dev_free(v->d, ba); v->be->dev_free(v->d, br); free(A); free(R);
+}
+
+/* what is rounded to binary32: of binary64 (from 0) in turns, of an integer (from 1) */
+static double narrow_operand(int64_t i) {
+  uint64_t r = rnd(); double sign = r >> 63 ? -1.0 : 1.0; uint32_t u = (uint32_t)(r >> 20) % 0x7f7fffffu; float f; memcpy(&f, &u, 4);
+  double middle = ((double)f + (double)nextafterf(f, INFINITY)) / 2.0;   /* (exact: a value of 25 bits) */
+  switch (i % 8) {
+    case 0: return sign * middle;
+    case 1: return sign * nextafter(middle, INFINITY);
+    case 2: return sign * nextafter(middle, 0.0);
+    case 3: { double m = ldexp((double)(r & 0xffffff) + 0.5, -149); return sign * ((r >> 40) & 1 ? m : nextafter(m, (r >> 41) & 1 ? 1.0 : 0.0)); }   /* below the normal range, a middle or beside one */
+    case 4: { static const double few[] = { 0.0, 0x1.fffffep127, 0x1.ffffffp127, 0x1.fffffefffffffp127, 0x1p128, 1e300, 0x1p-150, 0x1.0000000000001p-150, 0x1p-151, INFINITY, 0x1p-126, 0x1.fffffffffffffp-127 }; return sign * few[r % 12]; }
+    case 5: return (double)f * sign;
+    default: return bits_d(((r >> 63) << 63) | (((r >> 11) % 300 + 1023 - 170) << 52) | (rnd() & 0xfffffffffffffull));
+  }
+}
+static int64_t narrow_integer(int64_t i) {
+  uint64_t r = rnd(); int s = (int)(r % 39) + 1; int64_t top = (int64_t)(((r >> 8) & 0x7fffff) | 0x800000) << s, half = (int64_t)1 << (s - 1), v;   /* (24 bits and a tail) */
+  switch (i % 6) {
+    case 0: v = top + half; break;                                   /* the middle between two values of binary32 */
+    case 1: v = top + half + 1; break;
+    case 2: v = top + half - 1; break;
+    case 3: { static const int64_t few[] = { INT64_MAX, INT64_MIN, 0, 1, 16777217, 16777219, INT64_MAX - ((int64_t)1 << 38), INT64_MIN + 1 }; return few[(r >> 32) % 8]; }
+    case 4: v = (int64_t)(r >> 1) >> (int)(rnd() % 63); break;
+    default: return (int64_t)rnd();
+  }
+  return (r >> 7) & 1 ? -v : v;
+}
+static void verify_narrowing(verifier *v, pa_vec_record *found, int rounds) {
+  enum { N = 65536 }; double *A = malloc(N * 8); int64_t *I = (int64_t *)A; float *R = malloc(N * 4); void *ba = v->be->dev_alloc(v->d, N * 8), *br = v->be->dev_alloc(v->d, N * 4);
+  int64_t bad = 0, ran = 0;
+  for (int op = 6; op <= 7; op++) {
+    int64_t before = bad, here = 0;
+    for (int q = 0; q < rounds && A && R && ba && br; q++) {
+      for (int i = 0; i < N; i++) if (op == 6) A[i] = narrow_operand(i); else I[i] = narrow_integer(i);
+      int c = copy_wait(v, ba, A, N * 8, 1);
+      pa_vec_launch l = { .skeleton = PA_VEC_MAP2, .kind = PA_VEC_VERIFY32, .op = op, .a = ba, .b = ba, .r = br, .from = 0, .to = N, .out = R, .out_src = br, .out_n = N * 4 };
+      if (c == PA_VEC_OK) c = run_launch(v, &l);
+      if (c != PA_VEC_OK) break;
+      here++;
+      for (int i = 0; i < N; i++) { volatile float w = op == 6 ? (float)A[i] : (float)I[i]; float x = w; bad += memcmp(&x, &R[i], 4) != 0; }
+    }
+    ran += here;
+    if (v->detail) fprintf(v->detail, "%s rounded to binary32: %lld of %lld differ\n", op == 6 ? "binary64" : "integers", (long long)(bad - before), (long long)here * N);
+  }
+  if (ran == 2 * rounds) pa_vec_set(found, pa_vec_key_index("binary32.round"), bad ? "other" : "nearest", PA_VF_VERIFIED);
+  v->be->dev_free(v->d, ba); v->be->dev_free(v->d, br); free(A); free(R);
+}
+
 /* ---- the rates ---- */
 static int cmp_d(const void *a, const void *b) { double x = *(const double *)a, y = *(const double *)b; return x < y ? -1 : x > y; }
 static void put_rate(pa_vec_record *r, const char *key, double x) {
@@ -466,6 +561,8 @@ int pa_vec_verify_device(const pa_vec_backend *be, pa_vec_device *d, pa_vec_reco
   if (!v.failed) verify_trees(&v, big ? 3 : 1);
   if (!v.failed && big) verify_big(&v);
   if (!v.failed) verify_binary32(&v, found);
+  if (!v.failed) verify_roots(&v, found, big ? 16 : 1);
+  if (!v.failed) verify_narrowing(&v, found, big ? 16 : 1);
   int b64 = !v.failed && v.real_bad == 0 && strcmp(pa_vec_get_text(&d->rec, "binary64", "none"), "native") == 0;
   pa_vec_set(found, pa_vec_key_index("binary64"), b64 ? "native" : "none", PA_VF_VERIFIED);
   if (v.failed) {

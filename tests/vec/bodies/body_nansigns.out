@@ -1,0 +1,14 @@
+a sum: r+ r+ r+ n+ n- n+ n- n+ n- n- r+ n-
+a difference: r+ n- r- n+ n- n+ n- n+ n- r- r- r+
+a product: r+ r+ n- n+ n- n+ n- n+ n- r- r- r-
+a quotient: n- n- r+ n+ n- n+ n- n+ n- n- n- n-
+minus: r- r- r- n- n+ r- r- n- n+ r+ r+ r-
+absolute: r+ r+ r+ n+ n+ r+ r+ n+ n+ r+ r+ r+
+by a loop, sum: r+ r+ r+ n+ n- n+ n- n+ n- n- r+ n-
+by a loop, difference: r+ n- r- n+ n- n+ n- n+ n- r- r- r+
+by a loop, product: r+ r+ n- n+ n- n+ n- n+ n- r- r- r-
+by a loop, quotient: n- n- r+ n+ n- n+ n- n+ n- n- n- n-
+by a loop, minus: r- r- r- n- n+ r- r- n- n+ r+ r+ r-
+by a loop, absolute: r+ r+ r+ n+ n+ r+ r+ n+ n+ r+ r+ r+
+by a loop, root: r+ r+ r+ r+ r+ n+ n- n- n+ r+ r+ n-
+of rows: r+ r+ r+ n+ n- n+ n- n+ n- n- r+ n-

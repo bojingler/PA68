@@ -2108,7 +2108,7 @@ check-vec: runtime $(S0)/pa68run $(S0)/pa68i $(S0)/pa68ir $(RT)/hand_texts $(RT)
 # tests/vec/bodies.a68 and to devtext-check.py's own predicate, without the optimiser and with it; the predicate alone over
 # every body of the tests with such loops or access clauses (the library's bodies with them)
 > python3 tests/tools/devtext-check.py --self-test --jobs $(CHECK_JOBS) --hand $(RT)/hand_texts --pa68ir "$(S0)/pa68ir --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" \
->   $$(grep -l -E 'DPAR FOR|ACCESS' tests/vec/*.a68 tests/run/*.a68 tests/lib/*.a68 tests/gc/*.a68) tests/vec/bodies/body_forms.a68 tests/vec/bodies/body_forms_checked.a68 tests/vec/bodies/body_forms_wide.a68 tests/vec/bodies/body_forms_wide_checked.a68 tests/vec/bodies/body_names.a68 tests/vec/bodies/body_blank.a68 tests/vec/bodies/body_afresh.a68 tests/vec/bodies/body_handed*.a68
+>   $$(grep -l -E 'DPAR FOR|ACCESS' tests/vec/*.a68 tests/run/*.a68 tests/lib/*.a68 tests/gc/*.a68) tests/vec/bodies/body_forms.a68 tests/vec/bodies/body_forms_checked.a68 tests/vec/bodies/body_forms_wide.a68 tests/vec/bodies/body_forms_wide_checked.a68 tests/vec/bodies/body_names.a68 tests/vec/bodies/body_blank.a68 tests/vec/bodies/body_afresh.a68 tests/vec/bodies/body_detour.a68 tests/vec/bodies/body_handed*.a68
 # (V8b) and the profile that a loop's entry carries in the native text, by which the model chooses, is the dump's
 > python3 tests/tools/devtext-check.py --entries "$(S0)/pa68c --native --vec=sim:/dev/null --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" \
 >   --pa68ir "$(S0)/pa68ir --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" tests/vec/bodies/body_wide_model.a68 tests/vec/bodies/body_forms.a68 tests/vec/bodies/body_marks_unseen.a68
@@ -2178,6 +2178,9 @@ check-vec: runtime $(S0)/pa68run $(S0)/pa68i $(S0)/pa68ir $(RT)/hand_texts $(RT)
 > python3 tests/tools/verify-check.py --build $(S0) --fake $(RT)/fake/opencl:$(RT)/fake/cuda --jobs 8
 # (X289) a fork in a program that has devices: the child ends, computes with the host alone, and has no row that lay in shared memory; the parent does not notice
 > python3 tests/tools/fork-check.py --build $(S0) --fake $(RT)/fake/opencl:$(RT)/fake/cuda --jobs 8
+# (X285) a device lost behind every call of the driver, for each way that work goes to a device; and by the source, that no answer of a driver's passes unheard
+> python3 tests/tools/heard-check.py --self-test rt/c/pa68vec_cuda.c rt/c/pa68vec_opencl.c
+> python3 tests/tools/losses-check.py --build $(S0) --cuda $(RT)/fake/cuda --opencl $(RT)/fake/opencl --jobs 8 tests/vec/losses/losses.a68
 # (X176a) the OpenCL backend through the driver double (tests/native/fakeocl.c, found before the system's ICD loader):
 # every offer program natively and through C, with and without the optimiser, and what a driver does now and then
 # (no device, no binary64, a program that does not build, refused memory, a broken launch, one that never ends, wrong

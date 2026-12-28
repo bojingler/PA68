@@ -1,0 +1,6 @@
+COMMENT fail_vec_heap_bounds - the bounds of a vector generator are kept as a heap generator's are (spec/vec.md 3.2) COMMENT
+BEGIN
+  INT n = 4; VEC [2 : n, 1 : 2] INT a; a[4, 2] := 7;
+  print ((whole (LWB a, 0), " ", whole (UPB a, 0), " ", whole (2 UPB a, 0), " ", whole (a[4, 2], 0), newline));
+  print ((whole (a[n + 1, 1], 0), newline))
+END

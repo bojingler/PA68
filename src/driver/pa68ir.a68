@@ -84,7 +84,7 @@ BEGIN
               IF kind OF c /= vu_body THEN ""
               ELIF op OF c < 1 OR op OF c > UPB verdicts THEN "; several routines"
               ELSE Verdict v = verdicts[op OF c];
-                   "; routine " + whole (op OF c, 0) + (eligible OF v | ": eligible" + (binary64 OF v | ", binary64" | "") + (binary32 OF v | ", binary32" | "") | ": not eligible")
+                   "; routine " + whole (op OF c, 0) + (eligible OF v | ": eligible" + (ODD (needs OF v OVER dn_binary64) | ", binary64" | "") + (ODD (needs OF v OVER dn_binary32) | ", binary32" | "") | ": not eligible")
               FI;
             FOR s TO UPB vs DO
               VecSite v = vs[s];
@@ -120,7 +120,7 @@ BEGIN
                 Verdict v = verdicts[r];
                 put_line (out, ((function OF v | "function routine " | "body routine "), whole (r, 0), " at ", pos (node OF routines[r]), ": ",
                                 (eligible OF v | "eligible" | "not eligible: " + verdict_text (reason OF v) + (at OF v > 0 | " (instruction " + whole (at OF v, 0) + ")" | ""))));
-                put_line (out, ("  needs ", listed (((binary64 OF v | "binary64" | ""), (binary32 OF v | "binary32" | ""))),
+                put_line (out, ("  needs ", listed (needs_text (needs OF v)),
                                 "; checks ", listed (((ODD (checks OF v) | "bounds" | ""), (ODD (checks OF v OVER 2) | "overflow" | ""), (ODD (checks OF v OVER 4) | "real" | "")))));
                 put_line (out, ("  result ", body_kind_text (result_kind OF v), ", ", whole (result_bytes OF v, 0), " bytes"));
                 FOR j TO UPB captures OF v DO

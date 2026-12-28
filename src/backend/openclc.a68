@@ -471,6 +471,9 @@ DEF
               STRING last = BEGIN INT k := UPB name; WHILE (k >= LWB name | name[k] /= " " | FALSE) DO k -:= 1 OD; name[k + 1 : UPB name] END;
               STRING lead = BEGIN INT k := LWB name; WHILE (k <= UPB name | name[k] /= " " | FALSE) DO k +:= 1 OD; name[LWB name : k - 1] END;
               BOOL mixed = words (name) = 3 AND (lead = "int" OR lead = "real");   # int real ..., real int ... #
+              PROC kind = (INT mj) INT: (NOT is_real (mj) | dk_none |: is_float (mj) | dk_binary32 | dk_binary64);
+              INT referent = (na >= 1 | cl_referent (am (1)) | 0);
+              BOOL in_float = NOT in_binary64 (name, kind ((is_real (referent) | referent | m)), kind (am (1)), kind (am (2)));   # (DEVSUBSET: the loop's needs are noted by it) #
               [] STRING cmp_words = ("eq", "ne", "lt", "le", "gt", "ge"), cmp_ops = ("==", "!=", "<", "<=", ">", ">=");
               INT cmp := 0; FOR q TO 6 WHILE cmp = 0 DO (cmp_words[q] = last | cmp := q) OD;
               [] STRING ab_words = ("plusab", "minusab", "timesab", "overab", "modab", "divab");
@@ -487,8 +490,7 @@ DEF
                 STRING value = constant_of (name, psize, m, dbl); (value = "" | refuse | def (i, value))
               ELIF is_wide (m) OR is_wide (am (1)) OR is_wide (am (2)) OR is_wide (cl_referent (am (1))) THEN wide_hole (i, lead, last, a1, a2, m, am (1), ab > 0)
               ELIF cmp > 0 THEN   # comparisons: of integers, characters, truth values and bits as they are, of reals in their precision #
-                STRING x = (mixed OR (is_real (am (1)) AND NOT is_float (am (1))) | as_d (1) | a1),
-                       y = (mixed OR (is_real (am (2)) AND NOT is_float (am (2))) | as_d (2) | a2);
+                STRING x = (in_float | a1 | as_d (1)), y = (in_float | a2 | as_d (2));
                 STRING e = (lead = "bits" AND cmp = 4 | "((" + a1 + " & ~" + a2 + ") == 0)" |: lead = "bits" AND cmp = 6 | "((" + a2 + " & ~" + a1 + ") == 0)"
                             |: lead = "bits" AND (cmp = 3 OR cmp = 5) | "" | "(" + x + " " + cmp_ops[cmp] + " " + y + ")");
                 (e = "" | refuse | def (i, "(uchar)" + e))
@@ -502,7 +504,6 @@ DEF
                   ELSE line (("  *", a1, " = ", (vw >= 64 | e | "(" + vt + ")pa_fit(" + e + ", " + cl_w (vw) + ", &pa_bad)"), ";")); checked; def (i, a1)
                   FI
                 ELIF cl_kind (vm) = mk_real THEN
-                  BOOL in_float = is_float (vm) AND is_float (am (2));
                   STRING x = (in_float | "*" + a1 | (dbl := TRUE; "(double)*" + a1)), y = (in_float | a2 | as_d (2));
                   STRING e = real_op (op, x, y, in_float);
                   IF e = "" THEN refuse
@@ -525,7 +526,6 @@ DEF
                 ELSE refuse
                 FI
               ELIF lead = "real" OR mixed THEN
-                BOOL in_float = NOT mixed AND is_float (m) AND (na < 1 | TRUE | is_float (am (1))) AND (na < 2 | TRUE | is_float (am (2)));
                 STRING x = (in_float | a1 | as_d (1)), y = (na >= 2 | (in_float | a2 | as_d (2)) | "");
                 IF real_op (last, x, y, in_float) /= "" AND na = 2 THEN done (real_result (real_op (last, x, y, in_float), in_float))
                 ELIF last = "neg" THEN done (real_result ("(-" + a1 + ")", is_float (am (1)) = is_float (m)))
@@ -539,7 +539,6 @@ DEF
                 ELSE refuse
                 FI
               ELIF name = "sqrt" THEN
-                BOOL in_float = is_float (m) AND is_float (am (1));
                 done (real_result ((in_float | "sqrt(" + a1 + ")" | "sqrt(" + as_d (1) + ")"), in_float))
               ELIF lead = "bool" THEN
                 STRING e = (last = "or" OR last = "orel" | "(uchar)(" + a1 + " || " + a2 + ")" |: last = "and" OR last = "andth" | "(uchar)(" + a1 + " && " + a2 + ")"
@@ -577,7 +576,7 @@ DEF
       OD;
 
       FOR s TO ns DO (slot_type[s] = "double" OR slot_type[s] = "double *" | dbl := TRUE |: slot_type[s] = "pa_wide" OR slot_type[s] = "pa_wide *" | need_wide := TRUE) OD;
-      FOR j TO ncap + nup DO (kind OF caps[j] = dk_binary64 | dbl := TRUE); (dims OF caps[j] = 0 AND kind OF caps[j] /= dk_none AND width OF caps[j] = 16 | need_wide := TRUE) OD;
+      FOR j TO ncap + nup DO (dims OF caps[j] = 0 AND kind OF caps[j] = dk_binary64 | dbl := TRUE); (dims OF caps[j] = 0 AND kind OF caps[j] /= dk_none AND width OF caps[j] = 16 | need_wide := TRUE) OD;
       IF NOT ok THEN "!" + cl_w (refused_at)   # (no text: the instruction it has no form for) #
       ELSE
         REF [] CHAR out := HEAP [1 : 8192] CHAR; INT out_n := 0, out_cap := 8192;

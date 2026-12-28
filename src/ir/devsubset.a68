@@ -63,11 +63,38 @@ DEF
   # the bits of a body in the table of sites (format 3: what of a consumer of kind body; rt/c/pa68vec.h, PA_VECBODY_...) #
   PUB INT db_eligible = 1, db_binary64 = 2, db_binary32 = 4, db_ptx = 8, db_openclc = 16;
 
+  # what a body needs of a device: a format, and its correctly rounded square root, each verified apart (PA_VECNEED_... in rt/c/pa68vec.h) #
+  PUB INT dn_binary64 = 1, dn_binary32 = 2, dn_root64 = 4, dn_root32 = 8;
+  PUB PROC needs_text = (INT needs) [] STRING:
+    ((ODD (needs OVER dn_binary64) | "binary64" | ""), (ODD (needs OVER dn_binary32) | "binary32" | ""),
+     (ODD (needs OVER dn_root64) | "roots of binary64" | ""), (ODD (needs OVER dn_root32) | "roots of binary32" | ""));
+
+  COMMENT whether an operation on reals is computed in binary64, by the kinds (dk_...) of its result and its operands (of the variable, for an
+    assigning one).  In binary32 is computed what has no other real and no integer among them, for then alone the one rounding is the host's.  So
+    is a quotient of integers, and what mixes the two, computed in binary64 and rounded behind it, also where every mode is of the shorter sizes.
+    The needs of a loop are noted by this routine, and both emitters write by it COMMENT
+  PUB PROC in_binary64 = (STRING name, INT result, INT first, INT second) BOOL:
+    BEGIN
+      INT from := LWB name, to := UPB name, words := 1;
+      FOR q FROM LWB name TO UPB name DO IF name[q] = " " THEN (words = 1 | from := q - 1); words +:= 1; to := q + 1 FI OD;
+      STRING lead = (words = 1 | name | name[LWB name : from]), last = (words = 1 | name | name[to : UPB name]);
+      BOOL reals = lead = "real" OR lead = "int" AND words = 3, mixed = words = 3;
+      BOOL short_pair = NOT mixed AND first = dk_binary32 AND second = dk_binary32;
+      IF name = "sqrt" THEN result /= dk_binary32 OR first /= dk_binary32
+      ELIF lead = "int" AND words = 2 THEN last = "div"
+      ELIF NOT reals THEN FALSE
+      ELIF last = "eq" OR last = "ne" OR last = "lt" OR last = "le" OR last = "gt" OR last = "ge" THEN NOT short_pair
+      ELIF last = "plusab" OR last = "minusab" OR last = "timesab" OR last = "divab" THEN result /= dk_binary32 OR second /= dk_binary32
+      ELIF last = "plus" OR last = "minus" OR last = "times" OR last = "div" THEN NOT short_pair OR result /= dk_binary32
+      ELSE last = "leng" OR last = "shorten" OR first /= dk_binary32
+      FI
+    END;
+
   PUB MODE BodyCapture = STRUCT (INT slot, INT offset, INT bytes, INT kind, INT width, INT dims);
   PUB MODE BodyProfile = STRUCT (INT read_bytes, INT written_bytes, INT binary64_ops, INT binary32_ops, INT integer_ops,
                                  INT conversions, INT branches, INT emulated_ops, BOOL own_loop);
   PUB MODE Verdict = STRUCT (INT routine, BOOL eligible, INT reason, INT at,   # at: the instruction of the reason, 0 none #
-                             BOOL binary64, BOOL binary32,                      # the formats it needs #
+                             INT needs,                                          # of a device, the sum of dn_... #
                              INT checks,                                         # of the body's unit: 1 bounds, 2 overflow, 4 real #
                              INT result_kind, INT result_bytes,
                              REF [] BodyCapture captures, BodyProfile profile,
@@ -97,7 +124,7 @@ DEF
     CASE kind IN "integer", "bits", "truth value", "character", "binary64", "binary32" OUT "none" ESAC;
   # the bits of a consumer of kind body in the table of sites: eligible and its formats; the texts come with V7c, V7d #
   PUB PROC verdict_bits = (Verdict v) INT:
-    (eligible OF v | db_eligible + (binary64 OF v | db_binary64 | 0) + (binary32 OF v | db_binary32 | 0) | 0);
+    (eligible OF v | db_eligible + (ODD (needs OF v OVER dn_binary64) | db_binary64 | 0) + (ODD (needs OF v OVER dn_binary32) | db_binary32 | 0) | 0);
 
   COMMENT body_verdicts: the verdict of every routine (by its number; a routine that is no DPAR FOR body is dr_not_body),
     made in one walk of each body, and with `functions` of each routine used as a value.  One call a compilation: the rows given are copied at the call by the bootstrap
@@ -297,7 +324,7 @@ DEF
     REF [] BodyCapture no_captures = HEAP [1 : 0] BodyCapture; REF [] INT no_words = HEAP [1 : 0] INT;
     BodyProfile no_profile = (0, 0, 0, 0, 0, 0, 0, 0, FALSE);
     PROC refused = (INT r, INT why) Verdict:
-      (r, FALSE, why, 0, FALSE, FALSE, checks_of (node OF routines[r]), dk_none, 0, no_captures, no_profile, kind OF routines[r] = rk_routine, no_captures, no_words, no_words, no_words);
+      (r, FALSE, why, 0, 0, checks_of (node OF routines[r]), dk_none, 0, no_captures, no_profile, kind OF routines[r] = rk_routine, no_captures, no_words, no_words, no_words);
 
     COMMENT the verdict of a body routine r: its parameters are the control (slot 1), the captures (2 to np - 4), the
       first and the last iteration of the chunk, the step and the storage of the result's elements (np).  (V8g) Of a function (fn):
@@ -575,7 +602,7 @@ DEF
           END;
 
         # ---- the walk: the first reason, the formats, the profile ---- #
-        INT reason := dr_eligible, at := 0; BOOL needs64 := FALSE, needs32 := FALSE;
+        INT reason := dr_eligible, at := 0; BOOL needs64 := FALSE, needs32 := FALSE, root64 := FALSE, root32 := FALSE;
         INT read_bytes := 0, written_bytes := 0, f64 := 0, f32 := 0, ints := 0, conversions := 0, branches := 0, emulated := 0, back := 0;
         # the labels of the routine where they stand, for the backward branches #
         [1 : count OF rt + 1] INT label_id, label_at; INT nlabels := 0;
@@ -584,12 +611,18 @@ DEF
           BEGIN INT at_label := 0; FOR q TO nlabels WHILE at_label = 0 DO IF label_id[q] = id THEN at_label := label_at[q] FI OD;
                 at_label > 0 AND at_label < i
           END;
-        PROC note_format = (INT m) VOID:
-          BEGIN INT k = any_kind (m); IF k = dk_binary64 THEN needs64 := TRUE ELIF k = dk_binary32 THEN needs32 := TRUE FI END;
+        PROC note_format = (INT m) VOID:   # (a row itself is no value of its elements' format: a loop that asks for its bounds alone computes nothing in it) #
+          BEGIN INT k = (row_kind (m) = dk_none | any_kind (m) | dk_none); IF k = dk_binary64 THEN needs64 := TRUE ELIF k = dk_binary32 THEN needs32 := TRUE FI END;
         PROC real_class = (INT i) VOID:   # a real operation: binary32 where any of its values is, else binary64 #
           BEGIN Instr in = instrs[i]; BOOL short := any_kind (mode OF in) = dk_binary32;
                 FOR q TO c OF in DO INT v = extra[b OF in + q - 1]; IF inside (v) THEN IF any_kind (mode OF instrs[v]) = dk_binary32 THEN short := TRUE FI FI OD;
                 (short | f32 +:= 1 | f64 +:= 1)
+          END;
+        PROC note_operation = (INT i, STRING name) VOID:   # the format an operation is computed in, and a square root's rounding #
+          BEGIN Instr in = instrs[i];
+                PROC kind = (INT q) INT: (q <= c OF in | INT v = extra[b OF in + q - 1]; (inside (v) | any_kind (mode OF instrs[v]) | dk_none) | dk_none);
+                BOOL wide = in_binary64 (name, (assigning (name) | kind (1) | any_kind (mode OF in)), kind (1), kind (2));
+                (wide | needs64 := TRUE); (name = "sqrt" | (wide | root64 := TRUE | root32 := TRUE))
           END;
         COMMENT an operation with a value of 128 bits costs the host some operations of its words, and a device more; and so does
           every integral quotient, also one by a constant: the numbers of integral operations beyond the one that is counted for
@@ -625,6 +658,7 @@ DEF
           ELIF o = io_loop_step THEN ints +:= 1
           ELIF o = io_hole THEN
             STRING name = hole_text (i);
+            IF c OF in > 0 THEN note_operation (i, name) FI;
             IF c OF in = 0 THEN SKIP   # a constant #
             ELIF comparing (name) THEN branches +:= 1
             ELIF converting (name) THEN conversions +:= 1
@@ -671,7 +705,8 @@ DEF
         (fn | put_sig (mode OF rt)); FOR i FROM lo TO hi DO (calls_captured (i) | put_sig (mode OF instrs[a OF instrs[i]])) OD;
         INT res_kind = value_kind (res_mode);
         BodyProfile prof = (read_bytes, written_bytes, f64, f32, ints, conversions, branches, emulated, back > 1);
-        Verdict v = (r, reason = dr_eligible, reason, at, needs64, needs32, checks_of (node OF rt), res_kind,
+        Verdict v = (r, reason = dr_eligible, reason, at,
+                     (needs64 | dn_binary64 | 0) + (needs32 | dn_binary32 | 0) + (root64 | dn_root64 | 0) + (root32 | dn_root32 | 0), checks_of (node OF rt), res_kind,
                      (res_kind /= dk_none | c_size_of (t, res_mode) | 0), caps, prof, fn, outer, reads, sigs, sites);
         v
       FI

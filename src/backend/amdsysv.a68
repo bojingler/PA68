@@ -1194,7 +1194,7 @@ DEF
       BEGIN [1 : 5 * UPB verdicts] INT h; INT at := 0;
             FOR r TO UPB verdicts DO
               Verdict v = verdicts[r]; INT base = 5 * (r - 1);
-              h[base + 1] := (binary64 OF v | 1 | 0) + (binary32 OF v | 2 | 0); h[base + 2] := result_kind OF v; h[base + 3] := result_bytes OF v;
+              h[base + 1] := needs OF v; h[base + 2] := result_kind OF v; h[base + 3] := result_bytes OF v;
               h[base + 4] := (ent_ok[r] | UPB captures OF v | 0); h[base + 5] := at; at +:= 3 * h[base + 4]
             OD;
             h
@@ -5515,7 +5515,7 @@ DEF
           INT nup = (ok | part_words[part_at[x] + 1] | 0), sig = (ok | part_at[x] + 3 | 0), ncalls = (ok | part_words[part_at[x]] | 0); INT np = (ok | part_words[sig] | 0);
           STRING ctext = (openclc_written (ent_text[x]) | ent_text[x] | ""), ptext = (ptx_written (ent_ptx[x]) | ent_ptx[x] | "");
           ro (("        .quad ", rname (x), ", ", w (nd + (nd > 0 | node_key | 0)), ", ", l, "n, ", (ok | "0" | l + "w")));
-          ro (("        .long 1, ", w (reason OF v), ", ", w ((binary64 OF v | 1 | 0) + (binary32 OF v | 2 | 0)), ", ", w (np)));
+          ro (("        .long 1, ", w (reason OF v), ", ", w (needs OF v), ", ", w (np)));
           ro (("        .quad ", (ok | l + "s" | "0"), ", ", (nup > 0 | l + "o" | "0"), ", ", w (nup), ", ", w ((ok | part_words[part_at[x] + 2] | 0)), ", ", w (ncalls), ", ", (ncalls > 0 | l + "c" | "0")));
           ro (("        .quad ", (ptext /= "" | l + "x" | "0"), ", ", (ctext /= "" | l + "t" | "0"), ", ", (ok | l + "p" | "0")))
         FI

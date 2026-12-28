@@ -239,7 +239,7 @@ def judge(routines, instrs, r, check_bits):
     rt = routines[r]; np, ns = rt["np"], rt["ns"]; fn = rt["kind"] == "routine"; ncap = 0 if fn else np - 5   # (V8g: fn, a routine that is handed on)
     makers = [i for i in sorted(instrs) if instrs[i]["op"] == "dpar-for" and instrs[i]["body"] == r]
     out = {"routine": r, "checks": check_bits}
-    def refused(why): out.update(reason=why, at=0, b64=False, b32=False, captures=[], outer=[], calls=[], result=("none", 0), profile=[0] * 8 + [False]); return out
+    def refused(why): out.update(reason=why, at=0, b64=False, b32=False, r64=False, r32=False, captures=[], outer=[], calls=[], result=("none", 0), profile=[0] * 8 + [False]); return out
     if fn and not plain_routine(rt["mode"]): return refused(29)
     if not fn and not makers: return refused(2)
     capm = lambda mk: [instrs[v]["mode"] for v in instrs[mk]["ops"][3:]]
@@ -363,7 +363,7 @@ def judge(routines, instrs, r, check_bits):
             nw = w if state[k2] is None else state[k2] & w
             if nw != state[k2]: state[k2] = nw; work.append(k2)
     bad_reads = {seq[k] for k in range(len(seq)) if state[k] is not None and unwritten_read(I(seq[k]), state[k])}
-    reason = at = 0; b64 = b32 = False; prof = [0] * 7; back = emulated = 0
+    reason = at = 0; prof = [0] * 7; back = emulated = 0
     wide = lambda m: (value(m) or referent(m) or ("", 0))[0] in ("integer", "bits") and (value(m) or referent(m))[1] == 16
     label_at = {I(i)["label"]: i for i in body if I(i)["op"] == "label"}
     backward = lambda i, l: l in label_at and label_at[l] < i
@@ -371,7 +371,6 @@ def judge(routines, instrs, r, check_bits):
         x = I(i); o = x["op"]
         why = op_reason(i) or mode_reason(i) or use_reason(i) or (28 if i in bad_reads else 0)
         if why and not reason: reason, at = why, i
-        k = kind_of(x["mode"]); b64 = b64 or k == "binary64"; b32 = b32 or k == "binary32"
         if o == "slice" and captured_row(x["ops"][0]): prof[0] += value(x["mode"])[1] if value(x["mode"]) else size_align(x["mode"])[0]
         elif o == "elem-put":
             sa = size_align(x["mode"])
@@ -418,14 +417,14 @@ def judge(routines, instrs, r, check_bits):
     rv = signature(rt["mode"])[1] if fn else None; res = (1, value(rv), rv) if fn else row(instrs[makers[0]]["mode"])
     callees = [I(i).get("callee") if I(i)["op"] == "call" else I(i)["ops"][0] for i in body if I(i)["op"] in ("call", "deproc")]
     out["call_modes"] = [I(v)["mode"] for v in callees if routine_load(v)]
-    out.update(reason=reason, at=at, b64=b64, b32=b32, captures=captures, outer=outer, calls=calls, result=(res[1][0], res[1][1]) if res else ("none", 0),
+    out.update(reason=reason, at=at, needs=None, captures=captures, outer=outer, calls=calls, result=(res[1][0], res[1][1]) if res else ("none", 0),
                profile=None if "unsized" in prof else prof[:7] + [emulated, back > 1])
     return out
 
 def render(v):
     """the verdict as pa68ir --vec-bodies prints it (without the routine's position): a list of lines; None for a capture not judged"""
     lines = ["eligible" if v["reason"] == 0 else "not eligible: " + REASONS[v["reason"]] + (" (instruction %d)" % v["at"] if v["at"] else "")]
-    needs = ", ".join(w for w, f in (("binary64", v["b64"]), ("binary32", v["b32"])) if f) or "nothing"
+    needs = v["needs"]   # (of the texts: needs_of_texts; what is printed where there are none)
     cb = v["checks"]; checks = ", ".join(w for w, b in (("bounds", 1), ("overflow", 2), ("real", 4)) if cb & b) or "nothing"
     lines.append("  needs %s; checks %s" % (needs, checks))
     lines.append("  result %s, %d bytes" % v["result"])
@@ -531,6 +530,20 @@ def options_of_kernels():
     b = re.search(r'const char pa_vec_opencl_body_options\[\] = "([^"]*)";', t)
     return (k.group(1) if k else None, b.group(1) if b else None)
 
+NEEDS = ("binary64", "binary32", "roots of binary64", "roots of binary32")
+def needs_of_texts(text, ptx):
+    """what a loop needs of a device, read from its two texts alone and from nothing the compiler says of them: a format where a register, a variable, a load or a conversion has its type, a
+    root where one is taken.  (what is printed, the problems: where the two texts are not of one mind)"""
+    code = [re.sub(r"//.*", "", l) for l in ptx.split("\n")]; has = lambda w: any(re.search(w, l) for l in code)
+    of_ptx = [has(r"\.f64\b"), has(r"\.f32\b"), has(r"\bsqrt\.rn\.f64\b"), has(r"\bsqrt\.rn\.f32\b")]
+    plain = re.sub(r"/\*.*?\*/", "", text, flags=re.S); body = plain[plain.index("static int pa_body"):]
+    # (the functions before the body stand there where it applies one of their kind: a type named in one that it does not apply is no need, but binary64 is an extension that the text must ask for)
+    of_ocl = [bool(re.search(r"\bdouble\b|\bconvert_double_rte\b|\bpa_(rd|entier|round)\(", body)), bool(re.search(r"\bfloat\b|\bconvert_float_rte\b|\bpa_(rf|entierf|roundf)\(", body))]
+    probs = ["OpenCL C %s %s, PTX %s" % (("needs", w, "does not") if o else ("does not need", w, "does")) for w, o, p in zip(NEEDS, of_ocl, of_ptx) if o != p]
+    if bool(re.search(r"\bsqrt\(", body)) != (of_ptx[2] or of_ptx[3]): probs.append("a root in one of the texts alone")
+    if ("cl_khr_fp64" in text or re.search(r"\bdouble\b", plain)) and not of_ocl[0]: probs.append("OpenCL C asks for binary64 and computes nothing in it")
+    return ", ".join(w for w, f in zip(NEEDS, of_ptx) if f) or "nothing", probs
+
 def compare(got, mine, checks_known=True):
     """the problems of one body: its printed block against this tool's rendering, line by line"""
     probs = []
@@ -584,7 +597,12 @@ def check(pa68ir, program, tool=None, keep=None):
         if hand and not own: failures.append("%s: %s: no body printed" % (program, variant))
         for r in sorted(every):
             if r not in routines or not (routines[r]["kind"] == "dpar-for-body" or r in values): failures.append("%s: %s: routine %d is no body of the dump" % (program, variant, r)); continue
-            try: judged_of[r] = judge(routines, instrs, r, bits); mine = render(judged_of[r])
+            try:
+                judged_of[r] = judge(routines, instrs, r, bits); printed = re.match(r"^  needs (.*); checks ", (every[r][1] + ["", ""])[1]); judged_of[r]["needs"] = printed.group(1) if printed else "?"
+                if alone(every[r][1], r in values) and texts.get(r) is not None and ptx.get(r) is not None:
+                    judged_of[r]["needs"], apart = needs_of_texts(texts[r], ptx[r])
+                    for p in apart: failures.append("%s: %s: body routine %d: its texts: %s" % (program, variant, r, p))
+                mine = render(judged_of[r])
             except Exception as e: failures.append("%s: %s: body routine %d: this tool cannot judge it: %r" % (program, variant, r, e)); continue
             judged += 1
             for p in compare(every[r][1], mine, hand): failures.append("%s: %s: body routine %d: %s" % (program, variant, r, p))
@@ -631,7 +649,7 @@ def composed(tool, program, variant, routines, instrs, every, texts, ptx, judged
         calls = [((caps if w == "capture" else outs)[int(k) - 1][0] if w == "capture" else -1 - outs[int(k) - 1][0], s) for (w, k), s in zip(places, sigs)]
         fn = routines[r]["kind"] == "routine"
         items[r] = dict(fn=fn, caps=caps, outs=outs, calls=calls, sig=tuple(pair(p) for p in signature(routines[r]["mode"])[0] + [signature(routines[r]["mode"])[1]]) if fn else None,
-                        needs=("binary64" in lines[1]) + 2 * ("binary32" in lines[1]), result=ptxbody.result_of(lines), slices=counts[r][0], subscripts=counts[r][1])
+                        needs=sum(b for b, q in ((1, "needs binary64"), (2, "binary32"), (4, "roots of binary64"), (8, "roots of binary32")) if q in lines[1]), result=ptxbody.result_of(lines), slices=counts[r][0], subscripts=counts[r][1])
     bodies = [r for r in items if not items[r]["fn"]]
     if not bodies: return [], 0
     flat = lambda vs: " ".join(str(x) for v in vs for x in v)
@@ -740,6 +758,17 @@ static int pa_body(void) {
   return 0;
 }
 """ + MARKING
+GOOD_PTX = "// row: 8 bytes an element, .f32\n  .reg .f64 %v3;\n  ld.global.f64 %v3, [%rows];\n"
+def needs_self_test():
+    """the reader of the needs on texts of which each says something else"""
+    detour = GOOD_TEXT.replace("double v3;", "float v3;").replace("PA_LOAD(double", "PA_LOAD(float").replace("PA_STORE(double", "PA_STORE(float").replace("sizeof(double)", "sizeof(float)")
+    single = detour.replace("#pragma OPENCL EXTENSION cl_khr_fp64 : enable\n", ""); short = GOOD_PTX.replace("f64", "f32")
+    cases = [(GOOD_TEXT, GOOD_PTX, "binary64", 0), (single, short, "binary32", 0), (single, GOOD_PTX, "binary64", 2), (detour, short, "binary32", 1),
+             (detour.replace("v3 = PA_LOAD", "v3 = (float)(double)PA_LOAD"), short + "  cvt.f64.f32 %x, %v3;\n", "binary64, binary32", 0),
+             (GOOD_TEXT.replace("v3 = PA_LOAD", "v3 = sqrt(2.0) + PA_LOAD"), GOOD_PTX + "  sqrt.rn.f64 %y, %v3;\n", "binary64, roots of binary64", 0), (GOOD_TEXT.replace("v3 = PA_LOAD", "v3 = sqrt(2.0) + PA_LOAD"), GOOD_PTX, "binary64", 1),
+             (single.replace("float", "long"), GOOD_PTX.replace("f64", "b64"), "nothing", 0)]
+    wrong = [(k, needs_of_texts(t, p)) for k, (t, p, n, apart) in enumerate(cases) if (lambda got: (got[0], len(got[1])))(needs_of_texts(t, p)) != (n, apart)]
+    print("devtext: self-test: the needs read from %d pairs of texts, %d wrongly%s" % (len(cases), len(wrong), ": %s" % wrong if wrong else "")); return 1 if wrong else 0
 def text_self_test():
     """(V7c) the reader of the texts on a good text and on texts made wrong: each wrong one found, the good one clean"""
     if text_problems(GOOD_TEXT, 1): print("devtext: self-test: the good text is refused: %s" % text_problems(GOOD_TEXT, 1)); return 1
@@ -768,7 +797,7 @@ def text_self_test():
 
 def self_test():
     """the comparison on verdicts made to differ: each must be found"""
-    v = {"routine": 7, "checks": 5, "reason": 0, "at": 0, "b64": True, "b32": False, "result": ("binary64", 8),
+    v = {"routine": 7, "checks": 5, "reason": 0, "at": 0, "needs": "binary64", "result": ("binary64", 8),
          "captures": ["slot 2, offset 8, 40 bytes, row of binary64, width 8, dimensions 1"], "profile": [8, 8, 1, 0, 2, 0, 3, 4, False]}
     good = render(v); found = 0
     variants = [["not eligible: a call of a routine (instruction 9)"] + good[1:], good[:1] + ["  needs nothing; checks bounds, real"] + good[2:],
@@ -814,7 +843,7 @@ def main():
         for f in bad: print("devtext: entries: " + f)
         if not bad: print("devtext: entries: %d profiles of %d programs are the dump's in the native texts" % (sum(r[1] for r in rs), len(rs)))
         return 1 if bad or not rs else 0
-    if a.self_test and (self_test() or text_self_test() or ptxbody.self_test()): return 1
+    if a.self_test and (self_test() or text_self_test() or needs_self_test() or ptxbody.self_test()): return 1
     def one(program):
         try: return check(a.pa68ir.split(), program, a.hand)
         except RuntimeError as e: return ["%s: %s" % (program, e)], 0, False, 0

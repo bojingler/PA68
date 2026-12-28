@@ -1,0 +1,5 @@
+COMMENT fail_vec_heap_room - a row that cannot be had fails as a heap generator's does, with devices and without (spec/vec.md 3.2, 4.5) COMMENT
+BEGIN
+  INT n = 2 ** 45; REF [] REAL r = VEC [1 : n] REAL;
+  print ((whole (UPB r, 0), newline))
+END

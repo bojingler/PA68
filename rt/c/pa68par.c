@@ -3485,9 +3485,15 @@ static void calls_at_an_end(int status) {
    out, the last entry of the interactive engine (a program that pa68jrun runs), the POSIX layer's exit.  Between two
    inputs of a session nothing is told: a refusal is kept for the descriptor's next write and the session's end (a
    session whose standard output cannot be written ends at its own first prompt, X111). */
+extern int pa_x_vec_lost_at_end(void) __attribute__((weak));   /* the layer of devices, where a program has it: a device it computed on was lost */
 int pa_x_end_output(int status) {
   int32_t code = 0; int32_t fd = pa68_sys_flush_end(&code);
-  if (fd < 0 || status != 0) return status;
+  if (status != 0) return status;
+  if (fd < 0) {   /* (a program that says it ended well has read nothing of a device's that was lost by then: spec/vec.md 4.4) */
+    if (!pa_x_vec_lost_at_end || !pa_x_vec_lost_at_end()) return 0;
+    pa_write_cstr(2, "pa68: error F-resource-exhaustion: a device on which this program computed was lost: what it has written may be wrong\n");
+    return 71;
+  }
   uint8_t text[256]; int64_t n = pa68_sys_error_text(code, text, sizeof text - 1);
   if (n < 0) n = 0; if (n > (int64_t)sizeof text - 1) n = (int64_t)sizeof text - 1; text[n] = 0;
   char line[512]; line[0] = 0;

@@ -50,13 +50,30 @@ Nothing but time. The values, the failures and the output are the same with ever
 
 ### When a device is not usable
 
-A device that cannot be loaded, fails its verification or refuses memory is not used. The program does not notice.
+A device that cannot be loaded, was not verified, fails its verification or refuses memory is not used. The program does
+not notice.
 `PA68_VEC_VERBOSE=1` says why.
 
 ### The one failure of its own
 
 A device can disappear while it holds the only copy of values that the program still holds. The program then ends with
 `F-resource-exhaustion`, "the device that held these values was lost", and status 71.
+
+#### A loss that is told late
+
+CUDA's driver does not tell where a value lay, and may tell of a loss late. So a program may end though its values were
+at home, and it may have read a wrong value before it ends.
+
+#### The end of such a run
+
+A run asks once more before it ends well. If a device was lost in whose shared memory it has worked, it ends with the
+same class and status.
+
+The message is then "a device on which this program computed was lost: what it has written may be wrong".
+
+A run that has failed, or that names a status other than 0 itself, keeps its status.
+
+With `cuda:copies` neither happens: every value is at home when its operation or loop is done. It costs the copies.
 
 ### Where devices are used
 
@@ -145,6 +162,9 @@ A loop is less strict: it may read rows of the heap, and copies, too. The device
 estimate of its time counts.
 
 Only a local row, declared without `HEAP` or `VEC`, is out of its reach.
+
+A row assigned to a flexible name takes a new place, and that is on the heap, also where the name came from a vector
+generator. A row of fixed bounds keeps its place.
 
 ### While a durable callback lives
 
@@ -274,6 +294,7 @@ A program's `VEC` storage may take a part of a device's memory: `PA68_VEC_MEMORY
 
 - A budget of 0 gives the device no shared memory, and one above its memory counts as its memory.
 - OpenCL does not tell what is free. There a share and the default are of the whole memory.
+- Of several amounts that select a device the last counts.
 - A list of amounts has at most eight items and 255 bytes.
 
 ## The tool `pa68devices`
@@ -281,7 +302,7 @@ A program's `VEC` storage may take a part of a device's memory: `PA68_VEC_MEMORY
 | Command | What it does |
 |---|---|
 | `pa68devices LIST` | lists the devices, their records, and the facts kept; without LIST those of `PA68_VEC` |
-| `pa68devices --verify ITEM` | compares every operation with the processor on long rows, and says what differs |
+| `pa68devices --verify ITEM` | compares the library's operations, and [some of those that only loops use](vec/backends.md#what-it-tries), with the processor on long rows, and says what differs |
 | `pa68devices --measure host` | measures the processor, and says where it was too busy for the record to be kept |
 | `pa68devices --measure ITEM --uuid UUID` | verifies and measures one device, and keeps its facts; `--limit SECONDS` ends it there |
 | `pa68devices --set UUID KEY=VALUE` | writes a value into the facts as given |
@@ -297,8 +318,29 @@ Only one process measures the processor at a time. Another one that starts meanw
 
 ### A value given by hand
 
-It counts for sizes and rates. A capability counts only as far as the driver announces it. So no value makes a device
-use memory that it does not reach.
+It counts for rates and for the bound on a launch's time. For a capability, and for the device's memory, it only takes
+away: `binary64=none` keeps work with reals from the device, and `binary64=native` adds nothing.
+
+A value that would add is noted and not used. `pa68devices --set` says so, and so does the report of every run.
+
+A value that takes away is named by the report, with the command that takes it back: `pa68devices --set UUID KEY=VALUE`,
+the value being the one that was found.
+
+#### When the facts are found anew
+
+That happens where the file of facts is another version's, of another format or cut off, and with `--measure`. What was
+taken away in the old file goes on counting, and the report says that it was carried over.
+
+A rate is measured again, and one that was given goes with the old file. A key that this version does not know is passed
+over, with a line in the report.
+
+#### What nobody gives
+
+The tool's own are the lines that say which device, which driver and which versions the facts are of, and what the
+verification said. `--set` refuses these keys, and those that are there to be read alone, `memory.largest` say.
+
+A line that gives one all the same is passed over, with a line in the report. What a person writes into the part of a file
+that was found cannot be told from the tool's own.
 
 ## The report
 

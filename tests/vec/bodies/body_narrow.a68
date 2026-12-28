@@ -1,0 +1,36 @@
+COMMENT body_narrow.a68: what the bodies of loops round to SHORT REAL, each held bit for bit to what the same program rounds outside a loop.  That
+  rounding is a capability of its own, which no operation of the library tries: a device that cuts off does the loop alone that has no SHORT REAL.
+  The operands are the middles between two neighbouring numbers of SHORT REAL and the REAL numbers beside them, of both signs, in the normal range
+  and below it, and integers of 25 to 31 bits, the middles among them.  Loops: a REAL shortened, a SHORT INT widened, a sum shortened, and one that
+  has no SHORT REAL COMMENT
+BEGIN
+  INT n = 6000; REAL unit = 1.0 / 16777216.0, fine = 1.0 / 4503599627370496.0;   { half a unit in the last place of a SHORT REAL at one, and a REAL's whole one }
+  PROC operand = (INT i) REAL:
+    BEGIN INT k = i OVER 6 + 1; REAL middle = 1.0 + (2 * k + 1) * unit, s = (ODD (i OVER 12) | - 1.0 | 1.0);
+          CASE i MOD 6 + 1
+          IN s * middle, s * (middle + fine), s * (middle - fine), s * (k + 0.5) * 1.401298464324817e-45, s * (k * 1048576.0) * middle, s * middle * 1.0e-30
+          ESAC
+    END;
+  PROC whole_operand = (INT i) SHORT INT:
+    BEGIN INT k = i OVER 4, half = 2 ** (i MOD 7);
+          SHORTEN ((ODD k | - 1 | 1) * ((8388608 + k) * 2 * half + CASE i MOD 4 + 1 IN half, half + 1, half - 1, 0 ESAC))
+    END;
+  VEC [1 : n] REAL a; VEC [1 : n] SHORT INT w; FOR i TO n DO a[i] := operand (i); w[i] := whole_operand (i) OD;
+  { equal, and of one sign where both are zero }
+  PROC told = (STRING what, [] SHORT REAL r, PROC (INT) SHORT REAL due) VOID:
+    BEGIN INT others := 0;
+          FOR i TO n DO REAL x = LENG r[i], y = LENG due (i); IF x /= y THEN others +:= 1 ELIF 1.0 / x /= 1.0 / y THEN others +:= 1 FI OD;
+          print ((what, ": ", whole (others, 0), " of ", whole (n, 0), " are others", newline))
+    END;
+  [] SHORT REAL shortened = DPAR FOR i TO n DO SHORTEN a[i] OD;
+  told ("shortened", shortened, (INT i) SHORT REAL: SHORTEN a[i]);
+  [] SHORT REAL widened = DPAR FOR i TO n DO SHORT REAL x = w[i]; x OD;
+  told ("widened", widened, (INT i) SHORT REAL: (SHORT REAL x = w[i]; x));
+  told ("a sum", DPAR FOR i TO n DO SHORTEN (a[i] + 0.25) OD, (INT i) SHORT REAL: SHORTEN (a[i] + 0.25));
+  [] REAL plain = DPAR FOR i TO n DO a[i] * 0.5 OD; INT others := 0; FOR i TO n DO IF plain[i] /= a[i] * 0.5 THEN others +:= 1 FI OD;
+  print (("no SHORT REAL: ", whole (others, 0), " of ", whole (n, 0), " are others", newline));
+  { how many of the operands are no SHORT REAL, and some values: a middle rounded to the even one, up and down, and the integers 2 ** 25 + 2 and + 6 or their kin }
+  INT inexact := 0, wide := 0; FOR i TO n DO IF LENG shortened[i] /= a[i] THEN inexact +:= 1 FI; IF ENTIER LENG widened[i] /= LENG w[i] THEN wide +:= 1 FI OD;
+  print ((whole (inexact, 0), " ", whole (wide, 0), " ", fixed ((LENG shortened[6] - 1.0) / unit, 0, 1), " ", fixed ((LENG shortened[24] - 1.0) / unit, 0, 1), " ",
+          whole (ENTIER LENG widened[4], 0), " ", whole (ENTIER LENG widened[5], 0), " ", whole (ENTIER LENG widened[7], 0), newline))
+END

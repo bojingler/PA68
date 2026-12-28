@@ -84,18 +84,24 @@ static int write_facts(const char *path, const pa_vec_record *r) {
 }
 
 const int pa_vec_told_none = 1;   /* (V11) the word `verify` in PA68_VEC is the program's that asks, which tells of it (rt/c/pa68vec_told.h) */
+static int looked_at(const char *word, int there, int max) {   /* a program looks at so many devices of a library, and so does the tool */
+  if (there > max) fprintf(stderr, "pa68devices: %s: %d devices are there; the first %d are looked at, and the others passed over (a driver's own variable narrows what it shows: CUDA_VISIBLE_DEVICES of NVIDIA's)\n", word, there, max);
+  return there > max ? max : there;
+}
 static int attach_item(const char *text, pa_vec_device *out, int max, int *found, const pa_vec_backend **be) {
   pa_vec_item it[1]; int n = pa_vec_parse_list(text, it, 1);
   if (n != 1 || strchr(text, ',') || !strcmp(it[0].word, "verify")) return -1;   /* (one item, and one that names devices) */
   *be = backend_named(it[0].word);
   if (!*be) { *found = 0; return 0; }
-  int nf = 0; (*be)->attach(it[0].file, out, max, &nf);
+  int nf = 0; (*be)->attach(it[0].file, out, max, &nf); nf = looked_at(it[0].word, nf, max);
   int k = 0;
   for (int i = 0; i < nf; i++) if (pa_vec_selects(&it[0], &out[i])) { if (k != i) { out[k] = out[i]; *(pa_vec_device **)out[k].backend_device = &out[k]; } k++; }
   *found = k;
   return 1;
 }
 
+static void passed_over(const char *line) { fprintf(stderr, "pa68devices: %s\n", line); }
+static int cache_off(void) { const char *c = getenv("PA68_VEC_CACHE"); return c && !strcmp(c, "off"); }
 static int measure(const char *item, const char *uuid) {
   pa_vec_device ds[8]; int nf = 0; const pa_vec_backend *be = NULL;
   int r = attach_item(item, ds, 8, &nf, &be);
@@ -113,10 +119,14 @@ static int measure(const char *item, const char *uuid) {
   char with[PA_VEC_VALUE]; snprintf(with, sizeof with, "pa68devices %s", PA68_VERSION);
   pa_vec_set(&out, pa_vec_key_index("state.measured_with"), with, PA_VF_MEASURED);
   out.nlies = 0;
+  /* what a person took away from the device stands in the file that is written anew, and goes with it (the program that has this one measured tells of it) */
+  char path[600]; int kept = !cache_off() && facts_file(facts_id(uuid, d->library), path, sizeof path, 0); struct stat is;
+  if (kept && stat(path, &is) == 0 && S_ISREG(is.st_mode)) {
+    int by_hand = !getenv("PA68_VEC_PARENT");
+    if (pa_vec_read_given(path, uuid, &out, by_hand ? passed_over : NULL) <= 0 && by_hand) fprintf(stderr, "pa68devices: %s is no whole record: what else was given there by hand is lost\n", path);
+  }
   printf("pa68 device record 1\n"); pa_vec_write_record(stdout, &out, "[device]"); fflush(stdout);
-  const char *c = getenv("PA68_VEC_CACHE");
-  if (st == PA_VEC_OK && !(c && !strcmp(c, "off"))) {
-    char path[600];
+  if (st == PA_VEC_OK && kept) {
     if (facts_file(facts_id(uuid, d->library), path, sizeof path, 1) && !write_facts(path, &out)) fprintf(stderr, "pa68devices: cannot write %s\n", path);
   }
   for (int i = 0; i < nf; i++) if (be->detach) be->detach(&ds[i]);
@@ -137,9 +147,22 @@ static int verify_all(const char *item) {
     printf("[device] %s %d \"%s\"\n", d->library, d->ordinal, pa_vec_get_text(&d->rec, "name", "?")); fflush(stdout);
     if (d->set_aside) { printf("set aside: %s\n", d->why); bad = 1; continue; }
     pa_vec_record found;
-    int st = pa_vec_verify_device(be, d, &found, 60, stdout, 1);
+    int st = strcmp(d->library, "sim") ? pa_vec_verify_device(be, d, &found, 60, stdout, 1) : be->verify(d, &found, 60);   /* (a simulated device looks at itself: it copies nothing, as the comparison would have it) */
     pa_vec_write_record(stdout, &found, "[found]");
+    /* what a person took away counts for the programs still: a new driver may have repaired what it was given for */
+    char path[600]; const char *id = pa_vec_get_text(&d->rec, "uuid", "-"); struct stat is; pa_vec_record hand, seen = found; memset(&hand, 0, sizeof hand);
+    if (!cache_off() && facts_file(facts_id(id, d->library), path, sizeof path, 0) && stat(path, &is) == 0 && S_ISREG(is.st_mode)) {
+      if (pa_vec_read_given(path, id, &hand, passed_over) <= 0) printf("%s is no whole record: what else was given there by hand is not known\n", path);
+      for (int g = 0; g < hand.ngiven; g++) {
+        int k = hand.given_key[g]; char was[100];
+        if (!pa_vec_has(&seen, k)) { strcpy(seen.value[k], d->rec.value[k]); seen.state[k] = d->rec.state[k]; }
+        printf("given by hand: %s = %s (%s); to take it back: pa68devices --set %s %s=%s\n", pa_vec_keys[k].name, hand.given_value[g], pa_vec_found_text(&seen, k, was, sizeof was), id, pa_vec_keys[k].name,
+               pa_vec_has(&seen, k) ? seen.value[k] : "VALUE");
+      }
+    }
     if (st != PA_VEC_OK || strcmp(pa_vec_get_text(&found, "binary64", ""), "native") != 0) bad = 1;
+    static const char *const want[][2] = { { "binary32.div", "correct" }, { "binary32.denormals", "yes" }, { "binary32.contract", "no" }, { "binary64.sqrt", "correct" }, { "binary32.sqrt", "correct" }, { "binary32.round", "nearest" } };
+    if (strcmp(d->library, "sim") != 0) for (size_t k = 0; k < sizeof want / sizeof want[0]; k++) if (strcmp(pa_vec_get_text(&found, want[k][0], ""), want[k][1]) != 0) bad = 1;
     fflush(stdout);
   }
   for (int i = 0; i < nf; i++) if (be->detach) be->detach(&ds[i]);
@@ -394,7 +417,12 @@ static int set_values(const char *uuid, char **kv, int n) {
     if (!eq) return refuse("%s is no KEY=VALUE", kv[i]);
     *eq = 0; int k = pa_vec_key_index(b);
     if (k < 0 || !strncmp(b, "sim.", 4)) return refuse("%s is no key of a device's record", b);
-    if (!pa_vec_set(&r[0], k, eq + 1, PA_VF_GIVEN)) return refuse("%s is not a value of its key", kv[i]);
+    if (!pa_vec_giveable(k)) return refuse("%s is found, and never given", b);
+    if (!pa_vec_give(&r[0], k, eq + 1)) return refuse("%s is not a value of its key", kv[i]);
+    char v[PA_VEC_VALUE], found[100];
+    if (pa_vec_least(&r[0], k, v))
+      fprintf(stderr, "pa68devices: %s%s%s = %s is noted and not used: %s, and a value given by hand only takes away\n", l > 0 ? libs[l] : "", l > 0 ? ": " : "", b,
+              pa_vec_given(&r[0], k), pa_vec_found_text(&r[0], k, found, sizeof found));
   }
   if (!write_facts(path, &r[0])) { fprintf(stderr, "pa68devices: cannot write %s\n", path); return 1; }
   done++;
@@ -410,7 +438,7 @@ static int list(const char *text) {
   for (int i = 0; i < n; i++) {
     const pa_vec_backend *be = backend_named(items[i].word);
     if (!be) { printf("%s: %s\n", items[i].word, strcmp(items[i].word, "verify") ? "not built in this release" : "recognised; it does nothing in this release"); continue; }
-    pa_vec_device ds[8]; int nf = 0; be->attach(items[i].file, ds, 8, &nf);
+    pa_vec_device ds[8]; int nf = 0; be->attach(items[i].file, ds, 8, &nf); nf = looked_at(items[i].word, nf, 8);
     if (nf == 0) { const char *why = be->why_none ? be->why_none() : NULL; printf("%s:%s: no device%s%s%s\n", items[i].word, items[i].file, why ? " (" : "", why ? why : "", why ? ")" : ""); continue; }
     for (int k = 0; k < nf; k++) {
       if (!pa_vec_selects(&items[i], &ds[k])) continue;
@@ -420,7 +448,10 @@ static int list(const char *text) {
       if (facts_file(facts_id(pa_vec_get_text(&r, "uuid", "-"), ds[k].library), path, sizeof path, 0)) {
         pa_vec_record f[1];
         if (access(path, F_OK) == 0 && pa_vec_read_records(path, f, 1, NULL, 0, NULL) == 1)
-          for (int j = 0; j < pa_vec_nkeys; j++) if (f[0].state[j] >= PA_VF_VERIFIED) { strcpy(r.value[j], f[0].value[j]); r.state[j] = f[0].state[j]; }
+          for (int j = 0; j < pa_vec_nkeys; j++) {
+            if (f[0].state[j] >= PA_VF_VERIFIED) { strcpy(r.value[j], f[0].value[j]); r.state[j] = f[0].state[j]; }
+            if (pa_vec_given(&f[0], j)) pa_vec_give(&r, j, pa_vec_given(&f[0], j));
+          }
       }
       pa_vec_write_record(stdout, &r, section);
     }

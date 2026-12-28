@@ -123,9 +123,9 @@ static void tree(const char *name, void *fn, int64_t off, int64_t n) {
   cuMemFree(xo); cuMemFree(ro); if (so) cuMemFree(so);
 }
 /* pa68devices' kernels: v32 (a, b, r, n) over binary32, rounds (r, n, k) */
-static void v32(const char *name, void *fn, int64_t n) {
-  char shape[64]; snprintf(shape, sizeof shape, "[0, %lld)", (long long)n);
-  CUdeviceptr ao, bo, ro, a = exact(0, n, 4, &ao, 0x40), b = exact(0, n, 4, &bo, 0x3f), r = exact(0, n, 4, &ro, 0);
+static void v32(const char *name, void *fn, int64_t n) {   /* (5: the root of binary64, elements of eight bytes; 6 and 7: from such to four) */
+  char shape[64]; snprintf(shape, sizeof shape, "[0, %lld)", (long long)n); int op = name[7] - '0', w = op == 5 ? 8 : 4;
+  CUdeviceptr ao, bo, ro, a = exact(0, n, op >= 5 ? 8 : 4, &ao, 0x40), b = exact(0, n, w, &bo, 0x3f), r = exact(0, n, w, &ro, 0);
   void *args[] = { &a, &b, &r, &n };
   launch(name, fn, blocks_for(n), args, shape);
   cuMemFree(ao); cuMemFree(bo); cuMemFree(ro);

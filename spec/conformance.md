@@ -9,7 +9,8 @@ This statement says, construct by construct, what the implementation does of
 - the Foundation Specification (Release 1.3.1 with its Amendments 1 to 9);
 - the Revised Report it builds on;
 - Companion M (`spec/modules.md`);
-- Companion F (`spec/foreign_interface.md`).
+- Companion F (`spec/foreign_interface.md`);
+- Companion V (`spec/vec.md`).
 
 A construct is implemented, or excluded by name with the reason and the place where a program meets the exclusion.
 
@@ -36,7 +37,7 @@ change.
 
 - “Foundation §n” is the Foundation Specification.
 - “RR” is the Revised Report in the edition of Foundation §0.2.
-- “M §n” is Companion M, “F §n” Companion F.
+- “M §n” is Companion M, “F §n” Companion F, “V §n” Companion V.
 - “manifest n” is a section of `spec/manifest.md`.
 - “Below” in a table leads to a heading behind it.
 
@@ -495,7 +496,8 @@ A task's stack is the task's failure where the runtime can unwind it (manifest 1
 | Construct | Status | Where a program meets it |
 |---|---|---|
 | the Report profile and the extended profile, a unit's profile recorded and its pragmat (Foundation §0.3, §1.7; manifest 5) | yes | the command line chooses (below) |
-| the vector generator `VEC` (`spec/vec.md` §2 to §4, §9) | yes | below |
+| the vector generator `VEC` (V §2, §3) | yes | below |
+| devices for vector storage and the work on it (V §4 to §7) | yes | below, "Companion V, part by part", with what is not there |
 
 #### The two profiles
 
@@ -507,6 +509,33 @@ Only the program has a profile, `PR profile ... PR` is passed over (`W-pragmat`)
 switch.
 
 `E-MOD-5` is never issued: a program of the Report profile accesses no module.
+
+V §1.5 says which of its statements bind.
+
+#### Companion V, part by part
+
+`make check-vec` runs the programs of `tests/vec` on simulated devices and on stand-ins for the libraries of OpenCL and
+of CUDA. A program has one output for all of them.
+
+| Construct | Status | Where a program meets it |
+|---|---|---|
+| the forms of a vector generator (V §2.1, §2.2) | yes | `tests/run/vec.a68`, `tests/run/vec_heap.a68` |
+| the reserved words (V §2.3) | yes | `E-SYN-53`, `E-MOD-1`: `tests/run/fail_vec_reserved.a68`, `tests/run/fail_facility_words.a68` |
+| the name's scope, the bounds, the initial value, the failures: those of a heap generator (V §3.1, §3.2) | yes | `tests/run/vec_heap.a68`, `fail_vec_heap_scope.a68`, `fail_vec_heap_bounds.a68`, `fail_vec_heap_room.a68` |
+| any declarer, and the warning `W-vec` (V §3.4) | yes | `tests/run/vec.a68`, `tests/run/vec_heap.a68` |
+| values to the bit, the zeros' signs, the signs of what is no number (V §4.1) | yes | `tests/vec/offer/noreal.a68`, `tests/vec/bodies/body_nansigns.a68` |
+| failures by class, position, task path and index (V §4.2) | yes | `tests/vec/bodies/body_fail_last.a68` and its kin |
+| a device that fails or is lost, and a loss that is told late (V §4.4) | yes | `tests/vec/losses/losses.a68`, with the loss behind every call of the driver; `tests/vec/offer/lost.a68`, `lost_end.a68` and their kin. No card was lost for a test |
+| operations of `ROWS` and sums of `PARALLEL` on devices (V §5.1 a) | yes | natively, through C and in the compiled session |
+| bodies of `DPAR FOR` on devices (V §5.1 b) | yes | natively and in the compiled session; through C they stay on the host |
+| loops proved to have independent iterations (V §5.1 c) | optional | such a loop runs on the host |
+| the list, its selectors and the budgets (V §6.1.1 to §6.1.3, §6.4b) | yes | the tables of lists and of amounts in `make check-vec` |
+| capabilities verified before use, square roots and the rounding to `SHORT REAL` among them (V §6.4) | yes | wrong arithmetic of a stand-in is found, and the host computes |
+| a capability given by hand only takes away, in the facts found later too (V §6.4) | yes | `pa68devices --set` and the report say what is used and what is not |
+| the table of the vector generators, a hint (V §6.4c) | yes | the same output with the table scrambled and without it |
+| device code in an executable (V §6.5) | yes | PTX and OpenCL C, in native text with any `--vec` but `none` |
+| arithmetic on devices (V §7) | yes | `REAL`, `SHORT REAL`, integers and bits; the other formats are the host's (V §10) |
+| one shared memory over several devices (V §4.4a, §10) | not provided | storage lies with one device, and a loop takes copies to the others; it needs a scheduler for several cards |
 
 #### `VEC` with no library of devices attached
 
@@ -520,7 +549,7 @@ library's whole-row operations and the bodies of pure `DPAR FOR` loops run there
 Of several devices each loop goes to one, or is divided among them (`doc/vec/bodies.md`, "A loop divided"). The library's
 operations are computed on the one device that holds `VEC` storage.
 
-A shared memory over several devices, and the precision of every mode on devices, are not built (`ROADMAP.md`).
+What no device computes yet, complex numbers and `**` among it, is in V §10.
 
 #### The words of a list of devices (V §6.1)
 

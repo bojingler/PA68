@@ -35,6 +35,15 @@ static const char pa_oclc_head[] =
   "#define convert_float_rte(x) ((float)(x))\n"
   "static uint atomic_inc(volatile uint *p) { uint v = *p; *p = v + 1u; return v; }\n"   /* (V8a: the work-items run one after the other) */
   "static uint atomic_min(volatile uint *p, uint x) { uint v = *p; if (x < v) *p = x; return v; }\n"
+  "#ifdef PA_OCLC_ROOTS\n"   /* (a device whose square roots are a unit in the last place off: 1 of binary64, 2 of binary32, 3 both; 4: an integer rounded to binary32 is cut off) */
+  "static double pa_oclc_root_d(double x) { double z = sqrt(x); return (PA_OCLC_ROOTS & 1) && isfinite(z) && z != 0 ? nextafter(z, 1e300) : z; }\n"
+  "static float pa_oclc_root_f(float x) { float z = sqrt(x); return (PA_OCLC_ROOTS & 2) && isfinite(z) && z != 0 ? nextafterf(z, 1e30f) : z; }\n"
+  "static float pa_oclc_cut_f(long double x) { float z = (float)x; return (PA_OCLC_ROOTS & 4) && fabsl(z) > fabsl(x) ? nextafterf(z, 0.0f) : z; }\n"
+  "#undef convert_float_rte\n"
+  "#define convert_float_rte(x) pa_oclc_cut_f((long double)(x))\n"
+  "#undef sqrt\n"
+  "#define sqrt(x) _Generic((x), float: pa_oclc_root_f, default: pa_oclc_root_d)(x)\n"
+  "#endif\n"
   "#ifdef PA_OCLC_CHECK\n"
   "#include <unistd.h>\n"
   "static ulong pa_oclc_lim[3];\n"

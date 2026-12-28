@@ -86,7 +86,7 @@ static int split_mode; static double split_share = 0.5;   /* (X177f) PA68_VEC_TU
 static _Atomic long cut_offers, cut_pieces, cut_beside;   /* (X177d) computations cut into pieces, their pieces, those launched beside the one before */
 static int verbose_level, sites_scramble; static int64_t tune_return = (int64_t)1 << 20;   /* (X177c) PA68_VEC_VERBOSE=2: the scheduler's log; PA68_VEC_SITES=scramble; PA68_VEC_TUNE=return= */
 static char list_text[4096]; static size_t list_too_long;   /* (F5) a list the layer cannot hold is refused, never cut */
-static char notes[24][240]; static int nnotes;  /* what the layer has to say (the report) */
+static char notes[24][320]; static int nnotes, nnotes_out;  /* what the layer has to say (the report), and how many of these it left out */
 
 /* (X172d) the offer's settings, the host's rates, and what the layer holds during a computation (a root of the collector,
    a row of four words for each thread that offers) */
@@ -119,7 +119,7 @@ static site_count counts[VEC_SITES]; static int ncounts; static pthread_mutex_t 
 static int64_t other_blocks[3], other_bytes[3];
 
 static void note(const char *fmt, const char *a, const char *b) {
-  if (nnotes < 24) { snprintf(notes[nnotes], sizeof notes[0], fmt, a, b ? b : ""); nnotes++; }
+  if (nnotes < 24) { snprintf(notes[nnotes], sizeof notes[0], fmt, a, b ? b : ""); nnotes++; } else nnotes_out++;
 }
 
 static int has_sel(const pa_vec_item *it, const char *s) { for (int i = 0; i < it->nsels; i++) if (!strcmp(it->sel[i], s)) return 1; return 0; }
@@ -144,6 +144,22 @@ static int same_versions(const pa_vec_record *f, const pa_vec_device *d) {
 }
 static void take_facts(pa_vec_device *d, const pa_vec_record *f) {   /* what was verified, measured or given goes over what was asked */
   for (int k = 0; k < pa_vec_nkeys; k++) if (f->state[k] >= PA_VF_VERIFIED) { strcpy(d->rec.value[k], f->value[k]); d->rec.state[k] = f->state[k]; }
+  for (int i = 0; i < f->ngiven; i++) pa_vec_give(&d->rec, f->given_key[i], f->given_value[i]);
+}
+/* what counts of the capabilities and of the sizes of memory, once a device: found, less what a person took away.  The report names every value
+   given that takes away, or would add, which it does not, and says of each whether it was carried over from a file that was refused */
+static void take_away(pa_vec_device *d) {
+  for (int i = 0; i < d->rec.ngiven; i++) {
+    int k = d->rec.given_key[i], known = d->rec.state[k] != PA_VF_ABSENT; char v[PA_VEC_VALUE], what[200], found[100];
+    snprintf(what, sizeof what, "%s %d: %s = %s is given%s", d->library, d->ordinal, pa_vec_keys[k].name, d->rec.given_value[i], d->carried >> i & 1 ? ", carried over from the refused facts," : "");
+    (void)pa_vec_found_text(&d->rec, k, found, sizeof found);
+    if (pa_vec_least(&d->rec, k, v)) note("%s and not used: %s, and a value given by hand only takes away", what, found);
+    else if (known && strcmp(v, d->rec.value[k]) != 0) {
+      char back[260]; snprintf(back, sizeof back, "%s; to take it back: pa68devices --set %.40s %s=%s", found, pa_vec_get_text(&d->rec, "uuid", "UUID"), pa_vec_keys[k].name, d->rec.value[k]);
+      note("%s and counts: %s", what, back);
+    } else if (d->carried >> i & 1) note("%s and changes nothing: %s", what, found);
+    strcpy(d->rec.value[k], v);
+  }
 }
 static const char *tool_path(char *buf, size_t cap) {   /* PA68_DEVICES, else pa68devices on the PATH */
   const char *t = getenv("PA68_DEVICES");
@@ -249,13 +265,24 @@ static int measure(pa_vec_device *d, const char *tool, pa_vec_record *got, char 
   }
   return 1;
 }
+static const pa_vec_device *said_of;
+static void said(const char *line) { char what[60]; snprintf(what, sizeof what, "%s %d", said_of->library, said_of->ordinal); note("%s: %s", what, line); }
+/* a facts' file that is not taken: what a person took away from the device there goes on counting (pa68devices, which measures it now, writes the same into the new file) */
+static void refuse_facts(pa_vec_device *d, const char *path, const char *why, int readable) {
+  said_of = d; int before = d->rec.ngiven, whole = readable ? pa_vec_read_given(path, pa_vec_get_text(&d->rec, "uuid", NULL), &d->rec, said) : -1;
+  for (int i = before; i < d->rec.ngiven; i++) d->carried |= (uint32_t)1 << i;
+  snprintf(d->facts, sizeof d->facts, "%s refused (%s%s); ", path, why, whole > 0 || !readable ? "" : d->carried ? "; what else was given there by hand is lost" : "; what was given there by hand is lost");
+}
 static void find_facts(pa_vec_device *d) {
   char path[600]; int have_path = facts_path(d, path, sizeof path);
-  if (have_path && !cache_off() && access(path, F_OK) == 0 && !regular_file(path)) snprintf(d->facts, sizeof d->facts, "%s refused (no regular file); ", path);
+  if (have_path && !cache_off() && access(path, F_OK) == 0 && !regular_file(path)) refuse_facts(d, path, "no regular file", 0);
   else if (have_path && !cache_off() && access(path, F_OK) == 0) {
-    pa_vec_record f[1]; int n = pa_vec_read_records(path, f, 1, NULL, 0, NULL);
-    if (n == 1 && same_versions(&f[0], d)) { take_facts(d, &f[0]); snprintf(d->facts, sizeof d->facts, "from %s", path); return; }
-    snprintf(d->facts, sizeof d->facts, "%s refused (%s); ", path, n == 1 ? "another version" : "no record of this format");
+    pa_vec_record f[1]; int n = pa_vec_read_records(path, f, 1, NULL, 0, NULL), whole = n == 1 && pa_vec_has(&f[0], pa_vec_key_index("state.measured_with"));
+    if (whole && same_versions(&f[0], d)) {
+      pa_vec_record none; memset(&none, 0, sizeof none); said_of = d; (void)pa_vec_read_given(path, NULL, &none, said);   /* (what is passed over is told; the reader before has taken the others) */
+      take_facts(d, &f[0]); snprintf(d->facts, sizeof d->facts, "from %s", path); return;
+    }
+    refuse_facts(d, path, whole ? "another version" : n == 1 ? "it is cut off" : "no record of this format", 1);
   }
   char buf[600]; const char *tool = tool_path(buf, sizeof buf);
   size_t l = strlen(d->facts);
@@ -272,22 +299,21 @@ static void find_facts(pa_vec_device *d) {
    backend (or the sim's record file) gave it */
 static void announce(pa_vec_device *d) {
   d->unified_announced = pa_vec_get_bool(&d->rec, "memory.unified", 0);
-  d->caps_announced = (!strcmp(pa_vec_get_text(&d->rec, "binary64", ""), "native") ? PA_VEC_CAP_B64 : 0)
-                    | (pa_vec_get_bool(&d->rec, "binary32.denormals", 0) ? PA_VEC_CAP_DENORMALS : 0)
-                    | (!strcmp(pa_vec_get_text(&d->rec, "binary32.div", ""), "correct") ? PA_VEC_CAP_DIV : 0)
-                    | (pa_vec_get_bool(&d->rec, "shared.zero", 0) ? PA_VEC_CAP_ZERO : 0);
 }
-/* a capability given (pa68devices --set, a record's [given]) that the backend did not announce: not taken (X176a) */
-static int given_beyond(const pa_vec_device *d, const char *key, int cap) { return pa_vec_get_state(&d->rec, key) == PA_VF_GIVEN && !(d->caps_announced & cap); }
-/* what the layer may lean on: a capability verified or given, a fact of time in any state (it changes time only); the
-   memory kinds and unified memory no further than the backend announced them, and a capability given no further either
-   (a given fact never exceeds the backend's own answer; what the verification finds stands: X176a) */
+/* a capability that the layer may lean on: verified, and not taken away by hand (take_away) */
+static int verified(const pa_vec_device *d, const char *key, const char *value) {
+  return pa_vec_get_state(&d->rec, key) >= PA_VF_VERIFIED && !strcmp(pa_vec_get_text(&d->rec, key, ""), value);
+}
+/* what the layer may lean on: a capability verified, a fact of time in any state (it changes time only); the memory kinds and unified
+   memory no further than the backend announced them */
 static void derive(pa_vec_device *d) {
-  int st = pa_vec_get_state(&d->rec, "memory.kinds");
+  take_away(d);
+  /* every way to a device goes over a kind of memory (reach, body_way, the parts of a loop, a domain of the collector): where no verification has passed there is none, so the device
+     does nothing, also nothing that needs no format */
+  int passed = verified(d, "state.verification", "passed"), st = passed ? pa_vec_get_state(&d->rec, "memory.kinds") : PA_VF_ABSENT;
   d->kinds = (st >= PA_VF_VERIFIED ? pa_vec_kinds_of(pa_vec_get_text(&d->rec, "memory.kinds", "")) : 0) & d->kinds_announced;
-  d->shared_zero = pa_vec_get_state(&d->rec, "shared.zero") >= PA_VF_VERIFIED && pa_vec_get_bool(&d->rec, "shared.zero", 0)
-                   && !given_beyond(d, "shared.zero", PA_VEC_CAP_ZERO);
-  d->unified = pa_vec_get_bool(&d->rec, "memory.unified", 0) && d->unified_announced;
+  d->shared_zero = verified(d, "shared.zero", "yes");
+  d->unified = passed && verified(d, "memory.unified", "yes") && d->unified_announced;
   d->memory_total = pa_vec_get_size(&d->rec, "memory.total", 0);
   d->memory_free = pa_vec_get_size(&d->rec, "memory.free", d->memory_total);
   if (d->memory_free > d->memory_total) d->memory_free = d->memory_total;
@@ -396,7 +422,7 @@ static const pa_vec_backend *backend_named(const char *word) {
   return !strcmp(word, "sim") ? &pa_vec_sim_backend : !strcmp(word, "opencl") ? &pa_vec_opencl_backend
        : !strcmp(word, "cuda") ? &pa_vec_cuda_backend : NULL;   /* (X176a, X176b) */
 }
-static void body_runners_read(void); static int runs_bodies(int i), body_runner(int i);   /* (V7b) below, with the bodies */
+static void body_runners_read(void); static int runs_bodies(int i), body_runner(int i), body_formats(int i);   /* (V7b) below, with the bodies */
 extern uint8_t pa_vec_bodies;    /* (V7b) pa68par.c: a device that runs bodies is attached (a loop with an entry then asks the layer) */
 static void *attach_main(void *arg) {
   (void)arg; if (pa_x_thread_known) pa_x_thread_known();
@@ -409,6 +435,10 @@ static void *attach_main(void *arg) {
     if (!be) { note("%s: not built in this release; nothing of it is loaded", it->word, NULL); continue; }
     pa_vec_device found[VEC_DEVICES]; int nf = 0;
     int r = be->attach(it->file, found, VEC_DEVICES, &nf);
+    if (nf > VEC_DEVICES) {
+      char many[80]; snprintf(many, sizeof many, "%d devices are there; the first %d are looked at", nf, VEC_DEVICES); nf = VEC_DEVICES;
+      note("%s: %s, and the others passed over (a driver's own variable narrows what it shows: CUDA_VISIBLE_DEVICES of NVIDIA's)", it->word, many);
+    }
     if (r == PA_VEC_OK && !have_host && it->file[0]) {   /* (X172d) the host's rates: the first record with a [host] section (no host is measured in this release) */
       pa_vec_record recs[4], h; int k = pa_vec_read_records(it->file, recs, 4, &h, 1, NULL);
       for (int q = 0; k >= 0 && q < pa_vec_nkeys; q++) if (h.state[q] != PA_VF_ABSENT) have_host = 1;
@@ -423,7 +453,7 @@ static void *attach_main(void *arg) {
     }
     for (int k = 0; k < nf; k++) {
       pa_vec_device *d = &found[k];
-      char item[256]; snprintf(item, sizeof item, "%s%s%s", it->word, it->file[0] ? ":" : "", it->file);
+      char item[sizeof d->item]; snprintf(item, sizeof item, "%s%s%s", it->word, it->file[0] ? ":" : "", it->file);
       if (!pa_vec_selects(it, d)) {
         char what[96]; snprintf(what, sizeof what, "%s %d", d->library, d->ordinal);
         note("%s \"%s\": not selected by the list's selectors", what, pa_vec_get_text(&d->rec, "name", "?"));
@@ -432,7 +462,12 @@ static void *attach_main(void *arg) {
       }
       int twice = 0, at = ndevices;   /* one device reached twice (its UUID) counts once (C10) */
       for (int j = 0; j < ndevices; j++) if (!strcmp(pa_vec_get_text(&devices[j].rec, "uuid", "-"), pa_vec_get_text(&d->rec, "uuid", "+"))) twice = 1, at = j;
-      if (!twice && ndevices == VEC_DEVICES) { if (be->detach) be->detach(d); continue; }
+      if (!twice && ndevices == VEC_DEVICES) {
+        char what[96]; snprintf(what, sizeof what, "%s %d", d->library, d->ordinal);
+        note("%s \"%s\": passed over (a program uses eight devices at the most)", what, pa_vec_get_text(&d->rec, "name", "?"));
+        if (be->detach) be->detach(d);
+        continue;
+      }
       snprintf(d->item, sizeof d->item, "%s", item);
       pa_vec_set(&d->rec, pa_vec_key_index("pa68.version"), PA68_VERSION, PA_VF_ASKED);
       d->copies = has_sel(it, "copies");
@@ -577,7 +612,7 @@ static void adopt(int collecting) {   /* collecting: a native program (the C pat
           pa_sched_note("bodyfacts dev=%d sched=%d of=%d exact=%d bw=%.17g copy_in=%.17g copy_out=%.17g budget=%lld most=%.17g offload=%d margin=%.17g takes=%d formats=%d buffers=%d unified=%d own=%lld build=%.17g lat=%.17g r64=%.17g r32=%.17g rint=%.17g rconv=%.17g loops=%d",
                         i, si, ndevices, exact_for(&devices[i], PA_VEC_REAL, 1),
                         rate_of(r, "rate.device_bw"), rate_of(r, "rate.copy_in_bw"), rate_of(r, "rate.copy_out_bw"), (long long)devices[i].budget, devices[i].launch_most, offload, margin,   /* (V9a) */
-                        body_runner(i), (body_caps_of(i) >> 2) & 3, (devices[i].kinds & PA_VEC_M0) != 0, devices[i].unified, (long long)launch_own(i, PA_VEC_BODY, 0), build_start(i),
+                        body_runner(i), body_formats(i), (devices[i].kinds & PA_VEC_M0) != 0, devices[i].unified, (long long)launch_own(i, PA_VEC_BODY, 0), build_start(i),
                         rate_of(r, "rate.launch_lat"), rate_of(r, "rate.binary64"), rate_of(r, "rate.binary32"), rate_of(r, "rate.int64"), rate_of(r, "rate.conversion"), loops_mode);
         }
         static const char *const lk[5] = { "rate.binary64_at", "rate.int64_at", "rate.conversion_at", "rate.tree_at", "rate.help_at" };
@@ -811,14 +846,10 @@ static void set_aside(int i, const char *why) {
   }
   pthread_mutex_unlock(&aside_mu);
 }
-static int exact_for(const pa_vec_device *d, int kind, int op) {   /* by what is verified (or given) */
+/* (none of the library's operations, and no node of a sum's tree, has a product and a sum together: whether a device rounds the two at once is asked for loops alone, body_exact) */
+static int exact_for(const pa_vec_device *d, int kind, int op) {   /* by what is verified */
   if (kind == PA_VEC_INT) return 1;
-  int native = pa_vec_get_state(&d->rec, "binary64") >= PA_VF_VERIFIED && !strcmp(pa_vec_get_text(&d->rec, "binary64", ""), "native")
-               && !given_beyond(d, "binary64", PA_VEC_CAP_B64);   /* (X176a: a given fact no further than announced) */
-  int denormals = pa_vec_get_state(&d->rec, "binary32.denormals") >= PA_VF_VERIFIED && pa_vec_get_bool(&d->rec, "binary32.denormals", 0)
-                  && !given_beyond(d, "binary32.denormals", PA_VEC_CAP_DENORMALS);
-  int div = pa_vec_get_state(&d->rec, "binary32.div") >= PA_VF_VERIFIED && !strcmp(pa_vec_get_text(&d->rec, "binary32.div", ""), "correct")
-            && !given_beyond(d, "binary32.div", PA_VEC_CAP_DIV);
+  int native = verified(d, "binary64", "native"), denormals = verified(d, "binary32.denormals", "yes"), div = verified(d, "binary32.div", "correct");
   if (kind == PA_VEC_WIDEN) return native;                  /* (an integer widened is never below the normal range) */
   return native && denormals && ((op != 4 && op != 9) || div);
 }
@@ -926,6 +957,32 @@ static int my_slot_index(void) {
   if (my_slot < 0) { int k = atomic_fetch_add(&nslots, 1); my_slot = k < VEC_SLOTS ? k : VEC_SLOTS; }
   return my_slot < VEC_SLOTS ? my_slot : -1;
 }
+/* ---- the end of a program after a loss (spec/vec.md 4.4) ----
+   What a device has computed or been handed in shared memory may lie with it alone, and the program reads it there without a call of the driver's.
+   CUDA's tells of a loss at the next call: where none follows, the program would end well with what it found in a lost device's memory.  So the end of a run
+   that has not failed asks each device once from whose work in shared memory the program has gone on, and where the device was lost, whenever that was told,
+   the run ends with that failure: nobody can say what the program read between the loss and the driver's word of it.  An operation or a loop that itself met
+   the loss is no such work: the program has had nothing of it, and the values that the device held alone were looked for there (met_loss) */
+static _Atomic int worked_there[VEC_DEVICES];
+/* whether device i is lost, by what its library has told at whatever call (the backend notes it), and with ask by what it answers now; not asked behind a text's
+   build, which may hold the driver */
+static int told(int i, int ask) { return backend_of[i]->gone ? backend_of[i]->gone(&devices[i], ask && atomic_load(&building) == 0) : 0; }   /* (2: a kernel ended its context) */
+static int told_lost(int i, int ask) { return told(i, ask) == 1; }
+/* what became of a computation on device i, where it ends: code, by the calls that made it.  there: whether anything of it lay or lies in the device's shared memory: rows
+   that were moved for it, launched or not, a result.  Then a loss that any call has told is its end, also one whose caller wanted memory and was given none; and where the
+   host is to do the work (host), from those rows, the device is asked once more.  Where there is no loss, the program has gone on from the device's work */
+static int ended_as(int i, int code, int there, int host) {
+  if (!there || code == PA_VEC_LOST) return code;
+  if (told_lost(i, host)) return PA_VEC_LOST;
+  if (shared_domain[i]) atomic_store_explicit(&worked_there[i], 1, memory_order_relaxed);
+  return code;
+}
+int pa_x_vec_lost_at_end(void) {
+  if (forked || !atomic_load(&published)) return 0;   /* (no driver is called in the child of a fork) */
+  for (int i = 0; i < ndevices; i++)
+    if (atomic_load(&worked_there[i]) && told_lost(i, 1)) return 1;
+  return 0;
+}
 static void die_lost(void) {
   static const char m[] = "pa68: error F-resource-exhaustion: the device that held these values was lost\n";
   static _Atomic int dying;
@@ -950,12 +1007,24 @@ static int held_only_there(int i) {
    (pa68_gc_keep_range).  (V9a) Nothing of it is let go here: a device may be lost behind what was queued before the call that said so, and such a launch
    copies its result home still.  Its row was freed here and given to the program again, and the late copy wrote over it (body_late_reused.a68) */
 #define LOST_WHY "it was lost during a computation (D89)"
+static _Atomic int loss_met[VEC_DEVICES];
 static void met_loss(int i, int slot) {
   set_aside(i, LOST_WHY);
   if (slot >= 0) held_refs[slot][0] = NULL;   /* (the result is no block in use: the operands are) */
   if (may_collect()) { layer_collect(); }
   if (held_only_there(i)) die_lost();
   if (shared_domain[i] && !plan_driver) pa_sched_lost_home(&devices[i]);   /* (V9a) nothing the program holds was there alone: what is left of it is at home, and the next device may take it */
+  atomic_store(&loss_met[i], 1);
+}
+/* the devices whose loss was told and not met yet, a bit each: looked at where an operation or a loop leaves the layer, whichever device had it and whatever call told.
+   One whose context a kernel ended is set aside here, whatever call told that: its shared memory is the host's, and no more work goes there */
+static unsigned told_and_unmet(void) {
+  unsigned lost = 0;
+  for (int i = 0; i < ndevices; i++) {
+    const int g = atomic_load(&loss_met[i]) ? 0 : told(i, 0); if (g == 1) lost |= 1u << i;
+    else if (g && !__atomic_load_n(&devices[i].set_aside, __ATOMIC_ACQUIRE)) set_aside(i, "a computation failed on it");
+  }
+  return lost;
 }
 /* (4.7 rule 2) a domain over its devices' budgets that has taken, since the last collection, at least the excess: a collection
    gives back at most what was taken since the last one (X177c, the plan's rule too; rule 2 asked wherever anything had been
@@ -1240,8 +1309,9 @@ static int64_t offer_pieces(int slot, int best, int kind, int op, int skeleton, 
     }
   }
   free(at); free(ln);
+  code = ended_as(best, code, sched, !(whole_ok && code == PA_VEC_OK && failed < 0));
   if (code != PA_VEC_LOST) stress_point();
-  if (beyond) {   /* a piece found no room beside what other computations pin: the host does the whole */
+  if (beyond && code != PA_VEC_LOST) {   /* a piece found no room beside what other computations pin: the host does the whole */
     held_refs[slot][0] = NULL;
     pa_sched_range hw[2] = { { a, whole, 0 }, { b, b ? whole : 0, 0 } }; long hk = 0;
     unsigned lost = home_for_host(hw, b ? 2 : 1, &hk);
@@ -1557,8 +1627,9 @@ static int64_t offer_divided(int slot, int best, int kind, int op, int skeleton,
     pthread_mutex_unlock(&split_mu);
   } else pa_sched_note("split-end tag=%ld kind=%d skel=%d n=%lld k=%lld ok=%d history=0 host=%.17g dev=%.17g came=%d hk=%ld pk=%ld", sp->tag, kind, skeleton, (long long)n, (long long)k,
                        whole_ok && code == PA_VEC_OK && failed < 0, h1 - h0, t1 - t0, came, hcomp, comp);
+  code = ended_as(best, code, sched, !(whole_ok && code == PA_VEC_OK && failed < 0));
   if (code != PA_VEC_LOST) stress_point();
-  if (beyond) {   /* the head found no room beside what other computations pin: the host does the whole (the scheduler's device only) */
+  if (beyond && code != PA_VEC_LOST) {   /* the head found no room beside what other computations pin: the host does the whole (the scheduler's device only) */
     held_refs[slot][0] = NULL;
     pa_sched_range ow[2] = { { a, (size_t)n * 8, 0 }, { b, b ? (size_t)n * 8 : 0, 0 } }; long ok2 = 0;
     unsigned lost = home_for_host(ow, b ? 2 : 1, &ok2);
@@ -1735,6 +1806,8 @@ static int64_t offer_on(int slot, int kind, int op, int skeleton, int checks, co
   if (dr == PA_SCHED_LOST) code = PA_VEC_LOST;   /* (a move home met the lost device: D89, and the host does the work) */
   if (code == PA_VEC_OK && failed < 0 && skeleton == PA_VEC_TREE_SUM) { char v[8]; memcpy(v, res, 8); res = sum_given(slot, best, res, v, &code); }
   if (pa_vec_verify && code == PA_VEC_OK && failed < 0) { int64_t at0 = 0; code = second_look(best, kind, op, skeleton, checks, a, b, s, si, n, n, res, 1, &at0, &n); }
+  /* (a sum's value counts only where the driver was asked behind the read of it) */
+  code = ended_as(best, code, shared_domain[best] && (best_ra == 1 || (b && best_rb == 1) || (best_rr == 1 && skeleton != PA_VEC_TREE_SUM)), code != PA_VEC_OK || failed >= 0);
   if (code != PA_VEC_LOST) stress_point();   /* (a lost device collects by itself: met_loss) */
   switch (code) {
     case PA_VEC_OK:
@@ -1783,6 +1856,7 @@ static int64_t offer_counted(int kind, int op, int checks, const char *a, const 
   held_refs[slot][1] = (void *)a; held_refs[slot][2] = (void *)b;   /* (the operands, held from here: a collection may come at the stress points) */
   stress_point();
   int64_t r = offer_on(slot, kind, op, skeleton, checks, a, b, s, si, n, out);
+  met_losses(told_and_unmet(), -1);   /* (the result, held still, and the operands count: the program or the host reads them next) */
   offer_load_end();
   stress_point();
   held_refs[slot][0] = held_refs[slot][1] = held_refs[slot][2] = NULL;
@@ -1840,29 +1914,27 @@ static int device_runner[VEC_DEVICES];   /* (V8h: read once, by body_runners_rea
 static void body_runners_read(void) { for (int i = 0; i < ndevices; i++) device_runner[i] = runner_of(i); }
 static int body_runner(int i) { return device_runner[i]; }
 static int runs_bodies(int i) { return body_runner(i) != 0; }
-static int body_exact(const pa_vec_device *d, int needs) {   /* the formats the body needs, verified (or given) as exact_for asks them */
-  int native = pa_vec_get_state(&d->rec, "binary64") >= PA_VF_VERIFIED && !strcmp(pa_vec_get_text(&d->rec, "binary64", ""), "native")
-               && !given_beyond(d, "binary64", PA_VEC_CAP_B64);
-  int denormals = pa_vec_get_state(&d->rec, "binary32.denormals") >= PA_VF_VERIFIED && pa_vec_get_bool(&d->rec, "binary32.denormals", 0)
-                  && !given_beyond(d, "binary32.denormals", PA_VEC_CAP_DENORMALS);
-  int div = pa_vec_get_state(&d->rec, "binary32.div") >= PA_VF_VERIFIED && !strcmp(pa_vec_get_text(&d->rec, "binary32.div", ""), "correct")
-            && !given_beyond(d, "binary32.div", PA_VEC_CAP_DIV);
-  return (!(needs & 1) || native) && (!(needs & 2) || (denormals && div));
+static int body_exact(const pa_vec_device *d, int need) {   /* one of the bits of a body's needs (pa_vecbody), verified */
+  return need == PA_VECNEED_BINARY64 ? verified(d, "binary64", "native")
+       : need == PA_VECNEED_BINARY32 ? verified(d, "binary32.denormals", "yes") && verified(d, "binary32.div", "correct") && verified(d, "binary32.round", "nearest") && verified(d, "binary32.contract", "no")
+       : verified(d, need == PA_VECNEED_SQRT64 ? "binary64.sqrt" : "binary32.sqrt", "correct");
 }
 /* what a device does for bodies, worked out once from its record (a key is found by a walk over the keys, and the two
    answers above ask a dozen: some hundreds of nanoseconds a loop otherwise): 0 not yet, else 1, and 2 it runs bodies, 4
-   binary64 exact, 8 binary32 exact, 16 it takes the OpenCL C text, 32 the PTX text.  The record does not change once the
-   devices are published */
+   binary64 exact, 8 binary32 exact, 16 it takes the OpenCL C text, 32 the PTX text, 64 and 128 the square roots of binary64 and of
+   binary32 exact.  The record does not change once the devices are published */
 static _Atomic int body_caps[VEC_DEVICES];
 static int body_caps_of(int i) {
   int c = atomic_load_explicit(&body_caps[i], memory_order_relaxed);
   if (!c) {
-    c = 1 | (runs_bodies(i) ? 2 : 0) | (body_exact(&devices[i], 1) ? 4 : 0) | (body_exact(&devices[i], 2) ? 8 : 0) | (body_runner(i) == PA_VECBODY_OPENCLC ? 16 : 0)
-        | (body_runner(i) == PA_VECBODY_PTX ? 32 : 0);
+    c = 1 | (runs_bodies(i) ? 2 : 0) | (body_exact(&devices[i], PA_VECNEED_BINARY64) ? 4 : 0) | (body_exact(&devices[i], PA_VECNEED_BINARY32) ? 8 : 0)
+        | (body_runner(i) == PA_VECBODY_OPENCLC ? 16 : 0) | (body_runner(i) == PA_VECBODY_PTX ? 32 : 0)
+        | (body_exact(&devices[i], PA_VECNEED_SQRT64) ? 64 : 0) | (body_exact(&devices[i], PA_VECNEED_SQRT32) ? 128 : 0);
     atomic_store_explicit(&body_caps[i], c, memory_order_relaxed);
   }
   return c;
 }
+static int body_formats(int i) { int c = body_caps_of(i); return ((c >> 2) & 3) | ((c >> 4) & 12); }   /* (the bits of a body's needs that the device does exactly) */
 static int body_fits(int i, const pa_vecbody *e, int any) {   /* the device runs bodies (any: whatever their texts and formats), or this one:
                                                                 (V7c) with the text it takes, in the formats it needs, exactly */
   int c = body_caps_of(i);
@@ -1871,7 +1943,7 @@ static int body_fits(int i, const pa_vecbody *e, int any) {   /* the device runs
   if (!(c & 48) && e->format != PA_VECBODY_FORMAT) return 0;   /* (V8g) put together for a launch: only its texts can run */
   if ((c & 16) && !(e->openclc && e->openclc_bytes > 0)) return 0;
   if ((c & 32) && !(e->ptx && e->ptx_bytes > 0)) return 0;
-  return any == 2 || ((!(e->needs & 1) || (c & 4)) && (!(e->needs & 2) || (c & 8)));
+  return any == 2 || !(e->needs & ~body_formats(i));
 }
 /* the elements of a captured row from its descriptor, the runtime's row of dims dimensions {data, off, lw[dims], up[dims],
    st[dims]} (doc/cabi.md; V7b read (lw, up, st) a dimension, right for one dimension only: the review of V7c, F3): the bytes
@@ -1907,8 +1979,9 @@ enum { WAY_NONE, WAY_PLACE, WAY_COPIES };
 static int body_way(int i, const int32_t *dom, int n) {
   int there = 1, texted = body_caps_of(i) & 48;
   for (int k = 0; k < n; k++) if (dom[k] == NO_BLOCK) return WAY_NONE; else if (dom[k] != NO_BYTES && dom[k] != shared_domain[i]) there = 0;
-  if (!shared_domain[i]) return texted ? WAY_COPIES : devices[i].unified ? WAY_PLACE : WAY_NONE;
-  return there ? WAY_PLACE : texted && (devices[i].kinds & PA_VEC_M0) ? WAY_COPIES : WAY_NONE;
+  const int copies = texted && (devices[i].kinds & PA_VEC_M0);
+  if (!shared_domain[i]) return copies ? WAY_COPIES : devices[i].unified ? WAY_PLACE : WAY_NONE;
+  return there ? WAY_PLACE : copies ? WAY_COPIES : WAY_NONE;
 }
 /* the time of n iterations on device i: its launch, the moves (mv), and the iterations at the profile's mix; -1 not known.  (V8b) An operation of 128
    bits is more operations on a device than on the host: those count at the device's rates alone.  (V9a) The profile is one pass, an inner loop counted
@@ -2206,7 +2279,7 @@ static __attribute__((noinline)) void loop_line(const body_job *j) {
   char ws[PA_SCHED_RANGES]; pa_sched_ranges(ws, sizeof ws, j->w, j->nw); int apart = 0; const pa_vecprofile *p = j->dev->profile;
   for (int f = 0; f <= j->dev->nfields; f++) apart |= j->dom[f] == NO_BLOCK;   /* (a range that lies in no block of the collector's: no device takes the loop) */
   pa_sched_note("loop tag=%ld site=%lld entry=%#lx loop=%#lx count=%lld n=%lld ns=%.17g workers=%d rows=%lld rec=%lld ocl=%lld ptx=%lld needs=%d texts=%d apart=%d prof=%d,%d,%d,%d,%lld,%d,%d w=%s", j->tag, (long long)j->dev->node, (unsigned long)(uintptr_t)j->dev, (unsigned long)(uintptr_t)j->loop, (long long)j->a->count, (long long)j->n, j->ns_each, pa_x_pool_workers(),
-                (long long)j->packed, (long long)(j->dev->record_bytes > 0 ? j->dev->record_bytes : 0), (long long)j->dev->openclc_bytes, (long long)j->dev->ptx_bytes, j->dev->needs & 3,
+                (long long)j->packed, (long long)(j->dev->record_bytes > 0 ? j->dev->record_bytes : 0), (long long)j->dev->openclc_bytes, (long long)j->dev->ptx_bytes, j->dev->needs,
                 (j->dev->format == PA_VECBODY_FORMAT ? PA_VECBODY_ELIGIBLE : 0) | (j->dev->openclc && j->dev->openclc_bytes > 0 ? PA_VECBODY_OPENCLC : 0) | (j->dev->ptx && j->dev->ptx_bytes > 0 ? PA_VECBODY_PTX : 0), apart,
                 p->binary64, p->binary32, p->integer + p->branches, p->conversions, (long long)p->read_bytes + (long long)p->written_bytes, p->flags & 1, PA_VECPROF_EMULATED(p), ws);
 }
@@ -2453,6 +2526,7 @@ static int body_on(body_job *j, body_part *p) {
     if (there && bring_marked(i, p->comp, res, a->es, nm > 0 ? m : &least, nm, n, nm <= 0) == PA_SCHED_LOST) p->code = PA_VEC_LOST;
   }
   if (p->code != PA_VEC_OK) { free(m); m = NULL; }
+  p->code = ended_as(i, p->code, p->way != WAY_COPIES && (p->planned || p->launched || p->queued), p->code != PA_VEC_OK || failed >= 0);
   if (p->code != PA_VEC_LOST) stress_point();
   switch (p->code) {
     case PA_VEC_OK:
@@ -2840,6 +2914,14 @@ static void parts_teach(body_job *j, const body_part *p, int np, int64_t back) {
   pthread_mutex_unlock(&load_mu);
 }
 static __thread int behind_launch;   /* whether this thread's last loop waited for a launch */
+void pa_x_vec_second_end(void *given);   /* (rt/c/pa68vec_look_loops.h) */
+/* a loop leaves the layer with r: a loss that was told and that it has not met itself.  What its first iterations gave may have lain there, so the host has the whole loop */
+static int loop_leaves(int r, pa_dpar_for_args *a, void *row, const void *desc, int64_t **marks, turn_record *turn, void **given) {
+  unsigned lost = told_and_unmet(); if (!lost) return r;
+  if (r != -1) { if (turn->on) { pa_x_vec_turn(turn, 0, clock_ns(), 0, 0); turn->on = 0; } host_row(a, row, desc, 0); }
+  free(*marks); *marks = NULL; if (*given) { pa_x_vec_second_end(*given); *given = NULL; }   /* (no device has given anything) */
+  met_losses(lost, -1); return -1;
+}
 static int vec_body(void *args, const pa_vecbody *dev, int64_t done, double ns_each, void *row, const void *desc, int64_t **marks, int64_t *count, turn_record *turn, void **given) {
   *marks = NULL; *count = done; const double t0 = (double)((const int64_t *)(const void *)turn)[1] * 1e-9; memset(turn, 0, sizeof *turn);   /* (t0: the offer) */
   pa_dpar_for_args *a = (pa_dpar_for_args *)args;
@@ -2916,8 +2998,10 @@ static int vec_body(void *args, const pa_vecbody *dev, int64_t done, double ns_e
 /* (V8a's review, F5) counted while it is in the layer, as an offer is: a run that a failure of another task ends then says so in
    the last line of the scheduler's log, whose judge knows by it that the lines of this one are cut */
 int pa_x_vec_body(void *args, const pa_vecbody *dev, int64_t done, double ns_each, void *row, const void *desc, int64_t **marks, int64_t *count, void *turn, void **given) {
-  if (verbose_level < 2) return vec_body(args, dev, done, ns_each, row, desc, marks, count, turn, given);
-  atomic_fetch_add(&in_flight, 1); int r = vec_body(args, dev, done, ns_each, row, desc, marks, count, turn, given); atomic_fetch_sub(&in_flight, 1); return r;
+  if (verbose_level >= 2) atomic_fetch_add(&in_flight, 1);
+  int r = loop_leaves(vec_body(args, dev, done, ns_each, row, desc, marks, count, turn, given), args, row, desc, marks, turn, given);
+  if (verbose_level >= 2) atomic_fetch_sub(&in_flight, 1);
+  return r;
 }
 /* the end of every collection, also while an offer waits (counted: tests/tools/vec-check.py reads that the waiting thread
    did not hold a collection up) */
@@ -2953,6 +3037,7 @@ static void report(void) {
   snprintf(b, sizeof b, "pa68 vec: the list %s (from %s)", list_text, getenv("PA68_VEC") ? "PA68_VEC" : "--vec"); say(b);
   if (!atomic_load(&published)) { say("pa68 vec: the devices were not attached when the program ended"); return; }
   for (int i = 0; i < nnotes; i++) { snprintf(b, sizeof b, "pa68 vec: %s", notes[i]); say(b); }
+  if (nnotes_out) { snprintf(b, sizeof b, "pa68 vec: %d notes like these are left out", nnotes_out); say(b); }
   for (int i = 0; i < ndevices; i++) {
     pa_vec_device *d = &devices[i];
     snprintf(b, sizeof b, "pa68 vec: device %s %d \"%s\" (%s, uuid %s, by %s): %s%s", d->library, d->ordinal, pa_vec_get_text(&d->rec, "name", "?"),

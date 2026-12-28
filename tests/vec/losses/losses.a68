@@ -1,0 +1,25 @@
+COMMENT losses.a68: each way that work goes to a device, for tests/tools/losses-check.py, which loses the device behind every call of the driver.  WORK
+  names the way (getenv).  Every row is read and printed behind the work, results and operands alike, so that a value from a lost device shows COMMENT
+ACCESS ROWS, PARALLEL
+BEGIN
+  STRING work = getenv ("WORK"); INT n = 40000;
+  PURE PROC total = ([] REAL r) REAL: BEGIN REAL s := 0.0; FOR i TO UPB r DO s +:= r[i] OD; s END;
+  PROC told = (STRING w, [] REAL r) VOID: print ((w, " ", fixed (total (r), 0, 1), " ", fixed (r[UPB r OVER 2], 0, 2), newline));
+  VEC [1 : n] REAL a, r; FOR i TO n DO a[i] := i OD;
+  IF work = "rows" THEN   # operations of the library: where the rows lie, in pieces, or divided with the host #
+    r := a + a; told ("rows", r); r := a * 0.5; told ("rows", r)
+  ELIF work = "sum" THEN   # a value alone comes home #
+    REAL s := 0.0; TO 2 DO s +:= sum_real (a) OD; print (("sum ", fixed (s, 0, 1), newline))
+  ELIF work = "loop" THEN   # a loop; the second reads what the first gave #
+    r := DPAR FOR i TO n DO a[i] * 2.0 OD; told ("loop", r); r := DPAR FOR i TO n DO a[i] + r[i] OD; told ("loop", r)
+  ELIF work = "marks" THEN   # iterations that the device gives back #
+    FOR i BY 4000 TO n DO a[i] := -1.0 OD; r := DPAR FOR i TO n DO (a[i] < 0.0 | ENTIER 1.0e10 * 1.0 | sqrt (a[i])) OD; told ("marks", r)
+  ELIF work = "heap" THEN   # a loop over a row of the heap, which is copied #
+    REF [] REAL h = HEAP [1 : n] REAL; FOR i TO n DO h[i] := i OD;
+    TO 2 DO REF [] REAL q = HEAP [1 : n] REAL; q := DPAR FOR i TO n DO h[i] * 2.0 OD; told ("heap", q) OD; told ("heap", h)
+  ELIF work = "tasks" THEN   # some tasks give work to the device while others read what it computed #
+    r := a + a;
+    [] REAL got = DPAR FOR j TO 6 DO (ODD j | total (r) | VEC [1 : n] REAL u; u := DPAR FOR i TO n DO i * 0.5 * j OD; u[n] + u[1]) OD; told ("tasks", got); told ("row", r)
+  ELSE print (("no such work", newline)) FI;
+  told ("operand", a)
+END

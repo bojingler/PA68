@@ -109,6 +109,78 @@ static void part_records(void) {
   printf("vec_sim_test: records: two devices, keys and states no release knows skipped, a device set aside, two files refused, a library that does not load; lies announced and found out\n");
 }
 
+/* what a person gives beside what was found (spec/vec.md 6.4): it takes away and never adds.  A key, its value found with its state, the value given; the value that counts, and
+   whether the one given would add */
+/* the values of a facts' file that is not taken (pa_vec_read_given): what takes away is read from a file of any version, whole or damaged, and what is passed over is told */
+static char told[2000];
+static void tell(const char *line) { snprintf(told + strlen(told), sizeof told - strlen(told), "%s|", line); }
+static void part_carried(void) {
+  static const struct { const char *what, *text; int yields; const char *given, *says; } w[] = {
+    { "an older file", "pa68 device record 1\n[device]\nuuid = 00000000000000000000000000000001 [asked]\npa68.version = 0.0.1 [verified]\nbinary64 = native [verified]\nbinary64 = none [given]\nmemory.total = 8G [asked]\n"
+      "memory.total = 1G [given]\nrate.binary64 = 7 [given]\nlimits.launch_time = 0 [given]\nstate.measured_with = pa68devices 0.0.1 [measured]\n", 1, "binary64=none memory.total=1073741824 ", "" },
+    { "keys of another version, a value of no kind, what is never given", "pa68 device record 1\n[device]\nfp99 = no [given]\nbinary64 = maybe [given]\ndriver.version = 7 [given]\nbinary32.div = approximate [given]\nstate.measured_with = x [measured]\n", 1,
+      "binary32.div=approximate ", "fp99 = no, given by hand, is passed over: this version knows no such key|binary64 = maybe, given by hand, is passed over: it is no value of that key|driver.version = 7, given by hand, is passed over: that is found, and never given|" },
+    { "cut behind a line", "pa68 device record 1\n[device]\nbinary64 = none [given]\nmemory.total = 8G [asked]\n", 0, "binary64=none ", "" },
+    { "cut within a line", "pa68 device record 1\n[device]\nbinary64 = none [given]\nmemory.total = 1G [giv", 0, "binary64=none ", "" },
+    { "cut within the last line", "pa68 device record 1\n[device]\nshared.zero = no [given]\nstate.measured_with = pa68devices 0.0.1 [mea", 0, "shared.zero=no ", "" },
+    { "another format", "pa68 device record 9\n[device]\nshared.renew = no [given]\nstate.measured_with = x [measured]\n", 0, "shared.renew=no ", "" },
+    { "no text at all", "\001\002\003", 0, "", "" }, { "empty", "", -1, "", "" },
+    { "another device's", "pa68 device record 1\n[device]\nbinary32.div = approximate [given]\nuuid = 00000000000000000000000000000002 [asked]\nbinary64 = none [given]\nstate.measured_with = x [measured]\n", 1, "",
+      "the file is another device's: nothing that is given there is taken over|" } };
+  for (size_t i = 0; i < sizeof w / sizeof w[0]; i++) {
+    char path[512], got[400] = ""; snprintf(path, sizeof path, "%s", record("old.rec", w[i].text)); pa_vec_record r; memset(&r, 0, sizeof r); told[0] = 0;
+    int y = pa_vec_read_given(path, "00000000000000000000000000000001", &r, tell);
+    for (int g = 0; g < r.ngiven; g++) snprintf(got + strlen(got), sizeof got - strlen(got), "%s=%s ", pa_vec_keys[r.given_key[g]].name, r.given_value[g]);
+    CHECK(y == w[i].yields && !strcmp(got, w[i].given) && !strcmp(told, w[i].says), "%s: %d, given %s, told %s", w[i].what, y, got, told);
+  }
+  pa_vec_record r; memset(&r, 0, sizeof r); CHECK(pa_vec_read_given("/nonexistent/x.record", NULL, &r, NULL) == -1 && r.ngiven == 0, "a file that is not there: %d", r.ngiven);
+}
+static void part_given(void) {
+  static const struct { const char *key, *found; int state; const char *given, *counts; int beyond; } w[] = {
+    { "binary64", "none", PA_VF_VERIFIED, "native", "none", 1 }, { "binary64", "native", PA_VF_VERIFIED, "none", "none", 0 }, { "binary64", "native", PA_VF_VERIFIED, "native", "native", 0 },
+    { "binary64", "emulated", PA_VF_VERIFIED, "native", "emulated", 1 }, { "binary64", "native", PA_VF_VERIFIED, "emulated", "emulated", 0 },
+    { "binary64", "native", PA_VF_ASKED, "none", "none", 0 }, { "binary64", "none", PA_VF_ASKED, "native", "none", 1 },   /* (an announcement keeps its state: no verification stands behind it, given or not) */
+    { "binary32.div", "approximate", PA_VF_VERIFIED, "correct", "approximate", 1 }, { "binary32.div", "correct", PA_VF_VERIFIED, "approximate", "approximate", 0 },
+    { "binary64.sqrt", "approximate", PA_VF_VERIFIED, "correct", "approximate", 1 }, { "binary32.sqrt", "correct", PA_VF_VERIFIED, "approximate", "approximate", 0 },
+    { "binary32.round", "other", PA_VF_VERIFIED, "nearest", "other", 1 }, { "binary32.round", "nearest", PA_VF_VERIFIED, "other", "other", 0 },
+    { "binary32.denormals", "no", PA_VF_VERIFIED, "yes", "no", 1 }, { "binary32.denormals", "yes", PA_VF_VERIFIED, "no", "no", 0 },
+    { "binary32.contract", "yes", PA_VF_VERIFIED, "no", "yes", 1 }, { "binary32.contract", "no", PA_VF_VERIFIED, "yes", "yes", 0 },   /* (yes is the fault here) */
+    { "shared.zero", "no", PA_VF_VERIFIED, "yes", "no", 1 }, { "shared.renew", "no", PA_VF_VERIFIED, "yes", "no", 1 }, { "shared.renew", "yes", PA_VF_VERIFIED, "no", "no", 0 },
+    { "memory.unified", "no", PA_VF_ASKED, "yes", "no", 1 }, { "memory.unified", "yes", PA_VF_VERIFIED, "no", "no", 0 },
+    { "memory.kinds", "M0", PA_VF_VERIFIED, "M0,M2", "M0", 1 }, { "memory.kinds", "M0,M2", PA_VF_VERIFIED, "M0", "M0", 0 }, { "memory.kinds", "M0,M2", PA_VF_VERIFIED, "M2,M3", "M2", 1 },
+    { "memory.kinds", "M0", PA_VF_VERIFIED, "M2", "", 1 },
+    { "memory.total", "8G", PA_VF_ASKED, "64G", "8589934592", 1 }, { "memory.total", "8G", PA_VF_ASKED, "1G", "1073741824", 0 }, { "memory.free", "6G", PA_VF_ASKED, "7G", "6442450944", 1 },
+    { "binary64", NULL, 0, "native", "", 1 }, { "memory.total", NULL, 0, "64G", "", 1 } };
+  int n = (int)(sizeof w / sizeof w[0]);
+  for (int i = 0; i < n; i++) {
+    pa_vec_record r; memset(&r, 0, sizeof r); int k = pa_vec_key_index(w[i].key); char v[PA_VEC_VALUE]; const char *g;
+    if (w[i].found) CHECK(pa_vec_set(&r, k, w[i].found, w[i].state), "%s = %s is of its key", w[i].key, w[i].found);
+    CHECK(pa_vec_give(&r, k, "nothing of a kind, and of no key") == 0, "%s: a value that is none of its key's", w[i].key);
+    CHECK(pa_vec_give(&r, k, w[i].given) && pa_vec_give(&r, k, w[i].given) && r.ngiven == 1, "%s given twice is noted once: %d", w[i].key, r.ngiven);
+    int beyond = pa_vec_least(&r, k, v); g = pa_vec_given(&r, k);
+    CHECK(!strcmp(v, w[i].counts) && beyond == w[i].beyond, "%s found %s, given %s: %s counts%s", w[i].key, w[i].found ? w[i].found : "nowhere", w[i].given, v, beyond ? ", the given one would add" : "");
+    CHECK(g && r.state[k] == (w[i].found ? w[i].state : PA_VF_ABSENT), "%s: what was found stands beside what is given (state %d)", w[i].key, r.state[k]);
+    /* written and read again it is the same record */
+    char path[512]; snprintf(path, sizeof path, "%s", record("given.rec", "")); FILE *f = fopen(path, "w"); fprintf(f, "pa68 device record 1\n"); pa_vec_write_record(f, &r, "[device]"); fclose(f);
+    pa_vec_record q[1]; int m = pa_vec_read_records(path, q, 1, NULL, 0, NULL);
+    CHECK(m == 1 && q[0].ngiven == 1 && q[0].state[k] == r.state[k] && !strcmp(pa_vec_given(&q[0], k), g) && !strcmp(q[0].value[k], r.value[k]), "%s written and read again: %d, %d given", w[i].key, m, m == 1 ? q[0].ngiven : -1);
+  }
+  /* a rate, a granule and the bound on a launch's time change time: what is given for them counts */
+  static const char *const free_keys[] = { "rate.binary64", "shared.granule", "shared.min_shared", "limits.launch_time", "shared.move_in_bw" };
+  for (int i = 0; i < 5; i++) {
+    pa_vec_record r; memset(&r, 0, sizeof r); int k = pa_vec_key_index(free_keys[i]); pa_vec_set(&r, k, "1", PA_VF_MEASURED);
+    CHECK(pa_vec_give(&r, k, "7") && r.ngiven == 0 && !strcmp(r.value[k], "7") && r.state[k] == PA_VF_GIVEN, "%s takes the value given: %s", free_keys[i], r.value[k]);
+  }
+  /* what is found and never given: not by the routine, and a line of a file that says so is passed over and told */
+  static const char *const never[] = { "uuid", "kind", "driver.version", "backend.version", "pa68.version", "state.verification", "state.set_aside", "state.measured_with", "int128", "fp8", "fp4", "memory.largest", "limits.work_group" };
+  for (size_t i = 0; i < sizeof never / sizeof never[0]; i++) {
+    pa_vec_record r; memset(&r, 0, sizeof r); int k = pa_vec_key_index(never[i]);
+    CHECK(k >= 0 && !pa_vec_giveable(k) && !pa_vec_give(&r, k, "1") && r.ngiven == 0 && r.state[k] == PA_VF_ABSENT, "%s is never given", never[i]);
+  }
+  part_carried();
+  printf("vec_sim_test: given: %d values beside what was found, taken away or not used; those of time taken as they are\n", n);
+}
+
 static void part_shared(void) {
   pa_vec_device d[2]; int found = 0;
   pa_vec_sim_backend.attach(record("m2.rec", "pa68 device record 1\n[device]\nname = m2\nmemory.kinds = M0,M2\nmemory.total = 16M\nsim.shared_limit = 3M\nsim.map_fail = 2\n"), d, 2, &found);
@@ -450,7 +522,7 @@ int main(void) {
   snprintf(dir, sizeof dir, "%s/vec_sim_test.XXXXXX", getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp");
   if (!mkdtemp(dir)) { perror("mkdtemp"); return 2; }
   struct sigaction sa; memset(&sa, 0, sizeof sa); sa.sa_sigaction = on_segv; sa.sa_flags = SA_SIGINFO; sigemptyset(&sa.sa_mask); sigaction(SIGSEGV, &sa, NULL);
-  part_records();
+  part_records(); part_given();
   part_shared();
   part_residency();
   part_word();
