@@ -1,0 +1,46 @@
+COMMENT operand_steps - the three steps in which the operator of a formula is identified (Foundation 2.13.4.1): every operand as it stands, one operand qualified, both.
+  Within a step the nearer range comes first, and a nearer operator hides one of which it is not independent from every step (RR 7.2.1.a).  Operators in three
+  ranges, those of the standard environment outermost; texts and the identifiers of standard routines, also in one operand COMMENT
+BEGIN
+  MODE Fn = PURE PROC (REAL) REAL, Any = PROC (REAL) REAL;
+  BOOL yes := TRUE, no := FALSE; INT k := 1, calls := 0; Fn g = (REAL x) REAL: x; PRIO WITH = 5;
+  PROC show = (INT x) VOID: print ((whole (x, 0), " "));
+  # one operand: as it stands from the outermost range, before one that needs it qualified, in whatever nearer range #
+  BEGIN OP WITH = (Any a) INT: 1;
+        BEGIN OP WITH = (Fn a) INT: 2;
+              BEGIN OP WITH = (INT a) INT: 3;
+                    show (WITH (yes | g | (REAL x) REAL: (calls +:= 1; x))); show (WITH (k | g, sqrt | (REAL x) REAL: (calls +:= 1; x))); show (WITH (yes | g | sqrt)); show (WITH g); show (WITH k)
+              END
+        END
+  END;
+  print (new_line);
+  # with the identifier and the text both qualified in one operand; the value is the alternative that is chosen #
+  BEGIN OP WITH = (Fn a) INT: ROUND a (16.0);
+        show (WITH (k | g, sqrt | (REAL x) REAL: x + 1.0)); show (WITH (k + 1 | g, sqrt | (REAL x) REAL: x + 1.0)); show (WITH (k + 2 | g, sqrt | (REAL x) REAL: x + 1.0))
+  END;
+  print (new_line);
+  # two operands, the three steps in three ranges, in every order of the ranges #
+  BEGIN OP WITH = (Any a, b) INT: 1; BEGIN OP WITH = (Any a, Fn b) INT: 2; BEGIN OP WITH = (Fn a, b) INT: 3; show ((yes | g | sqrt) WITH (no | (REAL x) REAL: x | g)); show (g WITH g) END END END;
+  BEGIN OP WITH = (Fn a, b) INT: 3; BEGIN OP WITH = (Any a, Fn b) INT: 2; BEGIN OP WITH = (Any a, b) INT: 1; show ((yes | g | sqrt) WITH (no | (REAL x) REAL: x | g)); show ((yes | g | sqrt) WITH g) END END END;
+  BEGIN OP WITH = (Any a, Fn b) INT: 2; BEGIN OP WITH = (Fn a, b) INT: 3; BEGIN OP WITH = (INT a, Fn b) INT: 4; show ((yes | g | sqrt) WITH (no | (REAL x) REAL: x | g)); show (g WITH (no | sqrt | g)); show (k WITH (no | sqrt | g)) END END END;
+  BEGIN OP WITH = (Fn a, b) INT: 3; BEGIN OP WITH = (Any a, INT b) INT: 2; BEGIN OP WITH = (INT a, b) INT: 1; show ((yes | g | sqrt) WITH (no | (REAL x) REAL: x | g)); show ((yes | g | sqrt) WITH k) END END END;
+  print (new_line);
+  # one operand needs it, the other is no routine #
+  BEGIN OP WITH = (Fn a, INT b) INT: 1; BEGIN OP WITH = (Any a, REAL b) INT: 2; show ((yes | g | sqrt) WITH k); show ((yes | g | sqrt) WITH 1.0); show (g WITH k) END END;
+  # hidden: a nearer operator that does not apply, and is not independent of the one that would, takes that one out of every step #
+  BEGIN OP WITH = (UNION (Any, INT) a) INT: 1; BEGIN OP WITH = (UNION (INT, CHAR) a) INT: 2, WITH = (Fn a) INT: 3; show (WITH (yes | g | sqrt)) END END;
+  BEGIN OP WITH = (UNION (Any, INT) a, Fn b) INT: 1; BEGIN OP WITH = (UNION (INT, CHAR) a, Fn b) INT: 2, WITH = (Fn a, Any b) INT: 3; show ((yes | g | sqrt) WITH (yes | g | sqrt)) END END;
+  print (new_line);
+  # the operators of the standard environment are declared in the outermost range: one that takes the operand as it stands comes first, unless a nearer one hides it #
+  BEGIN MODE Num = PURE PROC REAL; Num p = REAL: 1.0;
+        OP + = (Fn a, INT b) INT: 7; show ((yes | g | sqrt) + 1); show (ROUND ((yes | p | REAL: 2.0) + 3.0));
+        BEGIN OP + = (Num a, REAL b) INT: 8; show ((yes | p | REAL: 2.0) + 3.0) END
+  END;
+  # no operator, but a position that no mode is required in: the primary of a call.  Relaxing comes before qualifying #
+  show (ROUND (no | g | (REAL x) REAL: (calls +:= 1; x + 1.0)) (4.0)); show (calls); print (new_line);
+  # where two would tie, one that takes both as they stand is identified all the same, and a cast of either operand parts them #
+  BEGIN OP WITH = (Any a, b) INT: 9; BEGIN OP WITH = (Any a, Fn b) INT: 1, WITH = (Fn a, Any b) INT: 2; show ((yes | g | sqrt) WITH (yes | g | sin)) END END;
+  BEGIN OP WITH = (Any a, Fn b) INT: 1; BEGIN OP WITH = (Fn a, Any b) INT: 2; BEGIN OP WITH = (Fn a, b) INT: 3;
+        show (Any (yes | g | sqrt) WITH (yes | g | sin)); show ((yes | g | sqrt) WITH Any (yes | g | sin)); show (Fn (yes | g | sqrt) WITH Any (yes | g | sin)); show (Fn (yes | g | sqrt) WITH Fn (yes | g | sin)) END END END;
+  print (new_line)
+END

@@ -1,0 +1,16 @@
+COMMENT fail_operand_ties - one operator needs the first operand qualified and another the second: neither is admitted, and the ranges in which they are declared
+  decide nothing (E-MODE-5, Foundation 2.13.4.1), also where a further operator would take both operands qualified, in whichever of the ranges.  The identifier of a
+  standard routine is treated as a text is COMMENT
+BEGIN
+  MODE Fn = PURE PROC (REAL) REAL, Any = PROC (REAL) REAL;
+  BOOL yes = TRUE; Fn g = (REAL x) REAL: x; PRIO WITH = 5;
+  BEGIN OP WITH = (Any a, Fn b) INT: 1, WITH = (Fn a, Any b) INT: 2, WITH = (Fn a, b) INT: 3; INT i = (yes | g | sqrt) WITH (yes | g | sin); SKIP END;
+  # the three in three ranges, in every order #
+  BEGIN OP WITH = (Any a, Fn b) INT: 1; BEGIN OP WITH = (Fn a, Any b) INT: 2; BEGIN OP WITH = (Fn a, b) INT: 3; INT i = (yes | g | sqrt) WITH (yes | (REAL x) REAL: x | g); SKIP END END END;
+  BEGIN OP WITH = (Any a, Fn b) INT: 1; BEGIN OP WITH = (Fn a, b) INT: 3; BEGIN OP WITH = (Fn a, Any b) INT: 2; INT i = (yes | g | sqrt) WITH (yes | (REAL x) REAL: x | g); SKIP END END END;
+  BEGIN OP WITH = (Fn a, Any b) INT: 2; BEGIN OP WITH = (Any a, Fn b) INT: 1; BEGIN OP WITH = (Fn a, b) INT: 3; INT i = (yes | g | sqrt) WITH (yes | (REAL x) REAL: x | g); SKIP END END END;
+  BEGIN OP WITH = (Fn a, Any b) INT: 2; BEGIN OP WITH = (Fn a, b) INT: 3; BEGIN OP WITH = (Any a, Fn b) INT: 1; INT i = (yes | g | sqrt) WITH (yes | (REAL x) REAL: x | g); SKIP END END END;
+  BEGIN OP WITH = (Fn a, b) INT: 3; BEGIN OP WITH = (Any a, Fn b) INT: 1; BEGIN OP WITH = (Fn a, Any b) INT: 2; INT i = (yes | g | sqrt) WITH (yes | (REAL x) REAL: x | g); SKIP END END END;
+  BEGIN OP WITH = (Fn a, b) INT: 3; BEGIN OP WITH = (Fn a, Any b) INT: 2; BEGIN OP WITH = (Any a, Fn b) INT: 1; INT i = (yes | g | sqrt) WITH (yes | (REAL x) REAL: x | g); SKIP END END END;
+  SKIP
+END

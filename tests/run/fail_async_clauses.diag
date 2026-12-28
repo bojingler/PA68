@@ -1,0 +1,32 @@
+fail_async_clauses.a68:6:21: error E-MODE-110: VOID cannot be coerced to INT in a strong position
+fail_async_clauses.a68:6:62: error E-MODE-110: VOID cannot be coerced to INT in a strong position
+fail_async_clauses.a68:6:104: error E-MODE-110: VOID cannot be coerced to INT in a strong position
+fail_async_clauses.a68:6:137: error E-MODE-110: VOID cannot be coerced to [] INT in a strong position
+fail_async_clauses.a68:8:26: error E-MODE-110: VOID cannot be coerced to INT in a strong position
+fail_async_clauses.a68:8:70: error E-MODE-110: VOID cannot be coerced to [] INT in a strong position
+fail_async_clauses.a68:10:22: error E-MODE-130: a collateral clause cannot yield INT
+fail_async_clauses.a68:10:54: error E-MODE-130: a collateral clause cannot yield REAL
+fail_async_clauses.a68:10:88: error E-MODE-130: a collateral clause cannot yield BOOL
+fail_async_clauses.a68:10:135: error E-MODE-130: a collateral clause cannot yield UNION (INT, CHAR)
+fail_async_clauses.a68:10:177: error E-MODE-130: a collateral clause cannot yield PURE PROC (INT) INT
+fail_async_clauses.a68:11:21: error E-MODE-118: an empty display needs a strong row position
+fail_async_clauses.a68:11:58: error E-MODE-129: structure display with 3 units for STRUCT (INT p, INT q)
+fail_async_clauses.a68:11:101: error E-MODE-130: a collateral clause cannot yield INT
+fail_async_clauses.a68:13:3: error E-EFF-7: ASYNC needs a strong position of a FUT mode
+fail_async_clauses.a68:13:26: error E-EFF-7: ASYNC needs a strong position of a FUT mode
+fail_async_clauses.a68:13:59: error E-EFF-7: ASYNC needs a strong position of a FUT mode
+fail_async_clauses.a68:13:88: error E-EFF-7: ASYNC needs a strong position of a FUT mode
+fail_async_clauses.a68:13:100: error E-MODE-128: a collateral clause needs a strong position with a required mode
+fail_async_clauses.a68:13:107: error E-EFF-7: ASYNC needs a strong position of a FUT mode
+fail_async_clauses.a68:13:118: error E-EFF-7: DPAR FOR needs a strong position of a row mode
+fail_async_clauses.a68:15:76: error E-EFF-1: n is captured by value (rule C2): inside ASYNC it is not a name
+fail_async_clauses.a68:15:75: error E-MODE-113: no alternative can be coerced to INT in a meek position
+fail_async_clauses.a68:8:26: error E-EFF-5: PAR inside ASYNC
+fail_async_clauses.a68:8:70: error E-EFF-5: PAR inside ASYNC
+fail_async_clauses.a68:13:100: error E-EFF-6: the result of DPAR, ?, is not shareable
+fail_async_clauses.a68:15:24: error E-CAP-1: free identifier count is an unqualified routine
+fail_async_clauses.a68:15:24: error E-EFF-4: call of a routine of mode PROC INT, not PURE PROC, inside ASYNC
+fail_async_clauses.a68:15:129: error E-CAP-1: free identifier count is an unqualified routine
+fail_async_clauses.a68:15:129: error E-EFF-4: call of a routine of mode PROC INT, not PURE PROC, inside ASYNC
+fail_async_clauses.a68:15:172: error E-CAP-1: free identifier count is an unqualified routine
+fail_async_clauses.a68:15:172: error E-EFF-4: call of a routine of mode PROC INT, not PURE PROC, inside ASYNC

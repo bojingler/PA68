@@ -1,0 +1,15 @@
+COMMENT rowed_units - what is rowed stands in a strong position of the mode of the elements (Foundation 6.2, 6.3; RR 6.6.1.a), in one step or in several: a routine text there
+  is a pure one, and the identifier of a standard routine is qualified.  The row has one routine, a call of which yields what a call of the unit yields COMMENT
+BEGIN
+  MODE Fn = PURE PROC (REAL) REAL;
+  PROC show = (STRING what, INT count, REAL x, y) VOID: print ((what, " ", whole (count, 0), " ", fixed (x, 0, 2), " ", fixed (y, 0, 2), new_line));
+  [] Fn a = sqrt, b = (REAL x) REAL: x + 1.0; show ("sources", UPB a + UPB b, a[1] (16.0), b[1] (16.0));
+  [, ] Fn c = sqrt, d = ((REAL x) REAL: x + 2.0); show ("two steps", 2 UPB c + 1 UPB d, c[1, 1] (16.0), d[1, 1] (16.0));
+  FLEX [1 : 0] Fn e := sqrt; REAL first = e[1] (16.0); e := (REAL x) REAL: x + 3.0; show ("flexible", UPB e, first, e[1] (16.0));
+  PROC take = ([] Fn f) REAL: f[UPB f] (16.0); show ("parameters", 1, take (sqrt), take ((REAL x) REAL: x + 4.0));
+  PROC p = [] Fn: sqrt, q = [] Fn: (REAL x) REAL: x + 5.0; show ("results", 1, p[1] (16.0), q[1] (16.0));
+  STRUCT ([1 : 1] Fn f, g) s := (sqrt, (REAL x) REAL: x + 6.0); show ("fields", UPB f OF s, (f OF s)[1] (16.0), (g OF s)[1] (16.0));
+  [] Fn h = (TRUE | sqrt | (a[1], b[1])), i = (FALSE | (a[1], b[1]) | (REAL x) REAL: x + 7.0); show ("alternatives", UPB h, h[1] (16.0), i[1] (16.0));
+  [] [] Fn j = (sqrt, (REAL x) REAL: x + 8.0); show ("units of a display", UPB j[1], j[1][1] (16.0), j[2][1] (16.0));
+  FUT [] Fn k = ASYNC (sqrt); [] [] Fn l = DPAR ((REAL x) REAL: x + 9.0, sqrt); show ("bodies", UPB l, (AWAIT k)[1] (16.0), l[1][1] (16.0))
+END

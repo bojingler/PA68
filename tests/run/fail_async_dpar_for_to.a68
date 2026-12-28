@@ -1,0 +1,8 @@
+COMMENT fail_async_dpar_for_to - the same for the TO unit of a DPAR FOR after ASYNC COMMENT
+BEGIN
+  [] INT row = (1, 2, 3); INT k := 4; 
+  FUT [] INT f = ASYNC DPAR FOR i TO row[k] DO i OD;
+  print (("made", new_line)); k := 1;
+  print (whole (UPB AWAIT f, 0));
+  print (("never", new_line))
+END

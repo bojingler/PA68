@@ -1,0 +1,19 @@
+COMMENT async_enquiry - the whole clause after ASYNC is the body (Foundation 5.8, 5.3.1): what the enquiry of a choice, the units of a display and the
+  FROM, BY and TO units of a DPAR FOR apply is captured when the future is made, as what every other part applies, so that an assignation
+  before the AWAIT changes nothing.  A choice that the creating task is to make is written around the ASYNC COMMENT
+BEGIN
+  BOOL yes := TRUE; INT k := 2, n := 10; UNION (INT, CHAR) u := 7; [1 : 3] INT row := (4, 5, 6);
+  PURE PROC past = (INT i) BOOL: i > 5;
+  FUT INT a = ASYNC IF yes THEN 1 ELSE 2 FI, b = ASYNC (NOT yes | 1 |: past (n) | 2 | 3), c = ASYNC CASE k IN 1, 2 OUT 3 ESAC, d = ASYNC (u | (INT i): i, (CHAR c): 0), e = ASYNC (row[k] > 4 | row[k + 1] | 0);
+  FUT [] INT f = ASYNC (n, row[k], k), g = ASYNC DPAR FOR i FROM k BY row[1] TO n DO i OD, h = ASYNC DPAR (n, k);
+  # the choice is made here, and the alternative that is not taken makes no future #
+  FUT INT i = IF yes THEN ASYNC (n) ELSE ASYNC (k) FI, j = CASE k IN ASYNC (1), ASYNC (yes | n + 2 | 0) OUT ASYNC (3) ESAC;
+  yes := FALSE; k := 1; n := 0; u := "x"; row := (0, 0, 0);
+  PROC show = (INT x) VOID: print ((" ", whole (x, 0))); PROC rows = ([] INT x) VOID: FOR i FROM LWB x TO UPB x DO show (x[i]) OD;
+  show (AWAIT a); show (AWAIT b); show (AWAIT c); show (AWAIT d); show (AWAIT e); print (new_line);
+  rows (AWAIT f); print (","); rows (AWAIT g); print (","); rows (AWAIT h); print (new_line);
+  show (AWAIT i); show (AWAIT j); print (new_line);
+  # a failure in any of these places is the future's, and nobody awaits these #
+  FUT INT p = ASYNC IF row[4] > 0 THEN 1 ELSE 2 FI, q = ASYNC (row[4] | 1, 2 | 3); FUT [] INT r = ASYNC (1, row[4]), s = ASYNC DPAR FOR i TO row[4] DO i OD;
+  print (("no failure of the creating task", new_line))
+END

@@ -1,0 +1,8 @@
+COMMENT fail_async_enquiry_united - the same for the enquiry of a conformity clause COMMENT
+BEGIN
+  [] INT row = (1, 2, 3); INT k := 4; PURE PROC pick = (INT i) UNION (INT, CHAR): row[i];
+  FUT INT f = ASYNC CASE pick (k) IN (INT i): i, (CHAR c): 0 ESAC;
+  print (("made", new_line)); k := 1;
+  print (whole (AWAIT f, 0));
+  print (("never", new_line))
+END

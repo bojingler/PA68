@@ -1,0 +1,4 @@
+fail_operand_purity.a68:9:44: error E-MODE-127: no declaration of operator WHICH applies to PURE PROC (INT) INT
+fail_operand_purity.a68:7:74: error E-PURE-1: free identifier calls of mode REF INT applied in a pure routine text
+fail_operand_purity.a68:8:73: error E-PURE-1: free identifier calls of mode REF INT applied in a pure routine text
+fail_operand_purity.a68:9:77: error E-PURE-1: free identifier calls of mode REF INT applied in a pure routine text

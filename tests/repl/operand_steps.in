@@ -1,0 +1,13 @@
+MODE Fn = PURE PROC (REAL) REAL
+BOOL yes = TRUE; Fn g = (REAL x) REAL: x; PRIO WITH = 5
+OP WHICH = (PROC (REAL) REAL a) INT: 1
+OP WHICH = (Fn a) INT: 2
+WHICH (yes | g | sqrt)
+WHICH g
+OP WITH = (Fn a, PROC (REAL) REAL b) INT: 4
+OP WITH = (PROC (REAL) REAL a, Fn b) INT: 5
+(yes | g | sqrt) WITH (yes | g | (REAL x) REAL: x)
+OP WITH = (Fn a, b) INT: 3
+(yes | g | sqrt) WITH (yes | g | sin)
+g WITH g
+PROC (REAL) REAL (g) WITH (yes | g | sin)

@@ -1,0 +1,2 @@
+fail_async_enquiry_case.a68:4:25: error F-bounds: index outside the bounds of the row in task main/ASYNC@fail_async_enquiry_case.a68:4:15
+fail_async_enquiry_case.a68:6:17: note: propagated through AWAIT

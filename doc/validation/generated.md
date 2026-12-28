@@ -34,7 +34,9 @@ A walk through the grammar with a table of symbols, so every program is well for
 - declarations of every plain mode, rows, flexible rows, structures, unions;
 - routines with names and routines as parameters, recursion, routine variables;
 - all choice clauses, loops, nested ranges;
-- priorities, operators and modes that an inner range declares again.
+- priorities, operators and modes that an inner range declares again;
+- in the profile `pa68`, every clause that may stand after `ASYNC`: closed clauses, choices with an enquiry that
+  declares, displays, `DPAR` and `DPAR FOR`.
 
 ### Why its programs end
 
@@ -457,6 +459,8 @@ engines alike.
 So `qualify-gen.py` works the verdict out by itself. It enumerates the derivations that Foundation 6.2, 6.3 and 2.13.4.1
 admit.
 
+For an operator it goes through the three steps of 2.13.4.1 as well. The two ways must come to one verdict.
+
 ### What stands in the position
 
 - routine texts, with an effect and without;
@@ -468,7 +472,7 @@ admit.
 
 - sources, parameters, units of displays, results, elements of rows, unions;
 - the bodies of `DPAR`, `DPAR FOR`, `ASYNC` and of a pure routine text;
-- operands of operators with one and two operands, declared in one range or two for `PROC`, `PURE PROC`, rows and unions;
+- operands of operators with one and two operands, declared in one to three ranges for `PROC`, `PURE PROC`, rows and unions;
 - the primary of a call and of a slice, and the source of a `PURE OP`.
 
 ### What is compared

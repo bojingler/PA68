@@ -1,0 +1,6 @@
+COMMENT fail_dpar_pack - one unit is no DPAR, in the bold style as in the brief one (Foundation 5.5, 1.6) COMMENT
+BEGIN
+  INT n = 5;
+  [] INT a = DPAR (n), b = DPAR BEGIN n END;
+  SKIP
+END

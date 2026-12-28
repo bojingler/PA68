@@ -1,0 +1,11 @@
+BOOL yes := TRUE; INT n := 4
+[] INT row = (1, 2, 3)
+FUT INT f = ASYNC IF yes THEN n ELSE 0 FI
+FUT [] INT g = ASYNC (n, n + 1)
+FUT INT h = ASYNC (row[n] | 1, 2 | 3)
+yes := FALSE; n := 0
+AWAIT f
+(AWAIT g)[2]
+AWAIT h
+AWAIT f + 1
+ASYNC IF yes THEN 1 ELSE 2 FI

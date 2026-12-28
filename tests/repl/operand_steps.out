@@ -1,0 +1,7 @@
+> > > > >                   +1
+>                   +2
+> > > input 9:1:18: error E-MODE-5: operator WITH is ambiguous: one declaration needs the first operand qualified by its position and takes the second as it stands, another the other way round (Foundation 2.13.4.1, 6.3); a cast says which mode an operand has
+> > input 10:1:18: error E-MODE-5: operator WITH is ambiguous: one declaration needs the first operand qualified by its position and takes the second as it stands, another the other way round (Foundation 2.13.4.1, 6.3); a cast says which mode an operand has
+>                   +3
+>                   +5
+> 

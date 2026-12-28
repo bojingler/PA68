@@ -1,0 +1,13 @@
+COMMENT async_access - an access clause is an enclosed clause and may be the clause after ASYNC (Foundation 5.8; Companion M 7.1): it yields the value of its own
+  enclosed clause, and is taken where every module it calls is invoked outside.  What the modules publicize is captured as everything else COMMENT
+BEGIN
+  MODULE Sizes = DEF PUB INT size = 3; PUB INT grown := 4; PUB PURE PROC times = (INT x) INT: x * size FED;
+  PROC rows = ([] INT x) VOID: (FOR i FROM LWB x TO UPB x DO print ((" ", whole (x[i], 0))) OD; print (new_line));
+  ACCESS Sizes
+  BEGIN
+    FUT INT a = ASYNC ACCESS Sizes (size + grown + times (2)), b = ASYNC (ACCESS Sizes (size + grown + times (2))), c = ASYNC ACCESS Sizes IF grown > 3 THEN size ELSE 0 FI;
+    FUT [] INT d = ASYNC ACCESS Sizes (size, grown), e = ASYNC ACCESS Sizes DPAR FOR i TO size DO times (i) OD; FUT INT f = ASYNC ACCESS Sizes ACCESS Sizes (grown - size);
+    grown := 0;
+    print ((" ", whole (AWAIT a, 0), " ", whole (AWAIT b, 0), " ", whole (AWAIT c, 0), " ", whole (AWAIT f, 0), new_line)); rows (AWAIT d); rows (AWAIT e)
+  END
+END

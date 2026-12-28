@@ -115,3 +115,4 @@ interface, vector storage and diagnostics.
 | How are programs generated? | [validation/generated.md](validation/generated.md) |
 | What are the engines compared with? | [validation/oracles.md](validation/oracles.md) |
 | Which tests hold the Foundation's test lists? | [testlists.md](testlists.md) |
+| Which hold those of the extensions' words, modes and clauses? | [testlists/extensions.md](testlists/extensions.md) |

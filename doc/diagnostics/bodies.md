@@ -12,6 +12,9 @@ and 6; [Purity](../purity.md) has the routines and operators of the standard pre
 
 Inside a body an identifier from outside is a *value*, taken when the body starts.
 
+After `ASYNC` the whole clause is the body: the condition of an `IF`, the enquiry of a `CASE` and the bounds of a
+`DPAR FOR` stand under the same rules.
+
 ## Jumps and identifiers
 
 ### `E-CAP-3`

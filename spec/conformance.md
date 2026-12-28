@@ -513,9 +513,10 @@ The scope, the warning and the refusal are the same with devices and without.
 | `PURE PROC` and `FUT` in the mode system: equivalence, well-formedness, placement (Foundation §2.13.1 to §2.13.3) | yes | below |
 | the declarer after `FUT` and the declarers of `PURE PROC` formal in every context (Foundation §2.13.1, Amendment 4) | yes | below |
 | relaxing in strong positions only, no coercion into `PURE PROC`, none out of `FUT` (Foundation §2.13.4) | yes | `E-MODE-3`; `f + 1.0` of a future is `E-MODE-127` |
-| a routine text qualified in every local strong position of a `PURE PROC` mode (Foundation §2.13.4, §6.2, Amendment 8) | yes | `tests/run/text_positions.a68`; below |
-| the identifier of an eligible standard routine qualified by its position (Foundation §6.3, Amendment 8) | yes | `tests/run/std_positions.a68`, `tests/run/fail_std_positions.a68`; every routine of the classification by `make check-purity`; below |
-| the preference of a derivation without relaxing (Foundation §2.13.4.1) | yes | a pure routine unites into the `PURE PROC` constituent; two operators of which neither has the preference are `E-MODE-5` (below) |
+| a routine text qualified in every local strong position of a `PURE PROC` mode (Foundation §2.13.4, §6.2, Amendments 8 and 9) | yes | `tests/run/text_positions.a68`, `tests/run/rowed_units.a68`; below |
+| the identifier of an eligible standard routine qualified by its position (Foundation §6.3, Amendments 8 and 9) | yes | `tests/run/std_positions.a68`, `tests/run/fail_std_positions.a68`; every routine of the classification by `make check-purity`; below |
+| the preference of a derivation without relaxing (Foundation §2.13.4.1) | yes | a pure routine unites into the `PURE PROC` constituent |
+| the operator of a formula in three steps: every operand as it stands, one operand qualified, both (Foundation §2.13.4.1, Amendment 9) | yes | `tests/run/operand_steps.a68`; two operators that qualify different operands are `E-MODE-5` (`tests/run/fail_operand_ties.a68`); below |
 | operator identification with qualified modes: no relaxing at a firm operand, relaxing in a strong alternative of a balanced operand (Foundation §2.13.5) | yes | the three applications of `APPLY` there come out as the section says |
 | the reference-distinguished operator families (Foundation §2.13.5.1) | otherwise | no check of its own: the Report's independence (`E-ID-7`) and hiding leave it nothing to find; `E-PURE-4` is never told, and needs no test (Foundation §10.3.1; manifest 12) |
 
@@ -543,12 +544,17 @@ is then not held to purity.
 - The places are those of a routine text, a unit that is rowed among them.
 - The message of `E-MODE-3` says which condition an identifier fails.
 
-#### Two operands with a text each
+#### The three steps for an operator
 
-- The operator that asks for the fewest qualified operands is identified.
-- Where one operator needs the first operand qualified and another the second, neither has the preference: `E-MODE-5`, in
-  one range or in two (`tests/run/fail_operands_by_position.a68`).
-- An operator that a nearer one hides (RR 7.2.1.a) takes no part (`tests/run/operands_by_position.a68`).
+A routine text and the name of a standard routine are treated alike.
+
+- An operator that takes every operand as it stands is identified first, in whatever range it is declared.
+- Then comes one that needs one operand qualified, then one that needs both. Within a step the nearer range decides.
+- Where one operator needs the first operand qualified and another the second, neither is admitted: `E-MODE-5`, in
+  whatever ranges, also beside an operator that takes both qualified.
+- An operator that a nearer one hides (RR 7.2.1.a) takes part in no step.
+
+`make check-qualify` compares generated cases with a model of the rule.
 
 #### Modes of futures that are refused
 
@@ -580,9 +586,31 @@ The mode after `FUT` and the parameters and the yield of a `PURE PROC` are defle
 | transput of a value with `FUT` or `PURE PROC` in its mode (Foundation §2.13.7) | yes | `E-MODE-4` |
 | the scope of a future: the newest scope among what it captures; its result checked when it is published (Foundation §2.13.8) | yes | `F-scope`; a routine made inside the body over a value the body holds is `F-scope` as the result |
 | `ASYNC`, `FUT`, `AWAIT` (Foundation §5.8, §5.9) | yes | captures at initiation; `AWAIT` twice yields one value |
+| the clause after `ASYNC`: any enclosed clause, strong in the mode of the future's value, the whole of it the body (Foundation §1.6, §5.8, Amendment 9) | yes | `tests/run/async_clauses.a68`, `tests/run/async_enquiry.a68`, `tests/run/fail_async_clauses.a68`; below |
 | the cancellation of a future that nothing can reach (Foundation §8.6 b) | chosen | the native and the interactive engine stop such a future; through C, and with `PA68_GC=off`, it runs until it ends or the program does (`doc/cabi/tasks.md`, “Futures that nothing reaches”); a program can tell only by the time it takes |
 | shutdown: running and pending futures cancelled, their failures dropped (Foundation §8.9) | yes | a failure of a future nobody awaited is dropped without a word, also with several workers |
 | the abandoned failures listed under `PA68_DIAGNOSTICS=verbose` (Foundation §8.9: an implementation may; O-3.5) | excluded | not in 1.0: the variable is not read, `W-abandoned-failure` is never issued |
+
+#### Which clause may stand after `ASYNC`
+
+- A closed clause, a conditional, a case and a conformity clause, a display and a vacuum, in the brief and in the bold
+  style, a `DPAR` and a `DPAR FOR`.
+- An access clause that invokes nothing (M §7.1; `tests/run/async_access.a68`).
+
+| Refused after `ASYNC` | Code |
+|---|---|
+| a loop clause | `E-MODE-110`: it is void |
+| a parallel clause | `E-MODE-110` and `E-EFF-5` |
+| two units or more where the mode is neither a row nor a structure | `E-MODE-130` |
+| an access clause that invokes a module | `E-EFF-9` |
+| every clause where the `ASYNC` is voided | `E-EFF-7` |
+
+#### The enquiry of such a clause
+
+The enquiry of a choice, the units of a display and the `FROM`, `BY` and `TO` of a `DPAR FOR` belong to the body. What
+they apply is captured when the future is made.
+
+A failure in them is the future's, and is met where the future is awaited (`tests/run/fail_async_enquiry.a68`).
 
 #### A future that nobody gave a computation
 
@@ -598,6 +626,7 @@ The tests are `tests/run/fail_await_*.a68` and `tests/run/future_skip.a68`.
 | Construct | Status | Where a program meets it |
 |---|---|---|
 | `DPAR` (Foundation §5.5): a row or a structure by the mode required, children by index | yes | in a void position `E-EFF-7` |
+| the brackets of a `DPAR`: `BEGIN` and `END` as well as the round ones (Foundation §1.6, Amendment 9) | yes | `tests/run/dpar_pack.a68`; one unit is `E-SYN-57` in both |
 | `DPAR FOR` (Foundation §5.6): a row `[1 : n]` | yes | without `TO` `E-SYN-36`, with `WHILE` `E-SYN-37`, a zero step `F-loop-step` |
 | `SNAPSHOT`, the capture rules C1 to C6 and the explicit capture list (Foundation §5.3) | yes | `E-CAP-1` to `E-CAP-5`, `E-EFF-1` |
 | the static prohibition list (Foundation §5.3.4) | yes | `E-CAP-1` to `E-CAP-5`, `E-EFF-1` to `E-EFF-8` (`tests/effects/rejected.a68`) |
@@ -775,14 +804,15 @@ A C function sees a row as a parameter (its elements, number and stride) or behi
 | Construct | Status | Where a program meets it |
 |---|---|---|
 | diagnostics as `FILE:LINE:COLUMN: error CODE: MESSAGE`, codes per family (O-2.1, O-2.4) | yes | `doc/diagnostics.md`, held to the sources by `make check-codes`; from the release 1.0.0-beta.1 on every code keeps its meaning, its class and its number (`tests/codes.frozen`) |
-| the tests that Foundation §10.3 lists for Amendments 2 to 8, Amendment 1's rule of Foundation §4.3 and category 4 of Foundation §10.4 (Foundation §10.2: requirements linked to their tests) | yes | `doc/testlists.md`, a row an item (below) |
+| the tests that Foundation §10.3 lists for Amendments 2 to 9, Amendment 1's rule of Foundation §4.3 and category 4 of Foundation §10.4 (Foundation §10.2: requirements linked to their tests) | yes | `doc/testlists.md`, a row an item (below) |
 | the statuses 0 to 3 and 70 to 72 (O-3.4) | yes | `doc/options.md`; the tools that dump a pass end with 3 where a text is refused, and a fault of the compiler's verifier is 70 |
 | the check set: `bounds`, `overflow`, `real` (O-4.1) | otherwise | those three names (below) |
 | the standard environment given with an option of its own | chosen | `--standard`; a unit of the standard environment given with `--prelude` is `E-MOD-16` |
 
 #### The Foundation's tests
 
-`doc/testlists.md` is held to the tests and to the targets that run them by `make check-testlists`.
+`doc/testlists.md`, with `doc/testlists/extensions.md`, is held to the tests and to the targets that run them by
+`make check-testlists`.
 
 The items no test can hold in PA/68, and where a test pins what differs from the Foundation's words, stand there as
 findings for the owner.

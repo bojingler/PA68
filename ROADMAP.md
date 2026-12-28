@@ -195,7 +195,7 @@ One to three lines each, what is open and where its details are. What has been d
   itself, is accepted as the body's result, where the same inside a routine is `F-scope` (D69). Its result is right: this
   stays.
 - [Beta 2] A mode whose bound is elaborated as a routine, declared outside an `ASYNC` clause or a pure text and
-  applied inside, is `E-EFF-100`; a `DPAR` unit that is a routine text, rowed where pure routines are wanted, `E-MODE-110`.
+  applied inside, is `E-EFF-100`.
 - [Beta 2] A packet compiled apart writes an identity whose source is a cast of a routine, or a clause that yields one, as
   a hole: compiled whole, the optimiser puts the routine in place, so `interface-check` differs
   (`tests/sep/second_names_cast`, `tests/sep/text_sources`).

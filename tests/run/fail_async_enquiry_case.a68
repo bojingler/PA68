@@ -1,0 +1,8 @@
+COMMENT fail_async_enquiry_case - the same for the enquiry of a case clause in the brief style COMMENT
+BEGIN
+  [] INT row = (1, 2, 3); INT k := 4; 
+  FUT INT f = ASYNC (row[k] | 1, 2 | 3);
+  print (("made", new_line)); k := 1;
+  print (whole (AWAIT f, 0));
+  print (("never", new_line))
+END

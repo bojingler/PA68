@@ -7,6 +7,9 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-28
 
+- **X282b**: the tests and the documents for Amendment 9. The compiler did what it says already; every item of the two
+  new test lists has its test. The generators write the clause after `ASYNC` in every form, and operators in up to three
+  ranges against a model of the three steps.
 - **X282a**: Amendment 9 of the Foundation, the owner's text: the clause after `ASYNC` is any enclosed clause and the whole of
   it the body, the brackets of `DPAR` may be `BEGIN` and `END`, a unit that is rowed is in a strong position of the
   elements' mode, and the operator of a formula is found in three steps where a position may qualify an operand.

@@ -1,0 +1,11 @@
+COMMENT fail_operand_revealed - two operators of which one needs the first operand qualified and the other the second (E-MODE-5, Foundation 2.13.4.1), revealed by one access
+  clause, by three with an operator that takes both qualified between them, and one revealed beside one of the block COMMENT
+BEGIN
+  MODE Fn = PURE PROC (REAL) REAL, Any = PROC (REAL) REAL;
+  PRIO WITH = 5; BOOL yes = TRUE; Fn g = (REAL x) REAL: x;
+  MODULE Strict = DEF PUB OP WITH = (Fn a, b) INT: 3 FED, First = DEF PUB OP WITH = (Fn a, Any b) INT: 4 FED, Second = DEF PUB OP WITH = (Any a, Fn b) INT: 5 FED;
+  INT i = ACCESS First, Second ((yes | g | sqrt) WITH (yes | g | sin));
+  INT j = ACCESS Second ACCESS Strict ACCESS First ((yes | g | sqrt) WITH (yes | g | sin));
+  INT k = ACCESS First BEGIN OP WITH = (Any a, Fn b) INT: 5; (yes | g | sqrt) WITH (yes | g | sin) END;
+  SKIP
+END

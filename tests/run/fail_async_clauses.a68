@@ -1,0 +1,17 @@
+COMMENT fail_async_clauses - what no future admits after ASYNC (Foundation 5.8), and what a body refuses in every part of the clause (5.3.4): the enquiry, a unit of a
+  display, the TO of a DPAR FOR COMMENT
+BEGIN
+  INT n := 1; PROC count = INT: n +:= 1; PURE PROC (INT) INT g = (INT i) INT: i;
+  # a loop clause is void, in every form of its head #
+  FUT INT a = ASYNC FOR i TO 3 DO SKIP OD; FUT INT b = ASYNC WHILE FALSE DO SKIP OD; FUT INT c = ASYNC DO SKIP OD; FUT [] INT d = ASYNC TO 3 DO 1 OD;
+  # so is a parallel clause, and it is one of a deterministic body besides #
+  FUT INT e = ASYNC PAR (SKIP, SKIP); FUT [] INT f = ASYNC PAR BEGIN 1, 2 END;
+  # a collateral clause needs a row or a structure #
+  FUT INT h = ASYNC (1, 2); FUT REAL i = ASYNC BEGIN 1.0, 2.0 END; FUT BOOL j = ASYNC (TRUE, FALSE); FUT UNION (INT, CHAR) k = ASYNC (1, 2); FUT PURE PROC (INT) INT l = ASYNC (g, g);
+  FUT INT m = ASYNC (); FUT STRUCT (INT p, q) o = ASYNC (1, 2, 3); FUT INT p = ASYNC IF n > 0 THEN (1, 2) ELSE 3 FI;
+  # a void position, whatever the clause #
+  ASYNC (n > 0 | 1 | 2); ASYNC CASE n IN 1, 2 OUT 3 ESAC; ASYNC FOR i TO 3 DO SKIP OD; ASYNC DPAR (1, 2); ASYNC DPAR FOR i TO 3 DO i OD;
+  # the rules of a body #
+  FUT INT q = ASYNC IF count > 0 THEN 1 ELSE 2 FI; FUT INT r = ASYNC CASE (n := 2) IN 1, 2 OUT 3 ESAC; FUT [] INT s = ASYNC (1, count); FUT [] INT t = ASYNC DPAR FOR i TO count DO i OD;
+  SKIP
+END

@@ -449,9 +449,10 @@ So:
 ## PA/68's extensions in brief
 
 - `DPAR (u1, u2, ...)` runs its units as tasks and yields their values as a row or a structure; `DPAR FOR i TO n DO
-  ... OD` yields a row of the bodies' values; `FUT M f = ASYNC (...)` starts a computation and `AWAIT f` waits for
-  its value. A body sees what it applies from outside as values, calls only pure routines, does no transput, and
-  fails deterministically: the same failure on every run and at every number of workers. `reference/parallel.md`.
+  ... OD` yields a row of the bodies' values; `FUT M f = ASYNC (...)`, or `ASYNC IF ... FI` and any other enclosed
+  clause, starts a computation and `AWAIT f` waits for its value. A body sees what it applies from outside as values,
+  calls only pure routines, does no transput, and fails deterministically: the same failure on every run and at every
+  number of workers. `reference/parallel.md`.
 - `PURE PROC f = (REAL x) REAL: ...` is a routine whose text the compiler checks: no free variable, no effect.
 - `VEC [1 : n] REAL` is a generator like `HEAP` whose rows a graphics processor may compute on: the whole-row
   operations of `ROWS` and the sums of `PARALLEL` are offered to an attached device (`--vec=cuda`, `opencl`;

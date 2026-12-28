@@ -51,7 +51,7 @@ everywhere. They stand here only where PA/68 adds something to them.
 
 | Word | What it is |
 |---|---|
-| **deterministic body** | a unit of a `DPAR`, the body of a `DPAR FOR`, or the closed clause of an `ASYNC` (Foundation 5.3). Calls in it must be pure |
+| **deterministic body** | a unit of a `DPAR`, the body of a `DPAR FOR`, or the enclosed clause of an `ASYNC` (Foundation 5.3, 5.8). Calls in it must be pure |
 | **capture** | what a body applies from outside. A captured variable is taken as its value |
 | **shareable mode** | a mode whose values may cross into a deterministic body, or out of it (Foundation 5.3) |
 | **pure routine text** | a routine text under `PURE` |

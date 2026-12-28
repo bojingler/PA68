@@ -1,0 +1,16 @@
+COMMENT fail_async_access - an access clause after ASYNC, or in a part of the clause there, shall invoke nothing (Companion M 7.1), and stands under the rules of a body
+  like any other clause COMMENT
+BEGIN
+  MODULE Sizes = DEF PUB INT size = 3; PUB INT grown := 4; PUB PROC touch = INT: grown FED;
+  BOOL yes = TRUE;
+  FUT INT a = ASYNC ACCESS Sizes (size);                                         { E-EFF-9 }
+  FUT INT b = ASYNC IF yes THEN ACCESS Sizes (size) ELSE 0 FI;                   { E-EFF-9 }
+  FUT INT c = ASYNC (ACCESS Sizes (size) > 2 | 1 | 2);                           { E-EFF-9, in the enquiry }
+  ACCESS Sizes
+  BEGIN
+    FUT INT d = ASYNC ACCESS Sizes (touch);                                      { E-CAP-1, E-EFF-4 }
+    FUT INT e = ASYNC ACCESS Sizes TO size DO SKIP OD;                           { a loop clause is void }
+    ASYNC ACCESS Sizes (size);                                                   { E-EFF-7 }
+    SKIP
+  END
+END

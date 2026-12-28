@@ -1,0 +1,7 @@
+> > > > > > >                   +4
+>                   +5
+> input 5:1:23: error F-bounds: index outside the bounds of the row in task main/ASYNC@input 5:1:13
+input 9:1:1: note: propagated through AWAIT
+>                   +5
+> input 10:1:1: error E-EFF-7: ASYNC needs a strong position of a FUT mode
+> 

@@ -1,0 +1,21 @@
+COMMENT operand_revealed - the three steps in which the operator of a formula is identified (Foundation 2.13.4.1), where access clauses reveal the operators: a revelation
+  is a range like any other, and an operator that takes the operands as they stand comes first from whichever COMMENT
+BEGIN
+  MODE Fn = PURE PROC (REAL) REAL, Any = PROC (REAL) REAL;
+  PRIO WITH = 5; BOOL yes = TRUE; Fn g = (REAL x) REAL: x;
+  PROC show = (INT x) VOID: print ((whole (x, 0), " "));
+  MODULE Plain = DEF PUB OP WITH = (Any a, b) INT: 1; PUB OP WHICH = (Any a) INT: 1 FED,
+         Strict = DEF PUB OP WITH = (Fn a, b) INT: 3; PUB OP WHICH = (Fn a) INT: 2 FED,
+         First = DEF PUB OP WITH = (Fn a, Any b) INT: 4 FED,
+         Second = DEF PUB OP WITH = (Any a, Fn b) INT: 5 FED;
+  # revealed in one, in two, in either order: as it stands comes first #
+  ACCESS Plain, Strict (show (WHICH (yes | g | sqrt)); show ((yes | g | sqrt) WITH (yes | g | (REAL x) REAL: x)));
+  ACCESS Plain ACCESS Strict (show (WHICH (yes | g | sqrt)); show ((yes | g | sqrt) WITH (yes | g | sin)); show (WHICH g));
+  ACCESS Strict ACCESS Plain (show (WHICH (yes | g | sqrt)); show ((yes | g | sqrt) WITH (yes | g | sin)); show (WHICH g));
+  ACCESS Strict ACCESS First (show ((yes | g | sqrt) WITH (yes | g | sin)); show (g WITH g));
+  ACCESS First ACCESS Strict (show ((yes | g | sqrt) WITH (yes | g | sin)); show (g WITH g));
+  # a nearer declaration of the block and a revealed one #
+  BEGIN OP WHICH = (Fn a) INT: 6; ACCESS Plain (show (WHICH (yes | g | sqrt)); show (WHICH g)) END;
+  ACCESS Plain BEGIN OP WHICH = (Fn a) INT: 6; show (WHICH (yes | g | sqrt)); show (WHICH g) END;
+  print (new_line)
+END

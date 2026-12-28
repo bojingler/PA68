@@ -1,0 +1,7 @@
+fail_async_access.a68:12:23: error E-MODE-110: VOID cannot be coerced to INT in a strong position
+fail_async_access.a68:13:5: error E-EFF-7: ASYNC needs a strong position of a FUT mode
+fail_async_access.a68:6:21: error E-EFF-9: the access clause invokes module SIZES inside ASYNC: access the module outside it
+fail_async_access.a68:7:33: error E-EFF-9: the access clause invokes module SIZES inside ASYNC: access the module outside it
+fail_async_access.a68:8:22: error E-EFF-9: the access clause invokes module SIZES inside ASYNC: access the module outside it
+fail_async_access.a68:11:37: error E-CAP-1: free identifier touch is an unqualified routine
+fail_async_access.a68:11:37: error E-EFF-4: call of a routine of mode PROC INT, not PURE PROC, inside ASYNC

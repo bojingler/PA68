@@ -334,7 +334,7 @@ routine text is one of mode `PURE PROC` (Foundation §6.2).
 | `E-EFF-2` | **transput, or a value of a transput mode or a format, inside a body or a pure routine text**: [which](diagnostics/bodies.md#e-eff-2) | effects | `tests/effects/rejected.a68` |
 | `E-EFF-3` | **a `SEMA` value or operation inside a body or a pure routine text** | effects | `tests/effects/rejected.a68` |
 | `E-EFF-4` | **a routine not known to be pure that is called, applied or handed on in a body or a pure routine text, or a variable of the standard environment or a hole onto C there**: [cases](diagnostics/bodies.md#e-eff-4) | effects | `tests/effects/boundscall.a68` |
-| `E-EFF-5` | **a `PAR` clause inside a body or a pure routine text** | effects | `tests/effects/rejected.a68` |
+| `E-EFF-5` | **a `PAR` clause inside a body or a pure routine text**, or as the clause after `ASYNC` (Foundation §5.8) | effects | `tests/effects/rejected.a68` |
 | `E-EFF-6` | **the result of a `DPAR`, a `DPAR FOR` or an `ASYNC` is not shareable** | effects | `tests/effects/rejected.a68` |
 | `E-EFF-7` | **a `DPAR`, a `DPAR FOR` or an `ASYNC` where no strong position gives its mode, or a `DPAR` that is voided** (Foundation §5.5) | coercion | `tests/effects/rejected.a68` |
 | `E-EFF-8` | **`FUT VOID`** (Foundation §2.13.2), told at the declarer that writes it | modes | `tests/run/fail_fut_codes.a68` |

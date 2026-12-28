@@ -1,0 +1,2 @@
+fail_async_display.a68:4:36: error F-bounds: index outside the bounds of the row in task main/ASYNC@fail_async_display.a68:4:18
+fail_async_display.a68:6:18: note: propagated through AWAIT

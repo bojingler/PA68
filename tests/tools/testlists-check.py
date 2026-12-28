@@ -2,10 +2,12 @@
 """testlists-check.py [--doc doc/testlists.md] [--spec spec/foundation_specification.md] [--self-test]
 
 (X238) The record of the Foundation's test lists (doc/testlists.md: Foundation 1.3.1 section 10.3's lists for its
-Amendments 2 to 8, Amendment 1's rule of section 4.3, section 10.4's category 4) against the tree, one row an item of a
+Amendments 2 to 9, Amendment 1's rule of section 4.3, section 10.4's category 4) against the tree, one row an item of a
 list:
 
   | Id | Item | Tests | Run by | §10.7 |
+
+The record is the document given and those in the directory of its name (doc/testlists/*.md), read as one.
 
   1. every row quotes the list's own words ("..." in its Item cell), and the quotation occurs in the Foundation's text
      (blanks folded, backquotes taken off both): a row goes stale loudly when the owner revises a list;
@@ -231,9 +233,13 @@ def unquoted(f, quotes, opened):
         if not any(x < e_ and y > s_ for x, y in spans): out.append(f[s_:e_])
     return out
 
+def parts_of(tree, doc):
+    """the record's further documents: those of the directory with its name"""
+    return tree.glob(os.path.splitext(doc)[0] + "/*.md")
+
 def check(tree, doc, spec):
     bad = []; facts = {"rows": 0, "paths": 0, "untestable": 0}
-    text = tree.read(doc); spec_text = fold(tree.read(spec)); items = companion_items(tree)
+    text = "\n\n".join(tree.read(x) for x in [doc] + parts_of(tree, doc)); spec_text = fold(tree.read(spec)); items = companion_items(tree)
     runs = Runs(tree)
     seen_ids = set()
     quotes = []
@@ -405,6 +411,14 @@ def self_test(tree, doc, spec):
     cases.append(("the companion without its lists", tree.derived(**{COMPANION: comp.replace("### 10.2 ", "### 10.9 ", 1)}), "has no section 10.2 with lists"))
     cases.append(("a quotation from another section of the companion", tree.derived(**{doc: text.replace(rc[0], re.sub(r'"[^"]*"', '"Foreign code is outside the language"', rc[0], count=1), 1)}),
                   "quotes words that"))
+    # the record's further documents are read with it: a row dropped there, and an id that stands in both
+    parts = parts_of(tree, doc)
+    assert parts, "the record has no further document"
+    px = parts[0]; pt = tree.read(px); pr = [l for l in pt.splitlines() if re.match(r"\| [A-Z]\d+ \| ", l)]; pd = [l for l in pr if "rejected as `DPAR (u1)` is" in l]
+    assert len(pd) == 1, "the DPAR of one unit is not where the self-test looks"
+    cases.append(("a row dropped from a further document", tree.derived(**{px: pt.replace(pd[0] + "\n", "", 1)}), "words that no row quotes: \"rejected as DPAR (u1) is\""))
+    cases.append(("an id in two documents", tree.derived(**{px: pt.replace(pr[0], re.sub(r"^\| \w+ \|", "| " + rows[0].split("|")[1].strip() + " |", pr[0]), 1)}),
+                  "the id %s stands twice" % rows[0].split("|")[1].strip()))
     # an id twice
     rid0 = rows[0].split("|")[1].strip(); rid1 = rows[1].split("|")[1].strip()
     cases.append(("an id twice", tree.derived(**{doc: text.replace(rows[1], rows[1].replace("| " + rid1 + " |", "| " + rid0 + " |", 1), 1)}),

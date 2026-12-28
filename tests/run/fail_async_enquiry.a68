@@ -1,0 +1,9 @@
+COMMENT fail_async_enquiry - the enquiry of the conditional clause after ASYNC fails: it is the outcome of the future (Foundation 5.8, 5.11.1), met
+  where the future is awaited, and no failure of the task that made it COMMENT
+BEGIN
+  [] INT row = (1, 2, 3); INT k := 4; 
+  FUT INT f = ASYNC IF row[k] > 0 THEN 1 ELSE 2 FI;
+  print (("made", new_line)); k := 1;
+  print (whole (AWAIT f, 0));
+  print (("never", new_line))
+END

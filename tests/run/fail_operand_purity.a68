@@ -1,0 +1,13 @@
+COMMENT fail_operand_purity - a routine text that an operand's mode qualifies is a pure routine text, and its body is held to the contract of Foundation 6.2 (2.13.4.1, 6.2): where the
+  operator with the PURE PROC operand is the only one that takes the formula, and where a cast asks for the mode.  Where an operator takes the text as it stands,
+  nothing is said: in one range, and from the range around COMMENT
+BEGIN
+  MODE Fn = PURE PROC (INT) INT, Any = PROC (INT) INT;
+  BOOL yes = TRUE; INT calls := 0; Fn g = (INT n) INT: n; PRIO WITH = 5;
+  BEGIN OP WHICH = (Fn a) INT: 2; INT i = WHICH (yes | g | (INT n) INT: (calls +:= 1; n)); SKIP END;                                               { E-PURE-1 }
+  BEGIN OP WITH = (Fn a, Any b) INT: 1; INT i = (yes | g | (INT n) INT: calls + n) WITH (yes | g | (INT n) INT: calls + n); SKIP END;               { E-PURE-1 in the first text alone }
+  BEGIN OP WHICH = (Any a) INT: 1; INT i = WHICH Fn (yes | g | (INT n) INT: calls + n); SKIP END;                                                  { E-PURE-1; and no operator takes the cast: E-MODE-127 }
+  BEGIN OP WHICH = (Any a) INT: 1, WHICH = (Fn a) INT: 2; INT i = WHICH (yes | g | (INT n) INT: (calls +:= 1; n)); SKIP END;
+  BEGIN OP WHICH = (Any a) INT: 1; BEGIN OP WHICH = (Fn a) INT: 2; INT i = WHICH (yes | g | (INT n) INT: (calls +:= 1; n)); SKIP END END;
+  SKIP
+END

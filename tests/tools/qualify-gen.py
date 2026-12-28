@@ -205,7 +205,7 @@ def case_strong(g):
     if body:
         fields = f"STRUCT ({m} a, INT b)"
         s = r.choice([f"{fields} q = DPAR ({u}, one); " + use("(a OF q)"), f"[] {m} q = DPAR FOR i TO 3 DO {u} OD; " + use("q[2]" if to[0] != "row" else "(q[2])"),
-                      f"FUT {m} q = ASYNC ({u}); " + use("(AWAIT q)")])
+                      f"FUT {m} q = ASYNC " + (u if isinstance(t, Node) and t.what != "cast" and len(u) % 2 else f"({u})") + "; " + use("(AWAIT q)")])   # (an enclosed clause needs no brackets of its own: 5.8)
     else:
         s = r.choice([f"{m} f = {u}; " + use("f"), f"{'REF ' + m + ' f = LOC ' + (m if to[0] != 'row' else '[1 : 1] ' + spell(to[1]))} := {u}; " + use("f"),
                       f"PROC ap = ({m} f) VOID: {use('f')}; ap ({u})", f"STRUCT (INT n, {m} f) q = (1, {u}); " + use("(f OF q)"),
@@ -235,14 +235,27 @@ def related(a, b):
     if a == b: return True
     parts = lambda m: m[1] if m[0] == "union" else {m}
     return bool(parts(a) & parts(b)) if "union" in (a[0], b[0]) else False
+def three_steps(ts, ops):
+    """the operator of the formula as Foundation 2.13.4.1 finds it: every operand as it stands; else one operand qualified; else both.  ops: (depth, modes, number);
+    the number, or the code of the refusal"""
+    seen = [(d, ms, k) for d, ms, k in ops if not any(d2 > d and all(related(a, b) for a, b in zip(ms, o)) for d2, o, _ in ops)]   # (a hidden one is a candidate in no step)
+    def need(ms):   # which operands are qualified, or None where the operator does not take them
+        ways = [derivations(t, m, FIRM) for t, m in zip(ts, ms)]
+        return None if not all(ways) else tuple(i for i, w in enumerate(ways) if frozenset() not in w)
+    found = [(need(ms), d, k) for d, ms, k in seen if need(ms) is not None]
+    for step in range(len(ts) + 1):
+        here = [f for f in found if len(f[0]) == step]
+        if len({f[0] for f in here}) > 1: return "E-MODE-5"
+        if here: nearest = [f for f in here if f[1] == max(x[1] for x in here)]; return nearest[0][2] if len(nearest) == 1 else "E-MODE-114"
+    return "E-MODE-127"
 def case_operand(g):
-    """an operator with a balanced operand: declared in one or two ranges, each with one to three operand modes"""
+    """an operator with a balanced operand: declared in one to three ranges, each with one to three operand modes"""
     r = g.rng; nops = 1 if r.random() < 0.75 else 2
     kinds = [pure("r")] * 8 if r.random() < 0.4 else [pure("r")] * 5 + [proc("r")] * 4 + [row(pure("r")), pure("i"), proc("i"), union(pure("r"), INT), union(proc("r"), INT), union(pure("r"), proc("r"))]
     ops = []; text = ""; number = 0
     pairs = nops == 2 and r.random() < 0.5   # (operators that part two operands: most ask one of them to be qualified)
     couples = [(pure("r"), proc("r")), (proc("r"), pure("r"))] * 3 + [(pure("r"), pure("r")), (union(proc("r"), INT), pure("r")), (pure("r"), union(proc("r"), INT)), (union(pure("r"), INT), proc("r")), (union(pure("r"), INT), union(proc("r"), INT))]
-    for depth in range(r.choice((1, 1, 2))):
+    for depth in range(r.choice((1, 1, 2, 3))):
         text += "BEGIN "
         for _ in range(r.choice((1, 1, 2, 2, 3))):
             ms = list(r.choice(couples)) if pairs else [r.choice(kinds) for _ in range(nops)]
@@ -277,7 +290,8 @@ def case_operand(g):
         else:
             q |= best[0][2]; value = str(best[0][1])
             v.where = ("qualified" if best[0][2] else "kept") if any(e[2] for e in every) else ""
-    if "E-MODE-5" in v.codes: v.where = "tie in one range" if len({e[0] for e in every}) == 1 else "tie in two"
+    if "E-MODE-5" in v.codes: v.where = "tie in one range" if len({e[0] for e in every}) == 1 else "tie in more"
+    steps = three_steps(ts, ops); assert str(steps) == (value or [c for c in v.codes if c in ("E-MODE-5", "E-MODE-114", "E-MODE-127")][0]), (text, steps, value, v.codes)   # (the two models are one rule)
     if "E-MODE-127" in v.codes and len(v.codes) > 1: v.extra.add("E-MODE-127")   # (an operand with an error has no mode to say it of)
     for t in ts: finish(t, q, v, False)
     if v.codes - {"E-PURE-1", "E-MODE-127", "E-MODE-114", "E-MODE-5"}: v.extra |= {"E-MODE-127", "E-MODE-114", "E-MODE-5", "E-PURE-1"}
@@ -424,7 +438,7 @@ def main():
     print(f"qualify: seed {a.seed}: {len(every)} cases, {taken} taken (run on {len(a.engines)} engines), {refused} refused ({told}); "
           f"taken with a qualified unit {strongly}, in a balanced operand {where.count('qualified')}, an operand that keeps the modes as they are although "
           f"a qualification would fit too {where.count('kept')}, two operators of which neither is admitted {where.count('tie in one range')} in one range and "
-          f"{where.count('tie in two')} in two, defining lists whose texts apply one another {sum(w.startswith('list') for w in where)} "
+          f"{where.count('tie in more')} in more, defining lists whose texts apply one another {sum(w.startswith('list') for w in where)} "
           f"({where.count('list, a group')} recursive groups, {where.count('list, rowed')} rowed); {len(bad)} disagree")
     sys.exit(1 if bad else 0)
 

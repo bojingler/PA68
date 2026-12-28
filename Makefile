@@ -2019,7 +2019,7 @@ check-docs: stage0 runtime $(S0)/pa68jrun
 > python3 tests/tools/docs-check.py --self-test --allow $(DOCS_ALLOW)
 > python3 tests/tools/skill-check.py --tools $(S0) --standard rt/prelude/standard.a68 --gnu-prelude rt/prelude/ga68compat.a68 --jobs 8 --every-engine spec/foreign_interface.md $$(python3 tests/tools/docs-check.py --print-held --allow $(DOCS_ALLOW))
 # (X238) the record of the Foundation's test lists (doc/testlists.md: Foundation 1.3.1 section 10.3's lists for Amendments 2
-# to 7, Amendment 1's rule of section 4.3, section 10.4's category 4) against the tree: every row quotes words of the
+# to 9, Amendment 1's rule of section 4.3, section 10.4's category 4) against the tree: every row quotes words of the
 # Foundation, names tests that a target of the whole check named in the row runs, in the configurations of section 10.7 it
 # claims; first the checker on texts with one defect each (tests/tools/testlists-check.py).  Then what the lists ask for
 # and no other target runs: the transput events, the operators that widen an integral operand and the parallel clauses

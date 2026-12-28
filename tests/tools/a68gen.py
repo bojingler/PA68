@@ -559,6 +559,18 @@ class Gen:
         row = named[-1] if named else rows[-1]
         return "%s[%d] := %d - %s[%d]; " % (row.name, 1 + n % row.mode[1], 100 + n, row.name, 1 + n % row.mode[1])
     # ---- deterministic bodies (profile pa68; Foundation 5.3): DPAR FOR, DPAR and ASYNC over the visible integers ----
+    ASYNC_FORMS = ("(%s)", "BEGIN %s END",
+        "IF INT %sq = %s; ODD %sq THEN %sq ELSE %sq + 1 FI", "(INT %sq = %s; %sq > 50 | %sq - 50 |: %sq > 25 | %sq - 25 | %sq)", "IF INT %sq = %s; %sq < 30 THEN %sq ELIF %sq < 60 THEN %sq + 2 ELSE %sq + 4 FI",
+        "CASE INT %sq = %s; %sq MOD 4 IN %sq, %sq + 1 OUT %sq + 2 ESAC", "(INT %sq = %s; %sq MOD 3 | %sq, %sq - 1 | %sq - 2)",
+        "CASE UNION (INT, BOOL) %su = (INT %sq = %s; ODD %sq | %sq | TRUE); %su IN (INT i): i + 1, (BOOL b): 7 ESAC", "(UNION (INT, BOOL) %su = (INT %sq = %s; %sq > 20 | %sq | FALSE); %su | (BOOL b): 9, (INT i): i - 1)")
+    ASYNC_ROWS = ("(%s, 7)", "BEGIN 7, %s END", "DPAR (%s, 7)", "DPAR BEGIN 7, %s END", "DPAR FOR i FROM 2 TO 4 DO i + (%s) OD", "IF INT %sq = %s; ODD %sq THEN (%sq, 1) ELSE (2, %sq) FI")
+    def async_clause(self, e, v, forms=ASYNC_FORMS):
+        """(Foundation 5.8) the clause after ASYNC in every form, over the integer expression e (elaborated once): a closed clause, a choice whose enquiry
+        is the future's, for a row a display, a DPAR, a DPAR FOR.  The form is chosen by the number in the name v: nothing is drawn."""
+        f = forms[int(re.search(r"\d+", v).group()) // (4 if forms is self.ASYNC_ROWS else 2) % len(forms)]; parts = f.split("%s")
+        if len(parts) == 2: return f % e
+        at = next(k for k in range(1, len(parts)) if parts[k - 1].endswith("= "))   # (the one place of the expression; every other is the name)
+        return "".join(p + ("" if k == len(parts) - 1 else e if k + 1 == at else v) for k, p in enumerate(parts))
     def body_int(self, depth, idx, inside=True):
         """an integer expression that may stand in a deterministic body: no call of a declared routine or operator and
         no transput. The identifiers it applies are captured, variables by value (rule C2), so rows and structures
@@ -604,7 +616,7 @@ class Gen:
             v, j, n = self.fresh("d"), self.fresh("i"), self.r.randint(1, 4)
             return "BEGIN [] INT %s = DPAR FOR %s TO %d DO %s OD; %s[1 + (%s MOD %d)] END" % (v, j, n, self.body_int(d, j), v, sub(), n)
         if k == 13 and depth <= 1:
-            v = self.fresh("f"); return "BEGIN FUT INT %s = ASYNC (%s); AWAIT %s END" % (v, self.body_int(d, idx), v)
+            v = self.fresh("f"); return "BEGIN FUT INT %s = ASYNC %s; AWAIT %s END" % (v, self.async_clause(self.body_int(d, idx), v), v)
         if k == 14:   # a generator of a mode declared outside the body: its bounds are elaborated here and are the body's (X27)
             v = self.fresh("w"); mode = self.pick(["OUTERVEC", "OUTERREC"])
             row = v if mode == "OUTERVEC" else "(part OF %s)" % v
@@ -669,8 +681,10 @@ class Gen:
             self.emit(("BEGIN PURE PROC (STRING) STRING %stw = (STRING %sx) STRING: %sx + \"!\"; FUT STRING %s = ASYNC (%stw (whole (%s, 0))); "
                        "FUT [] CHAR %sw = %s; PURE PROC ([] CHAR) [] CHAR %sg = %stw; %s END;")
                       % (v, v, v, v, v, self.body_int(0, None), v, v, v, v, self.show(STRING, "%sg (AWAIT %sw)" % (v, v))))
+        elif k == 2 and self.counter % 4 == 0:   # (Foundation 5.8) a row: a display, a DPAR, a DPAR FOR, a choice of displays
+            self.emit("BEGIN FUT [] INT %s = ASYNC %s; %s END;" % (v, self.async_clause(self.body_int(0, None), v, self.ASYNC_ROWS), self.show(INT, "(AWAIT %s)[1] + (AWAIT %s)[UPB AWAIT %s]" % (v, v, v))))
         elif k == 2:
-            self.emit("BEGIN FUT INT %s = ASYNC (%s); %s END;" % (v, self.body_int(0, None), self.show(INT, "AWAIT %s" % v)))
+            self.emit("BEGIN FUT INT %s = ASYNC %s; %s END;" % (v, self.async_clause(self.body_int(0, None), v), self.show(INT, "AWAIT %s" % v)))
         elif k == 3:   # a future leaves the block that creates it: it holds values only (Foundation 2.13.8; X34)
             t = self.fresh("t")
             self.emit("BEGIN FUT INT %s = BEGIN INT %s = %s; ASYNC (%s + %s) END; %s END;" % (v, t, self.body_int(1, None, False), t, self.body_int(1, None), self.show(INT, "AWAIT %s" % v)))

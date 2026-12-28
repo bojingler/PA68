@@ -172,6 +172,7 @@ An access clause is an enclosed clause (LB 1.2.2.A). So it stands wherever one m
 
 - as a primary;
 - in a cast;
+- as the clause after `ASYNC` (Foundation §5.8; §7.1);
 - as the enclosed clause of another access clause (`ACCESS A ACCESS B (…)`);
 - as the particular program, whose labels, if any, stand before it (LB p. 33).
 
@@ -721,6 +722,11 @@ An access clause inside a deterministic body or a pure routine text (Foundation 
 module of its revelation is invoked in its nest outside that body or text, else `E-EFF-9`.
 
 Whether it is, is seen from the text: §3.4 (3).
+
+#### An access clause after `ASYNC`
+
+The clause after `ASYNC` is a deterministic body, all of it (Foundation §5.8). An access clause there is refused with
+`E-EFF-9` where it invokes a module, and otherwise yields the value of its enclosed clause, as everywhere (§4.1).
 
 #### What an invocation outside declares
 

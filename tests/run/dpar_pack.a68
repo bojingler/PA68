@@ -1,0 +1,12 @@
+COMMENT dpar_pack - the brackets of a DPAR are a pack of the Report (Foundation 1.6; RR 1.3.3.d, 3.1.1.B): BEGIN and END serve as the round ones do,
+  as in a collateral clause and in PAR COMMENT
+BEGIN
+  INT n = 5; PURE PROC g = (INT i) INT: i * i; PROC rows = ([] INT x) VOID: (FOR i FROM LWB x TO UPB x DO print ((" ", whole (x[i], 0))) OD; print (new_line));
+  [] INT a = DPAR (g (n), n), b = DPAR BEGIN g (n), n END; rows (a); rows (b);
+  STRUCT (INT p, REAL q) s = DPAR BEGIN n, n / 2 END; print ((" ", whole (p OF s, 0), " ", fixed (q OF s, 0, 1), new_line));
+  [] [] INT c = DPAR BEGIN DPAR (1, 2), DPAR BEGIN g (3), 4 END END; rows (c[1]); rows (c[2]);
+  [] INT d = DPAR FOR i TO 2 DO [] INT r = DPAR BEGIN i, g (i) END; r[1] + r[2] OD; rows (d);
+  # the Report's own packs, for comparison #
+  [] INT e = BEGIN n, n + 1 END; rows (e); INT count := 0; SEMA one = LEVEL 1;
+  PAR BEGIN (DOWN one; count +:= 1; UP one), (DOWN one; count +:= 2; UP one) END; print ((" ", whole (count, 0), new_line))
+END

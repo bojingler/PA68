@@ -13,11 +13,13 @@ This document names, for every item of those lists, the tests that hold it.
 | a format that begins again (Amendment 7, §3.8) | [below](#a-format-that-begins-again) |
 | `deadlock` with durable callbacks (Amendment 3, §4.3) | [below](#deadlock-with-durable-callbacks) |
 | the callbacks (Companion F §10.2) | [below](#the-tests-of-the-callbacks) |
-| the reserved words of the extensions (Amendment 6, §1.7) | [below](#the-reserved-words-of-the-extensions) |
+| the reserved words of the extensions (Amendment 6, §1.7) | [Extensions](testlists/extensions.md#the-reserved-words-of-the-extensions) |
 | labels and completers in a module (Amendment 4, §4.10) | [below](#labels-and-completers-in-a-module) |
-| the declarers of the qualified modes (Amendment 4, §2.13.1) | [below](#the-declarers-of-the-qualified-modes) |
+| the declarers of the qualified modes (Amendment 4, §2.13.1) | [Extensions](testlists/extensions.md#the-declarers-of-the-qualified-modes) |
 | the operators that widen an integral operand (Amendment 5, §9.1, §10.9) | [below](#the-operators-that-widen-an-integral-operand) |
 | standard routines qualified by their position (Amendment 8, §6.3) | [below](#standard-routines-qualified-by-their-position) |
+| the positions that qualify (Amendment 9, §6.2, §6.3, §2.13.4.1) | [below](#the-positions-that-qualify) |
+| the clauses of the extension (Amendment 9, §1.6, §5.8) | [Extensions](testlists/extensions.md#the-clauses-of-the-extension) |
 | one failure of several constituents (Amendment 1, §4.3) | [below](#failures-of-several-constituents) |
 | the entries of §10.4's category 4 | [below](#category-4-of-the-test-categories) |
 | where PA/68 and the text differ | [Findings](#findings) |
@@ -331,17 +333,6 @@ program's outcome comes after it.
 | B45 | "a routine that takes a row and one that yields a name, given to a C function, rejected with `E-FFI-2`" | `tests/run/fail_callback_modes.a68` | `check-shipped`, `check-jit`, `check-run`, `check-c`, `check-native-run`, `check-opt` | ref aot jit opt |
 | B46 | "a routine that is not pure, given to a hole marked `PURE`, rejected with `E-FFI-14`" | `tests/run/fail_callback_modes.a68` | `check-shipped`, `check-jit`, `check-run`, `check-c`, `check-native-run`, `check-opt` | ref aot jit opt |
 
-## The reserved words of the extensions
-
-| Id | Item | Tests | Run by | §10.7 |
-|---|---|---|---|---|
-| N1 | "a program that declares them as mode indications, operators and priorities, accepted in the Report profile and rejected with `E-SYN-53` in the extended profile": each of the seven words | `tests/run/report_words.a68`, `tests/run/report_profile.a68`, `tests/run/fail_reserved_words.a68`, `tests/run/fail_vec_reserved.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped` | ref aot jit opt |
-| N2 | "and a module that declares one of them and publishes it, rejected with `E-SYN-53` in its own text both where it is compiled for itself and where it is compiled with a program that accesses it" | `tests/mod/fail_reserved_applied.a68`, `tests/mod/fail_reserved_unapplied.a68` | `check-lib`, `check-opt` | ref aot jit opt |
-| N3 | "whether or not any text applies the word": found by a program that applies it, and by one that applies none of the seven | `tests/mod/fail_reserved_applied.a68`, `tests/mod/fail_reserved_unapplied.a68` | `check-lib`, `check-opt` | ref aot jit opt |
-
-`check-sep` runs the rest, `tests/sep/reserved_words`: the module compiled for itself, and an interface made before a
-word was reserved.
-
 ## Labels and completers in a module
 
 | Id | Item | Tests | Run by | §10.7 |
@@ -352,33 +343,6 @@ word was reserved.
 | J4 | "Each code has a positive and a negative test" (§10.3.1): `E-SYN-54`, directly in a prelude or a postlude, and the same in clauses and routine texts inside them, taken | `tests/mod/fail_module_labels.a68`, `tests/mod/module_clause_labels.a68` | `check-lib`, `check-opt` | ref aot jit opt |
 
 A module compiled by itself is refused too: `tests/sep/refusals/labelled.a68`, run by `check-sep`.
-
-## The declarers of the qualified modes
-
-| Id | Item | Tests | Run by | §10.7 |
-|---|---|---|---|---|
-| Q1 | "`FUT [] INT` accepted in an identity declaration, as a formal parameter, in a cast, after `REF`, in a generator, in a variable declaration and in a mode declaration" | `tests/run/fut_declarers.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt` | ref aot jit opt |
-| Q2 | "in each of those positions `FUT` followed by a declarer with bounds and by one with `FLEX`, directly and inside a structure, each rejected with `E-SYN-55`" | `tests/run/fail_fut_declarers.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt` | ref aot jit opt |
-| Q3 | "a mode indication whose declaration has bounds with an observable effect, after `FUT`, which is accepted and whose bounds are not elaborated on that account" | `tests/run/formal_deflex.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt` | ref aot jit opt |
-| Q4 | "`FUT STRING` and `FUT [] CHAR` used as one mode in an identity declaration, in a call and in operator identification": also in nested ranges | `tests/run/formal_deflex.a68`, `tests/run/formal_spellings.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt` | ref aot jit opt |
-| Q5 | "a recursive mode with a flexible field and a `FUT` of itself" | `tests/run/formal_deflex.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt` | ref aot jit opt |
-| Q6 | "for `PURE PROC`, parameter and result declarers with bounds or `FLEX`, diagnosed as in the unqualified `PROC` also where the `PURE PROC` follows `FUT`" | `tests/run/fail_pure_proc_declarers.a68`, `tests/run/fail_formal_flex.a68`, `tests/run/fail_declarer_bounds.a68`, `tests/run/fail_fut_declarers.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt` | ref aot jit opt |
-| Q7 | "`PURE PROC (STRING) STRING` and `PURE PROC ([] CHAR) [] CHAR` used as one mode": ascribed, relaxed, and in a conformity clause | `tests/run/formal_deflex.a68`, `tests/run/formal_spellings.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt` | ref aot jit opt |
-| Q8 | "Each code has a positive and a negative test" (§10.3.1): `E-SYN-55`, bounds or `FLEX` after `FUT`, and `FUT [] INT` in every position, taken | `tests/run/fail_fut_declarers.a68`, `tests/run/fut_declarers.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt` | ref aot jit opt |
-
-- Q3 has an identity declaration, a variable declaration and a generator.
-- Q5 runs the program. The mode itself is the golden `tests/modes/formal_deflex_modes.modes` of `check-modes`.
-- Q6 gets `E-MODE-137`, and has the `PROC` form beside each line.
-
-### In modules compiled by themselves
-
-`check-sep` runs these beside the tests of the table:
-
-| Row | Test |
-|---|---|
-| Q1 | `tests/sep/fut_formal` |
-| Q2 | `tests/sep/fut_formal_refused` |
-| Q4 | `tests/sep/formal_ops` |
 
 ## The operators that widen an integral operand
 
@@ -508,6 +472,35 @@ be one, with exactly the routine's own parameters and result (§6.3).
 
 `check-qualify` compares generated cases of every kind with a model of the rule, and runs those that are accepted.
 
+## The positions that qualify
+
+A routine text and the name of a standard routine become pure by the place they stand in. For an operand the
+operators that are declared decide too (§2.13.4.1).
+
+### A unit that is rowed
+
+| Id | Item | Tests | Run by | §10.7 |
+|---|---|---|---|---|
+| Z1 | "`sqrt` and a routine text, each rowed to a row of a `PURE PROC` mode, which are accepted and yield a row of one routine whose call yields what a call of the unit yields" | `tests/run/rowed_units.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped` | ref aot jit opt |
+| Z2 | "and an unqualified routine value there, rejected with `E-MODE-3`" | `tests/run/fail_text_positions.a68`, `tests/run/fail_std_positions.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped` | ref aot jit opt |
+
+### The operand of a formula
+
+| Id | Item | Tests | Run by | §10.7 |
+|---|---|---|---|---|
+| Z3 | "a balanced operand with a `PURE PROC` alternative and a routine text whose body does not satisfy the contract of §6.2": for the operators of the next row | `tests/run/text_positions.a68`, `tests/run/operand_steps.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped` | ref aot jit opt |
+| Z4 | "for an operator declared with a `PROC` operand and with a `PURE PROC` operand, in one range and in two, which identifies the first and accepts the text" | `tests/run/text_positions.a68`, `tests/run/operand_steps.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped` | ref aot jit opt |
+| Z5 | "the same operand for an operator declared with the `PURE PROC` operand alone, where the text is qualified and its body is rejected" | `tests/run/fail_operand_purity.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped` | ref aot jit opt |
+| Z6 | "a formula with two such operands for which operators are declared that need no operand, one operand and both operands qualified, in one range and in several, which identifies one that needs the fewest" | `tests/run/operands_by_position.a68`, `tests/run/operand_steps.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped` | ref aot jit opt |
+| Z7 | "two operators of which one needs the first operand qualified and the other the second, in one range and in two, each formula rejected with `E-MODE-5`": and in three, with an operator that takes both | `tests/run/fail_operands_by_position.a68`, `tests/run/fail_operand_ties.a68`, `tests/run/fail_operand_revealed.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped` | ref aot jit opt |
+| Z8 | "beside the same formula with a cast of one operand, and with an operand that is a `PURE PROC` value as it stands, which are accepted" | `tests/run/operands_by_position.a68`, `tests/run/operand_steps.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped` | ref aot jit opt |
+| Z9 | "Each code has a positive and a negative test" (§10.3.1): `E-MODE-5`, and the formula with a cast, taken | `tests/run/fail_operand_ties.a68`, `tests/run/operand_steps.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped` | ref aot jit opt |
+
+- `operand_steps.a68` has the operators of the standard environment as the outermost range too, and operators that a
+  nearer one hides.
+- In `operand_revealed.a68` access clauses reveal the operators, and in `check-repl` they are inputs of a session.
+- `check-qualify` compares generated formulas with a model of the three steps.
+
 ## Failures of several constituents
 
 The constituents of a parallel clause are fibers of the main thread, and
@@ -562,7 +555,7 @@ A-49 speaks of several outcomes for one return. They do not arise: U3.
 
 - Every row quotes words that the Foundation has, or section 10.2 of Companion F. When a list is revised, the check names
   the rows whose words are gone.
-- Every part of the lists of both is quoted by some row.
+- Every part of the lists of both is quoted by some row, here or in [Extensions](testlists/extensions.md).
 - Every test is a file of the tree, and a target that the row names runs it.
 - Every target is one of the whole check, and runs a test of the row.
 - Every configuration is that of a command line that runs a test of the row.

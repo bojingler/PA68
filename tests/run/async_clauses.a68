@@ -1,0 +1,47 @@
+COMMENT async_clauses - the clause after ASYNC is an enclosed clause (Foundation 1.6, 5.8): each kind, in the brief and in the bold style,
+  beside the same clause in a closed one, with the same outcome.  Strong in the mode of the future's value: every alternative of a choice,
+  every unit of a display COMMENT
+BEGIN
+  BOOL yes := TRUE; INT k := 2, n := 10; UNION (INT, CHAR) u := 7; PURE PROC (INT) INT g = (INT i) INT: i * i;
+  PROC same = (STRING what, INT a, b) VOID: print ((what, " ", whole (a, 0), (a = b | "" | " and " + whole (b, 0)), new_line));
+  PROC rows = (STRING what, [] INT a, b) VOID:
+    BEGIN print ((what, " ", whole (LWB a, 0), ":", whole (UPB a, 0)));
+          FOR i FROM LWB a TO UPB a DO print ((" ", whole (a[i], 0))) OD;
+          BOOL alike := LWB a = LWB b AND UPB a = UPB b; FOR i FROM LWB a TO UPB a WHILE alike DO alike := a[i] = b[i] OD;
+          print (((alike | "" | " OTHERWISE"), new_line))
+    END;
+  # a closed clause #
+  FUT INT a1 = ASYNC (INT q = n; q + 1), a2 = ASYNC BEGIN INT q = n; q + 1 END, a3 = ASYNC ((INT q = n; q + 1));
+  same ("closed", AWAIT a1, AWAIT a3); same ("closed, bold", AWAIT a2, AWAIT a3);
+  # a conditional clause #
+  FUT INT b1 = ASYNC (yes | n | 0), b2 = ASYNC IF yes THEN n ELSE 0 FI, b3 = ASYNC ((yes | n | 0)), b4 = ASYNC (NOT yes | 1 |: n > 5 | 2 | 3), b5 = ASYNC IF NOT yes THEN 1 ELIF n > 5 THEN 2 ELSE 3 FI,
+          b6 = ASYNC (IF NOT yes THEN 1 ELIF n > 5 THEN 2 ELSE 3 FI);
+  same ("conditional", AWAIT b1, AWAIT b3); same ("conditional, bold", AWAIT b2, AWAIT b3); same ("elif", AWAIT b4, AWAIT b6); same ("elif, bold", AWAIT b5, AWAIT b6);
+  # what the enquiry declares, the parts see #
+  FUT INT b7 = ASYNC IF LOC [1 : 3] INT r := (n, k, 1); r[1] > r[2] THEN r[1] - r[2] ELSE 0 FI, b8 = ASYNC (IF LOC [1 : 3] INT r := (n, k, 1); r[1] > r[2] THEN r[1] - r[2] ELSE 0 FI);
+  same ("an enquiry that declares", AWAIT b7, AWAIT b8);
+  # a case clause #
+  FUT INT c1 = ASYNC (k | 5, n + 6, 7 | 8), c2 = ASYNC CASE k IN 5, n + 6, 7 OUT 8 ESAC, c3 = ASYNC ((k | 5, n + 6, 7 | 8)), c4 = ASYNC CASE k + 9 IN 5, 6 OUSE k IN 7, 8 OUT 9 ESAC,
+          c5 = ASYNC (CASE k + 9 IN 5, 6 OUSE k IN 7, 8 OUT 9 ESAC);
+  same ("case", AWAIT c1, AWAIT c3); same ("case, bold", AWAIT c2, AWAIT c3); same ("ouse", AWAIT c4, AWAIT c5);
+  # a conformity clause #
+  FUT INT d1 = ASYNC (u | (INT i): i + n, (CHAR c): ABS c), d2 = ASYNC CASE u IN (INT i): i + n, (CHAR c): ABS c ESAC, d3 = ASYNC ((u | (INT i): i + n, (CHAR c): ABS c));
+  same ("conformity", AWAIT d1, AWAIT d3); same ("conformity, bold", AWAIT d2, AWAIT d3);
+  # a display: a row, a structure, a vacuum #
+  FUT [] INT e1 = ASYNC (n, k, n + k), e2 = ASYNC BEGIN n, k, n + k END, e3 = ASYNC ((n, k, n + k)), e4 = ASYNC (), e5 = ASYNC BEGIN END, e6 = ASYNC (());
+  rows ("row display", AWAIT e1, AWAIT e3); rows ("row display, bold", AWAIT e2, AWAIT e3); rows ("vacuum", AWAIT e4, AWAIT e6); rows ("vacuum, bold", AWAIT e5, AWAIT e6);
+  MODE Pair = STRUCT (INT p, REAL q); FUT Pair f1 = ASYNC (n, k), f2 = ASYNC BEGIN n, k END, f3 = ASYNC ((n, k));
+  same ("structure display", p OF (AWAIT f1) + ROUND q OF (AWAIT f1), p OF (AWAIT f3) + ROUND q OF (AWAIT f3)); same ("structure display, bold", p OF (AWAIT f2) + ROUND q OF (AWAIT f2), p OF (AWAIT f3) + ROUND q OF (AWAIT f3));
+  FUT [, ] INT f4 = ASYNC ((1, 2), (n, k)); FUT STRING f5 = ASYNC ("a", "b", "c"); print (("two dimensions ", whole ((AWAIT f4)[2, 1], 0), ", characters ", AWAIT f5, new_line));
+  # a DPAR and a DPAR FOR #
+  FUT [] INT g1 = ASYNC DPAR (g (n), g (k)), g2 = ASYNC DPAR BEGIN g (n), g (k) END, g3 = ASYNC (DPAR (g (n), g (k))), g4 = ASYNC DPAR FOR i FROM k BY k TO n DO g (i) OD, g5 = ASYNC (DPAR FOR i FROM k BY k TO n DO g (i) OD);
+  rows ("DPAR", AWAIT g1, AWAIT g3); rows ("DPAR, bold", AWAIT g2, AWAIT g3); rows ("DPAR FOR", AWAIT g4, AWAIT g5);
+  # the coercions into the mode of the value stand at the alternatives #
+  FUT REAL h1 = ASYNC IF yes THEN n ELSE 0.5 FI; FUT UNION (INT, CHAR) h2 = ASYNC CASE k IN "x", n OUT "y" ESAC; FUT [] INT h3 = ASYNC (yes | (1, 2) | n);
+  UNION (INT, CHAR) v = AWAIT h2; print (("alternatives ", fixed (AWAIT h1, 0, 1), " ", (v | (INT i): whole (i, 0) | "a character"), " ", whole (UPB AWAIT h3, 0), new_line));
+  # wherever an ASYNC stands #
+  PROC make = (INT x) FUT INT: ASYNC IF x > 0 THEN x ELSE - x FI; PROC take = (FUT INT f) INT: AWAIT f;
+  [] FUT INT fs = (ASYNC (yes | 1 | 2), ASYNC CASE k IN 3, 4 OUT 5 ESAC, make (- 6)); FUT INT w := ASYNC (yes | 7 | 8); INT first = AWAIT w; w := ASYNC (k | 8, 9 | 10);
+  print (("places ", whole (AWAIT fs[1], 0), whole (AWAIT fs[2], 0), whole (AWAIT fs[3], 0), whole (first, 0), whole (AWAIT w, 0), whole (take (ASYNC BEGIN 0 END), 0), new_line));
+  FUT FUT INT x = ASYNC IF yes THEN ASYNC (n > k | n | k) ELSE ASYNC (1) FI; FUT INT y = ASYNC (FUT INT z = ASYNC (yes | n | 0); AWAIT z + k); print (("in one another ", whole (AWAIT AWAIT x, 0), " ", whole (AWAIT y, 0), new_line))
+END

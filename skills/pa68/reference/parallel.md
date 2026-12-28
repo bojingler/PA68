@@ -62,11 +62,15 @@ BEGIN INT n := 0; PAR (n := 1); SKIP END
 ## `DPAR`, `DPAR FOR` and `ASYNC`
 
 - `DPAR (u1, u2, ...)`, two units at least, yields their values as a row or as a structure, by the mode its
-  position requires, like a display; each unit is a task.
+  position requires, like a display; each unit is a task. `DPAR BEGIN u1, u2 END` is the same.
 - `DPAR FOR i FROM a BY b TO c DO body OD` yields a row `[1 : n]` of the bodies' values, one for every turn the loop
   would make; `FROM` and `BY` are 1 unless given, a step of zero fails.
 - `FUT M f = ASYNC (clause)` starts the clause as a task and yields its future; `AWAIT f` waits for the value and
-  yields it, as often as it is asked. `ASYNC` needs a position that gives its mode, a declaration of the future:
+  yields it, as often as it is asked. Any enclosed clause that yields an `M` may stand there without brackets of its
+  own: `ASYNC IF c THEN a ELSE b FI`, `ASYNC CASE k IN ... ESAC`, `ASYNC BEGIN ... END`, a display, a `DPAR FOR`; a
+  loop yields nothing and is refused. The condition belongs to the task: what it applies is captured, and where it
+  fails, the future has failed. To choose before a task begins write `IF c THEN ASYNC (a) ELSE ASYNC (b) FI`.
+  `ASYNC` needs a position that gives its mode, a declaration of the future:
   `AWAIT ASYNC (...)` is refused. The declarer after `FUT` is formal, as a parameter's
   is: `FUT STRING` is `FUT [] CHAR`, and `FUT [1 : 3] INT` is `E-SYN-55` wherever it stands.
 - All three stand in strong positions only, never voided (`E-EFF-7`): they make a value, or nothing.
@@ -109,6 +113,22 @@ END
 ```
 
 A formal declarer, also behind `FUT` and in a `PURE PROC`, names the row without `FLEX`: these are one mode each pair.
+
+The whole clause after `ASYNC` is the task's, its condition too:
+
+```algol68 program
+BEGIN
+  PURE PROC fib = (INT n) INT: (n < 2 | n | fib (n - 1) + fib (n - 2));
+  BOOL short := TRUE; INT n := 10;
+  FUT INT f = ASYNC IF short THEN fib (n) ELSE fib (2 * n) FI;
+  FUT [] INT both = ASYNC (n, fib (n));
+  short := FALSE; n := 0;
+  print ((whole (AWAIT f, 0), " ", whole ((AWAIT both)[2], 0), newline))
+END
+```
+```output
+55 55
+```
 
 ```algol68 program
 BEGIN

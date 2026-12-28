@@ -1,0 +1,8 @@
+COMMENT fail_async_display - the same for a unit of a display, which the one task of the future elaborates (Foundation 5.8) COMMENT
+BEGIN
+  [] INT row = (1, 2, 3); INT k := 4; 
+  FUT [] INT f = ASYNC (row[1], row[k]);
+  print (("made", new_line)); k := 1;
+  print (whole ((AWAIT f)[1], 0));
+  print (("never", new_line))
+END

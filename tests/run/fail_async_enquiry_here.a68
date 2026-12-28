@@ -1,0 +1,8 @@
+COMMENT fail_async_enquiry_here - a choice written around the ASYNC is the creating task's: its enquiry fails there, before a future is made (Foundation 5.8) COMMENT
+BEGIN
+  [] INT row = (1, 2, 3); INT k := 4;
+  print (("before", new_line));
+  FUT INT f = IF row[k] > 0 THEN ASYNC (1) ELSE ASYNC (2) FI;
+  print (("never", new_line));
+  print (whole (AWAIT f, 0))
+END
