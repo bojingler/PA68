@@ -1,0 +1,7 @@
+INT base := 40
+HEAP PROC (INT) INT p := (INT k) INT: base + k
+p (2)
+base := 1; p (2)
+BEGIN INT inner := 5; HEAP PROC INT q := INT: inner; q END
+HEAP REF INT r := base
+REF INT (r) := 7; base

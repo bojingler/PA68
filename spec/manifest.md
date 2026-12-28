@@ -540,6 +540,11 @@ Pragmat forms: `PR … PR`, `PRAGMAT … PRAGMAT`.
 Unknown pragmats are diagnosed, not ignored: by the warning `W-pragmat`, and passed over (`doc/options.md` names the six
 that are read).
 
+A pragmat that is passed over has no meaning yet, and may be given one: `PR profile report PR` and `PR memory model
+relaxed PR` are named already.
+
+That an accepted program keeps its meaning is not said of a program with such a pragmat.
+
 ### 4.5 Denotations
 
 Real denotations have the forms of RR 8.1.2 with exponent marks `e`, `E`, `\` or `⏨`. A point requires a following digit
@@ -559,7 +564,7 @@ letters are bold).
 | monad | `% ^ & + - ~ ! ?` |
 | nomad | `> < / = *` |
 | dyadic operator | a monad or nomad, optionally followed by one nomad, optionally followed by `:=` or `=:` |
-| monadic operator | a monad optionally followed by a nomad |
+| monadic operator | a monad optionally followed by a nomad, optionally followed by `:=` or `=:` (RR 9.4.2.1.K) |
 
 `=` alone is the equals symbol; `:=`, `:=:` and `:/=:` are not operators. The bold alternatives `IS`, `ISNT` and `AT`
 (`@`) are recognised.
@@ -573,6 +578,13 @@ worthy characters or bold words: `&` and `AND`, `~` and `NOT`, `/=` and `NE`, `%
 declares that symbol (10.2.3.3.p, 10.2.3.5.g, 10.2.3.7.t, 10.2.3.8.g).
 
 `make check-operators` holds both.
+
+#### What it has beyond the Report's
+
+- `XOR` of bits of every size: a bit is set where exactly one of the operands has it set. Its priority is 3, as that of
+  `AND`;
+- `ELEMS`, the number of elements of a row, monadic, and with the number of a dimension before it, of priority 8, as
+  `LWB` and `UPB` are.
 
 #### Operands of one length
 
@@ -717,6 +729,7 @@ unobservable.
 | S8 | order of the operands of an identity relation (RR 5.2.2) | left before right |
 | S9 | elaboration of the declarations and units of a collateral declaration (`INT a = 1, b = 2`) | source order |
 | S10 | the result of an operator with an integral operand at the two smallest sizes (see S10 below) | the integral operand at its exact value and the exact result rounded once to the format (Foundation §9.1) |
+| S11 | which of several specifications that take the value a conformity clause chooses (RR 3.4.2.b, Case C) | the first in the text; those behind `OUSE` after those before it |
 
 #### S4: an identifier as the primary or a parameter
 
@@ -806,6 +819,7 @@ setter's call in the same words.
 | integral division by zero (`%`, `%*`, `MOD`, `OVER`) | check | failure | `division by zero` |
 | `ABS` of a `BITS` value whose first bit is set (RR 10.2.3.8.i leaves the integer undefined) | none | the negative integer with the same bit pattern | — |
 | `ROUND` of a value halfway between two integers (RR 10.2.3.4.k leaves the choice open) | none | away from zero: `ROUND 2.5` = 3, `ROUND -2.5` = -3 | — |
+| a loop whose control would pass the integers: without a `TO` part, or with one that the steps do not meet before the largest or the least integer (RR 3.5.2) | none | the loop ends behind the last value that is an integer; the `overflow` check reports nothing | — |
 | `BIN` of a negative integral value (RR 10.2.3.8.l leaves it undefined) | none | yields the two's complement pattern of the width (not promised to Report programs) | — |
 
 #### Integral overflow
@@ -904,6 +918,7 @@ exact relation:
 | dereferencing `NIL` | check unless proven unnecessary | failure | `nil dereference` |
 | storage read before the program has written it (see below) | none needed | the zero pattern of its mode | |
 | use of an undefined value where detected (see below) | where the representation allows detection | failure | `undefined value` |
+| whether two names that trims of one row yield are the same (RR 5.3.2.2) | none | never: every trim makes a name of its own (see below) | |
 | an application of a declaration before the declaration is elaborated (see below) | a mark of the declaration, which the application tests | failure at the application, on every engine with and without the optimiser, naming what is applied | `undefined value` |
 
 #### Undefined values
@@ -933,6 +948,19 @@ This is the documented pattern that Foundation §5.12.2 asks for storage generat
 
 Routines, futures and united values have none. The first two are told as above. A conformity clause takes its `OUT` part
 for a united value that nobody gave.
+
+#### Names made anew
+
+These yield a name of their own each time:
+
+- a slice with a trimmer, or with fewer subscripts than dimensions;
+- the selection of a field from the name of a row;
+- the rowing of a name.
+
+So `a[1 : 2] :=: a[1 : 2]` and `a[ : ] :=: a` are `FALSE`.
+
+The name of an element or of a field is one name however often it is made: `a[1] :=: a[1]` is `TRUE`
+(`tests/run/left_open.a68`).
 
 #### An application before its declaration
 
@@ -1089,6 +1117,13 @@ take it for as old as the heap.
 Others run such programs: Algol 68 Genie does, and two programs of the MC ALGOL 68 Test Set expect it.
 
 PA/68 keeps the letter: the program fails with class `scope`, as for any other range.
+
+#### In a session
+
+What an input of the interactive engine declares stays until the session ends, and is as old as the heap for the inputs
+behind it.
+
+So a heap name takes a routine over a declaration of an earlier input there (`doc/repl.md`).
 
 #### What a heap name takes
 

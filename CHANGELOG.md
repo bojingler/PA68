@@ -7,6 +7,10 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-28
 
+- **X280f**: what the Report leaves open and no document said has its sentence in `spec/manifest.md`: a loop ends behind
+  the last integer; of several specifications that take a value the first is chosen; every trim makes a name of its own;
+  `XOR` and `ELEMS` are ours; monadic operators may end in `:=` or `=:`; a pragmat that is passed over may be given a
+  meaning, and a program that has one is outside the promise of Beta 1.
 - **X280e**: a program no longer sees three names of the standard prelude: `SIMPLOUT` and `SIMPLIN`, which the Report
   hides, and `compl_parts`, a helper of ours. A program that wants such a union declares it. `NUMBER`, the union that
   `whole`, `fixed` and `float` take, is hidden in the Report too and stays: the specification writes the mode of `whole`

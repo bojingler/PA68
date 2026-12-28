@@ -100,7 +100,7 @@ Section 11 lists them.
 | Construct | Status | Where a program meets it |
 |---|---|---|
 | comments `# #`, `¢ ¢`, `CO CO`, `COMMENT COMMENT`, `{ }` (nesting), `NOTE ETON` with `--gnu` | yes | `tests/lex/conventions.a68` |
-| pragmats `PR PR`, `PRAGMAT PRAGMAT` | yes | six are read (`check`, `link`, `real exceptions`, `stop: revoke`, `main stack`, `task stack`; `doc/options.md`), any other is passed over and told by `W-pragmat` (manifest 4.4; `tests/run/pragmat_unknown.a68`) |
+| pragmats `PR PR`, `PRAGMAT PRAGMAT` | yes | six are read (`check`, `link`, `real exceptions`, `stop: revoke`, `main stack`, `task stack`; `doc/options.md`), any other is passed over and told by `W-pragmat`, and may be given a meaning (manifest 4.4; `tests/run/pragmat_unknown.a68`) |
 | tags with blanks and underscores in them (`rec db query` is `recdbquery`) | yes | manifest 4.3 |
 
 ### Characters and source texts
@@ -220,7 +220,7 @@ Such an operator of an inner range hides the outer one (`tests/run/fail_firm_uni
 | a semicolon before the closing symbol of a clause (not produced by RR 3.2.1.b) | otherwise | taken as if it were not there and told (`W-separator`); an empty clause and a comma, a label or `EXIT` with no unit behind are `E-SYN-41`, such a comma in a call `E-MODE-123` |
 | collateral clauses; parallel clauses (`PAR`) | yes | section 6 |
 | conditional, case and conformity clauses, with `ELIF`, `OUSE`, `OUT` and their brief forms | yes | a conformity clause without `OUT` that names no alternative for a constituent is told (`W-conformity`); the words of one kind in a clause of the other are `E-SYN-10`; two kinds mixed `E-SYN-102`, `E-MODE-142`, `E-MODE-150` |
-| loops with `FOR`, `FROM`, `BY`, `TO`, `WHILE`; the loop's environ elaborated once (RR 3.5.2) | yes | |
+| loops with `FOR`, `FROM`, `BY`, `TO`, `WHILE`; the loop's environ elaborated once (RR 3.5.2) | yes | one whose control would pass the integers ends behind the last of them (manifest 7) |
 
 ### Declarations and units
 
@@ -228,7 +228,7 @@ Such an operator of an inner range hides the outer one (`tests/run/fail_firm_uni
 |---|---|---|
 | mode, priority, identity, variable, operation and routine declarations | yes | `E-SYN-39`, `E-SYN-40`, `E-SYN-43` for the forms the Report does not produce |
 | the bounds of a mode declaration elaborated where the mode is applied, in an environ around the declaration's (RR 4.6.2) | yes | `tests/run/mode_bounds.a68` |
-| assignations, identity relations (`IS`, `ISNT`, `:=:`), generators (`LOC`, `HEAP`), selections, slices, trims, revised lower bounds (`@`), calls, formulas, routine texts, jumps, casts | yes | |
+| assignations, identity relations (`IS`, `ISNT`, `:=:`; two trims of one row are two names, manifest 7), generators (`LOC`, `HEAP`), selections, slices, trims, revised lower bounds (`@`), calls, formulas, routine texts, jumps, casts | yes | |
 | a jump where a routine is required (RR 5.4.4.2) | yes | one without parameters: the routine that jumps; one with parameters: the jump is made, and told (`W-jump`) where it is the whole of what is given |
 | hips: `SKIP`, `NIL`, jumps in strong positions only (Foundation §2.5) | yes | `SKIP` where no unit stands is `E-SYN-45`, a hip where no strong position gives a mode `E-MODE-111`, `NIL` where the mode is no name's or as a statement `E-MODE-115`, or in a clause whose yield is dereferenced `E-MODE-134` |
 | displays and vacuums in strong positions only, of two units at least (Foundation §2.8) | yes | `E-MODE-118`, `E-MODE-128`, `E-MODE-129` |
@@ -255,7 +255,7 @@ Such an operator of an inner range hides the outer one (`tests/run/fail_firm_uni
 | Construct | Status | Where a program meets it |
 |---|---|---|
 | the environment enquiries, the standard characters (`flip`, `flop`, `errorchar`, `null character`, `blank`) | chosen | manifest 2.4, 3.2 |
-| the operators of every size: arithmetic, `BITS`, `BYTES` (`bytes pack`, `ELEM`), `COMPL`, strings, `LWB`, `UPB`, `ELEMS` | yes | `ABS` of a word with its first bit set is the negative integer of that pattern, `ROUND` of a half goes away from zero |
+| the operators of every size: arithmetic, `BITS`, `BYTES` (`bytes pack`, `ELEM`), `COMPL`, strings, `LWB`, `UPB`; `ELEMS` and `XOR` of bits beyond the Report's (manifest 4.6) | yes | `ABS` of a word with its first bit set is the negative integer of that pattern, `ROUND` of a half goes away from zero |
 | the operators that widen an integral operand (Foundation §9.1, Amendment 5) | yes | at `SHORT SHORT` and `SHORT SHORT SHORT` the integer at its exact value, at the other sizes widened first, as the Report writes it (`tests/run/mixed_forms.a68`, `tests/fp/mixed_forms_long.a68`) |
 | integral arithmetic beyond its size | chosen | wraps; `--check=overflow` makes it `F-integral-overflow`, which the reference interpreter and the interactive engine check by default and the compiled engines do not (`doc/options.md`) |
 | the mathematical functions of every format, `pi` | chosen | one implementation per format, the same bits on every engine but the reference interpreter of the first stage (section 11; manifest 9, `doc/floating.md`) |
@@ -274,6 +274,8 @@ Such an operator of an inner range hides the outer one (`tests/run/fail_firm_uni
 |---|---|---|
 | `whole`, `fixed`, `float`, `char in string`; conversions correctly rounded (manifest 9) | yes | below |
 | formatless, formatted and binary transput; `print`, `read`, `put`, `get`, `printf`, `readf`, `putf`, `getf`, `putbin`, `getbin` | yes | `tests/transput`; the syntax of a format text is checked (`E-SYN-46` to `E-SYN-50`) |
+| the modes of what transput takes, `simplout` and `simplin` (RR 10.3.2.2.a, b) | yes | hidden, as in the Report: a program that wants one declares the union |
+| the union `number` of the conversions (RR 10.3.2.1.a), hidden in the Report | otherwise | provided as `NUMBER` (manifest 12; `tests/run/number_provided.a68`) |
 | when the list given to `put`, `get` and their like is taken apart (RR 10.3.3.1.a, 10.3.3.2.a) | otherwise | the whole list before the call, so that a routine is given plain items; in the Report each item when its turn comes. A `NIL` name of a row or a structure fails before anything is read (`doc/transput/values.md`) |
 | conversion keys (RR 10.3.1.2.d, 10.3.1.3.dd) | chosen | one key, which every channel has: a character is its own external character, the external text is UTF-8. A key that `standconv` has not yielded is undefined (`F-transput`) |
 | a write the system refuses | chosen | `F-transput` with the system's text, status 1 |
@@ -362,6 +364,7 @@ The tests are `tests/tools/pipes-check.py` and `tests/native/reader_test.c`; the
 | Construct | Status | Where a program meets it |
 |---|---|---|
 | S1, S2, S3, S5 to S9: the selected orders of manifest 6 (collateral units, displays, operands, destination before source, `FROM` `BY` `TO` once, bounds, identity relations, declarations) | chosen | as the manifest says |
+| S11: of several specifications that take the value, the first in the text | chosen | `tests/run/left_open.a68` |
 | S4: the order of the primary and the actual parameters of a call | chosen | the primary first, then the actual parameters in source order (below) |
 
 #### The order of a call
@@ -862,7 +865,7 @@ record.
 
 | Construct | Status | Where a program meets it |
 |---|---|---|
-| the interactive engine (Foundation §7.4) | yes | `pa68i`, interpreting or compiled (`--native`): an input is one declaration or one unit, the value of a unit is shown (`doc/repl.md`) |
+| the interactive engine (Foundation §7.4) | yes | `pa68i`, interpreting or compiled (`--native`): an input is one declaration or one unit, the value of a unit is shown; what it declares is as old as the heap, `PUB` in it is `E-MOD-7` (`doc/repl.md`) |
 | separate compilation, interface files (Foundation §4.10, §6.3; M §5) | yes | a prelude packet of one module is compiled for linking with its interface and digest (`pa68c --module`, `pa68nc -c`, `pa68cc -c`; `E-MOD-9`; spec/modules.md 10.1) |
 
 #### Two limits of separate compilation

@@ -158,6 +158,8 @@ what it still needs (the items are under their areas below):
 
   Legal programs that are refused (calls of row elements in bodies, the routine bounds in bodies) may be accepted after
   Beta 1: lifting a refusal keeps the promise.
+- Nothing is accepted by accident: what the compiler took and no text allows is refused, and what the Report leaves open
+  has its sentence in the manifest (X280, D143).
 - Fourteen clean nights in a row of the nightly matrix (D82: it runs behind each day's landings): the count
   stands at eight. A step that failed in the check's own script does not break the row where its cause is shown, the
   script is repaired, and what it left out runs clean on the same commit and build (D139).
@@ -212,6 +214,8 @@ One to three lines each, what is open and where its details are. What has been d
   takes many times the front end's storage, `E-ID-7`'s pairs of operators, a mode nested deep): `doc/bootstrap.md`, "Where
   the tools' storage grows".
 - [later] `pa68nc --point -c` refuses a program that begins with a label named `MODULE`: it is taken for a module text.
+- [later] Two legal forms are refused: `FLEX M x` with an indication `M` for a mode of rows (RR 4.6.1.g), and the bounds
+  of a declarer in parentheses, `(1 : 3) INT x` (RR 9.4.1, style ii).
 - [later] A conformity clause whose specifiers name two spellings of one mode (`PROC (STRING) VOID`, `PROC ([] CHAR)
   VOID`) never chooses the second: a warning for a specifier no value can reach (X225's review, F3).
 - [Beta 2] Under `--gnu`, `ANDTH` and `OREL` differ from GNU Algol 68's, where every operator binds more tightly and the second

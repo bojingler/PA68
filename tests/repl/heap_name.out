@@ -1,0 +1,5 @@
+> > >                  +42
+> > input 5:1:37: warning W-scope: a value of scope = clause@1:7 is assigned to a name of primal scope (RR 5.2.1.2.b)
+input 5:1:37: error F-scope: a value is assigned to a name of an older scope in task main
+> input 5:1:14: warning W-scope: a value of scope = primal is assigned to a name of primal scope (RR 5.2.1.2.b)
+> > 

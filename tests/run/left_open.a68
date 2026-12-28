@@ -1,0 +1,27 @@
+COMMENT left_open - (X280) what the Report leaves open and PA/68 settles in one sentence each (spec/manifest.md 4.6, 6, 7), the same on every engine COMMENT
+BEGIN
+  PROC b = (BOOL x) STRING: (x | "T" | "F");
+
+  { a loop ends behind the last value of its control that is an integer, also with the overflow check }
+  INT c := 0;
+  FOR i FROM max_int - 2 DO c +:= 1 OD; FOR i FROM max_int - 5 BY 4 DO c +:= 10 OD; FOR i FROM - max_int BY - 1 DO c +:= 100 OD;
+  FOR i FROM max_int - 1 TO max_int DO c +:= 1000 OD;
+  print (("loops ", whole (c, 0), new_line));
+
+  { of the specifications that take a value the first in the text, those behind OUSE after those before it }
+  UNION (INT, REAL, CHAR) u := 7;
+  print (("specifications ", CASE u IN (UNION (INT, CHAR) x): "first", (INT): "second", (REAL): "none" ESAC, " ",
+          CASE u IN (REAL): "none" OUSE u IN (UNION (INT, CHAR)): "third", (INT): "fourth" ESAC, new_line));
+
+  { a name of an element or a field is that name however often it is made; what a trim, a row of a matrix, the fields of a row's
+    elements or a rowing yields is a name of its own }
+  [1 : 3] INT a := (1, 2, 3); [1 : 2, 1 : 2] INT m; [1 : 2] STRUCT (INT k, [1 : 2] INT r) s; REF [] INT n = a[1 : 2];
+  print (("the same ", b (a[1] :=: a[1]), b (m[1, 1] :=: m[1, 1]), b (k OF s[1] :=: k OF s[1]), b (r OF s[1] :=: r OF s[1]), b (a :=: a), b (n :=: n), new_line));
+  print (("their own ", b (a[1 : 2] :=: a[1 : 2]), b (a[ : ] :=: a), b (a[@ 1] :=: a), b (m[1, ] :=: m[1, ]), b (k OF s :=: k OF s),
+          b (REF [] INT (a[1]) :=: REF [] INT (a[1])), new_line));
+
+  { XOR of bits, of priority 3 as AND, from the left; monadic operators that end in := or =: }
+  print (("bits ", whole (ABS (16rf OR 16r3 XOR 16r1), 0), " ", whole (ABS (16rc AND 16r6 XOR 16r5), 0), " ", whole (ABS (16rc XOR 16r6 AND 16r5), 0), new_line));
+  OP +:= = (INT k) INT: k + 1, -=: = (INT k) INT: k - 1, ?<:= = (INT k) INT: 2 * k;
+  print (("operators ", whole (+:= 1, 0), " ", whole (-=: 1, 0), " ", whole (?<:= 4, 0), new_line))
+END

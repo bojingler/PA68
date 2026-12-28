@@ -118,6 +118,20 @@ one.
 
 An operator that an input declares hides an earlier one whose operands can be the same.
 
+Such a declaration lives as long as the session. So a heap name takes a routine over an earlier input, which in a
+program is `F-scope` (`spec/manifest.md`, "The scope of a heap name"):
+
+```sh run
+"$PA68"/pa68i --prompt= <<'END' | grep .
+INT base := 40
+HEAP PROC (INT) INT p := (INT k) INT: base + k
+whole (p (2), 0)
+END
+```
+```output
+42
+```
+
 ### The checks
 
 `PR check LIST PR` holds from its input on. An operation takes the checks in force where its text stands. So a routine
