@@ -208,8 +208,24 @@ Some drivers let a device reach them. The backend never does: kernels over such 
 
 ### Clearing
 
-The collector's clearing is done by the host, and a freed block is not discarded. It is handed out again first, and a
-discarded page costs a fresh fault on either side.
+The collector clears the block of a generator, which the program may read before it writes it. The host does that, and
+it brings the block's pages home.
+
+A result's block is not cleared. The device, or the host in its place, writes every element before anyone can read one.
+So the block costs no move where it lies on the device already.
+
+A freed block is not discarded: it is handed out again first.
+
+### Pages without their contents
+
+What the pages of a result held is of no use to a launch that writes them whole. Where they lie at home, the driver can
+give the device others and move nothing.
+
+The backend has one call for that, `cuMemDiscardAndPrefetchBatchAsync`, queued before the launch. The driver's two
+separate calls for the same lose results: the discard may take effect behind the prefetch.
+
+`pa68devices` proves the one call by values, for every device and every version of the driver. With a wrong element, a
+refusal or no such call the record says `shared.renew = no`, and the pages are moved as any others.
 
 ### Launches
 

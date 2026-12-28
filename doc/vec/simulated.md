@@ -42,6 +42,7 @@ sim.sleep = yes
 | `sim.library = NAME` | the device is there only where the system can load that library |
 | `sim.verify = fail`, `hang` | the verification fails, or does not end |
 | `sim.map_fail`, `sim.alloc_fail`, `sim.copy_fail`, `sim.launch_fail` | that call fails at the k-th time |
+| `sim.renew_fail` | the k-th call for pages without their contents can neither be done nor undone, and the next launch fails |
 | `sim.lost_at`, `sim.lost_at_move`, `sim.lost_at_home` | the device is lost at the k-th launch, move to it, or move home |
 | `sim.late` | a launch never ends |
 

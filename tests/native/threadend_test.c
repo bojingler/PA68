@@ -307,7 +307,7 @@ static void part_during(void) {
   CHECK(busy && cm.ended == c0.ended, "a thread that ended while blocks were marked did not wait for the collection's end");
   CHECK(c1.ended == c0.ended + 1 && c1.waited == c0.waited + 1, "while blocks were marked: %lld given back, %lld behind a collection", (long long)(c1.ended - c0.ended), (long long)(c1.waited - c0.waited));
   CHECK(c1.reg == c0.reg - 1, "while blocks were marked: %lld caches registered, %lld before the end", (long long)c1.reg, (long long)c0.reg);
-  /* inside the sweep: a library's block mapped by itself, freed by one collection, its entry taken, given back by the next sweep */
+  /* inside the sweep: a library's block mapped by itself, freed by one collection, its entry taken, given back by the sweep behind which nobody has taken it for long enough */
   int32_t d = libd = pa68_gc_domain_new(&t_ops, NULL, 1 << 20, 1, 0);
   CHECK(d >= 2, "no library domain");
   void *p = pa68_gc_alloc_in(d, (size_t)5 << 20, 1, 0); CHECK(p != NULL, "no block of the library"); (void)p;
@@ -317,7 +317,7 @@ static void part_during(void) {
   CHECK(nt == 1, "%zu entries of the library's list, 1 expected", nt);
   hook_gate = &g; hook_thread = th; hook_ran = 0; hook_busy = 0;
   c0 = counts_now(); armed_unmap = 1;
-  collect();
+  for (int k = 0; k < 20 && !hook_ran; k++) collect();
   if (hook_busy) pthread_join(th, NULL);
   c1 = counts_now();
   CHECK(hook_ran, "the sweep gave the library's block back without its unmap (the hook did not run)");

@@ -12,7 +12,7 @@ For whoever changes the layer of devices. [Validation](../validation.md) has the
 | `tests/native/hand_lists_test.c` | the texts of loops that are handed routines, asked for by eight threads at once and beyond every bound: one text for a list, the bounds met exactly, every refusal counted |
 | `tests/native/vecmarks_test.c` | what the layer takes from a launch's marks, over more iterations than a program of the tests has |
 | `tests/native/vec_log_test.c` | that the log has whole lines and its last one |
-| `tests/tools/devices-check.py` | attaching, selectors, facts' files, budgets, placement, refusals, lies; no process is left behind, and no driver's library is opened |
+| `tests/tools/devices-check.py` | attaching, selectors, facts' files, budgets, placement, refusals, lies; the proof of CUDA's call for pages without their contents; no process is left behind, and no driver's library is opened |
 | `tests/tools/vec-check.py` | the programs of `tests/vec` under many records and settings: the output of the reference interpreter, and the report says where the work went |
 | `tests/tools/vecdriver-check.py` | the same with [the stand-ins for the drivers](backends.md#drivers-for-the-tests) |
 | `tests/tools/devtext-check.py` | the texts of loops' bodies, and the profile that a loop's entry carries in the native text |

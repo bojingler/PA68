@@ -220,6 +220,18 @@ def configs_listed(lib):
                want={"any": [r"offers 15: 15 done on a device;"]}, log_want={"any": [r"^pa68 sched: evict k="]}, device=False),
         Config("sched: a full device, sums in pieces and the scratch of each", ["../sched/pieces_sum"], fake="held:1048576", env={"PA68_VEC_MEMORY": "1M"}, tune="always,min_shared=0", paths=("native",), sched=True,   # (V9a)
                want={"any": [r"offers 18: 18 done on a device;", r"computations cut into pieces: 18, "]}, log_want={"any": [r"^pa68 sched: after k=\d+ ok=1 mode=keep "]}, device=False),
+        # (V9e) the pages of a result go to the device without their contents, by the driver's one call, and where it refuses that the device is set aside
+        *[Config("sched: a result's pages without their contents%s" % w, ["../sched/renew_back"], env=dict(vec_check.QUICK, PA68_VEC_MEMORY="4M", **e), tune="always,min_shared=0", paths=("native",), sched=True,
+                 want={"any": [r"offers 60: 60 done on a device;", r"bodies 30: 30 done on a device;"]}, log_want={"any": [r"^pa68 sched: renew k=\d+ base=0x\S+ bytes=\d+ status=0 "]}, device=False)
+          for w, e in (("", {}), (", the collector's poison", {"PA68_GC": "poison"}), (", 8 workers, the collector's stress", {"PA68_GC": "stress,poison", "PA68_WORKERS": "8"}))],
+        Config("a result's pages, with a driver whose call is not proven", ["../sched/renew_back"], fake="renew_late", env=dict(vec_check.QUICK, PA68_VEC_MEMORY="4M", XDG_CACHE_HOME="@FACTS:unproven@"), tune="always,min_shared=0",
+               paths=("native",), sched=True, want={"any": [r"offers 60: 60 done on a device;"]}, device=False),
+        Config("a result's pages without their contents, and the launch behind is refused", ["../sched/renew_refused"], fake="slow:4,launch_nomem:5", env=dict(vec_check.QUICK, PA68_VEC_MEMORY="64M", PA68_GC="stress", PA68_WORKERS="4"),
+               tune="always,min_shared=0,launch_limit=10", paths=("native",), want={"any": [r"1 memory refused;", r"offer stopped waiting: 1, "]}, device=False),
+        Config("a result's pages without their contents, and the launch behind is refused, a division", ["../sched/renew_refused"], fake="slow:4,launch_nomem:5", env=dict(vec_check.QUICK, PA68_VEC_MEMORY="64M", PA68_GC="stress", PA68_WORKERS="4"),
+               tune="always,min_shared=0,launch_limit=10,split=0.5", paths=("native",), want={"any": [r"offer stopped waiting: 1, "]}, device=False),
+        Config("a result's pages without their contents: the driver refuses the call", ["../sched/renew_back"], fake="renew:5", env=dict(vec_check.QUICK, PA68_VEC_MEMORY="4M"), tune="always,min_shared=0", paths=("native",),
+               want={"any": [r"set aside: a computation failed on it"]}, device=False),
         Config("a driver without cuDeviceGetUuid", ["ops"], env={"LD_LIBRARY_PATH": "@FAKE@/cuda_ancient"}, facts=False, named=False,
                want={"any": [r"cuda:: no device \(the driver has neither cuDeviceGetUuid_v2 nor cuDeviceGetUuid"]}, never={"any": [r"done on a device"]}, device=False),
         Config("a given memory.unified", ["ops"], env={"XDG_CACHE_HOME": "@FACTS:unified@"}, want={"any": [DONE, r"unified: no"]}, device=False),
@@ -559,7 +571,8 @@ def main():
         m = run_limited([devices, "--measure", one, "--uuid", u1[0] if u1 else "-", "--limit", "60"], 120, env=dict(base, XDG_CACHE_HOME=facts))
         if m.returncode != 0: fail(f"pa68devices --measure {one}: status {m.returncode}: {m.stdout[-300:]!r} {m.stderr[-300:]!r}")
         if one == "cuda" and not re.search(r"^memory.kinds = M0,M2 \[verified\]", m.stdout, re.M): fail(f"pa68devices --measure cuda: managed memory not verified: {m.stdout[-600:]!r}")
-        if one == "cuda" and not re.search(r"^shared.move_in_bw = .* \[measured\]", m.stdout, re.M): fail(f"pa68devices --measure cuda: no shared.move_in_bw measured")
+        for key in ("shared.move_in_bw", "shared.fresh_bw"):   # (V9e: a move of what the host has written, and of memory nobody has used)
+            if one == "cuda" and not re.search(rf"^{re.escape(key)} = .* \[measured\]", m.stdout, re.M): fail(f"pa68devices --measure cuda: no {key} measured")
     if lib == "both" and a.fake:   # (V9a) OpenCL's double as a device of its own; below both get the same rates, whatever else ran while they were measured
         other = dict(base, PA68_FAKE_DRIVER="other_device"); q = run_limited([devices, "opencl"], 120, env=other); u1 = re.findall(r"^uuid = ([0-9a-f]{32})", q.stdout, re.M)
         m = run_limited([devices, "--measure", "opencl", "--uuid", u1[0] if u1 else "-", "--limit", "60"], 120, env=dict(other, XDG_CACHE_HOME=facts))
@@ -584,6 +597,7 @@ def main():
                 if k != 1: fail(f"facts_{tag}: no line {pattern!r} in {f}")
             open(p, "w").write(text)
     facts_variant("unified", [(r"^memory\.unified = .*$", "memory.unified = yes [given]")])
+    if lib == "cuda" and a.fake: facts_variant("unproven", [(r"^shared\.renew = yes .*$", "shared.renew = no [verified]"), (r"^shared\.renew_lat = .*\n", ""), (r"^shared\.renew_bw = .*\n", "")])   # (V9e)
     if lib in ("both", "cuda") and a.fake: facts_variant("even", [], rates=[(k, v) for k, v in
                                                         (("launch_lat", "1e-5"), ("copy_in_bw", "1e10"), ("copy_out_bw", "1e10"), ("device_bw", "1e11"), ("binary64", "1e11"), ("binary32", "1e11"), ("int64", "1e11"), ("conversion", "1e11"))],
                                                          moves=[(r"^shared\.move_%s = .*$" % k, "shared.move_%s = %s [measured]" % (k, v)) for k, v in (("lat", "1e-7"), ("in_bw", "1e12"), ("out_bw", "1e12"))])

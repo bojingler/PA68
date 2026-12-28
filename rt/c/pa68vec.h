@@ -151,6 +151,11 @@ typedef struct { void *(*map)(void *ctx, size_t bytes); int (*unmap)(void *ctx, 
 extern int32_t pa68_gc_domain_new(const pa_gc_domain_ops *ops, void *ctx, size_t first_arena, int32_t fresh_zero, size_t budget);
 extern void pa68_gc_domain_budget(int32_t d, size_t bytes);
 extern void *pa68_gc_alloc_in(int32_t d, size_t size, uintptr_t layout, size_t count);
+extern void *pa68_gc_alloc_lying(int32_t d, size_t size, uintptr_t layout, size_t count, int32_t lying, int32_t *used);   /* (V9e) as it lies: not cleared */
+extern const void *pa68_gc_next_lying(int32_t d, size_t size, int32_t *used);                                             /* (V9e) where the next block would lie */
+/* (V9e) how a block of a shared domain was handed out: in memory nobody has used, cleared by the host (its pages are at home for that), or as it
+   lies for a computation that writes every element of it: used before, or in memory nobody has used */
+enum { PA_BLOCK_NEW = 0, PA_BLOCK_CLEARED = 1, PA_BLOCK_LIES = 2, PA_BLOCK_FRESH = 3 };
 extern int32_t pa68_gc_domain_of(const void *p);
 extern size_t pa68_gc_take_freed(int32_t d, uintptr_t *out, size_t max);
 extern int32_t pa68_gc_block_storage(uintptr_t p, uintptr_t *out);   /* (X177c) the storage a block owns, out[0] and out[1]: 0 where p is no block's */
@@ -232,7 +237,7 @@ typedef struct pa_vec_launch {
 #define PA_VK_UUID 5
 #define PA_VK_KINDS 6
 typedef struct { const char *name; int kind; const char *values; } pa_vec_key;
-#define PA_VEC_KEYS 88
+#define PA_VEC_KEYS 92
 #define PA_VEC_VALUE 48
 #define PA_VEC_LIES 8
 extern const pa_vec_key pa_vec_keys[];
@@ -291,8 +296,8 @@ typedef struct pa_vec_backend {
   int (*verify)(pa_vec_device *d, pa_vec_record *found, double limit);     /* pa68devices only: what was found, with states */
   void *(*shared_map)(pa_vec_device *d, size_t bytes);                     /* an arena of shared memory, NULL refused */
   int (*shared_unmap)(pa_vec_device *d, void *p, size_t bytes);
-  void (*fill)(pa_vec_device *d, void *p, int byte, size_t n);             /* bytes written without moving a page */
-  void (*discard)(pa_vec_device *d, void *p, size_t n);                    /* the contents of a freed block are not needed */
+  void (*fill)(pa_vec_device *d, void *p, int byte, size_t n);             /* bytes written by the host: the pages come home for it (V9e) */
+  void (*discard)(pa_vec_device *d, void *p, size_t n);                    /* the contents of a freed block are not needed; its pages stay where they lie (V9e) */
   void *(*dev_alloc)(pa_vec_device *d, size_t bytes);                      /* memory of its own (M0), NULL refused */
   void (*dev_free)(pa_vec_device *d, void *p);
   int (*copy)(pa_vec_device *d, void *dst, const void *src, size_t n, int to_device);
@@ -320,6 +325,10 @@ typedef struct pa_vec_backend {
      beyond the device's setting aside, and yields LATE where that did not come (a later launch looks once).  A caller whose text
      another is making ready waits limit seconds at most from the other's beginning, and yields LATE too: the other goes on */
   int (*body_prepare)(pa_vec_device *d, const pa_vecbody *e, double limit);
+  /* (V9e) optional, and used only where the device's record says shared.renew = yes: [p, p + n), whole granules, goes to the device WITHOUT its
+     contents, queued as a prefetch is: for what a launch behind it writes whole.  Until the device has passed it, nothing may be written there and
+     the block may not change hands: what is written before is gone.  Where it could not be done nor undone, the next launch says BROKEN */
+  int (*renew)(pa_vec_device *d, void *p, size_t n);
   /* (V9a) optional: memory of the device's own that is kept for later launches goes back to the driver, where nothing runs on the device; the bytes.  Called
      under the scheduler's lock (nothing of the layer is asked) */
   int64_t (*own_trim)(pa_vec_device *d);
@@ -450,7 +459,7 @@ int pa_x_help_run(int (*work)(void *ctx, int64_t slab), void *ctx, int64_t nslab
 void pa_x_help_drop(void);
 extern int32_t pa68_gc_live_within(const void *p, size_t n);   /* (X172d) a block in use overlaps [p, p + n) (rt/sys/src/gc.rs) */
 /* ---- (X177c) the scheduler of shared memory (rt/c/pa68vec_sched.c; plan/x177_design.md 4): the layer's calls ---- */
-typedef struct { const void *p; size_t n; int writes; } pa_sched_range;   /* a range of a computation's working set */
+typedef struct { const void *p; size_t n; int writes; int renewed; } pa_sched_range;   /* a range of a computation's working set; (V9e) renewed: set by the plan, `renew` was asked for in it */
 #define PA_SCHED_GO 0        /* the moves are queued and the units pinned: launch */
 #define PA_SCHED_COLLECT 1   /* a collection first (once a computation): plan again behind it */
 #define PA_SCHED_BEYOND 2    /* the working set does not fit beside what is pinned */
@@ -460,16 +469,17 @@ void pa_sched_adopt(int ndevice, pa_vec_device *d, const pa_vec_backend *const *
                     int64_t piece);   /* (X177d: piece, PA68_VEC_TUNE=piece=, 0 where not given: for the log) */
 void pa_sched_arena(const pa_vec_device *d, void *p, size_t bytes, int mapped);
 int pa_sched_place(const pa_vecsite *site, size_t bytes);
-void pa_sched_block(void *p, size_t bytes, const pa_vecsite *site, const pa_vec_device *d, int kind);
+void pa_sched_block(void *p, size_t bytes, const pa_vecsite *site, const pa_vec_device *d, int kind, int how);   /* (V9e) how: PA_BLOCK_NEW and its kin */
+double pa_sched_result(const pa_vec_device *d, const void *p, size_t n, int used, long tag, double *home);        /* (V9e) what a result's granules cost the device */
 void pa_sched_freed(void *p, size_t bytes, void *start, size_t storage);
 void pa_sched_after_collection(void);
 double pa_sched_moves(const pa_vec_device *d, const pa_sched_range *w, int nw, double *home);
-int pa_sched_plan(const pa_vec_device *d, const pa_sched_range *w, int nw, int collected, long *comp);
+int pa_sched_plan(const pa_vec_device *d, pa_sched_range *w, int nw, int collected, long *comp);
 int pa_sched_done(const pa_vec_device *d, const pa_sched_range *w, int nw, long comp, int ok);
 /* (V9a) a launch by copies on a device with shared memory: `bytes` of its budget for the launch's buffers (answers as pa_sched_plan), and their end */
 int pa_sched_buffers(const pa_vec_device *d, int64_t bytes, int collected, long *comp);
 void pa_sched_buffers_done(const pa_vec_device *d, int64_t bytes, long comp, int ok);
-int pa_sched_plan_own(const pa_vec_device *d, const pa_sched_range *w, int nw, int64_t bytes, int collected, long *comp);   /* a launch in place that takes memory of the device's own beside it */
+int pa_sched_plan_own(const pa_vec_device *d, pa_sched_range *w, int nw, int64_t bytes, int collected, long *comp);   /* a launch in place that takes memory of the device's own beside it */
 int pa_sched_plan_own_done(const pa_vec_device *d, const pa_sched_range *w, int nw, int64_t bytes, long comp, int ok, void **own);
 void pa_sched_own_done(const pa_vec_device *d, int64_t bytes, long comp);   /* the end of such a promise alone */
 int pa_sched_own(const pa_vec_device *d, int64_t bytes);     /* (V9a) `own` of the device's record, on a device the scheduler plans */

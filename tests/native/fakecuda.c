@@ -55,8 +55,13 @@
      held:K           (V9a) the device memory (cuMemAlloc) handed out and not given back, on one device, is more than K bytes: STRICT
      alloc_first:K    the first K calls of cuMemAlloc refuse (the device's memory full; managed memory is not affected)
      launch:K         cuLaunchKernel refuses: CUDA_ERROR_LAUNCH_OUT_OF_RESOURCES (701), as a launch without resources does
+     launch_nomem:K   (V9e) cuLaunchKernel refuses with CUDA_ERROR_OUT_OF_MEMORY
      launch_first:K   the first K launches refuse with CUDA_ERROR_OUT_OF_MEMORY
      end:K            (V9a) the K-th event recorded in a stream right behind a kernel is refused (CUDA_ERROR_OUT_OF_MEMORY); the kernel stays queued
+     renew_wide       (V9e) that call loses what stands in the granule before the range, and in the one behind it, too
+     renew_late       (V9e) the call that takes pages to the device without their contents (cuMemDiscardAndPrefetchBatchAsync) takes effect behind the kernel
+                      queued next: a page of what it writes is gone, as behind the two calls on the 4090
+     renew:K          (V9e) the K-th such call is refused (CUDA_ERROR_UNKNOWN)
      sticky:K         the K-th kernel fails (CUDA_ERROR_LAUNCH_FAILED) and every later call of the context too
      ecc:K            the same with CUDA_ERROR_ECC_UNCORRECTABLE (the device's memory is wrong: lost)
      slow_ecc:K       the K-th kernel runs 1.5 s and fails with CUDA_ERROR_ECC_UNCORRECTABLE
@@ -112,7 +117,7 @@
 typedef int CUresult; typedef uint64_t CUdeviceptr; typedef int CUdevice;
 typedef struct { int type, id; } CUmemLocation;
 enum { OK = 0, INVALID_VALUE = 1, OOM = 2, NO_DEVICE = 100, INVALID_CONTEXT = 201, INVALID_PTX = 218, NOT_FOUND = 500, NOT_READY = 600,
-       LAUNCH_OUT_OF_RESOURCES = 701, LAUNCH_TIMEOUT = 702, LAUNCH_FAILED = 719, ECC = 214, NOT_SUPPORTED = 801 };
+       LAUNCH_OUT_OF_RESOURCES = 701, LAUNCH_TIMEOUT = 702, LAUNCH_FAILED = 719, ECC = 214, NOT_SUPPORTED = 801, UNKNOWN = 999 };
 static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t idle_cv = PTHREAD_COND_INITIALIZER;   /* broadcast whenever a stream has run something */
 #define LOCK pthread_mutex_lock(&mu)
@@ -124,6 +129,7 @@ static int body_build_fail, body_build_nomem, body_load_nomem, body_build_lost; 
 static long at_home = -1, n_home, at_move_lost = -1, n_moves_home, most_blocks, lie;   /* (V8a) */
 static uintptr_t marks_at[64]; static unsigned n_marks_at;   /* (V8a) the marks' blocks of the last launches of bodies: marks:K */
 static long most_made = -1, n_made, most_held = -1, held_of[2], at_end = -1, n_end, at_record = -1, n_record, at_untold = -1, at_taking = -1, at_ended = -1, slow_copy_us, slow_alloc_ms; static int slow_move, allocating;   /* (V9a) */
+static long at_renew = -1, n_renew, at_launch_nomem = -1; static int renew_late, renew_wide;   /* (V9e) */
 static long n_alloc, n_alloc_dev, n_launch, n_kernel, n_advise;
 static __thread int here;        /* (V9a) the device whose context this thread works in (a stream's thread: the stream's) */
 static CUresult sticky_of[2];    /* an error of the context: every call answers it from then on */
@@ -148,7 +154,7 @@ static void read_env(void) {
     else if (!strcmp(w, "alloc_first")) alloc_first = k; else if (!strcmp(w, "launch_first")) launch_first = k;
     else if (!strcmp(w, "advise")) at_advise = k; else if (!strcmp(w, "home")) at_home = k; else if (!strcmp(w, "move_lost")) at_move_lost = k; else if (!strcmp(w, "slow_move_lost")) { at_move_lost = k; slow_move = 1; }
     else if (!strcmp(w, "grid")) most_blocks = k;
-    else if (!strcmp(w, "marks")) lie = k; else if (!strcmp(w, "held")) most_held = k; else if (!strcmp(w, "made")) most_made = k; else if (!strcmp(w, "end")) at_end = k; else if (!strcmp(w, "record")) at_record = k; else if (!strcmp(w, "slow_copy")) slow_copy_us = k; else if (!strcmp(w, "slow_alloc")) slow_alloc_ms = k; else if (!strcmp(w, "coherent")) coherent = 1;
+    else if (!strcmp(w, "marks")) lie = k; else if (!strcmp(w, "held")) most_held = k; else if (!strcmp(w, "made")) most_made = k; else if (!strcmp(w, "end")) at_end = k; else if (!strcmp(w, "record")) at_record = k; else if (!strcmp(w, "slow_copy")) slow_copy_us = k; else if (!strcmp(w, "slow_alloc")) slow_alloc_ms = k; else if (!strcmp(w, "renew_late")) renew_late = 1; else if (!strcmp(w, "renew_wide")) renew_wide = 1; else if (!strcmp(w, "renew")) at_renew = k; else if (!strcmp(w, "launch_nomem")) at_launch_nomem = k; else if (!strcmp(w, "coherent")) coherent = 1;
   }
 }
 static int hit(long at, long count) { return at == 0 || (at > 0 && at == count); }
@@ -295,6 +301,7 @@ static void over_a_copy(const stream *s, const op *k) {
     for (const op *o = streams[i]->busy ? streams[i]->now : streams[i]->head; o; o = o == streams[i]->now && streams[i]->busy ? streams[i]->head : o->next)
       for (int v = 0; o->kind == OP_COPY && v < 8; v++) if (one_block((uintptr_t)o->dst, (uintptr_t)k->vals[v])) strict_text("a kernel names a block into which a copy is still to be made in another stream");
 }
+static struct { uintptr_t p; size_t n; } late_renew[2];   /* (V9e) */
 static void *run_stream(void *x) {
   stream *s = x; here = s->dev;
   LOCK;
@@ -325,6 +332,7 @@ static void *run_stream(void *x) {
         UNLOCK; execute(o->f, args); LOCK;
         uintptr_t op_p[4]; size_t op_n[4]; int op_w[4], no = operands(fname(o->f), o->vals, op_p, op_n, op_w);
         for (int i = 0; i < no; i++) device_takes(op_p[i], op_n[i], op_w[i]);
+        if (late_renew[s->dev].n) { memset((void *)(device_view(late_renew[s->dev].p) + late_renew[s->dev].n / 2 / 4096 * 4096), 0xd7, 4096); late_renew[s->dev].n = 0; }   /* (V9e) */
       }
       if (o->fate == FATE_ENDED_ECC) { lose(); tell_of[here] = 1; }
     } else if (o->kind == OP_RECORD) {
@@ -337,7 +345,11 @@ static void *run_stream(void *x) {
     } else if (o->kind == OP_PREFETCH) {   /* (X176e) */
       if (o->fate == 2) { lose(); if (slow_move) { UNLOCK; usleep(1500000); LOCK; } sticky = ECC; }
       if (gone_of[here]) sticky = ECC;
-      if (!sticky) { if (o->fate) device_takes((uintptr_t)o->dst, o->n, 0); else { UNLOCK; host_takes((uintptr_t)o->dst, o->n); LOCK; } }
+      if (!sticky && o->fate == 3) {   /* (V9e) whole granules, without their contents */
+        mblk *m = renew_wide ? mblk_of((uintptr_t)o->dst) : NULL;
+        if (m) { uintptr_t lo = (uintptr_t)o->dst, hi = lo + o->n; if (lo > m->prog) lo -= GRAN; if (hi + GRAN <= m->prog + m->n) hi += GRAN; o->dst = (void *)lo; o->n = hi - lo; }
+        device_takes((uintptr_t)o->dst, o->n, 0); if (renew_late) { late_renew[s->dev].p = (uintptr_t)o->dst; late_renew[s->dev].n = o->n; } else memset((void *)device_view((uintptr_t)o->dst), 0xd7, o->n);
+      } else if (!sticky) { if (o->fate) device_takes((uintptr_t)o->dst, o->n, 0); else { UNLOCK; host_takes((uintptr_t)o->dst, o->n); LOCK; } }
     } else if (o->kind == OP_WAIT) {
       while (o->e->done_gen < o->gen && !o->e->err) pthread_cond_wait(&idle_cv, &mu);
     }
@@ -601,6 +613,16 @@ CUresult cuMemPrefetchAsync_v2(CUdeviceptr p, size_t n, CUmemLocation l, unsigne
   if (!r) { op *o = calloc(1, sizeof *o); o->kind = OP_PREFETCH; o->dst = (void *)(uintptr_t)p; o->n = n; o->fate = l.type == 1 ? 1 : hit(at_move_lost, ++n_moves_home) ? 2 : 0; enqueue(s, o); }   /* (X176e) */
   UNLOCK; return r;
 }
+/* (V9e) the one call for a discard and a prefetch: the runtime gives it one range of whole granules of 64 KiB (anything else is STRICT: a page's neighbours would
+   lose theirs) */
+CUresult cuMemDiscardAndPrefetchBatchAsync(CUdeviceptr *p, size_t *n, size_t count, CUmemLocation *loc, size_t *at, size_t nloc, unsigned long long flags, void *sp) {
+  NEEDS_CONTEXT; mine(((stream *)sp)->dev, "cuMemDiscardAndPrefetchBatchAsync: a stream of the other device's context");
+  if (count != 1 || nloc != 1 || at[0] != 0 || flags || loc[0].type != 1) return INVALID_VALUE;
+  if (p[0] % 65536 || n[0] % 65536) strict_text("cuMemDiscardAndPrefetchBatchAsync: a range that is no run of whole granules");
+  LOCK; read_env(); inside("renew", "renew", 0, (uintptr_t)p[0], n[0], K_MANAGED); CUresult r = sticky; if (!r && hit(at_renew, ++n_renew)) r = UNKNOWN;
+  if (!r) { op *o = calloc(1, sizeof *o); o->kind = OP_PREFETCH; o->dst = (void *)(uintptr_t)p[0]; o->n = n[0]; o->fate = 3; enqueue(sp, o); }
+  UNLOCK; return r;
+}
 #endif
 /* (X176e) read-mostly advice: set, or withdrawn (the device's read copies dropped, the host keeping its own: measured);
    set on a granule the device holds alone, the device keeps a copy where the host reads it (measured: M8; a host's write
@@ -775,7 +797,7 @@ CUresult cuLaunchKernel(void *fp, unsigned gx, unsigned gy, unsigned gz, unsigne
   if (sticky) { UNLOCK; return sticky; }
   long c = ++n_launch;
   if (hit(at_launch, c)) { UNLOCK; return LAUNCH_OUT_OF_RESOURCES; }
-  if (launch_first > 0 && c <= launch_first) { UNLOCK; return OOM; }
+  if ((launch_first > 0 && c <= launch_first) || hit(at_launch_nomem, c)) { UNLOCK; return OOM; }
   check_args(f, args);
   op *o = calloc(1, sizeof *o); o->kind = OP_KERNEL; o->f = f; o->blocks = f->m->body && most_blocks > 0 && most_blocks < (long)gx ? (unsigned)most_blocks : gx; o->threads = bx;
   for (int i = 0; i < na; i++) memcpy(&o->vals[i], args[i], (size_t)z[i]);

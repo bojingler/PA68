@@ -50,6 +50,8 @@ So a device that announces what it does not do is found out, and one that was no
 | `rate.copy_in_bw`, `rate.copy_out_bw` | a copy to the device, and home |
 | `rate.device_bw`, `rate.binary64`, `rate.binary32`, `rate.int64`, `rate.conversion` | the work, by memory and by operation |
 | `shared.move_lat`, `shared.move_in_bw`, `shared.move_out_bw` | a move by prefetch |
+| `shared.fresh_bw` | a move by prefetch of pages that nobody has touched |
+| `shared.renew_lat`, `shared.renew_bw` | [pages taken without their contents](backends.md#pages-without-their-contents), where `shared.renew` is `yes` |
 | `shared.fault_lat`, `shared.fault_in_bw`, `shared.fault_out_bw` | a move by faults |
 | `shared.mapped_bw`, `shared.dup_invalidate`, `shared.thrash_bw` | a read of what lies on the host, a write to a read copy, a full device |
 

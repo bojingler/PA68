@@ -1,0 +1,16 @@
+COMMENT lies_generator - (V9e) the blocks of results come round again as they lie, on the device; the next to have them is a vector generator, whose elements the program reads
+  before it has written one (zeros, as in every storage of a generator), writes, and gives to the device as an operand: it is brought there COMMENT
+ACCESS ROWS
+BEGIN
+  INT n = 24000; REAL t := 0.0; INT others := 0;
+  REF [] REAL x = VEC [1 : n] REAL, y = VEC [1 : n] REAL; FOR i TO n DO x[i] := i; y[i] := 1.0 OD;
+  PROC results = REAL: ([] REAL a = x + y; [] REAL b = DPAR FOR i TO n DO x[i] * 0.5 + 1.0 OD; [] REAL c = x * y; a[1] + b[2] + c[n]);
+  FOR q TO 12 DO
+    t +:= results;
+    REF [] REAL g = VEC [1 : n] REAL;
+    FOR i TO n DO (g[i] /= 0.0 | others +:= 1) OD;
+    FOR i TO n DO g[i] := q OD;
+    [] REAL d = g + x; t +:= d[1] + d[n]
+  OD;
+  print ((fixed (t, 0, 1), " ", whole (others, 0), newline))
+END

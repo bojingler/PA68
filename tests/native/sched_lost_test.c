@@ -46,7 +46,7 @@ int main(int argc, char **argv) {
   pa_sched_adopt(2, devices, bes, domain, 0, 1, 1, 1.5, NULL, 0, 2, 1 << 20, 0);
   static char arena[1 << 20] __attribute__((aligned(65536)));
   pa_sched_arena(&devices[0], arena, sizeof arena, 1);
-  pa_sched_block(arena + 64, 4096, NULL, &devices[0], 2);
+  pa_sched_block(arena + 64, 4096, NULL, &devices[0], 2, PA_BLOCK_NEW);
   pthread_t t[2];
   for (int i = 0; i < 2; i++) pthread_create(&t[i], NULL, meet, NULL);
   for (int i = 0; i < 2; i++) pthread_join(t[i], NULL);

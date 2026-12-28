@@ -2110,7 +2110,7 @@ check-vec: runtime $(S0)/pa68run $(S0)/pa68i $(S0)/pa68ir $(RT)/hand_texts $(RT)
 # that a lost move ends before a read copy's range (O2) the judge takes, one the line cannot hold it refuses.
 # The scheduler alone, a backend of the test's
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c tests/native/sched_lostmove_test.c $(RT)/pa68vec_sched.o $(RT)/pa68vecrec.o -lpthread -lm -o $(RT)/sched_lostmove_test
-> for k in rules sum host part piece wide empty advice unlisted neighbour own dead unseen seen told unsettled settled again w plan overwide; do $(RT)/sched_lostmove_test $(RT)/sched_lostmove_$$k.log $$k || exit 1; \
+> for k in rules sum host part piece wide empty advice unlisted neighbour own dead unseen seen told unsettled settled again renew w plan overwide; do $(RT)/sched_lostmove_test $(RT)/sched_lostmove_$$k.log $$k || exit 1; \
 >   python3 tests/tools/sched-check.py $(RT)/sched_lostmove_$$k.log > $(RT)/sched_lostmove_$$k.out; st=$$?; \
 >   case $$k in w) want="given at its end";; plan) want="of its plan line";; overwide) want="could not name whole";; *) want="";; esac; \
 >   if [ -z "$$want" ]; then [ $$st = 0 ]; else [ $$st = 1 ] && grep -q "$$want" $(RT)/sched_lostmove_$$k.out; fi \

@@ -81,6 +81,9 @@ decision D105).
   could be packed from the stack as well, since the creator of the loop waits.
 - [later] A loop beyond the longest launch that a device's system allows (`limits.launch_time`) could be cut into launches.
   What such a system leaves of rows in shared memory when it ends a kernel (Linux, the card drives a screen) is not known.
+- [later] A result that the host makes gets its block cleared, though a map writes every element as the device does. From
+  4 MB on every result has a mapping of its own, made and given back, but for one that is kept. And `a * 2.0 + b` copies the
+  row `b` for the operation, so that it lies on the heap (`effects.a68`, the rows lent to a call).
 - [later] A driver that hands over fewer of a loop's marks than its kernel counted is not told. The kernel could add a mixed
   value of every marked number into the head's fourth word, which is free, and the host sum the list again. It must be
   no plain sum: two marks moved against each other leave that as it was.

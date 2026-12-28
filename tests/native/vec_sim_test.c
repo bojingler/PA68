@@ -8,10 +8,10 @@
       shared limit, a device without M2 refuses, an arena given back is gone;
    3. residency: a prefetch to the device protects the granules in the program's view; a host read and a host write of
       such a granule fault, the backend's fault entry brings the granule home (counted) and the access goes on with the
-      values the device's view holds; a prefetch home and a discard bring granules home (a discard only those wholly
-      inside the block, without a move counted); a fault outside every arena is not the sim's;
+      values the device's view holds; a prefetch home and a fill bring granules home (V9e: a fill is the host's writing: every
+      granule it touches, and the host's clock pays), a discard moves none; a fault outside every arena is not the sim's;
    4. memory of its own: buffers within memory.total, the injected refusal, copies queued and waited for;
-   5. (X172d) the word pa_vec_away: it counts what lies on the device through moves there and home, faults, discards,
+   5. (X172d) the word pa_vec_away: it counts what lies on the device through moves there and home, faults, fills,
       memory that lies on the device when it is mapped and arenas given back; the entry `home` brings every granule
       home; and under threads that fault on the granules the device's thread moves to it again and again, every move
       is counted once (what went to the device came home by a move, by a fault, or lies there still); (X195) the report
@@ -184,12 +184,20 @@ static void part_residency(void) {
   long before = faults_seen;
   volatile unsigned char g0 = va[5], g2 = va[(2 << 16) + 1], g4 = va[(4 << 16) + 1];
   (void)g0; (void)g2; (void)g4;
-  CHECK(faults_seen - before == 2, "a discard brings home the granules wholly inside the block only: %ld faults for granules 0, 2, 4", faults_seen - before);
+  CHECK(faults_seen - before == 3, "a discard moves no granule: %ld faults for granules 0, 2, 4", faults_seen - before);
   CHECK(g2 == 0x5d && g0 == (unsigned char)(5 % 251) && va[(4 << 16) + 1] == (unsigned char)(((4 << 16) + 1) % 251),
         "a discard writes a pattern over the block and nothing beside it: %02x %02x", g2, g0);
   pa_vec_sim_backend.prefetch(&d[0], a + (8 << 16), 1 << 16, 0); pa_vec_sim_backend.wait(&d[0], 10, NULL);
   before = faults_seen; volatile unsigned char g8 = va[(8 << 16) + 3]; (void)g8;
   CHECK(faults_seen == before && read_count(&d[0], ", home ") >= 1, "a prefetch home: %ld faults, %d moves home", faults_seen - before, read_count(&d[0], ", home "));
+  /* (V9e) a fill is the host's writing: granules 9 to 11, which it touches, come home, and no other */
+  pa_vec_sim_backend.fill(&d[0], a + (9 << 16) + 100, 0x44, 2 << 16); before = faults_seen;
+  volatile unsigned char f9 = va[(9 << 16) + 100], f9b = va[(9 << 16) + 99], f11 = va[(11 << 16) + 99], f11b = va[(11 << 16) + 100];
+  CHECK(faults_seen == before && f9 == 0x44 && f9b == (unsigned char)(((9 << 16) + 99) % 251) && f11 == 0x44 && f11b == (unsigned char)(((11 << 16) + 100) % 251),
+        "a fill of granules on the device: %ld faults behind it, %02x %02x %02x %02x", faults_seen - before, f9, f9b, f11, f11b);
+  volatile unsigned char g12 = va[(12 << 16) + 1]; (void)g12;
+  CHECK(faults_seen == before + 1 && read_count(&d[0], "fills ") == 1 && read_count(&d[0], "fills 1 (") == 3, "a granule beside it stays: %ld faults, %d fills, %d granules home for them",
+        faults_seen - before, read_count(&d[0], "fills "), read_count(&d[0], "fills 1 ("));
   static unsigned char outside[100];
   CHECK(pa_vec_sim_backend.fault(outside) == 0, "a fault outside every arena is the sim's");
   pa_vec_sim_backend.shared_unmap(&d[0], a, 1 << 20); pa_vec_sim_backend.detach(&d[0]);
@@ -197,13 +205,13 @@ static void part_residency(void) {
   found = 0; pa_vec_sim_backend.attach(record("resident.rec", "pa68 device record 1\n[device]\nmemory.kinds = M2\nmemory.total = 16M\nsim.resident = device\n"), d, 1, &found);
   unsigned char *b = pa_vec_sim_backend.shared_map(&d[0], 1 << 18);
   CHECK(b != NULL && read_count(&d[0], "granules on the device ") == 4, "fresh shared memory lies on the device: %d granules", read_count(&d[0], "granules on the device "));
-  pa_vec_sim_backend.fill(&d[0], b, 0x11, 16);   /* through the device's view: no fault */
+  pa_vec_sim_backend.fill(&d[0], b, 0x11, 16);   /* (V9e) granule 0 comes home for it */
   before = faults_seen;
   volatile unsigned char *vb = b; volatile unsigned char first = vb[3]; vb[70000] = 5;   /* (a volatile view, as above) */
-  CHECK(first == 0x11 && faults_seen - before == 2 && read_count(&d[0], "granules on the device ") == 2, "the host's touches: %u, %ld faults, %d granules left",
+  CHECK(first == 0x11 && faults_seen - before == 1 && read_count(&d[0], "granules on the device ") == 2, "the host's touches: %u, %ld faults, %d granules left",
         first, faults_seen - before, read_count(&d[0], "granules on the device "));
   pa_vec_sim_backend.shared_unmap(&d[0], b, 1 << 18); pa_vec_sim_backend.detach(&d[0]);
-  printf("vec_sim_test: residency: moves to the device protect, host reads and writes fault and come home with the device's values, discards and prefetches home\n");
+  printf("vec_sim_test: residency: moves to the device protect, host reads and writes fault and come home with the device's values, fills and prefetches home, discards move nothing\n");
 }
 
 /* (X172d) the word, against the backend's own scan of where each granule lies */
@@ -238,7 +246,9 @@ static void part_word(void) {
   pa_vec_sim_backend.prefetch(&d[0], a + (2 << 16), 2 << 16, 0); pa_vec_sim_backend.wait(&d[0], 10, NULL);
   CHECK(pa_vec_away == 6, "a prefetch home is counted: %d away", (int)pa_vec_away);
   pa_vec_sim_backend.discard(&d[0], a + (4 << 16), 2 << 16);   /* granules 4 and 5 wholly inside */
-  CHECK(pa_vec_away == 4 && on_device(&d[0]) == 4, "a discard is counted: %d away, %d on the device", (int)pa_vec_away, on_device(&d[0]));
+  CHECK(pa_vec_away == 6 && on_device(&d[0]) == 6, "a discard moves nothing: %d away, %d on the device", (int)pa_vec_away, on_device(&d[0]));
+  pa_vec_sim_backend.fill(&d[0], a + (4 << 16), 0, 2 << 16);
+  CHECK(pa_vec_away == 4 && on_device(&d[0]) == 4, "a fill is counted: %d away, %d on the device", (int)pa_vec_away, on_device(&d[0]));
   pa_vec_sim_backend.shared_unmap(&d[0], a, 4 << 20);
   CHECK(pa_vec_away == 0, "an arena given back with granules on the device: %d away", (int)pa_vec_away);
   /* memory that lies on the device when it is mapped */
@@ -415,6 +425,27 @@ static void part_model(void) {
   printf("vec_sim_test: the model: two engines, its own memory sending home the least recently touched, read copies and mapped reads, where\n");
 }
 
+/* (V9e) what a used block costs and a fresh one: a prefetch of granules nobody has touched goes at shared.fresh_bw, of others at shared.move_in_bw,
+   and a fill of granules on the device costs the host their way home at shared.fault_out_bw */
+static void part_fresh(void) {
+  pa_vec_device d[1]; int found = 0; const size_t G = 64 << 10;
+  pa_vec_sim_backend.attach(record("fresh.rec", "pa68 device record 1\n[device]\nname = fresh\nmemory.kinds = M2\nmemory.total = 4M\nshared.granule = 64K\nshared.zero = yes\n"
+    "shared.move_in_bw = 6.5536e7\nshared.fresh_bw = 6.5536e8\nshared.move_out_bw = 6.5536e7\nshared.move_lat = 0.0001\nshared.fault_out_bw = 3.2768e7\n"), d, 1, &found);
+  CHECK(found == 1, "the record with a rate for fresh memory: %d devices", found); if (found != 1) return;
+  unsigned char *m = pa_vec_sim_backend.shared_map(&d[0], 16 * G); CHECK(m != NULL, "an arena"); if (!m) return;
+  m[2 * G + 5] = 1; m[3 * G] = 1;   /* granules 2 and 3 touched: 1 ms each, 0 and 1: 0.1 ms each, the prefetch 0.1 ms */
+  pa_vec_sim_backend.prefetch(&d[0], m, 4 * G, 1); pa_vec_sim_backend.wait(&d[0], 10, NULL);
+  CHECK(near(model_number(&d[0], "engines "), 0.0023), "two fresh granules and two used: %.6g s (0.0023)", model_number(&d[0], "engines "));
+  pa_vec_sim_backend.fill(&d[0], m, 0, 3 * G);   /* 2 ms each */
+  CHECK(near(model_number(&d[0], "the host's faults "), 0.006), "a fill of three granules on the device: the host %.6g s (0.006)", model_number(&d[0], "the host's faults "));
+  pa_vec_sim_backend.fill(&d[0], m, 0, 3 * G);
+  CHECK(near(model_number(&d[0], "the host's faults "), 0.006), "a fill of granules at home costs no way home: %.6g s", model_number(&d[0], "the host's faults "));
+  pa_vec_sim_backend.prefetch(&d[0], m, 4 * G, 1); pa_vec_sim_backend.wait(&d[0], 10, NULL);   /* all used now: 3 ms, 0.1 ms */
+  CHECK(near(model_number(&d[0], "engines "), 0.0054), "used granules once more: %.6g s (0.0054)", model_number(&d[0], "engines "));
+  pa_vec_sim_backend.home(&d[0]); pa_vec_sim_backend.shared_unmap(&d[0], m, 16 * G); pa_vec_sim_backend.detach(&d[0]);
+  printf("vec_sim_test: fresh memory and used: a prefetch at the rate of each, a fill pays the way home\n");
+}
+
 int main(void) {
   snprintf(dir, sizeof dir, "%s/vec_sim_test.XXXXXX", getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp");
   if (!mkdtemp(dir)) { perror("mkdtemp"); return 2; }
@@ -424,6 +455,7 @@ int main(void) {
   part_residency();
   part_word();
   part_model();
+  part_fresh();
   char cmd[600]; snprintf(cmd, sizeof cmd, "rm -r '%s'", dir); if (system(cmd) != 0) printf("vec_sim_test: %s was not removed\n", dir);
   if (failures) { printf("vec_sim_test: %d FAILURES\n", failures); return 1; }
   printf("vec_sim_test ok\n");

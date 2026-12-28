@@ -25,6 +25,8 @@
    (V9a, the second look) What a loss takes for lost where the backend does not tell where a granule lies (as CUDA's): a row that a computation of its own had
    sent home, before that move was seen to end (unseen) and behind it (seen), and unseen where the backend does tell (told); a row sent home to make room for a launch that ended with the loss (unsettled) and
    for one that ended well (settled); and a second loss, met behind one that had taken nothing in use (again).
+   (V9e) Of a result in a used block, on a device that takes pages without their contents, the granules that lie wholly in it are asked for so, its ends are
+   moved; every one is moved where an operand lies in the same granules, and where nobody has used the memory (renew).
    Usage: sched_lostmove_test LOG KIND.  The test holds the scheduler's own lines to the case (status 1 where they are
    not what it asks); whether the judge takes the log is the Makefile's question. */
 #include "pa68vec.h"
@@ -74,6 +76,10 @@ static int where(pa_vec_device *d, const void *p, size_t n, unsigned char *map) 
 }
 static int64_t kept_own; static int runs;   /* (own) what the backend keeps for later launches; whether something runs there */
 static int64_t own_trim(pa_vec_device *d) { (void)d; int64_t k = runs ? 0 : kept_own; kept_own -= k; return k; }
+static size_t rn_at, rn_n; static int rn_calls;   /* (renew) the granules asked for without their contents */
+static int renew(pa_vec_device *d, void *p, size_t n) {
+  (void)d; rn_at = granule_of(p); rn_n = n / GRANULE; rn_calls++; for (size_t g = rn_at; g < rn_at + rn_n && g < NG; g++) on[g] = 1; return PA_VEC_OK;
+}
 static int dead_values(const void *p, size_t n) { (void)p; (void)n; return 0; }
 static const char *in_use; static int one_in_use(const void *p, size_t n) { return (const char *)p <= in_use && in_use < (const char *)p + n; }
 static int move_home(pa_vec_device *d, void *p, size_t n, void **mark) { *mark = &in_use; return prefetch(d, p, n, 0); }
@@ -93,10 +99,10 @@ static int bad;
 static void want(int ok, const char *kind, const char *what) { if (!ok) { fprintf(stderr, "sched_lostmove_test %s: %s\n", kind, what); bad = 1; } }
 
 int main(int argc, char **argv) {
-  static const char *const kinds[] = { "rules", "sum", "host", "part", "w", "plan", "piece", "wide", "overwide", "empty", "advice", "unlisted", "neighbour", "own", "dead", "unseen", "seen", "told", "unsettled", "settled", "again" };
+  static const char *const kinds[] = { "rules", "sum", "host", "part", "w", "plan", "piece", "wide", "overwide", "empty", "advice", "unlisted", "neighbour", "own", "dead", "unseen", "seen", "told", "unsettled", "settled", "again", "renew" };
   int known = 0;
   for (size_t i = 0; argc == 3 && i < sizeof kinds / sizeof kinds[0]; i++) known |= !strcmp(argv[2], kinds[i]);
-  if (!known) { fprintf(stderr, "usage: sched_lostmove_test LOG rules|sum|host|part|w|plan|piece|wide|overwide|empty|advice|unlisted|neighbour|own|dead|unseen|seen|told|unsettled|settled|again\n"); return 2; }
+  if (!known) { fprintf(stderr, "usage: sched_lostmove_test LOG rules|sum|host|part|w|plan|piece|wide|overwide|empty|advice|unlisted|neighbour|own|dead|unseen|seen|told|unsettled|settled|again|renew\n"); return 2; }
   const char *kind = argv[2];
   setenv("PA68_VEC_LOG", argv[1], 1);
   static pa_vec_backend be = { .word = "test", .prefetch = prefetch, .where = where };
@@ -105,6 +111,7 @@ int main(int argc, char **argv) {
   int untold = !strcmp(kind, "unseen") || !strcmp(kind, "seen") || !strcmp(kind, "told") || !strcmp(kind, "unsettled") || !strcmp(kind, "settled") || !strcmp(kind, "again");
   if (untold) be.move_home = move_home;
   if (untold && strcmp(kind, "told")) be.where = NULL;
+  if (!strcmp(kind, "renew")) { be.renew = renew; pa_vec_set(&dev.rec, pa_vec_key_index("shared.renew"), "yes", PA_VF_VERIFIED); }
   const pa_vec_backend *bes[1] = { &be };
   int32_t domain[1] = { 2 };
   dev.budget = 16 * GRANULE; dev.granule = GRANULE; dev.min_shared = 4096; snprintf(dev.library, sizeof dev.library, "test");
@@ -120,27 +127,27 @@ int main(int argc, char **argv) {
   char *pa[5], *pr2[5];   /* (piece: five pieces, each a range of a granule read and one written, from granule 16 on) */
   for (int j = 0; j < 5; j++) { pa[j] = arena + (size_t)(16 + 2 * j) * GRANULE + 16; pr2[j] = arena + (size_t)(17 + 2 * j) * GRANULE + 16; }
   (void)pa_sched_place(&site, n);
-  pa_sched_block(a, n, &site, &dev, 1);
-  pa_sched_block(r, n, NULL, &dev, 2);
+  pa_sched_block(a, n, &site, &dev, 1, PA_BLOCK_NEW);
+  pa_sched_block(r, n, NULL, &dev, 2, PA_BLOCK_NEW);
   W[0] = (pa_sched_range){ a, n, 0 }; W[1] = (pa_sched_range){ NULL, 0, 0 }; W[2] = (pa_sched_range){ r, n, 1 };
   if (!strcmp(kind, "sum")) {   /* a sum over the result row: its value (unit 3) a block of 8 bytes the layer reads at once */
-    pa_sched_block(sv, 8, NULL, &dev, 3);
+    pa_sched_block(sv, 8, NULL, &dev, 3, PA_BLOCK_NEW);
     W[0] = (pa_sched_range){ r, n, 0 }; W[2] = (pa_sched_range){ sv, 8, 1 };
   }
   if (!strcmp(kind, "piece") || !strcmp(kind, "advice"))   /* a computation cut into five pieces (units 3 to 12): the kept part, 16 - 2 * 4 granules, holds
                                    four; the fifth lies across its bound (edge, keep=0 below it); then the finish */
-    for (int j = 0; j < 5; j++) { pa_sched_block(pa[j], pn, NULL, &dev, 2); pa_sched_block(pr2[j], pn, NULL, &dev, 2); }
+    for (int j = 0; j < 5; j++) { pa_sched_block(pa[j], pn, NULL, &dev, 2, PA_BLOCK_NEW); pa_sched_block(pr2[j], pn, NULL, &dev, 2, PA_BLOCK_NEW); }
   /* a body's working set (wide): seventeen rows it reads and its result, every one named in the log's lines; beyond what
      the line holds (overwide: 160 short ranges, where a body has 65 at most) the text ends in "+" */
   static pa_sched_range ww[160]; int nww = !strcmp(kind, "wide") ? 18 : !strcmp(kind, "overwide") ? 160 : 0;
   for (int i = 0; i < nww; i++) {
     char *p = arena + 8 * GRANULE + (size_t)i * 2048 + 16;
-    pa_sched_block(p, 1000, NULL, &dev, 2); ww[i] = (pa_sched_range){ p, 1000, i == nww - 1 };
+    pa_sched_block(p, 1000, NULL, &dev, 2, PA_BLOCK_NEW); ww[i] = (pa_sched_range){ p, 1000, i == nww - 1 };
   }
   long k = 0, k2 = 0; int lost = 0;
   if (!strcmp(kind, "dead")) {
     char *x = arena + 8 * GRANULE + 16, *y = arena + 24 * GRANULE + 16, *z = arena + 26 * GRANULE + 16; size_t xn = 15 * GRANULE - 32; long c1 = 0, c2 = 0, c3 = 0;
-    pa_sched_block(x, xn, NULL, &dev, 2); pa_sched_block(y, pn, NULL, &dev, 2); pa_sched_block(z, 1000, NULL, &dev, 2);
+    pa_sched_block(x, xn, NULL, &dev, 2, PA_BLOCK_NEW); pa_sched_block(y, pn, NULL, &dev, 2, PA_BLOCK_NEW); pa_sched_block(z, 1000, NULL, &dev, 2, PA_BLOCK_NEW);
     pa_sched_range wz[1] = { { z, 1000, 0 } }, full[2] = { { x, xn, 0 }, { y, pn, 1 } };
     want(pa_sched_plan(&dev, wz, 1, 1, &c1) == PA_SCHED_GO, kind, "the first plan does not go"); (void)pa_sched_done(&dev, wz, 1, c1, 1);
     pa_sched_freed(z, 1000, z, 1000);   /* (freed: its granule stays on the device, and no unit lies on it) */
@@ -152,7 +159,7 @@ int main(int argc, char **argv) {
   if (untold) {   /* x: eight of the budget's sixteen granules, y: ten; x alone is in use */
     char *x = arena + 8 * GRANULE + 16, *y = arena + 18 * GRANULE + 16; size_t xn = 8 * GRANULE - 32, yn = 10 * GRANULE - 32; long c1 = 0, c2 = 0, h = 0; pa_sched_way way[PA_SCHED_WAYS];
     int again = !strcmp(kind, "again"), un = !strcmp(kind, "unsettled"), evicted = un || !strcmp(kind, "settled"); in_use = again ? NULL : x + 8;
-    pa_sched_block(x, xn, NULL, &dev, 2); pa_sched_block(y, yn, NULL, &dev, 2); pa_sched_range wx[1] = { { x, xn, 0 } }, wy[1] = { { y, yn, 0 } };
+    pa_sched_block(x, xn, NULL, &dev, 2, PA_BLOCK_NEW); pa_sched_block(y, yn, NULL, &dev, 2, PA_BLOCK_NEW); pa_sched_range wx[1] = { { x, xn, 0 } }, wy[1] = { { y, yn, 0 } };
     want(pa_sched_plan(&dev, wx, 1, 1, &c1) == PA_SCHED_GO, kind, "the first plan does not go"); (void)pa_sched_done(&dev, wx, 1, c1, 1);
     if (evicted) { want(pa_sched_plan(&dev, wy, 1, 1, &c2) == PA_SCHED_GO && on[granule_of(x)] == 0, kind, "no room is made for the second plan"); (void)pa_sched_done(&dev, wy, 1, c2, !un); }
     else want(pa_sched_home_ways(wx, 1, &h, way) == 1 && way[0].mark == &in_use && !way[0].lost, kind, "the row is not sent home as the computation's own");
@@ -160,13 +167,25 @@ int main(int argc, char **argv) {
     want(pa_sched_lost(&dev, one_in_use) == (un || !strcmp(kind, "unseen")), kind, "the loss is not told as it is");
     if (again) { pa_sched_lost_home(&dev); in_use = x + 8; want(pa_sched_lost(&dev, one_in_use) == 0, kind, "a loss behind one that took nothing takes what lies at home"); }
   }
+  if (!strcmp(kind, "renew")) {
+    static const int hows[3] = { PA_BLOCK_LIES, PA_BLOCK_LIES, PA_BLOCK_FRESH };
+    for (int j = 0; j < 3; j++) {   /* three results of three granules' bytes, each across four granules: alone, with an operand inside it, in memory nobody has used */
+      char *q = arena + (size_t)(10 + 6 * j) * GRANULE + 16; long c = 0; int was = rn_calls;
+      pa_sched_block(q, 3 * GRANULE, NULL, &dev, 2, hows[j]);
+      pa_sched_range w[3] = { { j == 1 ? q + GRANULE : NULL, j == 1 ? 8000 : 0, 0 }, { NULL, 0, 0 }, { q, 3 * GRANULE, 1 } };
+      want(pa_sched_plan(&dev, w, 3, 1, &c) == PA_SCHED_GO, kind, "the plan does not go");
+      if (j == 0) want(rn_calls == was + 1 && rn_at == 11 && rn_n == 2 && w[2].renewed, kind, "not the two granules inside the result are asked for without their contents, once, and the plan says so");
+      else want(rn_calls == was && !w[2].renewed, kind, j == 1 ? "an operand's granules are asked for without their contents" : "fresh memory is asked for without its contents");
+      (void)pa_sched_done(&dev, w, 3, c, 1);
+    }
+  }
   if (!strcmp(kind, "unlisted") || !strcmp(kind, "neighbour") || !strcmp(kind, "own")) {   /* (V9a) x: fifteen of the budget's sixteen granules; y: one */
     char *x = arena + 8 * GRANULE + 16, *y = arena + 24 * GRANULE + 16, *z = arena + 26 * GRANULE + 16, *z2 = z + 2000; size_t xn = 15 * GRANULE - 32; int nb = !strcmp(kind, "neighbour");
-    pa_sched_block(x, xn, NULL, &dev, 2); pa_sched_block(y, pn, NULL, &dev, 2); pa_sched_block(z, 1000, NULL, &dev, 2); pa_sched_block(z2, 1000, NULL, &dev, 2);
+    pa_sched_block(x, xn, NULL, &dev, 2, PA_BLOCK_NEW); pa_sched_block(y, pn, NULL, &dev, 2, PA_BLOCK_NEW); pa_sched_block(z, 1000, NULL, &dev, 2, PA_BLOCK_NEW); pa_sched_block(z2, 1000, NULL, &dev, 2, PA_BLOCK_NEW);
     long c1 = 0, c2 = 0, c3 = 0; pa_sched_range big[2] = { { x, xn, 0 }, { nb ? z : a, nb ? 1000 : n, 0 } }, full[2] = { { x, xn, 0 }, { y, pn, 1 } };
     if (strcmp(kind, "own")) {
       on[nb ? granule_of(z) : 0] = 1;   /* (a launch took it) */
-      if (nb) big[1].n = 1000, full[0].p = arena, full[0].n = 8, pa_sched_block(arena, 8, NULL, &dev, 2), big[0].n = xn;
+      if (nb) big[1].n = 1000, full[0].p = arena, full[0].n = 8, pa_sched_block(arena, 8, NULL, &dev, 2, PA_BLOCK_NEW), big[0].n = xn;
       pa_sched_range over[3] = { big[0], big[1], { r, n, 1 } };
       want(pa_sched_plan(&dev, over, 3, 1, &c1) == PA_SCHED_BEYOND, kind, "a working set larger than the budget is taken");
       if (nb) pa_sched_freed(z, 1000, z, 1000);
@@ -196,8 +215,8 @@ int main(int argc, char **argv) {
      first and that move meets the loss); B is freed behind the loss: its advice, which the stream never reached, ends */
   char *ua = arena + 26 * GRANULE + 16, *ub = arena + 28 * GRANULE + 16, *r1 = arena + 29 * GRANULE + 16, *r2 = arena + 30 * GRANULE + 16;
   if (!strcmp(kind, "advice")) {
-    pa_sched_block(ua, pn, NULL, &dev, 2); pa_sched_block(ub, pn, NULL, &dev, 2);
-    pa_sched_block(r1, pn, NULL, &dev, 2); pa_sched_block(r2, pn, NULL, &dev, 2);
+    pa_sched_block(ua, pn, NULL, &dev, 2, PA_BLOCK_NEW); pa_sched_block(ub, pn, NULL, &dev, 2, PA_BLOCK_NEW);
+    pa_sched_block(r1, pn, NULL, &dev, 2, PA_BLOCK_NEW); pa_sched_block(r2, pn, NULL, &dev, 2, PA_BLOCK_NEW);
     long c1 = 0, c2 = 0, hk = 0;
     pa_sched_range w1[3] = { { ub, pn, 0 }, { NULL, 0, 0 }, { r1, pn, 1 } }, w2[3] = { { ub, pn, 0 }, { NULL, 0, 0 }, { r2, pn, 1 } }, wb[1] = { { ub, pn, 0 } };
     want(pa_sched_plan(&dev, w1, 3, 0, &c1) == PA_SCHED_GO, kind, "the first computation's plan does not go");
@@ -218,7 +237,7 @@ int main(int argc, char **argv) {
     if (!strcmp(kind, "piece")) (void)pa_sched_done_mode(&dev, whole, 3, 0, 1, 3, 1, piece, 0, 0);   /* (its finish: mode 3, the whole its
                                                                                                          pieces cover; advice: a sixth piece first) */
   }
-  int v9a = untold || !strcmp(kind, "dead") || !strcmp(kind, "unlisted") || !strcmp(kind, "neighbour") || !strcmp(kind, "own");
+  int v9a = !strcmp(kind, "renew") || untold || !strcmp(kind, "dead") || !strcmp(kind, "unlisted") || !strcmp(kind, "neighbour") || !strcmp(kind, "own");
   int pr = v9a || !strcmp(kind, "piece") ? PA_SCHED_GO : !strcmp(kind, "empty") ? pa_sched_plan(&dev, W, 0, 0, &k)
          : !strcmp(kind, "advice") ? PA_SCHED_GO : nww ? pa_sched_plan(&dev, ww, nww, 0, &k) : pa_sched_plan(&dev, W, 3, 0, &k);
   want(pr == PA_SCHED_GO, kind, "the plan does not go");
@@ -285,7 +304,7 @@ int main(int argc, char **argv) {
   } else if (untold) {
     want(has(un_dead(kind) ? "pa68 sched: lost-end dev=0 dead=1\n" : "pa68 sched: lost-end dev=0 dead=0\n"), kind, "the log does not tell the loss as it is");
   } else if (v9a) {
-    want(!strcmp(kind, "dead") ? has(" to=host why=dead status=3 ") : !strcmp(kind, "own") ? has("pa68 sched: lost-home dev=0\n") && has(" held=0 -> ok\n") : has(" to=host why=evict status=0 "), kind, "the log does not tell it");
+    want(!strcmp(kind, "renew") ? has("pa68 sched: renew k=1 ") : !strcmp(kind, "dead") ? has(" to=host why=dead status=3 ") : !strcmp(kind, "own") ? has("pa68 sched: lost-home dev=0\n") && has(" held=0 -> ok\n") : has(" to=host why=evict status=0 "), kind, "the log does not tell it");
   } else if (nww) {
     snprintf(s, sizeof s, ",%#lx:1000:1\n", (unsigned long)(uintptr_t)ww[nww - 1].p);
     if (nww == 18) want(has(s) && !has("+\n"), kind, "the plan-begin line does not name every range of the working set");

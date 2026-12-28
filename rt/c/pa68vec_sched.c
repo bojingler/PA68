@@ -98,6 +98,9 @@ typedef struct {                    /* a device with a shared domain */
   pa_vec_device *d; const pa_vec_backend *be; int32_t domain; int index;
   int64_t budget, granule, min_shared, ret;
   double move_in_bw, move_out_bw, move_lat, launch_lat, mapped_bw;
+  int tells;             /* (V9e) its backend has a `where`, and has not refused to answer */
+  int renew; double renew_lat, renew_bw;   /* (V9e) shared.renew and its times: a result's granules may be taken to the device without their contents */
+  double fresh_bw;       /* (V9e) shared.fresh_bw: a prefetch of pages nobody has touched (0 not known: as any prefetch) */
   double fault_out_bw;   /* (X177d) shared.fault_out_bw: what the host's faults on what the device holds cost */
   double dev_bw, dev_rate;          /* (rate.device_bw, rate.binary64: read once, for never_pays) */
   int64_t on_g;                     /* granules believed on it (read copies too) */
@@ -120,6 +123,8 @@ struct sunit {
   int dev, domain, kind, id, pins; uint64_t last;
   long seen_plan, seen_after, seen_returns, seen_home;   /* the computation that last took it in each pass (a unit two ranges of W hold: once) */
   uint8_t offered, on_device_once, host_touched, advice, lclass, in_lru, returned, probing;
+  uint8_t unsure;                      /* (V9e) a result's block as it lies, on a device that does not tell where: until its first plan */
+  uint8_t fresh;                       /* (V9e) a result in memory nobody has used, until its first plan or until the host writes it */
   uint16_t probe_every, since_probe;   /* (X177d) returns since the return rule's last probe, and the interval between probes */
   sunit *left, *right; uint32_t prio;        /* the treap */
   sunit *prev, *next, *ll, *lr;              /* its list of candidates, and that list's treap by last use */
@@ -340,7 +345,7 @@ static int ask_where(int dev, sarena *r, size_t g0, size_t g1) {
   if (n > map_cap) { size_t c = map_cap ? map_cap : 256; while (c < n) c *= 2; unsigned char *x = realloc(map_buf, c); if (!x) return 0; map_buf = x; map_cap = c; }
   for (size_t at = 0; at < n; at += WHERE_CHUNK) {
     size_t m = n - at < WHERE_CHUNK ? n - at : WHERE_CHUNK;
-    if (devs[dev].be->where(devs[dev].d, (void *)(r->base + (g0 + at) * gran_of(dev)), m * gran_of(dev), map_buf + at) != PA_VEC_OK) return 0;
+    if (devs[dev].be->where(devs[dev].d, (void *)(r->base + (g0 + at) * gran_of(dev)), m * gran_of(dev), map_buf + at) != PA_VEC_OK) { devs[dev].tells = 0; return 0; }
   }
   return 1;
 }
@@ -511,16 +516,21 @@ void pa_sched_adopt(int ndevice, pa_vec_device *d, const pa_vec_backend *const *
     s->move_in_bw = pa_vec_get_number(&d[i].rec, "shared.move_in_bw", 0); s->move_out_bw = pa_vec_get_number(&d[i].rec, "shared.move_out_bw", 0);
     s->move_lat = pa_vec_get_number(&d[i].rec, "shared.move_lat", 0); s->launch_lat = pa_vec_get_number(&d[i].rec, "rate.launch_lat", 0);
     s->mapped_bw = pa_vec_get_number(&d[i].rec, "shared.mapped_bw", 0);
-    s->fault_out_bw = pa_vec_get_number(&d[i].rec, "shared.fault_out_bw", 0);
+    s->fault_out_bw = pa_vec_get_number(&d[i].rec, "shared.fault_out_bw", 0); s->fresh_bw = pa_vec_get_number(&d[i].rec, "shared.fresh_bw", 0);
     s->dev_bw = pa_vec_get_number(&d[i].rec, "rate.device_bw", -1.0); s->dev_rate = pa_vec_get_number(&d[i].rec, "rate.binary64", -1.0);
-    s->settled = 1;
+    s->settled = 1; s->tells = s->be->where != NULL;
+    s->renew = s->be->renew != NULL && !strcmp(pa_vec_get_text(&d[i].rec, "shared.renew", "no"), "yes");
+    s->renew_lat = pa_vec_get_number(&d[i].rec, "shared.renew_lat", -1.0); s->renew_bw = pa_vec_get_number(&d[i].rec, "shared.renew_bw", 0);
+    if (s->renew_bw <= 0) s->renew_bw = s->move_in_bw;   /* (not measured: as a prefetch) */
+    if (s->renew_lat < 0) s->renew_lat = s->move_lat;
     if (i == placing_device) placing = ndevs;
     say("adopt dev=%d backend=%s places=%d budget=%lld granule=%lld min_shared=%lld return=%lld piece=%lld move_in=%.17g move_out=%.17g move_lat=%.17g launch=%.17g mapped=%.17g fault_out=%.17g "
-        "where=%d advise=%d sites=%s offload=%d margin=%.17g host=%d dev_bw=%.17g dev_b64=%.17g host_bw=%.17g host_b64=%.17g dev_int=%.17g dev_conv=%.17g dev_split=%.17g",
+        "where=%d advise=%d sites=%s offload=%d margin=%.17g host=%d dev_bw=%.17g dev_b64=%.17g host_bw=%.17g host_b64=%.17g dev_int=%.17g dev_conv=%.17g dev_split=%.17g fresh=%.17g renew=%d renew_lat=%.17g renew_bw=%.17g",
         ndevs, s->be->word, i == placing_device, (long long)s->budget, (long long)s->granule, (long long)s->min_shared, (long long)s->ret, (long long)piece, s->move_in_bw, s->move_out_bw, s->move_lat, s->launch_lat,
         s->mapped_bw, s->fault_out_bw, s->be->where != NULL, s->be->advise != NULL, sites_how == 0 ? "table" : sites_how == 1 ? "off" : "scramble", offload, margin, have_host,
         s->dev_bw, s->dev_rate, have_host ? host_bw : -1.0, have_host ? host_rate : -1.0, pa_vec_get_number(&d[i].rec, "rate.int64", -1.0),
-        pa_vec_get_number(&d[i].rec, "rate.conversion", -1.0), pa_vec_get_number(&d[i].rec, "rate.split_lat", -1.0));
+        pa_vec_get_number(&d[i].rec, "rate.conversion", -1.0), pa_vec_get_number(&d[i].rec, "rate.split_lat", -1.0), s->fresh_bw,
+        s->renew, s->renew_lat, s->renew_bw);
     ndevs++;
   }
   unlock_mu();
@@ -598,9 +608,23 @@ int pa_sched_place(const pa_vecsite *site, size_t bytes) {
   return r;
 }
 /* a block made: a unit where it lies in a shared domain (dev the scheduler's device), and on the host (domain 1) where its site
-   learns from its history (no table that says what it is for: its offers on the host are what brings it back) */
+   learns from its history (no table that says what it is for: its offers on the host are what brings it back).  (V9e) how: as
+   it was handed out (PA_BLOCK_NEW and its kin): one that was cleared has its pages at home, whatever was believed of the
+   block that lay there before; one handed out as it lies keeps the belief.  Where the backend does not tell where pages lie
+   (a card) that belief is no more than a guess: the host may have read the last result there, and its faults, which took
+   the pages home, were seen by nobody.  So such a block is unsure: its first plan asks for every granule of it.  Measured on a
+   card, for results of 0.8 to 8 MB: a needless prefetch costs 3 to 6 us, a wrong belief 0.4 to 3.2 ms of the kernel's
+   faults.  The model charges what is believed, and a request's time where nothing is believed to move: it takes a result
+   long enough not to be sent home for one that is used where it lies, for the block as for what the host does next */
 static void end_advice(sunit *u, const char *why);
-void pa_sched_block(void *p, size_t bytes, const pa_vecsite *site, const pa_vec_device *d, int kind) {
+static const char *const how_name[4] = { "new", "cleared", "lies", "fresh" };
+static void at_home(int dev, uintptr_t p, size_t n) {   /* (V9e) the host has written [p, p + n): its granules are at home, but those a computation pins */
+  sarena *r; size_t g0, g1;
+  if (!granules(dev, p, n, &r, &g0, &g1)) return;
+  for (size_t g = g0; g < g1; g++) if (r->belief[g] && !r->pins[g]) believe(dev, r, g, 0);
+  list_units_on(dev, r, g0, g1, 0);
+}
+void pa_sched_block(void *p, size_t bytes, const pa_vecsite *site, const pa_vec_device *d, int kind, int how) {
   lock_mu();
   int dev = d ? sched_dev_of(d) : -1;
   ssite *s = site_of(site);
@@ -612,14 +636,18 @@ void pa_sched_block(void *p, size_t bytes, const pa_vecsite *site, const pa_vec_
       say("stale u=%d", old->id); end_advice(old, "stale"); drop_unit(old);
     }
     sunit *u = add_unit((uintptr_t)p, bytes, site, dev, dev >= 0 ? devs[dev].domain : 1, kind);
+    if (u && dev >= 0 && how == PA_BLOCK_CLEARED) at_home(dev, u->base, u->bytes);
+    if (u && how == PA_BLOCK_FRESH) u->fresh = 1;
     if (u && dev >= 0) {   /* (a block on a granule that lies on the device: the belief is asked, every granule) */
       sarena *r; size_t g0, g1;
-      if (granules(dev, u->base, u->bytes, &r, &g0, &g1) && ask_where(dev, r, g0, g1))
-        for (size_t g = g0; g < g1; g++) if (r->qseq[g] < devs[dev].settled) believe(dev, r, g, map_buf[g - g0] ? (r->belief[g] == 2 ? 2 : 1) : 0);
+      if (granules(dev, u->base, u->bytes, &r, &g0, &g1)) {
+        if (ask_where(dev, r, g0, g1)) { for (size_t g = g0; g < g1; g++) if (r->qseq[g] < devs[dev].settled) believe(dev, r, g, map_buf[g - g0] ? (r->belief[g] == 2 ? 2 : 1) : 0); }
+        else u->unsure = how == PA_BLOCK_LIES;
+      }
       if (unit_on_device(u)) lru_insert(u);
     }
-    if (u) say("unit u=%d base=%#lx bytes=%zu site=%#lx kind=%s dev=%d map=%s", u->id, (unsigned long)u->base, bytes, (unsigned long)(uintptr_t)site,
-               kind == 1 ? "name" : kind == 3 ? "sum" : "value", dev, dev >= 0 ? map_text(dev, u->base, u->bytes) : "-");
+    if (u) say("unit u=%d base=%#lx bytes=%zu site=%#lx kind=%s how=%s dev=%d map=%s", u->id, (unsigned long)u->base, bytes, (unsigned long)(uintptr_t)site,
+               kind == 1 ? "name" : kind == 3 ? "sum" : "value", how_name[how & 3], dev, dev >= 0 ? map_text(dev, u->base, u->bytes) : "-");
   }
   unlock_mu();
 }
@@ -672,8 +700,11 @@ static void unit_gone(sunit *u, const char *how) {
   drop_unit(u);
 }
 /* the collector freed a block of a shared domain (the layer drained its list, and tells the backend to discard it): its unit
-   goes, and the granules wholly inside the block's storage are the host's (a discard moves nothing).  The storage is what
-   the block owns (pa68_gc_block_storage): a large block's whole run, its header and the slack behind it included */
+   goes, and the granules stay where they lie (V9e: a discard moves nothing, and the driver is told nothing of it): those on
+   the device with no unit left on them are dead ones, which a plan without room sends home first, and which the next block
+   there finds on the device where it is handed out as it lies.  The storage is what the block owns (pa68_gc_block_storage):
+   a large block's whole run, its header and the slack behind it included; the line says how many of its granules are
+   believed on the device */
 void pa_sched_freed(void *p, size_t bytes, void *start, size_t storage) {
   lock_mu();
   sunit *u = unit_at((uintptr_t)p);
@@ -682,8 +713,10 @@ void pa_sched_freed(void *p, size_t bytes, void *start, size_t storage) {
   if (r) {
     size_t g = gran_of(r->dev), off = (size_t)((uintptr_t)start - r->base), g0 = (off + g - 1) / g, g1 = (off + storage) / g;
     if (g1 > r->ng) g1 = r->ng;
-    for (size_t k = g0; k < g1; k++) believe(r->dev, r, k, 0);
-    say("release base=%#lx bytes=%zu storage=%#lx:%zu discarded=%zu", (unsigned long)(uintptr_t)p, bytes, (unsigned long)(uintptr_t)start, storage, g1 > g0 ? g1 - g0 : 0);
+    if (logging) {
+      size_t on = 0; for (size_t k = g0; k < g1; k++) on += r->belief[k] != 0;
+      say("release base=%#lx bytes=%zu storage=%#lx:%zu there=%zu", (unsigned long)(uintptr_t)p, bytes, (unsigned long)(uintptr_t)start, storage, on);
+    }
   }
   unlock_mu();
 }
@@ -764,6 +797,13 @@ static int move(int dev, sarena *r, size_t g0, size_t g1, int to_device, uint8_t
       to_device ? "device" : "host", why, st, (unsigned long long)q, own && !to_device ? " own=1" : "");
   return st;
 }
+/* (V9e) a run of granules that the launch behind it writes whole to the device without their contents: a move that brings nothing, else as `move` */
+static int renew(int dev, sarena *r, size_t g0, size_t g1, long comp) {
+  size_t gb = gran_of(dev); int st = devs[dev].be->renew(devs[dev].d, (void *)(r->base + g0 * gb), (g1 - g0) * gb); uint64_t q = ++devs[dev].qseq;
+  if (st == PA_VEC_OK) { for (size_t g = g0; g < g1; g++) { believe(dev, r, g, 1); r->qseq[g] = q; r->sent[g] = 0; } list_units_on(dev, r, g0, g1, 1); }
+  say("renew k=%ld base=%#lx bytes=%zu status=%d seq=%llu", comp, (unsigned long)(r->base + g0 * gb), (g1 - g0) * gb, st, (unsigned long long)q);
+  return st;
+}
 /* the granules [g0, g1) that lie on the device home (whole runs), but those a computation in flight pins and those W needs.
    (N2) Where a read copy is among them, the unit's advice ends first: its copies are dropped by the withdrawal, no move; a
    granule still believed on the device behind it (the device's alone, or a copy whose advice another unit keeps) moves */
@@ -803,13 +843,36 @@ static double moves_of(const pa_vec_device *d, const pa_sched_range *w, int nw, 
     sarena *r; size_t g0, g1;
     if (!w[k].p || !granules(dev, (uintptr_t)w[k].p, w[k].n, &r, &g0, &g1)) continue;
     int64_t off = 0, on = 0;
+    sunit *u = w[k].writes ? unit_at((uintptr_t)w[k].p) : NULL;
     for (size_t g = g0; g < g1; g++) { if (r->belief[g]) on += (int64_t)gran_of(dev); else off += (int64_t)gran_of(dev); }
-    if (off) t += devs[dev].move_lat + (double)off / devs[dev].move_in_bw;
+    if (off && u && !u->fresh && devs[dev].renew) t += devs[dev].renew_lat + (double)off / devs[dev].renew_bw;   /* (V9e: without their contents) */
+    else if (off) t += devs[dev].move_lat + (double)off / (u && u->fresh && devs[dev].fresh_bw > 0 ? devs[dev].fresh_bw : devs[dev].move_in_bw);   /* (V9e: pages nobody has touched) */
+    else if (u && u->unsure) t += devs[dev].move_lat;   /* (V9e: asked for all the same) */
     if (on) h += devs[dev].move_lat + (double)on / devs[dev].move_out_bw;
   }
   if (tag && logging) { char ws[W_TEXT]; w_text(ws, sizeof ws, w, nw); say("moves tag=%ld dev=%d w=%s t=%.17g home=%.17g", tag, dev, ws, t, h); }
   unlock_mu();
   *home = h; return t;
+}
+/* (V9e) the device's time to have the granules of a result that is not made yet: n bytes where the collector would put it next (p, used; NULL: in new
+   memory).  Nothing where the block lies on the device, a prefetch of what lies at home, and for memory that nobody has
+   used the rate of that (shared.fresh_bw; not known: a prefetch's).  *home the host's for bringing home what lies there, as
+   a division's host part does with its share */
+double pa_sched_result(const pa_vec_device *d, const void *p, size_t n, int used, long tag, double *home) {
+  lock_mu(); int dev = sched_dev_of(d); double t = 0, h = 0; int64_t off = 0, on = 0; sarena *r; size_t g0, g1;
+  if (dev < 0 || devs[dev].move_in_bw <= 0) {   /* (no rate of a move: the caller has no time for the operands' either) */
+    if (tag) say("result tag=%ld dev=%d none", tag, dev);
+    unlock_mu(); *home = 0; return 0;
+  }
+  sdev *s = &devs[dev]; double ml = s->move_lat < 0 ? 0 : s->move_lat;
+  if (used && p && granules(dev, (uintptr_t)p, n, &r, &g0, &g1)) {
+    for (size_t g = g0; g < g1; g++) { if (r->belief[g]) on += (int64_t)gran_of(dev); else off += (int64_t)gran_of(dev); }
+    if (off) t = (s->renew ? s->renew_lat : ml) + (double)(off < (int64_t)n ? off : (int64_t)n) / (s->renew ? s->renew_bw : s->move_in_bw);
+    else if (!s->tells) t = ml;   /* (asked for all the same) */
+    if (on && s->move_out_bw > 0) h = ml + (double)(on < (int64_t)n ? on : (int64_t)n) / s->move_out_bw;
+  } else { used = 0; t = ml + (double)n / (s->fresh_bw > 0 ? s->fresh_bw : s->move_in_bw); }
+  if (tag) say("result tag=%ld dev=%d p=%#lx n=%zu used=%d t=%.17g home=%.17g", tag, dev, (unsigned long)(uintptr_t)p, n, used, t, h);
+  unlock_mu(); *home = h; return t;
 }
 /* the working set as the log names it, every range "p:n:w" (X226: a body that reads twelve rows or more had a working set
    the judge could not make again, its first 11 ranges named); one that W_TEXT does not hold whole ends in "+", which
@@ -848,12 +911,12 @@ static void beyond_check(int dev) {
   say("beyond-check dev=%d answered=%d", dev, answered);
 }
 static int plan_ends(sdev *s, int64_t mine, int r) { s->own_g -= mine; unlock_mu(); return r; }   /* (V9a) a plan that does not go keeps no room */
-static int plan_with(const pa_vec_device *d, const pa_sched_range *w, int nw, int64_t own, int collected, long *comp);
-int pa_sched_plan(const pa_vec_device *d, const pa_sched_range *w, int nw, int collected, long *comp) { return plan_with(d, w, nw, 0, collected, comp); }
+static int plan_with(const pa_vec_device *d, pa_sched_range *w, int nw, int64_t own, int collected, long *comp);
+int pa_sched_plan(const pa_vec_device *d, pa_sched_range *w, int nw, int collected, long *comp) { return plan_with(d, w, nw, 0, collected, comp); }
 /* (V9a) memory of the device's own for a launch on a device whose shared memory the scheduler keeps (the buffers of a launch by copies, the marks): `bytes` of
    the budget are promised to it from here to pa_sched_buffers_done, in granules, and the granules that stand in their way go home as for any plan */
 int pa_sched_buffers(const pa_vec_device *d, int64_t bytes, int collected, long *comp) { return plan_with(d, NULL, 0, bytes, collected, comp); }
-int pa_sched_plan_own(const pa_vec_device *d, const pa_sched_range *w, int nw, int64_t bytes, int collected, long *comp) { return plan_with(d, w, nw, bytes, collected, comp); }
+int pa_sched_plan_own(const pa_vec_device *d, pa_sched_range *w, int nw, int64_t bytes, int collected, long *comp) { return plan_with(d, w, nw, bytes, collected, comp); }
 /* (V9a) every byte of it that the backend asks the driver for, and what goes back (negative): 1 where the budget leaves it beside the granules on the
    device, and it is counted; 0 where not */
 int pa_sched_own(const pa_vec_device *d, int64_t bytes) {
@@ -863,7 +926,7 @@ int pa_sched_own(const pa_vec_device *d, int64_t bytes) {
   say("own dev=%d bytes=%lld held=%lld -> %s", dev, (long long)bytes, (long long)s->held, ok ? "ok" : "none");
   unlock_mu(); return ok;
 }
-static int plan_with(const pa_vec_device *d, const pa_sched_range *w, int nw, int64_t own, int collected, long *comp) {
+static int plan_with(const pa_vec_device *d, pa_sched_range *w, int nw, int64_t own, int collected, long *comp) {
   /* what the domain took since the last collection, asked before our lock: the collector's lock is taken before ours where
      it maps an arena (pa_sched_arena), so ours is never held while the collector's is asked for (the devices' table is
      written once, at the adoption) */
@@ -970,23 +1033,37 @@ static int plan_with(const pa_vec_device *d, const pa_sched_range *w, int nw, in
       return plan_ends(s, mine, PA_SCHED_BEYOND);
     }
   } else say("case k=%ld fits", k);
-  /* W's granules to the device (a read copy where the unit is advised read-mostly), then its granules pinned */
+  /* W's granules to the device (a read copy where the unit is advised read-mostly), then its granules pinned.  (V9e) Of a range that the launch writes, a
+     used block's granules that lie wholly in it go there without their contents where the device's record allows that; its first and last granule, which
+     it may share with its neighbours, and memory that nobody has used go as ever.  Never where another range of W lies there: its contents are read */
+  for (int j = 0; j < nw; j++) w[j].renewed = 0;
   for (int j = 0; j < nw; j++) {
     sarena *r; size_t g0, g1;
     if (!w[j].p || !granules(dev, (uintptr_t)w[j].p, w[j].n, &r, &g0, &g1)) continue;
     sunit *u = unit_at((uintptr_t)w[j].p); uint8_t as = (u && (u->advice & PA_VEC_ADV_READ_MOSTLY) && !w[j].writes) ? 2 : 1;
     if (u && (u->advice & PA_VEC_ADV_MAPPED) && !w[j].writes) continue;   /* (read where it lies) */
-    size_t run = g1;
+    size_t run = g1, w0 = g1, w1 = g1; int all = w[j].writes && u && u->unsure, how = 0;   /* (V9e) */
+    if (w[j].writes && s->renew && u && !u->fresh) {
+      uintptr_t p = (uintptr_t)w[j].p, e = p + w[j].n; int alone = 1;
+      for (int q = 0; q < nw; q++) if (q != j && w[q].p && (uintptr_t)w[q].p < e && p < (uintptr_t)w[q].p + w[q].n) alone = 0;
+      if (alone) { w0 = (p - r->base + (size_t)gb - 1) / (size_t)gb; w1 = (e - r->base) / (size_t)gb; }
+    }
     for (size_t g = g0; g <= g1; g++) {
-      int take = g < g1 && !r->belief[g];
-      if (take && run == g1) run = g;
-      if (!take && run != g1) { if (move(dev, r, run, g, 1, as, k, "operand", NULL) == PA_VEC_LOST) return plan_ends(s, mine, PA_SCHED_LOST); run = g1; }
+      int take = g < g1 && (all || !r->belief[g]) ? (g >= w0 && g < w1 ? 2 : 1) : 0;
+      if (run != g1 && take != how) {
+        int st = how == 2 ? renew(dev, r, run, g, k) : move(dev, r, run, g, 1, as, k, "operand", NULL);
+        if (how == 2) w[j].renewed = 1;
+        if (st == PA_VEC_LOST) return plan_ends(s, mine, PA_SCHED_LOST);
+        run = g1;
+      }
+      if (take && run == g1) { run = g; how = take; }
     }
   }
   /* (N2) a granule a range of W writes holds no read copy behind the launch: believed the device's alone already (a loss while
      the computation is in flight takes it) */
   for (int j = 0; j < nw; j++) {
     sarena *r; size_t g0, g1;
+    sunit *fu = w[j].writes && w[j].p ? unit_at((uintptr_t)w[j].p) : NULL; if (fu) fu->fresh = fu->unsure = 0;   /* (V9e: its pages have been touched, and asked for) */
     if (!w[j].writes || !w[j].p || !granules(dev, (uintptr_t)w[j].p, w[j].n, &r, &g0, &g1)) continue;
     for (size_t g = g0; g < g1; g++) if (r->belief[g] == 2) believe(dev, r, g, 1);
   }

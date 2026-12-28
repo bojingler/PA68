@@ -1,0 +1,21 @@
+COMMENT renew_back - (V9e) results that the host reads and that nobody holds behind that: their blocks come round again lying at home, used.  A device that may take pages
+  without their contents does so for the granules that the next result covers whole, a map's and a loop's; the ends of a row, which other rows share, keep
+  what lies there.  Every element is looked at COMMENT
+ACCESS ROWS
+BEGIN
+  INT n = 40000;
+  REF [] REAL x = VEC [1 : n] REAL, y = VEC [1 : n] REAL; FOR i TO n DO x[i] := i; y[i] := 0.5 OD;
+  PROC looked_at = ([] REAL r, INT turn) INT: (INT bad := 0; FOR i TO n DO (r[i] /= i + 0.5 * turn | bad +:= 1) OD; bad);
+  INT wrong := 0;
+  FOR turn TO 30 DO
+    REF [] REAL short = VEC [1 : 700 + turn] REAL; FOR i TO UPB short DO short[i] := -turn OD;
+    REAL factor = turn;
+    [] REAL half = y * factor;
+    [] REAL s = x + half;
+    wrong +:= looked_at (s, turn);
+    [] REAL t = DPAR FOR i TO n DO x[i] + half[i] OD;
+    wrong +:= looked_at (t, turn);
+    FOR i TO UPB short DO (short[i] /= -turn | wrong +:= 1) OD
+  OD;
+  print ((whole (wrong, 0), newline))
+END

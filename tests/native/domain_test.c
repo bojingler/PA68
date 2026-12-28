@@ -50,6 +50,17 @@
   17. a library whose `map` calls the collector ends the program with the reason, in a child (F8);
   18. (in a child with PA68_GC=verbose) a collection that no allowance, reserve or request called for is reported as
       requested, and domain 1's allowance as the heap's (F10).
+   and what V9e added:
+  19. a block handed out as it lies (pa68_gc_alloc_lying): nothing is written into it, by the collector or through `fill`,
+      and what it holds is what its last owner left, or zero where nobody had it; the word it says tells which; with
+      PA68_GC=poison every byte asked for is the pattern instead.  Whoever has the storage next and asks for a cleared
+      block has it zero, however often it was handed out as it lay between; asked for with the word and cleared, it is zero
+      too.  And pa68_gc_next_lying names the block that comes next, with the word it will say, and takes nothing.
+  20. the mapping of a freed block of its own stays with the domain: the next such block of about its size lies there, as the
+      last one left it or cleared, and no mapping is made, so a program that makes and drops one such block after another
+      has a few mappings for all of them; a block of half its size or less does not take it; what lies free is no more than
+      twice the allowance, and goes back after eight collections in which nobody took it; and a library that has no more to give
+      (for a block of its own, or an arena) gets the free ones back and is asked again.
    The collections of this test take the list of freed blocks of every library afterwards, as the layer does at its
    next call (part 5 and part 12 take it themselves).
    The guard is shown to work first: a byte read on purpose while it is up is counted.  Run by `make check-native`, as
@@ -78,6 +89,8 @@ typedef struct { void *(*map)(void *ctx, size_t bytes); int (*unmap)(void *ctx, 
 extern int32_t pa68_gc_domain_new(const pa_gc_domain_ops *ops, void *ctx, size_t first_arena, int32_t fresh_zero, size_t budget);
 extern void pa68_gc_domain_budget(int32_t d, size_t bytes);
 extern void *pa68_gc_alloc_in(int32_t d, size_t size, uintptr_t layout, size_t count);
+extern void *pa68_gc_alloc_lying(int32_t d, size_t size, uintptr_t layout, size_t count, int32_t lying, int32_t *used);
+extern const void *pa68_gc_next_lying(int32_t d, size_t size, int32_t *used);
 extern int32_t pa68_gc_domain_of(const void *p);
 extern size_t pa68_gc_take_freed(int32_t d, uintptr_t *out, size_t max);
 extern int32_t pa68_gc_freed_overflowed(int32_t d);
@@ -96,7 +109,7 @@ static int poisoned;
 enum { MAPS = 512 };
 typedef struct { unsigned char *prog, *dev; size_t bytes; int fd; } tmap;
 typedef struct {
-  const char *name; int zero, adjacent, refuse_unmap; long refuse_from; size_t refuse_over;
+  const char *name; int zero, adjacent, refuse_unmap; long refuse_from; size_t refuse_over, most;   /* (most: the bytes it has to give, 0 any) */
   long maps, refused, unmaps, unmaps_refused, fills, odd; size_t fill_bytes, mapped, largest;
   tmap m[MAPS]; int n;
   unsigned char *region; size_t region_used;   /* (adjacent) the arenas side by side in one reserved range */
@@ -124,6 +137,7 @@ static void *t_map(void *ctx, size_t bytes) {
   tdom *t = (tdom *)ctx; t->maps++;
   if (bytes % GRANULE != 0) t->odd++;
   if (bytes > t->largest) t->largest = bytes;
+  if (t->most && t->mapped + bytes > t->most) { t->refused++; return NULL; }
   if ((t->refuse_from > 0 && t->maps >= t->refuse_from) || t->n == MAPS || (t->refuse_over && t->maps > 1 && bytes > t->refuse_over)) { t->refused++; return NULL; }
   int fd = memfd_create("pa68 domain_test", MFD_CLOEXEC);
   if (fd < 0 || ftruncate(fd, (off_t)bytes) != 0) { perror("memfd"); exit(2); }
@@ -183,6 +197,13 @@ static void *galloc(int32_t d, size_t size) {   /* (the guard over the library a
   tdom *t = of_domain(d);
   if (t) { guard_of(t, 1); guarding = 1; }
   void *p = pa68_gc_alloc_in(d, size, 1, 0);
+  if (t) { guarding = 0; guard_of(t, 0); }
+  return p;
+}
+static void *glying(int32_t d, size_t size, int lying, int32_t *used) {
+  tdom *t = of_domain(d);
+  if (t) { guard_of(t, 1); guarding = 1; }
+  void *p = pa68_gc_alloc_lying(d, size, 1, 0, lying, used);
   if (t) { guarding = 0; guard_of(t, 0); }
   return p;
 }
@@ -248,6 +269,50 @@ static void part_zero(void) {
   CHECK(nl->fills > 0 && nl->fill_bytes >= 9 * MIB, "%s: %ld fills of %zu bytes cleared what it gave (its fresh memory is a pattern)", nl->name, nl->fills, nl->fill_bytes);
   CHECK(zl->fills > 0, "%s: no fill cleared a block freed and taken again", zl->name);
   printf("domain_test: the zero contract: %d sizes, three rounds, four domains; %ld fills (%zu KiB) for the library whose memory is not zero, %ld for the other\n", n, nl->fills, nl->fill_bytes >> 10, zl->fills);
+}
+
+/* ---- 19. (V9e) blocks handed out as they lie ---- */
+static size_t first_other(const unsigned char *p, size_t n, unsigned char c) { for (size_t k = 0; k < n; k++) if (p[k] != c) return k; return n; }
+static void part_lying(void) {
+  tdom *zl = library("a library for blocks as they lie", 1, 0, 2 * MIB, 0), *nl = library("such a library whose fresh memory is not zero", 0, 0, 2 * MIB, 0);
+  const int32_t ds[3] = { 1, zl->d, nl->d }; const char *who[3] = { "domain 1", zl->name, nl->name }; rng g = { 0x9e3779b97f4a7c15ull }; enum { N = 90 };
+  long lay = 0, fresh = 0, told = 0, cleared = 0;
+  for (int j = 0; j < 3; j++) {
+    static void *kept[N];
+    for (int round = 0; round < 12; round++) {
+      unsigned char mark = (unsigned char)(0x11 + round); int n = 0;
+      for (int i = 0; i < N; i++) {
+        size_t size = i < 6 ? (size_t[]){ 100, 40000, 300000, 3 * MIB, 5 * MIB, 300000 }[i] : a_size(&g, 6 * MIB), asked = (size + 15) & ~(size_t)15;
+        int how = (int)below(&g, 3); int32_t used = 9, will = 9; const void *next_at = NULL; long fills = ds[j] >= 2 ? of_domain(ds[j])->fills : 0;
+        if (ds[j] >= 2) { next_at = pa68_gc_next_lying(ds[j], size, &will); CHECK(will == 0 || will == 1, "%s: next: used %d", who[j], (int)will); }
+        unsigned char *p = how == 0 ? (unsigned char *)galloc(ds[j], size) : (unsigned char *)glying(ds[j], size, how == 1, &used);
+        CHECK(p != NULL && pa68_gc_in_use(p) && pa68_gc_domain_of(p) == ds[j], "%s: a block of %zu bytes (%d): %p", who[j], size, how, (void *)p);
+        if (p == NULL) continue;
+        if (ds[j] >= 2) {
+          CHECK(next_at == NULL || next_at == p, "%s: the next block of %zu bytes was to lie at %p and lies at %p", who[j], size, next_at, (void *)p);
+          CHECK(how == 0 || next_at == NULL || will == used, "%s: a block of %zu bytes was to say %d and says %d", who[j], size, (int)will, (int)used);
+          told += next_at != NULL;
+        }
+        if (how != 1) { size_t bad = first_nonzero(p, asked); cleared++; CHECK(bad == asked, "%s: a cleared block of %zu bytes (%d) has the byte %u at %zu", who[j], size, how, (unsigned)p[bad < asked ? bad : 0], bad); }
+        else if (poisoned) { size_t bad = first_other(p, asked, 0xa5); CHECK(bad == asked, "%s: a block of %zu bytes as it lies has no pattern at %zu", who[j], size, bad); }
+        else {
+          if (ds[j] >= 2) CHECK(of_domain(ds[j])->fills == fills, "%s: a block of %zu bytes as it lies was filled", who[j], size);
+          if (!used) { size_t bad = first_nonzero(p, asked); fresh++; CHECK(bad == asked, "%s: a block of %zu bytes nobody had has the byte %u at %zu", who[j], size, (unsigned)p[bad < asked ? bad : 0], bad); }
+          else {   /* what the last owners left: the marks of earlier rounds, zero where nobody wrote, the pattern of a library's fresh memory */
+            lay++; size_t odd = 0; for (size_t k = 0; k < asked; k++) odd += !(p[k] == 0 || (p[k] >= 0x11 && p[k] < mark + 1) || (ds[j] == nl->d && p[k] == 0x5c));
+            /* (domain 1 is the heap's: an earlier part's bytes may lie there, and the collector's own words of a block that was) */
+            CHECK(ds[j] == 1 || odd == 0, "%s: a block of %zu bytes as it lies has %zu bytes nobody left there", who[j], size, odd);
+          }
+        }
+        memset(p, mark, asked); kept[n++] = p;
+      }
+      size_t hold = below(&g, (size_t)n); gcollect(kept, hold);   /* some are held over one collection, the rest free */
+      for (size_t i = 0; i < hold; i++) CHECK(pa68_gc_in_use(kept[i]) && *(unsigned char *)kept[i] == mark, "%s: a block that was held is gone", who[j]);
+      gcollect(NULL, 0);
+    }
+  }
+  CHECK(poisoned || lay > 300, "only %ld blocks were handed out as they lay", lay); CHECK(told > 300, "only %ld answers of the next block", told);
+  printf("domain_test: as they lie: %ld used blocks and %ld fresh ones uncleared, %ld cleared beside them, %ld answers of where the next lies\n", lay, fresh, cleared, told);
 }
 
 /* ---- 2. the models ---- */
@@ -610,7 +675,9 @@ static void part_listed(void) {
   CHECK(named && used == 0 && b != a && t->unmaps == unmaps && mapped_whole(t, a, 5 * MIB), "a block of its own listed: %zu entries, it named %d, %d in use, the next block at its place %d, its mapping given back %d",
         n, named, used, b == a, t->unmaps != unmaps);
   void *r[2] = { b, NULL }; gcollect(r, 1);
-  CHECK(t->unmaps == unmaps + 1, "a block of its own whose entry was taken: its mapping did not go back at the next collection");
+  unsigned char *a1 = (unsigned char *)galloc(t->d, 5 * MIB);   /* (V9e: the mapping is kept) */
+  CHECK(a1 == a && first_nonzero(a1, 5 * MIB) == 5 * MIB, "a block of its own whose entry was taken: the next one is not put there after the next collection (or not cleared)");
+  a1 = NULL; (void)a1; gcollect(r, 1); pa68_gc_take_freed(t->d, &out[0][0], 64); gcollect(r, 1);
   /* a block of a class: the next block of its size is another one until its entry is taken, then that one */
   unsigned char *c = (unsigned char *)galloc(t->d, 1000); (void)c; gcollect(r, 1);
   unsigned char *c2 = (unsigned char *)galloc(t->d, 1000); memset(c2, 0x55, 1000);
@@ -631,10 +698,11 @@ static void part_listed(void) {
   h = NULL; (void)h;
   for (int k = 0; k < 9; k++) gcollect(r3, 3);
   CHECK(t->unmaps > u0, "an arena of blocks whose entries were never taken: not given back after nine idle collections");
-  /* a block of its own whose entry is never taken: its mapping goes back at the next collection */
-  unsigned char *a2 = (unsigned char *)galloc(t->d, 5 * MIB); (void)a2; long u1 = t->unmaps;
-  gcollect(r3, 3); gcollect(r3, 3);
-  CHECK(t->unmaps == u1 + 1 && pa68_gc_freed_overflowed(t->d), "a block of its own whose entry is never taken: %ld mappings given back at the next collection, the mark %s", t->unmaps - u1, "missing");
+  /* a block of its own whose entry is never taken: its mapping is free at the next collection */
+  unsigned char *a2 = (unsigned char *)galloc(t->d, 5 * MIB); long m1 = t->maps;
+  gcollect(r3, 3); gcollect(r3, 3); int marked = pa68_gc_freed_overflowed(t->d);
+  unsigned char *a3 = (unsigned char *)galloc(t->d, 5 * MIB);
+  CHECK(a3 == a2 && t->maps == m1 && marked, "a block of its own whose entry is never taken: the next one at its place %d, %ld mappings made, the mark %d", a3 == a2, t->maps - m1, marked);
   drain = 1; memset(r3, 0, sizeof r3); gcollect(NULL, 0);
   printf("domain_test: listed blocks are put to no other use until the list is taken, and the next collection takes what the layer left\n");
 }
@@ -677,6 +745,53 @@ static void part_kept_maps(void) {
   void *r[1] = { q }; gcollect(r, 1); q = NULL; gcollect(NULL, 0);
   t->refuse_unmap = 0;
   printf("domain_test: mappings refused back are taken again: eleven blocks of their own in %zu KiB\n", t->mapped >> 10);
+}
+
+/* ---- 20. (V9e) the mapping of a freed block of its own stays for the next ---- */
+static void part_mappings(void) {
+  tdom *t = library("a library whose mappings are kept", 1, 0, MIB, 0); int64_t st[10]; int32_t used;
+  galloc(t->d, 1000); gcollect(NULL, 0);
+  /* made and dropped one after another, a collection whenever one is due: a few mappings for all, none given back */
+  long collections = 0, bad = 0, lay = 0;
+  for (int i = 0; i < 200; i++) {
+    int32_t will = 9; const void *at = pa68_gc_next_lying(t->d, 5 * MIB, &will);
+    unsigned char *p = (unsigned char *)glying(t->d, 5 * MIB, i & 1, &used); bad += p == NULL || (at != NULL && (at != p || will != 1)) || (at == NULL && used);
+    if (p && !(i & 1)) bad += first_nonzero(p, 5 * MIB) != 5 * MIB;
+    if (p) { lay += used; memset(p, 0x30 + i % 50, 5 * MIB); }
+    if (pa68_gc_due()) { void *r[1] = { p }; gcollect(r, 1); collections++; }
+  }
+  CHECK(bad == 0 && t->maps <= 12 && t->unmaps == 0 && lay >= 190 && collections < 120, "%s: 200 blocks one after another: %ld wrong, %ld mappings, %ld given back, %ld blocks on a used one, %ld collections",
+        t->name, bad, t->maps, t->unmaps, lay, collections);
+  long most = t->maps;
+  /* a longer block has a mapping of its own; a much shorter one does not take it */
+  gcollect(NULL, 0); gcollect(NULL, 0);
+  unsigned char *l = (unsigned char *)galloc(t->d, 14 * MIB); CHECK(t->maps == most + 1, "a longer block: %ld mappings made", t->maps - most);
+  if (l) l[14 * MIB - 1] = 1;
+  gcollect(NULL, 0); gcollect(NULL, 0);
+  void *held[16]; int n = 0; long before = t->maps;
+  for (; n < 16; n++) { held[n] = galloc(t->d, 5 * MIB); if (held[n] == (void *)l) break; if (t->maps > before + 1) { n++; break; } }
+  int took = 0; for (int i = 0; i < n; i++) took |= held[i] == (void *)l;
+  CHECK(!took && t->maps > before, "a block of 5 MiB lies on a mapping of 14 MiB (%d), %ld mappings made", took, t->maps - before);
+  /* idle: after eight collections in which nobody took them they go back, and the account says what is mapped */
+  memset(held, 0, sizeof held); gcollect(NULL, 0); gcollect(NULL, 0); pa68_gc_domain_stats(t->d, st);
+  CHECK((size_t)st[5] == t->mapped && t->mapped <= 36 * MIB, "what is kept free: %zu KiB mapped, the account says %lld (the allowance is 16 MiB)", t->mapped >> 10, (long long)st[5] >> 10);
+  size_t kept = t->mapped;
+  for (int k = 0; k < 5; k++) gcollect(NULL, 0);
+  CHECK(t->mapped == kept && kept > 4 * MIB, "after a few collections: %zu KiB mapped, %zu before", t->mapped >> 10, kept >> 10);
+  for (int k = 0; k < 4; k++) gcollect(NULL, 0);
+  pa68_gc_domain_stats(t->d, st);
+  CHECK(t->mapped < 4 * MIB && (size_t)st[5] == t->mapped, "after nine idle collections: %zu KiB mapped, the account says %lld", t->mapped >> 10, (long long)st[5] >> 10);
+  /* a library that has no more to give: the free mappings go back, and it is asked once more */
+  for (int k = 0; k < 2; k++) {
+    tdom *u = library(k ? "a library that is full, an arena asked" : "a library that is full, a longer block asked", 1, 0, MIB, 0);
+    u->most = 12 * MIB; galloc(u->d, 1000); void *a = galloc(u->d, 5 * MIB), *b = galloc(u->d, 5 * MIB); CHECK(a && b, "%s: two blocks", u->name);
+    void *none = galloc(u->d, 5 * MIB); CHECK(none == NULL, "%s: a third block beyond its memory", u->name);
+    gcollect(NULL, 0); gcollect(NULL, 0); CHECK(u->unmaps == 0, "%s: %ld mappings given back before they are wanted", u->name, u->unmaps);
+    if (k == 0) { void *c = galloc(u->d, 11 * MIB - 100); CHECK(c != NULL && u->unmaps == 2, "%s: %p, %ld mappings given back", u->name, c, u->unmaps); }
+    else { int got = 0; for (int i = 0; i < 20; i++) got += galloc(u->d, 200 * KIB) != NULL; CHECK(got == 20 && u->unmaps > 0, "%s: %d of 20 blocks, %ld mappings given back", u->name, got, u->unmaps); }
+  }
+  gcollect(NULL, 0);
+  printf("domain_test: kept mappings: 200 blocks of their own in %ld mappings with %ld collections; idle ones and what a full library lacks go back\n", most, collections);
 }
 
 /* ---- 15. a block of its own is a mapping, and raises the reserve (F6) ---- */
@@ -780,6 +895,7 @@ int main(int argc, char **argv) {
     part_listed();
     part_budget();
     part_kept_maps();
+    part_mappings();
     part_reserve_own();
     part_dom1();
     CHECK(touches == 0, "the collector touched a library domain's memory itself %ld times (the first at %p)", touches, first_touch);
@@ -791,6 +907,7 @@ int main(int argc, char **argv) {
   part_guard();
   if (poisoned) part_poison();
   part_zero();
+  part_lying();
   part_model();
   part_allowance();
   part_arenas();

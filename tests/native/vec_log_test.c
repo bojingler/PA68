@@ -147,7 +147,7 @@ static void child(const char *log, const char *how, int w) {
   }
   if (!strcmp(how, "sched")) {   /* a unit in an arena, and a plan that asks where it lies */
     pa_sched_arena(&devices[0], arena, sizeof arena, 1);
-    pa_sched_block(arena + 64, 4096, NULL, &devices[0], 2);
+    pa_sched_block(arena + 64, 4096, NULL, &devices[0], 2, PA_BLOCK_NEW);
     sched_case = 1;
     pa_sched_range r = { arena + 64, 4096, 0 }; long comp = 0;
     pa_sched_plan(&devices[0], &r, 1, 0, &comp);

@@ -372,7 +372,9 @@ struct Domain {
     freed: Vec<(usize, usize)>,     // the blocks the collections freed (user address, usable bytes), for the layer
     freed_over: bool,               // more were freed than the list holds
     untaken: usize,                 // collections that found entries of the list not taken (the report)
-    kept_maps: BTreeSet<(usize, usize)>,   // mappings of its own that the library refused to take back: (bytes, base), taken again by the best fit for a block mapped by itself
+    // (V9e) mappings of blocks of their own that are free: (bytes, base), and the collections each has lain so, and whether the
+    // library has refused to take it back.  Taken again by the best fit for the next block mapped by itself (`fitting`)
+    kept_maps: BTreeMap<(usize, usize), (usize, bool)>,
     kept_mapped: usize,             // their bytes (counted in `mapped` too)
     // the report
     by_allowance: usize, by_reserve: usize, refusals: usize, arenas_given: usize,
@@ -385,7 +387,7 @@ impl Domain {
             runs: BTreeMap::new(), sizes: BTreeSet::new(), givable: BTreeSet::new(), tail: 0, tail_end: 0, arena_next: first_arena,
             mapped: 0, kept_used: 0, kept_low: 0, lows: [0; IDLE_CYCLES], given_back: 0, owed: 0,
             library, zero, ops, ctx, budget, first: 0, arenas: BTreeMap::new(), freed: Vec::new(), freed_over: false,
-            untaken: 0, kept_maps: BTreeSet::new(), kept_mapped: 0,
+            untaken: 0, kept_maps: BTreeMap::new(), kept_mapped: 0,
             by_allowance: 0, by_reserve: 0, refusals: 0, arenas_given: 0,
         }
     }
@@ -662,6 +664,13 @@ impl Gc {
         }
     }
 
+    /// (V9e) The entry of the granule at an address as it stands: 0 zero pages that nobody has had, else a span or one of the marks.
+    fn slot_ref(&self, addr: usize) -> usize {
+        let l1 = addr >> (SPAN_SHIFT + L2_BITS);
+        if l1 >= self.map.len() || self.map[l1].is_null() { return 0; }
+        unsafe { *self.map[l1].add((addr >> SPAN_SHIFT) & ((1 << L2_BITS) - 1)) as usize }
+    }
+
     /// The span an address lies in, or null (a free granule has no span: its entry is null or one of the marks).
     fn lookup(&self, addr: usize) -> *mut Span {
         let l1 = addr >> (SPAN_SHIFT + L2_BITS);
@@ -774,7 +783,9 @@ impl Gc {
             let next = self.dr(s).arena_next;
             let mut size = if next > bytes { next } else { bytes };
             let base = if library {
-                match self.map_library(s, size, bytes) {
+                let mut new = self.map_library(s, size, bytes);
+                if new.is_none() && self.give_maps(s, false, 0) > 0 { new = self.map_library(s, size, bytes); }   // (V9e)
+                match new {
                     Some((b, got)) => { size = got; b }
                     None => return None,
                 }
@@ -997,9 +1008,11 @@ impl Gc {
 
     /// A span of class c of domain d on a granule, or a large block's span: on a run of granules, or for MAP_MIN bytes
     /// and more on a mapping of its own.  Null only where a library refuses (X172a).  A library's block of its own takes a
-    /// mapping the library refused to take back where one is large enough (the smallest: its contents are cleared), and
-    /// otherwise a new one, which is a mapping beyond the domain's first and raises the reserve as a new arena does
-    /// (the review of X172a: F5, F6).
+    /// free mapping of the domain's where one fits (its contents are what its last owner left), and otherwise a new one, which
+    /// is a mapping beyond the domain's first and raises the reserve as a new arena does (the review of X172a: F5, F6).  Where
+    /// the library gives nothing new, the free mappings go back to it and it is asked once more.  (V9e: until then every such
+    /// block was mapped and given back; a kernel's result of 8 MB on a card took 1.2 to 11 ms so, and takes 0.01 to 0.13 where
+    /// the last one lay.)
     fn new_span(&mut self, d: usize, bytes: usize, block: usize, class: usize) -> *mut Span {
         let _errno = KeptErrno::here();   // (memory asked of the system between a call of a C function and c_errno)
         let s = source_of(d);
@@ -1009,22 +1022,24 @@ impl Gc {
         let (base, dirty) = if mapped {
             if library {
                 let len = (bytes + SPAN_SIZE - 1) & !(SPAN_SIZE - 1);
-                let kept = self.dr(s).kept_maps.range((len, 0)..).next().cloned();
-                if let Some((n, b)) = kept {
-                    let dom = self.dm(s);
-                    dom.kept_maps.remove(&(n, b)); dom.kept_mapped -= n;
-                    extent = n;
-                    (b, u64::MAX)
-                } else {
-                    let had = self.dr(s).mapped > 0;
-                    match self.map_library(s, len, len) {
-                        Some((b, _)) => {
-                            let zero = self.dr(s).zero; self.dm(s).mapped += len; extent = len;
-                            if had { self.request(Cause::Reserve(s)); }
-                            (b, if zero { 0 } else { u64::MAX })
-                        }
-                        None => return ptr::null_mut(),
+                let had = self.dr(s).mapped > 0;
+                let mut kept = self.fitting(s, len, false);
+                let mut new = if kept.is_none() { self.map_library(s, len, len) } else { None };
+                if kept.is_none() && new.is_none() && self.give_maps(s, false, 0) > 0 { new = self.map_library(s, len, len); }
+                if new.is_none() && kept.is_none() { kept = self.fitting(s, len, true); }
+                match (kept, new) {
+                    (Some((n, b)), _) => {
+                        let dom = self.dm(s);
+                        dom.kept_maps.remove(&(n, b)); dom.kept_mapped -= n;
+                        extent = n;
+                        (b, u64::MAX)
                     }
+                    (None, Some((b, _))) => {
+                        let zero = self.dr(s).zero; self.dm(s).mapped += len; extent = len;
+                        if had { self.request(Cause::Reserve(s)); }
+                        (b, if zero { 0 } else { u64::MAX })
+                    }
+                    (None, None) => return ptr::null_mut(),
                 }
             } else {
                 match map_pages(bytes, true) { Some(b) => (b, 0), None => out_of_memory() }
@@ -1042,8 +1057,32 @@ impl Gc {
         sp
     }
 
-    /// An empty span goes: a mapping of its own back to the system (to its library), a run of an arena to the free
-    /// runs of its domain's source, as used.
+    /// (V9e) The free mapping of a library that a block of `len` bytes takes: the smallest that holds it, and none more than
+    /// twice as long (`any`: also a longer one, where the library gives nothing new).
+    fn fitting(&self, s: usize, len: usize, any: bool) -> Option<(usize, usize)> {
+        self.dr(s).kept_maps.range((len, 0)..).next().map(|(&k, _)| k).filter(|&(n, _)| any || n / 2 <= len)
+    }
+    /// (V9e) Free mappings of a library go back to it: those that nobody has taken through IDLE_CYCLES collections (`aged`: a
+    /// collection has ended), and then, the longest free first, what is kept beyond `most` bytes.  One that the library does
+    /// not take back stays, and is not asked for again until a block has lain there (F5).  Yields the bytes given back.
+    fn give_maps(&mut self, s: usize, aged: bool, most: usize) -> usize {
+        let mut list: Vec<(usize, usize, usize)> = Vec::new();
+        for (&(n, b), v) in self.dm(s).kept_maps.iter_mut() { if aged { v.0 += 1; } if !v.1 { list.push((v.0, n, b)); } }
+        list.sort(); list.reverse();
+        let mut given = 0;
+        for (idle, n, b) in list {
+            if idle < IDLE_CYCLES && self.dr(s).kept_mapped <= most { continue; }
+            let (unmap, ctx) = { let d = self.dr(s); (d.ops.unmap, d.ctx) };
+            let ok = match unmap { Some(f) => in_library(|| unsafe { f(ctx, b as *mut u8, n) }) == 0, None => false };
+            let d = self.dm(s);
+            if ok { d.kept_maps.remove(&(n, b)); d.kept_mapped -= n; d.mapped -= n; d.given_back += n; given += n; }
+            else { d.refusals += 1; if let Some(v) = d.kept_maps.get_mut(&(n, b)) { v.1 = true; } }
+        }
+        given
+    }
+
+    /// An empty span goes: a mapping of its own back to the system ((V9e) a library's stays with the domain for the next such
+    /// block: `give_maps`), a run of an arena to the free runs of its domain's source, as used.
     fn release_span(&mut self, k: usize) {
         let span = self.spans.swap_remove(k);
         let s = source_of(span.domain as usize);
@@ -1053,11 +1092,8 @@ impl Gc {
             if self.dr(s).library {
                 let len = span.extent;
                 if self.poison { self.fill(s, span.base, POISON, len); }
-                let (unmap, ctx) = { let d = self.dr(s); (d.ops.unmap, d.ctx) };
-                let ok = match unmap { Some(f) => in_library(|| unsafe { f(ctx, span.base as *mut u8, len) }) == 0, None => false };
                 let d = self.dm(s);
-                if ok { d.mapped -= len; d.given_back += len; }
-                else { d.refusals += 1; d.kept_maps.insert((len, span.base)); d.kept_mapped += len; }   // (refused: kept for the next block of its own, counted as mapped: F5)
+                d.kept_maps.insert((len, span.base), (0, false)); d.kept_mapped += len;
             } else {
                 unsafe { munmap(span.base as *mut u8, span.bytes); }
             }
@@ -1266,6 +1302,62 @@ impl Gc {
         if s.dirty != 0 || state == FREE_USED { self.fill(s.domain as usize, block + HEADER, 0, size); }
         (block + HEADER) as *mut u8
     }
+    /// (V9e) A block of domain d (`VEC` storage: 1 and up) handed out as it lies: not cleared and not touched, for a caller who
+    /// writes every element before anyone reads one, or lets the block go (`pa68_gc_alloc_lying`); and whether anything of
+    /// it has been used before.  Its granules are used ones when it is freed, as every block's, so that who asks for
+    /// cleared storage next has it cleared.  Under PA68_GC=poison it is filled with the pattern, used or not: an element
+    /// that nobody wrote shows.  In a library's shared memory the clearing is worse than its time: the host writes it, so
+    /// the pages of a block that lay on the device come home for it.
+    #[cold]
+    #[inline(never)]
+    fn alloc_lying(&mut self, d: usize, size: usize, layout: usize, count: usize) -> (*mut u8, bool) {
+        let size = if size == 0 { 16 } else { (size + 15) & !15 };
+        let (block, charged) = self.pick(d, size + HEADER);
+        if block == 0 { return (ptr::null_mut(), false); }
+        let sp = self.lookup(block);
+        let s = unsafe { &mut *sp };
+        let i = index(s, block - s.base);
+        let used = s.dirty != 0 || s.in_use[i] == FREE_USED;
+        s.in_use[i] = IN_USE;
+        if d < 2 {
+            unsafe {
+                *(block as *mut usize) = layout;
+                *((block + 8) as *mut usize) = if layout == LAYOUT_RAW || layout == LAYOUT_WORDS { size } else { count };
+            }
+        }
+        if self.poison { self.fill(d, block + HEADER, POISON, size); }
+        self.charge(d, charged);
+        ((block + HEADER) as *mut u8, used)
+    }
+    /// (V9e) Where the next block of `size` bytes of library domain d would lie, and whether anything of it has been used
+    /// before; 0 where it would take new memory of the library (which nobody has used).  Nothing is taken: beside other
+    /// threads the answer may be old when the block is asked for.
+    fn next_lying(&self, d: usize, size: usize) -> (usize, bool) {
+        let total = (if size == 0 { 16 } else { (size + 15) & !15 }) + HEADER;
+        let dom = self.dr(d);
+        let run = if total <= CLASSES[CLASSES.len() - 1] {
+            let c = class_of(total);
+            if let Some(&b) = dom.stacks[c].last() { return (b + HEADER, true); }
+            if let Some(&sp) = dom.tails[c].iter().rev().find(|&&sp| unsafe { (*sp).fresh < (*sp).nblocks }) {
+                let s = unsafe { &*sp };
+                return (s.base + s.fresh * s.block + HEADER, s.dirty != 0);
+            }
+            SPAN_SIZE
+        } else {
+            let run = (total + SPAN_SIZE - 1) & !(SPAN_SIZE - 1);
+            if (total + PAGE - 1) & !(PAGE - 1) >= MAP_MIN {   // a mapping of its own
+                return match self.fitting(d, run, false) { Some((_, b)) => (b + HEADER, true), None => (0, false) };
+            }
+            run
+        };
+        let fit = match dom.givable.range((run, 0)..).next() { Some(&r) => Some(r), None => dom.sizes.range((run, 0)..).next().cloned() };   // (as take_run)
+        if let Some((_, base)) = fit {
+            let mut a = base;
+            while a < base + run { if self.slot_ref(a) != 0 { return (base + HEADER, true); } a += SPAN_SIZE; }
+            return (base + HEADER, false);
+        }
+        if dom.tail + run <= dom.tail_end { (dom.tail + HEADER, !dom.zero) } else { (0, false) }
+    }
     /// `size` bytes (a multiple of 16) are cleared: a few words in place, more by the C library's routine (a call
     /// of it costs more than 64 bytes take; written into this routine's caller in place it is slower from a few
     /// hundred bytes on).
@@ -1310,13 +1402,11 @@ impl Gc {
             k += 1;
         }
     }
-    /// A block of domain d (the heap's single-threaded path, and every other domain's under the lock); null only where
-    /// a library refuses.  (Always in place: d is a constant at the heap's call, and its tests fold away there.)
+    /// A free block of domain d for `total` bytes, its header's among them, and what the account is charged: 0 only where a
+    /// library refuses.
     #[inline(always)]
-    fn alloc(&mut self, d: usize, size: usize, layout: usize, count: usize) -> *mut u8 {
-        let size = if size == 0 { 16 } else { (size + 15) & !15 };
-        let total = size + HEADER;
-        let (block, charged) = if total <= CLASSES[CLASSES.len() - 1] {
+    fn pick(&mut self, d: usize, total: usize) -> (usize, usize) {
+        if total <= CLASSES[CLASSES.len() - 1] {
             let c = class_of(total);
             (self.take_free(d, c), CLASSES[c])
         } else {
@@ -1324,7 +1414,14 @@ impl Gc {
             let bytes = (total + PAGE - 1) & !(PAGE - 1);
             let sp = self.new_span(d, bytes, bytes, LARGE);
             (if sp.is_null() { 0 } else { unsafe { (*sp).base } }, bytes)
-        };
+        }
+    }
+    /// A block of domain d (the heap's single-threaded path, and every other domain's under the lock); null only where
+    /// a library refuses.  (Always in place: d is a constant at the heap's call, and its tests fold away there.)
+    #[inline(always)]
+    fn alloc(&mut self, d: usize, size: usize, layout: usize, count: usize) -> *mut u8 {
+        let size = if size == 0 { 16 } else { (size + 15) & !15 };
+        let (block, charged) = self.pick(d, size + HEADER);
         if block == 0 { return ptr::null_mut(); }
         let p = if d >= 2 { self.hand_out_shared(block, size) } else { self.hand_out(block, size, layout, count) };
         self.charge(d, charged);
@@ -1563,7 +1660,10 @@ impl Gc {
             dom.allocated_since = 0;
             dom.threshold = if dom.library { dom.library_threshold(growth) } else { heap_threshold };   // (domain 1's is the heap's: F7)
         }
-        for d in 2..nd { self.give_arenas(d); }
+        // (V9e) of free mappings of blocks of their own, what is more than twice of what the domain is to take until the next
+        // collection goes back, as of the heap's granules: twice, because a block that a collection frees is the layer's until
+        // the one after it (F3)
+        for d in 2..nd { self.give_arenas(d); let most = self.dr(d).threshold.saturating_mul(2); self.give_maps(d, true, most); }
         // of the used granules that are kept free, half of what is idle (what nobody took in the time of the last
         // IDLE_CYCLES collections), and all that is more than twice of what the program is to take until the next
         // collection, goes back to the system.  What it is to take: the allowance, or what it took before this
@@ -1608,7 +1708,7 @@ impl Gc {
                              self.collections, self.gc_time.as_millis(), self.heap.peak >> 10, self.heap.total >> 10, self.walked, self.stack_words, self.heap.mapped >> 10, self.heap.kept_used >> 10, self.heap.given_back >> 10);
             for d in 1..self.ndoms() {
                 let dom = self.dr(d);
-                let _ = writeln!(std::io::stderr(), "pa68 gc: domain {}: peak {} KiB, {} KiB allocated in all, {} KiB live, {} KiB mapped ({} KiB of it refused back and kept), {} KiB given back in {} arenas, {} collections by its allowance, {} by its reserve, {} refusals, {} collections found its list not taken",
+                let _ = writeln!(std::io::stderr(), "pa68 gc: domain {}: peak {} KiB, {} KiB allocated in all, {} KiB live, {} KiB mapped ({} KiB of it free mappings kept), {} KiB given back in {} arenas, {} collections by its allowance, {} by its reserve, {} refusals, {} collections found its list not taken",
                                  d, dom.peak >> 10, dom.total >> 10, dom.bytes >> 10, dom.mapped >> 10, dom.kept_mapped >> 10, dom.given_back >> 10, dom.arenas_given, dom.by_allowance, dom.by_reserve, dom.refusals, dom.untaken);
             }
             if self.asked_n > 0 { let _ = writeln!(std::io::stderr(), "pa68 gc: {} collections asked for", self.asked_n); }
@@ -1670,6 +1770,42 @@ pub extern "C" fn pa68_gc_alloc_in(d: i32, size: usize, layout: usize, count: us
     if d as usize >= g.ndoms() { drop(_g); return pa68_gc_alloc(size, layout, count); }
     note_site(g, size, layout);
     g.alloc(d as usize, size, layout, count)
+}
+
+/// (V9e) As `pa68_gc_alloc_in` for `VEC` storage (d 1 and up), and `*used` tells whether anything of the block has been used
+/// before; with `lying` the block is handed out as it lies: neither cleared nor touched.  The caller of that writes every
+/// element before anyone can read one, or lets the block go to nobody (rt/c/pa68vec.c says so for each of its paths).
+/// Null only where a library refuses.  A domain that does not exist is taken for the heap, whose blocks are cleared.
+#[no_mangle]
+pub extern "C" fn pa68_gc_alloc_lying(d: i32, size: usize, layout: usize, count: usize, lying: i32, used: *mut i32) -> *mut u8 {
+    from_library("pa68_gc_alloc_lying");
+    unsafe { *used = 0; }
+    if d <= 0 { return pa68_gc_alloc(size, layout, count); }
+    if !takes_part() { not_taking_part(); }   // (X229)
+    if size > BLOCK_MAX { out_of_memory(); }
+    let g = gc();
+    let _g = if MULTI.load(Ordering::Relaxed) { Some(LOCK.lock().unwrap()) } else { None };
+    if d as usize == DOM_VEC_HOST { g.vec_host(); }
+    if d as usize >= g.ndoms() { drop(_g); return pa68_gc_alloc(size, layout, count); }
+    note_site(g, size, layout);
+    let (p, was) = g.alloc_lying(d as usize, size, layout, count);
+    if p.is_null() { return p; }
+    unsafe { *used = was as i32; }
+    if lying == 0 && (was || g.poison) { let n = if size == 0 { 16 } else { (size + 15) & !15 }; g.fill(d as usize, p as usize, 0, n); }
+    p
+}
+/// (V9e) Where the next block of `size` bytes of library domain d would lie (null: in new memory), `*used` whether anything of
+/// it has been used before.  Nothing is taken, and beside other threads the answer may be old at once: a cost model asks it.
+#[no_mangle]
+pub extern "C" fn pa68_gc_next_lying(d: i32, size: usize, used: *mut i32) -> *const u8 {
+    from_library("pa68_gc_next_lying");
+    unsafe { *used = 0; }
+    let g = gc();
+    let _g = if MULTI.load(Ordering::Relaxed) { Some(LOCK.lock().unwrap()) } else { None };
+    if d < 2 || d as usize >= g.ndoms() || size > BLOCK_MAX { return ptr::null(); }
+    let (p, was) = g.next_lying(d as usize, size);
+    unsafe { *used = was as i32; }
+    p as *const u8
 }
 
 /// (X172a) A library's shared memory becomes a domain of the collector: its entries (`ops`, called with `ctx`), the size

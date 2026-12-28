@@ -1,0 +1,19 @@
+COMMENT renew_refused_loop - (V9e) a loop whose row lies in a used block at home: its pages are asked for without their contents, behind another task's launch that the
+  device has not begun, and then the loop's launch is refused.  The host does the loop, in a row that the request does not reach: what it wrote is there still when
+  the device has run what was queued COMMENT
+BEGIN
+  PURE PROC (INT32) INT32 pause = NEST PURE C "usleep";
+  INT n = 40000;
+  VEC [1 : n] REAL x; FOR i TO n DO x[i] := i OD;
+  PROC sum = ([] REAL r) REAL: (REAL t := 0.0; FOR i TO n DO t +:= r[i] OD; t);
+  PROC total = REAL: ([] REAL r = DPAR FOR i TO n DO x[i] * 2.0 OD; sum (r));
+  REAL t := 0.0; TO 3 DO t +:= total OD;
+  PURE PROC other = REAL:
+    (VEC [1 : 9000] REAL a; FOR i TO 9000 DO a[i] := i OD; [] REAL c = DPAR FOR i TO 9000 DO a[i] + 1.0 OD; c[9000]);
+  FUT REAL slow = ASYNC (other);
+  INT waited := 0; TO 20 DO waited +:= LENG pause (SHORTEN 10000) OD;
+  [] REAL last = DPAR FOR i TO n DO x[i] * 2.0 OD;
+  t +:= sum (last); REAL one = AWAIT slow;
+  TO 40 DO waited +:= LENG pause (SHORTEN 20000) OD;
+  print ((fixed (t, 0, 0), " ", fixed (one, 0, 0), " ", fixed (sum (last), 0, 0), " ", whole (waited, 0), newline))
+END

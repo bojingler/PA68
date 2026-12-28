@@ -7,6 +7,10 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-27
 
+- **V9e**: the result of an operation or a loop on a device with shared memory gets its block as it lies. Every used block
+  was cleared by the host first, which brought its pages home, and they were moved to the device again to be written over.
+  Pages that lie at home go there without their contents, by one call of CUDA's driver that `pa68devices` has proven for
+  the device and the driver. A freed block with a mapping of its own is kept for the next of its size.
 - **X279**: three limits of `vecdriver-check.py` on a measurement of the host are for a program that stands still, not for a
   busy machine: beside two whole checks the measurement took longer than its 20 seconds, and `check-vec` ended there.
 - **V8i**: the tests of what the model of devices learns from iterations that come back no longer hang on the machine's load.

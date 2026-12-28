@@ -15,9 +15,10 @@
    pages that lie on the device): the collector's domain for the device takes its arenas from cuMemAllocManaged (each at
    a multiple of 256 KiB, as cuMemAllocManaged gives them; asserted), and VEC storage lies there by D89's default.  The
    driver moves its pages under host faults and system calls itself: nothing is protected, nothing is counted away
-   (pa_vec_away), no `home`.  `fill` is the host's memset (a freed block's pages lie where their last user left them,
-   which for a program's rows is the host: measured, 1.6 ms a 32 MiB on the host, 7.2 where they lie on the device and
-   come home by faults; the device's own memset 4.4 there and 0.026 where they lie on it).  `discard` does nothing at a
+   (pa_vec_away), no `home`.  `fill` is the host's memset, for a generator's block (a freed block's pages lie where their last user left them,
+   which for such a block is the host: measured, 1.6 ms a 32 MiB on the host, 7.2 where they lie on the device and
+   come home by faults; the device's own memset 4.4 there and 0.026 where they lie on it).  (V9e) A result's block is not
+   cleared at all: it would come home for that and go back.  `discard` does nothing at a
    free: a discarded page is faulted in again at its next first touch on either side, 2.6 times slower on the host and
    hundreds of times on the device (measured), and a freed granule is handed out again first; a scheduler that evicts
    may want it (V11).  `resident` answers 0: where the pages lie is the scheduler's belief to keep.  (X176e) The entries
@@ -95,6 +96,7 @@ static CUresult (*cuMemAlloc)(CUdeviceptr *, size_t), (*cuMemFree)(CUdeviceptr),
 static CUresult (*cuMemAllocHost)(void **, size_t), (*cuMemFreeHost)(void *), (*cuMemGetInfo)(size_t *, size_t *);
 static CUresult (*cuMemcpyHtoDAsync)(CUdeviceptr, const void *, size_t, void *), (*cuMemcpyDtoH)(void *, CUdeviceptr, size_t);
 static CUresult (*cuMemPrefetchAsync)(CUdeviceptr, size_t, CUmemLocation, unsigned, void *);
+static CUresult (*cuMemDiscardAndPrefetchBatchAsync)(CUdeviceptr *, size_t *, size_t, CUmemLocation *, size_t *, size_t, unsigned long long, void *);   /* (V9e) */
 enum { CUDA_SUCCESS = 0, CUDA_ERROR_OUT_OF_MEMORY = 2, CUDA_ERROR_DEVICE_UNAVAILABLE = 46, CUDA_ERROR_ECC_UNCORRECTABLE = 214,
        CUDA_ERROR_NOT_READY = 600, CUDA_ERROR_NOT_SUPPORTED = 801,
        CUDA_ERROR_INVALID_IMAGE = 200, CUDA_ERROR_NO_BINARY_FOR_GPU = 209, CUDA_ERROR_INVALID_PTX = 218, CUDA_ERROR_JIT_COMPILER_NOT_FOUND = 221,
@@ -139,6 +141,7 @@ static int load(void) {
 #undef S
 #undef S2
       *(void **)&cuMemPrefetchAsync = sym("cuMemPrefetchAsync_v2");   /* (optional) */
+      *(void **)&cuMemDiscardAndPrefetchBatchAsync = sym("cuMemDiscardAndPrefetchBatchAsync");   /* (V9e: optional) */
       CUresult e = cuInit(0);
       lib_state = e == CUDA_SUCCESS ? 1 : -1;
       if (e != CUDA_SUCCESS) snprintf(lib_why, sizeof lib_why, "cuInit answers %d%s", e, e == 100 ? " (no device)" : "");
@@ -174,6 +177,7 @@ typedef struct {
   pa_pool pool;                  /* (V9a) memory of the device's own: the layer's buffers, the scratch of the sums, the marks of the bodies' launches */
   _Atomic long launches, flagged, copies, refused, broken, late_seen, maps, unmaps;
   int coherent;                        /* (V9a) the host maps this device's memory in place */
+  _Atomic int renew_broke;             /* (V9e) a renewing was refused by the driver: what its pages hold is not known, and the next launch says so */
 } cu_dev;
 #define CU_DEVICES 16
 static cu_dev devs[CU_DEVICES];
@@ -197,7 +201,7 @@ static int attr(CUdevice d, int a) { int v = 0; return cuDeviceGetAttribute(&v, 
 /* the backend's version: its own number and a hash of its PTX, so that facts verified with other kernels are never taken */
 static const char *backend_version(void) {
   static char v[40];
-  if (!v[0]) snprintf(v, sizeof v, "cuda 1 %016llx", (unsigned long long)fnv(pa_vec_ptx_text, 1469598103934665603ull));
+  if (!v[0]) snprintf(v, sizeof v, "cuda 2 %016llx", (unsigned long long)fnv(pa_vec_ptx_text, 1469598103934665603ull));
   return v;
 }
 /* the driver's version: the API's number and the release its library's file names (libcuda.so.595.91.07), so that
@@ -386,12 +390,22 @@ static int cu_shared_unmap(pa_vec_device *d, void *p, size_t bytes) {
   atomic_fetch_add(&c->unmaps, 1);
   return PA_VEC_OK;
 }
-static void cu_fill(pa_vec_device *d, void *p, int byte, size_t n) { (void)d; memset(p, byte, n); }   /* (the driver moves the pages: section 0) */
-static void cu_discard(pa_vec_device *d, void *p, size_t n) { (void)d; (void)p; (void)n; }       /* (a loss at a free: measured) */
+static void cu_fill(pa_vec_device *d, void *p, int byte, size_t n) { (void)d; memset(p, byte, n); }   /* (the host writes: the pages come home by its faults) */
+static void cu_discard(pa_vec_device *d, void *p, size_t n) { (void)d; (void)p; (void)n; }       /* (the driver is not told: a discard without a move loses what is written next, measured) */
 static int cu_prefetch(pa_vec_device *d, void *p, size_t n, int to_device) {
   cu_dev *c = dev_of(d); CUmemLocation loc = { to_device ? LOC_DEVICE : LOC_HOST, to_device ? c->dev : 0 };
   if (!cuMemPrefetchAsync) return PA_VEC_REFUSED;   /* (a driver before CUDA 12.2) */
   push(c); pthread_mutex_lock(&c->qmu); CUresult e = cuMemPrefetchAsync((CUdeviceptr)(uintptr_t)p, n, loc, 0, c->stream); pthread_mutex_unlock(&c->qmu); pop();
+  return answer(e);
+}
+/* (V9e) pages to the device without their contents, for a kernel behind it that writes them whole.  The driver's two calls for that (a discard, then a prefetch)
+   lose writes: the discard may take effect after the stream has passed it (measured by values and by the library's requests).  The one call that does both has
+   lost none; what lets the layer use it is the proof of pa68devices, for this device and this driver (verify_renew) */
+static int cu_renew(pa_vec_device *d, void *p, size_t n) {
+  cu_dev *c = dev_of(d); if (!cuMemDiscardAndPrefetchBatchAsync) return cu_prefetch(d, p, n, 1);
+  CUmemLocation loc = { LOC_DEVICE, c->dev }; CUdeviceptr q = (CUdeviceptr)(uintptr_t)p; size_t m = n, zero = 0;
+  push(c); pthread_mutex_lock(&c->qmu); CUresult e = cuMemDiscardAndPrefetchBatchAsync(&q, &m, 1, &loc, &zero, 1, 0, c->stream); pthread_mutex_unlock(&c->qmu); pop();
+  if (e != CUDA_SUCCESS) atomic_store(&c->renew_broke, 1);
   return answer(e);
 }
 /* (V8a) a move home behind a launch of the caller's that has ended goes to the copies' stream: no kernel stands there, so another
@@ -561,6 +575,7 @@ static void forget(cu_dev *c, cu_launch *st) {   /* (the context current; the la
 }
 static int cu_launch_(pa_vec_device *d, pa_vec_launch *l) {
   cu_dev *c = dev_of(d);
+  if (atomic_exchange(&c->renew_broke, 0)) { atomic_fetch_add(&c->broken, 1); return PA_VEC_BROKEN; }   /* (V9e) */
   cu_launch *st = calloc(1, sizeof *st);
   if (!st) return PA_VEC_REFUSED;
   /* (V9a) its memory of the device's own first, while nothing of the queue is held: the budget is asked for it */
@@ -845,6 +860,38 @@ out:
   push(c); if (x) cuMemFree(x); if (y) cuMemFree(y); if (z) cuMemFree(z); pop();
   return ok;
 }
+/* (V9e) whether the one call that takes pages to the device without their contents loses nothing that is written behind it: results at places and of lengths of all
+   kinds, each written by a kernel queued right behind the call, one alone or several in a burst, over a block that the host has filled.  Every element of
+   the block is looked at: the kernel's in the range, the host's around it.  About a second; one wrong element and the call is never used */
+static int verify_renew(pa_vec_device *d, double limit) {
+  enum { BLOCKS = 4, G = 8192, GRANS = 80 }; cu_dev *c = dev_of(d); size_t n = (size_t)G * GRANS; CUdeviceptr x = 0, z[BLOCKS] = { 0 }; int ok = 0;
+  if (!cuMemDiscardAndPrefetchBatchAsync || !cuMemPrefetchAsync) return 0;
+  push(c); int got = cuMemAllocManaged(&x, n * 8, CU_MEM_ATTACH_GLOBAL) == CUDA_SUCCESS;
+  for (int b = 0; b < BLOCKS; b++) got = got && cuMemAllocManaged(&z[b], n * 8, CU_MEM_ATTACH_GLOBAL) == CUDA_SUCCESS;
+  pop(); if (!got) goto out;
+  double *X = (double *)(uintptr_t)x, t0 = now_s(); uint64_t r = 0x9e3779b97f4a7c15ull; for (size_t i = 0; i < n; i++) X[i] = (double)i + 0.5;
+  for (int round = 0; round < 400 && (round < 40 || now_s() - t0 < 1.0); round++) {
+    int burst = round % 3 == 2 ? BLOCKS : 1; size_t from[BLOCKS], to[BLOCKS]; pa_vec_launch l[BLOCKS]; int queued = 0, good = 1;
+    for (int b = 0; b < burst; b++) {
+      double *Z = (double *)(uintptr_t)z[b]; for (size_t i = 0; i < n; i++) Z[i] = -7.0 - round;
+      r ^= r << 13; r ^= r >> 7; r ^= r << 17; size_t g0 = r % (GRANS - 1), g1 = g0 + 1 + (r >> 20) % (round % 2 ? 4 : GRANS - g0); if (g1 > GRANS) g1 = GRANS;
+      from[b] = g0 * G; to[b] = g1 * G; size_t lo = g0 > 0 && round % 4 > 1 ? from[b] - 100 : from[b], hi = g1 < GRANS && round % 4 > 1 ? to[b] + 77 : to[b];
+      if (cu_renew(d, Z + from[b], (to[b] - from[b]) * 8) != PA_VEC_OK) { good = 0; break; }
+      from[b] = lo; to[b] = hi;
+      l[b] = (pa_vec_launch){ .skeleton = PA_VEC_MAP1, .kind = PA_VEC_REAL, .op = 11, .a = X + lo, .r = Z + lo, .from = 0, .to = (int64_t)(hi - lo), .failed = -1 };
+      if (cu_launch_(d, &l[b]) != PA_VEC_OK) { good = 0; break; }
+      queued++;
+    }
+    for (int b = 0; b < queued; b++) if (cu_wait(d, limit, &l[b]) != PA_VEC_OK) good = 0;
+    if (!good) goto out;
+    for (int b = 0; b < burst; b++) { const double *Z = (const double *)(uintptr_t)z[b]; for (size_t i = 0; i < n; i++) if (Z[i] != (i >= from[b] && i < to[b] ? -X[i] : -7.0 - round)) goto out; }
+  }
+  ok = 1;
+out:
+  atomic_store(&c->renew_broke, 0);   /* (the blocks go: nobody asks what they hold) */
+  push(c); if (x) cuMemFree(x); for (int b = 0; b < BLOCKS; b++) if (z[b]) cuMemFree(z[b]); pop();
+  return ok;
+}
 /* the terms of shared memory (P7 scaled down to rows of 64 MiB): moves by prefetch and their fixed part, moves by faults
    and the first fault's, the device's bandwidth over resident rows */
 static void measure_managed(pa_vec_device *d, pa_vec_record *found, double limit) {
@@ -856,7 +903,7 @@ static void measure_managed(pa_vec_device *d, pa_vec_record *found, double limit
   double *X = (double *)(uintptr_t)x, *Y = (double *)(uintptr_t)y, t0, t1;
   memset(X, 1, bytes); memset(Y, 2, bytes);
   /* by prefetch, each way, and a prefetch of 64 KiB (its fixed part); a driver without cuMemPrefetchAsync_v2 skips them */
-  double in_bw = 0, out_bw = 0, lat = 1e9;
+  double in_bw = 0, out_bw = 0, lat = 1e9, fresh_bw = 0, renew_lat = 1e9, renew_bw = 0; int renews = 0;
   if (!cuMemPrefetchAsync) goto faults;
   t0 = now_s(); if (cu_prefetch(d, X, bytes, 1) != PA_VEC_OK || cu_wait(d, limit, NULL) != PA_VEC_OK) goto out; t1 = now_s();
   in_bw = (double)bytes / (t1 - t0);
@@ -867,6 +914,22 @@ static void measure_managed(pa_vec_device *d, pa_vec_record *found, double limit
     t0 = now_s(); if (cu_prefetch(d, (char *)X + at, 65536, 1) != PA_VEC_OK || cu_wait(d, limit, NULL) != PA_VEC_OK) goto out; t1 = now_s();
     double f = (t1 - t0) - 65536.0 / in_bw; if (f < lat) lat = f;
   }
+  /* (V9e) by prefetch, pages that nobody has touched: no contents move, the driver finds the device's pages and clears them */
+  for (int k = 0; k < 3; k++) {
+    CUdeviceptr z = 0; push(c); int have = cuMemAllocManaged(&z, bytes, CU_MEM_ATTACH_GLOBAL) == CUDA_SUCCESS; pop(); if (!have) break;
+    t0 = now_s(); int good = cu_prefetch(d, (void *)(uintptr_t)z, bytes, 1) == PA_VEC_OK && cu_wait(d, limit, NULL) == PA_VEC_OK; t1 = now_s();
+    push(c); cuMemFree(z); pop(); if (!good) goto out;
+    if ((double)bytes / (t1 - t0) > fresh_bw) fresh_bw = (double)bytes / (t1 - t0);
+  }
+  /* (V9e) by the one call, over pages at home: its fixed part, and its rate */
+  renews = !strcmp(pa_vec_get_text(found, "shared.renew", "no"), "yes");
+  for (int k = 0; k < 3 && renews; k++) {
+    if (cu_prefetch(d, X, bytes, 0) != PA_VEC_OK || cu_wait(d, limit, NULL) != PA_VEC_OK) goto out;
+    t0 = now_s(); if (cu_renew(d, X, 65536) != PA_VEC_OK || cu_wait(d, limit, NULL) != PA_VEC_OK) goto out; t1 = now_s(); if (t1 - t0 < renew_lat) renew_lat = t1 - t0;
+    t0 = now_s(); if (cu_renew(d, (char *)X + 65536, bytes - 65536) != PA_VEC_OK || cu_wait(d, limit, NULL) != PA_VEC_OK) goto out; t1 = now_s();
+    double left = (t1 - t0) - renew_lat, bw = (double)bytes / (left > 1e-9 ? left : 1e-9); if (bw > renew_bw) renew_bw = bw;
+  }
+  if (renews) for (size_t i = 0; i < n; i++) X[i] = 1.0;   /* (its contents are gone) */
   /* by faults: a kernel over a row that lies on the host (x home, y on the device after a first pass), again resident */
   if (cu_prefetch(d, X, bytes, 0) != PA_VEC_OK || cu_prefetch(d, Y, bytes, 1) != PA_VEC_OK || cu_wait(d, limit, NULL) != PA_VEC_OK) goto out;
 faults:
@@ -887,6 +950,8 @@ faults:
     t0 = now_s(); if (managed_launch(d, PA_VEC_REAL, 11, p, NULL, (char *)Y + ((size_t)(10 + k) << 20), 8192, limit) != PA_VEC_OK) goto out; t1 = now_s();
     double f = (t1 - t0) - pa_vec_get_number(found, "rate.launch_lat", 0); if (f < flat) flat = f;
   }
+  put(found, "shared.fresh_bw", fresh_bw, PA_VF_MEASURED);
+  if (renews) { put(found, "shared.renew_lat", renew_lat, PA_VF_MEASURED); put(found, "shared.renew_bw", renew_bw, PA_VF_MEASURED); }
   put(found, "shared.move_in_bw", in_bw, PA_VF_MEASURED); put(found, "shared.move_out_bw", out_bw, PA_VF_MEASURED);
   if (lat < 1e9) put(found, "shared.move_lat", lat, PA_VF_MEASURED); put(found, "shared.fault_in_bw", fault_in, PA_VF_MEASURED);
   put(found, "shared.fault_out_bw", fault_out, PA_VF_MEASURED); put(found, "shared.fault_lat", flat, PA_VF_MEASURED);
@@ -902,6 +967,7 @@ static int cu_verify(pa_vec_device *d, pa_vec_record *found, double limit) {
   int announced = pa_vec_kinds_of(pa_vec_get_text(&d->rec, "memory.kinds", "")) & PA_VEC_M2;
   if (announced && verify_managed(d, found, lim)) {
     pa_vec_set(found, pa_vec_key_index("memory.kinds"), "M0,M2", PA_VF_VERIFIED);
+    pa_vec_set(found, pa_vec_key_index("shared.renew"), verify_renew(d, lim) ? "yes" : "no", PA_VF_VERIFIED);   /* (V9e) */
     measure_managed(d, found, lim);
   } else pa_vec_set(found, pa_vec_key_index("shared.zero"), "no", PA_VF_VERIFIED);
   return PA_VEC_OK;
@@ -911,5 +977,5 @@ const pa_vec_backend pa_vec_cuda_backend = {
   "cuda", cu_attach, cu_verify, cu_shared_map, cu_shared_unmap, cu_fill, cu_discard, cu_dev_alloc, cu_dev_free,
   cu_copy, cu_prefetch, cu_wait, NULL, cu_detach, cu_report, NULL, cu_launch_, cu_resident, cu_lost,
   .why_none = cu_why_none, .body_prepare = cu_body_prepare, .stays = 1, .own_trim = cu_own_trim, .launch_own = cu_launch_own, .copy_at = cu_copy_at,
-  .move_home = cu_move_home, .moved = cu_moved,
+  .move_home = cu_move_home, .renew = cu_renew, .moved = cu_moved,
 };

@@ -43,6 +43,10 @@ const pa_vec_key pa_vec_keys[] = {
   { "rate.help_at", PA_VK_TEXT, NULL }, { "rate.split_lat", PA_VK_NUMBER, NULL },
   /* shared memory */
   { "shared.move_in_bw", PA_VK_NUMBER, NULL }, { "shared.move_out_bw", PA_VK_NUMBER, NULL }, { "shared.move_lat", PA_VK_NUMBER, NULL },
+  { "shared.fresh_bw", PA_VK_NUMBER, NULL },   /* (V9e) a prefetch to the device of pages nobody has touched: no contents move */
+  /* (V9e) the one call that takes pages to the device without their contents loses nothing that is written behind it: verified for this device
+     and this driver; its fixed part, and its rate over pages at home */
+  { "shared.renew", PA_VK_BOOL, NULL }, { "shared.renew_lat", PA_VK_NUMBER, NULL }, { "shared.renew_bw", PA_VK_NUMBER, NULL },
   { "shared.fault_in_bw", PA_VK_NUMBER, NULL }, { "shared.fault_out_bw", PA_VK_NUMBER, NULL }, { "shared.fault_lat", PA_VK_NUMBER, NULL },
   { "shared.granule", PA_VK_SIZE, NULL }, { "shared.mapped_bw", PA_VK_NUMBER, NULL }, { "shared.dup_invalidate", PA_VK_NUMBER, NULL },
   { "shared.thrash_bw", PA_VK_NUMBER, NULL }, { "shared.min_shared", PA_VK_SIZE, NULL }, { "shared.peer_bw", PA_VK_NUMBER, NULL },
@@ -62,6 +66,7 @@ const pa_vec_key pa_vec_keys[] = {
                                                                 text compiled as C (openclc), and so with every element access held to the launch's places
                                                                 and a signed overflow trapping (strict) */
   { "sim.stack", PA_VK_SIZE, NULL }, { "sim.data_stack", PA_VK_SIZE, NULL },   /* (V7b, the review's F1) its thread's stacks where it runs bodies: a worker's unless less is said */
+  { "sim.renew_fail", PA_VK_NUMBER, NULL },   /* (V9e) the k-th call that takes pages without their contents can be neither done nor undone */
   { "sim.lag", PA_VK_NUMBER, NULL },   /* (V7b, the review's F2) a body's launch begins so many seconds after its thread took it (a device busy with other work) */
 };
 const int pa_vec_nkeys = (int)(sizeof pa_vec_keys / sizeof pa_vec_keys[0]);

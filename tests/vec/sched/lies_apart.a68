@@ -1,0 +1,15 @@
+COMMENT lies_apart - (V9e) the blocks of results on one device come round again as they lie there, for rows that a loop on another device writes: they are brought home before
+  that device copies its result into them, and the copy meets no page of the first device COMMENT
+ACCESS ROWS
+BEGIN
+  INT n = 24000; REAL t := 0.0; INT s := 0;
+  REF [] REAL x = VEC [1 : n] REAL, y = VEC [1 : n] REAL; REF [] INT k = VEC [1 : n] INT;
+  FOR i TO n DO x[i] := i; y[i] := 1.0; k[i] := i OD;
+  PROC sums = REAL: ([] REAL a = x + y; [] REAL b = a + y; [] REAL c = b * y; c[n]);
+  FOR q TO 12 DO
+    t +:= sums;
+    [] INT r = DPAR FOR i TO n DO k[i] * 3 + q OD;
+    s +:= r[1] + r[n]
+  OD;
+  print ((fixed (t, 0, 1), " ", whole (s, 0), newline))
+END

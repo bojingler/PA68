@@ -1,0 +1,21 @@
+COMMENT renew_refused - (V9e) a sum whose result lies in a used block at home: its pages are asked for without their contents, behind a kernel of another task that takes
+  three seconds, and then the driver refuses the sum's launch.  The request is queued still: the block is kept until it has run.  The program makes rows
+  of the same length meanwhile, each -1, and looks at them later: none has changed COMMENT
+ACCESS ROWS
+BEGIN
+  PURE PROC (INT32) INT32 pause = NEST PURE C "usleep";
+  INT n = 40000;
+  REF [] REAL x = VEC [1 : n] REAL, y = VEC [1 : n] REAL; FOR i TO n DO x[i] := i; y[i] := 2 * i OD;
+  PROC last_sum = REAL: ([] REAL s = x + y; s[1] + s[n]);
+  REAL t := 0.0; TO 3 DO t +:= last_sum OD;
+  PURE PROC other = REAL: (VEC [1 : 1000] REAL a, b; FOR i TO 1000 DO a[i] := i; b[i] := i OD; [] REAL c = a + b; c[1000]);
+  FUT REAL slow = ASYNC (other);
+  INT waited := 0; TO 60 DO waited +:= LENG pause (SHORTEN 10000) OD;
+  t +:= last_sum;
+  [1 : 12] REF [] REAL kept;
+  FOR k TO 12 DO REF [] REAL q = VEC [1 : n] REAL; FOR i TO n DO q[i] := -1.0 OD; kept[k] := q OD;
+  TO 40 DO waited +:= LENG pause (SHORTEN 100000) OD;
+  INT changed := waited;
+  FOR k TO 12 DO FOR i TO n DO (kept[k][i] /= -1.0 | changed +:= 1) OD OD;
+  print ((fixed (t, 0, 0), " ", fixed (AWAIT slow, 0, 0), " ", whole (changed, 0), newline))
+END

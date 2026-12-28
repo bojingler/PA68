@@ -217,6 +217,15 @@ def check_refused(s0, jobs):
         if p.returncode not in (0, 1) or "free()" in said: fail(f"pa68devices --verify {library}, {word}:{k}: status {p.returncode}: {said[-200:]!r}")
         if word == "alloc_from" and 2 <= k <= 4 and "failed: buffers of 8388608 bytes refused" not in said: fail(f"pa68devices --verify {library}, a buffer refused at call {k}: {said[-200:]!r}")
     with ThreadPoolExecutor(max_workers=jobs) as pool: list(pool.map(one, [(l, w, k) for l in ("opencl", "cuda") for w in ("alloc", "alloc_from") for k in range(1, 9)]))
+def check_renew(s0, jobs):
+    """(V9e) CUDA's one call that takes pages to the device without their contents: proven by values for this driver before anything uses it.  A driver whose call
+    takes effect late, or refuses it, has a record that says no, and every other measurement of shared memory; the right one says yes, with its two times"""
+    def one(word):
+        p = run_limited([os.path.join(s0, "pa68devices"), "--measure", "cuda", "--uuid", "fafbfcfdfeff00010203040506070809"], 120, env=dict(os.environ, PA68_VEC_CACHE="off", **({"PA68_FAKE_DRIVER": word} if word else {}))); said = p.stdout + p.stderr
+        want = "yes" if not word else "no"
+        if p.returncode != 0 or f"shared.renew = {want} [verified]" not in said or "shared.move_in_bw = " not in said or ("shared.renew_bw = " in said) != (not word):
+            fail(f"pa68devices --measure cuda, {word or 'the call as it is'}: status {p.returncode}, shared.renew = {want} expected with the moves' rates: {said[-400:]!r}")
+    with ThreadPoolExecutor(max_workers=jobs) as pool: list(pool.map(one, ["", "renew_late", "renew_wide", "renew:1", "renew:9"]))
 
 
 def check_session(session_tool, s0, records, program, flags):
@@ -546,6 +555,7 @@ def main():
     check_switches(s0, records, a.program, a.flags, exes, scratch, a.jobs)
     check_hangs(s0, records, scratch)
     check_refused(s0, a.jobs)
+    check_renew(s0, a.jobs)
     judged = check_parse_table(s0, os.path.abspath("rt/c"), os.path.join(os.path.dirname(s0), "rt"), scratch, a.jobs)
     shutil.rmtree(scratch, ignore_errors=True)
     if failures:

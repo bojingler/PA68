@@ -162,7 +162,7 @@ pa68 vec:   budget # (64M, from PA68_VEC_MEMORY), {shared domain #|shared domain
 pa68 vec:   cuda: PTX loaded in # ms; launches # (# with an element it would not give), copies #, refused 0, failed 0, late #; managed arenas #, given back #
 pa68 vec:   {cuda|opencl}: bodies' programs built # in # ms, refused 0, refused for want of memory 0, not loaded on a busy device #; body launches #
 pa68 vec:   opencl: program built in # ms; launches # (# with an element it would not give), copies #, refused 0, failed 0, late #
-pa68 vec:   sim: shared arenas mapped #, given back #, # bytes mapped; fills #, discards #
+pa68 vec:   sim: shared arenas mapped #, given back #, # bytes mapped; fills # (# granules home for them), discards #
 pa68 vec:   sim: moves to the device # (# bytes), home #, host faults # (# bytes home); granules on the device #; buffers #, copies #
 pa68 vec:   sim: launches # (# with an element it would not give), modelled time # s
 pa68 vec:   sim: bodies' texts compiled #, refused 0, refused for want of memory 0

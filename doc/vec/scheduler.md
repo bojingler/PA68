@@ -92,6 +92,17 @@ The *working set* is the granules of the operands and of the result.
 
 Wherever the host does the work, also because the model says so, its operands come home first, by prefetches.
 
+### The pages of a result
+
+Granules that the result covers whole, in a block that was used before, go to the device
+[without their contents](backends.md#pages-without-their-contents) where its record allows that.
+
+The others are moved: the first and the last, which other rows may share, and all of them where an operand lies there
+too.
+
+Such a request is work that the device has queued. A result whose launch is refused behind it is kept as one that was
+[given up](offer.md#work-that-was-given-up).
+
 ### Making room
 
 In this order, and only while room is lacking:
@@ -206,6 +217,9 @@ that back first, which it can where nothing runs.
 
 It gives back every granule that lies wholly inside its storage (`pa68_gc_block_storage`), with the header and the
 slack, to the belief and to the device alike.
+
+Where a device's discard moves no page, as CUDA's, the belief stays: the next result in that block finds its granules
+where they lie.
 
 By its elements alone, the granules at both ends of every freed row would stay.
 

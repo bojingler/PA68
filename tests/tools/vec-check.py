@@ -641,6 +641,31 @@ def configs_listed():
                want={"any": [r"offers 6: 6 done on a device;", r"host faults 0 ", r"prefetches [1-9]\d* in, [1-9]\d* home"]}),
         Config("sched: a full device, and what an operation takes of its own", "sched", ["full_own"], tune="always,min_shared=0", env={"PA68_VEC_MEMORY": "1M"}, paths=("native",),   # (V9a)
                want={"native": [r"offers 30: 30 done on a device;"]}, log_want={"native": [r"^pa68 sched: plan-begin k=\d+ dev=0 w=0x\S+ own=\d+$", r"^pa68 sched: evict k="]}),
+        # (V9e) a result's pages go to the device without their contents: a pattern stands there until the launch has written them
+        *[Config("sched: a result's pages without their contents%s" % w, "sched_renew", ["renew_back"], tune="always", env=dict(QUICK, PA68_VEC_MEMORY="4M", **e), paths=("native",),
+                 want={"native": [r"offers 60: 60 done on a device;", r"bodies 30: 30 done on a device;"]}, counts={"renew_back": None}, log_want={"native": [r"^pa68 sched: renew k=\d+ base=0x\S+ bytes=\d+ status=0 "]})
+          for w, e in (("", {}), (", the collector's poison", {"PA68_GC": "poison"}), (", 8 workers, the collector's stress", {"PA68_GC": "stress,poison", "PA68_WORKERS": "8"}))],
+        Config("sched: a result's pages without their contents, and the loop's launch is refused", "sched_renew_busy", ["renew_refused_loop"], tune="always", paths=("native",),
+               env=dict(QUICK, PA68_VEC_MEMORY="4M", PA68_WORKERS="4", PA68_GC="stress"), want={"native": [r"bodies 5: 4 done on a device; 1 a device failed;"]}, counts={"renew_refused_loop": None},
+               log_want={"native": [r"^pa68 sched: renew k=5 "]}),
+        Config("sched: a result's pages on a device that does not say it can take them so", "body_oclc", ["renew_back"], tune="always", env=dict(QUICK, PA68_VEC_MEMORY="4M"), paths=("native",),
+               want={"native": [r"offers 60: 60 done on a device;"]}, counts={"renew_back": None}, log_count={"native": [(r"^pa68 sched: renew ", 0)]}),
+        # (blocks that come round again as they lie, on a device that does not tell where: what is believed of them is right, so that a launch meets no page at
+        # home but the granule of x that the host has just read for a loop's first iteration; a generator that has such a block has it cleared, and nobody else
+        # has: x, y and the twelve generators' rows, less those in memory never used before)
+        *[Config("sched: a result's pages where they lie%s" % w, "sched_unsure", ["lies_generator"], tune="always", env=dict(QUICK, PA68_VEC_MEMORY="4M", **e), paths=("native",), counts={"lies_generator": "12: 12 done on a device;"},
+                 want={"native": [r"offers 36: 36 done on a device;", r"launches' faults 12;"] + ([r"fills 1\d "] if not e else [])})
+          for w, e in (("", {}), (", the collector's poison", {"PA68_GC": "poison"}), (", the collector's stress", {"PA68_GC": "stress,poison", "PA68_WORKERS": "4"}))],
+        # (a loop's row on a block that lies on the device: the host writes its first element there, and the granule is asked for again; the other 15 are x's first, which the host reads for it)
+        Config("sched: a result's pages where they lie, a loop's", "sched_unsure", ["lies_loop"], tune="always,return=0", env=dict(QUICK, PA68_VEC_MEMORY="4M"), paths=("native",), counts={"lies_loop": "16: 16 done on a device;"},
+               want={"native": [r"launches' faults 15;"]}, log_want={"native": [r"^pa68 sched: unit .* kind=name how=lies dev=0 map=1"]}),
+        # (what the model charges for a result, by where the collector would put it next: asked where a computation may be divided)
+        Config("sched: a result's pages and the model's charge for them", "sched_renew", ["lies_generator"], tune="always,split=0.5", env=dict(QUICK, PA68_VEC_MEMORY="4M"), paths=("native",), counts={"lies_generator": None},
+               log_want={"native": [r"^pa68 sched: result tag=\d+ dev=0 p=0x\S+ n=\d+ used=1 "]}),
+        Config("two devices: a result's pages lie on the one that the loop does not go to", "body_two_apart", ["lies_apart"], tune="always,return=0", env=dict(QUICK, PA68_VEC_MEMORY="4M"), paths=("native",), counts={"lies_apart": "12: 12 done on a device;"},
+               want={"native": [r"done on device sim 1: 12\n"]}, log_want={"native": [r"^pa68 sched: host-part k=\d+ w=\S+:192000:0,\S+:191992:1$"]}),
+        Config("sched: a result's pages without their contents: the call fails", "sched_renew_fail", ["renew_back"], tune="always", env=dict(QUICK, PA68_VEC_MEMORY="4M"), paths=("native",),
+               want={"native": [r"set aside: a computation failed on it"]}, counts={"renew_back": None}),
         Config("sched: a value goes home before names", "sched", ["values"], tune="always,return=0", env={"PA68_VEC_MEMORY": "768K"}, paths=("native",),
                log_want={"any": [r"^pa68 sched: case k=2 evict [^\n]*\n(?:pa68 sim: [^\n]*\n|pa68 sched: refresh [^\n]*\n)*pa68 sched: evict k=2 u=\d+ last=1 kind=value$"]}),
         # (the review of X177b+c) F4: a late launch and a loss: no wait under the scheduler's lock, no hang; F5: tasks at once on
@@ -792,7 +817,7 @@ def configs_listed():
         Config("sched: the history of more than 1024 sites", "sched", ["manysites"], tune="always,min_shared=512", env={"PA68_VEC_SITES": "off"}, paths=("native",),
                log_count={"native": [(r" -> host why=history unoffered$", 1100)]}),
         Config("sched: rows that died on a full device, a collection that gives the room back", "sched", ["collect"], env={"PA68_VEC_MEMORY": "1M"}, paths=("native",),
-               log_want={"any": [r"^pa68 sched: case k=\d+ collect shortfall=\d+ taken=\d+$", r"^pa68 sched: release base=\S+ bytes=\d+ storage=\S+:262144 discarded=4$"]},
+               log_want={"any": [r"^pa68 sched: case k=\d+ collect shortfall=\d+ taken=\d+$", r"^pa68 sched: release base=\S+ bytes=\d+ storage=\S+:262144 there=2$"]},
                log_never={"any": [r"^pa68 sched: evict k=", r"^pa68 sched: case k=\d+ beyond"]},
                want={"any": [r"offers 10: 10 done on a device;"]}),
         Config("sched: a row that comes round goes home last", "sched", ["evict_loop"], env={"PA68_VEC_MEMORY": "768K"}, paths=("native",),

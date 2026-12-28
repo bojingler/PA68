@@ -619,14 +619,14 @@ void *pa_x_vec_d(const void *desc, size_t count_, size_t elem_size, const pa_vec
     if (place_wait_us) { struct timespec t = { place_wait_us / 1000000, (place_wait_us % 1000000) * 1000 }; nanosleep(&t, NULL); }   /* (a test aid) */
     int64_t least = tune_min_shared >= 0 ? tune_min_shared : d->min_shared;
     if (plan_driver ? (int64_t)n >= least : pa_sched_place(site, n)) {   /* (X177c) the scheduler decides (PA68_VEC_SITES=off: from its history) */
-      void *p = pa68_gc_alloc_in(shared_domain[pl], n, (uintptr_t)desc, count_);
-      if (p) { count(site, 1, n); if (!plan_driver) pa_sched_block(p, n, site, d, 1); return p; }   /* (F10: the driver alone runs nothing of the scheduler) */
+      int32_t used; void *p = pa68_gc_alloc_lying(shared_domain[pl], n, (uintptr_t)desc, count_, 0, &used);   /* (cleared: the program may read it first) */
+      if (p) { count(site, 1, n); if (!plan_driver) pa_sched_block(p, n, site, d, 1, used ? PA_BLOCK_CLEARED : PA_BLOCK_NEW); return p; }   /* (F10: the driver alone runs nothing of the scheduler) */
       count(site, 2, n);   /* refused by the shared domain: domain 1 takes it */
     }
   }
   count(site, 0, n);
   void *h = pa68_gc_alloc_in(1, n, (uintptr_t)desc, count_);
-  if (pl >= 0 && placeable && h && !plan_driver) pa_sched_block(h, n, site, NULL, 1);   /* (a unit on the host where the site learns) */
+  if (pl >= 0 && placeable && h && !plan_driver) pa_sched_block(h, n, site, NULL, 1, PA_BLOCK_NEW);   /* (a unit on the host where the site learns) */
   return h;
 }
 /* the same through C (a program that does not collect: domain 1, as words) */
@@ -641,6 +641,27 @@ void *pa_x_vec_c(size_t n, const pa_vecsite *site) {
 static void note_collection(void);   /* (X172d) below, with the offer */
 static _Atomic long building, built_beside;   /* (V7c) builds of bodies' texts under way; collections that ended during one */
 static void reap(void);
+/* ---- (V9e) a result's storage, as it lies ----
+   The block of a result (an operation's, a loop's row) is handed out uncleared: old values of the program's own stand in it.  Cleared by the
+   collector it would be written by the host, whose faults bring the pages of a block that lay on the device home, for a kernel that writes every
+   element (a result of 3.2 MB on a card: 913 us for 8).  So everything here keeps to this: EVERY ELEMENT IS WRITTEN BEFORE ANYONE CAN READ ONE,
+   OR THE BLOCK IS REACHED BY NOBODY.
+   - An operation's result reaches the program in one place, `*out = res`, behind a launch (all pieces, both parts of a division) that ended well
+     with no element refused: the kernel, and the host's part of a division, wrote every element.  On every other way (refused, an element that
+     fails, late, broken, lost, beyond the budget) the library's text makes a row of its own and this block is garbage at once; a launch that has
+     not ended keeps it until it has.  A sum's value and its nodes are read by the layer behind the same end.
+   - A loop's row (pa_x_vec_new_row_d) is in the creator's frame until the loop is done.  Each iteration's element is written by the kernel or by
+     the host, which computes the marked iterations, or everything from the first that the row does not hold, or (a lost device) the whole loop
+     into a row of its own.  Where the loop fails or is cancelled, or its creator is, the frame goes and the row with it: a body cannot jump out
+     of the loop nor stop the program (E-CAP-3), and a future that nobody awaits gives its value to nobody.
+   What stands between the elements and the end of the block nobody reads: a C function that is lent the row gets its elements and their number, the
+   copies of rows copy elements, the collector reads nothing in a block without pointers.  An element is one number here (no body yields a
+   structure), so nothing lies between its bytes.  A generator's block stays cleared: the program may read it before it writes it.
+   Under PA68_GC=poison the block is filled with the pattern first, so an element that nobody wrote shows */
+static char *result_block(int32_t domain, size_t n, uintptr_t layout, size_t count_, int *how) {
+  int32_t used = 0; char *p = pa68_gc_alloc_lying(domain, n, layout, count_, 1, &used);
+  *how = used ? PA_BLOCK_LIES : PA_BLOCK_FRESH; return p;
+}
 /* the end of every collection: the blocks it freed in a shared domain go to the backend's discard */
 static void die_lost(void);
 static int live_within(const void *p, size_t n);
@@ -861,23 +882,30 @@ static double split_cost(int i) {
    what of the operands does not lie on the device, the result's granules there, and home again below `return`) in the
    place of the device's faults */
 static double device_time(int i, int kind, int skeleton, int64_t n, const char *a, int ra, const char *b, int rb, int rr);
-static double sched_time_mv(int i, int kind, int skeleton, int64_t n, double mv);
+static double sched_time_mv(int i, int kind, int skeleton, int64_t n, double mv, double res);
+/* (V9e) the moves of the result's granules, where the collector would put it next: nothing for a block that lies on the device (*home: the host's
+   time to have it at home) */
+static double result_time(int i, int skeleton, int64_t n, long tag, double *home) {
+  size_t rb = skeleton == PA_VEC_TREE_SUM ? 8 : (size_t)n * 8; int32_t used = 0;
+  const void *p = pa68_gc_next_lying(shared_domain[i], rb, &used);
+  return pa_sched_result(&devices[i], p, rb, used, tag, home);
+}
 static double sched_time(int i, int kind, int skeleton, int64_t n, const char *a, const char *b) {
   pa_vec_device *d = &devices[i];
   pa_sched_range w[2] = { { a, (size_t)n * 8, 0 }, { b, b ? (size_t)n * 8 : 0, 0 } };
   double home, mv = pa_sched_moves(d, w, b ? 2 : 1, &home);
   if (mv < 0) return device_time(i, kind, skeleton, n, a, 1, b, 1, 1);   /* (no rate of a prefetch: the device's faults are the cost) */
-  return sched_time_mv(i, kind, skeleton, n, mv);
+  return sched_time_mv(i, kind, skeleton, n, mv, result_time(i, skeleton, n, 0, &home));
 }
-static double sched_time_mv(int i, int kind, int skeleton, int64_t n, double mv) {   /* (X177f) with the moves' time given */
+static double sched_time_mv(int i, int kind, int skeleton, int64_t n, double mv, double res) {   /* (X177f) with the moves' time given; (V9e) and the result's */
   pa_vec_device *d = &devices[i]; const pa_vec_record *r = &d->rec;
   int per = skeleton == PA_VEC_MAP2 ? 24 : skeleton == PA_VEC_TREE_SUM ? 8 : 16;
   double work = work_time(r, kind, per, n), lat = rate_of(r, "rate.launch_lat");
   if (work < 0 || lat < 0) return -1.0;
-  double in = rate_of(r, "shared.move_in_bw"), out = rate_of(r, "shared.move_out_bw"), ml = rate_of(r, "shared.move_lat");
+  double out = rate_of(r, "shared.move_out_bw"), ml = rate_of(r, "shared.move_lat");
   double rb = skeleton == PA_VEC_TREE_SUM ? 8.0 : (double)n * 8;
   if (ml < 0) ml = 0;
-  double t = lat + work + mv + ml + rb / in;
+  double t = lat + work + mv + res;
   if (rb < (double)tune_return) t += ml + rb / out;
   return t;
 }
@@ -1095,14 +1123,14 @@ static int64_t offer_pieces(int slot, int best, int kind, int op, int skeleton, 
   else for (int64_t j = 0; j < np; j++) { at[j] = j * e; ln[j] = n - j * e < e ? n - j * e : e; }
   size_t rbytes = sum ? (size_t)np * 8 : (size_t)n * 8, whole = (size_t)n * 8;
   int inplace = ra == 1 && (!b || rb == 1) && rr == 1;
-  char *res = inplace && shared_domain[best] ? pa68_gc_alloc_in(shared_domain[best], rbytes, 1, 0) : NULL;
+  int how = PA_BLOCK_NEW; char *res = inplace && shared_domain[best] ? result_block(shared_domain[best], rbytes, 1, 0, &how) : NULL;
   if (!res && inplace && shared_domain[best] && !(d->kinds & PA_VEC_M0)) { free(at); free(ln); return outcome(O_REFUSED); }
-  if (!res) { inplace = inplace && !shared_domain[best]; res = pa68_gc_alloc_in(1, rbytes, 1, 0); }   /* (unified: in place; else copies) */
+  if (!res) { inplace = inplace && !shared_domain[best]; res = result_block(1, rbytes, 1, 0, &how); }   /* (unified: in place; else copies) */
   if (!res) { free(at); free(ln); return outcome(O_REFUSED); }
   held_refs[slot][0] = res;
   stress_point();
   int sched = inplace && shared_domain[best] && pa68_gc_domain_of(res) == shared_domain[best];
-  if (sched) pa_sched_block(res, rbytes, NULL, d, sum ? 3 : 2);
+  if (sched) pa_sched_block(res, rbytes, NULL, d, sum ? 3 : 2, how);
   atomic_fetch_add(&cut_offers, 1);
   piece_run run[2]; memset(run, 0, sizeof run); int64_t last[3] = { -1, -1, -1 };
   int code = PA_VEC_OK, beyond = 0, own_late = 0;
@@ -1121,17 +1149,16 @@ static int64_t offer_pieces(int slot, int best, int kind, int op, int skeleton, 
         if (g1 >= from) p->bytes += g1 - from + 1;
         if (g1 > last[q]) last[q] = g1;
       }
-      if (sched) {
+      if (!(p->l = calloc(1, sizeof *p->l))) code = PA_VEC_REFUSED;   /* (V9e: before the plan, as in offer_on) */
+      if (sched && code == PA_VEC_OK) {
         int collected = 0, pr;
         while ((pr = pa_sched_plan_own(d, p->w, 3, own, collected, &p->comp)) == PA_SCHED_COLLECT) { collected = 1; if (may_collect()) { layer_collect(); } }
         if (pr == PA_SCHED_BEYOND) beyond = 1;
         else if (pr == PA_SCHED_LOST) code = PA_VEC_LOST;
-        else { p->planned = 1; if (cut_id < 0) cut_id = p->comp; }
+        else { p->planned = 1; p->queued |= p->w[2].renewed; if (cut_id < 0) cut_id = p->comp; }
       }
       if (!beyond && code == PA_VEC_OK) {
-        p->l = calloc(1, sizeof *p->l);
-        if (!p->l) code = PA_VEC_REFUSED;
-        else if (inplace) *p->l = (pa_vec_launch){ .skeleton = skeleton, .kind = kind, .op = op, .checks = checks, .a = a, .b = b,
+        if (inplace) *p->l = (pa_vec_launch){ .skeleton = skeleton, .kind = kind, .op = op, .checks = checks, .a = a, .b = b,
                                                     .r = sum ? res + j * 8 : res, .s = s, .si = si, .from = f, .to = f + len, .failed = -1 };
         else {   /* memory of its own: the piece's buffers, its operands copied in, its result copied home by the launch */
           size_t pb = (size_t)len * 8, pr8 = sum ? 8 : pb;
@@ -1344,9 +1371,11 @@ static void split_plan(int i, int kind, int skeleton, const char *a, const char 
   pa_sched_range hw[2] = { { a, (size_t)n * 8, 0 }, { b, b ? (size_t)n * 8 : 0, 0 } };
   /* the moves where the scheduler plans the device: its own line, under its lock, tagged (unified: nothing moves); the
      whole times on either side made again from them, as offer_on makes them */
-  if (shared_domain[i]) { sp->mv = pa_sched_moves_tagged(d, hw, b ? 2 : 1, &sp->home, tag); if (sp->home < 0) sp->home = 0; }
-  sp->tb = tb < 0 ? -1.0 : shared_domain[i] ? (sp->mv >= 0 ? sched_time_mv(i, kind, skeleton, n, sp->mv) : -1.0) : tb;
+  double rmove = 0, rhome = 0;   /* (V9e) the result's block, as the collector would give it next: its moves, and to have it at home for the host's part */
+  if (shared_domain[i]) { sp->mv = pa_sched_moves_tagged(d, hw, b ? 2 : 1, &sp->home, tag); if (sp->home < 0) sp->home = 0; rmove = result_time(i, skeleton, n, tag, &rhome); }
+  sp->tb = tb < 0 ? -1.0 : shared_domain[i] ? (sp->mv >= 0 ? sched_time_mv(i, kind, skeleton, n, sp->mv, rmove) : -1.0) : tb;
   sp->th = th < 0 ? -1.0 : host_time(kind, skeleton, per, n) + sp->home;
+  if (!sum) sp->home += rhome;   /* (the whole on the host makes a row of its own; a division's tail is the result's) */
   tb = sp->tb; th = sp->th;
   double tw = have_host ? host_time_w(kind, skeleton, per, n, sp->w + 1) : -1.0;
   sp->fd = lat + (ml > 0 ? ml : 0); sp->fh = help_cost(sp->w); sp->fs = split_cost(i);
@@ -1401,7 +1430,7 @@ static int64_t offer_divided(int slot, int best, int kind, int op, int skeleton,
     nsub = nh = 0; split_nodes(0, n, k, eh, dat, dln, &nsub, hat, hln, &nh);
   }
   size_t rbytes = sum ? (size_t)nsub * 8 : (size_t)n * 8; int sched = shared_domain[best] != 0;
-  char *res = pa68_gc_alloc_in(sched ? shared_domain[best] : 1, rbytes, 1, 0);   /* (unified: VEC storage on the host, where the device reaches it) */
+  int how; char *res = result_block(sched ? shared_domain[best] : 1, rbytes, 1, 0, &how);   /* (unified: VEC storage on the host, where the device reaches it) */
   /* (the review of X177f, F3) the result's granules: in shared memory a map whose result lies otherwise than its operands
      in its granules has no cut where the granules of all begin, and is not divided; on the host's memory (unified)
      nothing moves, and the cut is the result's own */
@@ -1409,7 +1438,7 @@ static int64_t offer_divided(int slot, int best, int kind, int op, int skeleton,
   pa_sched_note("split-run tag=%ld res=%#lx k=%lld nsub=%lld nh=%lld eh=%lld", sp->tag, (unsigned long)(uintptr_t)res, (long long)k, (long long)nsub, (long long)nh, (long long)eh);
   if (!res || k <= 0 || k >= n) { free(dat); free(dln); free(hat); free(hln); free(hv); return SPLIT_WHOLE; }
   held_refs[slot][0] = res;
-  if (sched) pa_sched_block(res, rbytes, NULL, d, sum ? 3 : 2);
+  if (sched) pa_sched_block(res, rbytes, NULL, d, sum ? 3 : 2, how);
   int code = PA_VEC_OK; int64_t failed = -1; int beyond = 0, own_late = 0, ok_all = 1, lost_home = 0;
   /* the host's part, home first: of what of its operands (and a map's result there) lies on the device, only the tail's
      own granules (the review of X177f, F2: the whole unit went home, and the plan below brought the head back) */
@@ -1427,19 +1456,18 @@ static int64_t offer_divided(int slot, int best, int kind, int op, int skeleton,
   pa_sched_range sw[3] = { { head_a ? a : NULL, head_a, 0 }, { b, b ? (size_t)k * 8 : 0, 0 }, { res, sum ? rbytes : (size_t)k * 8, 1 } };
   long comp = 0; int planned = 0, pr = 0; int64_t own = 0;   /* (V9a) what the launches of the device's part take of its own, all of them in flight at once */
   for (int64_t j = 0; sched && j < (sum ? nsub : 1); j++) own += launch_own(best, skeleton, sum ? dln[j] : k);
-  if (!lost_home && sched) {
-    int collected = 0;
-    while ((pr = pa_sched_plan_own(d, sw, 3, own, collected, &comp)) == PA_SCHED_COLLECT) { collected = 1; if (may_collect()) layer_collect(); }
-    if (pr == PA_SCHED_BEYOND) beyond = 1; else if (pr == PA_SCHED_LOST) code = PA_VEC_LOST; else planned = 1;
-  } else if (lost_home) code = PA_VEC_LOST;
   int64_t nl = sum ? nsub : 1;
   piece_run *run = calloc((size_t)nl, sizeof *run);
-  if (!run) code = code == PA_VEC_OK ? PA_VEC_REFUSED : code;
+  if (!run || !(run[0].l = calloc(1, sizeof *run[0].l))) code = PA_VEC_REFUSED;   /* (V9e: before the plan, as in offer_on) */
+  if (!lost_home && sched && code == PA_VEC_OK) {
+    int collected = 0;
+    while ((pr = pa_sched_plan_own(d, sw, 3, own, collected, &comp)) == PA_SCHED_COLLECT) { collected = 1; if (may_collect()) layer_collect(); }
+    if (pr == PA_SCHED_BEYOND) beyond = 1; else if (pr == PA_SCHED_LOST) code = PA_VEC_LOST; else { planned = 1; run[0].queued = sw[2].renewed; }
+  } else if (lost_home) code = PA_VEC_LOST;
   double t0 = now_s();
   for (int64_t j = 0; j < nl && code == PA_VEC_OK && !beyond; j++) {
     piece_run *p = &run[j];
-    p->l = calloc(1, sizeof *p->l);
-    if (!p->l) { code = PA_VEC_REFUSED; break; }
+    if (!p->l && !(p->l = calloc(1, sizeof *p->l))) { code = PA_VEC_REFUSED; break; }
     *p->l = (pa_vec_launch){ .skeleton = skeleton, .kind = kind, .op = op, .checks = checks, .a = a, .b = b, .r = sum ? res + j * 8 : res, .s = s, .si = si,
                              .from = sum ? dat[j] : 0, .to = sum ? dat[j] + dln[j] : k, .failed = -1 };
     p->launched = (code = launch_on(be, d, p->l, &p->queued)) == PA_VEC_OK;
@@ -1613,9 +1641,9 @@ static int64_t offer_on(int slot, int kind, int op, int skeleton, int checks, co
   if (best_cut) return offer_pieces(slot, best, kind, op, skeleton, checks, a, b, s, si, n, out, best_ra, best_rb, best_rr);   /* (X177d) */
   pa_vec_device *d = &devices[best]; const pa_vec_backend *be = backend_of[best];
   /* the result: where the device writes it (its shared memory), else VEC storage on the host (domain 1) */
-  char *res = best_rr == 1 && shared_domain[best] ? pa68_gc_alloc_in(shared_domain[best], rbytes, 1, 0) : NULL;
+  int how = PA_BLOCK_NEW; char *res = best_rr == 1 && shared_domain[best] ? result_block(shared_domain[best], rbytes, 1, 0, &how) : NULL;
   if (!res && best_rr == 1 && shared_domain[best]) { if (!(d->kinds & PA_VEC_M0)) return outcome(O_REFUSED); best_rr = 2; }
-  if (!res) res = pa68_gc_alloc_in(1, rbytes, 1, 0);
+  if (!res) res = result_block(1, rbytes, 1, 0, &how);
   if (!res) return outcome(O_REFUSED);
   held_refs[slot][0] = res;
   stress_point();
@@ -1623,31 +1651,33 @@ static int64_t offer_on(int slot, int kind, int op, int skeleton, int checks, co
      where the device is full and the domain has taken memory since the last one (the offer is a safepoint) */
   long comp = 0; int planned = 0; int64_t own = 0;
   pa_sched_range sw[3] = { { a, bytes, 0 }, { b, b ? bytes : 0, 0 }, { res, rbytes, 1 } };
+  /* (review of X172d, F1, F2) the record on the heap; (V9e) before the plan: one that took the result's pages to the device without their contents has
+     queued something, and what follows it must find a place in the table of kept launches */
+  pa_vec_launch *l = calloc(1, sizeof *l);
+  if (!l) { held_refs[slot][0] = NULL; return outcome(O_REFUSED); }
   if (shared_domain[best] && !plan_driver && best_rr == 1 && pa68_gc_domain_of(res) == shared_domain[best]) {
-    pa_sched_block(res, rbytes, NULL, d, skeleton == PA_VEC_TREE_SUM ? 3 : 2);   /* (3: a sum's value, which the layer reads once and the
+    pa_sched_block(res, rbytes, NULL, d, skeleton == PA_VEC_TREE_SUM ? 3 : 2, how);   /* (3: a sum's value, which the layer reads once and the
                                                                                   program never holds: the second review of X177b+c, N1) */
     int collected = 0, pr;
     own = (best_ra == 2 ? own_round((int64_t)bytes) : 0) + (b && best_rb == 2 ? own_round((int64_t)bytes) : 0) + launch_own(best, skeleton, n);   /* (V9a: what it takes of the device's own: granules make room for it) */
     while ((pr = pa_sched_plan_own(d, sw, 3, own, collected, &comp)) == PA_SCHED_COLLECT) { collected = 1; if (may_collect()) { layer_collect(); } }
     if (pr == PA_SCHED_BEYOND) {   /* (the host does it: what of the operands lies on the device comes home first) */
-      held_refs[slot][0] = NULL;
+      held_refs[slot][0] = NULL; free(l);
       met_losses(home_for_host(sw, 2, &comp), slot);
       return outcome(O_BUDGET);
     }
-    if (pr == PA_SCHED_LOST) { outcome(O_LOST); met_loss(best, slot); return 0; }
+    if (pr == PA_SCHED_LOST) { free(l); outcome(O_LOST); met_loss(best, slot); return 0; }
     planned = 1;
   }
   void *ba = NULL, *bb = NULL, *br = NULL; int code = PA_VEC_OK;
   if (best_ra == 2 && !(ba = be->dev_alloc(d, bytes))) code = PA_VEC_REFUSED;
   if (code == PA_VEC_OK && b && best_rb == 2 && !(bb = be->dev_alloc(d, bytes))) code = PA_VEC_REFUSED;
   if (code == PA_VEC_OK && best_rr == 2 && !(br = be->dev_alloc(d, rbytes))) code = PA_VEC_REFUSED;
-  /* (review of X172d, F1, F2) the record on the heap; the result's copy home (memory of its own) is the launch's last step */
-  pa_vec_launch *l = calloc(1, sizeof *l);
-  if (!l && code == PA_VEC_OK) code = PA_VEC_REFUSED;
-  if (l) *l = (pa_vec_launch){ .skeleton = skeleton, .kind = kind, .op = op, .checks = checks, .a = ba ? ba : a, .b = bb ? bb : b,
+  /* the result's copy home (memory of its own) is the launch's last step */
+  *l = (pa_vec_launch){ .skeleton = skeleton, .kind = kind, .op = op, .checks = checks, .a = ba ? ba : a, .b = bb ? bb : b,
                                .r = br ? br : res, .s = s, .si = si, .from = 0, .to = n, .out = br ? res : NULL, .out_src = br,
                                .out_n = br ? rbytes : 0, .failed = -1, .state = 0 };
-  int queued = 0, launched = 0, w = PA_VEC_OK, behind = 0;
+  int queued = sw[2].renewed, launched = 0, w = PA_VEC_OK, behind = 0;
   if (code == PA_VEC_OK && ba) queued |= (code = be->copy(d, ba, a, bytes, 1)) == PA_VEC_OK;
   if (code == PA_VEC_OK && bb) queued |= (code = be->copy(d, bb, b, bytes, 1)) == PA_VEC_OK;
   if (code == PA_VEC_OK) launched = (code = launch_on(be, d, l, &queued)) == PA_VEC_OK;
@@ -1975,10 +2005,10 @@ pa_row1 pa_x_vec_new_row_d(int64_t n, const void *desc, size_t es, const pa_vecb
   if (dev->nfields > PA_VECBODY_FIELDS || !args) return none;
   captured_rows((const pa_dpar_for_args *)args, dev, lo, rb, dom);
   if (body_way(i, dom, dev->nfields) != WAY_PLACE) return none;
-  void *p = (plan_driver ? (int64_t)bytes >= least : pa_sched_place(NULL, bytes)) ? pa68_gc_alloc_in(shared_domain[i], bytes, (uintptr_t)desc, (size_t)n) : NULL;   /* (the scheduler keeps a block below min_shared on the host: "small") */
+  int how; void *p = (plan_driver ? (int64_t)bytes >= least : pa_sched_place(NULL, bytes)) ? result_block(shared_domain[i], bytes, (uintptr_t)desc, (size_t)n, &how) : NULL;   /* (the scheduler keeps a block below min_shared on the host: "small") */
   if (!p) return none;
   count(NULL, 1, bytes); atomic_fetch_add(&body_shared_results, 1);
-  if (!plan_driver) pa_sched_block(p, bytes, NULL, d, 1);
+  if (!plan_driver) pa_sched_block(p, bytes, NULL, d, 1, how);
   pa_row1 r; r.data = (char *)p; r.off = 0; r.lw[0] = 1; r.up[0] = n; r.st[0] = (int64_t)es; return r;
 }
 typedef struct { pa_vec_launch l; pa_vec_body_run b; char record[]; } body_launch;   /* one block: the record, what it runs, a copy of the argument record */
@@ -2052,13 +2082,14 @@ typedef struct {
 #define NEXT_DEVICE 3   /* (body_on: nothing was launched, the rows and the result are as they were: another device may take the loop) */
 static int next_device(body_job *j, int why) { j->why = why; return NEXT_DEVICE; }
 static void body_unload(body_job *j, int i) { if (j->loaded) { j->loaded = 0; load_off(i, j->load, j->own, j->tag, j->ended); j->own = 0; } }
-static int rows_in(const body_job *j, int32_t domain, pa_sched_range *w) {   /* the captured rows that lie in a device's shared memory */
+static int rows_in(const body_job *j, int32_t domain, pa_sched_range *w) {   /* the captured rows that lie in a device's shared memory, (V9e) and the result's part */
   int k = 0;
   for (int f = 0; f < j->dev->nfields; f++) if (j->bytes[f] > 0 && j->dom[f] == domain) w[k++] = (pa_sched_range){ j->lo[f], (size_t)j->bytes[f], 0 };
+  if (j->dom[j->dev->nfields] == domain) w[k++] = j->w[j->nw - 1];   /* (its block may lie on the device as it was left: the copy home would take it by faults) */
   return k;
 }
 static double homes_time(const body_job *j) {   /* the model's time for the moves home before copies, -1 not known */
-  double t = 0; pa_sched_range w[PA_VECBODY_FIELDS]; int k, unknown = 0;
+  double t = 0; pa_sched_range w[PA_VECBODY_FIELDS + 1]; int k, unknown = 0;
   for (int i = 0; i < ndevices && !plan_driver; i++) if (shared_domain[i] && (k = rows_in(j, shared_domain[i], w)) > 0) {
     double home = 0; (void)pa_sched_moves_tagged(&devices[i], w, k, &home, j->tag ? j->tag + 1 : 0);
     if (home < 0) unknown = 1; else t += home;   /* (every device is asked: V9a's review, F7) */
@@ -2067,7 +2098,7 @@ static double homes_time(const body_job *j) {   /* the model's time for the move
 }
 /* the moves home themselves, waited for (nobody else's): 0, MOVES_LATE, or PA_SCHED_LOST where the device `lost` met its loss */
 static int rows_home(const body_job *j, int *lost) {
-  pa_sched_range w[PA_VECBODY_FIELDS]; int k;
+  pa_sched_range w[PA_VECBODY_FIELDS + 1]; int k;
   for (int i = 0; i < ndevices && !plan_driver; i++) if (shared_domain[i] && (k = rows_in(j, shared_domain[i], w)) > 0) {
     long comp = 0; void *mark = NULL; int r = pa_sched_home_own(w, k, &comp, &mark);
     if (j->tag) pa_sched_note("rows-home tag=%ld dev=%d k=%ld", j->tag, i, comp);
@@ -2154,7 +2185,7 @@ static int body_lost(int i, body_job *j, int at) {
 /* the loop on device i, as it offered (o): 1, 2, 0 and -1 as pa_x_vec_body answers, NEXT_DEVICE where nothing was launched */
 static int body_on(int i, const body_offer *o, body_job *j) {
   pa_dpar_for_args *a = j->a; const pa_vecbody *dev = j->dev; void *row = j->row; const void *desc = j->desc; int64_t **marks = j->marks, *count = j->count;
-  int64_t done = j->done, first = done + 1, last = a->count, n = j->n; const pa_sched_range *w = j->w; int nw = j->nw;
+  int64_t done = j->done, first = done + 1, last = a->count, n = j->n; pa_sched_range *w = j->w; int nw = j->nw;
   const char *const *lo = j->lo; const int64_t *bytes = j->bytes, *packed_at = j->packed_at;
   /* (no test of pa_calls_beside here: a C function on a helper thread writes only what it was lent, and a row lent to it
      that a body reads is the copy the loop's creator made (X82: a lent deref copies while such a call is out, and none
@@ -2189,16 +2220,8 @@ static int body_on(int i, const body_offer *o, body_job *j) {
     if (hr == PA_SCHED_LOST) return body_lost(i, j, at);
     if (hr == MOVES_LATE) { j->sent = 1; return body_outcome(B_LATE); }   /* (the moves are queued still: no other device; the host does the loop, and takes them by its faults, as it does without a device) */
   }
-  long comp = 0; int planned = 0;
-  if (sched) {
-    int collected = 0, pr;
-    while ((pr = copies ? pa_sched_buffers(d, o->bytes, collected, &comp) : pa_sched_plan_own(d, w, nw, o->bytes, collected, &comp)) == PA_SCHED_COLLECT) { collected = 1; if (may_collect()) layer_collect(); }
-    if (pr == PA_SCHED_BEYOND) { if (!copies) j->beyond = comp; return next_device(j, B_BUDGET); }
-    if (pr == PA_SCHED_LOST) return body_lost(i, j, i);
-    planned = 1;
-  } else if (o->bytes > 0 && !buffers_take(j, i, o->bytes)) return next_device(j, B_BUDGET);
   body_launch *bl = calloc(1, sizeof *bl + (size_t)(dev->record_bytes > 0 ? dev->record_bytes : 0));
-  if (!bl) { if (planned) (void)planned_end(d, o, w, nw, comp, 0, NULL); return next_device(j, B_REFUSED); }
+  if (!bl) return next_device(j, B_REFUSED);
   if (dev->record_bytes > 0 && a->args) memcpy(bl->record, a->args, (size_t)dev->record_bytes);   /* (the device reads its own copy of the record) */
   bl->b = (pa_vec_body_run){ .run = (void (*)(void *))a->run, .env = a->env, .args = bl->record, .first = first, .last = last,
                              .control = a->from + done * a->by, .by = a->by, .results = a->results, .es = a->es, .dev = dev };
@@ -2211,9 +2234,8 @@ static int body_on(int i, const body_offer *o, body_job *j) {
      at its offset, the record), and the result's part copied home by the launch.
      (V7d) In shared memory (own_record without copies) the rows are read where they lie: the data fields are rewritten as offsets
      from the least of the rows' elements, the places asserted alike, and the record alone is copied */
-  void *ba = NULL, *bb = NULL, *br = NULL; int queued = 0, code = PA_VEC_OK;
+  const char *base = NULL;   /* (shared memory: the least of the rows' elements) */
   if (own_record) {
-    const char *base = NULL;   /* (shared memory: the least of the rows' elements) */
     for (int f = 0; f < dev->nfields && !copies; f++) if (bytes[f] > 0 && (!base || lo[f] < base)) base = lo[f];
     int ok = rbytes == n * a->es && (dev->record_bytes > 0 ? 1 : dev->nfields == 0);
     for (int f = 0; f < dev->nfields && ok; f++) {
@@ -2226,7 +2248,20 @@ static int body_on(int i, const body_offer *o, body_job *j) {
       const char *lo2 = NULL; int64_t n2 = 0;
       if (bytes[f] > 0) ok = row_range(field, x->dims, x->width, &lo2, &n2) && (int64_t)(intptr_t)lo2 == at && n2 == bytes[f] && (!copies || at + n2 <= packed);
     }
-    if (!ok) { free(bl); if (planned) (void)planned_end(d, o, w, nw, comp, 0, NULL); j->sent = 1; return body_outcome(B_PLACES); }   /* (no device would find other places) */
+    if (!ok) { free(bl); j->sent = 1; return body_outcome(B_PLACES); }   /* (no device would find other places) */
+  }
+  /* (V9e: behind the record and the check of its places: the plan may take pages of the result to the device without their contents, and then the launch
+     has something queued, or the row is the host's no more) */
+  long comp = 0; int planned = 0;
+  if (sched) {
+    int collected = 0, pr;
+    while ((pr = copies ? pa_sched_buffers(d, o->bytes, collected, &comp) : pa_sched_plan_own(d, w, nw, o->bytes, collected, &comp)) == PA_SCHED_COLLECT) { collected = 1; if (may_collect()) layer_collect(); }
+    if (pr == PA_SCHED_BEYOND) { free(bl); if (!copies) j->beyond = comp; return next_device(j, B_BUDGET); }
+    if (pr == PA_SCHED_LOST) { free(bl); return body_lost(i, j, i); }
+    planned = 1;
+  } else if (o->bytes > 0 && !buffers_take(j, i, o->bytes)) { free(bl); return next_device(j, B_BUDGET); }
+  void *ba = NULL, *bb = NULL, *br = NULL; int queued = !copies && w[nw - 1].renewed, code = PA_VEC_OK;
+  if (own_record) {
     if ((copies && packed > 0 && !(ba = be->dev_alloc(d, (size_t)packed))) || !(bb = be->dev_alloc(d, (size_t)(dev->record_bytes > 0 ? dev->record_bytes : 8)))
         || (copies && !(br = be->dev_alloc(d, (size_t)rbytes)))) code = PA_VEC_REFUSED;
     for (int f = 0; f < dev->nfields && copies && code == PA_VEC_OK; f++)
