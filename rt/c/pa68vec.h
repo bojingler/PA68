@@ -263,7 +263,7 @@ static inline void pa_vec_doze(double nap) {
 #define PA_VK_UUID 5
 #define PA_VK_KINDS 6
 typedef struct { const char *name; int kind; const char *values; } pa_vec_key;
-#define PA_VEC_KEYS 92
+#define PA_VEC_KEYS 100
 #define PA_VEC_VALUE 48
 #define PA_VEC_LIES 8
 extern const pa_vec_key pa_vec_keys[];

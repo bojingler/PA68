@@ -201,6 +201,11 @@ def configs_listed():
                want={"native": [r"bodies 2: 1 done on a device; 1 the model chose the host;"]}),
         Config("bodies by their text, given back by the flag", "body_oclc", BODIES_FLAG + ["body_bounds", "body_short_overflow", "body_short_product", "body_leng_inf", "body_leng_bits"], tune="always",
                want={"native": [BODY_FLAG]}, never={"native": [BODY_DONE]}),
+        # (V8h) a device that is slower than its rates say: a thousand iterations of a microsecond, a hundred of them marked at ten more, and the launch
+        # (the host form gives an integer beyond its range the host's bits, and marks none)
+        *[Config("bodies: the time an iteration takes in truth, %s" % r, r, ["body_true_time"], tune="always,min_shared=0", env=dict(QUICK, PA68_WORKERS="4"), paths=("native",), want={"native": w}) for r, w in (
+            ("body_true_time", [r"bodies 1: 1 done but for marked iterations;", r"iterations of bodies on a device 900, given back by it to the host 100;", r"modelled time 0\.00201 s"]),
+            ("body_true_time_host", [r"bodies 1: 1 done on a device;", r"modelled time 0\.00101 s"]))],
         # (V8a) the marks: one, none, the last, as many as there is room for and one more, near each other and scattered over the
         # result's granules, the counts of what the device did and the host whatever the grid, the workers and the chunks (QUICK: a
         # first chunk of one iteration, the marked ones in as many chunks as there may be); the host finds what it writes at home

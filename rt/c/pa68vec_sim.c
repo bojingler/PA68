@@ -112,6 +112,7 @@ typedef struct {
                                    until the detach or a loss ends it */
   int body_host, body_running;  /* (V7b) it runs bodies in the host form (sim.bodies = host); its thread runs one now (under mu) */
   size_t stack; int64_t data_stack;   /* (V7b) its thread's machine stack, its runner's data stack (0: a worker's) */
+  double body_each, mark_each;  /* (V8h) sim.body_each, sim.mark_each */
   double lag;                   /* (V7b) sim.lag: a body's launch begins so long after the thread took it */
   int body_text, body_strict;   /* (V7c) it runs bodies by their OpenCL C text (sim.bodies = openclc), checked (strict) */
   char text_dir[400];           /* (V7c) where it compiles them: a directory of its own under TMPDIR, removed when the text is loaded */
@@ -212,6 +213,7 @@ static int sim_attach(const char *file, pa_vec_device *out, int max, int *found)
     if (s->stack < ((size_t)256 << 10)) s->stack = (size_t)256 << 10;   /* (its own frames: run_job, the runner's) */
     s->data_stack = pa_vec_get_size(t, "sim.data_stack", 0);   /* (0: a worker's, pa_x_device_run) */
     s->lag = pa_vec_get_number(t, "sim.lag", 0);
+    s->body_each = pa_vec_get_number(t, "sim.body_each", -1); s->mark_each = pa_vec_get_number(t, "sim.mark_each", 0);
     pthread_attr_t a; pthread_attr_init(&a); pthread_attr_setstacksize(&a, s->stack);
     if (s->body_host) pthread_attr_setguardsize(&a, (size_t)1 << 20);   /* (V7b: compiled code runs on it, a frame takes up to 64 KiB at once: STACK_GUARD of rt/c/pa68par.c) */
     s->started = pthread_create(&s->thread, &a, sim_thread, s) == 0;
@@ -618,6 +620,14 @@ static void take_marks(sim_dev *s, pa_vec_launch *l, sim_marks *m) {   /* (the l
   pa_vec_marked(l, m->head, list, list ? (int64_t)k : 0);
   atomic_fetch_add(&s->declined_launches, 1);
 }
+/* the modelled time of n iterations of a body, `marked` of them given back: at the profile's mix and the device's rates, or (V8h) what the
+   record says they take in truth, which the layer's forecast does not know */
+static double body_seconds(const sim_dev *s, const pa_vecprofile *p, int64_t n, uint32_t marked) {
+  double ops = (s->rate64 > 0 ? (double)(p->binary64 + p->binary32) / s->rate64 : 0.0) + (s->rate_int > 0 ? (double)(p->integer + p->branches) / s->rate_int : 0.0)
+               + (s->rate_conv > 0 ? (double)p->conversions / s->rate_conv : 0.0);
+  double mem = s->bw > 0 ? (double)(p->read_bytes + p->written_bytes) / s->bw : 0.0;
+  return (double)n * (s->body_each >= 0 ? s->body_each : fmax(ops, mem)) + (double)marked * s->mark_each;
+}
 /* (V7b) a body's launch in the host form: the pool's runner, on the device's view (the granules of its rows and its result
    moved there first); a mark where an iteration failed or a real result is no number (V8a: the runner goes on behind the
    iteration that failed, until the marks are full); the modelled time: the launch, the moves, the iterations at the profile's
@@ -657,12 +667,8 @@ static void run_body(sim_dev *s, pa_vec_launch *l) {
   }
   free(rec);
   if (marks->head[0] > 0) take_marks(s, l, marks);
-  free(marks);
-  const pa_vecprofile *p = dev->profile;
-  double ops = (s->rate64 > 0 ? (double)(p->binary64 + p->binary32) / s->rate64 : 0.0) + (s->rate_int > 0 ? (double)(p->integer + p->branches) / s->rate_int : 0.0)
-               + (s->rate_conv > 0 ? (double)p->conversions / s->rate_conv : 0.0);
-  double mem = s->bw > 0 ? (double)(p->read_bytes + p->written_bytes) / s->bw : 0.0;
-  double t = s->lat + (double)n * fmax(ops, mem) + (tc.moved > 0 ? s->fault_lat + per((double)tc.moved, s->fault_in_bw) : 0.0) + per((double)tc.thrashed, s->thrash_bw)
+  uint32_t marked = marks->head[0]; free(marks);
+  double t = s->lat + body_seconds(s, dev->profile, n, marked) + (tc.moved > 0 ? s->fault_lat + per((double)tc.moved, s->fault_in_bw) : 0.0) + per((double)tc.thrashed, s->thrash_bw)
              + per((double)tc.mapped, s->mapped_bw);
   double after = tc.after > s->last_copy_end ? tc.after : s->last_copy_end;
   double end = engine(s, 0, after, t); s->last_launch_end = end;
@@ -763,12 +769,8 @@ static void run_body_text(sim_dev *s, pa_vec_launch *l) {
     free(rec);
   }
   if (flag) take_marks(s, l, marks);
-  free(marks);
-  const pa_vecprofile *p = dev->profile;
-  double ops = (s->rate64 > 0 ? (double)(p->binary64 + p->binary32) / s->rate64 : 0.0) + (s->rate_int > 0 ? (double)(p->integer + p->branches) / s->rate_int : 0.0)
-               + (s->rate_conv > 0 ? (double)p->conversions / s->rate_conv : 0.0);
-  double mem = s->bw > 0 ? (double)(p->read_bytes + p->written_bytes) / s->bw : 0.0;
-  double t = s->lat + (double)n * fmax(ops, mem) + (tc.moved > 0 ? s->fault_lat + per((double)tc.moved, s->fault_in_bw) : 0.0) + per((double)tc.thrashed, s->thrash_bw)
+  uint32_t marked = marks->head[0]; free(marks);
+  double t = s->lat + body_seconds(s, dev->profile, n, marked) + (tc.moved > 0 ? s->fault_lat + per((double)tc.moved, s->fault_in_bw) : 0.0) + per((double)tc.thrashed, s->thrash_bw)
              + per((double)tc.mapped, s->mapped_bw) + (b->copied ? per((double)rbytes, s->copy_out_bw) : 0.0);
   double after = tc.after > s->last_copy_end ? tc.after : s->last_copy_end;
   double t_end = engine(s, 0, after, t); s->last_launch_end = t_end;

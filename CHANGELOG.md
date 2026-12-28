@@ -7,6 +7,8 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-28
 
+- **V8h2a**: a simulated device can take another time for the iterations of a loop than its rates promise, and more for those
+  that it gives back (`sim.body_each`, `sim.mark_each`): what the choice of a place has to learn.
 - **V8h1**: the rules by which the choice between the host and a device learns from whole turns of a loop, with their test; nothing uses
   them yet. What a turn took over what was foreseen is kept for each side and size of the loop, one bad turn is not
   believed, and a side that lost is asked again at a cost of three per cent.

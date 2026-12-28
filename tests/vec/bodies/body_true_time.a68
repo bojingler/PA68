@@ -1,0 +1,8 @@
+COMMENT body_true_time.a68 (V8h): a loop of which a device computes a thousand iterations and gives a hundred of them back, on simulated devices
+  whose record says what these take in truth, whatever their rates promise COMMENT
+BEGIN
+  INT n = 1001; VEC [1 : n] INT a; FOR i TO n DO a[i] := i OD;
+  [] INT r = DPAR FOR i TO n DO (a[i] MOD 10 = 0 | ENTIER (REAL (a[i]) * 1.0e19) MOD 7 | a[i] * 3) OD;
+  INT s := 0; FOR i TO n DO s := (s * 31 + r[i]) MOD 1000003 OD;
+  print ((whole (s, 0), newline))
+END
