@@ -33,6 +33,17 @@ So where every iteration is dearer than all before it, just one more is computed
 
 With `PA68_MEASURE_NS=1`, which most tests set, a loop is offered behind its first iteration.
 
+#### Behind a wait for a device
+
+A thread that has slept long at a stretch may compute more slowly for a while, longer than anything that could be computed and
+thrown away. The host would look dearer just where the device has the loop.
+
+The short sleeps of [a wait for a launch](backends.md#waiting-for-a-launch) spare most threads that; a simulated device's one
+long sleep does not.
+
+So a loop keeps what its first iterations took the last two times without such a wait before them. Behind one the lesser of these
+counts, if it is less.
+
 ### On the host
 
 The iterations by what one takes, shared among the workers, and shared once more among the loops that the pool computes at
@@ -77,24 +88,35 @@ So in the model the iterations of a loop never take a device less than one of th
 
 ### A turn
 
-A turn is the time from the offer of the rest to the end of the loop's join, whoever had the rest. It is the creator's clock,
-which stands during a collection.
+A turn on a device is the time from the offer of the rest to the end of the loop's join. It is the creator's clock, which stands
+during a collection.
 
-So everything is in it that the loop costs there: iterations that came back, the way home of their granules, and what the host
-made of them.
+So everything is in it that the loop costs there: iterations that came back, all of them perhaps, the way home of their granules,
+and what the host made of them.
 
-What stood before the launch is taken off: the wait behind other launches and the build of a text as they were, the moves as
-they were foreseen. At least a sixteenth of the turn is left.
+A turn on the host begins with the choice.
+
+#### What is taken off
+
+What stood before the launch: the wait behind other launches and the build of a text as they were, the moves as they were
+foreseen. At least a sixteenth of the turn is left.
 
 A turn that failed, was cancelled, lost its device or was given up teaches nothing.
 
 ### The factor
 
-It is what the turn took over what was foreseen. Of a side's last two factors the lesser counts, so
+It is what the turn took over what was foreseen. What counts is the mean of the side's last twelve, with the dearest of them taken
+for the one next to it.
 
-- one delay changes no choice;
-- an improvement counts at once;
-- a side that disappoints is taken a second time, and then no more.
+So one delay changes no choice, and a side that is dear every second, third or fourth turn has its average.
+
+#### What bounds the mean
+
+- It is no less than the least of the last three factors. So a side that has changed for good is seen at the third turn.
+- It is no less than half the lesser of the last two. So one that has changed by much is seen at the second.
+- Of two turns the lesser counts, of a single one the lesser of it and the first factor. So a side that disappoints is taken a
+  second time, and then no more.
+- A try that is better by `PA_LEARN_KEEP` begins the twelve anew, so an improvement counts at once.
 
 ### For whom
 
@@ -124,6 +146,9 @@ A side takes what stands before it and its factor times its forecast.
 | both | it is faster by `PA_LEARN_KEEP`. If it had the loop last, the host has to be faster by that |
 
 `margin` weighs the host's forecast, so it moves the second rule as well.
+
+The device that had the loop last keeps it against other devices too, and against its own other way: they have to be faster by
+`PA_LEARN_KEEP`.
 
 Of equal devices the one with the faster rates has the loop, then the first of the list.
 
@@ -166,13 +191,14 @@ way there. A division copies them at every turn.
 - The division has a factor of its own, for what the parts do not explain. It begins again at 1 when other devices would share the
   loop, or when the parts' factors have changed the forecast by more than `PA_LEARN_KEEP`.
 
-A try of the division holds the devices that share it: they are not tried by themselves meanwhile.
+While the division is tried no device is tried by copies, for the division has them. Their own accounts go on.
 
 #### The texts
 
 A device whose text is not built yet has its part only when that build is paid for.
 
-The gain is the one over the best side that needs no build, mostly a single device. One text is built at a time.
+The gain is the one over the best side that needs no build, mostly a single device. One text is built at a time, but for a
+[try](#a-side-that-is-tried-again), which builds all that it needs.
 
 ### A text that is not built yet
 
@@ -193,6 +219,8 @@ The result's row lies meanwhile where that device would have the loop in place.
 It grows with the length of the text: at first by `PA_LEARN_BUILD_START`, or by `rate.build` of the device's record. Later the
 mean of what the device's last two builds took over that corrects it.
 
+A text that the driver refuses says nothing of what one costs.
+
 A simulated device builds for nothing, unless its record says otherwise. Under `offload=always` a text is built at the first
 launch.
 
@@ -200,15 +228,26 @@ launch.
 
 A loop may change, or a turn may have come at a bad moment. So a side that its factor alone keeps out is *tried* again.
 
-It is due when the loss expected of one turn there is a thirty-second of the loop's own time since the side was asked last. At
-least a quarter of a turn counts as the loss.
+It is due when the loss expected of one turn there is a thirty-second of the loop's own time on its *account*.
 
-A device that the forecast itself puts behind the side that has the loop is not tried.
+#### The account
 
-#### The first turn of the host
+It begins when the side loses the loop, and anew with every try. For a side that never had the loop it begins with the loop's
+first turn at that size.
 
-At a size where a device has the loop, it stands under the same account. Where the forecast puts the host far behind, it is
-practically never tried.
+#### The loss
+
+It is what a turn there is expected to take longer than on the side that has the loop, with the way of the rows there and back,
+and the builds of the texts that are missing.
+
+At least a quarter of a turn counts.
+
+#### Which sides are tried
+
+- A device, only where the forecast itself, without a factor, puts it before the side that has the loop, by the margin of a side
+  that has no factor.
+- The host, always. Its forecast comes from the first iterations, and these may say too much. Where it is far slower its account
+  is practically never due.
 
 ## Several tasks in one loop
 

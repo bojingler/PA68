@@ -163,7 +163,8 @@ assert all(_some.holds(l) for l in ("96: 95 done on a device; 1 a device was los
 assert not any(_some.holds(l) for l in ("96: 96 done on a device;", "96: 87 done on a device; 9 a device was lost;", "96: 94 done on a device; 1 a device was lost;", "95: 94 done on a device; 1 a device was lost;",
                                         "96: 95 done on a device; 1 its device was set aside while it waited;", "96: 94 done on a device; 1 a device was lost; 1 a device failed;", ""))
 HANDED_LOST = {"body_handed_tasks": Some(96, 8, "a device was lost", "its device was set aside while it waited"), "body_handed_env": "19: 18 done on a device; 1 a device was lost;"}   # (V9a)
-TWO_AND_MORE = r"done on device sim 0: [2-9]\n"   # (X273) by a device that fails at its third launch: the two before it, and one for each other task that was in a launch then, seven at the most
+TWO_AND_MORE = r"done on device sim 0: ([2-9]|[1-3]\d)\n"   # (X273) by a device that fails at its third launch: the two before it, and one for each other task that was in a launch then; (V8h) more
+                                                                   # where the task whose launch failed loses its processor before it sets the device aside: 14 of 96 at a load of 400
 HANDED_LATE = {"body_handed_tasks": Some(96, 8, "a device did not end in time", "its device was set aside while it waited"), "body_handed_env": "19: 18 done on a device; 1 a device did not end in time;"}
 def line_of_bodies(entry, opt): return entry[bool(opt)] if isinstance(entry, tuple) else entry   # (a pair: without the optimiser, with it)
 FORMS = ["body_forms", "body_forms_checked", "body_forms_wide", "body_forms_wide_checked", "body_wide_mixed", "body_names", "body_blank", "body_afresh"]
@@ -226,16 +227,16 @@ def configs_listed():
             ("body_true_time", [r"bodies 1: 1 done but for marked iterations;", r"iterations of bodies on a device 900, given back by it to the host 100;", r"modelled time 0\.00201 s"]),
             ("body_true_time_host", [r"bodies 1: 1 done on a device;", r"modelled time 0\.00101 s"]))],
         # (V8h) the choice from what the turns took, by a modelled clock (above): dear marks two turns, and one in a hundred of the host's (the 105th and the 208th:
-        # 32 losses of 0.795 ms are 102 turns); the good device has the loop, and the host one turn (the 147th: 32 times 205 microseconds in turns of 45); a host
-        # 5000 times slower none; of two devices the good one is found though it stands second (the 97th turn: it begins with the first one's factor), and the first is asked
-        # once more; what the device takes in place has its result there when it is its turn, and else on the heap
+        # 32 losses of 0.795 ms are 102 turns); the good device has the loop, and the host two turns (the 147th and the 294th: 32 times 205 microseconds in turns of 45); a host
+        # 5000 times slower none; of two devices the good one is found though it stands second (the 97th turn: it begins with the first one's factor), and the first and
+        # the host are asked once more; what the device takes in place has its result there when it is its turn, and else on the heap
         *[Config("bodies: turns by a modelled clock, %s" % name, "body_true_time" if says != "in place" else "body_true_time_host", ["body_turns"], tune="model," + more, says=says if says != "in place" else [dict(SURE, **{"sim.body_each": "1e-6", "sim.host_mark": "0"})], env=dict(QUICK, PA68_WORKERS="4", **({"PA68_VEC_SITES": "off"} if says == "in place" else {})), paths=("native",), want={"native": w}) for name, more, says, w in (
             ("dear marks", "clock=sim", [DEAR], [r"bodies 300: 4 done but for marked iterations; 296 the model chose the host;", r"sides tried again 2[,;]"]),
             ("dear marks, and a try that is refused its memory", "clock=sim", [dict(DEAR, **{"sim.alloc_fail": "7"})], [r"bodies 300: 3 done but for marked iterations; 296 the model chose the host; 1 memory refused;", r"sides tried again 2[,;]"]),
-            ("a device that is worth it", "clock=sim", [SURE], [r"bodies 300: 299 done but for marked iterations; 1 the model chose the host;", r"sides tried again 1[,;]"]),
+            ("a device that is worth it", "clock=sim", [SURE], [r"bodies 300: 298 done but for marked iterations; 2 the model chose the host;", r"sides tried again 2[,;]"]),
             ("a host 5000 times slower", "clock=sim", [dict(SURE, **{"sim.host_each": "5e-3", "sim.first_each": "5e-3", "sim.host_mark": "0"})], [r"bodies 300: 300 done but for marked iterations;", r"sides tried again 0[,;]"]),
-            ("the second of two devices", "clock=sim", [DEAR, SURE], [r"bodies 300: 206 done but for marked iterations; 94 the model chose the host;", r"sides tried again 2[,;]", r"done on device sim 0: 3\n", r"done on device sim 0: 203\n"]),
-            ("two devices with dear marks", "clock=sim", [DEAR, dict(DEAR, **{"sim.mark_each": "2e-5"})], [r"bodies 300: 6 done but for marked iterations; 294 the model chose the host;", r"sides tried again 4[,;]"]),
+            ("the second of two devices", "clock=sim", [DEAR, SURE], [r"bodies 300: 206 done but for marked iterations; 94 the model chose the host;", r"sides tried again 3[,;]", r"done on device sim 0: 3\n", r"done on device sim 0: 203\n"]),
+            ("two devices with dear marks", "clock=sim", [DEAR, dict(DEAR, **{"sim.mark_each": "2e-5"})], [r"bodies 300: 7 done but for marked iterations; 293 the model chose the host;", r"sides tried again 5[,;]"]),
             ("a slow device in place", "clock=sim,min_shared=0", "in place", [r"bodies 300: 4 done on a device; 295 a row no device reaches; 1 the model chose the host;", r"results made in shared memory 5,", r"sides tried again 2[,;]"]),
             ("a margin that keeps every loop", "clock=sim,margin=1e9", [SURE], [r"bodies 300: 300 the model chose the host;", r"sides tried again 0[,;]"]),
             ("a margin that sends every loop", "clock=sim,margin=1e-9", [DEAR], [r"bodies 300: 300 done but for marked iterations;", r"sides tried again 0[,;]"]))],
@@ -251,40 +252,66 @@ def configs_listed():
         # second, of another loop, behind three
         Config("bodies: turns by a modelled clock, a build ten times as fast as was thought", "body_true_time", ["body_two_texts"], tune="model,clock=sim", says=[dict(SHARED_OUT, **{"rate.build": "1e-2", "sim.build": "1e-3"})], env=dict(QUICK, PA68_WORKERS="4"),
                paths=("native",), want={"native": [r"bodies 200: 1[67]\d done on a device; 3\d the model chose the host;"]}, log_count={"native": [(r"^pa68 sched: built ", 2)]}),
+        # (V8h's review) What the first iterations say behind a device's turn is nearly twice what they take, and the device is slower by a third in truth: it has its tries and no more, as
+        # where they say the truth.  A list of routines behind one that lost begins with the factor of that, and is tried when 32 times the loss and the build have been spent.  Of two devices the first
+        # is ten times slower than it says, so the second is thought so too: it has the loop from its first try on, whose loss has the build in it.  A turn that is dear every third time has the average:
+        # above the host's the device has a few turns of every try, below it the loop.  Where a device gives every iteration back, the whole of its time counts: two turns.  A text that the
+        # driver refuses says nothing of what one costs
+        *[Config("bodies: turns by a modelled clock, %s" % name, "body_true_time", [prog], tune="model,clock=sim" + more, says=says, env=dict(QUICK, PA68_WORKERS="4", **e), paths=("native",), counts={prog: None}, want={"native": w}, log_count={"native": c})
+          for name, prog, more, says, e, w, c in (
+            ("a device slower by a third", "body_turns_even", "", [dict(SHARED_OUT, **{"sim.body_each": "3.24e-6"})], {}, [r"bodies 300: 29 done on a device; 271 the model chose the host;", r"sides tried again 27[,;]"], []),
+            ("the same, and a host that looks dear behind it", "body_turns_even", "", [dict(SHARED_OUT, **{"sim.body_each": "3.24e-6", "sim.first_behind": "1.9e-5"})], {}, [r"bodies 300: 29 done on a device; 271 the model chose the host;", r"sides tried again 27[,;]"], []),
+            ("a list behind one that lost", "body_turns_lists", "", [dict(SURE, **{"rate.build": "1e-4", "sim.mark_each": "1e-5"})], {}, [r"bodies 520: 27\d done on a device; 2 done but for marked iterations; 24\d the model chose the host;", r"sides tried again 1[,;]", r"for want of a text 3;"], [(r"^pa68 sched: build .* -> tried$", 1), (r"^pa68 sched: built ", 2)]),
+            ("two devices, the first slower than it says", "body_turns_even", ",loops=whole", [dict(SHARED_OUT, **{"sim.body_each": "1e-5", "rate.build": "1e-4"}), dict(SHARED_OUT, **{"rate.build": "1e-4"})], {}, [r"bodies 300: 20\d done on a device; 9\d the model chose the host;", r"done on device sim 0: 2\n", r"done on device sim 0: (199|20\d)\n"], [(r"^pa68 sched: build .* dev=1 .* -> tried$", 1), (r"^pa68 sched: built ", 2)]),
+            ("every third turn dear, the host better", "body_turns_third", "", [dict(SURE, **{"sim.mark_each": "1.2e-5"})], {}, [r"bodies 600: 32 done on a device; 24 done but for marked iterations; 544 the model chose the host;", r"sides tried again 15[,;]"], []),
+            ("every third turn dear, the device better", "body_turns_third", "", [dict(SURE, **{"sim.mark_each": "5e-6"})], {}, [r"bodies 600: 350 done on a device; 200 done but for marked iterations; 50 the model chose the host;", r"sides tried again 49[,;]"], []),
+            ("everything comes back", "body_turns_back", "", [dict(SURE, **{"sim.host_each": "1e-7", "sim.body_each": "2e-7", "sim.first_each": "1e-7", "sim.host_mark": "1e-7"})], {}, [r"bodies 100: 2 given back by the flag; 98 the model chose the host;"], []),
+            ("texts that are refused", "body_two_texts", "", [dict(SHARED_OUT, **{"rate.build": "1e-3", "sim.build": "1e-5"})], {"PA68_SIM_CC": "false"}, [r"bodies 200: 4 the model chose the host; 196 a text the driver did not take;"], [(r"^pa68 sched: built .* taken=0 ", 2)]))],
+        # by the clock: everything comes back, at each of a hundred turns, by a margin that leaves the device every one (who has the loop hangs on the load otherwise; above it is the modelled clock's), and
+        # the judge has where each begins and ends; tasks that wait for one build, which is noted once; and a program that ends while a future
+        # that nobody awaits has a loop on the pool: the log's end says how many tasks run, and the judge holds the loops to it (a worker that came to the future too late leaves nothing to hold)
+        Config("bodies: turns by the clock, everything comes back", "body_fast", ["body_turns_back"], tune="model,margin=1e-9", env={"PA68_WORKERS": "4"}, times=MEASURED, paths=("native",), counts={"body_turns_back": "100: 100 given back by the flag;"}, self_test="a turn's"),
+        Config("bodies: turns by the clock, tasks that wait for one build", "body_true_time", ["body_two_tasks"], tune="model,margin=1e-9", says=[dict(SHARED_OUT, **{"rate.build": "1e-9"})], env=dict(QUICK, PA68_WORKERS="8"), paths=("native",), counts={"body_two_tasks": None}, log_count={"native": [(r"^pa68 sched: built ", 1)]}),
+        Config("bodies: turns by the clock, a program that ends beside its loop", "body_true_time", ["body_left"], tune="model,margin=1e9", env=dict(QUICK, PA68_WORKERS="4"), paths=("native",), counts={"body_left": None}),
         # (V8h3) a build of a millisecond a kilobyte: six and more in all, against a gain of 0.239 ms a turn, so it is made behind some twenty-six turns of the host's (the judge has
         # the exact one), once, and for one device of two; a build of a second a kilobyte never; and the result of a loop that waits for its text lies where the device would have it
         *[Config("bodies: turns by a modelled clock, %s" % name, r, ["body_turns"], tune="model,clock=sim" + more, says=says, env=dict(QUICK, PA68_WORKERS="4", **e), paths=("native",), want={"native": w}, log_count={"native": [(r"^pa68 sched: built ", many)]})
           for name, r, more, says, e, w, many in (
             ("a text that is built when it pays", "body_true_time", "", [dict(SURE, **{"rate.build": "1e-3"})], {}, [r"bodies 300: 27\d done but for marked iterations; 2\d the model chose the host;", r"for want of a text 2\d;"], 1),
             ("two devices, and one text", "body_true_time", "", [dict(SURE, **{"rate.build": "1e-3"})] * 2, {}, [r"bodies 300: 27\d done but for marked iterations; 2\d the model chose the host;", r"done on device sim 0: 27\d\n"], 1),
-            ("a text that is too dear", "body_true_time", "", [dict(SURE, **{"rate.build": "1"})], {}, [r"bodies 300: 300 the model chose the host;", r"for want of a text 300;"], 0),
+            ("a text that is too dear", "body_true_time", "", [dict(SURE, **{"rate.build": "1"})], {}, [r"bodies 300: 300 the model chose the host;", r"for want of a text 29\d;"], 0),
             ("a text that is too dear, in place", "body_oclc", ",min_shared=0", [dict(SURE, **{"rate.build": "1"})], {"PA68_VEC_SITES": "off"}, [r"bodies 300: 300 the model chose the host;", r"results made in shared memory 300,"], 0))],
         # (V8h4) two devices by the modelled clock.  An iteration is foreseen at a microsecond, the host at ten and four workers, the launch at ten: 2.5 ms on the host, 1.01 on one
-        # device, 0.51 on two.  Where that is so in truth the loop is divided every time but one, the host's (the 126th turn: 32 times two milliseconds in turns of half a one);
-        # where the second device takes twenty times as long, two divisions teach that, and the first has the loop alone; marked iterations are the host's in either; dear ones have two divisions lose, then
+        # device, 0.51 on two.  Where that is so in truth the loop is divided every time but two, the host's (the 126th turn and the 251st: 32 times two milliseconds in turns of half a one);
+        # where the second device takes twenty times as long, two divisions teach that, and the first has the loop alone, but for six turns of the host's; marked iterations are the host's in either; dear ones have two divisions lose, then
         # two turns of the first device, and after two hundred turns each device is asked again.  Where the host is
-        # faster than one device and slower than two, marks make the division lose by its own factor alone: it is tried every fiftieth turn (32 times the 1.8 ms it loses, in turns of 1.2),
-        # and holds both devices as long; a text is
+        # faster than one device and slower than two, marks make the division lose by its own factor alone: it is tried every fiftieth turn (32 times the 1.8 ms it loses, in turns of 1.2);
+        # a text is
         # built for one device first, weighed against the host, and for the second when what a division gains over the first has paid for that
         *[Config("divided: turns by a modelled clock, %s" % name, "body_true_time", [prog], tune="model,clock=sim", says=[dict(SHARED_OUT, **a), dict(SHARED_OUT, **b)], env=dict(QUICK, PA68_WORKERS="4"), paths=("native",), counts={prog: None}, want={"native": w}, log_count={"native": c})
           for name, prog, a, b, w, c in (
-            ("shared", "body_turns_even", {}, {}, [r"bodies 300: 299 done on a device; 1 the model chose the host;", r"loops divided among devices 299, into 598 parts"], []),
-            ("the second slower than foreseen", "body_turns_even", {}, {"sim.body_each": "2e-5"}, [r"bodies 300: 299 done on a device; 1 the model chose the host;", r"loops divided among devices 2, into 4 parts", r"done on device sim 0: 299\n", r"done on device sim 0: 2\n"], []),
-            ("marked iterations", "body_turns", COUNTED_OPS, COUNTED_OPS, [r"bodies 300: 299 done but for marked iterations; 1 the model chose the host;", r"loops divided among devices 299, into 598 parts"], []),
+            ("shared", "body_turns_even", {}, {}, [r"bodies 300: 298 done on a device; 2 the model chose the host;", r"loops divided among devices 298, into 596 parts"], []),
+            ("the second slower than foreseen", "body_turns_even", {}, {"sim.body_each": "2e-5"}, [r"bodies 300: 294 done on a device; 6 the model chose the host;", r"loops divided among devices 2, into 4 parts", r"done on device sim 0: 294\n", r"done on device sim 0: 2\n"], []),
+            ("marked iterations", "body_turns", COUNTED_OPS, COUNTED_OPS, [r"bodies 300: 298 done but for marked iterations; 2 the model chose the host;", r"loops divided among devices 298, into 596 parts"], []),
             ("dear marks", "body_turns", dict(COUNTED_OPS, **{"sim.mark_each": "1e-4", "sim.host_mark": "1e-5"}), dict(COUNTED_OPS, **{"sim.mark_each": "1e-4", "sim.host_mark": "1e-5"}), [r"bodies 300: 8 done but for marked iterations; 292 the model chose the host;", r"loops divided among devices 2, into 4 parts", r"sides tried again 4[,;]"], []),
-            ("tried again", "body_turns", dict(COUNTED_OPS, **HOST_BETWEEN), dict(COUNTED_OPS, **HOST_BETWEEN), [r"bodies 300: 7 done but for marked iterations; 293 the model chose the host;", r"loops divided among devices 7, into 14 parts", r"sides tried again 5[,;]"], [(r"^pa68 sched: held tag=\d+ side=[24] until=", 10)]),
-            ("the second text later", "body_turns_even", {"rate.build": "1e-2"}, {"rate.build": "1e-2"}, [r"bodies 300: 27\d done on a device; 2\d the model chose the host;", r"loops divided among devices 1[78]\d,"], [(r"^pa68 sched: built ", 2), (r"^pa68 sched: build .* -> now$", 2)]),
-            ("a part without memory", "body_turns_even", {}, {"sim.alloc_fail": "1"}, [r"bodies 300: 299 done on a device; 1 the model chose the host;", r"loops divided among devices 298, into 596 parts", r"done on device sim 0: 299\n", r"done on device sim 0: 298\n"], []))],
+            ("tried again", "body_turns", dict(COUNTED_OPS, **HOST_BETWEEN), dict(COUNTED_OPS, **HOST_BETWEEN), [r"bodies 300: 7 done but for marked iterations; 293 the model chose the host;", r"loops divided among devices 7, into 14 parts", r"sides tried again 5[,;]"], []),
+            ("the second text later", "body_turns_even", {"rate.build": "1e-2"}, {"rate.build": "1e-2"}, [r"bodies 300: 26\d done on a device; 3\d the model chose the host;", r"loops divided among devices 1[78]\d,"], [(r"^pa68 sched: built ", 2), (r"^pa68 sched: build .* -> now$", 2)]),
+            ("a part without memory", "body_turns_even", {}, {"sim.alloc_fail": "1"}, [r"bodies 300: 298 done on a device; 2 the model chose the host;", r"loops divided among devices 297, into 594 parts", r"done on device sim 0: 298\n", r"done on device sim 0: 297\n"], []))],
+        # a budget that the result's bytes would leave room in and its granule does not.  The first device is fifty times as fast as the others, so it is asked alone; behind it the two others would divide the
+        # loop, from the second turn on, when both have its text, and the plan refuses the first part: a division may follow a device that was asked in the same turn
+        Config("divided: turns by a modelled clock, behind a device that was asked", "body_true_time", ["body_turns_even"], tune="model,clock=sim", says=[dict(SHARED_OUT, **dict({"memory.kinds": "M0,M2", "sim.host_each": "1e-3", "sim.first_each": "1e-3", "rate.build": "1e-9"}, **q))
+               for q in ({}, {"rate.device_bw": "3.2e5", "sim.body_each": "5e-5"}, {"rate.device_bw": "3.2e5", "sim.body_each": "5e-5"})], env=dict(QUICK, PA68_WORKERS="4", PA68_VEC_MEMORY="60K"), paths=("native",), counts={"body_turns_even": None},
+               want={"native": [r"bodies 300: 300 beyond the budget;"]}, log_count={"native": [(r"^pa68 sched: refuse tag=\d+ dev=1 why=budget by=plan ", 299)]}),
         # rows that the first device reads in place, a millisecond away; by copies they take 0.3.  Divided, the loop would take 1.1 ms with copies at every turn, in place 1.0 and once the way in:
         # counted with the way, the division would have it at every turn
         Config("divided: turns by a modelled clock, rows in place", "body_oclc", ["body_turns_even"], tune="model,clock=sim,min_shared=0", says=[dict(IN_PLACE), dict(IN_PLACE, **{"rate.device_bw": "5.3e6", "sim.body_each": "3e-6"})], env=dict(QUICK, PA68_WORKERS="4", PA68_VEC_SITES="off"),
-               paths=("native",), counts={"body_turns_even": None}, want={"native": [r"bodies 300: 299 done on a device; 1 the model chose the host;", r"done on device sim 0: 299\n"]}, never={"native": [r"loops divided among devices"]}),
-        # rows that the first device could read in place at the second turn, but the first turn was the host's and left the result on the heap.  A division has the second; that the first device alone, in
-        # place, is as short once the rows are there says where the third turn's result is made, and the loop stays with it, but
-        # for one more turn of the host's: 32 times a millisecond and a half in turns of one
-        Config("divided: turns by a modelled clock, rows in place from the third turn", "body_oclc", ["body_turns_even"], tune="model,clock=sim,min_shared=0", says=[dict(IN_PLACE, **{"shared.move_lat": "1e-4", "sim.first_each": "5e-6", "sim.host_each": "1e-5", "rate.copy_in_bw": "1.6e7"}),
+               paths=("native",), counts={"body_turns_even": None}, want={"native": [r"bodies 300: 298 done on a device; 2 the model chose the host;", r"done on device sim 0: 298\n"]}, never={"native": [r"loops divided among devices"]}),
+        # rows that the first device could read in place, but the first two turns were the host's (its first iterations flatter it by a half: one turn is not believed) and left the result on the heap.  A
+        # division has the third; that the first device alone, in place, is as short once the rows are there says where the next result is made, and the loop stays with it, but for five more turns of the
+        # host's: 32 times a millisecond and a half in turns of one
+        Config("divided: turns by a modelled clock, rows in place from the fourth turn", "body_oclc", ["body_turns_even"], tune="model,clock=sim,min_shared=0", says=[dict(IN_PLACE, **{"shared.move_lat": "1e-4", "sim.first_each": "5e-6", "sim.host_each": "1e-5", "rate.copy_in_bw": "1.6e7"}),
                dict(IN_PLACE, **{"rate.device_bw": "1.07e7", "sim.body_each": "1.5e-6", "sim.first_each": "5e-6", "sim.host_each": "1e-5", "rate.copy_in_bw": "8e7"})], env=dict(QUICK, PA68_WORKERS="4", PA68_VEC_SITES="off"),
-               paths=("native",), counts={"body_turns_even": None}, want={"native": [r"bodies 300: 298 done on a device; 2 the model chose the host;", r"loops divided among devices 1, into 2 parts", r"done on device sim 0: 298\n"]}),
+               paths=("native",), counts={"body_turns_even": None}, want={"native": [r"bodies 300: 293 done on a device; 7 the model chose the host;", r"loops divided among devices 1, into 2 parts", r"done on device sim 0: 293\n"]}),
         # by the clock a margin of nothing has every loop divided: what its parts waited is taken off as it was
         Config("divided: turns by the clock, every loop", "body_true_time", ["body_turns_even", "body_two_tasks", "body_copies_beside", "body_fail_last"], tune="model,margin=1e-9", says=[dict(SHARED_OUT), dict(SHARED_OUT)], env=dict(QUICK, PA68_WORKERS="8"), paths=("native",),
                counts={p: None for p in ("body_turns_even", "body_two_tasks", "body_copies_beside", "body_fail_last")}, want={"native": [r"loops divided among devices [1-9]"]}, log_want={"native": [r"^pa68 sched: stood "]}),
@@ -313,9 +340,9 @@ def configs_listed():
         *[Config("a loop cancelled in its marked iterations, %s workers%s" % (w, ", the collector's stress" if g else ""), "body_oclc", ["body_marks_stop"], tune="always",
                  env=dict(QUICK, PA68_WORKERS=w, **({"PA68_GC": "stress,poison"} if g else {})), paths=("native",), limit=600) for w, g in (("4", 0), ("128", 0), ("4", 1))],
         # (V8h) sixteen turns of a loop come back from the least mark on, sixteen do not (what comes back takes the host twice the time): the device has two, loses the loop, is tried at the
-        # 23rd turn, when nothing comes back any more, and has it from there on.  In shared memory two turns sooner: the device loses the loop in place, with that factor by copies too, and the copies, which nobody has asked, are due first
+        # 22nd turn or the 23rd, when nothing comes back any more, and has it from there on.  In shared memory a turn sooner: the device loses the loop in place, with that factor by copies too, and the copies, which nobody has asked, are due first
         Config("the model and a loop that comes back", "body_fast", ["body_marks_model"], tune="model,clock=sim", env=dict(QUICK, PA68_WORKERS="1"), says=[COMES_BACK], paths=("native",),
-               want={"native": [r"bodies 32: 10 done on a device; 2 given back by the flag; 20 the model chose the host;", r"sides tried again 1[,;]"]}),
+               want={"native": [r"bodies 32: 1[01] done on a device; 2 given back by the flag; (19|20) the model chose the host;", r"sides tried again 1[,;]"]}),
         # (in shared memory too: a loop kept for that reason alone still has its result made where the device reaches it)
         Config("the model and a loop that comes back, shared memory", "body_oclc", ["body_marks_model"], tune="model,clock=sim", env=dict(QUICK, PA68_WORKERS="1"), says=[COMES_BACK], paths=("native",),
                want={"native": [r"bodies 32: 12 done on a device; 2 given back by the flag; 18 the model chose the host;", r"sides tried again 1[,;]"]}),
@@ -515,6 +542,9 @@ def configs_listed():
                want={"native": [r"bodies 1: 1 beyond the budget;", r"host faults 1 "]}, paths=("native",), limit=60, log_want={"native": [r"^pa68 sched: prefetch .* why=host_work"]}),
         Config("a device lost when a loop's rows go home for the host", "body_lost_home2", ["offer_home_host"], tune="always", env=dict(QUICK, PA68_WORKERS="4", PA68_VEC_MEMORY="1100K"),
                want={"native": [r"bodies 1: 1 beyond the budget;", r"set aside: it was lost during a computation", r"rows of the host's given for a launch given up or lost 1\b"]}, paths=("native",), limit=60),
+        # (V8h: by the model, and a second device that is too slow: the choice made again has the host, whose turn has begun: it ends with the loss, by the clock)
+        Config("a device lost when a loop's rows go home for the host, by the model", "body_lost_home2", ["offer_home_host"], tune="model", says=[{}, {"rate.launch_lat": "10"}], env=dict(QUICK, PA68_WORKERS="4", PA68_VEC_MEMORY="1100K"), counts={"offer_home_host": None},
+               want={"native": [r"rows of the host's given for a launch given up or lost 1\b", r"set aside: it was lost during a computation"]}, paths=("native",), limit=60, log_want={"native": [r"^pa68 sched: turn .* side=0 ok=0 "]}),
         # (V9b) a loop divided: between two equal devices by the model, among three unlike ones whatever the model says (one lacks binary64), both with memory of
         # their own, under stress and with many workers; the first refuses a buffer, fails, is lost, never ends: what is not settled is the host's
         *[Config("divided: %s" % w, r, ps, tune=t, env=dict(QUICK, **e), paths=("native",), limit=600, counts=PARTED_COUNTS, want={"native": [r"loops divided among devices [1-9]\d*, into [1-9]"]}, self_test="a divided loop's" if w == "memory of their own" else None)
@@ -941,7 +971,7 @@ def configs_listed():
         # (X196) the program ends while an offer computes (a launch that never ends): the log's last line says one offer
         # was in flight, and sched-check accepts the computation left unfinished behind it
         Config("sched: the program ends while an offer computes (X196)", "sched_late1", ["ends_computing"], env={"PA68_VEC_MEMORY": "64M", "PA68_WORKERS": "4"},
-               paths=("native",), log_want={"native": [r"^pa68 sched: log-end why=exit offers=1$"]}),
+               paths=("native",), log_want={"native": [r"^pa68 sched: log-end why=exit offers=1( running=[1-9]\d*)?$"]}),
         Config("pieces: a piece that does not end (G1)", "sched_late1", ["pieces_late_sum", "pieces_late_map"], tune="always,launch_limit=1",
                env={"PA68_VEC_MEMORY": "1M"}, limit=60,
                want={"any": [r"offers 1: 1 a device did not end in time;", r"set aside: a piece of \d+ elements of a computation did not end within 1 s of its beginning"]}),

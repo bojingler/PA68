@@ -7,6 +7,9 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-28
 
+- **V8h5**: what a loop's turns took is their mean, so a place that is dear every second or third turn is judged by its average; a
+  turn whose iterations all came back counts whole; and a place is tried again also where the loop's text has to be built for
+  it first. The log says when a turn ended and why the next result lies where it does.
 - **V8h4**: dividing a loop among devices is one side of the choice of its place. The parts are cut by what each device has
   taken in truth, and every part of a turn teaches its device.
 - **V8h3**: a loop's text is built for a device when the build is paid for by what the loop has lost without it. A program of a

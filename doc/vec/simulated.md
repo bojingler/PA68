@@ -66,6 +66,7 @@ sim.sleep = yes
 | `sim.body_each`, `sim.mark_each` | what an iteration of a loop's body takes, whatever the rates say, and a marked one more |
 | `rate.build`, `sim.build` | what the build of a loop's text is thought to cost, by its length in units of 1024 bytes, and with `clock=sim` what it does |
 | `sim.host_each`, `sim.host_mark`, `sim.first_each` | with [`clock=sim`](place.md#a-clock-for-the-tests): what an iteration takes a thread of the host, what a marked one does, and what the host's first iterations say |
+| `sim.first_behind` | with `clock=sim`: what they say [behind a wait for a device](place.md#behind-a-wait-for-a-device) |
 
 ### Bodies of loops
 

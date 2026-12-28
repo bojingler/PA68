@@ -393,7 +393,7 @@ static const pa_vec_backend *backend_named(const char *word) {
   return !strcmp(word, "sim") ? &pa_vec_sim_backend : !strcmp(word, "opencl") ? &pa_vec_opencl_backend
        : !strcmp(word, "cuda") ? &pa_vec_cuda_backend : NULL;   /* (X176a, X176b) */
 }
-static int runs_bodies(int i), body_runner(int i);   /* (V7b) below, with the bodies */
+static void body_runners_read(void); static int runs_bodies(int i), body_runner(int i);   /* (V7b) below, with the bodies */
 extern uint8_t pa_vec_bodies;    /* (V7b) pa68par.c: a device that runs bodies is attached (a loop with an entry then asks the layer) */
 static void *attach_main(void *arg) {
   (void)arg; if (pa_x_thread_known) pa_x_thread_known();
@@ -464,7 +464,7 @@ static void *attach_main(void *arg) {
   /* (V9a: whatever `offload' says where a device's system ends long launches: how long a body's launch takes there is known by the host's rates) */
   if (!have_host) { int real = 0; for (int i = 0; i < ndevices; i++) if (strcmp(devices[i].library, "sim") != 0 && !devices[i].set_aside && (offload == 0 || devices[i].launch_most > 0)) real = 1; if (real) find_host(); }
   atomic_store(&published, devices);
-  for (int i = 0; i < ndevices; i++) if (!devices[i].set_aside && runs_bodies(i)) { pa_vec_bodies = 1; break; }   /* (V7b: before pa_vec_on) */
+  body_runners_read(); for (int i = 0; i < ndevices; i++) if (!devices[i].set_aside && runs_bodies(i)) { pa_vec_bodies = 1; break; }   /* (V7b: before pa_vec_on) */
   for (int i = 0; i < ndevices; i++) if (!devices[i].set_aside) { pa_vec_on = 1; break; }   /* (the adoption comes with the next vector generator) */
   return NULL;
 }
@@ -1806,13 +1806,16 @@ static _Atomic long body_outcomes[B_N], body_iterations_device, body_iterations_
 static int body_outcome(int o) { atomic_fetch_add(&body_outcomes[o], 1); return 0; }
 /* (V7c) what device i takes of a body: PA_VECBODY_ELIGIBLE its host routine over the device's view (the sim's host form),
    PA_VECBODY_OPENCLC its OpenCL C text (the sim's openclc and strict forms, OpenCL), PA_VECBODY_PTX its PTX text (V7d, CUDA) */
-static int body_runner(int i) {
+static int runner_of(int i) {
   if (!strcmp(devices[i].library, "sim")) {
     const char *b = pa_vec_get_text(&devices[i].rec, "sim.bodies", "none");
     return !strcmp(b, "host") ? PA_VECBODY_ELIGIBLE : !strcmp(b, "openclc") || !strcmp(b, "strict") ? PA_VECBODY_OPENCLC : 0;
   }
   return !strcmp(devices[i].library, "opencl") ? PA_VECBODY_OPENCLC : !strcmp(devices[i].library, "cuda") ? PA_VECBODY_PTX : 0;
 }
+static int device_runner[VEC_DEVICES];   /* (V8h: read once, by body_runners_read, before anything asks: a loop's choice asks for it many times) */
+static void body_runners_read(void) { for (int i = 0; i < ndevices; i++) device_runner[i] = runner_of(i); }
+static int body_runner(int i) { return device_runner[i]; }
 static int runs_bodies(int i) { return body_runner(i) != 0; }
 static int body_exact(const pa_vec_device *d, int needs) {   /* the formats the body needs, verified (or given) as exact_for asks them */
   int native = pa_vec_get_state(&d->rec, "binary64") >= PA_VF_VERIFIED && !strcmp(pa_vec_get_text(&d->rec, "binary64", ""), "native")
@@ -1890,11 +1893,11 @@ static int body_way(int i, const int32_t *dom, int n) {
    the device's rates, scaled by that over the mix's time at the host's (without it a loop of 100 000 steps an iteration was taken for one step's,
    0.07 ms foreseen for a launch of 16).  For any other body the count is all there is to do, and the host's time says something else: how well its code
    for the loop goes (three to eight times the rates' for simple loops), which is no affair of the device's */
-typedef struct { double lat, bw, b64, b32, i64, conv, cin, cout; } body_rates;   /* (seconds, operations and bytes a second; -1 not known) */
+typedef struct { double lat, bw, b64, b32, i64, conv, cin, cout, build; } body_rates;   /* (seconds, operations and bytes a second, and seconds a kilobyte of a text; -1 not known) */
 static body_rates device_rates[VEC_DEVICES], host_body;   /* (read once, where the layer is adopted: a loop that every device declines asks for all of them, and a name looked up in a record costs a thousand instructions) */
 static body_rates model_rates(const pa_vec_record *r) {
   return (body_rates){ rate_of(r, "rate.launch_lat"), rate_of(r, "rate.device_bw"), rate_of(r, "rate.binary64"), rate_of(r, "rate.binary32"), rate_of(r, "rate.int64"), rate_of(r, "rate.conversion"),
-                       rate_of(r, "rate.copy_in_bw"), rate_of(r, "rate.copy_out_bw") };
+                       rate_of(r, "rate.copy_in_bw"), rate_of(r, "rate.copy_out_bw"), rate_of(r, "rate.build") };
 }
 static double mix_time(const body_rates *r, const pa_vecprofile *p, int device) {
   double t = 0;
@@ -1907,7 +1910,13 @@ static double mix_time(const body_rates *r, const pa_vecprofile *p, int device) 
 /* the host's time for one pass, compiled, on one thread: one operation behind the other, at the rates `pa68devices --measure host` finds of a chain of
    each kind; where they are not known, an operation a nanosecond and ten bytes in one */
 static int host_mix_known(const pa_vecprofile *p) { return have_host && mix_time(&host_body, p, 0) > 0; }
-static void body_rates_read(void) { for (int i = 0; i < ndevices; i++) device_rates[i] = model_rates(&devices[i].rec); host_body = model_rates(&host_rates); }
+static void body_rates_read(void) {
+  for (int i = 0; i < ndevices; i++) {
+    device_rates[i] = model_rates(&devices[i].rec); double *b = &device_rates[i].build;   /* (V8h3: 0 for a device that takes no text, and for a simulated one whose record says nothing) */
+    if (!(body_runner(i) & (PA_VECBODY_OPENCLC | PA_VECBODY_PTX))) *b = 0; else if (*b < 0) *b = strcmp(devices[i].library, "sim") ? PA_LEARN_BUILD_START : 0;
+  }
+  host_body = model_rates(&host_rates);
+}
 static double host_mix(const pa_vecprofile *p) {
   if (host_mix_known(p)) return mix_time(&host_body, p, 0);
   double t;
@@ -1918,10 +1927,9 @@ static double body_each(int i, const pa_vecbody *dev, double ns_each) {   /* one
   double dm = mix_time(&device_rates[i], dev->profile, 1), hm = dm >= 0 && dev->profile->flags & 1 ? host_mix(dev->profile) : 0;
   return hm > 0 && ns_each > 0 ? ns_each * 1e-9 * dm / hm : dm;
 }
-static double body_time(int i, const pa_vecbody *dev, int64_t n, double ns_each, double mv) {
-  double lat = device_rates[i].lat, each = body_each(i, dev, ns_each);
-  if (lat < 0 || each < 0 || mv < 0) return -1.0;
-  return lat + mv + pa_vec_iterations_time(n, each, ns_each * 1e-9);   /* (V8g) */
+static double body_time(int i, int64_t n, double each, double ns_each) {   /* of so many iterations, without what stands before the launch; each: body_each's */
+  double lat = device_rates[i].lat; if (lat < 0 || each < 0) return -1.0;
+  return lat + pa_vec_iterations_time(n, each, ns_each * 1e-9);   /* (V8g) */
 }
 /* ---- (V8h) what a loop has learnt from its turns ----
    For every loop, at every size, the factor between what a turn took and what the model had foreseen, for the host and for every device by each of its two
@@ -1942,38 +1950,35 @@ static _Atomic long asked_again;
    nothing: its texts go through a C compiler, which says nothing of a driver's), and what its own builds took over that */
 static pa_learn_builder builders[VEC_DEVICES]; static _Atomic long builds_put_off;
 static double build_start(int i) {
-  if (!(body_runner(i) & (PA_VECBODY_OPENCLC | PA_VECBODY_PTX))) return 0;   /* (it takes no text) */
-  double v = pa_vec_get_number(&devices[i].rec, "rate.build", -1.0); return v >= 0 ? v : strcmp(devices[i].library, "sim") ? PA_LEARN_BUILD_START : 0;
+  return device_rates[i].build;
 }
 static int64_t text_bytes(int i, const pa_vecbody *e) { return body_runner(i) == PA_VECBODY_PTX ? e->ptx_bytes : e->openclc_bytes; }
-typedef struct { int64_t on; const void *entry, *loop; int64_t count, sum, since, sign; double k, foreseen, off, modelled, marked; long tag; int side, tried; } turn_record;   /* on: 1 the turn is told, 2 its end alone (the host has a loop that nothing is learnt from) */
+typedef struct { int64_t on; const void *entry, *loop; pa_learnt *noted; int64_t count, sum, since, sign; double k, foreseen, off, modelled, marked; long tag; int side, tried; } turn_record;   /* on: 1 a device's, 2 the host's, 3 the host's of a loop that nothing is learnt from (its end alone is told); since: when the choice was made */
 _Static_assert(sizeof(turn_record) <= PA_VEC_TURN_ROOM, "a loop's turn has its room in the pool's frame");
 static void host_tick(int64_t now) { host_sum += host_loops * (now - host_since); host_since = now; }
 static double sim_says(const char *key) { for (int i = 0; i < ndevices; i++) { double v = pa_vec_get_number(&devices[i].rec, key, -1.0); if (v >= 0) return v; } return -1.0; }   /* (-1: no record says it) */
-void pa_x_vec_turn(void *turn, int64_t ns, int ok) {
-  turn_record *r = turn; double took = (double)ns * 1e-9, loops = 1, workers = (double)pa_x_pool_workers();
-  pthread_mutex_lock(&load_mu);
+void pa_x_vec_turn(void *turn, int64_t from, int64_t to, int64_t stood, int ok) {
+  turn_record *r = turn; if (r->side == PA_LEARN_HOST) from = r->since;   /* (the host's begins with the choice) */
+  double took = (double)(to - from - stood) * 1e-9, loops = 1, workers = (double)pa_x_pool_workers();
+  pthread_mutex_lock(&load_mu); int64_t now = 0;
   if (r->side == PA_LEARN_HOST) {
-    int64_t now = clock_ns(); host_tick(now); host_loops--;
+    now = to; host_tick(now); host_loops--;
     if (now > r->since) loops = (double)(host_sum - r->sum) / (double)(now - r->since);
     if (!(loops > 1) || sim_clock) loops = 1;
   }
   if (sim_clock) {   /* (the host's: all its iterations.  What no record says is as it was foreseen, and marks cost the host nothing) */
     double each = sim_says("sim.host_each"), mark = sim_says("sim.host_mark");
-    if (r->side != PA_LEARN_HOST) r->off = 0;
+    if (r->side != PA_LEARN_HOST) { r->off = 0; if (from > r->since) r->modelled = 0; }   /* (a turn that begins behind the launch has not the launch in it) */
     took = r->off + (r->side != PA_LEARN_HOST ? r->modelled + (mark > 0 ? r->marked * mark / workers : 0) : each >= 0 ? r->marked * each / workers : r->foreseen);
   }
   double left = took - r->off; if (left < took / 16) left = took / 16;
-  int told = ok && r->on == 1; if (told) pa_learn_turn(&learnt, r->entry, r->loop, r->count, r->side, r->k, r->foreseen * loops, left, r->tried);
-  if (told && r->side == PA_LEARN_DIVIDED) {
-    pa_learn_divided(&learnt, r->entry, r->count, r->sign);
-    for (int i = 0; i < ndevices && r->tried; i++) if (r->sign >> (32 + i) & 1) pa_learn_ended(&learnt, r->entry, r->count, 2 + 2 * i);
-  }
-  if (r->tag) pa_sched_note("turn tag=%ld side=%d ok=%d told=%d loops=%.17g foreseen=%.17g whole=%.17g off=%.17g took=%.17g", r->tag, r->side, ok, told, loops, r->foreseen * loops, took, r->off, left);
+  int told = ok && r->on < 3; if (told) pa_learn_turn_at(&learnt, r->noted, r->entry, r->loop, r->count, r->side, r->k, r->foreseen * loops, left, r->tried);
+  if (told && r->side == PA_LEARN_DIVIDED) pa_learn_divided(&learnt, r->entry, r->count, r->sign);
+  if (r->tag) pa_sched_note("turn tag=%ld from=%lld at=%lld stood=%lld now=%lld clock=%s side=%d ok=%d told=%d loops=%.17g foreseen=%.17g whole=%.17g off=%.17g took=%.17g", r->tag, (long long)from, (long long)to, (long long)stood, (long long)now, sim_clock ? "sim" : "real", r->side, ok, told, loops, r->foreseen * loops, took, r->off, left);
   pthread_mutex_unlock(&load_mu);
 }
 /* where the loop's next result is made (pa_learnt.next: 1 on the heap, 2 in the shared memory of the device that takes VEC storage) */
-static int next_on_heap(const pa_vecbody *e, int64_t n) { const pa_learnt *l = pa_learn_place(&learnt, e, pa_learn_size(n), PA_LEARN_LOOP, 0); return l && atomic_load(&l->next) == 1; }
+static int next_on_heap(const pa_vecbody *e, int64_t n) { const pa_learnt *l = pa_learn_place(&learnt, e, pa_learn_size(n), PA_LEARN_LOOP, 0); return l && pa_learn_next(l) == 1; }
 /* (4.4) the captured rows' elements: their ranges in lo and bytes (0 bytes for a scalar or a row without elements), the domain each lies in
    (NO_BLOCK for a local row, and one a foreign call built) */
 static void captured_rows(const pa_dpar_for_args *a, const pa_vecbody *dev, const char **lo, int64_t *bytes, int32_t *dom) {
@@ -2073,14 +2078,14 @@ static int bring_marked(int i, long comp, const char *res, int64_t es, const int
    no block, and a row lent to a body is written by nobody before the loop has ended (X82); a launch the layer gives up keeps their blocks
    (keep_body).  What of them lies on a device comes home first, by moves of the loop's own that the model has charged: the copies would take it
    by the host's faults, a granule each.  And the launch's buffers count against the device's budget, beside the granules the scheduler keeps there */
-typedef struct { int way, pays, why; double alone, t, back, count; int64_t bytes; } body_offer;   /* what a device offers: pays: it can have the loop; alone the launch and the iterations, t with the moves (-1 not known), back the way home of the rows that move in and that the program reads, count the iterations by the rates alone (without a floor), bytes the memory of its own that the launch takes */
+typedef struct { int way, pays, why; double alone, t, back, each, count; int64_t bytes; } body_offer;   /* what a device offers: pays: it can have the loop; alone the launch and the iterations, t with the moves (-1 not known), back the way home of the rows that move in and that the program reads, count the iterations by the rates alone (without a floor), bytes the memory of its own that the launch takes */
 typedef struct {
   pa_dpar_for_args *a; const pa_vecbody *dev; int64_t done, n, packed; double ns_each, th, homes; void *row; const void *desc; int64_t **marks, *count;
   const char *lo[PA_VECBODY_FIELDS]; int64_t bytes[PA_VECBODY_FIELDS], packed_at[PA_VECBODY_FIELDS]; int32_t dom[PA_VECBODY_FIELDS + 1];
   pa_sched_range w[PA_VECBODY_FIELDS + 1]; int nw;   /* the working set: every captured row's elements (read), the result's part (written, the last) */
   long tag, beyond; int why;                         /* the loop's number in the log; the plan that found no room in shared memory; why a device did not take it */
   int parts;                                         /* (V9b) its devices are asked for parts of it */
-  struct body_cut *cut; const void *loop; pa_learn_side s[2 + VEC_DEVICES]; int m, side, tried, measured; int64_t build; int build_for; double shared_at; unsigned put_off; double k, foreseen, off, modelled, marked, queue[VEC_DEVICES]; int64_t host_sum, host_since;   /* (V8h) the sides as the choice saw them; the one
+  struct body_cut *cut; const void *loop; pa_learnt *noted; pa_learn_side s[2 + VEC_DEVICES]; int m, side, tried, measured; unsigned builds, lack; double shared_at; unsigned put_off; double k, foreseen, off, moves, modelled, marked, queue[VEC_DEVICES]; int64_t host_sum, host_since;   /* (V8h) the sides as the choice saw them; the one
                                                         chosen, its factor, and whether it was a try; the host's: host_sum and since when; of a launch that says something: what stood before it, the simulated device's time, the marks; what stands before each device; the bytes of a text that is built for this launch, and the devices that did not get the loop for the build's price */
   int sent;                                          /* (V9a) the next device is not to be asked: something was queued on the one it was given to, or no device can do it */
 } body_job;
@@ -2148,9 +2153,8 @@ static void body_look(int i, const body_job *j, body_offer *o) {   /* what devic
     double cin = device_rates[i].cin, cout = device_rates[i].cout;
     mv = cin > 0 && cout > 0 && j->homes >= 0 ? (double)(j->packed + record) / cin + (double)rbytes / cout + j->homes : -1.0;
   } else if (shared_domain[i] && !plan_driver) { double home = 0; mv = pa_sched_moves_loop(d, j->w, j->nw, &home, &o->back, j->tag); }
-  o->t = body_time(i, dev, j->n, j->ns_each, mv);
-  if (o->t >= 0) o->count = (double)j->n * body_each(i, dev, j->ns_each);
-  o->alone = body_time(i, dev, j->n, j->ns_each, 0.0);
+  const double each = body_each(i, dev, j->ns_each); o->alone = body_time(i, j->n, each, j->ns_each); o->each = each;
+  if (o->alone >= 0 && mv >= 0) o->t = o->alone + mv, o->count = (double)j->n * each;
   /* (a system that ends long kernels ends the context with them: every loop of the program would lose the device.  An inner loop counts once in the
      profile, so where the host's rates are not known either, how long such a body takes there is not known: not launched) */
   int longer = d->launch_most > 0 && (o->alone > d->launch_most || ((dev->profile->flags & 1) && !(host_mix_known(dev->profile) && j->ns_each > 0)));
@@ -2206,10 +2210,13 @@ static int part_ready(body_job *j, const body_part *p) {
      outcomes (F5) */
   if (texted && be->body_prepare) {
     double t0 = now_s(); atomic_fetch_add(&building, 1); pa_x_wait_begin(); int pr = be->body_prepare(d, j->dev, patience); pa_x_wait_end(); atomic_fetch_sub(&building, 1); t0 = now_s() - t0; j->off += t0;
-    if (offload == 0 && (pr == PA_VEC_OK || pr == PA_VEC_NOT_TAKEN) && !pa_learn_ready(&learnt, j->dev, i)) {   /* (V8h3: the program is there; what it took is the device's price from now on) */
-      if (sim_clock) t0 = (double)j->build / 1024 * (sim_says("sim.build") >= 0 ? sim_says("sim.build") : build_start(i));
-      pthread_mutex_lock(&load_mu); pa_learn_make_ready(&learnt, j->dev, i);
-      if (j->build > 0 && j->build_for == i) { pa_learn_built(&builders[i], j->build, build_start(i), t0); if (j->tag) pa_sched_note("built tag=%ld dev=%d bytes=%lld took=%.17g", j->tag, i, (long long)j->build, t0); }
+    if (offload == 0 && (pr == PA_VEC_OK || pr == PA_VEC_NOT_TAKEN)) {   /* (V8h3: the program is there; what it took is the device's price from now on) */
+      pthread_mutex_lock(&load_mu);
+      if (!pa_learn_ready(&learnt, j->dev, i)) {   /* (asked under the lock: other tasks may have waited for the same build) */
+        const int64_t bytes = text_bytes(i, j->dev); if (sim_clock) t0 = (double)bytes / 1024 * (sim_says("sim.build") >= 0 ? sim_says("sim.build") : build_start(i));
+        const int taken = pr == PA_VEC_OK; pa_learn_make_ready(&learnt, j->dev, i); if (taken && j->builds >> i & 1) pa_learn_built(&builders[i], bytes, build_start(i), t0);   /* (a text that the driver refused says nothing of what one costs) */
+        if (j->tag && j->builds >> i & 1) pa_sched_note("built tag=%ld dev=%d bytes=%lld taken=%d took=%.17g", j->tag, i, (long long)bytes, taken, t0);
+      }
       pthread_mutex_unlock(&load_mu);
     }
     if (pr == PA_VEC_NOT_TAKEN) return part_refused(j, p, B_TEXT, "driver");
@@ -2410,6 +2417,7 @@ static int body_on(body_job *j, body_part *p) {
   switch (p->code) {
     case PA_VEC_OK:
       j->measured = 1; j->marked = (double)back;
+      if (offload == 0 && j->tag) { const double waits = fmax(p->waited, 0); pa_sched_note("stood tag=%ld before=%.17g waits=%.17g", j->tag, j->off - j->moves - waits, waits); }
       atomic_fetch_add(&body_iterations_device, n - back); atomic_fetch_add(&body_iterations_redone, back);
       if (failed >= 0 && nm <= 0) { *count = done + least; return body_outcome(B_FLAG); }
       atomic_fetch_add(&done_on[i], 1);
@@ -2506,7 +2514,7 @@ static int cut_look(const body_job *j, unsigned can, int64_t now, body_cut *c) {
   for (int i = 0; i < ndevices; i++) if (can >> i & 1) {
     side_look(j, i, now, &x[i]); double k = pa_learn_known(&learnt, j->dev, size, PA_LEARN_PART + i); if (!(k > 0)) k = pa_learn_start(&learnt, j->dev, j->loop, size, PA_LEARN_PART + i);
     c->k[i] = k; y[i] = x[i]; y[i].fixed = 0; if (!x[i].known) continue;
-    x[i].lat *= k; x[i].alone *= k; x[i].least *= k; x[i].each = x[i].alone + cout_es / rate_of(&devices[i].rec, "rate.copy_out_bw");
+    x[i].lat *= k; x[i].alone *= k; x[i].least *= k; x[i].each = x[i].alone + cout_es / device_rates[i].cout;
   }
   for (unsigned bad = 1; bad; can &= ~bad) { c->np = body_shares(j, x, can, c->p, &c->end); if (c->np < 2 || c->end < 0) { c->np = 0; return 0; } bad = parts_too_large(j, x, c->p, c->np); }
   unsigned set = 0; for (int q = 0; q < c->np; q++) { int i = c->p[q].i; set |= 1u << i; c->part[q] = y[i].lat + fmax((double)c->p[q].n * y[i].alone, y[i].least); }
@@ -2563,7 +2571,7 @@ static int body_divided(body_job *j, const body_offer *o, unsigned fits) {
     int64_t now = clock_ns(); double single = INFINITY; unsigned bad = 0;
     for (int i = 0; i < ndevices; i++) if (can >> i & 1) side_look(j, i, now, &x[i]);
     for (int i = 0; i < ndevices; i++) if (fits >> i & 1 && o[i].pays && o[i].t >= 0 && !devices[i].set_aside) {
-      int64_t q = load_quiet(i, now), l = loads[i].sum > q ? loads[i].sum : q; double at = (double)l * 1e-9 + (o[i].way == WAY_PLACE ? body_time(i, j->dev, j->n, j->ns_each, 0.0) : o[i].t); if (at < single) single = at;
+      int64_t q = load_quiet(i, now), l = loads[i].sum > q ? loads[i].sum : q; double at = (double)l * 1e-9 + (o[i].way == WAY_PLACE ? o[i].alone : o[i].t); if (at < single) single = at;
     }
     np = body_shares(j, x, can, p, &T);
     bad = parts_too_large(j, x, p, np);
@@ -2639,24 +2647,64 @@ static int body_combine(body_job *j, body_part *p, int np, double T) {
   if (nm > 0) { *j->marks = m; *j->count = nm; body_outcome(B_MARKED); return 2; }
   body_outcome(B_DONE); return 1;
 }
+/* (V8h3) the devices that have no text of the loop yet and would need one for a turn on that side, where a build costs something */
+static unsigned texts_wanted(const body_job *j, const body_cut *cut, int side) {
+  unsigned w = 0;
+  if (side == PA_LEARN_DIVIDED) { for (int q = 0; q < cut->np; q++) w |= 1u << cut->p[q].i; } else if (side > PA_LEARN_HOST) w = 1u << (side - 1) / 2;
+  return w & j->lack;
+}
+static void side_left_out(body_job *j, int c) { j->m--; memmove(&j->s[c], &j->s[c + 1], (size_t)(j->m - c) * sizeof *j->s); }
+/* (V8h) where the loop's next result is made: in the shared memory of the device that takes VEC storage where that device has the loop in place, or where the loop
+   would go there (or be tried there) if this turn's result had lain there with the rows it reads; on the heap otherwise: a page of shared memory costs a loop
+   on the host up to its own time again.  Asked behind the first choice of a turn, load_mu held; the line `next` says why */
+static void next_place(const body_job *j, const body_offer *o, const body_cut *cut, unsigned fits) {
+  pa_learnt *l = j->noted; if (!l) return;
+  const int p = __atomic_load_n(&placing, __ATOMIC_RELAXED); int want = 0; const char *why = "none"; double moves = 0; pa_sched_range w[PA_VECBODY_FIELDS]; int nw = 0;
+  if (p >= 0 && fits >> p & 1 && o[p].way == WAY_PLACE) {   /* (V8h3: a device whose text is not built yet would have it, had it the text) */
+    const int has = (int)atomic_load(&l->k) - 1 == side_of(p, WAY_PLACE); want = has || j->put_off >> p & 1; why = has ? "has" : want ? "text" : "elsewhere";
+  } else if (p >= 0 && fits >> p & 1) {
+    int there = j->a->count * j->a->es >= (tune_min_shared >= 0 ? tune_min_shared : devices[p].min_shared); const double each = o[p].alone >= 0 ? o[p].each : body_each(p, j->dev, j->ns_each), alone = o[p].alone >= 0 ? o[p].alone : body_time(p, j->n, each, j->ns_each); why = "small";
+    for (int f = 0; f < j->dev->nfields && there; f++) if (j->dom[f] != NO_BYTES) { there = j->dom[f] == shared_domain[p]; why = "rows"; if (there) w[nw++] = (pa_sched_range){ j->lo[f], (size_t)j->bytes[f], 0 }; }
+    if (there) why = "time";
+    if (there && alone >= 0 && j->ns_each > 0 && !(devices[p].launch_most > 0 && alone > devices[p].launch_most)) {
+      pa_learn_side s[2 + VEC_DEVICES]; int m = 0, tried, at; double price = 0;
+      for (int q = 0; q < j->m; q++) if (j->s[q].side != side_of(p, WAY_COPIES) && (j->s[q].side != PA_LEARN_DIVIDED || divided_counts(j, p, alone))) s[m++] = j->s[q];
+      for (unsigned x = texts_wanted(j, cut, side_of(p, WAY_PLACE)); x; x = 0) price = pa_learn_build_price(&builders[p], text_bytes(p, j->dev), build_start(p));
+      at = m; s[m++] = (pa_learn_side){ .side = side_of(p, WAY_PLACE), .ahead = j->queue[p], .alone = alone, .count = (double)j->n * each, .price = price };
+      want = pa_learn_choose_at(&learnt, j->noted, j->dev, j->loop, j->a->count, s, m, &tried, 1) == at; why = "slower";
+      if (want && !plan_driver) {   /* (the moves of its rows are asked only where the loop would go there without them) */
+        double home = 0, back = 0, mv = pa_sched_moves_loop(&devices[p], w, nw, &home, &back, -j->tag); moves = mv > 0 ? mv + back : 0;
+        const size_t rb = (size_t)(j->a->count * j->a->es); int used = 0; double rhome = 0; const void *rp = pa68_gc_next_lying(shared_domain[p], rb, &used); moves += pa_sched_result(&devices[p], rp, rb, used, -j->tag, &rhome);   /* (and the result, which would lie there: its granules are counted as well) */
+        s[at].ahead += moves; want = mv >= 0 && pa_learn_choose_at(&learnt, j->noted, j->dev, j->loop, j->a->count, s, m, &tried, 1) == at; why = "moves";
+      }
+      if (want) why = "would";
+    }
+  }
+  if (j->tag) pa_sched_note("next tag=%ld dev=%d why=%s least=%lld moves=%.17g -> %s", j->tag, p, why, p < 0 ? 0 : (long long)(tune_min_shared >= 0 ? tune_min_shared : devices[p].min_shared), moves, want ? "shared" : "heap");
+  pa_learn_next_is(l, 1 + want);
+}
 /* the choice, and the loop's time added to the load of the device chosen in the same breath: two tasks that choose at once take two devices.
    (V8h) By the model the host is one side more: its forecast is the loop's time by its first iterations, shared among the loops that the pool computes.  Between
    the sides pa68vec_learn.h decides; `margin` weighs the host's forecast.  Where the host has the loop, its turn begins here */
 static int body_choose(body_job *j, const body_offer *o, unsigned fits, unsigned asked, body_part *p, body_cut *cut) {
   pthread_mutex_lock(&load_mu);
-  int best = -1, loops = host_loops; double least = 0; int64_t now = clock_ns(); unsigned may = 0;
-  for (int i = 0; i < ndevices; i++) { int64_t q = load_quiet(i, now); j->queue[i] = (double)(loads[i].sum > q ? loads[i].sum : q) * 1e-9; }   /* (what stands before each) */
+  int best = -1, loops = host_loops; double least = 0; int64_t now = clock_ns(); unsigned may = 0, can = 0; const unsigned open = fits & ~asked; j->lack = 0;
   j->tried = 0; j->m = 1; j->s[0] = (pa_learn_side){ .side = PA_LEARN_HOST, .ahead = (j->homes > 0 ? j->homes : 0) * PA_LEARN_MARGIN / margin, .alone = j->th * (1 + loops) * PA_LEARN_MARGIN / margin };   /* (its rows come home first) */
-  for (int i = 0; i < ndevices; i++) if ((fits & ~asked) >> i & 1 && o[i].pays && !devices[i].set_aside) may |= 1u << i;
-  for (int i = 0; i < ndevices; i++) if (may >> i & 1) {
+  for (int i = 0; i < ndevices; i++) {
+    int64_t q = load_quiet(i, now); j->queue[i] = (double)(loads[i].sum > q ? loads[i].sum : q) * 1e-9;   /* (what stands before each) */
+    if (!(open >> i & 1) || devices[i].set_aside) continue;
+    if (o[i].way != WAY_NONE) can |= 1u << i;
+    if (build_start(i) > 0 && offload == 0 && !pa_learn_ready(&learnt, j->dev, i)) j->lack |= 1u << i;
+    if (!o[i].pays) continue;
+    may |= 1u << i;
     if (offload == 0) { j->s[j->m++] = (pa_learn_side){ .side = side_of(i, o[i].way), .ahead = j->queue[i] + (o[i].t - o[i].alone) + o[i].back, .alone = o[i].alone, .count = o[i].count }; continue; }
     double at = o[i].t < 0 ? INFINITY : j->queue[i] + o[i].t;   /* (offload=always: a device whose time is not known behind all others) */
     if (best < 0 || at < least || (at == least && o[i].count < o[best].count)) best = i, least = at;
   }
   if (offload == 0) {
-    int c = 0; j->build = 0; j->build_for = -1; j->shared_at = INFINITY;
+    int c = 0; j->builds = 0; j->shared_at = INFINITY;
     /* (V8h4) the division, where two devices or more can share the loop */
-    unsigned can = cut->off ? 0 : body_sharers(j, fits & ~asked); for (int i = 0; i < ndevices; i++) if (devices[i].set_aside || o[i].way == WAY_NONE) can &= ~(1u << i);
+    if (cut->off || !(can & (can - 1))) can = 0; else can &= body_sharers(j, open);
     if (can & (can - 1)) {
       const int there = cut_look(j, can, now, cut); if (j->tag) cut_line(j, can, cut, now);
       if (there) {
@@ -2666,39 +2714,45 @@ static int body_choose(body_job *j, const body_offer *o, unsigned fits, unsigned
       }
     }
     /* (V8h3) a device whose text is not built gets the loop when the build is paid: by what this turn gains over the side that would have it otherwise, and what the
-       loop's turns have lost so far.  Until then the choice is made without that device */
+       loop's turns have lost so far.  Until then the choice is made without that device.  A try gains nothing: the build is a part of the loss that made it due, and
+       every text that it wants is built */
+    for (int q = 1; q < j->m && j->lack; q++) for (unsigned w = texts_wanted(j, cut, j->s[q].side); w; w &= w - 1) {
+      const int i = __builtin_ctz(w); j->s[q].price += pa_learn_build_price(&builders[i], text_bytes(i, j->dev), build_start(i)); }
     while (j->m > 1) {
-      c = pa_learn_choose(&learnt, j->dev, j->loop, j->a->count, j->s, j->m, &j->tried, 0); if (!c) break;
-      int i = (j->s[c].side - 1) / 2, unready = 0;
-      if (j->s[c].side == PA_LEARN_DIVIDED) for (int q = 0; q < cut->np; q++) if (build_start(cut->p[q].i) > 0 && !pa_learn_ready(&learnt, j->dev, cut->p[q].i)) i = cut->p[q].i, unready++;   /* (one text is built for it at a time; where more are wanted, a single device's is the next) */
-      if (j->s[c].side == PA_LEARN_DIVIDED ? !unready : !(build_start(i) > 0) || pa_learn_ready(&learnt, j->dev, i)) break;
-      const double start = build_start(i);
-      if (unready > 1) { if (j->tried) pa_learn_ended(&learnt, j->dev, j->a->count, PA_LEARN_DIVIDED); j->tried = 0; j->m--; memmove(&j->s[c], &j->s[c + 1], (size_t)(j->m - c) * sizeof *j->s); c = 0; continue; }
+      c = pa_learn_choose_at(&learnt, j->noted, j->dev, j->loop, j->a->count, j->s, j->m, &j->tried, 0); if (!c) break;
+      const unsigned want = texts_wanted(j, cut, j->s[c].side); if (!want) break;
+      if (j->tried) {
+        pa_learn_paid(&learnt, j->dev); j->builds = want;
+        if (j->tag) for (unsigned w = want; w; w &= w - 1) { const int i = __builtin_ctz(w); pa_sched_note("build tag=%ld dev=%d bytes=%lld price=%.17g gain=0 -> tried", j->tag, i, (long long)text_bytes(i, j->dev), pa_learn_build_price(&builders[i], text_bytes(i, j->dev), build_start(i))); }
+        break;
+      }
+      const int i = __builtin_ctz(want);
+      if (want & (want - 1)) { side_left_out(j, c); c = 0; continue; }   /* (a division builds one text at a time; where more are wanted, a single device's is the next) */
       pa_learn_side s[2 + VEC_DEVICES]; int m = 1, other; s[0] = j->s[0];   /* (weighed against the sides that need no build: a gain over a device that has no text either is none) */
-      for (int q = 1; q < j->m; q++) { const int d = (j->s[q].side - 1) / 2; if (q != c && j->s[q].side != PA_LEARN_DIVIDED && (!(build_start(d) > 0) || pa_learn_ready(&learnt, j->dev, d))) s[m++] = j->s[q]; }
-      const int64_t bytes = text_bytes(i, j->dev); const int e = m > 1 ? pa_learn_choose(&learnt, j->dev, j->loop, j->a->count, s, m, &other, 1) : 0;
-      const double gain = s[e].ahead + s[e].k * s[e].alone - (j->s[c].ahead + j->s[c].k * j->s[c].alone), price = pa_learn_build_price(&builders[i], bytes, start);
+      for (int q = 1; q < j->m; q++) if (q != c && j->s[q].side != PA_LEARN_DIVIDED && !(j->s[q].price > 0)) s[m++] = j->s[q];
+      const int e = m > 1 ? pa_learn_choose_at(&learnt, j->noted, j->dev, j->loop, j->a->count, s, m, &other, 1) : 0;
+      const double gain = s[e].ahead + s[e].k * s[e].alone - (j->s[c].ahead + j->s[c].k * j->s[c].alone), price = j->s[c].price;
       const int now = pa_learn_build(&learnt, j->dev, i, gain, price);
-      if (j->tag) pa_sched_note("build tag=%ld dev=%d bytes=%lld price=%.17g gain=%.17g -> %s", j->tag, i, (long long)bytes, price, gain, now ? "now" : "later");
-      if (now) { j->build = bytes; j->build_for = i; break; }
-      if (j->tried) pa_learn_ended(&learnt, j->dev, j->a->count, j->s[c].side);
-      j->tried = 0; if (j->s[c].side != PA_LEARN_DIVIDED) j->put_off |= 1u << i; atomic_fetch_add(&builds_put_off, 1); j->m--; memmove(&j->s[c], &j->s[c + 1], (size_t)(j->m - c) * sizeof *j->s); c = 0;
+      if (j->tag) pa_sched_note("build tag=%ld dev=%d bytes=%lld price=%.17g gain=%.17g -> %s", j->tag, i, (long long)text_bytes(i, j->dev), price, gain, now ? "now" : "later");
+      if (now) { j->builds = want; break; }
+      if (j->s[c].side != PA_LEARN_DIVIDED) j->put_off |= 1u << i;
+      atomic_fetch_add(&builds_put_off, 1); side_left_out(j, c); c = 0;
     }
     if (j->m == 1 && !j->put_off) j->s[0].k = 0;   /* (not worked out) */
     j->side = j->s[c].side; j->k = j->s[c].k; j->foreseen = c ? j->s[c].alone : j->th; if (c) best = j->side == PA_LEARN_DIVIDED ? DIVIDED : (j->side - 1) / 2;
     if (j->tried) atomic_fetch_add(&asked_again, 1);
-    if (best < 0) { host_tick(now); host_loops++; j->host_sum = host_sum; j->host_since = now; }
+    j->host_since = now; if (best < 0) { host_tick(now); host_loops++; j->host_sum = host_sum; }
   }
   if (j->tag) choice_line(j, o, fits, may, asked, now, loops, best);
-  if (best == DIVIDED) {   /* (its parts' loads in the same breath; a try of it holds the devices it has) */
+  if (offload == 0 && !j->noted) j->noted = pa_learn_place(&learnt, j->dev, pa_learn_size(j->a->count), PA_LEARN_LOOP, 0);   /* (the choice has made it, where a device could have the loop) */
+  if (offload == 0 && !asked) next_place(j, o, cut, fits);
+  if (best == DIVIDED) {   /* (its parts' loads in the same breath) */
     j->sent = 0; j->off = cut->end - cut->alone; j->cut = cut;
     for (int q = 0; q < cut->np; q++) {
-      body_part *b = &cut->p[q]; b->loaded = 1; b->load = load_ns(b->t); load_on(b->i, b->load, now); if (!j->tried) continue;
-      pa_learn_hold(&learnt, j->dev, j->a->count, PA_LEARN_DIVIDED, side_of(b->i, WAY_COPIES));
-      if (j->tag) { const pa_learnt *l = pa_learn_place(&learnt, j->dev, pa_learn_size(j->a->count), side_of(b->i, WAY_COPIES), 0); pa_sched_note("held tag=%ld side=%d until=%lld", j->tag, side_of(b->i, WAY_COPIES), (long long)(l ? atomic_load(&l->at) : -1)); }
+      body_part *b = &cut->p[q]; b->loaded = 1; b->load = load_ns(b->t); load_on(b->i, b->load, now);
     }
   } else if (best >= 0) {
-    j->sent = 0; j->off = o[best].t - o[best].alone;   /* (V8h) what stands before the launch: the moves as foreseen, a text's build and the wait behind other launches as they were */
+    j->sent = 0; j->off = j->moves = o[best].t - o[best].alone;   /* (V8h) what stands before the launch: the moves as foreseen, a text's build and the wait behind other launches as they were */
     *p = (body_part){ .i = best, .n = j->n, .way = o[best].way, .bytes = o[best].bytes, .t = o[best].t, .loaded = 1, .load = load_ns(offload == 0 ? o[best].t - o[best].alone + j->k * o[best].alone : o[best].t) };
     load_on(best, p->load, now);
   }
@@ -2731,8 +2785,8 @@ static void parts_teach(body_job *j, const body_part *p, int np, int64_t back) {
   j->measured = 1; j->marked = (double)back; j->modelled = 0; double copied = j->homes > 0 ? j->homes : 0, stood = 0;   /* (copied: the rows' copies one behind the other, by the records) */
   pthread_mutex_lock(&load_mu);
   for (int q = 0; q < np; q++) {
-    int i = p[q].i; double home = (double)(p[q].n * j->a->es) / rate_of(&devices[i].rec, "rate.copy_out_bw"), took = sim_clock ? p[q].modelled : p[q].took - home; if (!(took > p[q].took / 16) && !sim_clock) took = p[q].took / 16;
-    copied += (double)(j->packed + (j->dev->record_bytes > 0 ? j->dev->record_bytes : 0)) / rate_of(&devices[i].rec, "rate.copy_in_bw");
+    int i = p[q].i; double home = (double)(p[q].n * j->a->es) / device_rates[i].cout, took = sim_clock ? p[q].modelled : p[q].took - home; if (!(took > p[q].took / 16) && !sim_clock) took = p[q].took / 16;
+    copied += (double)(j->packed + (j->dev->record_bytes > 0 ? j->dev->record_bytes : 0)) / device_rates[i].cin;
     if (copied + p[q].modelled + home > j->modelled) j->modelled = copied + p[q].modelled + home;
     stood = fmax(stood, copied + fmax(p[q].waited, 0) + c->k[i] * c->part[q] + home);
     if (back == 0) pa_learn_part(&learnt, j->dev, j->loop, j->a->count, PA_LEARN_PART + i, c->k[i], c->part[q], took);
@@ -2743,45 +2797,31 @@ static void parts_teach(body_job *j, const body_part *p, int np, int64_t back) {
   }
   pthread_mutex_unlock(&load_mu);
 }
-/* (V8h) where the loop's next result is made: in the shared memory of the device that takes VEC storage where that device has the loop in place, or where the loop
-   would go there (or be tried there) if this turn's result had lain there with the rows it reads; on the heap otherwise: a page of shared memory costs a loop
-   on the host up to its own time again.  Asked behind the first choice of a turn */
-static void next_place(const body_job *j, const body_offer *o, unsigned fits) {
-  pa_learnt *l = pa_learn_place(&learnt, j->dev, pa_learn_size(j->a->count), PA_LEARN_LOOP, 0); if (!l) return;
-  int p = __atomic_load_n(&placing, __ATOMIC_RELAXED), want = 0; pa_sched_range w[PA_VECBODY_FIELDS]; int nw = 0;
-  if (p >= 0 && fits >> p & 1 && o[p].way == WAY_PLACE) want = (int)atomic_load(&l->k) - 1 == side_of(p, WAY_PLACE) || j->put_off >> p & 1;   /* (V8h3: it would have the loop, had it the text) */
-  else if (p >= 0 && fits >> p & 1) {
-    int there = j->a->count * j->a->es >= (tune_min_shared >= 0 ? tune_min_shared : devices[p].min_shared); double alone = body_time(p, j->dev, j->n, j->ns_each, 0.0);
-    for (int f = 0; f < j->dev->nfields && there; f++) if (j->dom[f] != NO_BYTES) { there = j->dom[f] == shared_domain[p]; if (there) w[nw++] = (pa_sched_range){ j->lo[f], (size_t)j->bytes[f], 0 }; }
-    if (there && alone >= 0 && j->ns_each > 0 && !(devices[p].launch_most > 0 && alone > devices[p].launch_most)) {
-      pa_learn_side s[2 + VEC_DEVICES]; int m = 0, tried, at;
-      for (int q = 0; q < j->m; q++) if (j->s[q].side != side_of(p, WAY_COPIES) && (j->s[q].side != PA_LEARN_DIVIDED || divided_counts(j, p, alone))) s[m++] = j->s[q];
-      at = m; s[m++] = (pa_learn_side){ .side = side_of(p, WAY_PLACE), .ahead = j->queue[p], .alone = alone, .count = (double)j->n * body_each(p, j->dev, j->ns_each) };
-      want = pa_learn_choose(&learnt, j->dev, j->loop, j->a->count, s, m, &tried, 1) == at;
-      if (want && !plan_driver) {   /* (the moves of its rows are asked only where the loop would go there without them) */
-        double home = 0, back = 0, mv = pa_sched_moves_loop(&devices[p], w, nw, &home, &back, 0); s[at].ahead += mv > 0 ? mv + back : 0;
-        const size_t rb = (size_t)(j->a->count * j->a->es); int used = 0; double rhome = 0; const void *rp = pa68_gc_next_lying(shared_domain[p], rb, &used); s[at].ahead += pa_sched_result(&devices[p], rp, rb, used, 0, &rhome);   /* (and the result, which would lie there: its granules are counted as well) */
-        want = mv >= 0 && pa_learn_choose(&learnt, j->dev, j->loop, j->a->count, s, m, &tried, 1) == at;
-      }
-    }
-  }
-  if (atomic_load(&l->next) != 1 + want) atomic_store(&l->next, 1 + want);
-}
+static __thread int behind_launch;   /* whether this thread's last loop waited for a launch */
 static int vec_body(void *args, const pa_vecbody *dev, int64_t done, double ns_each, void *row, const void *desc, int64_t **marks, int64_t *count, turn_record *turn) {
-  *marks = NULL; *count = done; memset(turn, 0, sizeof *turn);
+  *marks = NULL; *count = done; const double t0 = (double)((const int64_t *)(const void *)turn)[1] * 1e-9; memset(turn, 0, sizeof *turn);   /* (t0: the offer) */
   pa_dpar_for_args *a = (pa_dpar_for_args *)args;
   if (!atomic_load(&adopted) || !dev || (dev->format != PA_VECBODY_FORMAT && dev->format != PA_VECBODY_TOGETHER)) return 0;
   reap();
-  int64_t n = a->count - done; if (sim_clock && sim_says("sim.first_each") >= 0) ns_each = sim_says("sim.first_each") * 1e9;
+  int64_t n = a->count - done;
+  if (sim_clock) { const double behind = behind_launch ? sim_says("sim.first_behind") : -1, v = behind >= 0 ? behind : sim_says("sim.first_each"); if (v >= 0) ns_each = v * 1e9; }   /* (sim.first_behind: more slowly behind a wait) */
   if (offload == 2) return body_outcome(B_NEVER);
   if (dev->nfields > PA_VECBODY_FIELDS) return body_outcome(B_FIELDS);
   int any = 0, takes = 0; unsigned fits = 0;
   for (int k = 0; k < ndevices; k++)
     if (!devices[k].set_aside && body_fits(k, dev, 1)) { any = 1; if (body_fits(k, dev, 2)) { takes = 1; if (body_fits(k, dev, 0)) fits |= 1u << k; } }
   if (!fits) return body_outcome(!any ? B_NO_RUNNER : !takes ? B_NO_TEXT : B_INEXACT);
+  const long tag = verbose_level >= 2 ? (load_tag += 2) : 0; pa_learnt *noted = NULL;   /* (V8h: the loop's place in the table, where it has one) */
+  if (offload == 0) {   /* (V8h: what the first iterations say) */
+    const double said = ns_each; if (tag) pthread_mutex_lock(&load_mu);   /* (for the order of the log's lines alone) */
+    noted = pa_learn_place(&learnt, dev, pa_learn_size(a->count), PA_LEARN_LOOP, 0); ns_each = pa_learn_first(noted, said, behind_launch);
+    if (tag) pa_sched_note("first tag=%ld entry=%#lx count=%lld each=%.17g behind=%d -> %.17g", tag, (unsigned long)(uintptr_t)dev, (long long)a->count, said, behind_launch, ns_each);
+    if (tag) pthread_mutex_unlock(&load_mu);
+    behind_launch = 0;
+  }
   body_job j; j.a = a; j.dev = dev; j.done = done; j.n = n; j.ns_each = ns_each; j.row = row; j.desc = desc; j.marks = marks; j.count = count;
   j.nw = 0; j.packed = 0; j.homes = 0; j.beyond = 0; j.sent = 0; j.parts = 0; j.th = (double)n * ns_each * 1e-9 / (double)pa_x_pool_workers();
-  j.tag = verbose_level >= 2 ? (load_tag += 2) : 0; j.loop = pa_vec_hand_body(dev); j.measured = j.tried = 0; j.off = 0; j.put_off = 0; j.build = 0; j.build_for = -1; j.shared_at = INFINITY; j.cut = NULL; body_cut cut; cut.sign = 0;
+  j.tag = tag; j.noted = noted; j.loop = pa_vec_hand_body(dev); j.measured = j.tried = 0; j.off = 0; j.put_off = 0; j.builds = 0; j.shared_at = INFINITY; j.cut = NULL; body_cut cut; cut.sign = 0;
   captured_rows(a, dev, j.lo, j.bytes, j.dom);
   for (int f = 0; f < dev->nfields; f++) {   /* (V7c) by copies: the rows packed into one buffer, each range at a multiple of 16 */
     j.packed_at[f] = j.packed;
@@ -2804,29 +2844,28 @@ static int vec_body(void *args, const pa_vecbody *dev, int64_t done, double ns_e
   }
   if (pays && near[B_HOST] > near[why]) why = B_HOST;   /* (V8h: a device can have it, so where it stays the choice kept it) */
   if (j.tag) loop_line(&j);
-  unsigned asked = 0; int r = several && (offload != 0 || loops_mode == 2) ? body_divided(&j, o, fits) : NEXT_DEVICE, i = 0; body_part q; const double t0 = now_s(); j.parts = 0;
+  unsigned asked = 0; int r = several && (offload != 0 || loops_mode == 2) ? body_divided(&j, o, fits) : NEXT_DEVICE, i = 0; body_part q; j.parts = 0;
   while (r == NEXT_DEVICE && (fits & ~asked) && (i = body_choose(&j, o, fits, asked, &q, &cut)) >= 0) {
-    if (offload == 0 && !asked) next_place(&j, o, fits);
     j.off += now_s() - t0;   /* (another device was asked first) */
     j.parts = i == DIVIDED; r = i == DIVIDED ? body_divide_on(&j, &cut) : body_on(&j, &q); j.parts = 0;
     if (i != DIVIDED) part_unload(&j, &q);
-    if (offload == 0 && !j.measured && j.tried) { pthread_mutex_lock(&load_mu); pa_learn_ended(&learnt, dev, a->count, j.side); for (int k = 0; k < cut.np && i == DIVIDED; k++) pa_learn_ended(&learnt, dev, a->count, side_of(cut.p[k].i, WAY_COPIES)); if (j.tag) pa_sched_note("untold tag=%ld side=%d", j.tag, j.side); pthread_mutex_unlock(&load_mu); }
+    if (offload == 0 && !j.measured && j.tried) { pthread_mutex_lock(&load_mu); pa_learn_ended(&learnt, dev, a->count, j.side); if (j.tag) pa_sched_note("untold tag=%ld side=%d", j.tag, j.side); pthread_mutex_unlock(&load_mu); }
     if (i == DIVIDED) { cut.off = 1; j.cut = NULL; continue; }   /* (asked again, where nothing was launched, without a division) */
     if (j.tag) pa_sched_note("asked tag=%ld dev=%d sent=%d -> %s", j.tag, i, j.sent, r == NEXT_DEVICE ? "next" : r < 0 ? "lost" : "end");
     if (r == NEXT_DEVICE && !asked) why = j.why;
     asked |= 1u << i;
   }
-  if (offload == 0 && j.measured) *turn = (turn_record){ 1, dev, j.loop, a->count, 0, 0, cut.sign, j.k, j.foreseen, j.off, j.modelled, j.marked, j.tag, j.side, j.tried };
+  if (j.measured) behind_launch = 1;
+  if (offload == 0 && j.measured) *turn = (turn_record){ 1, dev, j.loop, j.noted, a->count, 0, j.host_since, cut.sign, j.k, j.foreseen, j.off, j.modelled, j.marked, j.tag, j.side, j.tried };
   if (r != NEXT_DEVICE) return r;
   if (offload == 0 && i < 0) {   /* (V8h) the choice said the host */
-    if (!asked) next_place(&j, o, fits);
-    int noted = j.m > 1 || pa_learn_place(&learnt, dev, pa_learn_size(a->count), PA_LEARN_LOOP, 0);   /* (a loop that no device can have as its rows lie, but that has been noted: its account goes on) */
-    *turn = (turn_record){ noted ? 1 : 2, dev, j.loop, a->count, j.host_sum, j.host_since, 0, j.k, j.foreseen, j.homes > 0 ? j.homes : 0, 0, (double)n, j.tag, PA_LEARN_HOST, j.tried };
+    const int account = j.m > 1 || j.noted;   /* (a loop that no device can have as its rows lie, but that has been noted: its account goes on) */
+    *turn = (turn_record){ account ? 2 : 3, dev, j.loop, j.noted, a->count, j.host_sum, j.host_since, 0, j.k, j.foreseen, j.homes > 0 ? j.homes : 0, 0, (double)n, j.tag, PA_LEARN_HOST, j.tried };
   }
   if (j.beyond) {   /* (its rows lie on the device that had no room for the loop: the host reads them next) */
     unsigned lost = home_for_host(j.w, j.nw - 1, &j.beyond);
     body_outcome(why);
-    if (lost) { if (turn->on) { pa_x_vec_turn(turn, 0, 0); turn->on = 0; } host_row(a, row, desc, 0); met_losses(lost, -1); return -1; }   /* (F3: the whole loop on the host; V8h: which is no turn, and is no more counted: a row may fail) */
+    if (lost) { if (turn->on) { pa_x_vec_turn(turn, 0, clock_ns(), 0, 0); turn->on = 0; } host_row(a, row, desc, 0); met_losses(lost, -1); return -1; }   /* (F3: the whole loop on the host; V8h: which is no turn, and is no more counted: a row may fail) */
     return 0;
   }
   return body_outcome(why);
@@ -2905,7 +2944,7 @@ static void report(void) {
   long bodies = 0; for (int o = 0; o < B_N; o++) bodies += atomic_load(&body_outcomes[o]);
   if (bodies > 0) {   /* (V7b) what became of the bodies offered */
     long noted = 0, on_heap = 0;
-    for (int q = 0; q < LEARNT; q++) if ((atomic_load(&learnt_at[q].key) & 31) == PA_LEARN_LOOP && atomic_load(&learnt_at[q].k)) { noted++; on_heap += atomic_load(&learnt_at[q].next) == 1; }
+    for (int q = 0; q < LEARNT; q++) if ((atomic_load(&learnt_at[q].key) & 31) == PA_LEARN_LOOP && atomic_load(&learnt_at[q].k)) { noted++; on_heap += pa_learn_next(&learnt_at[q]) == 1; }
     int k = snprintf(b, sizeof b, "pa68 vec: bodies %ld:", bodies);
     for (int o = 0; o < B_N && k < (int)sizeof b; o++) if (atomic_load(&body_outcomes[o])) k += snprintf(b + k, sizeof b - (size_t)k, " %ld %s;", atomic_load(&body_outcomes[o]), body_names[o]);
     say(b);

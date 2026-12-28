@@ -1,0 +1,10 @@
+COMMENT body_turns_lists.a68 (V8h): one loop, handed a routine whose iterations a device gives back in part for sixty turns, and then another that it takes whole for four hundred and sixty: what the
+  first list taught is where the second begins COMMENT
+BEGIN
+  INT n = 1001; VEC [1 : n] INT a; FOR i TO n DO a[i] := i OD;
+  PURE PROC back = (INT y) INT: (y MOD 10 = 0 | ENTIER (REAL (y) * 1.0e19) MOD 7 | y * 3), every = (INT y) INT: y * 5 + 1;
+  PURE PROC turn = ([] INT x, PURE PROC (INT) INT f) INT: BEGIN [] INT r = DPAR FOR i TO UPB x DO f (x[i]) - i OD; INT s := 0; FOR i BY 37 TO UPB x DO s := (s * 31 + r[i]) MOD 1000003 OD; s END;
+  INT s := 0;
+  FOR t TO 520 DO PURE PROC (INT) INT f = (t <= 60 | back | every); s := (s * 37 + turn (a, f)) MOD 1000003 OD;
+  print ((whole (s, 0), newline))
+END

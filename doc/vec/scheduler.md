@@ -261,6 +261,8 @@ lines there: what it answered, the advice it took, what a loss took.
 Every line is written by one write. An end that the runtime makes on purpose writes a last line, `log-end`, and nothing
 comes behind it.
 
+It says how many tasks were still running (`running=`), for a program may end beside a future that nobody awaits.
+
 - That end waits a second at most for a line in progress.
 - A line is written under the scheduler's lock. Where the log is a pipe that nobody reads, the program waits there.
 - A kill, or a panic of the system layer, may cut the last line.
@@ -274,12 +276,17 @@ otherwise, in either direction.
 ### What it holds
 
 - the placements, the plans, the returns, the pieces and the divisions;
-- which devices are asked for a loop, and the way that each takes it;
-- its time there with the copies and the moves, the device's load, and the device chosen;
-- that the next one is asked where nothing was launched, and none that was set aside;
-- the memory of the device's own in the budget, and the rows that come home before they are copied;
-- that no part of a divided loop is launched before all have their memory, and that a loop is divided anew only where a
-  device refused;
+- the memory of the device's own in the budget, and the rows that come home before they are copied.
+
+### What it holds of loops
+
+- Which devices are asked for one, and the way that each takes it.
+- Its time there with the copies and the moves, the device's load, and the device chosen.
+- When a turn began and ended, against the choices around it, how many loops shared the pool, and what was taken off.
+- Which texts are built, for which price, and where a loop's next result is made.
+- That the next device is asked where nothing was launched, and none that was set aside.
+- That no part of a divided loop is launched before all have their memory, and that a loop is divided anew only where a
+  device refused.
 
 ### What it holds of the log itself
 
@@ -292,3 +299,14 @@ otherwise, in either direction.
 The collector's answer whether a block is live, the times measured, and the compiler's count of a body's operations.
 
 A driver's own word too: that it did not take a loop's text, or had no memory for a part (`refuse` in the log).
+
+#### Of a turn by the real clock
+
+It cannot tell
+
+- whether a launch took as long as the backend says, and what a part of a division did beside the others;
+- how long the build of a text took, but that the time before the launch holds it;
+- how long the creator stood for a collection, and how much an iteration that came back took;
+- what the first iterations took, and whether their thread had just waited for a launch.
+
+`clock=sim` has all of these exact.

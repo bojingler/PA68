@@ -1,0 +1,7 @@
+COMMENT body_left.a68 (V8h's review): the program ends while a future that nobody awaits has a loop on the pool, which would take minutes COMMENT
+BEGIN
+  INT n = 4000; VEC [1 : n] INT a; FOR i TO n DO a[i] := i OD;
+  FUT INT left = ASYNC (BEGIN [] INT r = DPAR FOR i TO n DO INT y := a[i]; TO 10000000 DO y := (y * 5 + 3) MOD 65536 OD; y OD; r[n] END);
+  [] INT q = DPAR FOR i TO n DO INT y := a[i]; TO 3000 DO y := (y * 5 + 3) MOD 65536 OD; y OD;
+  print ((whole (q[n], 0), newline))
+END

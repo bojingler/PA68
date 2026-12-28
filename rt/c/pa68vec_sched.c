@@ -186,6 +186,7 @@ static int log_fd = -1; static int logging;
 static _Atomic int log_lock;    /* 0 free, 1 a line (or the end) is being written */
 static _Atomic int log_ended;   /* an end of the run has come: nothing more is written */
 long pa_vec_offers_in_flight(void) __attribute__((weak));   /* the layer's (pa68vec.c): the offers begun and not returned */
+long pa_x_pool_running(void) __attribute__((weak));         /* (V8h) the pool's: the tasks that other threads run now */
 static void log_take(void) {
   for (int k = 0; atomic_exchange_explicit(&log_lock, 1, memory_order_acquire); k++) {
     struct timespec t = { 0, k < 16 ? 2000 : 50000 }; nanosleep(&t, NULL);
@@ -216,7 +217,9 @@ void pa_sched_log_end(const char *why) {
   if (atomic_exchange(&log_ended, 1)) { if (got) log_give(); return; }   /* (an end before this one: its line is there) */
   if (got) {
     char b[128]; size_t k = put_text(b, 0, "pa68 sched: log-end why="); k = put_text(b, k, why);
-    k = put_text(b, k, " offers="); k = put_long(b, k, pa_vec_offers_in_flight ? pa_vec_offers_in_flight() : 0); b[k++] = '\n';
+    k = put_text(b, k, " offers="); k = put_long(b, k, pa_vec_offers_in_flight ? pa_vec_offers_in_flight() : 0);
+    const long tasks = pa_x_pool_running ? pa_x_pool_running() : 0; if (tasks > 0) { k = put_text(b, k, " running="); k = put_long(b, k, tasks); }   /* (a program may end while futures that nobody awaits run) */
+    b[k++] = '\n';
     struct pollfd p = { log_fd, POLLOUT, 0 };   /* (where the log takes no line now, the end goes on without it) */
     if (poll(&p, 1, 0) == 1 && (p.revents & POLLOUT)) { ssize_t w = write(log_fd, b, k); (void)w; }
     log_give();

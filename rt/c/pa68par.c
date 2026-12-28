@@ -1639,6 +1639,8 @@ static int help_end(void) {
   atomic_store(&help_busy, 0);
   return joined;
 }
+/* (V8h) the tasks that the other workers run, or have begun to take: for the last line of the scheduler's log (a signal handler may ask: reads alone) */
+long pa_x_pool_running(void) { long n = 0; for (int w = 0; w < nworkers; w++) if (w != pa_worker) n += (long)atomic_load(&queues[w].running) + (long)atomic_load(&queues[w].count) + (long)atomic_load(&fqueues[w].count); return n; }
 static int64_t mem_now(void) { struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); return (int64_t)ts.tv_sec * 1000000000 + ts.tv_nsec; }
 
 /* (X177f) the layer's helped computation (co-execution, plan/x177_design.md 5.2).  pa_x_help_claim makes the one helped
@@ -2516,9 +2518,9 @@ static pa_task *chunk_task(pa_group *g, const pa_dpar_for_args *a, int kind, int
    first chunk's elements may have lain on the lost device).  Without a device the loop is what it is without an entry */
 static void dpar_for_here(pa_dpar_for_args *a), dpar_for_offered(pa_dpar_for_args *a, const void *dev, void *row, const void *desc);
 void pa_x_dpar_for(const pa_dpar_for_args *a) { dpar_for_here((pa_dpar_for_args *)a); }   /* (a is not written) */
-#define PA_VEC_TURN_ROOM 160     /* (V8h; rt/c/pa68vec.h) what the layer keeps of a loop until its join has ended; its first word: whether it wants to hear of that */
+#define PA_VEC_TURN_ROOM 160     /* (V8h; rt/c/pa68vec.h) what the layer keeps of a loop until its join has ended; its first word: whether it wants to hear of that, 1 where a device had the rest (or gave it all back); its second when it is asked: the clock then */
 extern int pa_x_vec_body(void *args, const void *dev, int64_t done, double ns_each, void *row, const void *desc, int64_t **marks, int64_t *count, void *turn) __attribute__((weak));   /* (V7b) the layer, where a program has it */
-extern void pa_x_vec_turn(void *turn, int64_t ns, int ok) __attribute__((weak));
+extern void pa_x_vec_turn(void *turn, int64_t from, int64_t to, int64_t stood, int ok) __attribute__((weak));
 #define PA_VECBODY_PARTS 3       /* (rt/c/pa68vec.h) an entry whose texts are put together first */
 #define PA_VEC_HAND_ROOM 8192
 extern const void *pa_x_vec_hand(void *a, const void *dev, char *room, size_t bytes) __attribute__((weak));   /* (V8g) */
@@ -2608,7 +2610,7 @@ static void rest_alone(pa_group *g, const pa_dpar_for_args *a, int64_t done, int
    what the layer learns from, whoever had the rest */
 static inline __attribute__((always_inline)) void dpar_for(pa_dpar_for_args *a, const void *dev, void *row, const void *desc) {
   if (a->count <= 0) return;
-  _Alignas(16) char turn[PA_VEC_TURN_ROOM]; int64_t offered = 0; if (dev) memset(turn, 0, sizeof(int64_t));
+  _Alignas(16) char turn[PA_VEC_TURN_ROOM]; int64_t offered = 0, stood = 0; if (dev) memset(turn, 0, sizeof(int64_t));
   room_check();   /* (X203b) the creator runs the first chunk on this stack, and (V7b) the layer's offer of the rest */
   pa_group *g = new_group("DPAR FOR", a->node, a->count, 1);
   g->task_first[0] = 1;
@@ -2625,9 +2627,9 @@ static inline __attribute__((always_inline)) void dpar_for(pa_dpar_for_args *a, 
   int64_t from = done;   /* (V7b) the iterations whose results the row holds: the host computes from + 1 to the count */
   queues[pa_worker].loops++;
   if (dev && rest > 0 && atomic_load(&g->failed) == 0 && !stops(pa_cur_task)) {   /* (V7b) the rest to a device, where the layer takes it */
-    int64_t *marks = NULL, count = done; offered = work_now();
+    int64_t *marks = NULL, count = done; offered = ((int64_t *)(void *)turn)[1] = mem_now(); stood = stood_still;
     int r = pa_x_vec_body(a, dev, done, g->each, row, desc, &marks, &count, turn);   /* (the layer's report counts it) */
-    if (r == 0 && count == done) offered = work_now();   /* (the rest is the host's: its turn begins now) */
+    if (r == 0 && count == done && *(const int64_t *)(const void *)turn > 1) stood = stood_still;   /* (the rest is the host's: its turn began with the layer's choice.  Of a launch that gave everything back the turn is the device's still, from the offer on) */
     if (r == 2) { g->marks = marks; g->nmarks = count; if (!stops(pa_cur_task)) compute_marked(g, a, g->each); }
     if (r > 0) rest = 0;
     else if (r < 0) { from = 0; rest = a->count; }   /* (a lost device: the whole loop again, into a row of the host's) */
@@ -2646,7 +2648,7 @@ static inline __attribute__((always_inline)) void dpar_for(pa_dpar_for_args *a, 
     cut_rest(g, a, NULL, from, dev ? 1000 : done, dev ? (int64_t)(g->each * 1000) : work_now() - begun);   /* (V8h: of a loop that a device may take by what its first iterations took without the dearest batch) */
   }
   pa_failure *f = join(g);
-  if (dev && *(const int64_t *)(const void *)turn) pa_x_vec_turn(turn, work_now() - offered, f == NULL && !stops(pa_cur_task));
+  if (dev && *(const int64_t *)(const void *)turn) pa_x_vec_turn(turn, offered, mem_now(), stood_still - stood, f == NULL && !stops(pa_cur_task));
   joined(f);
 }
 static __attribute__((noinline)) void dpar_for_here(pa_dpar_for_args *a) { dpar_for(a, NULL, NULL, NULL); }

@@ -576,6 +576,7 @@ static const char *const pa_ffi_runtime_names[] = {
   "pa_x_pool_collect",
   "pa_x_pool_collects",
   "pa_x_pool_init",
+  "pa_x_pool_running",
   "pa_x_pool_workers",
   "pa_x_pos",
   "pa_x_r_add",

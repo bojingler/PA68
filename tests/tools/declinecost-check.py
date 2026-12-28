@@ -7,9 +7,11 @@ more it is also asked whether they would have the loop done sooner together.  Co
 twenty iterations (tests/tools/steps.py), with a list of simulated devices whose launches take ten seconds, against the
 same loop where no device is ever asked (offload=never).
 
-Bounded are the instructions that one, two and three such devices add: 1750, 3500 and 4600 as measured.  A rate
-looked up by its name in a device's record costs a thousand each time: with ten and more of them a device it was
-15 600, 49 600 and 73 700.  The tool looks into the layer's report whether every loop was really asked for: a device
+Bounded are the instructions that one, two and three such devices add: 2400, 4600 and 5900 as measured.  Seven hundred
+of them, 1100 and 1300 are what the loop learns from its turns: the factor of every side looked up, the loop counted
+among those on the pool and its turn's end noted, where the next result is made, and with two devices and more the
+division as one side of the choice.  A rate looked up by its name in a device's record costs a thousand each time:
+with ten and more of them a device it was 15 600, 49 600 and 73 700.  The tool looks into the layer's report whether every loop was really asked for: a device
 whose facts were not verified is passed over, and costs nothing.
 
 --table prints the counts and passes."""
@@ -20,11 +22,11 @@ import steps
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 PROGRAM = steps.LINK + "BEGIN\n" + steps.PROLOGUE + """  HEAP [1 : 100] REAL a; FOR i TO 100 DO a[i] := i OD; REAL sink := 0.0;
   PROC loop = VOID: BEGIN [] REAL r = DPAR FOR i TO 20 DO a[i] * 2.0 + 1.0 OD; sink +:= r[20] END;
-  TO 3 DO count ("nothing", VOID: SKIP); count ("loop", loop) OD;
+  TO 20 DO loop OD; TO 2 DO count ("nothing", VOID: SKIP); count ("loop", loop) OD;
   print ((fixed (sink, 0, 1), newline))
 END
 """
-BOUND = {1: 2500, 2: 4800, 3: 6500}
+BOUND = {1: 3200, 2: 6000, 3: 7700}
 
 def record(path, n):   # n devices of tests/vec/records/body_two.rec's first, whose launches take ten seconds
     text = open(os.path.join(ROOT, "tests/vec/records/body_two.rec"), encoding="utf-8").read()

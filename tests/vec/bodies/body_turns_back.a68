@@ -1,0 +1,6 @@
+COMMENT body_turns_back.a68 (V8h's review): a loop of which a device gives every iteration back: its marks do not fit the list, and the host computes the whole of it behind the launch COMMENT
+BEGIN
+  INT n = 20001; VEC [1 : n] INT a; FOR i TO n DO a[i] := i OD; INT s := 0;
+  TO 100 DO [] INT r = DPAR FOR i TO n DO ENTIER (REAL (a[i]) * 1.0e19) MOD 7 OD; s := (s * 31 + r[n]) MOD 1000003 OD;
+  print ((whole (s, 0), newline))
+END
