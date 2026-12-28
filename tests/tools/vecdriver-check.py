@@ -606,6 +606,13 @@ def configs_listed(lib):
           for w, f in (("", "late_transfers"), (", no pinned memory", "late_transfers,no_pinned"))],
         Config("a pass of a tree fails alone", ["one_tree"], fake="broken:1", want={"any": [r"1 a device failed;", r"set aside: a computation failed on it"]}, device=False),
         Config("the program ends behind a launch that never ends", ["end_late"], fake="late:1", device=False),
+        # (X308) a command before one that has ended is told as submitted still, as NVIDIA's driver does now and then: it is waited for, and nothing failed
+        *[Config("earlier commands %s seen ended late, %s" % (w, f), ps, fake=f, tune="always", env=vec_check.QUICK, want={"any": [r"[1-9]\d* done on a device"]},
+                 never={"any": [r"set aside: ", r"a device failed"]}, device=False, paths=how)
+          for w, ps, how in (("of operations", ["ops", "one_tree", "many_offers"], ("native", "c")), ("of loops", [B + "body_rows2d", B + "body_forms_checked"], ("native",)))
+          for f in ("behind:1", "behind:40", "behind:40,no_pinned", "behind:3,late_transfers")],
+        # (longer than one look of the layer's lasts: nothing is late, for the launch has begun, and the next look goes on)
+        Config("earlier commands seen ended much later", ["one_tree"], fake="behind:600", tune="always", env=vec_check.QUICK, want={"any": [r"[1-9]\d* done on a device"]}, never={"any": [r"set aside: ", r"a device failed"]}, device=False),
         Config("events seen ended late", ["reap_late"], fake="lazy,first_kernel:1", want={"any": [r"launches kept with their storage after the offer stopped waiting: 1, given back: 1\b"]}, device=False),
         # (the rerun of the review of X176a, F1) a buffer released while a command of the context is not seen ended, and a
         # transfer of the program's memory on a queue whose kernel is not (the double's lazy events: NVIDIA's release and such

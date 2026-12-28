@@ -1,10 +1,11 @@
 COMMENT queued - (X289) a unit of a DPAR forks while a device computes for the other: the child computes with a row of its own unit, which is on the heap, and
-  ends in a C function, with 7 where all was right; no launch is made and none waited for (tests/tools/fork-check.py) COMMENT
+  ends in a C function, with 7 where all was right (the status as wait tells it, 1792: a signal is seen in it too); no launch is made and none waited for
+  (tests/tools/fork-check.py) COMMENT
 ACCESS ROWS, PARALLEL
 BEGIN
   INT n = 100000;
   PURE PROC INT32 c_fork = NEST PURE C "fork";
-  PURE PROC (REF INT32) INT32 c_wait = NEST PURE C "wait";
+  PURE PROC (INT32, REF INT32, INT32) INT32 c_wait = NEST PURE C "waitpid";
   PURE PROC (INT32) INT32 c_usleep = NEST PURE C "usleep";
   PURE PROC (INT32) VOID c_exit = NEST PURE C "_exit";
   STRUCT (REAL s, INT k) x = DPAR
@@ -15,7 +16,7 @@ BEGIN
       IF child = SHORT 0 THEN
         [] REAL c = b * 2.0; [] REAL d = DPAR FOR i TO n DO b[i] + c[i] OD;
         c_exit ((sum_real (d) = -15000150000.0 AND b[n] = - n | SHORT 7 | SHORT 8))
-      ELSE c_wait (how) FI;
-      LENG how OVER 256));
+      ELSE c_wait (child, how, SHORT 0) FI;
+      LENG how));
   print ((fixed (s OF x, 0, 1), " ", whole (k OF x, 0), newline))
 END

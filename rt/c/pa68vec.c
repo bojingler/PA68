@@ -3046,7 +3046,10 @@ int pa_x_vec_fault(void *address) {
   return 0;
 }
 
-static void say(const char *line) { fprintf(stderr, "%s\n", line); }
+static void say(const char *line) {   /* in one write (the C library's fprintf cuts what is longer than 128 bytes into several): the child of a fork, and its parent, write there too */
+  const size_t n = strlen(line); char *b = malloc(n + 1); if (!b) { fputs(line, stderr); fputc('\n', stderr); return; }
+  memcpy(b, line, n); b[n] = '\n'; fwrite(b, 1, n + 1, stderr); free(b);
+}
 static const char *kinds_text(int k, char *b) {
   b[0] = 0; for (int i = 0; i < 4; i++) if (k & (1 << i)) sprintf(b + strlen(b), "%sM%d", b[0] ? "," : "", i);
   if (!b[0]) strcpy(b, "none");

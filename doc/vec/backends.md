@@ -150,8 +150,11 @@ pinned memory is queued and returns. A copy on a queue of its own does not wait 
 
 ### Waiting
 
-The wait polls the last read's event, then reads the status of every command of the launch. OpenCL leaves open what
+The wait polls the last read's event, then the event of every command of the launch before it. OpenCL leaves open what
 follows a command that failed.
+
+A driver may say of such a command a little later that it has ended: NVIDIA's does now and then. It is waited for, and
+only an error's code is a failure.
 
 ### What a refused launch leaves
 

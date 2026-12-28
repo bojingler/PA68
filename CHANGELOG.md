@@ -7,6 +7,10 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-28
 
+- **X308**: through OpenCL an NVIDIA card was given up for the rest of a run now and then, in some three of a hundred runs with many
+  short operations and loops, though nothing had failed: the driver had still called a command "submitted" behind which another had
+  ended. No value was wrong; the processor did the work. In 0.5.0 too. And each line of a program's report of devices is
+  written whole, so that a forked child's and its parent's lines no longer mix.
 - **X298**: a program no longer stands still behind a computation that the driver refused when its kernel was queued already, and
   whose kernel then never ends. Nobody waited for that kernel, and so nobody bounded it; the device is set aside now, and the
   processor goes on. No task waits any more for a device without a limit.

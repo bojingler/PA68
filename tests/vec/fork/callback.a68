@@ -11,8 +11,8 @@ BEGIN
   PROC durable = (Handler h) FOREIGN: NEST PA68 "callback" PENDING -1;
   PROC (FOREIGN, INT) INT calls_later = NEST C "calls_later";
   PROC INT called = NEST C "called";
-  PROC INT32 c_fork = NEST C "fork";
-  PROC (REF INT32) INT32 c_wait = NEST C "wait"; PROC (INT) VOID rests = NEST C "rests";
+  INT32 its := SHORT 0; PROC INT32 its_fork = NEST C "fork"; PROC c_fork = INT32: its := its_fork;
+  PROC (INT32, REF INT32, INT32) INT32 its_wait = NEST C "waitpid"; PROC c_wait = (REF INT32 how) INT32: its_wait (its, how, SHORT 0); PROC (INT) VOID rests = NEST C "rests";
   INT n = 30000; INT after, rest, kind; read ((after, rest, kind));
   VEC [1 : n] REAL v; FOR i TO n DO v[i] := i OD;
   [] REAL a = DPAR FOR i TO n DO v[i] OD;   { values that a loop made before the callback: a variable is not lent while one lives, and its copy is no device's }

@@ -2,7 +2,7 @@ COMMENT given - (X289) shared memory goes back to the library before the fork, a
 ACCESS ROWS, PARALLEL
 BEGIN
   INT n = 3000000;
-  PROC INT32 c_fork = NEST C "fork"; PROC (REF INT32) INT32 c_wait = NEST C "wait";
+  INT32 its := SHORT 0; PROC INT32 its_fork = NEST C "fork"; PROC c_fork = INT32: its := its_fork; PROC (INT32, REF INT32, INT32) INT32 its_wait = NEST C "waitpid"; PROC c_wait = (REF INT32 how) INT32: its_wait (its, how, SHORT 0);
   REAL s := 0.0;
   PROC on_the_device = VOID: TO 3 DO VEC [1 : n] REAL v; FOR i TO n DO v[i] := i OD; s +:= sum_real (v + v) OD;
   on_the_device;

@@ -1,4 +1,4 @@
-COMMENT lent - (V11) a routine that a thread of a C library calls while a loop is computed again writes into the row that the loop reads.  The loop has the row as it was when it began, on both
+COMMENT lent - (V11) a routine that a thread of a C library calls while a loop is computed again writes into the row that the loop reads.  The loop has the row as it was when it began, whole, on both
   sides of the comparison: a right device is told as right (tests/tools/verify-check.py, which has the library) COMMENT
 PR link "pa68calls" PR
 BEGIN
@@ -12,7 +12,8 @@ BEGIN
   WHILE turn < 400 AND at = 0 DO
     turn +:= 1;
     [] REAL r = DPAR FOR i TO n DO REAL s := a[i]; TO (i = n | 6000000 | 4) DO s := s * 0.5 + 1.0 OD; s + a[i] OD;
-    (r[n] /= n + 2.0 | wrong +:= 1)
+    BOOL before = r[1] = 2.9375 AND r[n] = n + 2.0, behind = at = turn AND r[1] = 0.8125 AND r[n] = 1.0;   { a call that comes late runs before the loop has its copy }
+    (NOT (before OR behind) | wrong +:= 1)
   OD;
   VOID (calls_end);
   print ((whole (wrong, 0), " loops wrong, ", (at > 0 | "called" | "not called"), newline))

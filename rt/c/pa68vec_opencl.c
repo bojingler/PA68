@@ -700,6 +700,7 @@ static cl_int poll_event(ocl_dev *o, void *ev, void *begin_ev, pa_vec_launch *l,
     if (nap > 0) pa_vec_doze(nap);
   }
 }
+static cl_int settled(ocl_dev *o, void *ev, double t0, double limit) { double left = limit - (now_s() - t0); return poll_event(o, ev, NULL, NULL, left > 0 ? left : 1e-9); }
 static int ocl_wait(pa_vec_device *d, double limit, pa_vec_launch *l) {
   ocl_dev *o = dev_of(d);
   int poll = limit > 0 && limit < 1e-6;   /* (the layer's reap looks without waiting: not late, only not yet) */
@@ -719,11 +720,12 @@ static int ocl_wait(pa_vec_device *d, double limit, pa_vec_launch *l) {
   ocl_launch *st = l->be; int loose = 0;
   if (!st) return PA_VEC_OK;   /* (seen ended before: its state went with it) */
   cl_int s = poll_event(o, st->stg ? st->reads : st->end, st->begin, l, limit);   /* (the reads queued with it end last) */
-  if (s == 1) { if (!poll) { atomic_fetch_add(&o->late_seen, 1); atomic_store(&o->troubled, 1); } return PA_VEC_LATE; }
-  /* (F2) every command's status: the fill and each pass but the last */
-  if (s == CL_COMPLETE) { cl_int b = status_of(o, st->begin); if (b != CL_COMPLETE) s = b < 0 ? b : -9999; }
-  if (s == CL_COMPLETE && st->stg) { cl_int b = status_of(o, st->end); if (b != CL_COMPLETE) s = b < 0 ? b : -9999; }
-  for (int i = 0; i < st->npass && s == CL_COMPLETE; i++) { cl_int b = status_of(o, st->pass[i]); if (b != CL_COMPLETE) s = b < 0 ? b : -9999; }
+  /* (F2) every command's status: the fill and each pass but the last.  Each stands before one that has ended, so it has ended too, well or not; NVIDIA's driver may say so a
+     little later (measured: "submitted" still, in 3 runs of 100), and until it does there is nothing to take for a failure: it is waited for as the last one is */
+  if (s == CL_COMPLETE) s = settled(o, st->begin, t0, limit);
+  if (s == CL_COMPLETE && st->stg) s = settled(o, st->end, t0, limit);
+  for (int i = 0; i < st->npass && s == CL_COMPLETE; i++) s = settled(o, st->pass[i], t0, limit);
+  if (s == 1) { if (!poll) { atomic_fetch_add(&o->late_seen, 1); atomic_store(&o->troubled, 1); } return PA_VEC_LATE; }   /* (the next wait looks again) */
   /* (F1) the flag word and a result of memory of its own: from the staging they were read into with the launch; without
      staging, by reads on the transfer queue that do not block (behind no other offer's kernel), queued once, their last
      event polled within what is left of the limit */

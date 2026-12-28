@@ -11,7 +11,8 @@ copies.  Judged:
             has as it was at the fork, whatever the parent writes meanwhile.  Which lists have shared memory is said here (SHARED); also under the collector's stress
   many      two hundred forks: nothing is left with the parent; and a fork behind shared memory that went back, in whose place the heap's rows lie: the child has them
   queued    a fork while a device computes for another task, or hangs: neither the child nor the fork waits for it
-  parent    the parent's report is that of the run without the fork, line by line, and the scheduler's log is whole, with one end; the child says once that it has no device, and nothing else of the layer's
+  parent    the parent's report is that of the run without the fork, line by line, and the scheduler's log is whole, with one end; the child says once that it has no device, and nothing else of the layer's; each line of
+            both is one write (X308)
   library   a C library forks: on a thread of its own, in a call beside other constituents, in an ordinary call; each child reads what it was lent
   callback  the fork is made by a routine that a thread of a C library calls in the middle of a loop which began before: the child goes on in it, and finds every lock of the layer's taken
   session   the same in an input of the compiled session, which fails there in the child: the child reads on
@@ -19,7 +20,7 @@ copies.  Judged:
 The stand-ins abort where the child of a fork calls the driver, and their shared memory is not there in it.  Every run has a time limit: a child that waits for good is a failure.
 No real driver is opened: --fake is needed, and its directories come first on the library path.  With --device `ends' and `rows' are judged on the items of LIST, and with
 --real by the machine's own drivers: on demand, by whoever watches the machine."""
-import argparse, difflib, importlib.util, os, re, shutil, subprocess, sys, tempfile, threading
+import argparse, difflib, importlib.util, os, re, shutil, socket, subprocess, sys, tempfile, threading
 from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from limited import run_limited
@@ -93,17 +94,18 @@ class Bench:
         with lock: self.n += 1; path = os.path.join(self.scratch, "%s.%d.rec" % (name, self.n))
         open(path, "w").write(head + "[device]\n" + "".join("%s = %s\n" % (k.replace("_", ".", 1), v) for k, v in keys.items()) + tail); return path
     def run(self, name, path, devices, way="", env=None, tune="offload=always", limit=60, files=0):
-        exe = path != "session" and self.exe(name, path)
-        with lock: self.n += 1; d = os.path.join(self.scratch, "r%d" % self.n); runs[0] += 1
-        os.mkdir(d); e = {k: v for k, v in os.environ.items() if not k.startswith(("PA68_VEC", "PA68_GC", "PA68_FAKE", "PA68_WORKERS"))}
-        e.update({"PA68_VEC": devices, "PA68_VEC_CACHE": "off", "PA68_DEVICES": os.path.join(self.s0, "pa68devices"), "PA68_VEC_MEMORY": "64M", "TMPDIR": d, "STRICT_LOG": os.path.join(d, "strict"),
-                  "PA68_VEC_TUNE": tune if "attach=" in tune else "attach=wait," + tune, "LD_LIBRARY_PATH": self.fake + ":" + self.scratch, "PA68_WORKERS": "4", "PA68_MEASURE_NS": "1"})
-        e.update(self.kept if self.keep else {}); e.update(env or {}); e = {k: v for k, v in e.items() if v is not None}
+        exe = path != "session" and self.exe(name, path); d, e = self.surroundings(devices, env, tune)
         if path == "session": return run_limited([os.path.join(self.s0, "pa68i"), "--native", "--vec=sim:/dev/null", "-L", self.scratch], limit, env=e, input=open(os.path.join(PROGRAMS, name + ".in")).read(), cwd=d)
         p = run_limited((["sh", "-c", "ulimit -n %d; exec \"$0\"" % files] if files else []) + [exe], limit, env=e, input=way, cwd=d) if exe else None
         if p: p.dir = d
         if p and os.path.exists(os.path.join(d, "strict")): fail("%s (%s) %s: %s" % (name, path, devices, open(os.path.join(d, "strict")).read()[:300]))
         return p
+    def surroundings(self, devices, env, tune):   # a directory of the run's own, and its environment
+        with lock: self.n += 1; d = os.path.join(self.scratch, "r%d" % self.n); runs[0] += 1
+        os.mkdir(d); e = {k: v for k, v in os.environ.items() if not k.startswith(("PA68_VEC", "PA68_GC", "PA68_FAKE", "PA68_WORKERS"))}
+        e.update({"PA68_VEC": devices, "PA68_VEC_CACHE": "off", "PA68_DEVICES": os.path.join(self.s0, "pa68devices"), "PA68_VEC_MEMORY": "64M", "TMPDIR": d, "STRICT_LOG": os.path.join(d, "strict"),
+                  "PA68_VEC_TUNE": tune if "attach=" in tune else "attach=wait," + tune, "LD_LIBRARY_PATH": self.fake + ":" + self.scratch, "PA68_WORKERS": "4", "PA68_MEASURE_NS": "1"})
+        e.update(self.kept if self.keep else {}); e.update(env or {}); return d, {k: v for k, v in e.items() if v is not None}
     def want(self, name, path, way, workers):   # the same program without a device
         return self.once(self.wants, (name, path, way, workers), lambda: self.run(name, path, "none", way, {"PA68_WORKERS": workers}))
 def messages(err): return [re.sub(r"\S*/", "", l) for l in err.split("\n") if l and not l.startswith(("pa68 vec:", "pa68: vector kernels", "pa68devices: other programs kept "))]
@@ -178,13 +180,28 @@ def queued_jobs(b):
     jobs += [("%s, %s" % (l, f), l, w, f, late if "late" in f else "offload=always") for l, fs in (("cuda", ("slow:1", "slow:2", "late:1", "late:2")), ("cuda:copies", ("slow:1", "late:1")), ("opencl", ("late:1", "late:2"))) for f in fs for w in ("1", "4")]
     return [lambda j=j: one(*j) for j in jobs]
 def parent_jobs(b):
+    b.facts_kept()
     clock = re.compile(r"\d+(?:\.\d+)?(?:e[-+]?\d+)? (?:ms|s|us)\b|0x[0-9a-f]+|(?<=late )\d+(?=; managed)")   # (what a clock says; a launch looked at before its end counts there as late)
     def report(p): return [clock.sub("#", l) for l in p.stderr.split("\n") if l.startswith("pa68 vec:") and l != CHILD]
     def one(how, l, w):
-        a, z = (b.run("ends", "native", l, way + "\n", {"PA68_WORKERS": w, "PA68_VEC_VERBOSE": "1"}) for way in "01")
+        # (a stand-in's facts measured once: on a busy machine two measurements may differ by enough for another decision)
+        a, z = (b.run("ends", "native", l, way + "\n", dict({"PA68_WORKERS": w, "PA68_VEC_VERBOSE": "1"}, **({} if "sim:" in l else b.kept))) for way in "01")
         if a is None or z is None: return
         x, y = report(a), report(z)
         if len(x) < 8 or x != y: fail("parent: %s, %s workers: its report (%d lines) is not that of the run without a fork: %r" % (how, w, len(x), [d[:200] for d in difflib.unified_diff(x, y, lineterm="", n=0) if not d.startswith(("---", "+++", "@@"))][:6]))
+    def whole(how, l):   # the standard error is a socket that keeps every write apart
+        exe = b.exe("ends", "native"); d, e = b.surroundings(l, {"PA68_VEC_VERBOSE": "1"}, "offload=always"); here, there = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM); got = []
+        if not exe: return
+        def read():
+            while True:
+                x = here.recv(1 << 16)
+                if x == b"end of the run": return
+                got.append(x)
+        r = threading.Thread(target=read); r.start()
+        try: subprocess.run([exe], input=b"1\n", stdout=subprocess.DEVNULL, stderr=there, env=e, cwd=d, timeout=60)
+        except subprocess.TimeoutExpired: fail("lines: %s: the run has not ended" % how)
+        there.send(b"end of the run"); r.join(); cut = [x for x in got if not x.endswith(b"\n") or x.count(b"\n") != 1]
+        if len(got) < 8 or cut: fail("lines: %s: of %d writes %d are no whole line: %r" % (how, len(got), len(cut), cut[:3]))
     def log(name, way, l):
         with lock: b.n += 1; path = os.path.join(b.scratch, "log%d" % b.n)
         p = b.run(name, "native", l, way, {"PA68_VEC_VERBOSE": "2", "PA68_VEC_LOG": path}); where = "log: %s, input %r, %s" % (name, way, os.path.basename(l))
@@ -194,7 +211,7 @@ def parent_jobs(b):
         try: sched.check_lines(lines)
         except sched.Fail as e: fail("%s: sched-check: %s" % (where, e))
     r = os.path.join(RECORDS, "body.rec"); logs = [("ends", "%d\n" % k, "sim:" + r) for k in range(1, 7)] + [("rows", "100000 9\n", "sim:" + r), ("rows", "100000 1\n", "sim:" + r), ("rows", "100000 4\n", "cuda"), ("queued", "", "sim:" + b.record("body", sim_busy="0.3"))]
-    return [lambda j=(how, l, w): one(*j) for how, l in lists(b) for w in ("1", "4")] + [lambda j=j: log(*j) for j in logs]
+    return [lambda j=(how, l, w): one(*j) for how, l in lists(b) for w in ("1", "4")] + [lambda j=j: log(*j) for j in logs] + [lambda j=j: whole(*j) for j in lists(b)[:4]]
 def library_jobs(b):
     def one(how, l, path, w):
         where = "library (%s), %s, %s workers" % (path, how, w); p, want = b.run("library", path, l, "", {"PA68_WORKERS": w}, "offload=always,min_shared=65536"), b.want("library", path, "", w)

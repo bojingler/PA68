@@ -53,6 +53,8 @@
                       verification's product and sum of binary32 are rounded once
      devices:K        the platform tells of K devices (each the same one)
      wrong_int        an integral sum is one off
+     behind:N         a command that has ended is told as submitted for the first N questions about it, where a later one has been told as ended (NVIDIA's OpenCL does so
+                      now and then: X308)
      lazy             an event is seen ended only 2 ms after its command was queued (as NVIDIA's markers and events are
                       seen late: the review of X176a, F5)
    (V9a's second look) A command only stands in its queue until the queue is flushed, by clFlush or by a transfer that
@@ -109,6 +111,7 @@ static int body_build_fail, body_build_nomem; static long slow_build_ms;   /* (V
 static long most_items;   /* (V8a) */
 static long at_wrong = -1;   /* (V11) the K-th kernel gives another value for the middle one of its results: its last bit */
 static long most_queries = -1, n_queries;   /* (X281) */
+static long behind, n_events, newest_told;   /* the word; the events made; the newest of them that was told as ended */
 static long most_made = -1, n_made, most_held = -1, held, at_read = -1, n_read, at_fill = -1, n_fill, at_write = -1, n_write, at_flush = -1, n_flush, flushes = 1, no_pinned, slow_us, slow_fill, late_transfers;   /* (V9a) */
 static long n_alloc, n_kernel;
 static void read_env(void) {
@@ -120,7 +123,7 @@ static void read_env(void) {
     memcpy(w, e, n); w[n] = 0; e += n; if (*e == ',') e++;
     char *c = strchr(w, ':'); long k = 0; if (c) { *c = 0; k = atol(c + 1); }
     if (!strcmp(w, "other_device")) other_device = 1; else if (!strcmp(w, "windows")) windows = 1; else if (!strcmp(w, "no_device")) no_device = 1; else if (!strcmp(w, "no_fp64")) no_fp64 = 1; else if (!strcmp(w, "build_fail")) build_fail = 1;
-    else if (!strcmp(w, "arith")) arith = 1; else if (!strcmp(w, "no_pinned")) no_pinned = 1; else if (!strcmp(w, "wrong_int")) wrong_int = 1; else if (!strcmp(w, "lazy")) lazy = 1;
+    else if (!strcmp(w, "arith")) arith = 1; else if (!strcmp(w, "no_pinned")) no_pinned = 1; else if (!strcmp(w, "wrong_int")) wrong_int = 1; else if (!strcmp(w, "lazy")) lazy = 1; else if (!strcmp(w, "behind")) behind = k;
     else if (!strcmp(w, "roots")) wrong_roots = k; else if (!strcmp(w, "devices")) ndevices = k; else if (!strcmp(w, "lost_after")) lost_after = k; else if (!strcmp(w, "lost_word")) NOT_AVAILABLE = (cl_int)k;
     else if (!strcmp(w, "alloc")) at_alloc = k; else if (!strcmp(w, "alloc_from")) alloc_from = k; else if (!strcmp(w, "first_kernel")) at_first_kernel = k;
     else if (!strcmp(w, "wrong")) at_wrong = k; else if (!strcmp(w, "broken")) at_broken = k; else if (!strcmp(w, "late")) at_late = k;
@@ -137,7 +140,7 @@ typedef struct { int refs; } context;
 typedef struct { int refs; size_t bytes; unsigned char *p; int pinned, named, dead; } mem;   /* pinned: CL_MEM_ALLOC_HOST_PTR; named: by so many commands that have not ended; dead: released before they had */
 typedef struct { int refs; int contract, approx_div; char *text; size_t len; pa_oclc_runner run; char why[240]; } program;   /* (V7c) text: a body's */
 typedef struct { int refs; int which; program *prog; unsigned char args[12][16]; int sizes[12]; size_t global; } kernel;
-typedef struct { int refs; cl_int status; double born; } event;
+typedef struct { int refs; cl_int status; double born; long nth, kept; int told; } event;   /* nth: of all; kept: so often told as submitted though it has ended; told: as ended */
 /* a command: until its queue is flushed it only stands there; the queue's thread runs what was flushed, in order */
 enum { C_FILL, C_KERNEL, C_READ, C_MARK, C_WRITE };
 typedef struct cmd {
@@ -154,7 +157,7 @@ static const char *const names[] = { "pa_real_op", "pa_int_op", "pa_widen", "pa_
 enum { CL_SUCCESS = 0, CL_DEVICE_NOT_FOUND = -1, CL_MEM_OBJECT_ALLOCATION_FAILURE = -4, CL_BUILD_PROGRAM_FAILURE = -11,
        CL_INVALID_VALUE = -30, CL_INVALID_KERNEL_NAME = -46, CL_INVALID_ARG_INDEX = -49, CL_PLATFORM_NOT_FOUND_KHR = -1001 };
 static double fnow(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (double)t.tv_sec + (double)t.tv_nsec * 1e-9; }
-static event *new_event(cl_int status) { event *e = calloc(1, sizeof *e); e->refs = 1; e->status = status; e->born = fnow(); return e; }
+static event *new_event(cl_int status) { event *e = calloc(1, sizeof *e); e->refs = 1; e->status = status; e->born = fnow(); e->nth = __atomic_add_fetch(&n_events, 1, __ATOMIC_RELAXED); return e; }
 /* ---- the registry of buffers (strict memory) ---- */
 static void **live; static size_t nlive, caplive;
 static void reg(void *m) { if (nlive == caplive) { caplive = caplive ? 2 * caplive : 256; live = realloc(live, caplive * sizeof *live); if (!live) abort(); } live[nlive++] = m; }
@@ -620,7 +623,9 @@ cl_int clEnqueueNDRangeKernel(void *qu, void *k, cl_uint dims, const size_t *off
 /* ---- events and the rest ---- */
 cl_int clGetEventInfo(void *ev, cl_uint what, size_t cap, void *out, size_t *got) { CALL
   (void)what; event *e = ev; LOCK; if (++n_queries > most_queries && most_queries >= 0) strict("clGetEventInfo was asked more often than `queries' allows");
-  cl_int s = e->status; if (is_lost && s > 0) { s = NOT_AVAILABLE; told = 1; } if (lazy && s == 0 && fnow() - e->born < 0.002) s = 2; UNLOCK; call_ = s <= 0;   /* (CL_SUBMITTED) */
+  cl_int s = e->status; if (is_lost && s > 0) { s = NOT_AVAILABLE; told = 1; } if (lazy && s == 0 && fnow() - e->born < 0.002) s = 2;
+  if (s == 0 && !e->told && e->nth < newest_told && e->kept < behind) { e->kept++; s = 2; }
+  if (s <= 0) { e->told = 1; if (e->nth > newest_told) newest_told = e->nth; } UNLOCK; call_ = s <= 0;   /* (CL_SUBMITTED) */
   return put(&s, sizeof s, cap, out, got);
 }
 cl_int clFlush(void *q) { CALL GONE LOCK; read_env(); ++n_flush; int no = at_flush > 0 && n_flush >= at_flush && n_flush < at_flush + flushes; if (!no) flush(q); UNLOCK; return no ? -6 : CL_SUCCESS; }

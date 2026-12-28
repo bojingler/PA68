@@ -439,6 +439,9 @@ devices, with `PA68_VEC=none`.
 
 A child that only starts another program needs nothing.
 
+Wait for the child by its number, with `waitpid`. At the first use of a device the runtime has a child of its own, which
+measures the machine. C's `wait` returns whichever child ends first.
+
 ### The reports
 
 The parent's report is as without the fork. With `PA68_VEC_VERBOSE` the child says in one line that it had no device.
