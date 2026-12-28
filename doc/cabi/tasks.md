@@ -43,6 +43,48 @@ Nothing is known of what an iteration costs. So with more than one worker it is 
 A loop too short to gain has ended by then, and queues nothing. With one worker the loop is one chunk, unless
 [a device](../vec/bodies.md) is there to run bodies.
 
+### An iteration that goes on
+
+The clock is looked at between iterations, so a long one would hold up whatever lies behind it. Therefore the rest of a
+chunk is *offered* to others while a part of it runs.
+
+A thread of the pool, which is no worker, looks at the offers now and then. It takes the rest where a part has gone on
+for longer than it costs to start another worker, and a worker is hungry:
+
+| The part belongs to | What becomes of the rest |
+|---|---|
+| the loop's first chunk | the chunks its creator would have cut |
+| another chunk | a part for each hungry worker, four at most; each of them offers its own rest in turn |
+
+The chunk ends with the part under way. So the iterations of a loop of a few long ones run side by side from the
+beginning, and a short loop has ended before anybody looks.
+
+#### What is not offered
+
+- What lies in the same part as the long iteration: the body's routine has the bounds of the part already. By what the
+  iterations before it took, a part is short.
+- The rest of a loop that [a device](../vec/bodies.md) may run, while its first chunk is measured. The device is asked
+  behind that chunk, and what it leaves to the host is offered like the rest of any chunk.
+- A chunk inside eight others on the same worker, as in loops nested so deep. The inner chunks are the smaller pieces.
+- Anything while a collection runs. Where one follows another without a pause, the rest may wait for the part.
+
+#### Whose the rest is
+
+The worker says what it offers, and takes it back behind the part. The thread says that it looks, and then what it has
+decided. Each writes first and reads second, so one of them sees the other.
+
+- Where the thread comes too late, it takes nothing.
+- Where the worker comes while the thread decides, it waits for the decision, which needs no lock that is held for long
+  and no collection.
+
+#### What the worker pays
+
+The worker pays plain stores and loads, no lock and no locked instruction: the thread makes the processors agree
+(`membarrier`) when it has found something.
+
+A filter of system calls may refuse that later, one that the program or a library of its sets up. Then the thread has
+come too late every time, and takes nothing any more.
+
 ### A chunk is split
 
 A chunk of a loop that was cut runs in parts, with a look at the clock between two of them. The upper half of what is
@@ -220,6 +262,8 @@ Suspended fibers are roots (`pa_x_fiber_roots`).
   allocation.
 - `tests/native/pool_test.c` drives the pool with random trees of groups, loops and futures, whose outcomes it computes
   apart.
+- `make check-beside` holds what lies behind a long iteration: every order of the race between the worker and the thread,
+  programs whose iterations wait for one another, and the instructions that a short loop pays.
 - `make check-par` compares generated parallel clauses on the engines.
 - `tests/gc/given_back.a68`, `dropped_storage.a68`: a run given up, and what a dropped future held.
 - `tests/native/block_test.c`: a collection beside a call that waits.

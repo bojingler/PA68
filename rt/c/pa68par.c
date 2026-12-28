@@ -30,9 +30,13 @@
 #if defined(__x86_64__)
 #include <emmintrin.h>
 #endif
+#include <linux/membarrier.h>
+#include <semaphore.h>
 #include <signal.h>
 #include <ucontext.h>
 #include <sys/mman.h>
+#include <sys/prctl.h>
+#include <sys/syscall.h>
 #include <sys/resource.h>
 #include <sys/syscall.h>
 #include <linux/futex.h>
@@ -315,6 +319,8 @@ struct pa_group {
   int64_t n;                   /* children */
   _Atomic int64_t ntasks;      /* tasks (a unit, or a chunk of iterations, each); more while a loop's chunks are split (X159, under mu) */
   int64_t cap;                 /* (X159) the room of the task tables: a loop's chunks are split while there is some */
+  int64_t used, next;          /* (X273, under mu) the entries of the tables in use; where the next look for one whose task has ended begins (join_group) */
+  int lost;                    /* (X273) in the child of a fork: its tasks but the first are of threads that are not there (fork_child) */
   int home;                    /* (X159) the worker of its creator, which joins it: where chunks split from its chunks are queued */
   _Atomic int64_t done;        /* how many of them have completed */
   _Atomic int64_t failed;      /* the least failing child index so far, 0: none (written under mu) */
@@ -331,6 +337,8 @@ struct pa_group {
   struct pa_group *outer;      /* the group the creator had begun before this one and not joined yet */
   int64_t depth;               /* (X206) one below its creator's: its tasks lie there (all are made by the creator) */
   int64_t *marks; int64_t nmarks;   /* (V8a) the iterations of a loop that a device has left to the host, rising: its marked chunks run these alone */
+  int64_t began;               /* (X273) a loop: when its first chunk, which is measured, began */
+  const pa_dpar_for_args *offered;   /* (X273) and its arguments, where the rest behind that chunk is offered while it runs; else NULL */
   _Atomic int64_t refs;        /* the tasks and the joiner */
 };
 
@@ -372,6 +380,7 @@ static void cut_check(void);
 static void cut_mark(void);
 static void cb_wake(void);
 extern void pa_x_cb_request_hook(void (*wake)(void));
+static inline void help_relax(int *spins);      /* (below, with the helped computations) */
 static __thread int pool_locks = 0;              /* (X203b) mu held by this thread: the handler of a fault unwinds no task that holds it.  The queues'
                                                     locks are held over a few lines of the pool's own and never over compiled code (nor is mu: tests/native/stackend_test.c holds it by a hook) */
 static pa_task *pa_cur_task_now(void) { return pa_cur_task; }
@@ -392,6 +401,9 @@ static _Atomic int nsleepers = 0;                           /* tasks at a join o
 static _Atomic int nawaiting = 0;                           /* of them, at an await (changed under mu) */
 static void help_init(void);                                /* helped computations (the long copy, co-execution), below */
 static int nworkers = 1; static _Atomic int threads_started = 0;
+static int world_many = 0;                                 /* (X273) the program has threads beside the main thread that take part in collections, or may get them any
+                                                              moment: set by the thread that makes the first of them while it is alone (many_threads) */
+static pthread_t main_thread;                              /* (X273) */
 static pa_task **waits_on = NULL;                          /* per worker: the future it sleeps for (under mu) */
 /* the queues (X16): one per worker.  A task is queued on the worker that creates it; that worker takes its newest first, the
    others its oldest.  Each queue has a lock of its own, held for the few instructions of one operation */
@@ -408,6 +420,7 @@ typedef struct {
   _Atomic int64_t spec;                      /* (X158) the futures its worker runs that it started when idle (written by the worker alone, read by the watcher) */
 } __attribute__((aligned(128))) pa_queue;
 static pa_queue *queues = NULL;    /* per worker: the children of groups it has queued */
+static __thread int64_t push_seq = 0;   /* counts what this worker queues: the stamps of its tasks */
 static __thread int64_t walked_here = 0;   /* (X206) counted here and handed to the queue's record a thousand at a time: the record's line is read by every worker that searches, and a poll asks the cancellation test (a step) while an outcome is outstanding */
 static void walk_step(void) { if (++walked_here >= 1024 && queues) { queues[pa_worker].walked += walked_here; walked_here = 0; } }   /* (a helper thread, worker 0 too, walks no chain) */
 static pa_queue *fqueues = NULL;   /* per worker: the futures it has queued.  Apart from the children: only an idle worker or its awaiter runs a future,
@@ -415,6 +428,12 @@ static pa_queue *fqueues = NULL;   /* per worker: the futures it has queued.  Ap
 static int64_t search_ns = 50000;   /* how long a worker with nothing to run looks for a task before it sleeps (PA68_SEARCH_NS): a sleep and a wake-up cost about that */
 static int64_t chunk_ns = 20000;    /* the time a chunk of a DPAR FOR should take at least (PA68_CHUNK_NS) */
 static int64_t measure_ns = 5000;   /* for how long the first iterations of a DPAR FOR are measured before the rest is cut (PA68_MEASURE_NS) */
+static int64_t late_ns = 0;         /* (X273) how long an iteration goes on before the rest behind it is begun by others (PA68_LATE_NS; 0: never, and with one worker) */
+/* (X273) of the rests that are offered (offer_rest, below); here, among what is seldom written: every loop reads them */
+static __thread int offers_open = 0;        /* how many of its own this worker has in use */
+static _Atomic int loops_watched = 0;       /* the taker's thread: 0 not made yet, 1 there, 2 there while the program allocates as one of one thread (alone_again); -1: nothing is offered
+                                               any more (no thread, or no membarrier behind the start) */
+static _Atomic int workers_due = 0;         /* the taker makes the workers, now or soon */
 static int64_t reach_ns = 1000000;  /* (X158) the least time between two collections the watcher asks for (PA68_REACH_NS; 0: it asks for none) */
 static int pool_verbose = 0;
 static _Atomic int64_t groups_left = 0;   /* groups whose creator ended before the join (abandon_open), for the report */
@@ -438,6 +457,7 @@ static _Atomic int64_t collections = 0;     /* (X158) the collections that have 
 extern int32_t pa68_gc_due(void);  /* a collection is due by the allowance (rt/sys/src/gc.rs) */
 static pa_task main_task;                                  /* the user task's record: the root of every dynamic chain */
 extern void pa68_gc_multi(void);                           /* the allocator locks from now on (rt/sys/src/gc.rs) */
+extern void pa68_gc_alone(void);                           /* (X273) and from here on no more: one thread allocates again */
 extern void pa68_gc_thread_known(void);                    /* (X229) this thread takes part in the collections: it may allocate */
 void pa_x_fiber_mark(void);
 
@@ -456,7 +476,13 @@ static void park_end(void) {
   active++;
 }
 static void park(pthread_cond_t *cv) { park_begin(); pthread_cond_wait(cv, &mu); park_end(); }
+static int is_child = 0;   /* (X273) this process is the child of a fork that another process's workers were beside (fork_child): one thread of the pool is here */
+static __attribute__((noinline, noreturn)) void left_alone(void) {
+  static const char text[] = "pa68: error F-implementation: the child of a fork needs a thread of the process that made it\n";
+  pa68_sys_exit_now(70, (const uint8_t *)text, sizeof text - 1);
+}
 
+static void offers_init(void);
 static int64_t env_int(const char *name, int64_t dflt) {
   uint8_t buf[64]; int64_t n = pa68_sys_getenv((const uint8_t *)name, strlen(name), buf, sizeof buf - 1);
   if (n < 0) return dflt;
@@ -467,6 +493,7 @@ int pa_x_pool_workers(void) { return nworkers; }   /* (X170c) the helpers of the
 void pa_x_pool_init(void) {
   { extern void pa_x_c_primal_stack(char *, char *); pa_x_c_primal_stack(pa_ds_base, pa_ds_limit); }   /* (X100) the main thread's data stack: the modules elaborated once */
   stacks_from_environment();   /* (X210) */
+  main_thread = pthread_self();
   int64_t n = env_int("PA68_WORKERS", 1);
   if (n == 0) n = sysconf(_SC_NPROCESSORS_ONLN);
   if (n < 1) n = 1;
@@ -479,8 +506,9 @@ void pa_x_pool_init(void) {
   idle = (uint8_t *)calloc((size_t)nworkers, 1); woken_to_search = (uint8_t *)calloc((size_t)nworkers, 1);
   looking = (_Atomic uint8_t *)calloc((size_t)nworkers, 1);
   wake_cv = (pthread_cond_t *)calloc((size_t)nworkers, sizeof *wake_cv);
-  if (posix_memalign((void **)&queues, 128, (size_t)nworkers * sizeof *queues) != 0 || posix_memalign((void **)&fqueues, 128, (size_t)nworkers * sizeof *fqueues) != 0) pa68_sys_exit(2);
-  memset(queues, 0, (size_t)nworkers * sizeof *queues); memset(fqueues, 0, (size_t)nworkers * sizeof *fqueues);
+  size_t records = (size_t)nworkers + 1;   /* (X273: one more, the counts of the thread that looks at the loops) */
+  if (posix_memalign((void **)&queues, 128, records * sizeof *queues) != 0 || posix_memalign((void **)&fqueues, 128, records * sizeof *fqueues) != 0) pa68_sys_exit(2);
+  memset(queues, 0, records * sizeof *queues); memset(fqueues, 0, records * sizeof *fqueues);
   for (int w = 0; w < nworkers; w++) { pthread_cond_init(&wake_cv[w], NULL); pthread_mutex_init(&queues[w].mu, NULL); pthread_mutex_init(&fqueues[w].mu, NULL); queues[w].oldest_seq = fqueues[w].oldest_seq = INT64_MAX; }
   pa_x_cb_request_hook(cb_wake);   /* (X215d) */
   help_init(); watch_stacks();
@@ -488,6 +516,7 @@ void pa_x_pool_init(void) {
   v = env_int("PA68_CHUNK_NS", -1); if (v >= 0) chunk_ns = v;
   v = env_int("PA68_MEASURE_NS", -1); if (v >= 0) measure_ns = v;
   v = env_int("PA68_REACH_NS", -1); if (v >= 0) reach_ns = v;
+  offers_init();
 
   pool_verbose = env_int("PA68_POOL_VERBOSE", 0) != 0;
   memset(&main_task, 0, sizeof main_task); main_task.state = PA_FUT_RUNNING; main_task.worker = 0; main_task.path = "main";
@@ -653,14 +682,14 @@ void pa_x_block_begin(void) {
   if (pa68_out_held) pa68_sys_flush_done();   /* (X76) what the program wrote before the function writes or waits: here, since nothing stands between this and the function */
   if (pa_vec_away) pa_x_vec_home();           /* (X172d) what lies on a device comes home before the function may give it to the system */
   if (fiber_call_out()) return;
-  if (threads_started) park_call();
+  if (world_many) park_call();
 }
 /* (X172d) a wait for a device as a computation (the layer of devices, plan/x172_design.md 7.4): the thread leaves the active
    workers, its roots published, so that a collection another worker starts goes on; coming back it waits out a collection
    that runs.  Between the two the layer touches nothing of the collector's and runs no compiled code.  A constituent of a
    parallel clause that waits holds the other constituents (no fiber is switched: they are the main thread's) */
 static __thread int parked_for_wait = 0;
-void pa_x_wait_begin(void) { if (!threads_started) return; lock(); park_begin(); unlock(); parked_for_wait = 1; }
+void pa_x_wait_begin(void) { if (!world_many) return; lock(); park_begin(); unlock(); parked_for_wait = 1; }
 void pa_x_wait_end(void) { if (!parked_for_wait) return; parked_for_wait = 0; lock(); park_end(); unlock(); }
 void pa_x_block_end(void) {
   if (fiber_call_home()) { cut_check(); return; }   /* (X215d: on the main thread again) */
@@ -685,11 +714,21 @@ static __thread int64_t stood_still = 0, stands_from = 0;
 static int64_t work_now(void) { return mem_now() - stood_still; }
 int64_t pa_x_test_stood(void) { return stood_still; }   /* for tests alone (tests/native/block_test.c) */
 static int stop_world(void);
+/* (X273) the main thread, at a poll where a collection is due, in a program whose one other thread is the taker, nothing being offered: the
+   taker allocates only while something is offered, and workers are made only then, so from here on this is a program of one thread again, until the next loop (watch_loops) */
+static int alone_again(void) {
+  int one = 1;
+  if (atomic_load(&threads_started) || offers_open > 0 || atomic_load(&workers_due) || !atomic_compare_exchange_strong(&loops_watched, &one, 2)) return 0;
+  pa68_gc_alone(); world_many = 0;
+  return 1;
+}
 int pa_x_stop_world(void) { cb_serve_at_wait(); cancellation_point(); return stop_world(); }   /* (X215d) a poll of the user task serves requests of callbacks */
 int pa_x_stop_world_quiet(void) { return stop_world(); }   /* (X177f, F5) the same, no cancellation point (the layer's collections) */
 static int stop_world(void) {
-  if (!threads_started) { stands_from = mem_now(); return pa68_gc_due() || atomic_exchange(&gc_wanted, 0); }   /* (the second review's F5) a world of one thread is stopped, but the flag may stand for a cancellation or a look at the callbacks: a collection only where one is due */
+  if (is_child && !on_main_thread) return 0;   /* (X273: fork_child) */
+  if (!world_many) { stands_from = mem_now(); return pa68_gc_due() || atomic_exchange(&gc_wanted, 0); }   /* (the second review's F5) a world of one thread is stopped, but the flag may stand for a cancellation or a look at the callbacks: a collection only where one is due */
   if (!atomic_load(&collecting) && !pa68_gc_due() && !atomic_load(&gc_wanted)) return 0;   /* the poll was raised for a cancellation: nothing to stop for, and no lock (every poll of every task comes here while one is under way) */
+  if (!atomic_load(&threads_started) && alone_again()) return stop_world();
   stands_from = mem_now(); lock();
   if (collecting) { park_begin(); park_end(); unlock(); stood_still += mem_now() - stands_from; return 0; }
   if (!pa_gc_pending || !(pa68_gc_due() || atomic_load(&gc_wanted))) { unlock(); return 0; }   /* the collection this poll saw is over, or the poll was raised for a cancellation */
@@ -1007,6 +1046,143 @@ static void complete(pa_task *t, int failed) {   /* failed: 0 it ended, 1 it fai
   release_group(g);
 }
 static int64_t mem_now(void);
+/* ---- (X273) the rest behind an iteration that goes on ----
+   The worker of a chunk runs it in parts and looks at the clock between two of them (below), so an iteration that takes
+   long held up whatever lies behind it: a loop's rest until its creator had run the first iteration, a chunk's rest until
+   the dear one was over, with every other worker idle.  So while a part runs, the rest behind it is offered: a thread that
+   looks at the offers now and then (loops_main, below) finds the parts that go on, makes chunks of the rest and queues them,
+   where a worker is hungry.  It is the only taker, and what it makes is what the creator of the loop, or the chunk's
+   worker, would have made.
+
+   Whose the rest is, two words say, one for each side.  The chunk's worker writes `from`: the first iteration offered (those
+   up to `last` with it), OFFER_NONE between two parts and in the last one, OFFER_FREE where no chunk has the offer.  The
+   thread that looks, the taker, writes `hand`: HAND_LOOKING, behind which it reads `from` and decides, and then HAND_OFF where the
+   rest stays, or HAND_TAKEN.
+     worker, behind the part:  from := OFFER_NONE;   reads hand
+     taker:                    hand := HAND_LOOKING;  reads from
+   Each stores first and reads second, so one of the two sees the other.  Where the taker reads OFFER_NONE it has come
+   too late and takes nothing.  Where the worker reads HAND_OFF, the rest is its own.  Where it reads HAND_LOOKING it waits for
+   the decision, which is never long: the taker parks nowhere meanwhile, waits for no collection, and for no lock but
+   those that are held for a few lines (this worker holds none).  HAND_TAKEN: the chunk ends with this part.  So
+   while the taker decides, a chunk that still offers cannot end, and its record, its group, the arguments of the loop in
+   the creator's frame and the row stand.
+   A part that is left by a failure, a cancellation or the end of a stack takes its rest back in run_task, before the
+   chunk completes (offers_end): behind that, others may read the tables of the group, which the taker makes larger for a
+   loop's first chunk.  t->last is the end of the part under way, as ever, and the worker's alone.
+
+   A store and a load of another word behind it change places in a processor unless something stands between the two.
+   A locked instruction would, and costs a loop of a hundred cheap iterations a tenth of its time (it waits until the
+   results are in the cache).  The taker comes seldom, so it pays for both: membarrier (2) makes every thread of the
+   process pass such a point.  Where the system does not have it, the worker's side has a fence (offers_fence).  Where it refuses it
+   later, as behind a filter of system calls that the program has set up meanwhile, the taker has come too late, every time.
+
+   A worker has OFFERS offers, one for each chunk it runs, one inside the other: of more, the inner ones, the smaller
+   pieces, offer nothing */
+enum { OFFERS = 8, OFFER_FREE = 0, OFFER_NONE = -1, LOOKS_APART = 16, PARTS_BESIDE = 4 };
+enum { HAND_OFF = 0, HAND_LOOKING, HAND_TAKEN };
+typedef struct {
+  _Atomic int64_t from, since;      /* by the worker: what is offered; when the part under way began */
+  _Atomic int hand;                 /* by the taker; HAND_TAKEN is put back by the worker, which has read it */
+  pa_task *t;                       /* the chunk */
+  const pa_dpar_for_args *a;        /* its loop's arguments, where it is the loop's first chunk (kind 3); else NULL */
+  int64_t last;                     /* the chunk's last iteration */
+  int64_t first, control;           /* its first one, and the control value of that */
+} __attribute__((aligned(128))) pa_offer;
+static pa_offer *offers = NULL;             /* OFFERS for each worker */
+static int offers_fence = 0;                /* the worker's side has a fence of its own: the system has no membarrier */
+static _Atomic int loops_asleep = 0;        /* it sleeps until a loop begins */
+static sem_t loops_wake;
+static _Atomic int64_t loops_beside = 0, rests_beside = 0;   /* loops cut beside their first iterations, rests of chunks taken: for the report */
+static int watch_loops(void);
+#ifdef PA_OFFER_AT   /* tests/native/offer_test.c: the points of the race, where it stops a thread */
+#define OFFER_TEST 1
+extern void PA_OFFER_AT(int point);
+void pa_x_test_offers_taken(int64_t *loops, int64_t *rests) { *loops = atomic_load(&loops_beside); *rests = atomic_load(&rests_beside); }
+#else
+#define PA_OFFER_AT(point) ((void)0)
+#endif
+enum { AT_OFFERED = 1, AT_BACK, AT_WAITING, AT_LATE, AT_LOOKING, AT_DECIDED, AT_SLEEPY, AT_ASLEEP, AT_REFUSED, AT_WOKEN, AT_MAKING, AT_CHILD, AT_COLLECTS, AT_TAKES, AT_NOTED };
+static void offers_init(void) {   /* at the pool's start */
+  if (nworkers == 1) return;
+  late_ns = env_int("PA68_LATE_NS", 50000);
+  /* on pages of their own: beside a line that all workers write, a worker's own is taken away again and again by processors
+     that fetch neighbours ahead (90 ns a part with 32 workers) */
+  size_t size = ((size_t)nworkers * OFFERS * sizeof *offers + 4095) & ~(size_t)4095;
+  if (late_ns <= 0 || posix_memalign((void **)&offers, 4096, size) != 0) { late_ns = 0; return; }
+  memset(offers, 0, size); sem_init(&loops_wake, 0, 0);
+  /* asked for here, where the program has one thread: with several the system waits until every processor has passed a point
+     of rest, tens of milliseconds, and so does the end of a program that ends meanwhile */
+  offers_fence = syscall(SYS_membarrier, MEMBARRIER_CMD_REGISTER_PRIVATE_EXPEDITED, 0, 0) != 0;
+}
+static inline void offers_order(void) {   /* between the worker's store and its load: the compiler keeps them in order; the processor does by the taker's doing */
+  atomic_signal_fence(memory_order_seq_cst);
+  if (offers_fence) atomic_thread_fence(memory_order_seq_cst);
+}
+static pa_offer *offer_open(pa_task *t, const pa_dpar_for_args *a) {   /* for chunk t before its first part; NULL: nothing will be offered */
+  if (late_ns <= 0 || offers_open == OFFERS) return NULL;
+  int there = atomic_load_explicit(&loops_watched, memory_order_relaxed);
+  if (there != 1 && (there < 0 || !watch_loops())) return NULL;
+  pa_offer *o = &offers[(int64_t)pa_worker * OFFERS + offers_open++];
+  o->t = t; o->a = a; o->first = t->index; o->control = t->control;
+  return o;
+}
+/* A thread has from the one that makes it the signals it holds back, the processors it may use, the way it is scheduled and how it rounds.
+   The workers that the taker makes are to have those of the program's thread, as if that had made them.  So that thread notes
+   them itself, while there are no workers, where it begins a loop that lies in no other, and in no callback.  The taker
+   does not ask the system for them when it makes the workers: that is in the middle of an iteration, and a C function may have
+   the thread otherwise for its own time.  system holds SIGCHLD back while a command runs, the start of a program all
+   signals, a look at each processor pins the thread to one; and a function that calls the program back may hold a signal back
+   meanwhile.  Workers would keep that for good, and give it to the programs they start.
+   A note is three calls of the system, as much as a short loop: NOTES of them at once, and one in NOTE_NS from then on */
+enum { NOTES = 1000, NOTE_NS = 20000, HOW = 48 };   /* HOW: the bytes of the first form of a sched_attr; its first word is its size, 0 where the system has refused it */
+typedef struct { int there; uint32_t csr; uint16_t cw; sigset_t held; cpu_set_t may; uint32_t how[HOW / 4]; } pa_note;
+static pa_note noted;            /* the program's thread's */
+static int64_t note_due = 0;
+static __attribute__((noinline)) void note_program(int64_t now) {
+  if (cb_bound && noted.there) return;
+  if (note_due < now - (int64_t)NOTES * NOTE_NS) note_due = now - (int64_t)NOTES * NOTE_NS;
+  note_due += NOTE_NS; noted.there = 1;
+#if defined(__x86_64__)
+  noted.csr = __builtin_ia32_stmxcsr(); __asm__ volatile("fnstcw %0" : "=m"(noted.cw));
+#endif
+  pthread_sigmask(SIG_SETMASK, NULL, &noted.held);
+  if (sched_getaffinity(0, sizeof noted.may, &noted.may) != 0) CPU_ZERO(&noted.may);
+  if (syscall(SYS_sched_getattr, 0, noted.how, HOW, 0) != 0) noted.how[0] = 0;
+  PA_OFFER_AT(AT_NOTED);
+}
+static void offer_rest(pa_offer *o, int64_t from, int64_t last, int64_t since) {   /* the iterations from .. last, behind the part that begins now */
+  int began = atomic_load_explicit(&o->from, memory_order_relaxed) == OFFER_FREE;
+  if (began && offers_open == 1 && since >= note_due && !atomic_load_explicit(&threads_started, memory_order_relaxed)) note_program(since);
+  o->last = last; atomic_store_explicit(&o->since, since, memory_order_relaxed);
+  atomic_store_explicit(&o->from, from, memory_order_release);
+  if (!began) return;
+  /* the chunk's first offer: stored, then the look whether the taker sleeps, which it says before it looks at the offers
+     once more: again one of the two sees the other.  Behind it the taker stays awake while the offer is in use */
+  offers_order();
+  PA_OFFER_AT(AT_OFFERED);
+  if (atomic_load_explicit(&loops_asleep, memory_order_relaxed) && atomic_exchange(&loops_asleep, 0)) sem_post(&loops_wake);
+}
+static __attribute__((noinline)) int offer_decided(pa_offer *o) {   /* the taker was there: 1 the rest is the worker's again, 0 it is taken */
+  int hand;
+  PA_OFFER_AT(AT_WAITING);
+  for (int spins = 0; (hand = atomic_load(&o->hand)) == HAND_LOOKING; ) help_relax(&spins);
+  if (hand == HAND_OFF) return 1;   /* (decided so once: a later look finds OFFER_NONE) */
+  atomic_store(&o->hand, HAND_OFF);
+  return 0;
+}
+static inline int offer_back(pa_offer *o) {   /* behind the part: likewise */
+  PA_OFFER_AT(AT_BACK);
+  atomic_store_explicit(&o->from, OFFER_NONE, memory_order_relaxed);
+  offers_order();
+  return atomic_load_explicit(&o->hand, memory_order_acquire) == HAND_OFF ? 1 : offer_decided(o);
+}
+static void offers_end(int keep) {   /* the chunk that took the offers behind the first `keep` has ended, however it did */
+  while (offers_open > keep) {
+    pa_offer *o = &offers[(int64_t)pa_worker * OFFERS + --offers_open];
+    if (atomic_load_explicit(&o->from, memory_order_relaxed) > 0) offer_back(o);   /* (left in the middle of a part) */
+    atomic_store_explicit(&o->from, OFFER_FREE, memory_order_release);
+  }
+}
 /* the iterations of a DPAR FOR chunk.  The loop's body is compiled as a chunk routine (X18): one call of the thunk runs
    the iterations t->index to t->last in index order, the control value starting at t->control and stepping by t->by,
    each value put into its element of t->results; the routine writes the index it is at into pa_task_index, which the
@@ -1034,12 +1210,16 @@ static int64_t mark_at(const pa_group *g, int64_t k) {   /* the place in the lis
 static void run_marked(pa_task *t) {
   const pa_group *g = t->group; int64_t first = t->index, control = t->control, i = mark_at(g, first), to = mark_at(g, t->last + 1);   /* (marks i .. to - 1 are left) */
   int looks = nworkers > 1 && !g->inline_mode; int64_t batch = looks ? 1 : INT64_MAX, n = 0, done = 0, start = looks ? mem_now() : 0, part_start = start;
+  pa_offer *o = looks && to - i > 1 ? offer_open(t, NULL) : NULL;   /* (X273) the rest: the marks behind the part */
   while (i < to) {
     int64_t last = t->last, k = g->marks[i], end = k; n++;
     while (++i < to && n < batch && g->marks[i] == end + 1) end++, n++;
+    int offered = o && i < to;
+    if (offered) offer_rest(o, g->marks[i], last, part_start);
     t->index = k; t->last = end; t->control = control + (k - first) * t->by;
     t->run(t);
     t->last = last;
+    if (offered && !offer_back(o)) to = i;
     cancellation_point();
     if (n < batch || i == to) continue;
     int64_t now = mem_now(), ns = now - start; done += n;
@@ -1058,14 +1238,20 @@ static void run_chunk(pa_task *t) {
   if (t->kind == 4) { run_marked(t); return; }
   if (t->kind == 2 && !t->group->inline_mode) { run_parts(t); return; }
   if (t->kind != 3) { t->run(t); return; }
-  int64_t first = t->index, last = t->last, control = t->control, start = work_now(), batch = 1, k = first;
+  pa_offer *o = t->group->offered && t->last > t->index ? offer_open(t, t->group->offered) : NULL;   /* (X273; before the clock is read: a program's first loop makes the taker here) */
+  int64_t first = t->index, last = t->last, control = t->control, part_start = mem_now(), start = part_start - stood_still, batch = 1, k = first;
+  t->group->began = part_start;   /* (the taker's clock; the loop is measured by that of the thread's work, V8b) */
   for (;;) {
     int64_t end = last - k < batch ? last : k + batch - 1;
+    int offered = o && end < last;
+    if (offered) offer_rest(o, end + 1, last, part_start);
     t->index = k; t->last = end; t->control = control + (k - first) * t->by;
     t->run(t);
+    if (offered && !offer_back(o)) last = end;   /* the rest is cut already */
     cancellation_point();
     if (end == last) break;
-    int64_t ns = work_now() - start, done = end - first + 1, rest = last - end;
+    part_start = mem_now();
+    int64_t ns = part_start - stood_still - start, done = end - first + 1, rest = last - end;
     if (ns >= measure_ns && (double)rest * (double)ns >= 4.0 * (double)chunk_ns * (double)done) break;   /* t->last is the last one run */
     batch = ns > 0 ? done * (measure_ns / 4) / ns : 2 * done;
     batch = batch < 1 ? 1 : batch > 4096 ? 4096 : batch;
@@ -1095,50 +1281,78 @@ static int64_t batch_of(double each, int64_t n) {   /* the iterations of the nex
   int64_t batch = each > 0 ? (int64_t)((double)(chunk_ns / 4) / each) : 2 * n;
   return batch < 1 ? 1 : batch > 4096 ? 4096 : batch;
 }
-/* (X273) a chunk remembers the part split from it, until its worker has seen to it (run_popped); the last one alone: a chunk is
-   split only while nothing of its loop is queued (wanted), so what was split from it before has been taken by then.  In a field
-   that a chunk has no other use for (its results go into the row), a pointer for the collector like any word of the record */
-static pa_task **part_of(pa_task *t) { return (pa_task **)&t->value; }
-static void split_at(pa_task *t, int64_t mid, int64_t control) {   /* the iterations up to mid - 1 stay, those from mid (its control value given) go */
-  pa_group *g = t->group; int64_t last = t->last;
-  if (atomic_load(&g->ntasks) >= g->cap) return;
-  pa_task *n = new_task(t->kind, t->run, t->env, t->args, 0, t->node);   /* (a sibling of t, not its child) */
-  n->parent = t->parent; n->of_run = t->of_run; n->owner = t->owner; n->env_seed = g->env_seed;
+/* a chunk of t's group for the iterations first .. last, the control value of the first given: a sibling of t, not its
+   child, as old as t, by whatever thread it is made */
+static pa_task *beside(const pa_task *t, int kind, int64_t first, int64_t last, int64_t control) {
+  pa_task *n = new_task(kind, t->run, t->env, t->args, 0, t->node);
+  n->parent = t->parent; n->of_run = t->of_run; n->owner = t->owner; n->env_seed = t->group->env_seed;
   n->flags = (n->flags & ~PA_TASK_INCB) | (t->flags & PA_TASK_INCB);   /* (X215, the first review's F5) where t was made inside its creator's callback, so was n */
   place_task(n);   /* (X206) among the parents it was given */
-  n->group = g; n->index = n->at = mid; n->last = last; n->control = control; n->by = t->by; n->es = t->es; n->results = t->results;
+  n->group = t->group; n->index = n->at = first; n->last = last; n->control = control; n->by = t->by; n->es = t->es; n->results = t->results;
+  n->seq = t->seq;
+  return n;
+}
+/* (X273) a chunk remembers the parts split from it, until its worker has seen to them (run_popped); the last ones alone: a chunk is
+   split only while nothing of its loop is queued (wanted, rest_taken), so what was split from it before has been taken by then.
+   The part with the least index, and at each the next one of those that were made at once, in fields that a chunk has no
+   other use for (its results go into the row, and it has no scope of its own), pointers for the collector like any word of the record */
+static pa_task **part_of(pa_task *t) { return (pa_task **)&t->value; }
+static pa_task **beside_of(pa_task *t) { return (pa_task **)&t->scope; }
+/* the k chunks n[0 ..] made beside t become t's group's, and are queued, n[k - 1] the newest.  0 where the group's outcome
+   is fixed, t is to stop or the tables have no room.  Room is an entry nobody has had; and (again) where there is
+   none, one whose task has ended: nothing asks of such an entry any more.  A chunk that its own worker splits does without:
+   that bounds how often a loop is split, and what is not split is done all the same; behind an iteration that goes on
+   the rest would wait for it */
+static int join_group(pa_task *t, pa_task *const *n, int k, int again) {
+  pa_group *g = t->group;
   lock();
-  int ok = !__atomic_load_n(&g->fixed, __ATOMIC_ACQUIRE) && !stops(t) && atomic_load(&g->ntasks) < g->cap;
+  int64_t at[PARTS_BESIDE]; int found = 0;
+  if (!__atomic_load_n(&g->fixed, __ATOMIC_ACQUIRE) && !stops(t)) {
+    for (; found < k && g->used + found < g->cap; found++) at[found] = g->used + found;
+    if (again) for (int64_t looks = 0; found < k && looks < g->used; looks++, g->next = g->next + 1 < g->used ? g->next + 1 : 0) if (atomic_load(&g->task_done[g->next])) at[found++] = g->next;
+  }
+  int ok = found == k;
   if (ok) {
-    int64_t c = atomic_load(&g->ntasks);
-    n->tasknum = c; __atomic_store_n(&g->task_first[c], mid, __ATOMIC_RELEASE); atomic_store(&g->task_done[c], 0); __atomic_store_n(&g->tasks[c], n, __ATOMIC_RELEASE);
-    atomic_fetch_add(&g->refs, 1); atomic_store(&g->ntasks, c + 1);
+    for (int j = 0; j < k; j++) {
+      int64_t c = at[j]; if (c >= g->used) g->used = c + 1;
+      n[j]->tasknum = c; __atomic_store_n(&g->task_first[c], n[j]->index, __ATOMIC_RELEASE); atomic_store(&g->task_done[c], 0); __atomic_store_n(&g->tasks[c], n[j], __ATOMIC_RELEASE);
+    }
+    atomic_fetch_add(&g->refs, k); atomic_fetch_add(&g->ntasks, k);
   }
   unlock();
-  if (!ok) return;
-  t->last = mid - 1;
-  queues[pa_worker].splits++;
-  /* on the queue of the loop's creator, where its join takes it as it takes the other chunks, as old as the chunk it
-     was split from; the joiner is woken if it sleeps there.  On the splitter's own queue a part could lie under the
-     chunks of a loop nested in this one while the splitter waits at that loop's join (which takes nothing else from
-     its own queue), out of the sight of this loop's joiner (which looks at the newest entries of other queues only):
-     kept back until the splitter's chunk ends, the time the split was to save */
-  n->seq = t->seq; *part_of(t) = n;
-  queue_push_on(&queues[g->home], n);
-  int joiner = atomic_load(sleeper_of(n->parent)) > 0;
-  if (joiner) { lock(); joiner = wake_sleeper(n->parent, 1); unlock(); }
-  if (!joiner) wake_for(n);
+  if (!ok) return 0;
+  for (int j = 0; j < k; j++) *beside_of(n[j]) = j > 0 ? n[j - 1] : NULL;
+  *part_of(t) = n[k - 1];   /* (its worker reads them behind the chunk, which does not end while the taker is here) */
+  /* on the queue of the loop's creator, where its join takes them as it takes the other chunks; the joiner is woken if it
+     sleeps there.  On the splitter's own queue a part could lie under the chunks of a loop nested in this one while the
+     splitter waits at that loop's join (which takes nothing else from its own queue), out of the sight of this loop's
+     joiner (which looks at the newest entries of other queues only): kept back until the splitter's chunk ends, the time
+     the split was to save */
+  for (int j = 0; j < k; j++) queue_push_on(&queues[g->home], n[j]);
+  int joiner = atomic_load(sleeper_of(t->parent)) > 0;
+  if (joiner) { lock(); joiner = wake_sleeper(t->parent, 1); unlock(); }
+  if (!joiner) wake_for(n[k - 1]);   /* (the joiner takes one, and hands the search for the others on) */
+  return 1;
+}
+static void split_at(pa_task *t, int64_t mid, int64_t control) {   /* the iterations up to mid - 1 stay, those from mid (its control value given) go */
+  if (__atomic_load_n(&t->group->used, __ATOMIC_RELAXED) >= t->group->cap) return;
+  pa_task *n = beside(t, t->kind, mid, t->last, control);
+  if (join_group(t, &n, 1, 0)) { t->last = mid - 1; queues[pa_worker].splits++; }
 }
 static int hungry(void) { return atomic_load(&nidle) > 0 || atomic_load(&nsearching) > 0 || atomic_load(&nsleepers) > 0; }   /* (a sleeper at the loop's join takes the part: wake_for wakes it) */
 /* (X273) and something is to be split for it: not while the loop has chunks queued, which it takes first.  Chunks split at a loop's
    start, while the workers came one after the other, filled the tables, and at its end, where it matters, none could be split */
 static int wanted(const pa_group *g) { return atomic_load_explicit(&((pa_group *)g)->queued, memory_order_relaxed) == 0 && hungry(); }
 static void run_parts(pa_task *t) {
+  pa_offer *o = t->last > t->index ? offer_open(t, NULL) : NULL;   /* (X273) */
   int64_t first = t->index, control = t->control, k = first, batch = 1, done = 0, start = mem_now(), part_start = start;
   for (;;) {
     int64_t last = t->last, end = last - k < batch ? last : k + batch - 1;
+    int offered = o && end < last;
+    if (offered) offer_rest(o, end + 1, last, part_start);
     t->index = k; t->last = end; t->control = control + (k - first) * t->by;
     t->run(t);
+    if (offered && !offer_back(o)) last = end;   /* others have the rest */
     t->last = last;
     cancellation_point();
     if (end == last) break;
@@ -1196,7 +1410,7 @@ static int run_task(pa_task *t) {   /* yields 0 it ended, 1 it failed, 2 it was 
   char saved_path[saved_len + 1]; memcpy(saved_path, pa_task_path, (size_t)saved_len + 1);
   int saved_base = pa_task_index_base; int64_t saved_index = pa_task_index; pa_task_index_base = 0;
   jmp_buf saved_jb; memcpy(&saved_jb, &pa_task_jb, sizeof(jmp_buf));
-  pa_group *saved_open = open_group; open_group = NULL;
+  pa_group *saved_open = open_group; open_group = NULL; int saved_offers = offers_open;
   t->below = (pa_task *)((uintptr_t)saved_task | PA_HIDDEN); t->frame_base = saved_frame; t->ds_mark = saved_ds; __atomic_store_n(&t->worker, (int32_t)pa_worker, __ATOMIC_RELEASE);
   int inplace = t->kind == 0 && (t->flags & PA_TASK_INPLACE);   /* (X160) */
   pa_task *saved_ip = ip_here;   /* (X206) the runs in place of this chain, and their deepest awaiter */
@@ -1216,6 +1430,7 @@ static int run_task(pa_task *t) {   /* yields 0 it ended, 1 it failed, 2 it was 
   case 3: stack_landing(); free_failure(t->failure); t->failure = stack_failure(); failed = 1; if (t->kind >= 2) t->at = pa_task_index; atomic_fetch_add(&stacks_ended, 1); break;   /* (X203b) its stack ended (stack_fault, room_check) */
   default: failed = 2; break;  /* cancelled at a poll: no outcome */
   }
+  if (offers_open > saved_offers) offers_end(saved_offers);   /* (X273) before anything reads the group's tables */
   pa_cur_task = saved_task; fine_task = NULL; pa_gc_frame_top = saved_frame; pa_ds_top = saved_ds;   /* (X206: fine_task) */
   if (!saved_task && !main_serves) cb_turn_back();   /* (the second review's F5) the main thread serves again: what its tasks' polls let down */
   memcpy(pa_task_path, saved_path, (size_t)saved_len + 1); pa_task_path_len = saved_len; pa_task_index_base = saved_base; pa_task_index = saved_index;
@@ -1587,9 +1802,16 @@ void pa_x_long_copy(void *dst, const void *src, size_t n) {   /* n bytes; the ra
    and loads second on both sides, so one side sees the other and no wake-up is lost. */
 static void *worker_main(void *arg);
 static void start_watcher_if_wanted(void);   /* (X158, below) */
-static void start_threads(void) {   /* under mu, once */
-  pa68_gc_multi();
-  threads = (pthread_t *)calloc((size_t)nworkers, sizeof *threads); threads[0] = pthread_self();
+static sigset_t workers_mask; static int mask_given = 0;   /* (X273) the signals the workers hold back, where the taker has made them */
+static void fork_before(void); static void fork_behind(void); static void fork_child(void);
+static void many_threads(void) {   /* (X273) by the main thread, while it is alone: from here on its allocations lock and its collections stop the world */
+  static int hooked = 0;
+  if (!hooked) { hooked = 1; pthread_atfork(fork_before, fork_behind, fork_child); }   /* (behind the allocator's: pa_init makes the collector first) */
+  if (!world_many) { pa68_gc_multi(); world_many = 1; }
+}
+static void start_threads(void) {   /* under mu, once: by the main thread, or by the one that looks at the loops (X273), no collection being under way */
+  many_threads(); mask_given = pa_worker == nworkers;   /* (X273: the taker's number) */
+  threads = (pthread_t *)calloc((size_t)nworkers, sizeof *threads); threads[0] = main_thread;
   pthread_attr_t attr; pthread_attr_init(&attr); pthread_attr_setstacksize(&attr, task_stack); pthread_attr_setguardsize(&attr, STACK_GUARD);   /* (X210) */
   for (int w = 1; w < nworkers; w++) {
     if (pthread_create(&threads[w], &attr, worker_main, (void *)(intptr_t)w) == 0) { pthread_detach(threads[w]); active++; }
@@ -1601,7 +1823,6 @@ static void start_threads(void) {   /* under mu, once */
                                   start of that future up, and an idle worker took the oldest task late at 128 workers) */
 }
 static void ensure_threads(void) { if (!atomic_load(&threads_started)) { lock(); if (!atomic_load(&threads_started)) start_threads(); unlock(); } }
-static __thread int64_t push_seq = 0;   /* counts what this worker queues: the stamps of its tasks */
 static void queue_changed(pa_queue *q) {   /* under its lock, after every change: what others see without it */
   atomic_store_explicit(&q->oldest_seq, q->bottom > q->top ? q->buf[q->top]->seq : INT64_MAX, memory_order_relaxed);   /* (a hint for the order of two looks, take_older: no wake-up hangs on it, so no ordered store) */
   atomic_store(&q->newest, q->bottom > q->top ? q->buf[q->bottom - 1] : NULL);
@@ -1624,7 +1845,8 @@ static int64_t queue_sweep(pa_queue *q) {
 /* onto this worker's queue: a future onto the one for futures, a child of a group onto the other.
    The order of a queue: the groups lie in it as its worker has begun them, one inside the other, the innermost newest, and
    the children of one group side by side.  A worker queues for the innermost group it has open: what it has begun inside
-   that one has been joined, and nothing of it is queued.  (X273) What others put there, the parts split from a loop's chunks, has the stamp of the chunk it was made beside,
+   that one has been joined, and nothing of it is queued.  (X273) What others put there, the parts split from a loop's chunks
+   and the chunks of a loop that is cut beside its first iterations, has the stamp of the chunk it was made beside,
    so it goes under whatever this worker has queued since.  (On top of it a part lay between two units of a DPAR begun
    inside the loop, or hid the chunks of a loop nested there from the workers whose waits need them: take_needed looks at
    the newest.)  Among the children of a group the least index is the newest as a rule: a DPAR FOR queues its chunks from
@@ -1661,6 +1883,7 @@ static pa_task *take_oldest(pa_queue *q) {   /* for an idle worker: any task, th
   if (atomic_load(&q->count) == 0) return NULL;
   pthread_mutex_lock(&q->mu);
   pa_task *t = q->bottom > q->top ? queue_remove(q, q->top) : NULL;
+  if (t) PA_OFFER_AT(AT_TAKES);
   pthread_mutex_unlock(&q->mu);
   return t;
 }
@@ -1680,6 +1903,21 @@ static pa_task *take_child(pa_group *g) {
   if (t) q->own++;
   return t;
 }
+#ifdef OFFER_TEST   /* tests/native/offer_test.c, in a world of one worker: what[k] = { 0 a child of the group is taken, else its kind and it is queued; the group; its index; its stamp };
+   behind each step the queue's groups, the oldest entry first (into out, a row of n; -1 the end), and the index taken (0: none) */
+void pa_x_test_queue(int64_t (*what)[4], int n, int groups, int64_t *taken, int64_t *out) {
+  pa_group *g = (pa_group *)calloc((size_t)groups, sizeof *g); pa_task *t = (pa_task *)calloc((size_t)n, sizeof *t); pa_queue *q = &queues[pa_worker];
+  for (int k = 0; k < n; k++) {
+    pa_group *h = &g[what[k][1]]; taken[k] = 0;
+    if (what[k][0]) { t[k].kind = (int32_t)what[k][0]; t[k].group = h; t[k].index = what[k][2]; t[k].seq = what[k][3]; queue_push_on(q, &t[k]); }
+    else { pa_task *x = take_child(h); if (x) taken[k] = x->index; }
+    int64_t m = 0; for (int64_t i = q->top; i < q->bottom; i++) out[k * (n + 1) + m++] = q->buf[i]->group - g; out[k * (n + 1) + m] = -1;
+  }
+  for (int k = 0; k < groups; k++) while (take_child(&g[k])) ;
+  free(g); free(t);
+}
+int pa_x_test_many(void) { return world_many; }
+#endif
 /* (X273) part n of a chunk that this worker has run, out of the queue of worker `home`; 0 where another has taken it */
 static int take_part(int home, pa_task *n) {
   pa_queue *q = &queues[home]; int64_t i;
@@ -1867,15 +2105,17 @@ static int run_popped(pa_task *t) {   /* yields 1 when it has started a future (
     else if (cancelled(t)) complete(t, 2);
     else { t->flags &= ~PA_TASK_INPLACE; started = 1; spec_begin(); run_task(t); spec_end(); }   /* (a future here is one an idle worker found: run_popped takes no future at a join or an await) */
   } else {
-    /* a child; and behind a chunk (X273) the part split from it, where nobody has begun it, before this worker
+    /* a child; and behind a chunk (X273) the parts split from it that nobody has begun, the least index first, before this worker
        looks for anything else (the rules above, at the queues) */
-    int home = t->group->home, chunk = t->kind != 1;   /* (behind a task its group may be gone) */
+    int home = t->group->home, chunk = t->kind != 1, part = 0;   /* (behind a task its group may be gone) */
     for (;;) {
       int failed = 2;
       if (__atomic_load_n(&t->group->fixed, __ATOMIC_ACQUIRE) || cancelled(t)) complete(t, 2); else failed = run_task(t);
       if (!chunk || failed) break;
-      t = *part_of(t);   /* (the records are there: this worker has not parked since) */
-      if (!t || !take_part(home, t)) break;
+      pa_task *n = *part_of(t) ? *part_of(t) : part ? *beside_of(t) : NULL;   /* (the records are there: this worker has not parked since) */
+      while (n && !take_part(home, n)) n = *beside_of(n);
+      if (!n) break;
+      t = n; part = 1;
     }
   }
   atomic_fetch_sub(&queues[pa_worker].running, 1);
@@ -1892,6 +2132,7 @@ static int cycle_through_me(pa_task *f);
    after that.  Yields a task to run, if one turned up.  A cycle of awaits through sleeping workers that closes here
    is the deadlock failure of 5.9 */
 static pa_task *sleep_at(pa_task *me, pa_group *g, pa_fut *f, const pa_task *root, int64_t node) {
+  if (is_child) left_alone();
   int w = pa_worker, deadlock = 0; pa_task *t = NULL; int32_t sign;
   /* what is waited for is being run by another worker and may end, or queue a task for this one, within less than a
      sleep and a wake-up cost (pairs of tasks of a microsecond: half the time of a sleep at every join) */
@@ -1928,7 +2169,7 @@ static pa_task *sleep_at(pa_task *me, pa_group *g, pa_fut *f, const pa_task *roo
   atomic_store_explicit(&sleeping_on[w], (pa_task *)NULL, memory_order_release);   /* (X206) after the announcement is withdrawn */
   atomic_store_explicit(&await_of[w], (pa_task *)NULL, memory_order_release);
   if (sign < 0 && woken_to_search[w]) {   /* (X273) woken for a queued task: it takes one, if its wait is not over, and hands the search on in any case */
-    woken_to_search[w] = 0;
+    woken_to_search[w] = 0; PA_OFFER_AT(AT_WOKEN);
     if (!t && !(f && stops(me))) t = look_for(g, root, 1);
     hand_on();
   }
@@ -1947,6 +2188,7 @@ static pa_task *search(void) {   /* an idle worker looks for a task for search_n
   return t;
 }
 static void *worker_main(void *arg) {
+  if (mask_given) pthread_sigmask(SIG_SETMASK, &workers_mask, NULL);
   pa_worker = (int)(intptr_t)arg; alt_stack(); note_own_stack(0);   /* (X203) */
   pa68_gc_thread_known();   /* (X229) a worker stops wherever the world is stopped: it may allocate */
   size_t ds = (size_t)1 << 30;   /* the worker's data stack: lazily mapped zero pages, like the main thread's (pa_init) */
@@ -1954,6 +2196,7 @@ static void *worker_main(void *arg) {
   pa_env_counter = 0; pa_gc_frame_top = NULL; set_path("main");
   int searching = 0;   /* this worker is counted in nsearching */
   for (;;) {
+    if (is_child) left_alone();
     pa_task *t = find_any();
     if (!t) {
       if (!searching) { searching = 1; atomic_fetch_add(&nsearching, 1); }
@@ -2031,6 +2274,7 @@ static void mark_owner(const pa_owner *o) { for (int64_t k = o->first; k < o->fi
 static int by_owner(const void *a, const void *b) { uintptr_t x = (uintptr_t)((const pa_part *)a)->owner, y = (uintptr_t)((const pa_part *)b)->owner; return x < y ? -1 : x > y; }
 static void doom_unreached(pa_task *t) { __atomic_store_n(&t->doomed, (int64_t)1, __ATOMIC_RELEASE); }
 void pa_x_pool_collect(void (*scan)(const char *, const char *)) {
+  PA_OFFER_AT(AT_COLLECTS);
   scan_frames = scan; nparts = 0; nowners = 0;
   int nw = threads_started ? nworkers : 1;
   for (int w = 0; w < nw; w++) {   /* the chains */
@@ -2105,7 +2349,7 @@ void pa_x_pool_collect(void (*scan)(const char *, const char *)) {
 __attribute__((destructor)) static void pool_report(void) {
   if (!pool_verbose || !queues) return;
   int64_t queued = 0, own = 0, taken = 0, below = 0, si = 0, sb = 0, at_work = 0, loops = 0, cut = 0, futures_idle = 0, splits = 0, walked = 0;
-  for (int w = 0; w < nworkers; w++) {
+  for (int w = 0; w <= nworkers; w++) {   /* (X273: the last is the record of the thread that looks at the loops) */
     const pa_queue *q = &queues[w];
     queued += q->queued + fqueues[w].queued; own += q->own; taken += q->taken; below += q->below; si += q->sleeps_idle; sb += q->sleeps_blocked;
     loops += q->loops; cut += q->loops_cut; futures_idle += q->futures_idle; splits += q->splits; walked += q->walked + (w == pa_worker ? walked_here : 0);   /* (the other threads' last thousand are not counted) */
@@ -2129,14 +2373,16 @@ __attribute__((destructor)) static void pool_report(void) {
   pa_append_cstr(line, sizeof line, "; parts of futures' computations "); pa_append_int(line, sizeof line, atomic_load(&parts_sorted));
   pa_append_cstr(line, sizeof line, "; chunks split "); pa_append_int(line, sizeof line, splits);
   pa_append_cstr(line, sizeof line, "; stacks ended in tasks "); pa_append_int(line, sizeof line, atomic_load(&stacks_ended));   /* (X203b) */
-  pa_append_cstr(line, sizeof line, "; steps over chains of task records "); pa_append_int(line, sizeof line, walked); pa_append_cstr(line, sizeof line, "\n");   /* (X206) */
+  pa_append_cstr(line, sizeof line, "; steps over chains of task records "); pa_append_int(line, sizeof line, walked);   /* (X206) */
+  pa_append_cstr(line, sizeof line, "; loops cut beside their first iterations "); pa_append_int(line, sizeof line, atomic_load(&loops_beside));   /* (X273) */
+  pa_append_cstr(line, sizeof line, "; rests of chunks taken "); pa_append_int(line, sizeof line, atomic_load(&rests_beside)); pa_append_cstr(line, sizeof line, "\n");
   pa68_sys_write(2, (const uint8_t *)line, strlen(line));
 }
 
 /* ---- groups: DPAR and DPAR FOR ---- */
 static pa_group *new_group(const char *kind, int64_t node, int64_t n, int64_t ntasks) {
   pa_group *g = (pa_group *)calloc(1, sizeof *g);
-  g->n = n; g->ntasks = ntasks; g->cap = ntasks; g->task_done = (_Atomic uint8_t *)calloc((size_t)ntasks, 1); g->task_first = (int64_t *)calloc((size_t)ntasks, sizeof(int64_t));
+  g->n = n; g->ntasks = g->used = g->cap = ntasks; g->task_done = (_Atomic uint8_t *)calloc((size_t)ntasks, 1); g->task_first = (int64_t *)calloc((size_t)ntasks, sizeof(int64_t));
   g->tasks = (pa_task **)calloc((size_t)ntasks, sizeof *g->tasks);
   g->path = copy_path(); g->kind = kind; g->node = node; g->env_seed = pa_env_counter;
   g->inline_mode = nworkers == 1; g->refs = ntasks + 1; g->home = pa_worker;
@@ -2147,7 +2393,7 @@ pa_group *pa_x_group_begin(const char *kind, int64_t node, int64_t n) { room_che
 static int outcome_fixed(pa_group *g) {   /* under mu: a child failed and every child before the least failing index has terminated (5.11.2) */
   int64_t failed = atomic_load(&g->failed);
   if (failed == 0) return 0;
-  for (int64_t k = 0; k < g->ntasks; k++) if (__atomic_load_n(&g->task_first[k], __ATOMIC_ACQUIRE) < failed && !atomic_load(&g->task_done[k])) return 0;   /* (a task not created yet has first index 0 and is not done) */
+  for (int64_t k = 0; k < g->used; k++) if (__atomic_load_n(&g->task_first[k], __ATOMIC_ACQUIRE) < failed && !atomic_load(&g->task_done[k])) return 0;   /* (a task not created yet has first index 0 and is not done) */
   return 1;
 }
 /* under mu: the tasks of g that begin after index `after` and have not ended are marked cancelled, and whoever sleeps
@@ -2155,7 +2401,7 @@ static int outcome_fixed(pa_group *g) {   /* under mu: a child failed and every 
 static void doom(pa_group *g, int64_t after) {
   marks_add(atomic_load(&dooms) + 2, g->depth, 1);   /* (X206) the group's tasks, all at its depth */
   atomic_fetch_add(&dooms, 1);   /* odd while the marks are being set (cancelled) */
-  for (int64_t k = 0; k < g->ntasks; k++) {
+  for (int64_t k = 0; k < g->used; k++) {
     pa_task *t = __atomic_load_n(&g->tasks[k], __ATOMIC_ACQUIRE);
     if (t && __atomic_load_n(&g->task_first[k], __ATOMIC_ACQUIRE) > after && !atomic_load(&g->task_done[k])) __atomic_store_n(&t->doomed, (int64_t)1, __ATOMIC_RELEASE);
   }
@@ -2239,6 +2485,9 @@ static pa_task *chunk_task(pa_group *g, const pa_dpar_for_args *a, int kind, int
    been run to its end by then and queues no task (four chunks a worker, whatever an iteration costs, made a task of
    every iteration of a short loop on many workers: 20 000 loops of 256 iterations of 50 ns took 0.27 s with one
    worker, 2 s with 16 and 18 s with 128).
+   (X273) What an iteration costs is known only behind it, so with the first one long the loop waited for it.  Therefore the
+   rest is offered while the creator is in its first iterations, and cut beside them where one goes on (offer_rest, loops_main).
+   What lies in the same part as the long iteration is not offered: the body's routine has its bounds already
    (V7b) A loop whose body a device may run (dev, an entry the native emitter wrote: plan/vec/v7_design.md 4.2) is
    measured so also with one worker where a device is attached, and the layer is asked for the rest with what an
    iteration cost the host (pa_x_vec_body): where it has computed it, the loop is done; (V8a) where it has computed it but
@@ -2270,8 +2519,8 @@ void pa_x_dpar_for_dev(pa_dpar_for_args *a, const void *dev, void *row, const vo
   else if (*(const int32_t *)dev == PA_VECBODY_PARTS && pa_x_vec_hand) dpar_for_parts(a, dev, row, desc);
   else dpar_for(a, dev, row, desc);
 }
-/* the group grows by m tasks: so far it had the one, which has ended, and nothing else holds it; room: for chunks split from
-   them (X159: run_parts) */
+/* the group grows by m tasks: so far it had the one, which has ended, or whose worker does not come to the group before the
+   rest beside it is cut (X273), and nothing else holds it; room: for chunks split from them (X159: run_parts) */
 static void grow_group(pa_group *g, int64_t m, int64_t room) {
   g->task_done = (_Atomic uint8_t *)realloc(g->task_done, (size_t)(1 + m + room)); memset(g->task_done + 1, 0, (size_t)(m + room));
   g->task_first = (int64_t *)realloc(g->task_first, (size_t)(1 + m + room) * sizeof(int64_t)); memset(g->task_first + 1, 0, (size_t)(m + room) * sizeof(int64_t));
@@ -2288,7 +2537,7 @@ static void compute_marked(pa_group *g, const pa_dpar_for_args *a, double each) 
   int64_t m = (n + chunk - 1) / chunk;
   grow_group(g, m, nworkers == 1 ? 0 : m + 8 * (int64_t)nworkers);
   for (int64_t c = 1; c <= m; c++) g->task_first[c] = g->marks[(c - 1) * chunk];   /* all of them before the first chunk can run and fail */
-  g->ntasks = 1 + m; atomic_fetch_add(&g->refs, m);
+  g->ntasks = g->used = 1 + m; atomic_fetch_add(&g->refs, m);
   if (m == 1) { run_task(chunk_task(g, a, 4, 1, g->marks[0], g->marks[n - 1])); return; }
   queues[pa_worker].loops_cut++;
   ensure_threads();
@@ -2299,6 +2548,41 @@ static void compute_marked(pa_group *g, const pa_dpar_for_args *a, double each) 
   }
   wake_for(last);
 }
+/* the iterations of a loop behind the first `from`, cut into chunks that take chunk_ns or more each, at most four a worker, by
+   what `done` iterations took (ns), and queued.  By the loop's creator behind its first chunk; or (X273) by the thread that
+   looks at the loops, while the creator is in that chunk (first), whose siblings they are */
+static void cut_rest(pa_group *g, const pa_dpar_for_args *a, const pa_task *first, int64_t from, int64_t done, int64_t ns) {
+  int64_t rest = a->count - from, chunk = rest / (4 * (int64_t)nworkers);
+  int64_t least = ns > 0 ? (int64_t)((double)chunk_ns * (double)done / (double)ns) + 1 : rest;   /* the iterations that take chunk_ns */
+  if (chunk < least) chunk = least;
+  if (chunk > rest) chunk = rest;
+  int64_t m = (rest + chunk - 1) / chunk;
+  grow_group(g, m, m + 8 * (int64_t)nworkers);
+  for (int64_t c = 1; c <= m; c++) g->task_first[c] = from + (c - 1) * chunk + 1;   /* all of them before the first chunk can run and fail */
+  g->ntasks = g->used = 1 + m; atomic_fetch_add(&g->refs, m);
+  queues[pa_worker].loops_cut++;
+  ensure_threads();
+  pa_task *last = NULL;
+  for (int64_t c = m; c >= 1; c--) {   /* from the last to the first: the first is the newest in the queue (queue_push) */
+    int64_t lo = from + (c - 1) * chunk + 1, hi = lo + chunk - 1; if (hi > a->count) hi = a->count;
+    if (!first) { last = chunk_task(g, a, 2, c, lo, hi); queue_push(last); continue; }
+    last = beside(first, 2, lo, hi, a->from + (lo - 1) * a->by); last->tasknum = c; __atomic_store_n(&g->tasks[c], last, __ATOMIC_RELEASE);
+    queue_push_on(&queues[g->home], last);
+  }
+  wake_for(last);
+}
+/* (X273) in the child of a fork: the group is given up, and the rest is one chunk of another, into the same row.  What failed in the rest
+   before the fork fails again */
+static void rest_alone(pa_group *g, const pa_dpar_for_args *a, int64_t done, int failed) {
+  while (take_child(g)) ;
+  atomic_store(&g->done, atomic_load(&g->ntasks));
+  pa_failure *f = join(g);
+  if (!failed) {
+    free_failure(f); g = new_group("DPAR FOR", a->node, a->count, 1); g->task_first[0] = done + 1;
+    run_task(chunk_task(g, a, 2, 0, done + 1, a->count)); f = join(g);
+  }
+  joined(f);
+}
 static void dpar_for(pa_dpar_for_args *a, const void *dev, void *row, const void *desc) {
   if (a->count <= 0) return;
   room_check();   /* (X203b) the creator runs the first chunk on this stack, and (V7b) the layer's offer of the rest */
@@ -2307,8 +2591,13 @@ static void dpar_for(pa_dpar_for_args *a, const void *dev, void *row, const void
   int measured = nworkers > 1 || dev;
   pa_task *first = chunk_task(g, a, measured ? 3 : 2, 0, 1, a->count);
   int64_t begun = measured ? work_now() : 0;
-  run_task(first);
-  int64_t done = first->last, rest = a->count - done;   /* (a first chunk that failed or was cancelled leaves no rest) */
+  /* (X273) A loop that a device may run offers nothing while it is measured: the layer decides by what an iteration costs
+     the host and by what is left, and with the rest given away it would never get a loop of long iterations, which are
+     those a device is for.  What it leaves to the host is offered like any chunk */
+  g->offered = dev ? NULL : a; first->seq = ++push_seq;
+  int failed = run_task(first);
+  if (g->lost) { rest_alone(g, a, first->last, failed); return; }
+  int64_t done = first->last, rest = atomic_load(&g->ntasks) > 1 ? 0 : a->count - done;   /* (a first chunk that failed or was cancelled leaves no rest; (X273) nor does one whose rest was cut beside it) */
   int64_t marked = 0;   /* (V8b) the iterations a device left to the host, computed from `begun` on */
   int64_t from = done;   /* (V7b) the iterations whose results the row holds: the host computes from + 1 to the count */
   queues[pa_worker].loops++;
@@ -2325,30 +2614,242 @@ static void dpar_for(pa_dpar_for_args *a, const void *dev, void *row, const void
     g->task_done = (_Atomic uint8_t *)realloc(g->task_done, 2); g->task_done[1] = 0;
     g->task_first = (int64_t *)realloc(g->task_first, 2 * sizeof(int64_t)); g->task_first[1] = from + 1;
     g->tasks = (pa_task **)realloc(g->tasks, 2 * sizeof *g->tasks); g->tasks[1] = NULL;
-    g->cap = 2; g->ntasks = 2; atomic_fetch_add(&g->refs, 1);
+    g->cap = 2; g->ntasks = g->used = 2; atomic_fetch_add(&g->refs, 1);
     run_task(chunk_task(g, a, 2, 1, from + 1, a->count));
     rest = 0;
   }
   if (rest > 0 && atomic_load(&g->failed) == 0 && !stops(pa_cur_task)) {
-    int64_t ns = work_now() - begun, chunk = rest / (4 * (int64_t)nworkers);
-    int64_t least = ns > 0 ? (int64_t)((double)chunk_ns * (double)done / (double)ns) + 1 : rest;   /* the iterations that take chunk_ns */
-    if (chunk < least) chunk = least;
-    if (chunk > rest) chunk = rest;
-    int64_t m = (rest + chunk - 1) / chunk;
-    grow_group(g, m, m + 8 * (int64_t)nworkers);
-    for (int64_t c = 1; c <= m; c++) g->task_first[c] = from + (c - 1) * chunk + 1;   /* all of them before the first chunk can run and fail */
-    g->ntasks = 1 + m; atomic_fetch_add(&g->refs, m);
-    queues[pa_worker].loops_cut++;
-    ensure_threads();
-    pa_task *last = NULL;
-    for (int64_t c = m; c >= 1; c--) {   /* from the last to the first: the first is the newest in the queue (queue_push) */
-      int64_t lo = from + (c - 1) * chunk + 1, hi = lo + chunk - 1; if (hi > a->count) hi = a->count;
-      last = chunk_task(g, a, 2, c, lo, hi); queue_push(last);
-    }
-    wake_for(last);
+    cut_rest(g, a, NULL, from, done, work_now() - begun);
   }
   joined(join(g));
   if (marked > 0) pa_x_vec_redone(dev, marked, work_now() - begun);
+}
+
+/* ---- (X273) the taker: the thread that looks at the offers (above, at offer_rest) ----
+   It is no worker and runs no compiled code.  While loops run it looks after late_ns, then after twice as long while it
+   finds nothing to do, up to LOOKS_APART times late_ns; where it has found something, after late_ns again; and once more
+   between, where it has seen a part that has just begun, when that would be late.  Where no loop has begun for the
+   longest of these times it sleeps, and the first offer of a chunk wakes it.  So a program of short loops wakes it once in
+   such a time at the most, and an iteration that goes on behind a pause is seen when it is late, one amid short loops
+   that much later at the most.
+   It is made with a program's first loop that has a rest.  It makes the workers where an iteration has gone on for as
+   long as that takes, late_ns for every two of them and once more (16 are there in less than a millisecond, 128 in three).
+   What it takes: from a part that has gone on for late_ns, while a worker is hungry; of a loop's first chunk the whole
+   rest, cut as its creator would cut it (cut_rest), the time so far taken as what the iterations begun cost; of another
+   chunk the whole rest, as one part for each hungry worker, four at the most: a part offers its own rest in turn, so the
+   parts multiply while workers are hungry.  A look serves no more than the hungry workers there are.
+   It allocates (the records of the chunks), so while it decides it is counted as a worker that runs: it waits until no
+   collection is under way before, and one that begins meanwhile waits for it.  It has nothing for the collector: what it
+   made is in a queue when it leaves */
+static int hungry_workers(void) { return atomic_load(&nidle) + atomic_load(&nsearching) + atomic_load(&nsleepers); }
+static int rest_taken(const pa_offer *o, int64_t from, int hungry) {   /* the offer is looked at: yields the hungry workers served; 0: the rest stays its worker's */
+  pa_task *t = o->t; pa_group *g = t->group; int64_t now = mem_now();
+  if (now - atomic_load(&o->since) < late_ns || stops(t)) return 0;   /* (another part than the one that was seen to be late) */
+  if (o->a) { cut_rest(g, o->a, t, from - 1, from - o->first, now - g->began); atomic_fetch_add(&loops_beside, 1); return hungry; }
+  if (atomic_load(&g->queued) > 0) return 0;   /* (as in wanted: what the loop has queued is taken first) */
+  int marked = t->kind == 4;   /* (V8a) its iterations are those of the group's list */
+  int64_t lo = marked ? mark_at(g, from) : from, hi = marked ? mark_at(g, o->last + 1) : o->last + 1, n = hi - lo, k = hungry < PARTS_BESIDE ? hungry : PARTS_BESIDE;
+  if (k > n) k = n;
+  pa_task *parts[PARTS_BESIDE];
+  for (int64_t j = 0; j < k; j++) {   /* from the last to the first, as they are queued */
+    int64_t p = lo + n * (k - 1 - j) / k, q = lo + n * (k - j) / k - 1, i = marked ? g->marks[p] : p;
+    parts[j] = beside(t, t->kind, i, marked ? g->marks[q] : q, o->control + (i - o->first) * t->by);
+  }
+  if (!join_group(t, parts, (int)k, 1)) return 0;
+  atomic_fetch_add(&rests_beside, 1);
+  return (int)k;
+}
+/* ---- a fork ----
+   The child has the thread that forks alone, and every lock as it was.  So the thread takes each that a thread of the
+   pool may hold, in one order, and waits for nothing that may wait for it, whether it is active or not:
+
+     1 loops_mu.  It is held by the taker while it decides (counted as active; it takes 2, 3 and 4), and by another thread
+       from here to the end of its fork
+     2 mu, and with it the end of a collection that runs.  Only a thread that is not active meets one (the main thread, in a
+       call marked BLOCKING); it needs 2, 3 and 4, never 1.  A collection that is wanted is not waited for: it waits
+       for every active thread to stop, and one of these may wait for this thread, to fork itself or for what the
+       function does behind the fork.  It does not begin before mu is let go
+     3 every queue's lock, one after the other, and cb_mu: nobody waits for anything with one of them
+     4 the allocator's lock, by its own handler, which comes behind this one (it was there first: many_threads) and waits
+       for the end of a collection that runs, too: a thread of a C library, or one that makes a constituent's
+       call, comes here from 1
+
+   In the child the program's text goes on where the thread was running it.  Where workers had been made, it is a program with
+   one worker, whose pool is as at the start but for what is the thread's own (pool_of_one): nothing is offered, queued
+   for others or looked for elsewhere.  A loop in whose first iterations the thread forked, with the rest taken, is
+   computed on by it (rest_alone).  What only another thread could bring is not waited for: the process ends
+   (left_alone).  A worker's child ends so behind its task, and collects nothing before, for what the task was given
+   lies with threads that are gone.  Where no worker had been made, the child is what the program was, with all its
+   workers to come; it makes a taker of its own.  (A program that goes into the background before it computes is such a child) */
+static pthread_mutex_t loops_mu = PTHREAD_MUTEX_INITIALIZER;
+static pthread_mutex_t cb_mu; typedef struct pa_helper pa_helper; static pa_helper *free_helpers;   /* (below) */
+static int runs_text(void) { return on_main_thread || pa_worker > 0; }
+static void fork_before(void) {
+  pthread_mutex_lock(&loops_mu); if (!runs_text()) return;
+  lock(); while (collecting && active <= 1) pthread_cond_wait(&gc_cv, &mu);
+  for (int w = 0; w < nworkers; w++) { pthread_mutex_lock(&queues[w].mu); pthread_mutex_lock(&fqueues[w].mu); }
+  pthread_mutex_lock(&cb_mu);
+}
+static void fork_behind(void) {
+  if (runs_text()) {
+    pthread_mutex_unlock(&cb_mu); for (int w = 0; w < nworkers; w++) { pthread_mutex_unlock(&queues[w].mu); pthread_mutex_unlock(&fqueues[w].mu); }
+    unlock();
+  }
+  pthread_mutex_unlock(&loops_mu);
+}
+static void pool_of_one(void) {   /* every table and count as at the pool's start, but for the thread's own queues, the future it runs in place, and the look it owes */
+  int me = pa_worker, owe = atomic_load(&owes[me]); size_t n = (size_t)nworkers; pa_task *top = atomic_load(&ip_tops[me]);
+  memset(idle, 0, n); memset(woken_to_search, 0, n); memset((void *)looking, 0, n); memset(help_called, 0, n); memset((void *)owes, 0, n); memset(roots, 0, n * sizeof *roots);
+  memset(waits_on, 0, n * sizeof *waits_on); memset(sleeping, 0, n * sizeof *sleeping); memset((void *)sleeping_on, 0, n * sizeof *sleeping_on);
+  memset((void *)await_of, 0, n * sizeof *await_of); memset((void *)ip_tops, 0, n * sizeof *ip_tops);
+  atomic_store(&ip_tops[me], top); atomic_store(&owes[me], owe); owed = owe;
+  atomic_store(&nidle, 0); atomic_store(&nlooking, 0); atomic_store(&nsearching, 0); atomic_store(&nsleepers, 0); atomic_store(&nawaiting, 0);
+  atomic_store(&help_busy, 0); free_helpers = NULL; atomic_store(&pa_calls_beside, 0);
+  for (int w = 0; w < (int)n; w++) if (w != me) for (int k = 0; k < 2; k++) {
+    pa_queue *q = k ? &fqueues[w] : &queues[w]; q->top = q->bottom = 0; queue_changed(q); atomic_store(&q->running, 0); atomic_store(&q->spec, 0);
+  }
+  nworkers = 1; is_child = 1;
+}
+static void fork_child(void) {
+  if (!runs_text()) { fork_behind(); return; }
+  for (int k = 0; k < offers_open; k++) { pa_offer *o = &offers[(int64_t)pa_worker * OFFERS + k]; if (o->a && atomic_load(&o->hand) == HAND_TAKEN) o->t->group->lost = 1; }
+  active = !(on_main_thread && parked_for_call); atomic_store(&collecting, 0); pthread_cond_init(&gc_cv, NULL);
+  fork_behind();
+  PA_OFFER_AT(AT_CHILD);
+  if (atomic_load(&threads_started)) pool_of_one(); else if (atomic_load(&loops_watched) > 0) atomic_store(&loops_watched, 0);
+}
+#ifdef OFFER_TEST   /* tests/native/offer_test.c.  tables: a bit for each table and count of a pool of n workers that is not as at its start, but for what is this thread's own; dirty: every
+   one of them made so, in a child before pool_of_one */
+#define TABLES(DO) DO (idle[w], 1) DO (woken_to_search[w], 1) DO (looking[w], 1) DO (help_called[w], 1) DO (owes[w], 1) DO (roots[w].frame_top, &main_task) DO (roots[w].ds_base, (char *)&main_task) \
+  DO (roots[w].task, &main_task) DO (waits_on[w], &main_task) DO (sleeping[w], &main_task) DO (sleeping_on[w], &main_task) DO (await_of[w], &main_task) DO (ip_tops[w], &main_task) \
+  DO (queues[w].bottom, 1) DO (queues[w].count, 1) DO (queues[w].newest, &main_task) DO (queues[w].running, 1) DO (queues[w].spec, 1) DO (fqueues[w].bottom, 1) DO (fqueues[w].count, 1) DO (fqueues[w].newest, &main_task)
+#define COUNTS(DO) DO (nidle, 1) DO (nlooking, 1) DO (nsearching, 1) DO (nsleepers, 1) DO (nawaiting, 1) DO (help_busy, 1) DO (pa_calls_beside, 1) DO (free_helpers, (pa_helper *)&main_task)
+int64_t pa_x_test_tables(int n) {
+  int64_t bits = 0; int k = 0;
+#define ASKED(x, v) for (int w = 0; w < n; w++) if (w != pa_worker && (x)) bits |= (int64_t)1 << k; k++;
+  TABLES (ASKED)
+#undef ASKED
+#define ASKED(x, v) if (x) bits |= (int64_t)1 << k; k++;
+  COUNTS (ASKED)
+  ASKED (owed != owes[pa_worker], 0) ASKED (collecting, 0) ASKED (active != 1, 0) ASKED (nworkers != 1, 0) ASKED (!is_child, 0)
+  return bits;
+}
+void pa_x_test_dirty(int n) {
+#define MADE(x, v) for (int w = 0; w < n; w++) if (w != pa_worker) x = v;
+  TABLES (MADE)
+#undef MADE
+#define MADE(x, v) x = v;
+  COUNTS (MADE)
+  owed += n;
+}
+#endif
+/* the taker, before it makes the workers, which have it all from it: as the program's thread was where its loop began (note_program).  What is so already is not
+   set: processors that are set are a thread's own wish, which the system keeps when it gives the program more of them.  How late a
+   sleep may end is what the taker itself was made with */
+static pa_note made_as;
+static void as_the_program(void) {
+  cpu_set_t may; uint32_t how[HOW / 4];
+  workers_mask = made_as.held;
+  if (CPU_COUNT(&made_as.may) > 0 && sched_getaffinity(0, sizeof may, &may) == 0 && !CPU_EQUAL(&may, &made_as.may)) sched_setaffinity(0, sizeof may, &made_as.may);
+  if (made_as.how[0] && syscall(SYS_sched_getattr, 0, how, HOW, 0) == 0 && memcmp(how, made_as.how, HOW) != 0) syscall(SYS_sched_setattr, 0, made_as.how, 0);
+  prctl(PR_SET_TIMERSLACK, 0UL, 0UL, 0UL, 0UL);
+#if defined(__x86_64__)
+  __builtin_ia32_ldmxcsr(made_as.csr); __asm__ volatile("fldcw %0" : : "m"(made_as.cw));
+#endif
+}
+static int count_in(void) { lock(); int in = !collecting; if (in) active++; unlock(); return in; }
+static void count_out(void) { lock(); if (--active == 1 && collecting) pthread_cond_broadcast(&gc_cv); unlock(); }
+static int all_order(void) {   /* the taker's side of offers_order, for every thread; 0: the system refuses it */
+  atomic_thread_fence(memory_order_seq_cst);
+  return offers_fence || syscall(SYS_membarrier, MEMBARRIER_CMD_PRIVATE_EXPEDITED, 0, 0) == 0;
+}
+static int take_late(pa_offer *o, int hungry) {   /* yields the hungry workers served; -1 where a collection is under way: a look soon */
+  int served = 0;
+  PA_OFFER_AT(AT_LATE);
+  pthread_mutex_lock(&loops_mu);
+  if (!count_in()) { pthread_mutex_unlock(&loops_mu); return -1; }
+  atomic_store(&o->hand, HAND_LOOKING);
+  if (!all_order()) { PA_OFFER_AT(AT_REFUSED); atomic_store(&loops_watched, -1); }   /* too late is always a right answer: the rest is its worker's, and so are all that come */
+  else {
+    int64_t from = atomic_load(&o->from);
+    PA_OFFER_AT(AT_LOOKING);
+    /* (the workers first, and behind the decision, since they take milliseconds.  They are hungry when they have come: the next look) */
+    if (from > 0 && !atomic_load(&threads_started)) { atomic_store(&workers_due, 1); made_as = noted; }   /* (the program's thread is held in its part by this decision, so in its outermost loop: it notes nothing meanwhile) */
+    else if (from > 0) served = rest_taken(o, from, hungry);   /* (what is offered now: its worker may have gone on since the look) */
+  }
+  PA_OFFER_AT(AT_DECIDED);
+  atomic_store(&o->hand, served ? HAND_TAKEN : HAND_OFF);
+  if (atomic_load(&workers_due) && !atomic_load(&threads_started)) { PA_OFFER_AT(AT_MAKING); as_the_program(); ensure_threads(); prctl(PR_SET_TIMERSLACK, 1000UL, 0UL, 0UL, 0UL); served = 1; }
+  count_out(); pthread_mutex_unlock(&loops_mu);
+  return served;
+}
+enum { LOOK_DONE = 1, LOOK_USED = 2 };
+static int64_t loops_seen = 0;   /* when a loop was last seen to run */
+static int look_at_loops(int64_t *next) {   /* yields LOOK_DONE where it has done something, LOOK_USED where an offer is in use; *next: how long until a part that runs is late */
+  static int at = 0;   /* the worker whose offers are looked at first */
+  int there = atomic_load(&threads_started), hungry = there ? hungry_workers() : 1, found = 0;
+  int64_t now = mem_now(), late = there ? late_ns : late_ns * (1 + nworkers / 2);
+  *next = INT64_MAX;
+  for (int i = 0, w = at; i < nworkers; i++, w = w + 1 == nworkers ? 0 : w + 1)
+    for (int k = 0; k < OFFERS; k++) {
+      pa_offer *o = &offers[(int64_t)w * OFFERS + k];
+      int64_t from = atomic_load(&o->from), since = atomic_load_explicit(&o->since, memory_order_relaxed);
+      if (since > loops_seen) loops_seen = since;
+      if (from == OFFER_FREE) break;   /* (those behind it are for chunks inside this one: free too) */
+      found |= LOOK_USED;
+      if (from <= 0 || atomic_load(&o->hand) != HAND_OFF) continue;   /* (HAND_TAKEN: its worker is in the part still) */
+      if (now - since < late) { if (since + late - now < *next) *next = since + late - now; continue; }
+      if (hungry <= 0) continue;
+      int served = take_late(o, hungry);
+      if (served > 0) { found |= LOOK_DONE; hungry -= served; at = w; }
+      else if (served < 0 && late_ns < *next) *next = late_ns;
+    }
+  if (found) loops_seen = now;
+  return found;
+}
+static void *loops_main(void *arg) {
+  (void)arg; knows_thread = 1; pa_worker = nworkers;   /* (a record of its own behind the workers', for its counts) */
+  pa68_gc_thread_known(); prctl(PR_SET_TIMERSLACK, 1000UL, 0UL, 0UL, 0UL);
+  const int64_t longest = LOOKS_APART * late_ns;
+  int64_t wait = late_ns, next = INT64_MAX; int between = 0;   /* (the look that comes is one between two) */
+  for (;;) {
+    /* (membarrier refused: nothing more to do.  It does not end: the end of a thread gives its storage back to the allocator,
+       which may be in its mode for one thread) */
+    if (atomic_load(&loops_watched) < 0) { pause(); continue; }
+    int64_t ns = between ? next : wait; struct timespec ts = { ns / 1000000000, ns % 1000000000 }; nanosleep(&ts, NULL);
+    int found = look_at_loops(&next);
+    if (found & LOOK_DONE) wait = late_ns; else if (!between) wait = wait < longest / 2 ? 2 * wait : longest;
+    between = !between && next < wait;
+    if (found || mem_now() - loops_seen < longest) continue;
+    PA_OFFER_AT(AT_SLEEPY);
+    atomic_store(&loops_asleep, 1);
+    if (!all_order()) { atomic_store(&loops_watched, -1); continue; }
+    found = look_at_loops(&next);   /* once more, now that an offer would wake it */
+    PA_OFFER_AT(AT_ASLEEP);
+    if (!found || !atomic_exchange(&loops_asleep, 0)) while (sem_wait(&loops_wake) != 0) ;   /* (the flag taken by an offer: its call has come or comes) */
+    wait = late_ns; between = 0; loops_seen = mem_now();
+  }
+  return NULL;
+}
+static int watch_loops(void) {   /* by the first worker that has something to offer, and by the main thread behind alone_again; 0: nothing is offered */
+  lock();
+  int there = atomic_load(&loops_watched);
+  if (there == 0 || there == 2) many_threads();
+  if (there == 2) atomic_compare_exchange_strong(&loops_watched, &there, 1);
+  else if (there == 0) {
+    atomic_store(&loops_watched, 1);
+    /* a signal is the program's and comes to its threads: the taker holds all of them back.  With the program's one thread
+       holding one back, to wait for it, the taker's would be the one it comes to.  Those of faults too, which a program may wait
+       for as for any other.  The taker has none of its own that a handler would have to mend: it runs nothing of the program, and reads
+       and writes the pool's tables, the records of tasks and of loops, and its small stack.  A device that is simulated takes pages of
+       VEC storage alone away, which it never looks into */
+    sigset_t all, own; sigfillset(&all); pthread_sigmask(SIG_SETMASK, &all, &own);
+    pthread_attr_t attr; pthread_attr_init(&attr); pthread_attr_setstacksize(&attr, (size_t)256 << 10);
+    pthread_t th; if (pthread_create(&th, &attr, loops_main, NULL) == 0) pthread_detach(th); else atomic_store(&loops_watched, -1);
+    pthread_attr_destroy(&attr); pthread_sigmask(SIG_SETMASK, &own, NULL);
+  }
+  unlock();
+  return atomic_load(&loops_watched) > 0;
 }
 
 /* ---- futures ---- */
@@ -2680,7 +3181,10 @@ static int on_user_stack(uintptr_t sp) {
    compilation): they keep theirs */
 int64_t pa_x_jit_stacks(int64_t main_kib, int64_t task_kib) {
   if (main_kib > 0 && root_fiber.stack == NULL) main_stack = stack_bytes(main_kib);
-  if (task_kib > 0) { set_task_stack(task_kib); return atomic_load(&threads_started) && nworkers > 1; }
+  if (task_kib > 0) {   /* (X273: under the lock, since the thread that looks at the loops may be making the workers) */
+    lock(); set_task_stack(task_kib); int64_t before = atomic_load(&threads_started) && nworkers > 1; unlock();
+    return before;
+  }
   return 0;
 }
 
@@ -2809,7 +3313,7 @@ static void idle_main(void) {   /* entered afresh at every to_idle, left by a sw
     if (cb_wanted_here()) { atomic_store(&cb_due, 0); unlock(); cb_take_requests(); lock(); settle_flag(); continue; }   /* (X215d) requests of callbacks: fibers that can run (cb_due cleared under mu, then the queue read) */
     if (pa_calls_beside == 0 && atomic_load(&cb_durable_live) == 0) { unlock(); deadlock(); }   /* (X215d, D120: while a durable trampoline lives, a callback may come) */
     if (pa68_out_held) { unlock(); pa68_sys_flush_done(); lock(); continue; }   /* (X76) a function that is out may wait for what a constituent wrote since: that goes out before the thread waits */
-    if (threads_started) park(&home_cv); else pthread_cond_wait(&home_cv, &mu);
+    if (world_many) park(&home_cv); else pthread_cond_wait(&home_cv, &mu);
   }
   unlock();
   cur_fiber = f; load_context(f);
@@ -2862,8 +3366,9 @@ static void wait_calls(const pa_fiber *below) {   /* on the main thread */
     int out = 0;
     for (pa_fiber *f = all_fibers; f; f = f->next) if (f->state == FB_CALLING && (!below || descends_from_fiber(f, below))) out++;
     if (!out) break;
+    if (is_child && pa_calls_beside == 0) left_alone();   /* (X273) their threads are in the process that forked */
     if (cb_unrun_all && atomic_load(&pa_cb_requests) > 0) { unlock(); cb_take_requests(); lock(); continue; }   /* (the second review's F4: a failed input's calls wait for threads it served) */
-    if (threads_started) park(&home_cv); else pthread_cond_wait(&home_cv, &mu);
+    if (world_many) park(&home_cv); else pthread_cond_wait(&home_cv, &mu);
   }
   unlock();
 }

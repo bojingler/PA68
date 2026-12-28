@@ -6,6 +6,7 @@ static const char *const pa_ffi_runtime_names[] = {
   "pa68_gc_alloc",
   "pa68_gc_alloc_in",
   "pa68_gc_alloc_lying",
+  "pa68_gc_alone",
   "pa68_gc_begin",
   "pa68_gc_block_storage",
   "pa68_gc_capacity",

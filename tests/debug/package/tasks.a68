@@ -17,5 +17,5 @@ BEGIN
     OD;
     inner[2]
   OD;
-  print ((sum, made[2], word, newline))   # gdb made => {25, 26} # # gdb $ pa68 tasks => * thread 1: main, tasks.a68:20 in program; thread 2: idle; thread 3: idle; thread 4: idle #
+  print ((sum, made[2], word, newline))   # gdb made => {25, 26} # # gdb $ pa68 tasks => * thread 1: main, tasks.a68:20 in program; thread 3: idle; thread 4: idle; thread 5: idle #
 END

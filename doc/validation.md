@@ -105,6 +105,7 @@ it holds.
 | `check-sep` | separate compilation: hand tests, and programs compiled against interfaces and against sources |
 | `check-ffi` | calls of C, by hand tests and generated ones |
 | `check-vec`, `check-coexec` | `VEC` storage on simulated devices (`doc/vec.md`) |
+| `check-beside` | what lies behind a long iteration of a `DPAR FOR` is begun by others meanwhile, and what a short loop pays for it |
 | `check-vecfuzz` | generated programs whose loops run on simulated devices and on stand-ins for the drivers |
 | `check-cuda-tools` | the PTX of the runtime and of the tests' bodies with the CUDA Toolkit, where it is installed |
 

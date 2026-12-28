@@ -9,7 +9,55 @@ machine has cores.
 
 They are started when the first task is queued, or with the first [long copy](#the-long-copy) or helped computation.
 
-They are not bound to cores. Where several programs run at once, the system's scheduler balances between them, and a
+With several workers, a program's first loop of more than one iteration makes a thread besides, which is no worker. It
+takes [the rest behind an iteration that goes on](tasks.md#an-iteration-that-goes-on), and starts the workers
+for that.
+
+It sleeps while no loop runs.
+
+### What a second thread means for a program
+
+With several workers, a program is a process of several threads from its first loop on, also while none of the workers is
+there yet.
+
+- The system refuses some calls to such a process, `unshare` for one. A program makes them before its first loop.
+- The thread holds back every signal.
+- A filter of system calls that ends the program at an unlisted call must list those of threads, or the program runs with
+  one worker. Beside them it lists `membarrier`, `clock_nanosleep`, `prctl`, `sched_setaffinity`, `sched_getattr` and
+  `sched_setattr`.
+- While there are no workers, a collection between two loops lets the program allocate without a lock again, until the
+  next one.
+
+#### What the workers have of the program's thread
+
+Workers that this thread starts have what the program's own thread noted where its loop began: the signals it held back,
+its processors, its scheduling and its rounding.
+
+It notes nothing in a routine that a C function calls, unless that is the program's first loop. So what a C function
+changes for its own time is not among them.
+
+Behind very many short loops without a pause the note may be a moment older than the loop.
+
+Whatever else a program sets for its own thread alone behind its first loop, these workers do not have. For a filter of
+system calls it asks the system to set it for all threads.
+
+#### In the child of a fork
+
+The child has the thread that forks alone. No lock of the pool is another's in it, and nothing is half done.
+
+Where workers had been started, the child is a program with one worker. A loop in whose first iterations the program
+forks is computed on by its creator, also what others had begun of it.
+
+A chunk, a unit or a future that a worker had does not come to its end there. A child that needs one ends with status
+70, `F-implementation`.
+
+A child that a worker makes ends so behind the task it was made in. It makes no collection.
+
+Where no worker had been started, the child starts its own.
+
+### Where the workers run
+
+Workers are not bound to cores. Where several programs run at once, the system's scheduler balances between them, and a
 bound worker could not follow.
 
 ## The queues
@@ -86,7 +134,7 @@ A queue has a lock of its own, held for one operation. A child that ends takes n
 The pool's one lock is for what all workers must see alike:
 
 - who sleeps and who is woken;
-- an outcome that is fixed, and a chunk that is split;
+- an outcome that is fixed, and a chunk that is split or whose rest is taken;
 - the world that is stopped;
 - the request of a callback.
 
@@ -180,6 +228,7 @@ the [host's part of an offer](../vec/offer.md#the-pools-helped-computation), whi
 |---|---|
 | `PA68_POOL_VERBOSE=1` | reports at the program's end what the pool did |
 | `PA68_MEASURE_NS`, `PA68_CHUNK_NS` | how long the first iterations of a loop are measured; what a chunk should take at least |
+| `PA68_LATE_NS` | how long a part of a chunk has gone on when its rest is given to others; 0 is never |
 | `PA68_SEARCH_NS` | how long a worker searches before it sleeps |
 | `PA68_REACH_NS` | how often the watcher asks for a collection; 0 is never |
 | `PA68_MEM_LONG`, `PA68_MEM_SLAB` | from which length a copy is shared, and the size of a slab |
@@ -192,7 +241,7 @@ the [host's part of an offer](../vec/offer.md#the-pools-helped-computation), whi
 
 - tasks, by who ran them: the worker that queued them, an idle one, one blocked above them;
 - sleeps, groups left before their join, workers still at work at the end;
-- loops, those cut into chunks, and chunks split;
+- loops, those cut into chunks, chunks split, loops cut beside their first iterations, and rests of chunks taken;
 - runs of futures given up, futures dropped and stopped, collections the pool asked for;
 - ends of stacks in tasks;
 - steps over chains of tasks.

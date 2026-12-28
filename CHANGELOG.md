@@ -7,6 +7,14 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-28
 
+- **X273b**: a `DPAR FOR` of a few long iterations runs them side by side from the beginning. The first one ran alone until
+  now, because the loop's creator measures it before it cuts the rest: two iterations of 0.8 s took 1.7 s on sixteen
+  processors, and take 0.9 s. The same holds for a long iteration in the middle of a loop. A loop
+  of two short iterations takes 140 instructions more, 220 in a program that has no workers yet: a twentieth.
+  A program with several workers has a second thread from its first loop on, which sleeps while no loop runs: what the
+  system gives to a process of one thread only (`unshare`) is asked for before that.
+  A program may fork at any moment. Beside workers that are there, the child is a program with one worker, and ends with
+  a message where it needs a thread of its parent's; it used to wait for good.
 - **X273a**: a `DPAR FOR` with a failing iteration no longer waits for good, as it seldom did with several workers
   where later iterations run until the failure cancels them: a part split from a chunk could hide the chunks before it
   from the join, or be left in the queue with every worker busy in what only its failure would end. The join

@@ -8,7 +8,8 @@ task at the program's end, which is not repeated when it fails; "givenback": a f
 stopped, put back pending (X160); "dropped", "stopped": a pending future nothing reached dropped from its queue, a
 running one stopped (X158); "asked": a collection the pool asked for while idle workers ran futures (X158); "kept":
 no future dropped or stopped, which is not repeated when it fails; "split": a chunk of a loop split again (X159);
-"walked": the steps over chains of task records (X206)); --most
+"walked": the steps over chains of task records (X206); "beside": a loop whose rest was cut while its creator was in its
+first iterations, "rests": the rest of a chunk taken while an iteration of it went on (X273)); --most
 bounds counts of the report (parts=N: at most N parts of the pool's roots taken apart by the computation of a future at
 the collections, X158; split=N: at most N chunks split, X159), and a run beyond a bound is repeated; the status
 and output must be as usual (FILE.out). What the threads do is the system's
@@ -27,13 +28,14 @@ PATHS = {"own": "run by their own worker", "idle": "run by an idle worker", "bel
          "futidle": "futures started by an idle worker", "givenback": "runs given back", "dropped": "futures dropped",
          "stopped": "futures stopped", "asked": "collections asked for", "parts": "parts of futures' computations",
          "split": "chunks split", "ended": "stacks that ended in a task as its failure (X203b)",
-         "walked": "steps over chains of task records (X206)"}
+         "walked": "steps over chains of task records (X206)", "beside": "loops cut beside their first iterations (X273)", "rests": "rests of chunks taken (X273)"}
 # the counts behind the first part of the line, each read where the report has it
 COUNTS = {"givenback": re.compile(r"; runs given back (\d+)"),
           "dropped": re.compile(r"; futures nothing reached: dropped (\d+)"), "stopped": re.compile(r"; futures nothing reached: dropped \d+, stopped (\d+)"),
           "asked": re.compile(r"; collections asked for (\d+)"), "parts": re.compile(r"; parts of futures' computations (\d+)"),
           "split": re.compile(r"; chunks split (\d+)"), "ended": re.compile(r"; stacks ended in tasks (\d+)"),
-          "walked": re.compile(r"; steps over chains of task records (\d+)")}
+          "walked": re.compile(r"; steps over chains of task records (\d+)"), "beside": re.compile(r"; loops cut beside their first iterations (\d+)"),
+          "rests": re.compile(r"; rests of chunks taken (\d+)")}
 # "settled" is the other way round: no other worker may still be running a task when the program ends (cancelled work has stopped)
 
 def main():

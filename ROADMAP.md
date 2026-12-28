@@ -317,6 +317,13 @@ One to three lines each, what is open and where its details are. What has been d
 
 ### Runtime and collector
 
+- [later] What lies in the same part of a chunk as an iteration that takes long waits for it: the routine of a loop's body
+  reads its bounds once. A bound that it reads at every iteration would let the rest go, for a load an iteration.
+- [later] A loop that a device may run is measured alone: its other iterations begin behind the first ones, also where
+  the device then declines.
+- [later] A loop of many cheap iterations with a few dear ones at its end takes 6 to 10 % longer with two to four workers than
+  before X273a (with eight and more it takes less): a chunk is not split while others of its loop wait, so the dear rest is
+  given away late.
 - [Beta 2] A task's stack that ends inside the runtime, a foreign function, an open group or a helper thread ends the
   program (D115, `doc/native.md`, X203b); the library's offers run kernels with frames of 44 KiB below that margin.
 - [Beta 2] A recursion without an end through `PAR` fills the memory on the native engine (24 GiB in 17 s: every

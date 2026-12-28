@@ -57,7 +57,7 @@ SEMA_DEPS    := $(S0)/modes.o $(S0)/compilation.o $(S0)/parser.o $(S0)/skeleton.
 
 vpath %.a68 src/sysio src/lex src/boot src/syntax src/sema src/ir src/engine src/backend src/driver rt/core
 
-.PHONY: all stage0 runtime counted check-vec check-vec-device check-vecfuzz check-cuda-tools check-maps check-level check-baseline check-simd check-operators check-install chartables realconsts version check-version check check-one check-two print-checks check-generated check-dispatch check-limits check-start check-options check-skill check-codes check-docs check-writes check-repl check-sep check-septime check-jit check-jit-corpus check-math check-ffi fuzz-ffi fuzz-vec-device check-workers check-par fuzz-par check-modgen fuzz-mod check-modlife fuzz-modlife fuzz-publics fuzz-trims check-qualify fuzz-qualify check-mcts check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf check-debug fuzz-debug classification check-purity check-fp check-fp-stage1 check-lib web check-web web-toolchain web-package check-examples check-webpage check-interp-c clean
+.PHONY: all stage0 runtime counted check-vec check-vec-device check-vecfuzz check-cuda-tools check-maps check-level check-baseline check-simd check-operators check-install chartables realconsts version check-version check check-one check-two print-checks check-generated check-dispatch check-limits check-start check-options check-skill check-codes check-docs check-writes check-repl check-sep check-septime check-jit check-jit-corpus check-math check-ffi fuzz-ffi fuzz-vec-device check-beside check-workers check-par fuzz-par check-modgen fuzz-mod check-modlife fuzz-modlife fuzz-publics fuzz-trims check-qualify fuzz-qualify check-mcts check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf check-debug fuzz-debug classification check-purity check-fp check-fp-stage1 check-lib web check-web web-toolchain web-package check-examples check-webpage check-interp-c clean
 all: stage0 runtime
 stage0: $(addprefix $(S0)/,$(PROGRAMS)) $(O)/share/pa68/level | $(O)/share/pa68/prelude $(O)/share/pa68/lib $(O)/share/pa68/gdb/pa68-gdb.py
 # (X134) the build directory has an installation's layout where its tools look for their standard prelude: from
@@ -1142,16 +1142,18 @@ check-workers: runtime
 > for e in pa68crun pa68nrun; do python3 tests/tools/pool-check.py --engine $(S0)/$$e --flags "--standard rt/prelude/standard.a68" --workers 5 --need givenback tests/gc/given_back.a68 || exit 1; done
 # (X158) futures nothing reaches are stopped (no worker at work at the end), those something reaches kept while the pool asks for collections
 > python3 tests/tools/pool-check.py --engine $(S0)/pa68nrun --flags "--standard rt/prelude/standard.a68" --workers 4 --need own,settled,stopped,dropped tests/gc/unreached.a68
-> python3 tests/tools/pool-check.py --engine $(S0)/pa68nrun --flags "--standard rt/prelude/standard.a68" --workers 128 --need own,settled,stopped tests/gc/unreached.a68
+# (X273: with 128 workers idle ones begin every iteration behind the first, so that the creator may find none left: "own" is not asked; and the loop is
+# over in 20 ms, so the pool may ask for collections every tenth of a millisecond: the line shows that futures idle workers have begun are stopped)
+> PA68_REACH_NS=100000 python3 tests/tools/pool-check.py --engine $(S0)/pa68nrun --flags "--standard rt/prelude/standard.a68" --workers 128 --need futidle,settled,stopped tests/gc/unreached.a68
 > for w in 4 128; do python3 tests/tools/pool-check.py --engine $(S0)/pa68nrun --flags "--standard rt/prelude/standard.a68" --workers $$w --need own,asked,kept tests/gc/reached.a68 || exit 1; done
 > for w in 4 16; do PA68_WORKERS=$$w python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "--standard rt/prelude/standard.a68" --max-peak-kib 131072 tests/gc/dropped_storage.a68 || exit 1; done
 > python3 tests/tools/sessionwait-check.py --session "$(S0)/pa68i --native --standard rt/prelude/standard.a68"
 # (X158) a chain of futures run in place on the main thread is the user task's: no collection takes it apart
 > python3 tests/tools/pool-check.py --engine $(S0)/pa68nrun --flags "--standard rt/prelude/standard.a68" --workers 1 --need settled --most parts=0 tests/gc/chain_inplace.a68 || exit 1
-# (X159) the chunks of a loop whose last iterations are dear are split again
-> for w in 2 4 16; do for e in pa68crun pa68nrun; do python3 tests/tools/pool-check.py --engine $(S0)/$$e --flags "--standard rt/prelude/standard.a68" --workers $$w --need own,cut,split tests/gc/loops_split.a68 || exit 1; done; done
+# (X159) the chunks of a loop whose last iterations are dear are split again (by their own workers: PA68_LATE_NS)
+> for w in 2 4 16; do for e in pa68crun pa68nrun; do PA68_LATE_NS=0 python3 tests/tools/pool-check.py --engine $(S0)/$$e --flags "--standard rt/prelude/standard.a68" --workers $$w --need own,cut,split tests/gc/loops_split.a68 || exit 1; done; done
 # (X273a: with 128 workers this loop, the program's first, may be over before one of its chunks is worth splitting and none lies queued)
-> for e in pa68crun pa68nrun; do python3 tests/tools/pool-check.py --engine $(S0)/$$e --flags "--standard rt/prelude/standard.a68" --workers 128 --need own,cut tests/gc/loops_split.a68 || exit 1; done
+> for e in pa68crun pa68nrun; do PA68_LATE_NS=0 python3 tests/tools/pool-check.py --engine $(S0)/$$e --flags "--standard rt/prelude/standard.a68" --workers 128 --need own,cut tests/gc/loops_split.a68 || exit 1; done
 # (X159) loops of cheap and even iterations, each with a fresh row of results: a chunk is split only once it has run as
 # long as a chunk should (split from its first parts on, every loop filled its task tables: some 15 000 splits here;
 # a few hundred on a quiet machine, up to 7 200 with a whole check beside: a chunk that loses its processor is dear)
@@ -1163,8 +1165,18 @@ check-workers: runtime
 > for w in 2 3 4 16 128; do for s in 1 2 3 4 5 6 7 8; do PA68_WORKERS=$$w timeout 300 $(RT)/pool_test $$s 300 > $(RT)/pool_test.out 2>&1 && grep -q "^pool_test ok" $(RT)/pool_test.out || { echo "POOL TEST FAIL: $$w workers, seed $$s"; tail -n 3 $(RT)/pool_test.out; exit 1; }; done; echo "pool_test: $$w workers, 8 seeds of 300 rounds"; done
 # (X273a) the join of a loop runs the least of its queued chunks, also where parts split from others were queued later; and what is
 # split from a chunk and begun by nobody is run by the chunk's worker, with every other worker in a task that waits for the
-# cancellation which that part's failure brings
-> for i in 1 2 3; do { PA68_WORKERS=5 HARNESS_LEAST=1 timeout 120 $(RT)/pool_test && PA68_WORKERS=6 PA68_CHUNK_NS=2000000 HARNESS_LEAST=2 timeout 120 $(RT)/pool_test && PA68_WORKERS=5 HARNESS_LEAST=4 timeout 120 $(RT)/pool_test; } > $(RT)/pool_test.out 2>&1 || { echo "POOL TEST FAIL: the parts split from chunks"; tail -n 3 $(RT)/pool_test.out; exit 1; }; done; echo "pool_test: the parts split from chunks are run"
+# cancellation which that part's failure brings (nobody but the chunks' own workers splits them here: PA68_LATE_NS)
+> for i in 1 2 3; do { PA68_WORKERS=5 PA68_LATE_NS=1000000000 HARNESS_LEAST=1 timeout 120 $(RT)/pool_test && PA68_WORKERS=6 PA68_LATE_NS=1000000000 PA68_CHUNK_NS=2000000 HARNESS_LEAST=2 timeout 120 $(RT)/pool_test && PA68_WORKERS=5 PA68_LATE_NS=1000000000 HARNESS_LEAST=4 timeout 120 $(RT)/pool_test; } > $(RT)/pool_test.out 2>&1 || { echo "POOL TEST FAIL: the parts split from chunks"; tail -n 3 $(RT)/pool_test.out; exit 1; }; done; echo "pool_test: the parts split from chunks are run"
+> for i in 3 5 3 5; do PA68_WORKERS=5 HARNESS_LEAST=$$i timeout 120 $(RT)/pool_test > $(RT)/pool_test.out 2>&1 || { echo "POOL TEST FAIL: the parts of chunks cut beside the first iteration"; tail -n 3 $(RT)/pool_test.out; exit 1; }; done
+# (X273b) the rest behind every part taken by others as soon as it may be (PA68_LATE_NS=1; 1000: the taker seldom sleeps): the same
+# trees, with a device attached that takes nothing and one that computes, and under the collector's stress mode; the count of
+# what was taken must not be 0
+> for l in 1 1000; do for w in 2 3 4 16 128; do for s in 1 2 3; do PA68_LATE_NS=$$l PA68_WORKERS=$$w PA68_POOL_VERBOSE=1 HARNESS_NO_REACH=1 timeout 300 $(RT)/pool_test $$s 300 > $(RT)/pool_test.out 2>&1 && grep -q "^pool_test ok" $(RT)/pool_test.out && grep -q "beside their first iterations [1-9]" $(RT)/pool_test.out || { echo "POOL TEST FAIL: $$w workers, seed $$s, PA68_LATE_NS=$$l"; tail -n 3 $(RT)/pool_test.out; exit 1; }; done; done; echo "pool_test: PA68_LATE_NS=$$l, 3 seeds of 300 rounds at 2 to 128 workers"; done
+> for w in 1 2 4 16; do for s in 1 2 3; do PA68_LATE_NS=1000 PA68_WORKERS=$$w HARNESS_NO_REACH=1 HARNESS_DEVICE=1 timeout 300 $(RT)/pool_test $$s 300 > $(RT)/pool_test.out 2>&1 && grep -q "^pool_test ok.* device-asked [1-9]" $(RT)/pool_test.out \
+>   && PA68_LATE_NS=1000 PA68_CHUNK_NS=1 PA68_MEASURE_NS=1 PA68_WORKERS=$$w HARNESS_NO_ORDER=1 HARNESS_NO_REACH=1 HARNESS_DEVICE=3 timeout 300 $(RT)/pool_test $$s 300 > $(RT)/pool_test.out 2>&1 && grep -q "^pool_test ok" $(RT)/pool_test.out || { echo "POOL TEST FAIL: $$w workers, seed $$s, PA68_LATE_NS=1000, a device attached"; tail -n 3 $(RT)/pool_test.out; exit 1; }; done; done
+> for w in 2 4 16; do PA68_LATE_NS=1 PA68_WORKERS=$$w PA68_GC=stress,poison HARNESS_NO_REACH=1 timeout 600 $(RT)/pool_test 9 8 > $(RT)/pool_test.out 2>&1 && grep -q "^pool_test ok" $(RT)/pool_test.out || { echo "POOL TEST FAIL: $$w workers, PA68_LATE_NS=1, the collector's stress mode"; tail -n 3 $(RT)/pool_test.out; exit 1; }; done
+> for w in 4 16; do for e in pa68crun pa68nrun; do echo "== $$e, PA68_WORKERS=$$w, PA68_LATE_NS=1000"; PA68_LATE_NS=1000 PA68_WORKERS=$$w python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus \
+>   --flags "--standard rt/prelude/standard.a68 --prelude rt/lib/parallel.a68 --prelude rt/lib/rows.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own $(WORKER_TESTS) --jobs 8 --timeout 600 || exit 1; done; done
 # (V7b) the loops with an entry and a device attached that never takes a body: the first chunk measured also with one
 # worker, the layer asked only behind it (the double in pool_test.c holds that), the rest the host's (one chunk in place
 # with one worker); the count of the asks must not be 0
@@ -1552,7 +1564,7 @@ check-version: stage0 runtime
 # target is placed by what the halves take (V11: in a validation the first took 12 minutes and the second 6 until
 # check-lib went to the second).
 CHECKS_ONE := check-style check-version check-prelude check-generated check-dispatch check-limits check-start check-level check-baseline check-simd check-options check-skill check-codes check-docs check-testlists check-writes check-ffi check-repl check-shipped check-jit check-mcts check-dwarf check-debug check-purity check-fuzz
-CHECKS_TWO := check-vec check-vecfuzz check-cuda-tools check-coexec check-install check-lex check-boot check-syntax check-modes check-ident check-coerce check-qualify check-operators check-scope check-effects check-ir check-run check-self check-c check-native check-native-run check-maps check-par check-modgen check-modlife check-sep check-gc check-fp check-opt check-lib check-web check-examples check-webpage
+CHECKS_TWO := check-vec check-vecfuzz check-cuda-tools check-coexec check-beside check-install check-lex check-boot check-syntax check-modes check-ident check-coerce check-qualify check-operators check-scope check-effects check-ir check-run check-self check-c check-native check-native-run check-maps check-par check-modgen check-modlife check-sep check-gc check-fp check-opt check-lib check-web check-examples check-webpage
 check: $(CHECKS_ONE) $(CHECKS_TWO)
 check-one: $(CHECKS_ONE)
 check-two: $(CHECKS_TWO)
@@ -2241,6 +2253,17 @@ check-vec: runtime $(S0)/pa68run $(S0)/pa68i $(S0)/pa68ir $(RT)/hand_texts $(RT)
 >   PA68_DEVICES=$(S0)/pa68devices timeout 120 $(RT)/vec_apart/apart < /dev/null > $(RT)/vec_apart/out 2> $(RT)/vec_apart/err; st=$$?; \
 >   [ $$st = 0 ] && cmp -s $(RT)/vec_apart/out tests/vec/cpath/apart.out \
 >   || { echo "VEC APART: PA68_GC=$$g, status $$st, output $$(head -c 80 $(RT)/vec_apart/out)"; exit 1; }; done
+# ---- (X273b) what lies behind an iteration that goes on is begun by others meanwhile ----
+# tests/native/offer_test.c: the race between a chunk's worker and the thread that takes the rest, every order of it held at points that
+# only the pool compiled for this test has; beside-check.py: programs whose iterations wait for one another, which no machine is too busy
+# for; shortloop-check.py: the instructions that a short loop pays for it
+check-beside: runtime $(S0)/pa68i
+> mkdir -p $(O)/beside
+> $(CC) $(PA68_RT_CFLAGS) -I rt/c -DPA_OFFER_AT=offer_at -c rt/c/pa68par.c -o $(O)/beside/pa68par_points.o
+> $(CC) $(PA68_CFLAGS) -I rt/c tests/native/offer_test.c $(O)/beside/pa68par_points.o $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(O)/beside/offer_test
+> timeout 900 $(O)/beside/offer_test > $(O)/beside/offer_test.out 2>&1 < /dev/null && tail -n 1 $(O)/beside/offer_test.out || { grep FAIL $(O)/beside/offer_test.out; tail -n 3 $(O)/beside/offer_test.out; exit 1; }
+> python3 tests/tools/beside-check.py --compile "natively=$(S0)/pa68nc" --compile "through C=$(S0)/pa68cc" --session "$(S0)/pa68i --native"
+> python3 tests/tools/shortloop-check.py --nc $(S0)/pa68nc
 # (X177f) co-execution: what no program can time read from the source (the claim of the pool's helped computation behind
 # a division's moves home and plan, the layer's collections no cancellation points: tests/tools/claims-check.py, with
 # its planted defects), then by the clock on records made from what the host took a moment before (tests/tools/coexec-check.py)

@@ -565,12 +565,12 @@ halted, and the tasks that wait for a thread."""
         def one(t, chosen):
             try:
                 path, what = thread_task()
-                own = path is not None or what or is_first() or int(runtime("pa_worker")) != 0
+                own = path is not None or what or is_first() or 0 < int(runtime("pa_worker")) < int(runtime("nworkers"))
             except NotKnown:
                 path, what, own = None, "its task is not known", True
             place = source_place()
             if not own and not place:
-                return  # a thread of the runtime's own or of a library
+                return  # a thread of the runtime's own (one of these has the number behind the workers') or of a library
             told.add(path)
             if path is not None and is_first() and int(runtime("pa_cur_task")) != 0:
                 first.append(path)

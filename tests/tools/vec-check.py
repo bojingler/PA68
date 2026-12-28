@@ -126,8 +126,26 @@ HANDED_SAID = {   # what the report says besides: without the optimiser, with it
                      [handed_line(8, 2), handed_why(6, 70, r" calls the routine down at \S*:25:20: it calls itself"),
                       handed_why(6, 70, r" calls the routine at \S*:30:16: an operation of the standard environment no device does \(sin\)")])}
 TEXT_BODIES_M0 = TEXT_BODIES
-HANDED_LOST = {"body_handed_tasks": "96: 95 done on a device; 1 a device was lost;", "body_handed_env": "19: 18 done on a device; 1 a device was lost;"}   # (V9a)
-HANDED_LATE = {"body_handed_tasks": "96: 95 done on a device; 1 a device did not end in time;", "body_handed_env": "19: 18 done on a device; 1 a device did not end in time;"}
+class Some:   # (X273)
+    """What a program's line of bodies must say where several tasks are in a launch when their device is lost, fails or is set aside: how many are is chance.
+    Of `loops` loops all are counted; all but `most` at the most are done on a device (each task has one launch at a time, and the device is not asked again: one a
+    task); at least one is told for `reason`, and none for a reason that is neither this nor one of `others`."""
+    def __init__(self, loops, most, reason, *others): self.loops, self.most, self.reason, self.others = loops, most, reason, others
+    def __repr__(self): return "%d loops, 1 to %d of them not done on a device, for %r%s" % (self.loops, self.most, self.reason, "".join(" or %r" % o for o in self.others))
+    def holds(self, line):
+        m = re.fullmatch(r"(\d+):((?: \d+ [^;]+;)+)", line)
+        if not m or int(m.group(1)) != self.loops: return False
+        by = {}
+        for n, why in re.findall(r" (\d+) ([^;]+);", m.group(2)): by[why] = by.get(why, 0) + int(n)
+        done = by.pop("done on a device", 0)
+        return done + sum(by.values()) == self.loops and 1 <= sum(by.values()) <= self.most and by.get(self.reason, 0) >= 1 and all(w == self.reason or w in self.others for w in by)
+_some = Some(96, 8, "a device was lost", "its device was set aside while it waited")
+assert all(_some.holds(l) for l in ("96: 95 done on a device; 1 a device was lost;", "96: 88 done on a device; 1 a device was lost; 7 its device was set aside while it waited;"))
+assert not any(_some.holds(l) for l in ("96: 96 done on a device;", "96: 87 done on a device; 9 a device was lost;", "96: 94 done on a device; 1 a device was lost;", "95: 94 done on a device; 1 a device was lost;",
+                                        "96: 95 done on a device; 1 its device was set aside while it waited;", "96: 94 done on a device; 1 a device was lost; 1 a device failed;", ""))
+HANDED_LOST = {"body_handed_tasks": Some(96, 8, "a device was lost", "its device was set aside while it waited"), "body_handed_env": "19: 18 done on a device; 1 a device was lost;"}   # (V9a)
+TWO_AND_MORE = r"done on device sim 0: [2-9]\n"   # (X273) by a device that fails at its third launch: the two before it, and one for each other task that was in a launch then, seven at the most
+HANDED_LATE = {"body_handed_tasks": Some(96, 8, "a device did not end in time", "its device was set aside while it waited"), "body_handed_env": "19: 18 done on a device; 1 a device did not end in time;"}
 def line_of_bodies(entry, opt): return entry[bool(opt)] if isinstance(entry, tuple) else entry   # (a pair: without the optimiser, with it)
 FORMS = ["body_forms", "body_forms_checked", "body_forms_wide", "body_forms_wide_checked", "body_wide_mixed", "body_names", "body_blank", "body_afresh"]
 def configs():   # ((V7c, the review's F3) the configurations of the text forms count every loop of their programs)
@@ -330,9 +348,9 @@ def configs_listed():
         Config("two devices: the first refuses a buffer", "body_two_refuse", ["body_copies", "body_two_tasks"], tune="always", env=QUICK, paths=("native",), counts=TEXT_BODIES,
                never={"native": [r"set aside: "]}, log_want={"native": [r"^pa68 sched: choose tag=\d+ asked=0x1 at=\d+ of=\S+ -> dev=1$"]}),
         Config("two devices: the first fails", "body_two_fail", ["body_copies", "body_two_tasks", "body_copies_beside"], tune="always", env=QUICK, paths=("native",), counts=TEXT_BODIES,
-               want={"native": [r"set aside: a computation failed on it", r"done on device sim 0: 2", r"done on device sim 1: [1-9]"]}, log_want={"native": [r"^pa68 sched: placing dev=1$"]}),
+               want={"native": [r"set aside: a computation failed on it", TWO_AND_MORE, r"done on device sim 1: [1-9]"]}, log_want={"native": [r"^pa68 sched: placing dev=1$"]}),
         Config("two devices and a third: the first fails, and VEC storage goes to the faster of the rest", "body_three_fail", ["body_copies", "body_two_tasks"], tune="always", env=QUICK, paths=("native",), counts=TEXT_BODIES,
-               want={"native": [r"set aside: a computation failed on it", r"done on device sim 0: 2"]}, log_want={"native": [r"^pa68 sched: placing dev=1$"]}, log_never={"native": [r"^pa68 sched: placing dev=[02]$"]}),
+               want={"native": [r"set aside: a computation failed on it", TWO_AND_MORE]}, log_want={"native": [r"^pa68 sched: placing dev=1$"]}, log_never={"native": [r"^pa68 sched: placing dev=[02]$"]}),
         Config("two devices: the first is lost", "body_two_lost", ["body_two_tasks", "body_copies_beside"], tune="always", env=QUICK, paths=("native",),
                counts={"body_two_tasks": None, "body_copies_beside": None}, want={"native": [r"bodies \d+: \d+ done on a device; 1 a device was lost;", r"done on device sim 1: [1-9]"]}),
         Config("two devices: the first is lost with the program's rows", "body_two_lost", ["body_copies"], tune="always", env=QUICK, paths=("native",), expect={("body_copies", "native"): LOST}),
@@ -342,9 +360,9 @@ def configs_listed():
           for r, w, e, c, n in (("body_two_busy", "both at work", {}, TEXT_BODIES, [r"done on device sim [01]: [1-9]"]),
                                 ("body_two_busy", "the collector's stress", {"PA68_GC": "stress,poison"}, TEXT_BODIES, [r"done on device sim [01]: [1-9]"]),
                                 ("body_two_refuse", "the first refuses a buffer", {}, TEXT_BODIES, [r"done on device sim [01]: [1-9]"]),
-                                ("body_two_fail", "the first fails", {}, TEXT_BODIES, [r"set aside: a computation failed on it", r"done on device sim 0: 2", r"done on device sim 1: [1-9]"]),
-                                ("body_two_lost", "the first is lost", {}, HANDED_LOST, [r"; 1 a device was lost;", r"done on device sim 1: [1-9]"]),
-                                ("body_two_hang", "a launch on the first never ends", {}, HANDED_LATE, [r" 1 a device did not end in time;", r"done on device sim 1: [1-9]"]))],
+                                ("body_two_fail", "the first fails", {}, TEXT_BODIES, [r"set aside: a computation failed on it", TWO_AND_MORE, r"done on device sim 1: [1-9]"]),
+                                ("body_two_lost", "the first is lost", {}, HANDED_LOST, [r"; [1-8] a device was lost;", r"done on device sim 1: [1-9]"]),
+                                ("body_two_hang", "a launch on the first never ends", {}, HANDED_LATE, [r" [1-8] a device did not end in time;", r"done on device sim 1: [1-9]"]))],
         # (a device that runs the program's code takes none of them, as the first of two as little as alone; the loops without routines it does)
         Config("two devices: loops with routines, the first runs the program's code", "body_two_forms", ["body_handed_tasks", "body_handed_env", "body_handed_many"], tune="always", env=dict(QUICK, PA68_WORKERS="8"), paths=("native",), limit=600,
                counts=TEXT_BODIES, want={"native": [r"done on device sim 1: [1-9]"]}),
@@ -1053,6 +1071,7 @@ def main():
             if n not in c.counts: fail(f"{where}: no line of bodies is expected for {n} (TEXT_BODIES)")
             else:
                 line = line_of_bodies(c.counts[n], opt)
+                if isinstance(line, Some): line = got[0] if len(got) == 1 and line.holds(got[0]) else line
                 if line is not None and got != [line]: fail(f"{where}: the report's line of bodies is {got!r}, not {line!r}")
             for w in HANDED_SAID.get(n, ([], []))[bool(opt)]:
                 if not re.search(w, report, re.M): fail(f"{where}: the report has no line like {w!r}:\n{report}")

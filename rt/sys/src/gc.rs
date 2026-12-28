@@ -1992,6 +1992,10 @@ pub extern "C" fn pa68_gc_capacity(p: *const u8) -> usize {
 /// Worker threads exist from now on: allocation takes the lock (rt/c/pa68par.c starts them).
 #[no_mangle]
 pub extern "C" fn pa68_gc_multi() { MULTI.store(true, Ordering::SeqCst); }
+/// (X273) One thread allocates again: the caller, which knows that no other does before the next `pa68_gc_multi`.  What its cache holds
+/// stays there, for then or for the next sweep.
+#[no_mangle]
+pub extern "C" fn pa68_gc_alone() { MULTI.store(false, Ordering::SeqCst); }
 
 /// (X229) The calling thread allocates from the collector and takes part in its collections: it stops wherever the
 /// world is stopped (a worker of the pool, rt/c/pa68par.c), or it is the thread that collects.  Where it ends, its cache
