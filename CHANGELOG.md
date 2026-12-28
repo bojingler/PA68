@@ -7,6 +7,8 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-28
 
+- **V8h6**: a loop that a session's input leaves in the middle no longer counts as one that the host computes, which made every
+  later choice see a busier host than there is.
 - **X288**: a check tool that its time limit ends takes the programs it has started with it. They ran on alone, one for twelve
   hours, and loaded what was measured beside them.
 - **X287**: a test of two constituents that read one named pipe no longer stands still where the system gives small pipes, and it

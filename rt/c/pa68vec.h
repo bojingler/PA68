@@ -447,6 +447,7 @@ static inline int64_t pa_vec_took(int64_t queued, int64_t before, int64_t end) {
    creator's clock, which stands during a collection); ok 0: the loop failed or was cancelled, and its time says nothing.  turn: what the layer wrote there */
 #define PA_VEC_TURN_ROOM 160
 void pa_x_vec_turn(void *turn, int64_t from, int64_t to, int64_t stood, int ok);   /* by the clock of clock_ns: from the offer of the rest to the end of the join; for how long a collection stood in between, or behind the layer's answer where the host has the rest: its turn began with the choice */
+void pa_x_vec_left(void);   /* (V8h) the main thread, at the landing of a session's input that failed or stopped: the loops it had begun and does not join are no more counted on the host */
 /* (V8a) what a backend read of a launch's marks (head, list) put into the launch: l->failed, l->marks (rising), l->nmarks.
    Nothing is believed that contradicts itself: a head or a mark that no launch of n iterations writes, a mark that is there
    twice, a least mark that is not the head's: everything from the first iteration on is the host's then.  A list that is

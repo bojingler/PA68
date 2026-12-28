@@ -2521,6 +2521,7 @@ void pa_x_dpar_for(const pa_dpar_for_args *a) { dpar_for_here((pa_dpar_for_args 
 #define PA_VEC_TURN_ROOM 160     /* (V8h; rt/c/pa68vec.h) what the layer keeps of a loop until its join has ended; its first word: whether it wants to hear of that, 1 where a device had the rest (or gave it all back); its second when it is asked: the clock then */
 extern int pa_x_vec_body(void *args, const void *dev, int64_t done, double ns_each, void *row, const void *desc, int64_t **marks, int64_t *count, void *turn) __attribute__((weak));   /* (V7b) the layer, where a program has it */
 extern void pa_x_vec_turn(void *turn, int64_t from, int64_t to, int64_t stood, int ok) __attribute__((weak));
+extern void pa_x_vec_left(void) __attribute__((weak));   /* the main thread's loops are left without that */
 #define PA_VECBODY_PARTS 3       /* (rt/c/pa68vec.h) an entry whose texts are put together first */
 #define PA_VEC_HAND_ROOM 8192
 extern const void *pa_x_vec_hand(void *a, const void *dev, char *room, size_t bytes) __attribute__((weak));   /* (V8g) */
@@ -4056,6 +4057,7 @@ void pa_x_session_reset(void *frame_top, int path_len) {
   if (root_fiber.waiting) { free(root_fiber.waiting->children); free(root_fiber.waiting); root_fiber.waiting = NULL; }
   root_fiber.state = FB_RUNNABLE;
   if (cur_fiber != &root_fiber) { cur_fiber = &root_fiber; load_context(&root_fiber); }
+  if (pa_x_vec_left) pa_x_vec_left();   /* (its loops went with its frames) */
   pa_gc_frame_top = frame_top; pa_task_path_len = path_len; pa_task_path[path_len] = 0; pa_task_index_base = 0;   /* the data stack: the host's, restored by the caller */
   reap();
 }

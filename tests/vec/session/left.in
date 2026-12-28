@@ -1,0 +1,5 @@
+COMMENT (V8h) an input that ends while its loop is waited for: a thread of a C library calls a routine that the program has given it, the wait at the loop's end serves the call, and the routine fails.  The loop is no more counted on the host: the next one is chosen for as if nothing else ran.  The loop's last iteration takes seconds, which a worker has while the main thread waits COMMENT
+PR link "pa68ffitest" PR
+INT n = 4000; VEC [1 : n] INT a; FOR i TO n DO a[i] := i OD; PROC loop = (INT m, long) INT: BEGIN [] INT r = DPAR FOR i TO n DO INT y := a[i]; TO (i = n | long | m) DO y := (y * 5 + 3) MOD 65536 OD; y OD; r[n - 1] END; print ((whole (loop (10, 10), 0), newline))
+BEGIN PROC durable = (PROC (INT) INT h) FOREIGN: NEST PA68 "callback"; PROC (INT, FOREIGN) INT later_keep = NEST C "ffitest_later_keep"; PROC (INT, INT) INT later_start = NEST C "ffitest_later_start"; VOID (later_keep (0, durable ((INT k) INT: k OVER (k - k)))); VOID (later_start (0, 1000)); VOID (loop (20000, 800000000)); print (("not here", newline)) END
+print ((whole (loop (10, 10), 0), newline))

@@ -467,6 +467,10 @@ class Checker:
         if best >= 0:
             L["asked"] |= 1 << best
             self.load(best, tag, ns_t, int(f["at"]))
+    def left(self, f):   # loops of the main thread's that a session's input did not come to join: they have no line `turn`
+        n = int(f["loops"])
+        if not 0 < n <= self.on_host: self.fail("left: %d loops of the %d on the pool" % (n, self.on_host))
+        self.tick(int(f["at"])); self.on_host -= n
     def tick(self, now): self.pool_sum += self.on_host * (now - self.pool_since); self.pool_since = now   # how many loops the pool had, summed over time
     def next_line(self, f, body):   # where the loop's next result is made, and why
         tag, p, why, moves, shared = int(f["tag"]), int(f["dev"]), f["why"], float(f["moves"]), body.endswith("-> shared"); L = self.loops.get(tag); D = next((E for E, b in self.bodyf.items() if b["sched"] >= 0 and b["sched"] == self.placing), -1)
@@ -1945,6 +1949,7 @@ def check_lines(lines):
             elif ev == "host": c.host(f)
             elif ev == "home": c.home(f)
             elif ev == "offered-on-host": c.offered_on_host(f)
+            elif ev == "left": c.left(f)
             elif ev == "lost-begin": c.lost_begin(f)
             elif ev == "lost-check": c.lost_check(f)
             elif ev == "lost-end": c.lost_end(f)

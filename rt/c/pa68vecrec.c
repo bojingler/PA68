@@ -41,7 +41,7 @@ const pa_vec_key pa_vec_keys[] = {
   /* (X177f) co-execution: what calling w idle workers costs, microseconds at 1, 2, 4, ... threads (w + 1; the first 0), and
      the division's own cost in seconds (a device's record may give its own) */
   { "rate.help_at", PA_VK_TEXT, NULL }, { "rate.split_lat", PA_VK_NUMBER, NULL }, { "rate.build", PA_VK_NUMBER, NULL },   /* (V8h: the seconds of a kilobyte of a loop's text) */
- 
+
   /* shared memory */
   { "shared.move_in_bw", PA_VK_NUMBER, NULL }, { "shared.move_out_bw", PA_VK_NUMBER, NULL }, { "shared.move_lat", PA_VK_NUMBER, NULL },
   { "shared.fresh_bw", PA_VK_NUMBER, NULL },   /* (V9e) a prefetch to the device of pages nobody has touched: no contents move */

@@ -268,6 +268,11 @@ It says how many tasks were still running (`running=`), for a program may end be
 - A kill, or a panic of the system layer, may cut the last line.
 - On the standard error, lines of the collector may come between. `PA68_VEC_LOG=FILE` has whole lines only.
 
+#### A loop without its last line
+
+An input of a session may fail while its loop is waited for. The loop has no line `turn` then; `left` says how many are
+no longer counted on the host.
+
 ## The judge of the log
 
 `tests/tools/sched-check.py` makes every decision again from the inputs in the log, and fails where the log decides

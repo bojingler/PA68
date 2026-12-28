@@ -2081,7 +2081,7 @@ check-testlists: runtime $(S0)/pa68run $(S0)/pa68i $(S0)/pa68jrun $(S1)/pa68run 
 # compilation does against interfaces against what it does against the sources (the optimiser's account, the diagnostics)
 # (X172) the layer of devices (plan/x172_design.md): the vec tests on the four engines (the native one with the optimiser too)
 # and the tables of sites of tests/vec/sites.a68 read out of the native and the C text (no run shows a table)
-check-vec: runtime $(S0)/pa68run $(S0)/pa68i $(S0)/pa68ir $(RT)/hand_texts $(RT)/fake/opencl/libOpenCL.so.1 $(RT)/fake/cuda/libcuda.so.1 $(RT)/fake/nvml/libnvidia-ml.so.1 $(RT)/fake/cuda_old/libcuda.so.1 $(RT)/fake/cuda_ancient/libcuda.so.1
+check-vec: runtime $(S0)/pa68run $(S0)/pa68i $(S0)/pa68ir $(RT)/hand_texts $(RT)/fake/opencl/libOpenCL.so.1 $(RT)/fake/cuda/libcuda.so.1 $(RT)/fake/nvml/libnvidia-ml.so.1 $(RT)/fake/cuda_old/libcuda.so.1 $(RT)/fake/cuda_ancient/libcuda.so.1 $(RT)/libpa68ffitest.so
 > for e in pa68run pa68crun pa68nrun pa68jrun; do python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --own tests/vec/*.a68 --jobs 8 --timeout 600 || exit 1; done
 > python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68 --opt" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/vec/*.a68 --jobs 8 --timeout 600
@@ -2238,6 +2238,12 @@ check-vec: runtime $(S0)/pa68run $(S0)/pa68i $(S0)/pa68ir $(RT)/hand_texts $(RT)
 >   $$(cat tests/repl/vecbody_ds.flags) < tests/repl/vecbody_ds.in > $(RT)/vecbody_ds.out 2>&1; st=$$?; [ $$st = 0 ] && grep -v -e '^pa68 vec: ' -e '^pa68: vector kernels ' $(RT)/vecbody_ds.out | cmp -s - tests/repl/vecbody_ds.out \
 >   && grep -qE 'pa68 vec: bodies [0-9]+:.* [1-9][0-9]* done but for marked iterations' $(RT)/vecbody_ds.out \
 >   || { echo "VEC SESSION: the device's data stack ended a session's loop otherwise than by a mark (status $$st)"; tail -n 5 $(RT)/vecbody_ds.out; exit 1; }
+# (V8h) an input that ends while its loop is waited for: the loop is no more counted on the host, so the next choice sees none there
+> env LD_LIBRARY_PATH=$(RT) PA68_VEC=sim:tests/vec/records/body_true_time.rec PA68_VEC_TUNE=attach=wait,offload=model,margin=1e9 PA68_VEC_CACHE=off PA68_VEC_VERBOSE=2 PA68_VEC_LOG=$(RT)/vec_left.log \
+>   PA68_VEC_MEMORY=64M PA68_WORKERS=4 PA68_DEVICES=$(S0)/pa68devices timeout 300 $(S0)/pa68i --native --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68 --vec=sim:/dev/null -L $(RT) \
+>   < tests/vec/session/left.in > $(RT)/vec_left.out 2>&1; grep -v -e '^pa68 vec: ' $(RT)/vec_left.out | cmp -s - tests/vec/session/left.out && [ "$$(grep -c '^pa68 sched: left .* loops=1$$' $(RT)/vec_left.log)" = 1 ] \
+>   && [ "$$(grep -c '^pa68 sched: choose .* loops=0 ' $(RT)/vec_left.log)" = 3 ] && python3 tests/tools/sched-check.py $(RT)/vec_left.log \
+>   || { echo "VEC SESSION: an input that ends while its loop is waited for: not the transcript, or the loop is counted on"; tail -n 8 $(RT)/vec_left.out; exit 1; }
 # (the review of V7b, F7) a program through C linked with rt/pa68entry.o, which brings rt/c/pa68native.o and its pa_x_collect
 # in: the layer collects only where native code collects (pa_native_collects), and the values under the collector's stress
 # are the values without a device (the layer collected there before, and freed rows in use); in a directory of its own (the

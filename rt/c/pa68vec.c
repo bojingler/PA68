@@ -1945,6 +1945,11 @@ static double body_time(int i, int64_t n, double each, double ns_each) {   /* of
 static pa_learnt learnt_at[LEARNT];
 static const pa_learn_table learnt = { learnt_at, LEARNT };
 static int host_loops; static int64_t host_sum, host_since;   /* the loops that the pool computes now, their number summed over time (nanoseconds), and until when */
+/* A loop is counted from its choice to pa_x_vec_turn behind its join, and its creator comes there whatever the loop does: a failure of an iteration, a cancellation and the end of the stack
+   unwind inside the join (run_task), what the creator itself meets is raised behind it (joined), memory refused ends the program, and a body holds no jump out of itself.  The child of a fork,
+   which lacks the threads of the other loops, asks no device any more, so nothing there reads the count (X289).  One thing leaves a loop in the middle: an input of a session that ends while its
+   loop is waited for, by the callback of a thread of a C library, which the wait serves, and which fails or stops.  The main thread's loops go with the input's frames (pa_x_vec_left) */
+static __thread int own_loops;   /* those this thread has begun */
 static _Atomic long asked_again;
 /* the build of a loop's text for a device: seconds a kilobyte at first, by its record or the start value (the simulated device builds for nothing where its record says
    nothing: its texts go through a C compiler, which says nothing of a driver's), and what its own builds took over that */
@@ -1962,7 +1967,7 @@ void pa_x_vec_turn(void *turn, int64_t from, int64_t to, int64_t stood, int ok) 
   double took = (double)(to - from - stood) * 1e-9, loops = 1, workers = (double)pa_x_pool_workers();
   pthread_mutex_lock(&load_mu); int64_t now = 0;
   if (r->side == PA_LEARN_HOST) {
-    now = to; host_tick(now); host_loops--;
+    now = to; host_tick(now); host_loops--; own_loops--;
     if (now > r->since) loops = (double)(host_sum - r->sum) / (double)(now - r->since);
     if (!(loops > 1) || sim_clock) loops = 1;
   }
@@ -1975,6 +1980,13 @@ void pa_x_vec_turn(void *turn, int64_t from, int64_t to, int64_t stood, int ok) 
   int told = ok && r->on < 3; if (told) pa_learn_turn_at(&learnt, r->noted, r->entry, r->loop, r->count, r->side, r->k, r->foreseen * loops, left, r->tried);
   if (told && r->side == PA_LEARN_DIVIDED) pa_learn_divided(&learnt, r->entry, r->count, r->sign);
   if (r->tag) pa_sched_note("turn tag=%ld from=%lld at=%lld stood=%lld now=%lld clock=%s side=%d ok=%d told=%d loops=%.17g foreseen=%.17g whole=%.17g off=%.17g took=%.17g", r->tag, (long long)from, (long long)to, (long long)stood, (long long)now, sim_clock ? "sim" : "real", r->side, ok, told, loops, r->foreseen * loops, took, r->off, left);
+  pthread_mutex_unlock(&load_mu);
+}
+/* the main thread, behind an input of a session that did not come to its end: none of its loops comes to pa_x_vec_turn */
+void pa_x_vec_left(void) {
+  if (!own_loops) return;
+  pthread_mutex_lock(&load_mu); const int64_t now = clock_ns(); host_tick(now); host_loops -= own_loops;
+  pa_sched_note("left at=%lld loops=%d", (long long)now, own_loops); own_loops = 0;
   pthread_mutex_unlock(&load_mu);
 }
 /* where the loop's next result is made (pa_learnt.next: 1 on the heap, 2 in the shared memory of the device that takes VEC storage) */
@@ -2741,7 +2753,7 @@ static int body_choose(body_job *j, const body_offer *o, unsigned fits, unsigned
     if (j->m == 1 && !j->put_off) j->s[0].k = 0;   /* (not worked out) */
     j->side = j->s[c].side; j->k = j->s[c].k; j->foreseen = c ? j->s[c].alone : j->th; if (c) best = j->side == PA_LEARN_DIVIDED ? DIVIDED : (j->side - 1) / 2;
     if (j->tried) atomic_fetch_add(&asked_again, 1);
-    j->host_since = now; if (best < 0) { host_tick(now); host_loops++; j->host_sum = host_sum; }
+    j->host_since = now; if (best < 0) { host_tick(now); host_loops++; own_loops++; j->host_sum = host_sum; }
   }
   if (j->tag) choice_line(j, o, fits, may, asked, now, loops, best);
   if (offload == 0 && !j->noted) j->noted = pa_learn_place(&learnt, j->dev, pa_learn_size(j->a->count), PA_LEARN_LOOP, 0);   /* (the choice has made it, where a device could have the loop) */

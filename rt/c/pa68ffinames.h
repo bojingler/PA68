@@ -714,6 +714,7 @@ static const char *const pa_ffi_runtime_names[] = {
   "pa_x_vec_int_op",
   "pa_x_vec_int_op_c",
   "pa_x_vec_int_op_d",
+  "pa_x_vec_left",
   "pa_x_vec_made",
   "pa_x_vec_new_row_d",
   "pa_x_vec_none",
