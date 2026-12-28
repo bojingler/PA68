@@ -20,54 +20,54 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   end, and no later input could be built; a child that reads on has a directory of its own now.
 - **X291**: a line of `check-vec` failed now and then on a busy machine: it named the first of two devices as the one that fails, and
   which of them has the first kernel is a matter of who comes first. It asks now that one fails and the other has the loops.
-- **X290**: a line of `check-ffi` failed once in some forty runs since X273: it counts the threads that use the collector's storage,
+- **X290** `4eb80f8`: a line of `check-ffi` failed once in some forty runs since X273: it counts the threads that use the collector's storage,
   and did not count the one that hands out the rest of a loop.
-- **X280g**: messages and titles that were not true for every place they speak of. `E-MODE-149` no longer says where alone
+- **X280g** `3fa4a1a`: messages and titles that were not true for every place they speak of. `E-MODE-149` no longer says where alone
   `VOID` is written, and tells how a routine without parameters is written only for the one parameter of a routine that is no
   operator; `E-ID-4` says of no declaration of the standard environment that it hides a label. Nine titles in the list of codes
   cover every place that tells the code now. And `--check=`, `--cpu=` and `--tune=` with an empty value are refused, as
   `PR check PR` is, and so is a list of checks or items with an empty name.
-- **V8h6**: a loop that a session's input leaves in the middle no longer counts as one that the host computes, which made every
+- **V8h6** `8d67d56`: a loop that a session's input leaves in the middle no longer counts as one that the host computes, which made every
   later choice see a busier host than there is.
-- **X288**: a check tool that its time limit ends takes the programs it has started with it. They ran on alone, one for twelve
+- **X288** `b725bf9`: a check tool that its time limit ends takes the programs it has started with it. They ran on alone, one for twelve
   hours, and loaded what was measured beside them.
-- **X287**: a test of two constituents that read one named pipe no longer stands still where the system gives small pipes, and it
+- **X287** `754d02d`: a test of two constituents that read one named pipe no longer stands still where the system gives small pipes, and it
   tells the fault it is for in nearly every run. The document on streams says that a write which waits holds the other constituents.
-- **X286**: the number of a loop's chunks is stored atomically, since a worker that would split its chunk looks at it without the
+- **X286** `3ee1520`: the number of a loop's chunks is stored atomically, since a worker that would split its chunk looks at it without the
   lock. The pool's native test under gcc's thread sanitizer no longer reports it; the machine code of the hot paths is the same.
-- **V8h5**: what a loop's turns took is their mean, so a place that is dear every second or third turn is judged by its average; a
+- **V8h5** `c5b583c`: what a loop's turns took is their mean, so a place that is dear every second or third turn is judged by its average; a
   turn whose iterations all came back counts whole; and a place is tried again also where the loop's text has to be built for
   it first. The log says when a turn ended and why the next result lies where it does.
-- **V8h4**: dividing a loop among devices is one side of the choice of its place. The parts are cut by what each device has
+- **V8h4** `5f59067`: dividing a loop among devices is one side of the choice of its place. The parts are cut by what each device has
   taken in truth, and every part of a turn teaches its device.
-- **V8h3**: a loop's text is built for a device when the build is paid for by what the loop has lost without it. A program of a
+- **V8h3** `82e3f22`: a loop's text is built for a device when the build is paid for by what the loop has lost without it. A program of a
   few short turns no longer spends its time in the driver's compiler.
-- **V8h2b**: before a loop goes to a device, the way home of the rows that the program reads counts as well as their way in; and
+- **V8h2b** `b1a5086`: before a loop goes to a device, the way home of the rows that the program reads counts as well as their way in; and
   before it stays, the way home of the rows that lie there.
-- **V8h2**: a loop goes where its whole turns took least. The layer keeps for every loop, at every size, how wrong the model was
+- **V8h2** `7208856`: a loop goes where its whole turns took least. The layer keeps for every loop, at every size, how wrong the model was
   about the host and about each device, and tries a side again when that costs a thirty-second. A loop's first iterations are
   measured so that one page or one lost processor no longer sends a cheap loop to a device; a device's load counts against
   the host with one device too. `clock=sim` gives the tests modelled times, and `sched-check.py` makes every choice again.
-- **V8h2a**: a simulated device can take another time for the iterations of a loop than its rates promise, and more for those
+- **V8h2a** `827f2ef`: a simulated device can take another time for the iterations of a loop than its rates promise, and more for those
   that it gives back (`sim.body_each`, `sim.mark_each`): what the choice of a place has to learn.
-- **V8h1**: the rules by which the choice between the host and a device learns from whole turns of a loop, with their test; nothing uses
+- **V8h1** `2c68d0f`: the rules by which the choice between the host and a device learns from whole turns of a loop, with their test; nothing uses
   them yet. What a turn took over what was foreseen is kept for each side and size of the loop, one bad turn is not
   believed, and a side that lost is asked again at a cost of three per cent.
-- **X284**: a `DPAR`, a `DPAR FOR` or an `ASYNC` in a position that is not strong is `E-EFF-7`, the code the Foundation gives
+- **X284** `8d69430`: a `DPAR`, a `DPAR FOR` or an `ASYNC` in a position that is not strong is `E-EFF-7`, the code the Foundation gives
   it, in every such position and as the one message about it. As an operand, a primary or an enquiry it had other codes,
   up to three at a time (`AWAIT (ASYNC (2))` was `E-MODE-112` and `E-MODE-126`).
 - **X284**, refused where it ran: a display, a `DPAR` or a `DPAR FOR` as an alternative of the operand of `LWB`, `UPB` or
   `ELEMS`, as in `UPB CASE k IN row, (1, 2, 3) OUT SKIP ESAC`. That operand is of a united mode, which none of them yields. The
   first two passed only beside a `SKIP` or a jump, a `DPAR FOR` also beside a row value. A cast makes each of them a row.
-- **X280f**: what the Report leaves open and no document said has its sentence in `spec/manifest.md`: a loop ends behind
+- **X280f** `b5d1118`: what the Report leaves open and no document said has its sentence in `spec/manifest.md`: a loop ends behind
   the last integer; of several specifications that take a value the first is chosen; every trim makes a name of its own;
   `XOR` and `ELEMS` are ours; monadic operators may end in `:=` or `=:`; a pragmat that is passed over may be given a
   meaning, and a program that has one is outside the promise of Beta 1.
-- **X280e**: a program no longer sees three names of the standard prelude: `SIMPLOUT` and `SIMPLIN`, which the Report
+- **X280e** `f6ac882`: a program no longer sees three names of the standard prelude: `SIMPLOUT` and `SIMPLIN`, which the Report
   hides, and `compl_parts`, a helper of ours. A program that wants such a union declares it. `NUMBER`, the union that
   `whole`, `fixed` and `float` take, is hidden in the Report too and stays: the specification writes the mode of `whole`
   with it, and the manifest names it as an extension.
-- **X280d**: forms that no text of the language has, and that the compiler took, are refused: `LONG SHORT INT`
+- **X280d** `24d19db`: forms that no text of the language has, and that the compiler took, are refused: `LONG SHORT INT`
   (`E-SYN-101`); specified units behind `THEN` (`E-SYN-102`); a conformity clause behind the `OUSE` of a case clause and
   the reverse (`E-MODE-150`); `[ : 3] INT` (`E-SYN-28`); `a[2 @ 5]` (`E-SYN-20`); a call in brackets, `f[3]`
   (`E-MODE-151`); an operator, a priority or a module under the word of a standard mode (`E-MODE-141`); `PURE` written
@@ -78,17 +78,17 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   no routine text (`E-MODE-152`); `PUB` in an input of a session (`E-MOD-7`); a jump to a label that a nearer
   declaration of its tag hides (`E-ID-4`), which went past it. The other way round an identifier was read past a nearer
   label of its tag: it is the jump to that label now, as the Report has it, and the compiler warns of it (`W-hidden`).
-- **X280c**: a jump where a routine with parameters is required is taken where it stands, as the Report has it:
+- **X280c** `633749c`: a jump where a routine with parameters is required is taken where it stands, as the Report has it:
   `on_logical_file_end (f, GOTO done)` goes to `done` at once. It was made a routine that jumps when it is called, which
   it is only where a routine without parameters is required. The compiler warns where the jump is the whole of what is
   given (`W-jump`) and shows the text to write, `(REF FILE f) BOOL: GOTO done`; it is silent where the jump is one
   branch of a choice.
-- **X280b**: `VOID` where a mode is required is refused (`E-MODE-149`): a variable, a field, an element or a parameter
+- **X280b** `8d185e0`: `VOID` where a mode is required is refused (`E-MODE-149`): a variable, a field, an element or a parameter
   of `VOID`, also through an indication for it. A replicator beyond the integers is refused (`E-MODE-139`); it was cut
   to its low bits, `$ 18446744073709551619d $` read as `$ 3d $`. And the front end no longer aborts where a pass
   compared two things without a word: two operators declared under reserved words beside an `AWAIT`, two modules or two
   publicized declarations whose names are missing. What has no word has a spelling for the messages now.
-- **X280a**: a `DPAR` where a matrix is required builds it: `[, ] INT m = DPAR ((1, 2), (3, 4))` was taken and gave
+- **X280a** `17fec18`: a `DPAR` where a matrix is required builds it: `[, ] INT m = DPAR ((1, 2), (3, 4))` was taken and gave
   wrong values, other ones on every engine. The rows of the units are composed as those of a display are, with its check
   of their bounds. `DPAR FOR`, which yields a row of one dimension by the specification, is refused there (`E-EFF-7`).
 - **V11a** `4795fac`: a list of devices (`--vec`, `PA68_VEC`) has no word `any` any more, and the selector `:hmm`, of a list or an amount, is
