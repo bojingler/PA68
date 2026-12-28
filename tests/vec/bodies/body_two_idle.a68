@@ -1,0 +1,21 @@
+COMMENT body_two_idle.a68: a future's loop is divided between two devices; its part on the first never ends, its part on the second is done at once.  A second and a half
+  later the program makes six loops: the second device has nothing to do, and has them COMMENT
+ACCESS PARALLEL
+BEGIN
+  PURE PROC (INT32) INT32 pause = NEST PURE C "usleep";
+  INT n = 4000;
+  HEAP [1 : n] REAL h; FOR i TO n DO h[i] := 5 OD;
+  PURE PROC turn = (INT k) REAL:
+    BEGIN HEAP [1 : n] REAL x; FOR i TO n DO x[i] := i + k OD;
+          [] REAL r = DPAR FOR i TO n DO REAL t := x[i]; FOR j TO 20000 DO t := t * 0.5 + 1.0 OD; t OD;
+          REAL t := 0.0; FOR i TO n DO t +:= r[i] OD; t
+    END;
+  FUT REAL other = ASYNC (turn (1));
+  INT done = LENG pause (SHORTEN 1500000);
+  REAL t := 0.0;
+  FOR q TO 6 DO
+    [] REAL r = DPAR FOR i TO n DO REAL t := h[i]; FOR j TO 5000 DO t := t * 0.5 + q OD; t OD;
+    FOR i TO n DO t +:= r[i] OD
+  OD;
+  print ((fixed (t, 0, 1), " ", whole (done, 0), newline))
+END

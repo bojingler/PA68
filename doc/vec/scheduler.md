@@ -278,6 +278,8 @@ otherwise, in either direction.
 - its time there with the copies and the moves, the device's load, and the device chosen;
 - that the next one is asked where nothing was launched, and none that was set aside;
 - the memory of the device's own in the budget, and the rows that come home before they are copied;
+- that no part of a divided loop is launched before all have their memory, and that a loop is divided anew only where a
+  device refused;
 
 ### What it holds of the log itself
 
@@ -288,3 +290,5 @@ otherwise, in either direction.
 ### What it takes on trust
 
 The collector's answer whether a block is live, the times measured, and the compiler's count of a body's operations.
+
+A driver's own word too: that it did not take a loop's text, or had no memory for a part (`refuse` in the log).

@@ -1,5 +1,5 @@
 pa68 device record 1
-# two equal devices with shared memory, the first of a system that ends launches of more than three seconds
+# two equal devices with shared memory, the first of a system that ends launches of more than six seconds
 [device]
 name = sim two, the first
 uuid = 5049a000-0e90-0000-000a-000000000001
@@ -10,7 +10,7 @@ binary64 = native
 binary32.denormals = yes
 binary32.div = correct
 sim.bodies = openclc
-limits.launch_time = 3
+limits.launch_time = 6
 rate.launch_lat = 1
 rate.copy_in_bw = 100000
 rate.copy_out_bw = 100000

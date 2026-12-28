@@ -48,6 +48,13 @@ COUNTED = {"PA68_WORKERS": "1", "PA68_MEASURE_NS": "100000", "PA68_CHUNK_NS": "2
 def has_loops(src, seen={}):
     if src not in seen: seen[src] = re.search(r"\bDPAR\s+FOR\b", open(src, encoding="utf-8").read()) is not None
     return seen[src]
+def record_of(records, name, run_dir):   # (V9b) NAME+dear: NAME with devices that do a million operations a second, so that the count says that short and simple loops pay to be divided
+    path = os.path.join(records, name.removesuffix("+dear") + ".rec")
+    if not name.endswith("+dear"): return path
+    devices, host = open(path).read().split("[host]"); devices, k = re.subn(r"^(rate\.(?:binary64|binary32|int64|conversion)) = .*$", r"\1 = 1e6", devices, flags=re.M); assert k >= 8, name
+    out = os.path.join(run_dir, name + ".rec")
+    with open(out, "w") as f: f.write(devices + "[host]" + host)
+    return out
 def times_of(c, src, sweep):   # the runs of a program under a configuration: what is said of each, and its times
     fixed = "PA68_MEASURE_NS" in c.env or has_loops(src) and not c.times
     if not sweep: return [("", QUICK if fixed else {})]   # (the configuration's own environment comes behind these)
@@ -127,7 +134,11 @@ def configs():   # ((V7c, the review's F3) the configurations of the text forms 
     cs = configs_listed()
     for c in cs:
         if c.name.startswith("bodies by their text") and c.counts is None and "refused" not in c.name and "model gives" not in c.name: c.counts = TEXT_BODIES
+        if c.name.startswith("two devices"): c.tune += ",loops=whole"   # (V9a's: which device a loop goes to; V9b's, where it is divided, are "divided: ...")
     return cs
+# (V9b) loops divided among devices: as TEXT_BODIES, but that each part has room for a launch's marks of its own (fewer are given back by the flag)
+PARTED = [p for p in TEXT_BODIES if p not in ("body_cancel", "body_marks_lost", "body_marks_home", "body_entries")]
+PARTED_COUNTS = dict({p: c for p, c in TEXT_BODIES.items() if "flag" not in str(c)}, **{p: None for p, c in TEXT_BODIES.items() if "flag" in str(c)}, body_tiny="16: 16 done on a device;")
 BODY_DONE = r"bodies \d+:.* [1-9]\d* done on a device"; BODY_FLAG = r"bodies \d+:.* [1-9]\d* (?:given back by the flag|done but for marked iterations)"; BODIES = r"pa68 vec: bodies \d+:"
 LOST = (71, r"error F-resource-exhaustion: the device that held these values was lost")
 def configs_listed():
@@ -397,6 +408,60 @@ def configs_listed():
                want={"native": [r"bodies 1: 1 beyond the budget;", r"host faults 1 "]}, paths=("native",), limit=60, log_want={"native": [r"^pa68 sched: prefetch .* why=host_work"]}),
         Config("a device lost when a loop's rows go home for the host", "body_lost_home2", ["offer_home_host"], tune="always", env=dict(QUICK, PA68_WORKERS="4", PA68_VEC_MEMORY="1100K"),
                want={"native": [r"bodies 1: 1 beyond the budget;", r"set aside: it was lost during a computation", r"rows of the host's given for a launch given up or lost 1\b"]}, paths=("native",), limit=60),
+        # (V9b) a loop divided: between two equal devices by the model, among three unlike ones whatever the model says (one lacks binary64), both with memory of
+        # their own, under stress and with many workers; the first refuses a buffer, fails, is lost, never ends: what is not settled is the host's
+        *[Config("divided: %s" % w, r, ps, tune=t, env=dict(QUICK, **e), paths=("native",), limit=600, counts=PARTED_COUNTS, want={"native": [r"loops divided among devices [1-9]\d*, into [1-9]"]}, self_test="a divided loop's" if w == "memory of their own" else None)
+          for w, r, ps, t, e in (("two equal devices, by the model", "body_two+dear", PARTED, "always", {}), ("three unlike devices, every loop", "body_three", PARTED + ["body_tiny"], "always,loops=divided", {}),
+                                 ("memory of their own", "body_two_copies", COPIES + ["body_forms"], "always,loops=divided", {"PA68_WORKERS": "4"}),
+                                 ("128 workers", "body_three", COPIES + ["body_marks_beside"], "always,loops=divided", {"PA68_WORKERS": "128"}),
+                                 ("loops with routines", "body_three", ["body_handed_tasks", "body_handed_env", "body_handed_many"], "always,loops=divided", {"PA68_WORKERS": "8"}),
+                                 ("the collector's stress", "body_three", COPIES + ["body_marks_beside", "body_marks", "body_rows2d"], "always,loops=divided", {"PA68_WORKERS": "4", "PA68_GC": "stress,poison"}))],
+        # (an inner loop: the iteration's time on a device is scaled from the host's)
+        Config("divided: the model and the host's time", "body_two", ["body_two_steps"], tune="model", env={"PA68_WORKERS": "1"}, paths=("native",), times=MEASURED, counts={"body_two_steps": "1: 1 done on a device;"},
+               want={"native": [r"loops divided among devices 1, into 2 parts"]}),
+        # (a budget that holds a part and not the loop; a system that ends launches as long as half of it: the loop goes to one device)
+        Config("divided: a budget for a part", "body_two_copies+dear", ["body_copies"], tune="always", env=dict(QUICK, PA68_VEC_MEMORY="520K"), paths=("native",), counts={"body_copies": None},
+               want={"native": [r"bodies 5: 4 done on a device; 1 beyond the budget;", r"loops divided among devices 4, into 8 parts"]}, log_want={"native": [r"^pa68 sched: divide .* single=-1 .* -> divided$"]}),
+        # (two devices would do it sooner than one, and the host sooner than both: it stays there)
+        Config("divided: what the host does sooner is not", "body_two+dear", ["body_copies"], tune="model,margin=1e9", env=QUICK, paths=("native",), counts={"body_copies": None}, never={"native": [r"loops divided among devices", BODY_DONE]},
+               log_want={"native": [r"^pa68 sched: divide .* -> whole$"]}),
+        # (a device reads the row where it lies in the time that its copies to two would take)
+        Config("divided: a row that lies in shared memory is read there", "body_two_even", ["body_two_place"], tune="always", env=QUICK, paths=("native",), counts={"body_two_place": "1: 1 done on a device;"},
+               never={"native": [r"loops divided among devices"]}, log_want={"native": [r"^pa68 sched: divide .* -> whole$"]}),
+        # (the second part of a loop never ends: the first's values stand in the row that the program gets instead)
+        Config("divided: the second part never ends", "body_two_hang2", ["body_two_tasks", "body_copies"], tune="always,loops=divided,launch_limit=0.5", env=dict(QUICK, PA68_WORKERS="4"), paths=("native",), limit=100,
+               counts={"body_two_tasks": None, "body_copies": None}, want={"native": [r"set aside: .*launch_limit", r"loops divided among devices [1-9]"]}),
+        # (the ends of a loop's parts are seen when they come, and each launch has its own limit, whatever the part before it does)
+        Config("divided: the first part never ends, the second is done meanwhile", "body_two_hang", ["body_copies"], tune="always,loops=divided,launch_limit=2", env=QUICK, paths=("native",), limit=100, counts={"body_copies": None},
+               want={"native": [r"device sim 0 .*set aside: .*launch_limit"]}, never={"native": [r"device sim 1 .*set aside: "]}, log_want={"native": [r"^pa68 sched: part tag=\d+ dev=\d off=[1-9]\d* n=\d+ k=\d+ code=0 .* seen=1 took=[01]\.", r"^pa68 sched: part tag=\d+ dev=\d off=0 n=\d+ k=\d+ code=4 .* seen=2 "]}),
+        Config("divided: neither part ends", "body_two_hang_both", ["body_copies"], tune="always,loops=divided,launch_limit=2", env=QUICK, paths=("native",), limit=100, counts={"body_copies": None},
+               want={"native": [r"device sim 0 .*set aside: .*launch_limit", r"device sim 1 .*set aside: .*launch_limit"]}, log_want={"native": [r"^pa68 sched: part tag=\d+ dev=\d off=0 n=\d+ k=\d+ code=4 .* took=[23]\.", r"^pa68 sched: part tag=\d+ dev=\d off=[1-9]\d* n=\d+ k=\d+ code=4 .* took=[23]\."]}),
+        # (a part begins when it has been given up, and writes into the row it was launched with: the program goes on in another)
+        *[Config("divided: the %s part writes behind its time" % w, r, ["body_late_marks"], tune="always,loops=divided,launch_limit=0.3", env=dict(QUICK, PA68_WORKERS="4"), paths=("native",), limit=100, counts={"body_late_marks": None},
+                 want={"native": [r"1 a device did not end in time;", r"loops divided among devices 1, into 2 parts"]}) for w, r in (("first", "body_two_lag1"), ("second", "body_two_lag2"))],
+        # (what a part had of its device is the device's when that part ends, whatever the others do: loops of another task go to the device that has nothing to do)
+        Config("divided: loops beside a part that never ends", "body_two_idle", ["body_two_idle"], tune="always,launch_limit=1000", env=dict(QUICK, PA68_WORKERS="4"), paths=("native",), limit=60, counts={"body_two_idle": None},
+               want={"native": [r"done on device sim 1: 6\n"]}, never={"native": [r"set aside: ", r"done on device sim 0"]}, log_want={"native": [r"^pa68 sched: divide .* -> divided$", r"^pa68 sched: part tag=\d+ dev=1 .* over=1 seen=1 "]}),
+        Config("divided: loops beside a part that never ends and one that was lost", "body_three_idle", ["body_two_idle"], tune="always,launch_limit=1000", env=dict(QUICK, PA68_WORKERS="4"), paths=("native",), limit=60, counts={"body_two_idle": None},
+               want={"native": [r"done on device sim 2: 6\n", r"device sim 0 .*set aside: it was lost"]}, never={"native": [r"done on device sim [01]", r"a device was lost;"]}, log_want={"native": [r"^pa68 sched: divide .*parts=0:0:\d+,1:\d+:\d+,2:\d+:\d+ -> divided$"]}),
+        # (the first of three refuses its first buffer: the other two have the loop between them)
+        # (parts of several loops behind each other on a device: each is given its time from its beginning; behind one that never ends none begins, and none is waited for)
+        Config("divided: parts queued behind each other, each in its time", "body_two_queue", ["body_two_queue"], tune="always,loops=divided,launch_limit=1.2", env=dict(QUICK, PA68_WORKERS="8"), paths=("native",), limit=100,
+               counts={"body_two_queue": "8: 8 done on a device;"}, want={"native": [r"loops divided among devices 8, into 16 parts"]}, never={"native": [r"set aside: "]}, log_want={"native": [r"^pa68 sched: divide tag=\d+ .* of=0:[1-9]\d*:.* -> divided$"]}),
+        Config("divided: parts queued behind one that never ends", "body_two_queue_late", ["body_two_queue"], tune="always,loops=divided,launch_limit=1.2", env=dict(QUICK, PA68_WORKERS="8"), paths=("native",), limit=30,
+               counts={"body_two_queue": None}, want={"native": [r" 1 a device did not end in time;", r"[1-9] its device was set aside while it waited;", r"device sim 0 .*set aside: .*launch_limit"]}, never={"native": [r"device sim 1 .*set aside: "]}),
+        Config("divided: the first of three refuses a buffer", "body_three_refuse", ["body_copies"], tune="always,loops=divided", env=QUICK, paths=("native",), counts={"body_copies": "5: 5 done on a device;"},
+               want={"native": [r"loops divided among devices 5, into 14 parts"]}, log_want={"native": [r"^pa68 sched: divided tag=\d+ least=0 -> again$"]}, self_test="a divided loop's part"),
+        # (V8g's floor: what a part of few and long iterations takes)
+        Config("divided: few and long iterations are not", "body_two_copies", ["body_two_long"], tune="model", env={"PA68_WORKERS": "8"}, paths=("native",), times=AS_PROGRAMS, counts={"body_two_long": "1: 1 done on a device;"},
+               never={"native": [r"loops divided among devices"]}, log_want={"native": [r"^pa68 sched: divide .* -> whole$"]}),
+        Config("divided: the first with a bound on a launch's time", "body_two_watch", ["body_copies"], tune="always", env=QUICK, paths=("native",), want={"native": [r"loops divided among devices 2, into 4 parts", r"done on device sim 0: 3\n"]}, counts=TEXT_BODIES,
+               log_want={"native": [r"^pa68 sched: divide .* -> whole$"]}),
+        *[Config("divided: %s" % w, r, ps, tune=t, env=dict(QUICK, PA68_WORKERS="4"), paths=("native",), limit=100, counts={p: None for p in ps}, want={"native": want}, expect=x)
+          for w, r, ps, t, want, x in (("the first refuses a buffer", "body_two_refuse+dear", ["body_copies", "body_two_tasks", "body_handed_env"], "always", [r"bodies \d+: \d+ done on a device;\n", r"loops divided among devices [1-9]"], None),
+                                       ("the first fails", "body_two_fail+dear", ["body_copies", "body_two_tasks"], "always", [r"set aside: a computation failed on it", r"[1-9]\d* a device failed;", r"loops divided among devices [1-9]"], None),
+                                       ("the first is lost", "body_two_lost+dear", ["body_two_tasks", "body_handed_tasks"], "always", [r"[1-9]\d* a device was lost;", r"loops divided among devices [1-9]"], None),
+                                       ("a part never ends", "body_two_hang", ["body_two_tasks", "body_handed_tasks"], "always,loops=divided,launch_limit=0.3", [r"set aside: .*launch_limit", r"loops divided among devices [1-9]"], None))],
         # (the review of V8e, 1) two devices: what lies on the first goes home for an operation that the second was asked, and is waited for where
         # it lies, by a mark of that device (at the other the wait lasts launch_limit); a loss on the way is the first device's; and an operand
         # from each device, both slow (without the wait the host meets nine granules more)
@@ -936,7 +1001,7 @@ def main():
         where = f"{c.name}: {n} ({path}{' --opt' if opt else ''}){said_of}"
         env = {k: v for k, v in os.environ.items() if not k.startswith("PA68_")}
         run_dir = tempfile.mkdtemp(dir=scratch); log = os.path.join(run_dir, "sched.log")
-        env.update({"PA68_VEC": "sim:" + os.path.join(records, c.record + ".rec"), "PA68_VEC_TUNE": "attach=wait,offload=" + c.tune,
+        env.update({"PA68_VEC": "sim:" + record_of(records, c.record, run_dir), "PA68_VEC_TUNE": "attach=wait,offload=" + c.tune,
                     "PA68_VEC_CACHE": "off", "PA68_VEC_VERBOSE": "2", "PA68_VEC_LOG": log, "PA68_VEC_MEMORY": "64M",
                     "PA68_DEVICES": os.path.join(s0, "pa68devices") if c.tool else "/nonexistent/pa68devices"})
         env.update(times); env.update(c.env)

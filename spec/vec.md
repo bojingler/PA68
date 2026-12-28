@@ -258,10 +258,10 @@ published.
 - §5.1 (b), on simulated devices, on OpenCL's by a text in OpenCL C, and on CUDA's by one in PTX (`doc/vec/bodies.md`).
 - §5.2 to §5.5.
 
-What is left of a loop behind the host's first iterations goes to one device whole: of those of the list on which it
-pays, the one expected to have it done first.
+What is left of a loop behind the host's first iterations goes to devices: whole to the one expected to have it done
+first, or divided among several of them, where they are expected to have it done sooner together.
 
-The division of that rest between devices and the host is not provided, nor is §5.1 (c).
+The division of that rest between a device and the host is not provided, nor is §5.1 (c).
 
 ## 6. Attaching libraries
 
@@ -390,8 +390,8 @@ An executable compiled without `--vec` uses devices only for the work of extensi
 The simulated devices have the following too:
 
 - the list and its selectors, the facts and their files (`pa68devices`), and the budgets;
-- the items `attach`, `min_shared`, `probe_limit`, `offload`, `margin`, `launch_limit`, `return`, `plan`, `piece` and
-  `split` of `PA68_VEC_TUNE`;
+- the items `attach`, `min_shared`, `probe_limit`, `offload`, `margin`, `launch_limit`, `return`, `plan`, `piece`,
+  `split` and `loops` of `PA68_VEC_TUNE`;
 - `PA68_VEC_SITES`, and the table of §6.4c.
 
 The words `any` and `verify` and the selector `:hmm` are recognised and do nothing.
@@ -401,7 +401,7 @@ The words `any` and `verify` and the selector `:hmm` are recognised and do nothi
 - `VEC` storage lies with one device of the list, chosen by exactness and by the speed of its memory.
 - A loop may go to any device of the list, of any library: in place where its rows lie in that device's shared memory, by
   copies where they lie in other storage of the collector.
-- Two loops of two tasks may run on two devices at once.
+- Two loops of two tasks may run on two devices at once, and the parts of one loop.
 
 #### The scheduler of shared memory, for one device
 

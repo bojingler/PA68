@@ -1,0 +1,7 @@
+COMMENT body_two_long.a68: sixty iterations of some milliseconds each.  A device has its threads take one apiece, and none is done
+  sooner than a processor's thread would be: two devices have the loop done no sooner than one, so it is not divided COMMENT
+BEGIN
+  INT n = 60, turns = 2000000;
+  [] INT r = DPAR FOR i TO n DO INT t := i; FOR j TO turns DO t := (t * 5 + j) MOD 1021 OD; t OD;
+  INT s := 0; FOR i TO n DO s := (s * 31 + r[i]) MOD 1000003 OD; print ((whole (s, 0), newline))
+END

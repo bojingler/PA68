@@ -182,7 +182,7 @@ typedef struct {
 #define CU_DEVICES 16
 static cu_dev devs[CU_DEVICES];
 static cu_dev *dev_of(pa_vec_device *d) { return (cu_dev *)d->backend_device; }
-typedef struct { void *begin, *end; int slot, queued, unmarked; CUdeviceptr scratch, marks; } cu_launch;   /* a launch's own state, at l->be (V8a: unmarked: it ended well, and wrote no mark) */
+typedef struct { void *begin, *end; int slot, queued, unmarked, fresh; CUdeviceptr scratch, marks; } cu_launch;   /* a launch's own state, at l->be (V8a: unmarked: it ended well, and wrote no mark) */
 
 static double now_s(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (double)t.tv_sec + (double)t.tv_nsec * 1e-9; }
 static int answer(CUresult e) {   /* what the driver's error tells the layer */
@@ -573,27 +573,32 @@ static void forget(cu_dev *c, cu_launch *st) {   /* (the context current; the la
   if (st->slot >= 0) give_flag(c, st->slot);
   free(st);
 }
+/* (V9a) a launch's memory of the device's own, while nothing of the queue is held: the budget is asked for it.  (V9b) Asked for by itself where copies go before the launch */
+static int cu_room(pa_vec_device *d, pa_vec_launch *l, int take) {
+  cu_dev *c = dev_of(d); cu_launch *st = take ? calloc(1, sizeof *st) : l->be; int body = l->skeleton == PA_VEC_BODY, L1 = l->skeleton == PA_VEC_TREE_SUM ? depth_of(l->to - l->from) : 0;
+  l->be = NULL;
+  if (!st) return take ? PA_VEC_REFUSED : PA_VEC_OK;
+  if (take) {
+    if (body) st->marks = own_take(c, PA_VECBODY_MARK_BYTES, &st->fresh); else if (L1 > 0) st->scratch = own_take(c, scratch_of(L1), NULL);
+    st->slot = (body && !st->marks) || (L1 > 0 && !st->scratch) ? -1 : take_flag(c);
+    if (st->slot >= 0) { c->flags[st->slot] = 0; l->be = st; return PA_VEC_OK; }
+    atomic_fetch_add(&c->refused, 1);
+  } else give_flag(c, st->slot);
+  pool_give(&c->pool, (void *)(uintptr_t)st->scratch, POOL_FREE, 0); pool_give(&c->pool, (void *)(uintptr_t)st->marks, POOL_FREE, st->fresh);
+  free(st); return take ? PA_VEC_REFUSED : PA_VEC_OK;
+}
 static int cu_launch_(pa_vec_device *d, pa_vec_launch *l) {
-  cu_dev *c = dev_of(d);
+  cu_dev *c = dev_of(d); int body = l->skeleton == PA_VEC_BODY;
   if (atomic_exchange(&c->renew_broke, 0)) { atomic_fetch_add(&c->broken, 1); return PA_VEC_BROKEN; }   /* (V9e) */
-  cu_launch *st = calloc(1, sizeof *st);
-  if (!st) return PA_VEC_REFUSED;
-  /* (V9a) its memory of the device's own first, while nothing of the queue is held: the budget is asked for it */
-  int fresh = 0, body = l->skeleton == PA_VEC_BODY, L1 = l->skeleton == PA_VEC_TREE_SUM ? depth_of(l->to - l->from) : 0;
-  if (body) st->marks = own_take(c, PA_VECBODY_MARK_BYTES, &fresh); else if (L1 > 0) st->scratch = own_take(c, scratch_of(L1), NULL);
-  st->slot = (body && !st->marks) || (L1 > 0 && !st->scratch) ? -1 : take_flag(c);
-  if (st->slot < 0) {
-    pool_give(&c->pool, (void *)(uintptr_t)st->scratch, POOL_FREE, 0); pool_give(&c->pool, (void *)(uintptr_t)st->marks, POOL_FREE, fresh);
-    free(st); atomic_fetch_add(&c->refused, 1); return PA_VEC_REFUSED;
-  }
-  c->flags[st->slot] = 0;
+  if (!l->be && cu_room(d, l, 1) != PA_VEC_OK) return PA_VEC_REFUSED;
+  cu_launch *st = l->be; l->be = NULL;
   CUdeviceptr flag = (CUdeviceptr)(uintptr_t)&c->flags[st->slot];   /* (pinned host memory: its address is the device's too) */
   push(c);
   pthread_mutex_lock(&c->qmu);
   give_back_idle(c);
   CUresult e = cuEventCreate(&st->begin, CU_EVENT_DISABLE_TIMING);
   if (!e) e = cuEventCreate(&st->end, CU_EVENT_DISABLE_TIMING);
-  if (!e && body && !fresh) e = marks_head(c, st->marks);   /* (V8a) */
+  if (!e && body && !st->fresh) e = marks_head(c, st->marks);   /* (V8a) */
   if (!e && c->unrecorded) e = copies_event(c);
   if (!e) e = cuStreamWaitEvent(c->stream, c->copied, 0);   /* (the copies of its operands, queued before it on the copy stream) */
   if (!e) e = cuEventRecord(st->begin, c->stream);
@@ -976,6 +981,6 @@ static int cu_verify(pa_vec_device *d, pa_vec_record *found, double limit) {
 const pa_vec_backend pa_vec_cuda_backend = {
   "cuda", cu_attach, cu_verify, cu_shared_map, cu_shared_unmap, cu_fill, cu_discard, cu_dev_alloc, cu_dev_free,
   cu_copy, cu_prefetch, cu_wait, NULL, cu_detach, cu_report, NULL, cu_launch_, cu_resident, cu_lost,
-  .why_none = cu_why_none, .body_prepare = cu_body_prepare, .stays = 1, .own_trim = cu_own_trim, .launch_own = cu_launch_own, .copy_at = cu_copy_at,
+  .why_none = cu_why_none, .body_prepare = cu_body_prepare, .stays = 1, .own_trim = cu_own_trim, .launch_own = cu_launch_own, .room = cu_room, .copy_at = cu_copy_at,
   .move_home = cu_move_home, .renew = cu_renew, .moved = cu_moved,
 };

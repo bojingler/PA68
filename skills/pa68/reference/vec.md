@@ -149,6 +149,10 @@ body reads in place. Rows of the heap reach it by copies, which cost time. A row
 loop stands in an `ASYNC` clause or a unit of a `DPAR`, and where the body asks `LWB`, `UPB` or `ELEMS` of it: take the
 bounds outside. A local row, declared without `VEC` or `HEAP`, is out of a device's reach.
 
+With several devices in the list each loop goes to the one that will have it done first, and a long one is divided among
+those that have it done sooner together. Two loops of two tasks may run on two devices. `VEC` storage lies with one of
+them, the fastest that computes reals exactly.
+
 What a device does not give, and the processor then computes: an iteration that fails, one that makes a value that is no
 number, and under the real check one whose real is not finite. The failure is the one without a device. The other
 iterations stay the device's; only where a loop has thousands of such iterations does the processor compute it from the

@@ -336,6 +336,9 @@ typedef struct pa_vec_backend {
                   awaits may offer still, and the process's end takes what the driver has given */
   int64_t (*launch_own)(int skeleton, int64_t n);   /* (V9a) the bytes of its own memory that a launch takes beside the buffers the layer asks for, each as the pool
                                                        rounds it: the marks of a body, the scratch of a sum over n elements, a flag word; NULL none */
+  /* (V9b) optional: the memory of its own that the launch l takes beside the layer's buffers (launch_own), before anything of it is queued (take: OK, or REFUSED and nothing
+     is held); l->be holds it until `launch` takes it over.  take 0: given back, where the launch was never made */
+  int (*room)(pa_vec_device *d, pa_vec_launch *l, int take);
   /* (V7c) optional: n bytes of the program's at src into memory of the device's own, buf, from its byte at on */
   int (*copy_at)(pa_vec_device *d, void *buf, size_t at, const void *src, size_t n);
   /* (V8a) optional, the two together: a move of shared memory home behind a launch of the caller's that has ended, and the wait for

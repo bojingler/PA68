@@ -1,0 +1,12 @@
+COMMENT body_late_marks.a68: a divided loop of which a part begins when launch_limit has given it up; the program reads the row before that part ends, and behind its
+  end.  Every second iteration is one that a device gives back: what the device leaves there is not the value.  So a program that goes on in the row that the part writes
+  tells it COMMENT
+ACCESS PARALLEL
+BEGIN
+  PURE PROC (INT32) INT32 pause = NEST PURE C "usleep";
+  INT n = 1000; HEAP [1 : n] REAL h; FOR i TO n DO h[i] := i OD;
+  [] REAL r = DPAR FOR i TO n DO REAL t := h[i]; IF ODD i THEN t := (REAL (i - i) / REAL (i - i) < 1.0 | 1.0 | h[i] * 10.0) FI; t OD;
+  PROC sum = REAL: BEGIN REAL t := 0.0; FOR i TO n DO t +:= r[i] OD; t END;
+  REAL before = sum; INT done = LENG pause (SHORTEN 2500000);
+  print ((fixed (before, 0, 1), " ", fixed (sum, 0, 1), " ", whole (done, 0), newline))
+END

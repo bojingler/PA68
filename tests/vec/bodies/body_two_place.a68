@@ -1,0 +1,9 @@
+COMMENT body_two_place.a68: (V9b) a loop over a row that lies in shared memory.  A device reads it where it lies; to divide the loop the row would be copied to
+  both devices, which takes as long as the loop on one of them COMMENT
+BEGIN
+  INT n = 20000;
+  VEC [1 : n] REAL v; FOR i TO n DO v[i] := i MOD 97 + 0.25 OD;
+  [] REAL r = DPAR FOR i TO n DO v[i] * 3.0 + 1.5 OD;
+  REAL t := 0.0; FOR i TO n DO t +:= r[i] OD;
+  print ((fixed (t, 0, 2), newline))
+END

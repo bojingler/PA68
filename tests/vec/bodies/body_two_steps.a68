@@ -1,0 +1,7 @@
+COMMENT body_two_steps.a68: iterations with a loop of their own.  How long one takes a device is worked out from what it took the
+  host, and two devices have twenty thousand of them done in little more than half the time of one COMMENT
+BEGIN
+  INT n = 20000, turns = 2000;
+  [] INT r = DPAR FOR i TO n DO INT t := i; FOR j TO turns DO t := (t * 5 + j) MOD 1021 OD; t OD;
+  INT s := 0; FOR i TO n DO s := (s * 31 + r[i]) MOD 1000003 OD; print ((whole (s, 0), newline))
+END

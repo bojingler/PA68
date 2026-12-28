@@ -73,6 +73,8 @@ AT_WORK = r"bodies 2: 1 a device did not end in time; 1 (its device was set asid
 def configs(lib):   # ((V7c, the review's F3) the double's configurations of bodies' texts count every loop, memory of its own)
     cs = configs_listed(lib)
     for c in cs:
+        if c.name.startswith("two devices of"): c.tune += ",loops=whole"   # (V9a's; V9b's, a loop divided among them, are "divided: ...")
+    for c in cs:
         if c.name.startswith("bodies by their text") and c.counts is None: c.counts = vec_check.TEXT_BODIES
     return cs
 def configs_listed(lib):
@@ -89,10 +91,31 @@ def configs_listed(lib):
                                      ("cuda,opencl", ", the collector's stress", "always,min_shared=0", {"PA68_GC": "stress,poison"}))],
                 Config("two devices of two libraries, one task", [B + "body_copies"] + BODIES_DONE, fake="other_device", lst="cuda,opencl", tune="always,min_shared=100000", env=dict(vec_check.QUICK, XDG_CACHE_HOME="@FACTS:even@"),
                        want={"any": [r"done on device cuda 0: [1-9]"]}, never={"any": [r"counts once", r"set aside: ", r"done on device opencl 0: "]}, paths=("native",), device=False, sched=True, counts=vec_check.TEXT_BODIES),
+                # (V9b) a loop divided between them, a part by PTX and one by OpenCL C; the first breaks at a part, the other's is settled or the host's
+                *[Config("divided: two devices of two libraries%s" % w, [B + "body_two_tasks", B + "body_copies"] + BODIES_DONE + BODIES_MARKS, fake="other_device" + x, lst=l, tune="always,loops=divided", env=dict(vec_check.QUICK, PA68_WORKERS="4", XDG_CACHE_HOME="@FACTS:even@", **e),
+                         want={"any": [r"loops divided among devices [1-9]"] + ([r"set aside: a computation failed on it"] if x else [r"done on device cuda 0: [1-9]", r"done on device opencl 0: [1-9]"])}, never={} if x else {"any": [r"set aside: "]},
+                         paths=("native",), device=False, sched=True) for w, l, x, e in (("", "cuda,opencl", "", {}), (", the collector's stress", "opencl,cuda:copies", "", {"PA68_GC": "stress,poison"}), (", the first breaks", "cuda:copies,opencl", ",sticky:1", {}))],
                 # (the first breaks while a launch runs: the host does what is left of that loop, the other device the loops that follow)
                 Config("two devices of two libraries, the first breaks", [B + "body_two_tasks"], fake="other_device,sticky:1", lst="cuda:copies,opencl", env=dict(vec_check.QUICK, PA68_WORKERS="16", XDG_CACHE_HOME="@FACTS:even@"),
                        want={"any": [r"set aside: a computation failed on it", r"done on device opencl 0: [1-9]", r"[1-9]\d* a device failed;"]}, paths=("native",), device=False, sched=True),
                 # (the first cannot take a body's program for want of memory: nothing was queued there, and every loop is the other's)
+                # (V9b) a device set aside by another task, its text ready, while the other's is built has no part: the other has the loop
+                Config("divided: the first fails under another task while the texts are built", [B + "body_two_aside"], fake="other_device,slow_build:1500,sticky:1", lst="cuda,opencl", tune="always,min_shared=100000,loops=divided",
+                       env=dict(vec_check.QUICK, PA68_WORKERS="4", XDG_CACHE_HOME="@FACTS:even@"), want={"any": [r"device cuda 0 .*set aside: a computation failed on it", r"bodies 1: 1 done on a device;", r"done on device opencl 0: 1\n"]}, never={"any": [r"loops divided"]}, paths=("native",), device=False, sched=True),
+                Config("divided: neither part ends", [B + "body_copies"], fake="other_device,late:1", lst="cuda,opencl", tune="always,min_shared=100000,loops=divided,launch_limit=2",
+                       env=dict(vec_check.QUICK, PA68_WORKERS="4", XDG_CACHE_HOME="@FACTS:even@"), want={"any": [r"cuda 0 .*set aside: .*launch_limit", r"opencl 0 .*set aside: .*launch_limit"]}, paths=("native",), device=False, sched=True,
+                       log_want={"any": [r"^pa68 sched: part tag=\d+ dev=\d off=0 n=\d+ k=\d+ code=4 .* took=[23]\.", r"^pa68 sched: part tag=\d+ dev=\d off=[1-9]\d* n=\d+ k=\d+ code=4 .* took=[23]\."]}),
+                *[Config("divided: no memory for a launch's %s" % w, [B + "body_copies"], fake="other_device,alloc:%d" % k, lst="opencl,cuda", tune="always,min_shared=100000,loops=divided",
+                         env=dict(vec_check.QUICK, PA68_WORKERS="4", XDG_CACHE_HOME="@FACTS:even@"), want={"any": [r"loops divided among devices [1-9]", r"bodies 5: 5 done on a device;"]}, never={"any": [r"set aside: "]}, paths=("native",),
+                         device=False, sched=True, log_want={"any": [r"^pa68 sched: refuse tag=\d+ dev=0 why=memory by=driver "]}, log_never={"any": [r" launched=0 queued=1 "]}) for w, k in (("flag word", 4), ("marks", 5))],
+                # (what a part took, its launch's own memory too, goes back when another is refused: no more is ever out at a time than the largest loop's half takes, and less than
+                #  a block of marks beyond it; CUDA's below)
+                Config("divided: what a part had goes back", [B + "body_copies"], fake="other_device,alloc_first:1,held:2003000", lst="opencl,cuda", tune="always,min_shared=100000000,loops=divided",
+                       env=dict(vec_check.QUICK, PA68_WORKERS="1", XDG_CACHE_HOME="@FACTS:even@"), want={"any": [r"loops divided among devices 4, into 8 parts", r"bodies 5: 5 done on a device;"]}, never={"any": [r"set aside: "]}, paths=("native",), device=False, sched=True),
+                # (V9b) no memory for the texts on one of the two: the other has the loops whole, and the log says why they are not divided
+                Config("divided: the first has no memory for a text", [B + "body_copies"], fake="other_device,body_load_nomem", lst="cuda,opencl", tune="always,min_shared=100000,loops=divided",
+                       env=dict(vec_check.QUICK, PA68_WORKERS="4", XDG_CACHE_HOME="@FACTS:even@"), want={"any": [r"bodies 5: 5 done on a device;", r"done on device opencl 0: 5\n"]}, never={"any": [r"loops divided"]},
+                       paths=("native",), device=False, sched=True, log_want={"any": [r"^pa68 sched: undivided tag=\d+ unready=0x1$"]}),
                 Config("two devices of two libraries, the first has no memory for a text", [B + "body_copies"], fake="other_device,body_load_nomem", lst="cuda,opencl", tune="always,min_shared=100000",
                        env=dict(vec_check.QUICK, XDG_CACHE_HOME="@FACTS:even@"), want={"any": [r"done on device opencl 0: [1-9]"]}, never={"any": [r"set aside: ", r"done on device cuda 0: ", r"memory refused;"]},
                        paths=("native",), device=False, sched=True, counts=vec_check.TEXT_BODIES),
@@ -253,6 +276,17 @@ def configs_listed(lib):
         *[Config("two devices of one driver%s, four tasks" % w, [B + "body_two_tasks", B + "body_copies_beside"], fake=f, env=dict(vec_check.QUICK, PA68_WORKERS="16", XDG_CACHE_HOME="@FACTS:even@"),
                  want={"any": [r"done on device cuda 0: [1-9]", r"done on device cuda 1: [1-9]"]}, never={"any": [r"counts once", r"set aside: "]}, paths=("native",), device=False, sched=True, counts=vec_check.TEXT_BODIES)
           for w, f in (("", "two_devices"), (" as on Windows", "windows,two_devices"))],
+        *[Config("divided: two devices of one driver%s" % w, [B + "body_two_tasks", B + "body_copies"] + BODIES_DONE + BODIES_MARKS, fake=f, env=dict(vec_check.QUICK, PA68_WORKERS="4", XDG_CACHE_HOME="@FACTS:even@", **e), tune="always,loops=divided",
+                 want={"any": [r"loops divided among devices [1-9]", r"done on device cuda 1: [1-9]"]}, never={"any": [r"set aside: "]}, paths=("native",), device=False, sched=True)
+          for w, f, e in (("", "two_devices", {}), (" as on Windows", "windows,two_devices", {}), (", the collector's stress", "two_devices", {"PA68_GC": "stress,poison"}))],
+        Config("divided: the first part never ends, the second is done meanwhile", [B + "body_copies"], fake="two_devices,late:1", env=dict(vec_check.QUICK, PA68_WORKERS="4", XDG_CACHE_HOME="@FACTS:even@"), tune="always,loops=divided,launch_limit=2",
+               want={"any": [r"set aside: .*launch_limit"]}, paths=("native",), device=False, sched=True, log_want={"any": [r"^pa68 sched: part tag=\d+ dev=\d off=[1-9]\d* n=\d+ k=\d+ code=0 .* seen=1 took=[01]\.", r"^pa68 sched: part tag=\d+ dev=\d off=0 n=\d+ k=\d+ code=4 .* seen=2 "]}),
+        # (the memory that a launch itself takes, the marks', is asked for with the part's: refused, and nothing of the loop is queued anywhere)
+        *[Config("divided: no memory for the marks of the %s part" % w, [B + "body_copies"], fake="two_devices,alloc:%d" % k, env=dict(vec_check.QUICK, PA68_WORKERS="4", XDG_CACHE_HOME="@FACTS:even@"), tune="always,loops=divided",
+                 want={"any": [r"loops divided among devices [1-9]", r"bodies 5: 5 done on a device;"]}, never={"any": [r"set aside: "]}, paths=("native",), device=False, sched=True,
+                 log_want={"any": [r"^pa68 sched: refuse tag=\d+ dev=%d why=memory by=driver " % (k > 4)]}, log_never={"any": [r" launched=0 queued=1 "]}) for w, k in (("first", 4), ("second", 8))],
+        Config("divided: what a part had goes back, one driver", [B + "body_copies"], fake="two_devices,alloc:8,held:1994000", env=dict(vec_check.QUICK, PA68_WORKERS="1", XDG_CACHE_HOME="@FACTS:even@"), tune="always,min_shared=100000000,loops=divided",
+               want={"any": [r"loops divided among devices 4, into 8 parts", r"bodies 5: 5 done on a device;"]}, never={"any": [r"set aside: "]}, paths=("native",), device=False, sched=True),
         Config("two devices of one driver, one task", [B + "body_copies"] + BODIES_DONE, fake="two_devices", env=dict(vec_check.QUICK, XDG_CACHE_HOME="@FACTS:even@"),
                want={"any": [r"done on device cuda 0: [1-9]"]}, never={"any": [r"counts once", r"set aside: ", r"done on device cuda 1: "]}, paths=("native",), device=False, sched=True, counts=vec_check.TEXT_BODIES),
         Config("two devices of one driver, the library", ["ops", "tree", "rewrite"], fake="two_devices", env={"PA68_WORKERS": "4"}, want={"any": [r"offers \d+: [1-9]\d* done on a device"]}, never={"any": [r"set aside: "]}, device=False),

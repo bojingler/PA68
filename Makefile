@@ -2087,6 +2087,8 @@ check-vec: runtime $(S0)/pa68run $(S0)/pa68i $(S0)/pa68ir $(RT)/hand_texts $(RT)
 # (F9) a table of a format the runtime does not know is no data: its block is placed as one without a table
 > python3 tests/tools/vecformat-check.py --build $(O) --record tests/vec/records/m2.rec
 # (the layer's object comes into a program only with a table of sites: a program that writes no VEC links none of it)
+# what a loop pays that every device of the list declines, in instructions
+> python3 tests/tools/declinecost-check.py --build $(S0)
 > python3 tests/tools/veclink-check.py --nc "$(S0)/pa68nc --standard rt/prelude/standard.a68" --cc "$(S0)/pa68cc --standard rt/prelude/standard.a68" --without tests/vec/nolayer.a68 --with tests/vec/sites.a68
 # (X172c) the simulated device by itself; then pa68devices, attaching, the facts' files, budgets and placement read from the
 # layer's report; then VEC rows in a device's shared memory under the collector's stress and poison at 1, 4 and 128 workers,
@@ -2110,7 +2112,7 @@ check-vec: runtime $(S0)/pa68run $(S0)/pa68i $(S0)/pa68ir $(RT)/hand_texts $(RT)
 # that a lost move ends before a read copy's range (O2) the judge takes, one the line cannot hold it refuses.
 # The scheduler alone, a backend of the test's
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c tests/native/sched_lostmove_test.c $(RT)/pa68vec_sched.o $(RT)/pa68vecrec.o -lpthread -lm -o $(RT)/sched_lostmove_test
-> for k in rules sum host part piece wide empty advice unlisted neighbour own dead unseen seen told unsettled settled again renew w plan overwide; do $(RT)/sched_lostmove_test $(RT)/sched_lostmove_$$k.log $$k || exit 1; \
+> for k in rules sum host part piece wide empty advice unlisted neighbour own stays dead unseen seen told unsettled settled again renew w plan overwide; do $(RT)/sched_lostmove_test $(RT)/sched_lostmove_$$k.log $$k || exit 1; \
 >   python3 tests/tools/sched-check.py $(RT)/sched_lostmove_$$k.log > $(RT)/sched_lostmove_$$k.out; st=$$?; \
 >   case $$k in w) want="given at its end";; plan) want="of its plan line";; overwide) want="could not name whole";; *) want="";; esac; \
 >   if [ -z "$$want" ]; then [ $$st = 0 ]; else [ $$st = 1 ] && grep -q "$$want" $(RT)/sched_lostmove_$$k.out; fi \

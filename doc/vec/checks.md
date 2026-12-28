@@ -23,6 +23,7 @@ For whoever changes the layer of devices. [Validation](../validation.md) has the
 | `tests/tools/sched-check.py` | [every decision of the scheduler](scheduler.md#the-judge-of-the-log), made again from the log |
 | `tests/tools/schedscale-check.py`, `schedcost-check.py` | the scheduler's own work, and what it gains on the simulated clock |
 | `tests/tools/readycost-check.py` | what an operation pays with nothing attached |
+| `tests/tools/declinecost-check.py` | what a loop pays that every device declines |
 
 ### Generated programs
 

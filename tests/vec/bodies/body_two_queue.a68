@@ -1,0 +1,11 @@
+COMMENT body_two_queue.a68: eight tasks with a loop each, divided among two devices: the parts of seven of them stand behind each other on either COMMENT
+BEGIN
+  INT n = 4000;
+  PURE PROC work = (INT k) REAL:
+    BEGIN HEAP [1 : n] REAL a; FOR i TO n DO a[i] := i * k OD;
+          [] REAL r = DPAR FOR i TO n DO a[i] * 2.0 + k OD;
+          REAL t := 0.0; FOR i TO n DO t +:= r[i] * (i MOD 3) OD; t
+    END;
+  [] REAL t = DPAR FOR k TO 8 DO work (k) OD;
+  FOR k TO 8 DO print ((fixed (t[k], 0, 1), (k < 8 | " " | newline))) OD
+END

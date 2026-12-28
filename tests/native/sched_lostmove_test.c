@@ -27,6 +27,7 @@
    for one that ended well (settled); and a second loss, met behind one that had taken nothing in use (again).
    (V9e) Of a result in a used block, on a device that takes pages without their contents, the granules that lie wholly in it are asked for so, its ends are
    moved; every one is moved where an operand lies in the same granules, and where nobody has used the memory (renew).
+   (V9b) A device that has failed and is not lost refuses the moves home: a plan that would make room so finds none, and the granules stay where they are (stays).
    Usage: sched_lostmove_test LOG KIND.  The test holds the scheduler's own lines to the case (status 1 where they are
    not what it asks); whether the judge takes the log is the Makefile's question. */
 #include "pa68vec.h"
@@ -43,12 +44,14 @@ int32_t pa68_gc_in_use(const void *p) { (void)p; return 1; }
 static char arena[NG * GRANULE] __attribute__((aligned(GRANULE)));
 static unsigned char on[NG];          /* the test's model: 1 where a granule lies on the device alone, 2 a read copy */
 static unsigned char adv_on[NG];      /* read-mostly advice in force (the backend's advise: the case advice alone) */
+static int stuck;                     /* the device refuses every move home (stays) */
 static int lose, change_w;            /* moves fail as a lost device's; the next answer of `where` writes over the working set */
 static pa_sched_range W[3];
 static size_t granule_of(const void *p) { return (size_t)((const char *)p - arena) / GRANULE; }
 static int prefetch(pa_vec_device *d, void *p, size_t n, int to_device) {
   (void)d;
   if (lose) return PA_VEC_LOST;
+  if (stuck && !to_device) return PA_VEC_BROKEN;
   for (size_t g = granule_of(p); g < granule_of(p) + n / GRANULE && g < NG; g++) on[g] = (unsigned char)(to_device ? (adv_on[g] ? 2 : 1) : 0);
   return PA_VEC_OK;
 }
@@ -99,10 +102,10 @@ static int bad;
 static void want(int ok, const char *kind, const char *what) { if (!ok) { fprintf(stderr, "sched_lostmove_test %s: %s\n", kind, what); bad = 1; } }
 
 int main(int argc, char **argv) {
-  static const char *const kinds[] = { "rules", "sum", "host", "part", "w", "plan", "piece", "wide", "overwide", "empty", "advice", "unlisted", "neighbour", "own", "dead", "unseen", "seen", "told", "unsettled", "settled", "again", "renew" };
+  static const char *const kinds[] = { "rules", "sum", "host", "part", "w", "plan", "piece", "wide", "overwide", "empty", "advice", "unlisted", "neighbour", "own", "stays", "dead", "unseen", "seen", "told", "unsettled", "settled", "again", "renew" };
   int known = 0;
   for (size_t i = 0; argc == 3 && i < sizeof kinds / sizeof kinds[0]; i++) known |= !strcmp(argv[2], kinds[i]);
-  if (!known) { fprintf(stderr, "usage: sched_lostmove_test LOG rules|sum|host|part|w|plan|piece|wide|overwide|empty|advice|unlisted|neighbour|own|dead|unseen|seen|told|unsettled|settled|again|renew\n"); return 2; }
+  if (!known) { fprintf(stderr, "usage: sched_lostmove_test LOG rules|sum|host|part|w|plan|piece|wide|overwide|empty|advice|unlisted|neighbour|own|stays|dead|unseen|seen|told|unsettled|settled|again|renew\n"); return 2; }
   const char *kind = argv[2];
   setenv("PA68_VEC_LOG", argv[1], 1);
   static pa_vec_backend be = { .word = "test", .prefetch = prefetch, .where = where };
@@ -209,6 +212,15 @@ int main(int argc, char **argv) {
       (void)pa_sched_plan_own_done(&dev, full, 1, GRANULE, c3, 1, NULL);
     }
   }
+  if (!strcmp(kind, "stays")) {   /* x: fifteen of the budget's sixteen granules, on the device since a launch that has ended; a's three do not fit beside them */
+    char *x = arena + 8 * GRANULE + 16; size_t xn = 15 * GRANULE - 32; long c1 = 0, c2 = 0, c3 = 0; pa_sched_range had[1] = { { x, xn, 0 } }, next[1] = { { a, n, 0 } };
+    pa_sched_block(x, xn, NULL, &dev, 2, PA_BLOCK_NEW);
+    want(pa_sched_plan(&dev, had, 1, 1, &c1) == PA_SCHED_GO, kind, "fifteen granules do not go on an empty device");
+    (void)pa_sched_done(&dev, had, 1, c1, 1); stuck = 1;
+    want(pa_sched_plan(&dev, next, 1, 1, &c2) == PA_SCHED_BEYOND && on[granule_of(x)], kind, "a plan has room that the device refused to make"); stuck = 0;
+    want(pa_sched_plan(&dev, next, 1, 1, &c3) == PA_SCHED_GO && !on[granule_of(x)], kind, "the granules are not sent home when the device takes the move");
+    (void)pa_sched_done(&dev, next, 1, c3, 1);
+  }
   if (!strcmp(kind, "plan")) change_w = 1;
   /* (advice) a value B the host takes home after a device's use, advised read-mostly behind the next computation, brought
      home, then read as a read copy by a sixth piece behind the kept part (streamed: A, the piece's other range, goes home
@@ -237,7 +249,7 @@ int main(int argc, char **argv) {
     if (!strcmp(kind, "piece")) (void)pa_sched_done_mode(&dev, whole, 3, 0, 1, 3, 1, piece, 0, 0);   /* (its finish: mode 3, the whole its
                                                                                                          pieces cover; advice: a sixth piece first) */
   }
-  int v9a = !strcmp(kind, "renew") || untold || !strcmp(kind, "dead") || !strcmp(kind, "unlisted") || !strcmp(kind, "neighbour") || !strcmp(kind, "own");
+  int v9a = !strcmp(kind, "renew") || untold || !strcmp(kind, "dead") || !strcmp(kind, "unlisted") || !strcmp(kind, "neighbour") || !strcmp(kind, "own") || !strcmp(kind, "stays");
   int pr = v9a || !strcmp(kind, "piece") ? PA_SCHED_GO : !strcmp(kind, "empty") ? pa_sched_plan(&dev, W, 0, 0, &k)
          : !strcmp(kind, "advice") ? PA_SCHED_GO : nww ? pa_sched_plan(&dev, ww, nww, 0, &k) : pa_sched_plan(&dev, W, 3, 0, &k);
   want(pr == PA_SCHED_GO, kind, "the plan does not go");
@@ -304,7 +316,7 @@ int main(int argc, char **argv) {
   } else if (untold) {
     want(has(un_dead(kind) ? "pa68 sched: lost-end dev=0 dead=1\n" : "pa68 sched: lost-end dev=0 dead=0\n"), kind, "the log does not tell the loss as it is");
   } else if (v9a) {
-    want(!strcmp(kind, "renew") ? has("pa68 sched: renew k=1 ") : !strcmp(kind, "dead") ? has(" to=host why=dead status=3 ") : !strcmp(kind, "own") ? has("pa68 sched: lost-home dev=0\n") && has(" held=0 -> ok\n") : has(" to=host why=evict status=0 "), kind, "the log does not tell it");
+    want(!strcmp(kind, "renew") ? has("pa68 sched: renew k=1 ") : !strcmp(kind, "dead") ? has(" to=host why=dead status=3 ") : !strcmp(kind, "stays") ? has(" to=host why=evict status=2 ") && has(" beyond room=") : !strcmp(kind, "own") ? has("pa68 sched: lost-home dev=0\n") && has(" held=0 -> ok\n") : has(" to=host why=evict status=0 "), kind, "the log does not tell it");
   } else if (nww) {
     snprintf(s, sizeof s, ",%#lx:1000:1\n", (unsigned long)(uintptr_t)ww[nww - 1].p);
     if (nww == 18) want(has(s) && !has("+\n"), kind, "the plan-begin line does not name every range of the working set");

@@ -7,6 +7,11 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-27
 
+- **V9b**: a long `DPAR FOR` loop is divided among several devices where they have it done sooner together than the best
+  of them alone: contiguous parts, cut so that all end together by the model, each a loop by copies with the captured
+  rows whole. Two CUDA devices, or one of CUDA's and one of OpenCL's, share a loop so. What a part does not deliver is
+  the host's. `PA68_VEC_TUNE=loops=whole` leaves a loop to one device. And a loop that every device declines
+  pays a tenth of what the question cost.
 - **V9e**: the result of an operation or a loop on a device with shared memory gets its block as it lies. Every used block
   was cleared by the host first, which brought its pages home, and they were moved to the device again to be written over.
   Pages that lie at home go there without their contents, by one call of CUDA's driver that `pa68devices` has proven for

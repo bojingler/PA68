@@ -97,6 +97,9 @@ CONFIGS = {
     "cuda two": (None, "cuda", {"PA68_VEC_TUNE": NOW, "PA68_FAKE_DRIVER": "windows,two_devices", "PA68_WORKERS": "16"}),
     # (V9a) two devices: of one speed, with memory of their own; the second faster and by the model; many workers beside each other on both
     "sim two": (None, "sim:body_two", {"PA68_VEC_TUNE": ALL}), "sim two copies": (None, "sim:body_two:M0", {"PA68_VEC_TUNE": NOW, "PA68_WORKERS": "16"}),
+    # (V9b) every loop divided among all that take it: three unlike devices, the third without binary64; two of CUDA's
+    "sim three divided": (None, "sim:body_three", {"PA68_VEC_TUNE": NOW + ",loops=divided", "PA68_WORKERS": "4"}),
+    "cuda two divided": (None, "cuda:copies", {"PA68_VEC_TUNE": NOW + ",loops=divided", "PA68_FAKE_DRIVER": "two_devices", "PA68_WORKERS": "4"}),
     "sim two by the model": (None, "sim:body_two_slow", {"PA68_VEC_TUNE": "attach=wait,offload=model,margin=1e-9,min_shared=0"}),
     "sim two collecting": (None, "sim:body_two", {"PA68_VEC_TUNE": NOW, "PA68_GC": "stress,poison", "PA68_WORKERS": "16"}),
     "C": ("C", None, {}),
@@ -106,13 +109,15 @@ SHARED = ("sim strict", "cuda many workers")   # the host's memory shared, every
 TABLED = ("cuda", "sim openclc", "sim collecting", "sim two", "sim", "sim's host entry collecting")   # as these, with the table of sites: where it sees every reader of every row
 GROUPS = (OWN, SHARED, TABLED)   # (of a program the members of a group run the same executable)
 COPYING = ("cuda", "sim openclc", "sim collecting", "sim strict", "cuda many workers", "sim two", "sim small on the heap", "cuda small on the heap", "sim two collecting")   # (V9a) shared memory, and copies of what does not lie there
+PARTED = ("sim three divided", "cuda two divided")   # (V9b) every loop divided: it reaches the devices all the same; more marks have room, a launch's in every part, so that fewer loops are given back whole
 HOSTED = ("sim", "sim's host entry collecting")   # whose device runs the loop's code of the host: a value that is no number comes out with the host's bits and raises no flag
 HOST_FORM = HOSTED + ("sim by the model", "sim slow by the model", "sim without binary64")   # (V8g) such a device takes no loop whose text is put together for a launch: `parts' in a body's needs, or `a part' where one of the optimiser's copies is such
 EXTRA = ["sim by the model", "sim many workers", "cuda small on the heap", "sim's host entry collecting", "C", "cuda by the model", "sim without bodies", "cuda many workers",
          "sim small on the heap", "cuda collecting", "sim slow by the model", "sim collecting", "C", "sim without binary64", "sim never", "sim many workers",
-         "sim two", "sim two copies", "cuda two", "sim two collecting", "sim two by the model", "sim two"]
+         "sim two", "sim two copies", "cuda two", "sim two collecting", "sim two by the model", "sim two", "sim three divided", "cuda two divided"]
 WORKERS = ["1", "4", "16"]
 REPORT = re.compile(r"^pa68 vec: bodies (\d+): (.*)$", re.M)
+DIVIDED = re.compile(r"^pa68 vec:   loops divided among devices (\d+), into (\d+) parts$", re.M)
 ATTACHED = re.compile(r'^pa68 vec: device (\S+) \d+ "(.*)" \([^()]*\): (attached|set aside)', re.M)
 VERDICT = re.compile(r"^body routine \d+ at (\d+):(\d+): (eligible|not eligible: (.*?))(?: \(instruction \d+\))?$", re.M)
 # { loop K: eligible, or kept for what it calls, how often it runs, the storage of its rows } or { loop K: no, why }: the groups k, what, most, runs, rows, free
@@ -155,7 +160,7 @@ EXPECTED = expected("""
 pa68: vector kernels (form @): # taken, # declined
 pa68 vec: nothing attached (no list, or the list none)
 pa68 vec: the list @ (from PA68_VEC)
-pa68 vec: device {sim|cuda|opencl} # "{sim body|sim body strict|sim body openclc|sim body openclc copies|sim body, slow integers|sim body without binary64|sim no bodies|sim two, the first|sim two, the second|a fake CUDA device|a fake OpenCL device}" (gpu, uuid @, by @): attached
+pa68 vec: device {sim|cuda|opencl} # "{sim body|sim body strict|sim body openclc|sim body openclc copies|sim body, slow integers|sim body without binary64|sim no bodies|sim two, the first|sim two, the second|sim three, the first|sim three, the second|sim three, the third|a fake CUDA device|a fake OpenCL device}" (gpu, uuid @, by @): attached
 pa68 vec:   facts: verified now, not kept (PA68_VEC_CACHE=off)
 pa68 vec:   memory: # bytes, # free; kinds announced @, usable @; fresh shared memory zero: {yes|not known (filled)}; unified: no
 pa68 vec:   budget # (64M, from PA68_VEC_MEMORY), {shared domain #|shared domain #, takes VEC storage|no shared memory verified|no shared memory: the list asks for copies}
@@ -173,6 +178,7 @@ pa68 vec: not adopted: no vector generator ran while the devices were attached
 pa68 vec: offers #:{ # done on a device;}{ # no operand in VEC storage;}{ # offload=never;}{ # no device does it exactly;}{ # a rate not known;}{ # the model chose the host;}{ # an element the device would not give;}
 pa68 vec:   done on device {sim|cuda|opencl} #: #
 pa68 vec:   iterations of bodies on a device #, given back by it to the host #; results made in shared memory #, rows of the host's given for a launch given up or lost 0; loops the model gave the host noted # (places looked at #); collections beside the build of a text #
+pa68 vec:   loops divided among devices #, into # parts
 pa68 vec: loops with routines: texts put together #; loops the host kept for what they were handed #
 pa68 vec:   the loop at @ calls the routine {@ }at @: it calls itself (#)
 pa68 vec: scheduler: units # (at most #), listed at most #, steps # (the treap #, the lists #, granules #, the dead #)
@@ -393,6 +399,7 @@ def launched(n, err, ran, path):
     if m:   # (V8g) the loops that called a routine which calls itself are kept, and no other
         with LOCK: SEEN["texts put together"] += int(m.group(1))
     wrong = []; m = [int(x) for x in LAUNCHES.findall(err)]; reached = sum(path[1].get(k, 0) for k in (DONE, MARK, FLAG))
+    cut = [(int(a), int(b)) for a, b in DIVIDED.findall(err)]; reached += sum(b - a for a, b in cut)   # (V9b: a loop divided is a launch a part)
     if m and sum(m) != reached: wrong.append("%d launches of bodies, and %d bodies reached a device" % (sum(m), reached))
     if n in OWN + SHARED + TABLED:
         d = outcomes(OFFERS.search(err).group(1)) if OFFERS.search(err) else {}; least = len(re.findall(r"^library ", ran, re.M)); other = [k for k in d if k not in (DONE, "an element the device would not give")]
@@ -476,7 +483,7 @@ def asked(text, results, paths, needs):
         if n in LACKS:   # (a body that needs the format stays on the host for it, or for its captures, which are counted before)
             runs = sum(runs for k, _, runs in must if LACKS[n] in needs[n].get(k, ()))
             if d.get(INEXACT, 0) + d.get(MORE, 0) + d.get(NOTEXT, 0) < runs: bad("%d bodies kept from a device without %s where %d loops need it" % (d.get(INEXACT, 0), LACKS[n], runs))
-        if n in OWN + COPYING and reached < own: bad("%d bodies reached the device where %d loops must, whose rows are not on the stack" % (reached, own))
+        if n in OWN + COPYING + PARTED and reached < own: bad("%d bodies reached the device where %d loops must, whose rows are not on the stack" % (reached, own))
         less = sum(runs for k, m, runs in must if m["rows"] == "VEC" and split and "a part" in needs[n].get(k, ()))
         if (n in SHARED or n in TABLED and plain) and reached < shared - less: bad("%d bodies reached the device where %d loops must, whose rows are VEC storage" % (reached, shared - less))
         if (n in SHARED and vector or n in TABLED and plain) and d.get(UNREACHED): bad("%d bodies had a row no device reaches in a program whose rows are all of VEC storage" % d[UNREACHED])

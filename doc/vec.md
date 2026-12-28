@@ -118,6 +118,9 @@ Each loop goes to the device that is expected to have it done first, with what t
 
 So the loops of several tasks run on several devices, and a second device goes on when the first one fails.
 
+A long loop is [divided](vec/bodies.md#a-loop-divided) among devices where they have it done sooner together than the best
+of them alone. Each of them is given all the rows that the loop reads.
+
 `VEC` storage lies with one device: one that computes reals exactly, and of these the fastest. The library's operations on
 such rows are computed there.
 
@@ -317,6 +320,7 @@ Name a file, or a pipe that somebody reads: the program waits while nobody takes
 | `return=BYTES` | results below this size come back behind the computation, 1M unless set |
 | `piece=BYTES` | the size of the pieces of a computation beyond the budget |
 | `split=model`, `never`, `SHARE` | whether a computation is divided between a device and the processor |
+| `loops=model`, `whole`, `divided` | whether a loop is divided among devices: where that is expected to be faster (the default), never, or wherever two can take it |
 | `plan=model`, `driver` | whether PA/68 plans the moves, or leaves them to the driver |
 
 Another item is told in the report and ignored.

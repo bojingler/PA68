@@ -1,0 +1,10 @@
+COMMENT body_tiny - (V9b) loops of one to nine iterations, whose rest behind the host's first is no longer than there are devices, or a little: every part has an iteration
+  at least, or the loop is not divided.  Results of eight and of four bytes COMMENT
+BEGIN
+  FOR n TO 9 DO
+    VEC [1 : n] INT x; FOR i TO n DO x[i] := 100 * n + i OD;
+    [] INT r = DPAR FOR i TO n DO INT y := x[i]; TO 40 DO y := (y * 31 + i) MOD 65521 OD; y OD;
+    [] SHORT INT s = DPAR FOR i TO n DO SHORTEN (x[i] MOD 1000 - i) OD;
+    print (whole (n, 0)); FOR i TO n DO print ((" ", whole (r[i], 0), "/", whole (s[i], 0))) OD; print (newline)
+  OD
+END

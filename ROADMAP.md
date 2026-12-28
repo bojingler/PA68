@@ -96,8 +96,12 @@ decision D105).
   device's has: buffers that are never given back are told by no generated program, nor by the checks of bodies.
 - [0.6.0] V8: the precision of every mode on devices: `**` and the correctly rounded functions, FP8 and FP4. (The host
   computes the iterations a device marks, and those alone.)
-- [0.6.0] V9: several devices: one loop divided among them, by copies; one shared memory over several of them, with read
-  copies, moves and eviction across devices (the scheduler's part, D90). V10: the documents, the conformance
+- [Beta 2] One shared memory over several devices of a library, with read copies, moves and eviction across devices (the
+  scheduler's part, D90): it needs a machine with several cards of which the host may touch managed memory while a kernel
+  runs.  Then sums and maps divided among devices, and rows larger than one budget.
+- [later] A loop divided among devices copies the captured rows to each, whole: a row that a loop reads again and again is
+  copied each time.  No part goes to the host, whose workers would bring about three in a hundred.
+- [0.6.0] V10: the documents, the conformance
   statement's rows of `VEC`, the skill, the nightly's configurations.
 - [0.6.0] V8h, behind V9: a loop's choice learns from whole turns. What a turn with a device took, from the loop's begin to
   its end (the launch, the moves home, the marked iterations, and what the next turn pays for them), is kept for the loop

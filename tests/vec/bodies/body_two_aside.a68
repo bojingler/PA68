@@ -1,0 +1,17 @@
+COMMENT body_two_aside.a68: (V9b) a future's loop is to be divided between two devices.  Its text is ready on the first and still being built for the second when
+  an operation of the library fails on the first, which is set aside: it has no part of the loop then COMMENT
+ACCESS PARALLEL
+BEGIN
+  PURE PROC (INT32) INT32 pause = NEST PURE C "usleep";
+  INT n = 20000;
+  VEC [1 : 131072] REAL v; FOR i TO UPB v DO v[i] := i MOD 1000 + 0.5 OD;
+  PURE PROC loop = (INT k) REAL:
+    BEGIN HEAP [1 : n] REAL x; FOR i TO n DO x[i] := i MOD 7 + k OD;
+          [] REAL r = DPAR FOR i TO n DO x[i] * 2.0 + 0.5 OD;
+          REAL t := 0.0; FOR i TO n DO t +:= r[i] OD; t
+    END;
+  FUT REAL divided = ASYNC (loop (3));
+  INT done = LENG pause (SHORTEN 2250000);
+  REAL s = sum_real (v);
+  print ((fixed (AWAIT divided, 0, 1), " ", fixed (s, 0, 1), " ", whole (done, 0), newline))
+END

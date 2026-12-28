@@ -595,11 +595,12 @@ static void events_back(ocl_launch *st) {
   for (int i = 0; i < 5; i++) if (ev[i]) clReleaseEvent(ev[i]);
   for (int i = 0; i < st->npass; i++) clReleaseEvent(st->pass[i]);
 }
-static int ocl_launch_(pa_vec_device *d, pa_vec_launch *l) {
-  ocl_dev *o = dev_of(d); cl_int e = 0;
-  ocl_launch *st = calloc(1, sizeof *st);
-  if (!st) return PA_VEC_REFUSED;
-  /* (V9a) its memory of the device's own first, while nothing of the queue is held: the budget is asked for it */
+/* (V9a) a launch's memory of the device's own, while nothing of the queue is held: the budget is asked for it.  (V9b) Asked for by itself where copies go before the launch */
+static int ocl_room(pa_vec_device *d, pa_vec_launch *l, int take) {
+  ocl_dev *o = dev_of(d); ocl_launch *st = take ? calloc(1, sizeof *st) : l->be;
+  l->be = NULL;
+  if (!st) return take ? PA_VEC_REFUSED : PA_VEC_OK;
+  if (!take) { own_back(o, st, POOL_FREE, st->fresh); free(st); return PA_VEC_OK; }
   int body = l->skeleton == PA_VEC_BODY, L1 = l->skeleton == PA_VEC_TREE_SUM ? depth_of(l->to - l->from) : 0, L2 = L1 > 0 ? depth_of((int64_t)1 << L1) : 0;
   st->flag_mem = own_take(o, 4, NULL);
   if (body && st->flag_mem) st->marks = own_take(o, PA_VECBODY_MARK_BYTES, &st->fresh);
@@ -608,6 +609,12 @@ static int ocl_launch_(pa_vec_device *d, pa_vec_launch *l) {
   if (!st->flag_mem || (body && !st->marks) || (L1 > 0 && !st->scratch[0]) || (L2 > 0 && !st->scratch[1])) {
     own_back(o, st, POOL_FREE, st->fresh); free(st); atomic_fetch_add(&o->refused, 1); return PA_VEC_REFUSED;
   }
+  l->be = st; return PA_VEC_OK;
+}
+static int ocl_launch_(pa_vec_device *d, pa_vec_launch *l) {
+  ocl_dev *o = dev_of(d); cl_int e = 0;
+  if (!l->be && ocl_room(d, l, 1) != PA_VEC_OK) return PA_VEC_REFUSED;
+  ocl_launch *st = l->be; l->be = NULL;
   int32_t zero = 0;
   void *w = take_last(o, &o->last_write);   /* (the copies of its operands, queued before it on the transfer queue) */
   pthread_mutex_lock(&o->mu);
@@ -814,6 +821,6 @@ static void ocl_report(pa_vec_device *d, void (*say)(const char *line)) {
 const pa_vec_backend pa_vec_opencl_backend = {
   "opencl", ocl_attach, ocl_verify, ocl_shared_map, ocl_shared_unmap, ocl_fill, ocl_discard, ocl_dev_alloc, ocl_dev_free,
   ocl_copy, ocl_prefetch, ocl_wait, NULL, ocl_detach, ocl_report, NULL, ocl_launch_, ocl_resident, NULL,
-  .body_prepare = ocl_body_prepare, .copy_at = ocl_copy_at,
+  .body_prepare = ocl_body_prepare, .copy_at = ocl_copy_at, .room = ocl_room,
   .stays = 1, .own_trim = ocl_own_trim, .launch_own = ocl_launch_own,
 };

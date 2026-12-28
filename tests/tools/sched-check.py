@@ -105,6 +105,7 @@ class Checker:
         self.alive = {}        # (V9a) by the layer's device: when it last showed a sign of life (nanoseconds)
         self.rooms = {}        # (V9a) by the layer's device: tag -> bytes of buffers in memory the scheduler does not plan
         self.placing_due = False   # (V9a) the device that takes VEC storage was set aside, and another has a domain
+        self.beyonds = set()   # the plans that found no room
         self.aside = set()     # (V9a) the devices set aside while the log was written
         self.own_of = {}       # (V9a) the buffers the scheduler counts for a launch by copies: computation -> (device, granules)
     def fail(self, what): raise Fail("line %d: %s" % (self.line_no, what))
@@ -248,8 +249,8 @@ class Checker:
         self.loads[D][tag] = ns
     def busy(self, f): self.load(int(f["dev"]), int(f["tag"]), int(f["ns"]), int(f["at"]))
     def off(self, f):
-        D, tag = int(f["dev"]), int(f["tag"]); had = self.loads.get(D, {}).pop(tag, None), self.rooms.get(D, {}).pop(tag, None); ended = int(f["ended"]); L = self.loops.get(tag)
-        if L is not None and ended and not L["on"]: self.fail("off tag=%d dev=%d: a launch seen to end that was never made" % (tag, D))
+        D, tag = int(f["dev"]), int(f["tag"]); had = self.loads.get(D, {}).pop(tag, None), self.rooms.get(D, {}).pop(tag, None); ended = int(f["ended"]); L = self.loops.get(tag); P = self.piece_of(L, D)
+        if P is not None and ended and not P["on"]: self.fail("off tag=%d dev=%d: a launch seen to end that was never made" % (tag, D))
         if had == (None, None): self.fail("off tag=%d dev=%d: nothing of that number is there" % (tag, D))
         if ended not in (0, 1): self.fail("off tag=%d dev=%d: ended=%d" % (tag, D, ended))
         if ended: self.alive[D] = int(f["at"])   # (the review: only what ended on the device is a sign of its life)
@@ -260,10 +261,23 @@ class Checker:
         if rows != sum((r[1] + 15) & ~15 for r in w[:-1]): self.fail("loop tag=%d: rows of %d bytes packed" % (tag, rows))
         self.loops[tag] = dict(w=w, rows=rows, rec=rec, out=w[-1][1], needs=int(f["needs"]), texts=int(f["texts"]), apart=int(f["apart"]), gone=set(self.aside), on=False, n=int(f["n"]), marked=float(f["marked"]), redo=float(f["redo"]), prof=[int(x) for x in f["prof"].split(",")], ns=ns, th=float(int(f["n"])) * ns * 1e-9 / float(int(f["workers"])),
                                part=float(f["part"]), asked=0, dev=-1, way=None, home=set(), room=None, due=False, others=[])
+    def by_copies(self, L, since=False):   # (V9b) the devices that may have a part of the loop (since: also those set aside since it was offered)
+        return [D for D in self.bodyf if self.fits(D, L) and D not in L["gone"] and (since or D not in self.aside) and self.bodyf[D]["takes"] & 24 and self.bodyf[D]["buffers"] and self.way_of(D, L["w"], L["apart"]) != "-"
+                and not (self.bodyf[D]["most"] > 0 and L["prof"][5] and not (self.host_mix(L) > 0 and L["ns"] > 0))]
+    def undivided(self, f):   # so many of them had no text of the loop that fewer than two were left, before anything of a division was decided
+        tag, unready = int(f["tag"]), int(f["unready"], 16); L = self.loops.get(tag)
+        if L is None or L["asked"] or L.get("asked_division") or not unready: self.fail("undivided tag=%d: no loop of that number whose division is still to be decided" % tag)
+        self.unready_rule("undivided", tag, unready, L)
+        left = [D for D in self.by_copies(L) if not unready >> D & 1]
+        if len(left) > 1: self.fail("undivided tag=%d: devices %r take the loop by copies, and it is not decided whether they share it" % (tag, left))
+        L["asked_division"] = True
     def choose(self, f, body):
         tag, asked = int(f["tag"]), int(f["asked"], 16); first = self.bodyf[min(self.bodyf)]; offload, margin = first["offload"], first["margin"]
         L = self.loops.get(tag)
-        if L is None: self.fail("choose tag=%d: no loop of that number" % tag)
+        if L is None or L.get("done"): self.fail("choose tag=%d: no loop of that number, or divided and done" % tag)
+        if not asked and first["loops"] != 1 and first["of"] > 1 and L["n"] > 1 and not L.get("asked_division"):   # (V9b) several take it, two of them by copies: whether it is divided is asked first
+            two = self.by_copies(L)
+            if len(two) > 1: self.fail("choose tag=%d: whether the loop is divided among devices %r was not asked" % (tag, two))
         w, rows, rec, out, ns, th, part = (L[k] for k in ("w", "rows", "rec", "out", "ns", "th", "part"))
         if asked != L["asked"]: self.fail("choose tag=%d: asked=%#x, the lines before %#x" % (tag, asked, L["asked"]))
         homes = 0.0; way = {}; of = [int(c.split(":")[0]) for c in f["of"].split(",")]
@@ -306,29 +320,142 @@ class Checker:
         if best >= 0:
             L["asked"] |= 1 << best
             if self.bodyf[best]["of"] > 1: self.load(best, tag, ns_t, int(f["at"]))
+    # (V9b) a loop divided among devices: who can take a part, when each could begin, the end that all have together, who joins, the cuts, whether it pays
+    def homes_of(self, tag, w):
+        homes = 0.0
+        for D in sorted(self.bodyf):
+            sd = self.bodyf[D]["sched"]; mine = self.rows_of(w, sd) if sd >= 0 else []
+            if mine:
+                m = self.moves_dev.get((tag + 1, sd))
+                if m is None or (m[2] is not None and m[2] != mine): self.fail("divide tag=%d: the moves home of the rows on device %d were not asked" % (tag, D))
+                homes = -1.0 if homes < 0 or m[1] < 0 else homes + m[1]
+        return homes
+    def divide(self, f, body):
+        tag = int(f["tag"]); first = self.bodyf[min(self.bodyf)]; offload, margin, mode = first["offload"], first["margin"], first["loops"]; L = self.loops.get(tag)
+        if L is None or L["asked"] or L.get("parts") is not None or L.get("split_over"): self.fail("divide tag=%d: no loop of that number whose devices are still to be chosen" % tag)
+        w, rows, rec, out, n, ns, th, part = (L[k] for k in ("w", "rows", "rec", "out", "n", "ns", "th", "part")); at, unready = int(f["at"]), int(f["unready"], 16); homes = self.homes_of(tag, w); bad = L.setdefault("bad", set())
+        if mode == 1 or first["of"] < 2 or L["apart"]: self.fail("divide tag=%d: no loop is divided here" % tag)
+        self.unready_rule("divide", tag, unready, L)
+        side, can = {}, []
+        for c in f["of"].split(","):
+            D, load, quiet, known = (int(x) for x in c.split(":")); b = self.bodyf[D]; can.append(D); mine = self.loads.get(D, {}); still = at - self.alive[D] if mine else 0
+            if load != sum(mine.values()) or quiet != still: self.fail("divide tag=%d: device %d's load is %d ns, quiet for %d; in flight %d ns, quiet for %d" % (tag, D, load, quiet, sum(mine.values()), still))
+            alone = self.alone_of(D, L); kn = alone >= 0 and b["copy_in"] > 0 and b["copy_out"] > 0 and homes >= 0 and ns > 0
+            if bool(known) != kn: self.fail("divide tag=%d: device %d's times are %s, the facts say otherwise" % (tag, D, "known" if known else "not known"))
+            a1 = self.alone_of(D, L, True) if kn else 0.0
+            side[D] = dict(known=kn, fixed=float(max(load, quiet)) * 1e-9, copy=float(rows + rec) / b["copy_in"] if kn else 0.0, lat=b["lat"], alone=a1, each=a1 + float(out // n) / b["copy_out"] if kn else 0.0)
+        for D in self.bodyf:
+            b = self.bodyf[D]; may = self.fits(D, L) and b["takes"] & 24 != 0 and b["buffers"] and not (b["most"] > 0 and L["prof"][5] and not (self.host_mix(L) > 0 and ns > 0)) and D not in bad and not unready >> D & 1
+            if D in can and not may: self.fail("divide tag=%d: device %d is to have a part, and does not take this loop by copies" % (tag, D))
+            if D in can and D in self.aside: self.fail("divide tag=%d: device %d is set aside, and is to have a part" % (tag, D))
+            if D not in can and may and D not in L["gone"] and D not in self.aside: self.fail("divide tag=%d: device %d takes this loop by copies, and is not among those that may have a part" % (tag, D))
+        single = math.inf
+        for D in sorted(self.bodyf):
+            if not self.fits(D, L) or D in self.aside: continue
+            b = self.bodyf[D]; how = self.way_of(D, w, L["apart"]); alone = self.alone_of(D, L)
+            if how == "-" or self.own_bytes(D, L, how) > b["budget"] or alone < 0: continue
+            mv = (self.moves_dev[(tag, b["sched"])][0] if b["sched"] >= 0 else 0.0) if how == "p" else (rows + rec) / b["copy_in"] + out / b["copy_out"] + homes if b["copy_in"] > 0 and b["copy_out"] > 0 and homes >= 0 else -1.0
+            if mv < 0: continue
+            t = alone + mv; stay = alone if how == "p" else t; mine = self.loads.get(D, {})   # (in place: as if the rows lay there already)
+            pays = offload == 1 or ns > 0 and t * margin < th and (t + L["marked"] + L["redo"]) * margin < (1.0 - part) * th + L["redo"]
+            if b["most"] > 0 and (alone > b["most"] or L["prof"][5] and not (self.host_mix(L) > 0 and ns > 0)): pays = False
+            if pays: single = min(single, float(max(sum(mine.values()), at - self.alive[D] if mine else 0)) * 1e-9 + stay)
+        if not close(float(f["single"]), -1.0 if single == math.inf else single): self.fail("divide tag=%d: a single device has the loop by %s s, the facts say %r" % (tag, f["single"], single))
+        order, fx, copies, s1, s2, T, even, one = [], [], homes if homes > 0 else 0.0, 0.0, 0.0, math.inf, 0.0, ns * 1e-9; equal = mode == 2 and any(not side[D]["known"] for D in can)
+        while not equal:
+            best, bt = None, math.inf if mode == 2 or not order else T * 0.95
+            for D in sorted(can):
+                s = side[D]
+                if D in order or not s["known"]: continue
+                fk = s["fixed"] + copies + s["copy"] + s["lat"]; t = (float(n) + s1 + fk / s["each"]) / (s2 + 1.0 / s["each"])
+                end = max(t, max(fx + [fk]) + one)   # (V8g: no device ends before its fixed part and one iteration of the host's)
+                if (mode == 2 or t > fk and all(t > q for q in fx)) and end < bt: best, bt, be = D, end, t
+            if best is None: break
+            s = side[best]; fx.append(s["fixed"] + copies + s["copy"] + s["lat"]); copies += s["copy"]; s1 += fx[-1] / s["each"]; s2 += 1.0 / s["each"]; T = bt; even = be; order.append(best)
+        if mode == 2 and any(not even > q for q in fx): equal = True
+        if equal: order = sorted(can)
+        if not close(float(f["end"]), -1.0 if equal or T == math.inf else T): self.fail("divide tag=%d: the parts end at %s s, the facts say %r" % (tag, f["end"], -1.0 if equal else T))
+        parts, cut, to = {}, 0, 0.0
+        if len(order) >= 2 and n >= len(order):
+            for q, D in enumerate(order):
+                to += n / float(len(order)) if equal else (even - fx[q]) / side[D]["each"]; e = n if q == len(order) - 1 else min(max(int(math.floor(to + 0.5)), cut + 1), n - (len(order) - 1 - q)); parts[D] = (cut, e - cut); cut = e
+        said = {} if f["parts"] == "-" else {int(x.split(":")[0]): (int(x.split(":")[1]), int(x.split(":")[2])) for x in f["parts"].split(",")}
+        if said != parts or list(said) != list(parts): self.fail("divide tag=%d: the parts are %r, the facts make %r" % (tag, said, parts))
+        size = lambda D: self.own_bytes(D, dict(L, out=parts[D][1] * (out // n)), "c")
+        over = {D for D in parts if size(D) > self.bodyf[D]["budget"] or self.bodyf[D]["most"] > 0 and side[D]["known"] and side[D]["lat"] + max(float(parts[D][1]) * side[D]["alone"], ns * 1e-9) > self.bodyf[D]["most"]}
+        go = len(parts) >= 2 and not over and (mode == 2 or T <= single * 0.95 and (offload != 0 or T * margin < th and (T + L["marked"] + L["redo"]) * margin < (1.0 - part) * th + L["redo"]))
+        bad |= over; L["asked_division"] = True
+        if body.endswith("-> divided") != go: self.fail("divide tag=%d: %s, the rules say otherwise (all end at %r s, a single one at %r, the host %r)" % (tag, body.split(" -> ")[1], T, single, th))
+        if go:
+            L["parts"] = {D: dict(off=o, n=m, bytes=size(D), room=None, have=False, on=False, next=False, told=None) for D, (o, m) in parts.items()}; L.update(way="c", open=True, dev=order[0], refused_now=False)   # (home: not brought again where the loop is only divided anew)
+            for D in parts:
+                t = -1.0 if equal else T - side[D]["fixed"]; self.load(D, tag, int(min(t, 1e6) * 1e9 + 0.5) if t > 0 else 0, at)
+    def part_line(self, f):   # the end of one part, as the layer saw it
+        tag, D, off, n, code = int(f["tag"]), int(f["dev"]), int(f["off"]), int(f["n"]), int(f["code"]); L = self.loops.get(tag); P = L and L.get("parts") and L["parts"].get(D); marks, least = int(f["marks"]), int(f["least"])
+        if not P or P["told"] is not None or (off, n) != (P["off"], P["n"]): self.fail("part tag=%d dev=%d: no such part, or told already" % (tag, D))
+        if int(f["launched"]) and not P["on"] or code == 0 and not int(f["launched"]) or code not in (0, 1, 2, 3, 4) or code == 0 and not int(f["over"]): self.fail("part tag=%d dev=%d: code=%d launched=%s over=%s" % (tag, D, code, f["launched"], f["over"]))
+        if (marks != 0) != (least >= 0) or least >= 0 and not off <= least < off + n or marks > n or marks < -1 or code and marks: self.fail("part tag=%d dev=%d: %d marks, the first at %d" % (tag, D, marks, least))
+        P["told"] = (code, marks, least, int(f["launched"]) or int(f["queued"])); P["seen"] = int(f["seen"])
+        if (P["seen"] > 0) != bool(P["told"][3]) or float(f["took"]) < 0: self.fail("part tag=%d dev=%d: seen=%d took=%s, launched=%s queued=%s" % (tag, D, P["seen"], f["took"], f["launched"], f["queued"]))
+    def refuse(self, f):   # a device that is to have a part, and has no text or no memory for it: who says so, and that it can be (what the driver answers is its own word)
+        tag, D, why, by = int(f["tag"]), int(f["dev"]), f["why"], f["by"]; L = self.loops.get(tag); P = L and (L.get("parts") or {}).get(D)
+        if L is None or L["asked"] or L.get("split_over") or L.get("parts") and P is None or D not in self.by_copies(L, True): self.fail("refuse tag=%d dev=%d: it was not to have a part" % (tag, D))
+        if (why, by) not in ((("memory", "driver"), ("memory", "host"), ("budget", "plan"), ("budget", "room")) if P else (("text", "driver"), ("memory", "driver"), ("memory", "layer"), ("broken", "driver"), ("busy", "layer"), ("aside", "layer"))): self.fail("refuse tag=%d dev=%d: %s, by the %s" % (tag, D, why, by))
+        if P and (P["have"] or P["on"]): self.fail("refuse tag=%d dev=%d: its part had its memory" % (tag, D))
+        if by == "plan" and int(f["k"]) not in self.beyonds or by == "room" and P["room"] is not False: self.fail("refuse tag=%d dev=%d: the budget had room" % (tag, D))
+        if why in ("broken", "aside") and D not in self.aside: self.fail("refuse tag=%d dev=%d: %s, and it was not set aside" % (tag, D, why))
+        L.setdefault("refused", set()).add(D); L["refused_now"] = True
+    def have(self, f):   # a part has its memory: planned, or in the budget
+        tag, D, k = int(f["tag"]), int(f["dev"]), int(f["k"]); L = self.loops.get(tag); P = L and (L.get("parts") or {}).get(D)
+        if not P or P["have"] or P["on"]: self.fail("have tag=%d dev=%d: no such part, or told already" % (tag, D))
+        sd = self.bodyf[D]["sched"]; g = self.devs[sd]["granule"] if sd >= 0 else 1
+        if self.own_of.get(k) != (sd, (P["bytes"] + g - 1) // g) if sd >= 0 else not P["room"]: self.fail("have tag=%d dev=%d: %d bytes that nothing planned nor counted" % (tag, D, P["bytes"]))
+        P["have"] = True
+    def unready_rule(self, what, tag, unready, L):
+        if unready != sum(1 << D for D in L.get("refused", ())): self.fail("%s tag=%d: unready=%#x, and %r have refused a part of it" % (what, tag, unready, sorted(L.get("refused", ()))))
+    def divided(self, f, body):   # and of all: what is settled ends at the least iteration that is marked or belongs to a part not done, where not every part is
+        tag, least, what = int(f["tag"]), int(f["least"]), body.split(" -> ")[1]; L = self.loops.get(tag)
+        if L is not None and L.get("parts") and what in ("again", "lost", "end") and not any(P["on"] or P["told"] for P in L["parts"].values()):   # (a part without memory, before anything was queued: divided anew without that device)
+            if least: self.fail("divided tag=%d: least=%d -> %s, and nothing was queued" % (tag, least, what))
+            if what == "again" and not L.get("refused_now"): self.fail("divided tag=%d: it is to be divided anew, and no part of it was refused" % tag)
+            L["parts"] = None; L["open"] = False; L["done"] = what != "again"; return
+        if L is None or not L.get("parts") or any(P["told"] is None for P in L["parts"].values()): self.fail("divided tag=%d: no such division, or a part of it was not told" % tag)
+        T = [(P["off"], P["told"]) for P in L["parts"].values()]; lost = any(t[0] == 3 for _, t in T); sent = any(t[3] for _, t in T)
+        ends = sorted(P["seen"] for P in L["parts"].values() if P["seen"])
+        if ends != list(range(1, len(ends) + 1)): self.fail("divided tag=%d: the parts' ends were seen as %s" % (tag, ends))
+        want = "lost" if lost else "end" if sent else "next"; open_ = [o for o, t in T if t[0]] + [t[2] for _, t in T if t[1] < 0]
+        due = 0 if what != "end" else -1 if not open_ else min(open_ + [t[2] for _, t in T if t[1] > 0])
+        if what != want or least != due: self.fail("divided tag=%d: least=%d -> %s, the parts say %d -> %s" % (tag, least, what, due, want))
+        L["parts"] = None; L["open"] = False; L["split_over"] = True; L["home"] = set(); L["on"] = False
+        if what != "next": L["done"] = True
+    @staticmethod
+    def piece_of(L, D):   # what device D has of the loop: its part, or the whole
+        return None if L is None else L["parts"].get(D) if L.get("parts") else L if L["dev"] == D else None
     def room_line(self, f, body):
-        tag, D, own = int(f["tag"]), int(f["dev"]), int(f["own"]); L = self.loops.get(tag)
-        if L is None or L["dev"] != D or own != L["bytes"] or not own: self.fail("room tag=%d dev=%d: no such launch" % (tag, D))
+        tag, D, own = int(f["tag"]), int(f["dev"]), int(f["own"]); L = self.loops.get(tag); P = self.piece_of(L, D)
+        if P is None or own != P["bytes"] or not own: self.fail("room tag=%d dev=%d: no such launch" % (tag, D))
         held = sum(self.rooms.get(D, {}).values()); room = held + own <= self.bodyf[D]["budget"]
         if not body.endswith("taken" if room else "none") or int(f["held"]) != held + (own if room else 0): self.fail("room tag=%d dev=%d: %d bytes held beside %d, the budget %d" % (tag, D, held, own, self.bodyf[D]["budget"]))
-        L["room"] = room; L["due"] = not room and bool(L["others"])   # (nothing is launched there: another device where the loop pays is asked next)
+        P["room"] = room
+        if P is L: L["due"] = not room and bool(L["others"])   # (nothing is launched there: another device where the loop pays is asked next)
         if room: self.rooms.setdefault(D, {})[tag] = own
     def rows_home(self, f):
         tag, D, k = int(f["tag"]), int(f["dev"]), int(f["k"]); L = self.loops.get(tag)
         if L is None or L["way"] != "c" or self.comp_w.get(k) != self.rows_of(L["w"], self.bodyf[D]["sched"]): self.fail("rows-home tag=%d k=%d: not the rows of that loop on device %d" % (tag, k, D))
         L["home"].add(D)
     def on(self, f):   # the launch: on the device chosen, its rows home and its buffers counted before it
-        tag, D, copies, k = int(f["tag"]), int(f["dev"]), int(f["copies"]), int(f["k"]); L = self.loops.get(tag)
-        if L is None or L["dev"] != D or copies != (L["way"] == "c"): self.fail("on tag=%d dev=%d copies=%d: the choice was another" % (tag, D, copies))
-        if L["on"] and not L.get("next"): self.fail("on tag=%d dev=%d: launched twice" % (tag, D))
-        sd = self.bodyf[D]["sched"]; L["on"] = True; L["next"] = False
-        if sd >= 0 and L["bytes"]:
+        tag, D, copies, k = int(f["tag"]), int(f["dev"]), int(f["copies"]), int(f["k"]); L = self.loops.get(tag); P = self.piece_of(L, D)
+        if P is None or copies != (L["way"] == "c"): self.fail("on tag=%d dev=%d copies=%d: the choice was another" % (tag, D, copies))
+        if P["on"] and not P.get("next"): self.fail("on tag=%d dev=%d: launched twice" % (tag, D))
+        if L.get("parts") and not all(Q["have"] for Q in L["parts"].values()): self.fail("on tag=%d dev=%d: launched before every part has its memory (%r)" % (tag, D, {E: Q["have"] for E, Q in L["parts"].items()}))
+        sd = self.bodyf[D]["sched"]; P["on"] = True; P["next"] = False
+        if sd >= 0 and P["bytes"]:
             g = self.devs[sd]["granule"]
-            if self.own_of.get(k) != (sd, (L["bytes"] + g - 1) // g): self.fail("on tag=%d k=%d: %d bytes of its own, the plan counts %s" % (tag, k, L["bytes"], self.own_of.get(k)))
+            if self.own_of.get(k) != (sd, (P["bytes"] + g - 1) // g): self.fail("on tag=%d k=%d: %d bytes of its own, the plan counts %s" % (tag, k, P["bytes"], self.own_of.get(k)))
         if copies:
             for E in self.bodyf:
                 if self.bodyf[E]["sched"] >= 0 and self.rows_of(L["w"], self.bodyf[E]["sched"]) and E not in L["home"]: self.fail("on tag=%d: rows that lie in device %d's memory are copied, and were not brought home" % (tag, E))
-            if sd < 0 and not L["room"]: self.fail("on tag=%d dev=%d: buffers of %d bytes were not counted" % (tag, D, L["bytes"]))
+            if sd < 0 and not P["room"]: self.fail("on tag=%d dev=%d: buffers of %d bytes were not counted" % (tag, D, P["bytes"]))
         elif sd >= 0 and self.comp_w.get(k) != L["w"]: self.fail("on tag=%d k=%d: the plan's ranges are not the loop's" % (tag, k))
     def buffers(self, f):   # a launch by copies ended: its buffers are the budget's again
         k = int(f["k"]); had = self.own_of.pop(k, None); g = self.devs[int(f["dev"])]["granule"]
@@ -767,6 +894,8 @@ class Checker:
                 self.believe(dev, a, g, (m[4] if len(m) > 4 else 1) if m[2] != "host" else 0); a["qseq"][g] = d["qseq"]; a["sent"][g] = 0 if m[2] != "host" else 2 if f.get("own") else 1
             if f.get("own"): d["own_moves"].add(d["qseq"])   # (V9a) a move home that its computation waits for
             self.list_units_on(dev, b, g0, g0 + m[1] // gs, m[2] != "host")
+        elif st != LOST and f["why"] == "evict" and p is not None:   # (V9b's review: a device that has failed refuses the moves home, and the granules stay where they are)
+            b, a = self.arena_of(m[0]); g0 = (m[0] - b) // d["granule"]; p.setdefault("stay", set()).update((b, g) for g in range(g0, g0 + m[1] // d["granule"]))
         elif st == LOST:
             self.pending = []; d["lost_move"] = True   # (the review of X177d, S1: a reason for a computation cut into pieces to stop)
             self.plan_drop()
@@ -989,6 +1118,7 @@ class Checker:
         p = self.plan
         if p is None or p["k"] != f["k"]: self.fail("case outside its plan")
         got = line.split()[2]
+        if got == "beyond": self.beyonds.add(int(p["k"]))
         if got == "beyond" and p["phase"] == "evict":
             self.finish_evictions(beyond=True); self.plan_drop(); self.beyond_due = p["dev"]; return   # (its beyond-check next)
         if p["phase"] != "case" and p["phase"] != "dead": self.fail("case k=%s %s where the rules have decided the case" % (f["k"], got))
@@ -1067,7 +1197,7 @@ class Checker:
             for q, n, wr in p["w"]:
                 b, ar, g0, g1 = self.granules(p["dev"], q, n) if q else (None, None, 0, 0)
                 if ar is not None: wg.update((b, g) for g in range(g0, g1) if ar["belief"][g] and not ar["pins"][g])
-            other = d["on_g"] - d["pinned_g"] - len(wg)
+            other = d["on_g"] - d["pinned_g"] - len(wg | {(b, g) for b, g in p.get("stay", ()) if self.arenas[b]["belief"][g] and not self.arenas[b]["pins"][g]})
             if other > 0: self.fail("invariant 3: plan k=%s beyond the room where %d granules on the device are neither pinned nor W's" % (p["k"], other))
             while True:   # (every candidate tried: the rest the sim refused, with nothing on the device)
                 u = self.next_candidate(p)
@@ -1523,6 +1653,12 @@ def check_lines(lines):
             elif ev == "bodyfacts": c.bodyfacts(f)   # (V9a)
             elif ev == "loop": c.loop(f)
             elif ev == "choose": c.choose(f, body)
+            elif ev == "divide": c.divide(f, body)   # (V9b)
+            elif ev == "part": c.part_line(f)
+            elif ev == "refuse": c.refuse(f)
+            elif ev == "have": c.have(f)
+            elif ev == "divided": c.divided(f, body)
+            elif ev == "undivided": c.undivided(f)
             elif ev == "busy": c.busy(f)
             elif ev == "off": c.off(f)
             elif ev == "room": c.room_line(f, body)
@@ -1619,6 +1755,19 @@ def self_test(path, only=None):   # (only: the alterations whose name begins so,
         variants += [("a loop's device another", lines[:i] + [turned] + lines[i + 1:]),
                      ("a loop's time on its device another", lines[:i] + [re.sub(r"of=(\d+):([pc]):([^:]+):([^:]+):", lambda m: "of=%s:%s:%s:%.17g:" % (m.group(1), m.group(2), m.group(3), float(m.group(4)) * 1.01), lines[i], count=1)] + lines[i + 1:]),
                      ("a loop's device with a load nobody put there", lines[:i] + [re.sub(r"(of=\d+:[pc]:[^:]+:[^:]+:)(\d+):", lambda m: "%s%d:" % (m.group(1), int(m.group(2)) + 1000), lines[i], count=1)] + lines[i + 1:])]
+    # (V9b) a loop's division: another cut, another end, not made, forgotten; a part whose end is not told, its result half believed
+    i = first(lambda l: l.startswith("divide ") and l.endswith("-> divided"))
+    if i is not None:
+        cut = re.sub(r"parts=(\d+):0:(\d+),(\d+):(\d+):(\d+)", lambda m: "parts=%s:0:%d,%s:%d:%d" % (m.group(1), int(m.group(2)) + 1, m.group(3), int(m.group(4)) + 1, int(m.group(5)) - 1), lines[i])
+        variants += [("a divided loop's cut another", lines[:i] + [cut] + lines[i + 1:]), ("a divided loop's end another", lines[:i] + [re.sub(r" end=(\S+)", lambda m: " end=%.17g" % (float(m.group(1)) * 1.01), lines[i])] + lines[i + 1:]),
+                     ("a divided loop's line turned", lines[:i] + [lines[i].replace("-> divided", "-> whole")] + lines[i + 1:]), ("a divided loop's line dropped", lines[:i] + lines[i + 1:]),
+                     ("a divided loop's load another", lines[:i] + [re.sub(r" of=(\d+):(\d+):", lambda m: " of=%s:%d:" % (m.group(1), int(m.group(2)) + 1000), lines[i])] + lines[i + 1:])]
+    i = first(lambda l: l.startswith("refuse "))
+    if i is not None: variants += [("a divided loop's part, its refusal not told", lines[:i] + lines[i + 1:]), ("a divided loop's part, refused by nobody who could", lines[:i] + [re.sub(r" by=\w+", " by=chance", lines[i])] + lines[i + 1:])]
+    i = first(lambda l: l.startswith("have "))
+    if i is not None: variants += [("a divided loop's part launched before the others have their memory", lines[:i] + lines[i + 1:])]
+    i = first(lambda l: l.startswith("part "))
+    if i is not None: variants += [("a divided loop's part not told", lines[:i] + lines[i + 1:]), ("a divided loop's part broken and its result kept", lines[:i] + [re.sub(r" code=0 ", " code=2 ", lines[i])] + lines[i + 1:])]
     i = first(lambda l: l.startswith("rows-home "))
     if i is not None: variants.append(("a loop's rows copied and not brought home", lines[:i] + lines[i + 1:]))
     i = first(lambda l: l.startswith("plan-begin ") and " own=" in l)

@@ -109,6 +109,48 @@ kept.
 
 The load decides between devices alone. Whether a loop leaves the host is asked without it.
 
+#### A loop divided
+
+A loop whose rows two devices or more can copy may be divided. What the host has left is cut into contiguous ranges, one
+a device, and each is launched as a [loop by copies](#loops-by-copies) of its own.
+
+Every device gets the captured rows whole, for any iteration may read any element. Each writes a buffer of its own and
+copies its part of the result home. So any iteration may be the cut.
+
+#### The parts
+
+A device begins behind its load, the copies queued before its own, and its own. From there on it takes a certain time an
+iteration, with the result's copy. The parts are cut so that all end together.
+
+The device that ends first alone comes first. Another joins only if the common end comes a twentieth earlier with it.
+
+#### Whether it is divided
+
+The loop is divided only where that end is a twentieth earlier than on the best device alone, and earlier than the
+host's by the [margin](offer.md#the-model).
+
+A device that reads the rows in place counts as if they lay there already. So a program that computes with the same rows
+again and again keeps them on that device.
+
+A device whose budget has no room, or whose system ends kernels as long as its part, has none.
+
+[Few and long iterations](#few-and-long-iterations) are not divided: a part of them ends no sooner than the whole.
+
+#### Before the parts are launched
+
+Every part has all its memory before anything is queued. A device that refuses is left out, and the parts are cut anew.
+
+#### The ends of the parts
+
+The parts are waited for together, each with a `launch_limit` of its own. When one ends, its load and its buffers are its
+device's again, whatever the others do. A device that failed or hangs is set aside there.
+
+The marks of all parts are put together. Where a part was not done, the host computes everything from the first
+iteration that is marked or belongs to such a part.
+
+A part that has not ended keeps its buffers and the old row, and the program gets a new row with what is done. Behind a
+lost device the host computes the whole loop.
+
 #### One device that hangs
 
 It has nobody to take its loops. Each one that is offered meanwhile waits until `launch_limit`, and only then does the
@@ -236,6 +278,8 @@ A captured row whose only copy lay on the device ends the program.
 ### The report
 
 The line `bodies N:` says what became of every loop offered.
+
+A line says how many loops were divided among devices, and into how many parts.
 
 The next counts the iterations that a device did, and those it gave back to the host. A loop that fails, or is cancelled,
 may end before the host has computed all of these.
