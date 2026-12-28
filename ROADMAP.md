@@ -100,15 +100,9 @@ decision D105).
   copied each time.  No part goes to the host, whose workers would bring about three in a hundred.
 - [0.6.0] V10: the documents, the conformance
   statement's rows of `VEC`, the skill, the nightly's configurations.
-- [0.6.0] V8h, behind V9: a loop's choice learns from whole turns. What a turn with a device took, from the loop's begin to
-  its end (the launch, the moves home, the marked iterations, and what the next turn pays for them), is kept for the loop
-  and corrects the next forecast; a turn on the host corrects the host's side; and a loop that lost by much is asked again
-  seldom and at little cost. Today a loop with marks scattered over its result goes to a device again and again that is
-  several times slower, and a loop without marks stays on a device that computes it far slower than was foreseen. With it
-  the price of a build, for a loop's own text and for each list of routines it is handed: a text is built when what the
-  loop has lost on the host since, or what one long launch would gain, is what the build is expected to take (on an RTX
-  4090 without the driver's cache 6 to 27 ms for a small one, 43 ms at twelve statements, 80 at 25, 203 to 225 at 50).
-- [later] Behind V8h, scattered marks made cheap: the operand's granules stay on the device where the host has read them
+- [later] What the choice of a place does not foresee: rows whose way to a device pays only after several turns of a loop; the
+  way home of a result that the program reads; a build that goes on beside the host's turns.
+- [later] Scattered marks made cheap: the operand's granules stay on the device where the host has read them
   (read-mostly advice), and the host's values reach a result on the device by a list and a small kernel, not by moving its
   granules home and back.
 - [later] Routines handed to a loop that stay the host's: one that takes a row or a name, that makes a row, or that calls
@@ -118,8 +112,6 @@ decision D105).
   the modes have 128 (GNU Algol 68's `LONG BITS` has 64): what they should be is not decided.
 - [later] An operation of the library with one element that a device would not give is computed whole by the host: a part
   redone would pay only under `--check=no-real`, where a program goes on behind such an element.
-- [later] The model takes an iteration's cost from the loop's first chunk, some microseconds of it. Where the result lies in
-  shared memory, that chunk pays for the first touch of a page, and a short loop looks many times dearer than it is.
 - [Beta 2] Bodies beyond V7: pieces of a body whose working set exceeds the budget (it reads every captured row whole),
   co-execution of a body, `COMPL` and structures as value modes.
 - [Beta 2] Texts of bodies on devices: equal texts of several loops are built once each; a build through OpenCL still waits

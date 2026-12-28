@@ -40,7 +40,8 @@ const pa_vec_key pa_vec_keys[] = {
   { "rate.tree_at", PA_VK_TEXT, NULL },
   /* (X177f) co-execution: what calling w idle workers costs, microseconds at 1, 2, 4, ... threads (w + 1; the first 0), and
      the division's own cost in seconds (a device's record may give its own) */
-  { "rate.help_at", PA_VK_TEXT, NULL }, { "rate.split_lat", PA_VK_NUMBER, NULL },
+  { "rate.help_at", PA_VK_TEXT, NULL }, { "rate.split_lat", PA_VK_NUMBER, NULL }, { "rate.build", PA_VK_NUMBER, NULL },   /* (V8h: the seconds of a kilobyte of a loop's text) */
+ 
   /* shared memory */
   { "shared.move_in_bw", PA_VK_NUMBER, NULL }, { "shared.move_out_bw", PA_VK_NUMBER, NULL }, { "shared.move_lat", PA_VK_NUMBER, NULL },
   { "shared.fresh_bw", PA_VK_NUMBER, NULL },   /* (V9e) a prefetch to the device of pages nobody has touched: no contents move */
@@ -68,7 +69,7 @@ const pa_vec_key pa_vec_keys[] = {
   { "sim.stack", PA_VK_SIZE, NULL }, { "sim.data_stack", PA_VK_SIZE, NULL },   /* (V7b, the review's F1) its thread's stacks where it runs bodies: a worker's unless less is said */
   { "sim.renew_fail", PA_VK_NUMBER, NULL },   /* (V9e) the k-th call that takes pages without their contents can be neither done nor undone */
   { "sim.body_each", PA_VK_NUMBER, NULL }, { "sim.mark_each", PA_VK_NUMBER, NULL },   /* (V8h) the seconds that an iteration of a body takes in truth, and that a marked one takes more */
-  { "sim.host_each", PA_VK_NUMBER, NULL }, { "sim.host_mark", PA_VK_NUMBER, NULL }, { "sim.first_each", PA_VK_NUMBER, NULL },   /* (V8h; clock=sim) what an iteration takes a thread of the host, what a marked one does, and what the first ones say */
+  { "sim.host_each", PA_VK_NUMBER, NULL }, { "sim.host_mark", PA_VK_NUMBER, NULL }, { "sim.first_each", PA_VK_NUMBER, NULL }, { "sim.build", PA_VK_NUMBER, NULL },   /* (V8h; clock=sim) what an iteration takes a thread of the host, what a marked one does, and what the first ones say */
   { "sim.lag", PA_VK_NUMBER, NULL },   /* (V7b, the review's F2) a body's launch begins so many seconds after its thread took it (a device busy with other work) */
 };
 const int pa_vec_nkeys = (int)(sizeof pa_vec_keys / sizeof pa_vec_keys[0]);

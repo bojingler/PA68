@@ -61,7 +61,8 @@ END
   verification found), the device reaches the operands and the work fits the memory the program may take there (an
   operation of the library on longer rows is computed in pieces that fit, a loop is not), and the cost model says that
   moving the rows and computing there is faster than the processor: short rows stay on the
-  processor. No offer is taken while a C function marked `BLOCKING` runs beside the program.
+  processor. A loop learns from its turns: it goes where they took least, tries the other side again now and then, and
+  has its text built for a device once its turns have lost as much without it. No offer is taken while a C function marked `BLOCKING` runs beside the program.
 - Whatever goes wrong on a device (memory refused, a launch that fails or does not end, a device that fails its
   verification) is done again on the processor, and the program sees nothing of it. An element that fails (an
   overflow under `--check=overflow`, a real that is not finite under the real check) fails where and as it fails

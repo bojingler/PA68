@@ -344,8 +344,10 @@ loops with much work an element, do.
 
 ### The first use of a text
 
-A driver compiles a text at its first use, which takes the longer the more the body does. The choice of a place does not
-count it.
+A driver compiles a text at its first use, which takes the longer the more the body does. So a loop goes to a device only when
+what its turns gain there [pays for that](vec/place.md#a-text-that-is-not-built-yet).
+
+A program with a few short loops may therefore end before a device has done any.
 
 A loop that calls routines has a text for every list of them that it is handed.
 

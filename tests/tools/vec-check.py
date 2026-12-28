@@ -74,6 +74,7 @@ def told_records(path, says, where):   # (V8h) records written for a run: the li
 SURE = {"sim.body_each": "1e-8", "sim.mark_each": "0", "sim.host_each": "1e-6", "sim.host_mark": "1e-6", "sim.first_each": "1e-6"}; DEAR = dict(SURE, **{"sim.mark_each": "1e-5"})
 COMES_BACK = {"sim.body_each": "1e-10", "sim.host_each": "1e-7", "sim.first_each": "1e-7", "sim.host_mark": "2e-7"}
 WAY = dict(SURE, **{"sim.body_each": "1e-10", "sim.host_each": "5e-8", "sim.first_each": "5e-8", "rate.launch_lat": "1e-6", "shared.move_lat": "7e-5"})
+SHARED_OUT = {"rate.device_bw": "1.6e7", "sim.body_each": "1e-6", "sim.mark_each": "0", "sim.host_each": "1e-5", "sim.host_mark": "0", "sim.first_each": "1e-5"}
 
 DONE = r"offers \d+:.* [1-9]\d* done on a device"
 DIVIDED = r"offers \d+:.* [1-9]\d* divided between a device and the host"   # (X177f)
@@ -243,6 +244,18 @@ def configs_listed():
         # 70 microseconds whatever its size, the device two, the host 250: the first loop is at the device every time, the second never; a third, short one, over the first row has the device where that lies there: the host would bring it home first
         Config("bodies: turns by a modelled clock, a row that the program reads", "body_true_time_host", ["body_way"], tune="model,clock=sim,min_shared=0", says=[WAY], env=dict(QUICK, PA68_WORKERS="4"), paths=("native",),
                want={"native": [r"bodies 150: 98 done on a device; 50 a row no device reaches; 2 the model chose the host;"]}),
+        # (V8h3) a build of ten milliseconds a kilobyte is thought, one is had: the first text is built behind some thirty turns that lose a millisecond and a half each, the
+        # second, of another loop, behind three
+        Config("bodies: turns by a modelled clock, a build ten times as fast as was thought", "body_true_time", ["body_two_texts"], tune="model,clock=sim", says=[dict(SHARED_OUT, **{"rate.build": "1e-2", "sim.build": "1e-3"})], env=dict(QUICK, PA68_WORKERS="4"),
+               paths=("native",), want={"native": [r"bodies 200: 1[67]\d done on a device; 3\d the model chose the host;"]}, log_count={"native": [(r"^pa68 sched: built ", 2)]}),
+        # (V8h3) a build of a millisecond a kilobyte: six and more in all, against a gain of 0.239 ms a turn, so it is made behind some twenty-six turns of the host's (the judge has
+        # the exact one), once, and for one device of two; a build of a second a kilobyte never; and the result of a loop that waits for its text lies where the device would have it
+        *[Config("bodies: turns by a modelled clock, %s" % name, r, ["body_turns"], tune="model,clock=sim" + more, says=says, env=dict(QUICK, PA68_WORKERS="4", **e), paths=("native",), want={"native": w}, log_count={"native": [(r"^pa68 sched: built ", many)]})
+          for name, r, more, says, e, w, many in (
+            ("a text that is built when it pays", "body_true_time", "", [dict(SURE, **{"rate.build": "1e-3"})], {}, [r"bodies 300: 27\d done but for marked iterations; 2\d the model chose the host;", r"for want of a text 2\d;"], 1),
+            ("two devices, and one text", "body_true_time", "", [dict(SURE, **{"rate.build": "1e-3"})] * 2, {}, [r"bodies 300: 27\d done but for marked iterations; 2\d the model chose the host;", r"done on device sim 0: 27\d\n"], 1),
+            ("a text that is too dear", "body_true_time", "", [dict(SURE, **{"rate.build": "1"})], {}, [r"bodies 300: 300 the model chose the host;", r"for want of a text 300;"], 0),
+            ("a text that is too dear, in place", "body_oclc", ",min_shared=0", [dict(SURE, **{"rate.build": "1"})], {"PA68_VEC_SITES": "off"}, [r"bodies 300: 300 the model chose the host;", r"results made in shared memory 300,"], 0))],
         # (V8a) the marks: one, none, the last, as many as there is room for and one more, near each other and scattered over the
         # result's granules, the counts of what the device did and the host whatever the grid, the workers and the chunks (QUICK: a
         # first chunk of one iteration, the marked ones in as many chunks as there may be); the host finds what it writes at home

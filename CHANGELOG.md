@@ -7,6 +7,8 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-28
 
+- **V8h3**: a loop's text is built for a device when the build is paid for by what the loop has lost without it. A program of a
+  few short turns no longer spends its time in the driver's compiler.
 - **V8h2b**: before a loop goes to a device, the way home of the rows that the program reads counts as well as their way in; and
   before it stays, the way home of the rows that lie there.
 - **V8h2**: a loop goes where its whole turns took least. The layer keeps for every loop, at every size, how wrong the model was

@@ -177,7 +177,7 @@ pa68 vec: granules that lie on a device (the word asked before a C function): #
 pa68 vec: not adopted: no vector generator ran while the devices were attached
 pa68 vec: offers #:{ # done on a device;}{ # no operand in VEC storage;}{ # offload=never;}{ # no device does it exactly;}{ # a rate not known;}{ # the model chose the host;}{ # an element the device would not give;}
 pa68 vec:   done on device {sim|cuda|opencl} #: #
-pa68 vec:   iterations of bodies on a device #, given back by it to the host #; results made in shared memory #, rows of the host's given for a launch given up or lost 0; loops noted # (one a size), their next results on the heap #, sides tried again #; collections beside the build of a text #
+pa68 vec:   iterations of bodies on a device #, given back by it to the host #; results made in shared memory #, rows of the host's given for a launch given up or lost 0; loops noted # (one a size), their next results on the heap #, sides tried again #, turns elsewhere for want of a text #; collections beside the build of a text #
 pa68 vec:   loops divided among devices #, into # parts
 pa68 vec: loops with routines: texts put together #; loops the host kept for what they were handed #
 pa68 vec:   the loop at @ calls the routine {@ }at @: it calls itself (#)

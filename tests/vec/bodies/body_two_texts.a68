@@ -1,0 +1,14 @@
+COMMENT body_two_texts.a68 (V8h3): a hundred turns of a loop, and behind them a hundred of another: what the build of the first one's text took says what the second's will take COMMENT
+BEGIN
+  INT n = 1001; VEC [1 : n] INT a; FOR i TO n DO a[i] := i OD;
+  INT s := 0;
+  TO 100 DO
+    [] INT r = DPAR FOR i TO n DO a[i] * 3 + 1 OD;
+    FOR i FROM 1 BY 37 TO n DO s := (s * 31 + r[i]) MOD 1000003 OD
+  OD;
+  TO 100 DO
+    [] INT r = DPAR FOR i TO n DO a[i] * 5 - 2 OD;
+    FOR i FROM 1 BY 37 TO n DO s := (s * 31 + r[i]) MOD 1000003 OD
+  OD;
+  print ((whole (s, 0), newline))
+END

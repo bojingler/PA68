@@ -142,6 +142,28 @@ the host, a refusal and a wait given up are no signs of its life.
 
 A figure is taken off by the task that added it, when it stops waiting for its launch.
 
+### A text that is not built yet
+
+A driver turns a loop's text into a program once for every device, and that may take longer than many turns of the loop.
+
+So a device without the program gets the loop only when the build is paid for: by what this turn would gain, and by what the
+earlier ones have lost for want of it.
+
+As long as it is not, the choice is made without that device.
+
+The gain is the one over the best side that needs no build. What is lost is kept for each device by itself, and is forgotten
+when a program is built for any of them.
+
+The result's row lies meanwhile where that device would have the loop in place.
+
+#### What a build costs
+
+It grows with the length of the text: at first by `PA_LEARN_BUILD_START`, or by `rate.build` of the device's record. Later the
+mean of what the device's last two builds took over that corrects it.
+
+A simulated device builds for nothing, unless its record says otherwise. Under `offload=always` a text is built at the first
+launch.
+
 ### A side that is tried again
 
 A loop may change, or a turn may have come at a bad moment. So a side that its factor alone keeps out is *tried* again.

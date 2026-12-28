@@ -36,7 +36,7 @@
 #define PA_LEARN_HOST 0         /* the sides: device i in place 1 + 2 i, by copies 2 + 2 i */
 #define PA_LEARN_SIDES 29
 #define PA_LEARN_AHEAD 1024     /* a try is taken for lost after so many times the loss that was thought */
-#define PA_LEARN_SEEN 29        /* no sides: the sizes at which anything was measured, what a loop has lost without its text, and the loop at a size */
+#define PA_LEARN_SEEN 29        /* no sides: the sizes at which anything was measured, what a loop has lost without its text on a device (the size is the device) and whether it is there, and the loop at a size */
 #define PA_LEARN_BUILD 30
 #define PA_LEARN_LOOP 31
 typedef struct { _Alignas(32) _Atomic uint64_t key; _Atomic uint64_t k; _Atomic int64_t at, next; } pa_learnt;   /* k: the factor before and the last, two floats; 0 not measured (the loop's place: the side that has it, and 1).
@@ -156,22 +156,28 @@ static inline void pa_learn_turn(const pa_learn_table *t, const void *entry, con
 }
 
 /* ---- the build of a text ---- */
-#define PA_LEARN_BUILD_START 2.5e-3   /* a START VALUE, seconds a kilobyte of PTX: one card's and one driver's.  A device's own builds correct it */
-typedef struct { _Atomic uint64_t k; } pa_learn_builder;   /* a device's last two builds over that */
-static inline double pa_learn_build_price(const pa_learn_builder *b, int64_t bytes) {
+#define PA_LEARN_BUILD_START 2.5e-3   /* a START VALUE, seconds a kilobyte of PTX: one card's and one driver's, for a device whose record says none.  A device's own builds correct it */
+typedef struct { _Atomic uint64_t k; } pa_learn_builder;   /* a device's last two builds over its start value */
+static inline double pa_learn_build_price(const pa_learn_builder *b, int64_t bytes, double start) {
   uint64_t w = atomic_load(&b->k); float f[2]; memcpy(f, &w, 8);
-  return (double)bytes / 1024 * PA_LEARN_BUILD_START * (w ? ((double)f[0] + (double)f[1]) / 2 : 1);
+  return (double)bytes / 1024 * start * (w ? ((double)f[0] + (double)f[1]) / 2 : 1);
 }
-static inline void pa_learn_built(pa_learn_builder *b, int64_t bytes, double took) {
-  if (bytes <= 0 || !(took > 0)) return;
-  double k = took / ((double)bytes / 1024 * PA_LEARN_BUILD_START); uint64_t was = atomic_load(&b->k), now;
+static inline void pa_learn_built(pa_learn_builder *b, int64_t bytes, double start, double took) {
+  if (bytes <= 0 || !(took > 0) || !(start > 0)) return;
+  double k = took / ((double)bytes / 1024 * start); uint64_t was = atomic_load(&b->k), now;
   do now = pa_learn_two(was ? pa_learn_last(was) : k > 3 || k < 1.0 / 3 ? k : 1, k); while (!atomic_compare_exchange_weak(&b->k, &was, now));   /* (a first build that is far off is believed at once) */
 }
-/* 1: the text is built now, for the gain foreseen of this turn and what the loop's turns on the host have lost without it; 0: this turn is the host's, and its loss is added */
-static inline int pa_learn_build(const pa_learn_table *t, const void *entry, double gain, double price) {
-  pa_learnt *p; if (!(price > 0) || gain >= price) return 1;
-  if (!(gain > 0) || !(p = pa_learn_place(t, entry, 0, PA_LEARN_BUILD, 1))) return 0;
-  int64_t g = (int64_t)(gain * 1e9); if (atomic_fetch_add(&p->at, g) + g < (int64_t)(price * 1e9)) return 0;
-  atomic_store(&p->at, 0); return 1;
+/* whether a device has the program of a text; and that it has, or never will (the driver refused the text).  A full table: as if it had */
+static inline int pa_learn_ready(const pa_learn_table *t, const void *entry, int device) { const pa_learnt *p = pa_learn_place(t, entry, device, PA_LEARN_BUILD, 1); return !p || atomic_load(&p->k) != 0; }
+static inline void pa_learn_make_ready(const pa_learn_table *t, const void *entry, int device) { pa_learnt *p = pa_learn_place(t, entry, device, PA_LEARN_BUILD, 1); if (p) atomic_store(&p->k, 1); }
+/* 1: the text is built for that device now, for the gain foreseen of this turn and what the loop's turns elsewhere have lost without it; 0: this turn goes elsewhere, and its loss is added */
+static inline int pa_learn_build(const pa_learn_table *t, const void *entry, int device, double gain, double price) {
+  pa_learnt *p; if (!(price > 0)) return 1;
+  if (gain < price) {
+    if (!(gain > 0) || !(p = pa_learn_place(t, entry, device, PA_LEARN_BUILD, 1))) return 0;
+    int64_t g = (int64_t)(gain * 1e9); if (atomic_fetch_add(&p->at, g) + g < (int64_t)(price * 1e9)) return 0;
+  }
+  for (int d = 0; d < (PA_LEARN_SIDES - 1) / 2; d++) if ((p = pa_learn_place(t, entry, d, PA_LEARN_BUILD, 0))) atomic_store(&p->at, 0);   /* (what the turns have lost was lost for want of any text: one is there now) */
+  return 1;
 }
 #endif

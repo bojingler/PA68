@@ -34,7 +34,7 @@ static story play(life f, int turns, double noise, double build, int64_t bytes, 
     int c = CHOOSE(&t, &loops[0], &loops[0], n, side, 2, &asked); double extra = 0; const int chose = c;
     if (c && !built) {
       double gain = side[0].alone * fmax(1, pa_learn_known(&t, &loops[0], pa_learn_size(n), 0)) - side[1].alone;
-      if (pa_learn_build(&t, &loops[0], gain, pa_learn_build_price(&b, bytes))) { built = 1; extra = build; pa_learn_built(&b, bytes, build * 1e-3); } else c = 0;
+      if (pa_learn_build(&t, &loops[0], 3, gain, pa_learn_build_price(&b, bytes, PA_LEARN_BUILD_START))) { built = 1; extra = build; pa_learn_built(&b, bytes, PA_LEARN_BUILD_START, build * 1e-3); } else c = 0;
     }
     double one = (c ? x.card : x.host) * (1 + noise * draw(&seed)) * (noise > 0 && draw(&seed) < 0.01 ? 8 : 1);
     pa_learn_turn(&t, &loops[0], &loops[0], n, side[c].side, side[c].k, side[c].alone, one * 1e-3, asked && c == chose); if (asked && c != chose) pa_learn_ended(&t, &loops[0], n, side[chose].side);
@@ -126,14 +126,19 @@ static void eight(int foreseen, double card, double host, double limit) {
 
 /* ---- the build's price ---- */
 static void builds(void) {
-  pa_learn_builder b = { 0 }; double p = pa_learn_build_price(&b, 10240);
-  CHECK(fabs(p - 0.025) < 1e-9, "the start value: %g", p); pa_learn_built(&b, 10240, 0.001);   /* (the driver had it: 25 times less) */
-  CHECK(fabs(pa_learn_build_price(&b, 10240) - 0.001) < 1e-6, "a first build that is far off is believed at once: %g", pa_learn_build_price(&b, 10240));
-  pa_learn_built(&b, 10240, 0.025); CHECK(fabs(pa_learn_build_price(&b, 10240) - 0.013) < 1e-6, "then the mean of two: %g", pa_learn_build_price(&b, 10240));
-  pa_learn_builder c = { 0 }; pa_learn_built(&c, 20480, 0.1); CHECK(fabs(pa_learn_build_price(&c, 10240) - 0.0375) < 1e-6, "a first build twice as long: the mean with the start value: %g", pa_learn_build_price(&c, 10240));
-  pa_learn_table t = fresh(64); int at = -1; for (int k = 0; k < 100 && at < 0; k++) if (pa_learn_build(&t, &loops[1], 0.0028, 0.08)) at = k;
-  CHECK(at == 28, "a build of 80 ms for 2.8 a turn: at turn %d", at); CHECK(pa_learn_build(&t, &loops[2], 1.0, 0.2), "a long turn builds at once"); CHECK(!pa_learn_build(&t, &loops[2], -1.0, 0.2), "a loss builds nothing");
-  CHECK(pa_learn_build(&t, &loops[2], 0.001, 0.0), "a text that is there costs nothing"); CHECK(!pa_learn_build(&t, &loops[1], 0.0028, 0.08), "what was lost is paid by the build"); free(t.at);
+  pa_learn_builder b = { 0 }; double p = pa_learn_build_price(&b, 10240, PA_LEARN_BUILD_START);
+  CHECK(fabs(p - 0.025) < 1e-9, "the start value: %g", p); pa_learn_built(&b, 10240, PA_LEARN_BUILD_START, 0.001);   /* (the driver had it: 25 times less) */
+  CHECK(fabs(pa_learn_build_price(&b, 10240, PA_LEARN_BUILD_START) - 0.001) < 1e-6, "a first build that is far off is believed at once: %g", pa_learn_build_price(&b, 10240, PA_LEARN_BUILD_START));
+  pa_learn_built(&b, 10240, PA_LEARN_BUILD_START, 0.025); CHECK(fabs(pa_learn_build_price(&b, 10240, PA_LEARN_BUILD_START) - 0.013) < 1e-6, "then the mean of two: %g", pa_learn_build_price(&b, 10240, PA_LEARN_BUILD_START));
+  pa_learn_builder c = { 0 }; pa_learn_built(&c, 20480, PA_LEARN_BUILD_START, 0.1); CHECK(fabs(pa_learn_build_price(&c, 10240, PA_LEARN_BUILD_START) - 0.0375) < 1e-6, "a first build twice as long: the mean with the start value: %g", pa_learn_build_price(&c, 10240, PA_LEARN_BUILD_START));
+  pa_learn_table t = fresh(64); int at = -1; for (int k = 0; k < 100 && at < 0; k++) if (pa_learn_build(&t, &loops[1], 3, 0.0028, 0.08)) at = k;
+  CHECK(at == 28, "a build of 80 ms for 2.8 a turn: at turn %d", at); CHECK(pa_learn_build(&t, &loops[2], 3, 1.0, 0.2), "a long turn builds at once"); CHECK(!pa_learn_build(&t, &loops[2], 3, -1.0, 0.2), "a loss builds nothing");
+  CHECK(pa_learn_build(&t, &loops[2], 3, 0.001, 0.0), "a text that is there costs nothing"); CHECK(!pa_learn_build(&t, &loops[1], 3, 0.0028, 0.08), "what was lost is paid by the build");
+  at = -1; for (int k = 0; k < 100 && at < 0; k++) if (pa_learn_build(&t, &loops[1], 4, 0.0028, 0.08)) at = k;
+  CHECK(at == 28, "another device begins anew: at turn %d", at); CHECK(!pa_learn_build(&t, &loops[1], 5, 0.07, 0.08) && !pa_learn_build(&t, &loops[1], 4, 0.07, 0.08), "each device has an account of its own");
+  CHECK(pa_learn_build(&t, &loops[1], 5, 0.02, 0.08) && !pa_learn_build(&t, &loops[1], 4, 0.02, 0.08), "a build for one device empties the accounts of all"); CHECK(!pa_learn_ready(&t, &loops[1], 3), "a text is there before it was built"); pa_learn_make_ready(&t, &loops[1], 3);
+  CHECK(pa_learn_ready(&t, &loops[1], 3) && !pa_learn_ready(&t, &loops[1], 4) && !pa_learn_ready(&t, &loops[2], 3), "a text is there for the device and the loop it was built for"); free(t.at);
+  pa_learn_builder d = { 0 }; CHECK(pa_learn_build_price(&d, 10240, 0) == 0, "a device that builds for nothing"); pa_learn_built(&d, 10240, 0, 1.0); CHECK(pa_learn_build_price(&d, 10240, 0) == 0, "and learns no price");
 }
 
 /* ---- what a new list of routines, a new size and a full table begin with ---- */
