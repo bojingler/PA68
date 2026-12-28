@@ -7,6 +7,9 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-27
 
+- **X281**: the end of a launch is seen a sixty-fourth of its length late on the average, instead of up to a half: whoever waits
+  naps for a 32nd of what it has waited so far, not twice as long each time, and the timer's slack is off meanwhile. The looks
+  that follow each other at the beginning last a sixth as long, which many waiting tasks at once paid with processors.
 - **V9b**: a long `DPAR FOR` loop is divided among several devices where they have it done sooner together than the best
   of them alone: contiguous parts, cut so that all end together by the model, each a loop by copies with the captured
   rows whole. Two CUDA devices, or one of CUDA's and one of OpenCL's, share a loop so. What a part does not deliver is

@@ -628,17 +628,14 @@ static int cu_launch_(pa_vec_device *d, pa_vec_launch *l) {
 /* ---- the wait (entry 12) ---- */
 /* polls until query yields something but CUDA_ERROR_NOT_READY (yields it) or the limit has passed (yields -2) */
 static CUresult poll_until(CUresult (*query)(void *), void *what, void *begin_ev, pa_vec_launch *l, double limit) {
-  double t0 = now_s(), sleep_s = 20e-6;
+  double t0 = now_s(), own = 0, *since = l ? &l->since : &own;
   for (;;) {
     CUresult s = query(what);
     if (s != CUDA_ERROR_NOT_READY) return s;
     if (l && begin_ev && __atomic_load_n(&l->state, __ATOMIC_ACQUIRE) == 0 && cuEventQuery(begin_ev) == CUDA_SUCCESS) __atomic_store_n(&l->state, 1, __ATOMIC_RELEASE);
-    double spent = now_s() - t0;
-    if (spent >= limit) return -2;
-    if (spent < 300e-6) continue;   /* (spinning: a short launch ends within some microseconds; a sleep costs fifty, the timer's slack) */
-    double left = limit - spent, s2 = sleep_s < left ? sleep_s : left;
-    struct timespec ts = { (time_t)s2, (long)((s2 - (double)(time_t)s2) * 1e9) }; nanosleep(&ts, NULL);
-    if (sleep_s < 1e-3) sleep_s *= 2;
+    double nap = pa_vec_turn(since, t0, now_s(), limit);   /* (X281) */
+    if (nap < 0) return -2;
+    if (nap > 0) pa_vec_doze(nap);
   }
 }
 static CUresult both_streams(void *x) {   /* (the queue as a whole: the launches' stream and the copies') */

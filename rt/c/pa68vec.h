@@ -10,6 +10,7 @@
 #include <errno.h>
 #include <pthread.h>
 #include <time.h>
+#include <sys/prctl.h>
 /* the record of a vector generator in its unit's table of sites (format 1; plan/x172_design.md 5.1).  A table is
    pa_vecsites_U of its object: record 0 is the header (site 0, the number of sites in `node`), record k the site k.  A
    field that is not known is PA_VEC_UNKNOWN (a bound PA_VEC_UNKNOWN_BOUND).  Both emitters write it: natively in the
@@ -210,7 +211,32 @@ typedef struct pa_vec_launch {
   void *be;                         /* (X176a) the backend's own: a real device's events, flag word and buffers of the launch,
                                        from the launch to the wait that sees it end (or the device's detach); the sim's none */
   const pa_vec_body_run *body;      /* (V7b) a body's launch: what it runs (in the same block as the record) */
+  double since;                     /* (X281) when the wait for it began (pa_vec_turn); 0 before the first look (a record is one launch's) */
 } pa_vec_launch;
+/* (X281) How whoever waits for a launch looks for its end: again and again at first, for a short launch ends within some microseconds, then with naps
+   between the looks.  A nap is a 32nd of what has been waited so far, so the end is seen a sixty-fourth of the launch late on the average, however long the launch
+   is; five microseconds at least, a millisecond at most.  Every place that waits has the rule from here: what a launch is seen to take is what the model
+   learns of the device. */
+#define PA_VEC_LOOK 50e-6
+static inline double pa_vec_nap(double waited) {   /* seconds; 0: look again at once */
+  double n = waited / 32;
+  return waited < PA_VEC_LOOK ? 0 : n < 5e-6 ? 5e-6 : n > 1e-3 ? 1e-3 : n;
+}
+/* what comes behind a look at `now` that has seen no end: the nap, or -1 where this call, begun at t0, has waited its limit.  *since: when the waiting for it began, kept
+   over calls (the layer waits in slices of 50 ms, and a slice does not begin anew), 0 at first */
+static inline double pa_vec_turn(double *since, double t0, double now, double limit) {
+  if (!(*since > 0)) *since = t0;
+  double left = limit - (now - t0), n = pa_vec_nap(now - *since);
+  return left <= 0 ? -1 : n < left ? n : left;
+}
+/* the nap itself.  Linux ends a sleep up to the thread's timer slack later, 50 microseconds unless it was set: more than most of these naps are long.  So the slack is a
+   microsecond while the thread sleeps, and what it was before anything else runs on it: the thread may be the program's own, and a thread that it starts has its slack */
+static inline void pa_vec_doze(double nap) {
+  struct timespec ts = { 0, (long)(nap * 1e9) }; int was = prctl(PR_GET_TIMERSLACK, 0, 0, 0, 0);
+  if (was > 1000) prctl(PR_SET_TIMERSLACK, 1000UL, 0, 0, 0);
+  nanosleep(&ts, NULL);
+  if (was > 1000) prctl(PR_SET_TIMERSLACK, (unsigned long)was, 0, 0, 0);
+}
 /* (review of X172d, F1, F2) a launch's record and every block it reads or writes live until the device has ended it: the
    layer makes the record on the heap and, where it gives up waiting (a late launch, a copy refused behind a queued one),
    keeps the record, the device's buffers and the program's blocks (in a root) until the device's queue has run out or the

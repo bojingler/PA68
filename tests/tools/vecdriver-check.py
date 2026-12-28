@@ -388,6 +388,9 @@ def configs_listed(lib):
                want={"any": [AT_WORK, r"not loaded on a busy device 1;"]}, paths=("native",), device=False),
         Config("a body's text to be loaded beside a launch that never ends, copies", [B + "body_busy"], fake="late:1", lst="cuda:copies", tune="always,launch_limit=2",
                env={"PA68_WORKERS": "4"}, want={"any": [AT_WORK, r"not loaded on a busy device 1;"]}, paths=("native",), device=False),
+        # (X281) the layer waits in slices of 50 ms, and a slice goes on where the one before stood: a wait of three seconds asks some three thousand times, and 40 000 where
+        # every slice begins with looks that follow each other
+        Config("a long wait asks seldom", [B + "body_map"], fake="slow:1,queries:8000", tune="always,min_shared=0", env=vec_check.QUICK, want={"any": [r"bodies 1: 1 done on a device;"]}, never={"any": [r"set aside: "]}, paths=("native",), device=False),
         Config("a body's text to be loaded beside a long launch", [B + "body_busy"], fake="slow:1", tune="always,min_shared=0", env={"PA68_WORKERS": "4"},
                want={"any": [r"bodies 2: 2 done on a device;", r"not loaded on a busy device 0;"]}, paths=("native",), device=False),
         Config("a body's text to be loaded beside a long launch, by the model", [B + "body_busy"], fake="slow:1", tune="model,margin=1e-9,min_shared=0", env={"PA68_WORKERS": "4"},
@@ -470,6 +473,7 @@ def configs_listed(lib):
         # (V9a, the second look) whatever a refused launch had queued runs when the queue is flushed next, and its blocks serve no other launch before; the refusal at
         # each step of a launch: a copy, the fills, the kernel, the reads, the flush.  (A read refused behind the kernel made the program wait launch_limit for an
         # event that nobody had flushed: here it would not end within the run's time)
+        Config("a long wait asks seldom", [B + "body_map"], fake="slow:1000000,queries:4000", tune="always", env=vec_check.QUICK, want={"any": [r"bodies 1: 1 done on a device;"]}, never={"any": [r"set aside: "]}, paths=("native",), device=False),   # (X281)
         *[Config("a call of a launch refused behind what it had queued, %s:%d" % (w, k), ["../late/refused_early"], fake="slow:300,%s:%d" % (w, k), tune="always,launch_limit=1000", limit=60,
                  env=dict(vec_check.QUICK, PA68_WORKERS="1", PA68_VEC_MEMORY="420K"), want={"any": [r"bodies 18: 17 done on a device; 1 memory refused;"]}, never={"any": [r"set aside: "]}, paths=("native",), device=False)
           for w, ks in (("write", (3, 8)), ("fill", (3, 10, 17)), ("first_kernel", (2, 9, 16)), ("read", (3, 6, 17, 18)), ("flush", (3, 10, 20))) for k in ks],

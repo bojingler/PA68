@@ -49,6 +49,7 @@
      slow:K           (V7d) the K-th kernel takes 3 s more
      alloc:K          cuMemAlloc and cuMemAllocManaged refuse (CUDA_ERROR_OUT_OF_MEMORY)
      made:K           (V9a) cuMemAlloc has given memory more than K times: STRICT
+     queries:K        (X281) cuEventQuery was asked more than K times: STRICT
      alloc_from:K     (V9a) the K-th such call and every one behind it refuse
      coherent         (V9a) the device says that the host maps its memory in place (as on machines that join the two): its page table does not tell what lies at home
      slow_alloc:MS    (V9a) cuMemAlloc takes MS milliseconds; the release of a context while such a call of it is under way is STRICT
@@ -125,6 +126,7 @@ static pthread_cond_t idle_cv = PTHREAD_COND_INITIALIZER;   /* broadcast wheneve
 
 static int ready; static long at_alloc = -1, alloc_from = -1, at_launch = -1, at_sticky = -1, at_ecc = -1, at_late = -1, at_slow = -1, alloc_first = -1, launch_first = -1, at_advise = -1;
 static int no_device, no_managed, ptx_fail, arith, two_devices, windows, coherent;
+static long most_queries = -1, n_queries;   /* (X281) */
 static int body_build_fail, body_build_nomem, body_load_nomem, body_build_lost; static long slow_build_ms, at_slow_run = -1;   /* (V7d) */
 static long at_home = -1, n_home, at_move_lost = -1, n_moves_home, most_blocks, lie;   /* (V8a) */
 static uintptr_t marks_at[64]; static unsigned n_marks_at;   /* (V8a) the marks' blocks of the last launches of bodies: marks:K */
@@ -154,7 +156,7 @@ static void read_env(void) {
     else if (!strcmp(w, "alloc_first")) alloc_first = k; else if (!strcmp(w, "launch_first")) launch_first = k;
     else if (!strcmp(w, "advise")) at_advise = k; else if (!strcmp(w, "home")) at_home = k; else if (!strcmp(w, "move_lost")) at_move_lost = k; else if (!strcmp(w, "slow_move_lost")) { at_move_lost = k; slow_move = 1; }
     else if (!strcmp(w, "grid")) most_blocks = k;
-    else if (!strcmp(w, "marks")) lie = k; else if (!strcmp(w, "held")) most_held = k; else if (!strcmp(w, "made")) most_made = k; else if (!strcmp(w, "end")) at_end = k; else if (!strcmp(w, "record")) at_record = k; else if (!strcmp(w, "slow_copy")) slow_copy_us = k; else if (!strcmp(w, "slow_alloc")) slow_alloc_ms = k; else if (!strcmp(w, "renew_late")) renew_late = 1; else if (!strcmp(w, "renew_wide")) renew_wide = 1; else if (!strcmp(w, "renew")) at_renew = k; else if (!strcmp(w, "launch_nomem")) at_launch_nomem = k; else if (!strcmp(w, "coherent")) coherent = 1;
+    else if (!strcmp(w, "marks")) lie = k; else if (!strcmp(w, "held")) most_held = k; else if (!strcmp(w, "made")) most_made = k; else if (!strcmp(w, "queries")) most_queries = k; else if (!strcmp(w, "end")) at_end = k; else if (!strcmp(w, "record")) at_record = k; else if (!strcmp(w, "slow_copy")) slow_copy_us = k; else if (!strcmp(w, "slow_alloc")) slow_alloc_ms = k; else if (!strcmp(w, "renew_late")) renew_late = 1; else if (!strcmp(w, "renew_wide")) renew_wide = 1; else if (!strcmp(w, "renew")) at_renew = k; else if (!strcmp(w, "launch_nomem")) at_launch_nomem = k; else if (!strcmp(w, "coherent")) coherent = 1;
   }
 }
 static int hit(long at, long count) { return at == 0 || (at > 0 && at == count); }
@@ -499,7 +501,8 @@ CUresult cuEventRecord(void *ep, void *sp) {
   CUresult r = sticky; UNLOCK; return r;
 }
 CUresult cuEventQuery(void *ep) {
-  event *e = ep; LOCK; if (e->tells && e->done_gen >= e->gen) { e->tells = 0; sticky_of[e->dev] = ECC; UNLOCK; return OK; }
+  event *e = ep; LOCK; if (++n_queries > most_queries && most_queries >= 0) strict_text("cuEventQuery was asked more often than `queries' allows");
+  if (e->tells && e->done_gen >= e->gen) { e->tells = 0; sticky_of[e->dev] = ECC; UNLOCK; return OK; }
   CUresult r = e->err ? e->err : sticky_of[e->dev] ? sticky_of[e->dev] : e->done_gen >= e->gen ? OK : NOT_READY; UNLOCK; return r; }
 CUresult cuEventDestroy_v2(void *e) { (void)e; return OK; }   /* (a stream may still record it: it is kept) */
 

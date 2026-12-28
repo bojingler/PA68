@@ -23,6 +23,17 @@ A backend is a table of entries that the layer calls: attach, allocate, copy, la
 - No launch is given an address outside the blocks that the driver handed out.
 - At the end of the program, what the process holds goes with it. A release would wait for the queue.
 
+### Waiting for a launch
+
+Whoever waits looks again and again at first, for a short launch has ended by then. Then it sleeps between
+the looks: a small fixed part of the time waited so far, within bounds.
+
+So the end is seen late by a small part of the launch's own length, however long it is. That matters beyond the wait:
+what a launch is seen to take says how fast the device is.
+
+Linux may end a sleep later than asked, by the timer slack of the thread. It is small while the thread sleeps, and what
+it was as soon as anything else runs there.
+
 ## The kernels
 
 They compute what the runtime's kernels on the host compute, bit for bit: the operations of `ROWS`, and the sums by

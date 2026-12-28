@@ -652,17 +652,14 @@ static int ocl_launch_(pa_vec_device *d, pa_vec_launch *l) {
 /* polls ev until it has ended (yields its status, CL_COMPLETE or an error) or the limit has passed (yields 1); where l
    is given, the beginning's event says when it has begun */
 static cl_int poll_event(void *ev, void *begin_ev, pa_vec_launch *l, double limit) {
-  double t0 = now_s(), sleep_s = 20e-6;
+  double t0 = now_s(), own = 0, *since = l ? &l->since : &own;
   for (;;) {
     cl_int s = status_of(ev);
     if (s <= 0) return s;
     if (l && begin_ev && __atomic_load_n(&l->state, __ATOMIC_ACQUIRE) == 0 && status_of(begin_ev) <= CL_RUNNING) __atomic_store_n(&l->state, 1, __ATOMIC_RELEASE);
-    double spent = now_s() - t0;
-    if (spent >= limit) return 1;
-    if (spent < 300e-6) continue;   /* spinning: a short launch ends within tens of microseconds (a sleep costs fifty: the timer's slack) */
-    double left = limit - spent, s2 = sleep_s < left ? sleep_s : left;
-    struct timespec ts = { (time_t)s2, (long)((s2 - (double)(time_t)s2) * 1e9) }; nanosleep(&ts, NULL);
-    if (sleep_s < 1e-3) sleep_s *= 2;
+    double nap = pa_vec_turn(since, t0, now_s(), limit);   /* (X281) */
+    if (nap < 0) return 1;
+    if (nap > 0) pa_vec_doze(nap);
   }
 }
 static int ocl_wait(pa_vec_device *d, double limit, pa_vec_launch *l) {

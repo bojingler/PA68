@@ -24,6 +24,7 @@
                       every kernel the context runs)
      alloc:K          clCreateBuffer refuses (CL_MEM_OBJECT_ALLOCATION_FAILURE)
      made:K           (V9a) clCreateBuffer has made buffers that are not pinned more than K times: STRICT
+     queries:K        (X281) clGetEventInfo was asked more than K times: STRICT
      alloc_from:K     (V9a) the K-th such call and every one behind it refuse
      no_pinned        (V9a) clCreateBuffer refuses pinned memory (CL_MEM_ALLOC_HOST_PTR)
      held:K           (V9a) the device memory (buffers that are not pinned) created and not released is more than K bytes: STRICT
@@ -87,6 +88,7 @@ static int ready; static long at_alloc = -1, alloc_from = -1, at_first_kernel = 
 static int other_device, windows, no_device, no_fp64, build_fail, arith, wrong_int, lazy;
 static int body_build_fail, body_build_nomem; static long slow_build_ms;   /* (V7c) a body's text refused; no memory for its build; a build that takes so long */
 static long most_items;   /* (V8a) */
+static long most_queries = -1, n_queries;   /* (X281) */
 static long most_made = -1, n_made, most_held = -1, held, at_read = -1, n_read, at_fill = -1, n_fill, at_write = -1, n_write, at_flush = -1, n_flush, flushes = 1, no_pinned, slow_us, slow_fill, late_transfers;   /* (V9a) */
 static long n_alloc, n_kernel;
 static void read_env(void) {
@@ -102,7 +104,7 @@ static void read_env(void) {
     else if (!strcmp(w, "alloc")) at_alloc = k; else if (!strcmp(w, "alloc_from")) alloc_from = k; else if (!strcmp(w, "first_kernel")) at_first_kernel = k;
     else if (!strcmp(w, "broken")) at_broken = k; else if (!strcmp(w, "late")) at_late = k;
     else if (!strcmp(w, "body_build_fail")) body_build_fail = 1; else if (!strcmp(w, "slow_build")) slow_build_ms = k;
-    else if (!strcmp(w, "body_build_nomem")) body_build_nomem = 1; else if (!strcmp(w, "grid")) most_items = k; else if (!strcmp(w, "held")) most_held = k; else if (!strcmp(w, "made")) most_made = k; else if (!strcmp(w, "read")) at_read = k;
+    else if (!strcmp(w, "body_build_nomem")) body_build_nomem = 1; else if (!strcmp(w, "grid")) most_items = k; else if (!strcmp(w, "held")) most_held = k; else if (!strcmp(w, "made")) most_made = k; else if (!strcmp(w, "queries")) most_queries = k; else if (!strcmp(w, "read")) at_read = k;
     else if (!strcmp(w, "fill")) at_fill = k; else if (!strcmp(w, "write")) at_write = k; else if (!strcmp(w, "flush")) at_flush = k; else if (!strcmp(w, "flushes")) flushes = k; else if (!strcmp(w, "slow")) slow_us = k; else if (!strcmp(w, "slow_fill")) slow_fill = k; else if (!strcmp(w, "late_transfers")) late_transfers = 1;
   }
 }
@@ -553,7 +555,8 @@ cl_int clEnqueueNDRangeKernel(void *qu, void *k, cl_uint dims, const size_t *off
 
 /* ---- events and the rest ---- */
 cl_int clGetEventInfo(void *ev, cl_uint what, size_t cap, void *out, size_t *got) {
-  (void)what; event *e = ev; LOCK; cl_int s = e->status; if (lazy && s == 0 && fnow() - e->born < 0.002) s = 2; UNLOCK;   /* (CL_SUBMITTED) */
+  (void)what; event *e = ev; LOCK; if (++n_queries > most_queries && most_queries >= 0) strict("clGetEventInfo was asked more often than `queries' allows");
+  cl_int s = e->status; if (lazy && s == 0 && fnow() - e->born < 0.002) s = 2; UNLOCK;   /* (CL_SUBMITTED) */
   return put(&s, sizeof s, cap, out, got);
 }
 cl_int clFlush(void *q) { LOCK; read_env(); ++n_flush; int no = at_flush > 0 && n_flush >= at_flush && n_flush < at_flush + flushes; if (!no) flush(q); UNLOCK; return no ? -6 : CL_SUCCESS; }

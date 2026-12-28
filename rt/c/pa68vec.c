@@ -2338,7 +2338,7 @@ static void part_seen(body_part *p, int w, int order) {
 /* the next of the open parts that has ended, or is given up: its place, and *w what its device answered; the creator is parked until then.  A device alone is waited for as
    its library does it, in short steps.  Several are looked at in turn, each with its own limit from when it was seen to begin: none waits for the part before it.
    (V7c) What was queued before a refusal is waited for as well: the copies read the program's rows */
-typedef struct { double began[VEC_DEVICES], from, nap; } part_watch;
+typedef struct { double began[VEC_DEVICES], from; } part_watch;
 static int part_next(body_part *p, int np, unsigned open, part_watch *s, int *w) {
   int got = -1, alone = !(open & (open - 1));
   atomic_fetch_add(&waiting, 1); pa_x_wait_begin();
@@ -2353,9 +2353,8 @@ static int part_next(body_part *p, int np, unsigned open, part_watch *s, int *w)
       }
       got = q;
     }
-    if (got < 0 && !alone && now_s() - s->from > 300e-6) {   /* (a short launch ends within some microseconds: until then the looks follow each other) */
-      struct timespec ts = { 0, (long)(s->nap * 1e9) }; nanosleep(&ts, NULL); if (s->nap < 1e-3) s->nap *= 2;
-    }
+    double nap = got < 0 && !alone ? pa_vec_nap(now_s() - s->from) : 0;   /* (X281) */
+    if (nap > 0) pa_vec_doze(nap);
   }
   pa_x_wait_end(); atomic_fetch_sub(&waiting, 1);
   return got;
@@ -2372,7 +2371,7 @@ static void part_ended(const body_job *j, body_part *p) {
   else if (p->code == PA_VEC_LATE && !p->behind) part_late(p);
 }
 static void parts_wait(const body_job *j, body_part *p, int np) {
-  part_watch s = { .from = now_s(), .nap = 20e-6 }; unsigned open = 0; int order = 0, w;
+  part_watch s = { .from = now_s() }; unsigned open = 0; int order = 0, w;
   for (int q = 0; q < np; q++) {
     s.began[q] = -1.0;
     if (p[q].launched || p[q].queued) open |= 1u << q; else { part_seen(&p[q], PA_VEC_OK, 0); if (np > 1) part_ended(j, &p[q]); }
