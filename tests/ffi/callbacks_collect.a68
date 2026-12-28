@@ -1,0 +1,13 @@
+COMMENT Two calls and more of a C library's threads wait for their tasks at once, while a worker wants a collection (X294): the main
+  thread, which serves the calls and goes round between them, stops for it like any other. Each call has loops whose bodies make
+  rows of the heap COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PROC (PROC (INT) INT, INT, INT) INT on_threads = NEST BLOCKING C "ffitest_on_threads";
+  INT rows = 20, loops = 10, calls = 4, threads = 3;
+  PURE PROC makes = (INT k) INT:
+    BEGIN INT s := 0; TO rows DO REF [] INT q = HEAP [1 : 20000] INT; q[k] := 1; q[20000] := 2; s +:= q[k] + q[20000] OD; s END;
+  PROC both = (INT x) INT: BEGIN INT s := 0; TO loops DO [] INT r = DPAR FOR i TO 64 DO makes (i) OD; s +:= r[1] + r[64] OD; s END;
+  INT sum = on_threads (both, threads, calls);
+  print ((whole (sum - threads * calls * loops * 2 * rows * 3, 0), newline))
+END

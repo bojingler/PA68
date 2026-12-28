@@ -2177,7 +2177,9 @@ static pa_task *sleep_at(pa_task *me, pa_group *g, pa_fut *f, const pa_task *roo
       if (md != INT64_MAX) give_up_look(md);
     }
     ack_locked();
-    if (cb_wanted_here()) ;   /* (X215d) requests of callbacks wait: served behind this (the hook wakes a sleeping main thread under mu) */
+    if (cb_wanted_here()) {   /* (X215d) requests of callbacks wait: served behind this (the hook wakes a sleeping main thread under mu) */
+      if (atomic_load(&collecting)) { park_begin(); park_end(); }   /* (X294) two that both wait at a join owe each other the look for good: the main thread goes round between them and never sleeps, so it stops for a collection here */
+    }
     else if (g) { if (atomic_load(sleeper_of(me)) > 0) { queues[w].sleeps_blocked++; park(&wake_cv[w]); } }   /* (woken already: the sign has turned) */
     else if (atomic_load((_Atomic int32_t *)&f->state) == PA_FUT_RUNNING && !stops(me)) {   /* (to stop: the await is where it does, pa_x_await) */
       if (cycle_through_me(f)) deadlock = 1;

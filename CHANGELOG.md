@@ -7,6 +7,8 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-28
 
+- **X294**: a program no longer stands still where two calls from threads of a C library wait for their tasks while a collection is due:
+  the main thread, which serves both and went round between them, stops for it.
 - **X293**: a routine of the program that a thread of a C library calls runs at a poll of the main thread, and may write any variable.
   Two places did not reckon with that. The bodies of a `DPAR FOR`, or a pure routine, could read a row that was written meanwhile
   where they had been given its value; and with `--opt`, natively, an identity of a structure could change. Both hold the value now.

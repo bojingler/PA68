@@ -647,6 +647,9 @@ check-ffi: runtime $(S0)/pa68run $(S0)/pa68i $(FFI_LIBS)
 >   PA68_WORKERS=$$w python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own tests/ffi/callbacks_threads_end.a68 --jobs 1 --timeout 600 || exit 1; done; done
 > PA68_GC=stress,poison PA68_WORKERS=4 python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own tests/ffi/callbacks_threads_end.a68 --jobs 1 --timeout 600
 > for w in 4 128; do PA68_WORKERS=$$w python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "$(FFI_FLAGS)" --thread-caches $$(($$w + 1)) tests/ffi/callbacks_threads_end.a68 || exit 1; done
+# (X294) calls of a library's threads that all wait for their tasks, while a collection waits for the main thread, which serves them
+> for e in pa68nrun pa68crun pa68jrun; do for w in 1 4 64; do \
+>   PA68_WORKERS=$$w python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own tests/ffi/callbacks_collect.a68 --jobs 1 --timeout 300 || exit 1; done; done
 # (X293) a durable callback that is released: rows are lent to loops again, not copied
 > for o in "" "--opt"; do python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "$$o $(FFI_FLAGS)" --max-total-kib 4000 tests/ffi/callbacks_released.a68 || exit 1; done
 # (X229) and a thread of the library's own that allocates from the program's collector by naming its entry: a program compiled
