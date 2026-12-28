@@ -59,7 +59,8 @@ A row variable is lent where all of this holds (`cap_lend`):
 | Who | When | Test |
 |---|---|---|
 | a C function marked `BLOCKING` that another constituent of a `PAR` clause has lent the row | at any time | `tests/run/lend_beside.a68` |
-| the routine of a durable callback that lives | at a poll or a wait of the main thread | `tests/ffi/callbacks_write.a68` |
+| the routine of a durable callback that lives, or whose call by a thread is not over | at a poll or a wait of the main thread | `tests/ffi/callbacks_write.a68`, `callbacks_let_go.a68` |
+| the routine given to a call marked `BLOCKING`, called by a thread while the constituent is home for a callback | the same | `tests/ffi/callbacks_home.a68` |
 
 So the compiled text asks at a lent `deref` whether there is one (`pa_writers`), and copies the row then. None of them can
 begin while the loop or the call runs.

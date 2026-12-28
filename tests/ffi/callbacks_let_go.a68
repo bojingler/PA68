@@ -1,0 +1,33 @@
+COMMENT A durable callback released while a call of it, by a thread of the C library, is on its way (X296): the call holds its trampoline and
+  runs the routine it called (spec/foreign_interface.md 4.5), so until it is over the program reckons with it.
+  join: a call marked BLOCKING that waits for the thread; row, loop: a row that a routine and a loop read, which the call writes;
+  down, clause: a DOWN that the call ends, of the program and of both constituents of a parallel clause COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback" PENDING 0;
+  PROC let_go = (FOREIGN h) VOID: NEST PA68 "release callback";
+  PROC (FOREIGN, INT) INT q_start = NEST C "ffitest_q_start";
+  PROC INT q_queued = NEST C "ffitest_q_queued";   # returns when the call of the thread waits for the main thread #
+  PROC INT q_join = NEST BLOCKING C "ffitest_q_join";
+  INT seen := 0, began := 0; INT n = 400; [1 : n] INT row; SEMA up = LEVEL 0;
+  PROC on_its_way = (Handler f) VOID:   # a call of f waits, and its callback is released #
+    BEGIN FOREIGN h = durable (f); began +:= q_start (h, 7); began +:= q_queued; let_go (h) END;
+
+  on_its_way ((INT k) INT: (seen +:= 1; 10 * k));
+  INT got := q_join; print (("join: ", whole (seen, 0), " call, ", whole (got, 0), newline));
+
+  FOR i TO n DO row[i] := 1 OD;
+  PURE PROC reads = ([] INT r) BOOL: BEGIN INT first = r[1]; INT s := 0; FOR k TO 3000000 DO s := (s * 7 + k) MOD 1009 OD; r[1] + s = first + s AND r[n] = first END;
+  on_its_way ((INT k) INT: (seen +:= 1; FOR i TO n DO row[i] := 2 OD; k));
+  print (("row: ", (reads (row) | "as it was" | "CHANGED"), newline));
+  got := q_join; print (("behind it: ", whole (seen, 0), " calls, ", whole (row[n], 0), newline));
+
+  on_its_way ((INT k) INT: (seen +:= 1; UP up; k));
+  DOWN up; got := q_join;
+  print (("down: ", whole (seen, 0), " calls, ", whole (got, 0), newline));
+
+  on_its_way ((INT k) INT: (seen +:= 1; UP up; UP up; k));
+  INT through := 0; PAR ((DOWN up; through +:= 1), (DOWN up; through +:= 1)); got := q_join;
+  print (("clause: ", whole (seen, 0), " calls, ", whole (through, 0), " through", newline))
+END

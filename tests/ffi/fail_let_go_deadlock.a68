@@ -1,0 +1,15 @@
+COMMENT The last thing that could raise the semaphore, a call of a durable callback that has been released, comes and goes while the program
+  is halted: the deadlock is told then (X296; Foundation 4.3), and the program does not wait for ever COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback" PENDING 0;
+  PROC let_go = (FOREIGN h) VOID: NEST PA68 "release callback";
+  PROC (FOREIGN, INT) INT q_start = NEST C "ffitest_q_start";
+  PROC INT q_queued = NEST C "ffitest_q_queued";   # returns when the call of the thread waits for the main thread #
+  SEMA never = LEVEL 0; INT began := 0;
+  FOREIGN h = durable ((INT k) INT: (print (("called with ", whole (k, 0), newline)); k));
+  began +:= q_start (h, 7); began +:= q_queued; let_go (h);
+  DOWN never;
+  print (("not here", newline))
+END

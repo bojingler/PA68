@@ -77,7 +77,7 @@ DEF
     1024 others have ended after it, and no request of a thread the program does not know holds it: the second review's
     F3): a call that waited in the queue meanwhile runs it.  (F7) The count of durable trampolines that live is the
     session's, as the table is, not a run's #
-  REF [] BOOL cb_kept := NIL; INT ndurable := 0;
+  REF [] BOOL cb_kept := NIL; INT ndurable := 0; BOOL durable_made := FALSE;   # (X296) from the first durable one on a call may be on its way, though all are released #
 
   COMMENT the descriptors of the POSIX layer of the GNU prelude.  They are the process's and not a run's, like the C
     objects: a file of a session lives on from input to input.  (X151) A descriptor of the program is one the host opened
@@ -955,7 +955,7 @@ DEF
               FOR k FROM 0 TO n - 1 WHILE found = 0 DO INT q = base + 1 + (cur - base - 1 + k) MOD n; IF can_run (fibers[q]) THEN found := q FI OD;
               BOOL out := FALSE; FOR k FROM base + 1 TO nfibers DO IF state OF fibers[k] = ts_calling THEN out := TRUE FI OD;
               IF found = 0 AND out THEN foreign_wait; serve_now (root)   # (F6b-2) no constituent can run and calls are out: until a function has returned; (X215d) or a callback comes #
-              ELIF found = 0 AND ndurable > 0 THEN foreign_wait_request; serve_now (root)   # (X215d, D120) a durable trampoline lives: a callback may UP a semaphore #
+              ELIF found = 0 AND (ndurable > 0 OR foreign_requests) THEN foreign_wait_request; serve_now (root)   # (X215d, D120) a durable trampoline lives: a callback may UP a semaphore #
               ELIF found = 0 THEN deadlock (root, base); end_below (root, base)
               ELSE
                 REF Task f = fibers[found]; run (f); INT s = state OF f;
@@ -1601,7 +1601,7 @@ DEF
                         TINT stub = foreign_cb_stub (h); cb_stub[k] := stub;
                         IF stub = tint_zero THEN cb_end (k); fail (task, "resource exhaustion", node, "the system gives no more executable pages for the trampolines of callbacks")
                         ELIF c OF in > 0 THEN   # (X215c) a durable one: FOREIGN, with the witness of its routine's environ (D74's rule) #
-                          cb_durable[k] := TRUE; cb_pure[k] := flags OF modes[canonical_of (m)] = 1; cb_node[k] := node; ndurable +:= 1;
+                          cb_durable[k] := TRUE; cb_pure[k] := flags OF modes[canonical_of (m)] = 1; cb_node[k] := node; ndurable +:= 1; durable_made := TRUE;
                           cb_wbase[k] := witness (task, act, pc, rv, 1); cb_wstore[k] := witness (task, act, pc, rv, 2);
                           INT fm = canonical_of (mode OF in); REF [] REF Cell fs = new_cells (1, 0);
                           v OF fs[1] := fit (child (t, fm, 1), Value (BIN long_of_tint (stub)));
@@ -2067,7 +2067,7 @@ DEF
                  OD;
                  IF no_storage THEN fail (task, "implementation", node, "no memory for the storage lent to the C function " + symbols[a])
                  ELIF NOT foreign_fits THEN fail (task, "implementation", node, "the call of the C function " + symbols[a] + " has more arguments than the reference engine passes")
-                 ELSE INT handle = (may_wait AND (constituent OF task OR nlive_cbs > 0) | started (result_at) | 0);   # (X215d) the user task's too while trampolines live: the interpreter serves their callbacks meanwhile #
+                 ELSE INT handle = (may_wait AND (constituent OF task OR nlive_cbs > 0 OR durable_made) | started (result_at) | 0);   # (X215d) the user task's too while trampolines live: the interpreter serves their callbacks meanwhile #
                       IF handle = 0 THEN
                         COMMENT (X215) the call is out on this thread while it runs: a callback comes in (callback_in) with the task and
                           the floor of this call, and the storage lent to be written is exchanged at its entry and exit COMMENT
@@ -3933,7 +3933,7 @@ DEF
         ELIF int_of (v OF f) > LENG 0 THEN v OF f := int_of (v OF f) - LENG 1; r := EMPTY
         ELIF (NOT constituent OF task | path OF task = "callback" | FALSE) THEN   # (the second review's F8) a served callback: it cannot halt inside the generic entry #
           fail (task, "implementation", node, "the reference engine cannot leave a C function while a callback inside it waits (a DOWN that halts, a call that may wait)"); set := FALSE
-        ELIF (NOT constituent OF task | ndurable > 0 AND (parent OF task IS REF Task (NIL)) | FALSE) THEN
+        ELIF (NOT constituent OF task | (ndurable > 0 OR foreign_requests) AND (parent OF task IS REF Task (NIL)) | FALSE) THEN
           # (X215d, D120) a durable trampoline lives: a callback of another thread may raise it; the DOWN is taken again behind #
           foreign_wait_request; serve_now (task); pc OF act := pc; set := FALSE
         ELIF NOT constituent OF task THEN   # outside every parallel clause nobody can raise it (Foundation 4.3) #

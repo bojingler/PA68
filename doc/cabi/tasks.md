@@ -249,7 +249,7 @@ helper, which goes on with it on the fiber's own stack and makes the call. `pa_x
 
 The main thread makes the call itself, and a collection may run beside it.
 
-While a trampoline lives, a helper makes this call too. So the main thread is free to
+While a trampoline lives, and once a durable one has been made, a helper makes this call too. So the main thread is free to
 [answer callbacks](callbacks.md#when-the-main-thread-answers).
 
 ### For the collector

@@ -1,0 +1,15 @@
+COMMENT A call marked BLOCKING of a constituent gives its routine to a thread and calls it itself as well (X296): while its own callback runs
+  the constituent is on the main thread, and the call of the thread may come at any poll.  Another constituent hands its row to a pure
+  routine, whose parameter stays what it was COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PROC (PROC (INT) INT, INT) INT both = NEST BLOCKING C "ffitest_home_and_thread";
+  INT n = 400; [1 : n] INT row; FOR i TO n DO row[i] := 1 OD;
+  SEMA home = LEVEL 0, read = LEVEL 0; INT written := 0; BOOL same := FALSE;
+  PURE PROC reads = ([] INT r) BOOL: BEGIN INT first = r[1]; INT s := 0; FOR k TO 60000000 DO s := (s * 7 + k) MOD 1009 OD; r[1] + s = first + s AND r[n] = first END;
+  PROC called = (INT k) INT:   # 1: on the thread of the call; 2: on the other thread #
+    BEGIN IF k = 1 THEN UP home; DOWN read ELSE written +:= 1; FOR i TO n DO row[i] := 2 OD FI; k END;
+  INT sum := 0;
+  PAR (sum := both (called, 1), BEGIN DOWN home; same := reads (row); UP read END);
+  print ((whole (sum, 0), " ", whole (written, 0), " ", (same | "as it was" | "CHANGED"), " ", whole (row[n], 0), newline))
+END

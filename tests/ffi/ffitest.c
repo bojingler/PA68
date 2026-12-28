@@ -1212,3 +1212,11 @@ int64_t ffitest_write_wait(int64_t x) {
   return x;
 }
 int64_t ffitest_write_join(void) { atomic_store(&ffitest_write_over, 1); pthread_join(ffitest_write_th, NULL); return ffitest_write_calls; }
+
+/* (X296) a function that has its routine called by a thread and calls it itself: the thread a little later (us microseconds), so that the function's own call is out */
+static int64_t (*ffitest_home_f)(int64_t); static int64_t ffitest_home_got;
+static void *ffitest_home_body(void *p) { (void)p; usleep(20000); ffitest_home_got = ffitest_home_f(2); return NULL; }
+int64_t ffitest_home_and_thread(int64_t (*f)(int64_t), int64_t x) {
+  pthread_t t; ffitest_home_f = f; ffitest_home_got = 0; if (pthread_create(&t, NULL, ffitest_home_body, NULL) != 0) return -1;
+  int64_t r = f(x); pthread_join(t, NULL); return r + ffitest_home_got;
+}

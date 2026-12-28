@@ -140,6 +140,14 @@ As a fiber of no clause, under the path `callback`. A jump out of it is `F-scope
 While a durable trampoline lives, a halted program is [no deadlock](tasks.md#when-none-can-run): another thread may
 still call.
 
+### When its trampoline is released meanwhile
+
+The call holds the trampoline until it is over, and the program reckons with it so long (`cb_calls`): a halted program is no
+deadlock, and no [row is lent](../ir/captures.md#when-somebody-may-write-meanwhile).
+
+A thread that has read the stub and not yet its record cannot be seen. So once a durable trampoline has been made
+(`cb_durable_made`), a helper makes the user task's calls marked `BLOCKING` for good.
+
 ### In a session
 
 An input that failed or stopped
@@ -186,7 +194,7 @@ It has a queue of its own. A callback of another thread runs as a fresh task. On
 runs as a nested run of the calling task.
 
 Requests wait for a run's polls and waits; the start of a run answers none. A call marked `BLOCKING` that the program
-itself makes goes to another thread here too, while a trampoline lives.
+itself makes goes to another thread here too, as in a compiled program.
 
 ## How this is checked
 

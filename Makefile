@@ -559,8 +559,8 @@ X215_R1_REF := tests/ffi/callbacks_par_fin_ref.a68
 # (X215, the second review of X215c and X215d) the call on its way, the request that holds its record, the turns of served
 # callbacks, the order of what they write: every engine; the served callback halted at a DOWN on the compiled engines, its
 # documented failure on the reference engines; the cost of a request that waits while tasks run, at one worker
-X215_R2_ALL := tests/ffi/callbacks_write.a68 tests/ffi/callbacks_on_its_way.a68 tests/ffi/callbacks_on_its_way_call.a68 tests/ffi/callbacks_retire_queued.a68 tests/ffi/callbacks_served_turns.a68 tests/ffi/callbacks_served_blocking.a68 tests/ffi/callbacks_order_out.a68
-X215_R2_COMPILED := tests/ffi/callbacks_served_down.a68 tests/ffi/callbacks_read_wait.a68
+X215_R2_ALL := tests/ffi/callbacks_let_go.a68 tests/ffi/fail_let_go_deadlock.a68 tests/ffi/callbacks_write.a68 tests/ffi/callbacks_on_its_way.a68 tests/ffi/callbacks_on_its_way_call.a68 tests/ffi/callbacks_retire_queued.a68 tests/ffi/callbacks_served_turns.a68 tests/ffi/callbacks_served_blocking.a68 tests/ffi/callbacks_order_out.a68
+X215_R2_COMPILED := tests/ffi/callbacks_home.a68 tests/ffi/fail_let_go_halted.a68 tests/ffi/callbacks_served_down.a68 tests/ffi/callbacks_read_wait.a68
 X215_R2_REF := tests/ffi/callbacks_served_down_ref.a68 tests/ffi/callbacks_nest_ref.a68
 check-ffi: runtime $(S0)/pa68run $(S0)/pa68i $(FFI_LIBS)
 > $(CC) $(PA68_CFLAGS) tests/native/ffi_test.c $(RT)/pa68ffi.o -lm -ldl -lpthread -rdynamic -o $(RT)/ffi_test && $(RT)/ffi_test $(S0)/pa68link $(RT)/libpa68ffireserved.so

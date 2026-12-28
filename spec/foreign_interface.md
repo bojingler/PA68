@@ -865,8 +865,8 @@ constituent. The constituent comes back to the main thread for the callback and 
 | a failure | is a program failure (Foundation §8.8: nothing awaits that task) |
 | a jump out of it | is `F-scope` (the routine's environ is another task's) |
 
-While a durable trampoline lives, a program whose tasks are all blocked waits for a callback without a deadlock report
-(Foundation §4.3: an external event can unblock it).
+While a durable trampoline lives, or a call holds one that is released, a program whose tasks are all blocked waits for a
+callback without a deadlock report (Foundation §4.3: an external event can unblock it).
 
 #### A call holds its trampoline
 
@@ -2480,8 +2480,8 @@ waits.
 
 The fiber runs the adapter's inner part, with the adapter's frame on the waiting thread's stack.
 
-A call marked `BLOCKING` that the user task makes while a trampoline lives goes to a thread of its own, so that the main
-thread serves meanwhile.
+A call marked `BLOCKING` that the user task makes while a trampoline lives, or once a durable one has been made, goes to a
+thread of its own, so that the main thread serves meanwhile.
 
 #### On the thread of a call marked `BLOCKING`
 
