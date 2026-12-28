@@ -307,6 +307,8 @@ FILE must not be that of `-o`. A program that is refused gets no listing.
 `--check=LIST` switches checks on, or off with `no-` before the name. The list is read from left to right, so
 `--check=none,overflow` is that check alone.
 
+A list that is empty, or has a comma without a name beside it, is refused as an unknown name is.
+
 | Check | What a program that fails it ends with |
 |---|---|
 | `bounds` | `F-bounds`: a subscript or trim outside its row, an assignation of a row with other bounds, a place outside the bits or bytes in `ELEM`, or a row too long for `bits pack` or `bytes pack` |
@@ -391,7 +393,7 @@ program ends with status 70.
 | `latency=N` | how many cycles a hint has to hide | 300 |
 | `pack-from=N` | from how many turns on a loop is packed | what one vector holds; 4 with vectors of 512 bits |
 
-An unknown processor or item, or a number that is none, is refused with status 2.
+An unknown or empty processor or item, or a number that is none, is refused with status 2.
 
 ### Measured settings
 
@@ -406,6 +408,7 @@ Remove the file to go back to the defaults.
 
 - The compiler notes both in the program. `PA68_VEC` and `PA68_VEC_MEMORY` override them when it runs.
 - `pa68i` uses them for the session, and `pa68run` reads them and uses no device.
+- An empty LIST is `none`, as an empty `PA68_VEC` is: a script may give either from a variable.
 - With any LIST but `none`, native code also offers parallel loops to the devices.
 
 [Devices](vec.md) has the lists and the amounts, and the tool `pa68devices`, which lists and measures the devices of a

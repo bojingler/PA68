@@ -79,7 +79,7 @@ mkdir -p mylib && mv shapes.a68 mylib/
 ### What goes wrong
 
 - A module that nobody declares is `E-MOD-2`. The message lists the directories searched.
-- Modules that access each other in a circle are `E-MOD-8`.
+- A module that accesses itself, directly or through others, is `E-MOD-8`.
 
 ### Giving a module yourself
 

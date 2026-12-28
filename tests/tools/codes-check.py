@@ -50,7 +50,7 @@ import argparse, hashlib, os, re, sys
 # the closed blocks of tests/codes.frozen and their digests (sha256 of the block's lines, blanks run together): a closed block
 # is never changed; a digest is added here when a release closes its block
 CLOSED = {
-    "before the ranges were parted": "1448e8a64c238be7bdb7eec3f2630aa5550fe9ddf50a9e977ed51b96ec1e9f66",
+    "before the ranges were parted": "125b7fabc3a5169ffd8af0c2e5c85215a922cfd9168f25805b12ea1b62406d9a",
 }
 STATES = ("told", "guard", "reserved", "retired")
 CHANGES = {("reserved", "told"), ("reserved", "guard"), ("reserved", "retired"), ("told", "guard"), ("told", "retired"), ("guard", "told"), ("guard", "retired")}

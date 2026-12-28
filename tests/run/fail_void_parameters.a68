@@ -1,0 +1,17 @@
+COMMENT fail_void_parameters - (X280) what a program is told whose parameter is of VOID: that a routine without parameters is written without
+  them where the parameter is the only one of a routine, in its text or in its plan.  Not where it has others, also one that is joined
+  to it, and not for an operator, which has an operand: in its plan, its text, a text in brackets or in a branch COMMENT
+BEGIN
+  MODE Nothing = VOID;
+  { the only parameter of a routine }
+  PROC a = (Nothing v) INT: 1; PROC (Nothing) INT b = SKIP; PROC c = (PROC (VOID) INT p) INT: 1; MODE Plan = STRUCT (PROC (VOID) VOID p, INT k);
+  OP TWICE = (INT k) INT: BEGIN PROC inner = (Nothing v) INT: k; 2 * k END;
+
+  { one of several }
+  PROC d = (INT i, Nothing v) INT: 1; PROC e = (Nothing v, INT i) INT: 1; PROC f = (Nothing v, w) INT: 1; PROC (Nothing, INT) INT g = SKIP;
+
+  { an operand }
+  OP HASH = (Nothing v) INT: 1; OP (Nothing) INT PLUS = SKIP; OP (INT, VOID) INT MINUS = SKIP; OP TIMES = (Nothing v, INT k) INT: 1;
+  OP (Nothing) INT ROUND = ((Nothing v) INT: 1); OP (Nothing) INT SIGN = (TRUE | (Nothing v) INT: 1 | SKIP);
+  SKIP
+END

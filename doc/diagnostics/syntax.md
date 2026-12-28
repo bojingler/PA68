@@ -386,9 +386,8 @@ Write the mode out: `PROC (INT) INT f := twice`.
 
 - the yield of a routine or an operator: `PROC VOID`, `(INT n) VOID: ...`;
 - a cast: `VOID (...)`;
-- a constituent of a union, and its specification without an identifier: `(VOID): ...`.
-
-An indication declared for it, as in `MODE NOTHING = VOID`, may stand in the same places.
+- a constituent of a union, and its specification without an identifier: `(VOID): ...`;
+- the declaration of an indication for it: `MODE NOTHING = VOID`. The indication may stand in the same places.
 
 ```algol68 refused E-MODE-149
 BEGIN

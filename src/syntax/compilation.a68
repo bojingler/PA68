@@ -579,9 +579,9 @@ DEF
   PUB MODE CheckSet = STRUCT (BOOL bounds, overflow, real);   # real: real exceptions trap (manifest 9, D37) #
   PUB CheckSet all_checks = (TRUE, TRUE, TRUE),
                compiler_default_checks = (TRUE, FALSE, TRUE);   # D27: compiled code wraps #
-  PUB PROC parse_checks = (STRING list, REF CheckSet set) BOOL:   # yields FALSE on an unknown name #
+  PUB PROC parse_checks = (STRING list, REF CheckSet set) BOOL:   # yields FALSE on an unknown name, and where there is none (X280g) #
     BEGIN INT a := LWB list;
-          BOOL ok := (UPB list < LWB list | TRUE | list[UPB list] /= ",");   # (X280d: a comma has a name behind it) #
+          BOOL ok := (UPB list < LWB list | FALSE | list[UPB list] /= ",");   # (X280d: a comma has a name behind it) #
           WHILE a <= UPB list DO
             INT b := a; WHILE (b <= UPB list | list[b] /= "," | FALSE) DO b +:= 1 OD;
             STRING item = list[a : b - 1];

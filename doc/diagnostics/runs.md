@@ -60,8 +60,10 @@ END
 To jump at the call, write a routine text whose unit is the jump, `(REF FILE f) BOOL: GOTO done` here. The warning shows
 the text for the mode that is required.
 
-It shows none where a pure routine is required, which no jump may leave (`E-CAP-3`), nor where no declarer can be
-written for a mode.
+It shows none where a pure routine is required, which no jump may leave (`E-CAP-3`), nor for a mode without a short spelling:
+one that holds `SEMA`, is defined through itself or has very many parts.
+
+For such a mode the routine text is written all the same.
 
 #### Where it is told
 

@@ -176,8 +176,8 @@ BEGIN
      ("--module", opt_flag, "", "the file is a packet compiled for linking (as pa68c --module): the table of that object", (STRING v) VOID: BEGIN module_unit := TRUE; for_linking := TRUE END),
      ("--opt", opt_flag, "", "dump what the optimiser yields", (STRING v) VOID: opt_level := 1),
      ("--source", opt_flag, "", "the listing: the dump with every source line before the instructions made from it (doc/ir.md)", (STRING v) VOID: source := TRUE),
-     ("--cpu=", opt_prefix, "NAME", "the processor whose facts tune the code (generic, zen5)", (STRING v) VOID: cpu_name := v),
-     ("--tune=", opt_prefix, "ITEM,...", "change facts of that processor (inline-budget=N, loop-align=N, ...)", (STRING v) VOID: tunes := appended (tunes, v)),
+     ("--cpu=", opt_prefix, "NAME", "the processor whose facts tune the code (generic, zen5)", (STRING v) VOID: IF v = "" THEN refuse_valueless ("pa68ir", "--cpu=") ELSE cpu_name := v FI),
+     ("--tune=", opt_prefix, "ITEM,...", "change facts of that processor (inline-budget=N, loop-align=N, ...)", (STRING v) VOID: IF v = "" THEN refuse_valueless ("pa68ir", "--tune=") ELSE tunes := appended (tunes, v) FI),
      ("--standard", opt_value, "FILE", standard_help, (STRING v) VOID: give_unit (v, TRUE)),
      ("--prelude", opt_value, "FILE", prelude_help, (STRING v) VOID: give_unit (v, FALSE))),
     (STRING name) BOOL: BEGIN any_file := TRUE; process (name); FALSE END);

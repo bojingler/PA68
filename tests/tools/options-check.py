@@ -144,6 +144,15 @@ def main():
             for name in re.findall(r'\("(-{1,2}[a-z-]+)=", opt_prefix', s):
                 p = ask(tool, name)
                 if not refused(p, "the switch %s needs a value" % name): bad.append("%s %s: status %s, %r (status 2 and \"needs a value\" are expected)" % (tool, name, p.returncode, p.stderr[:120]))
+        # (X280g) so do a processor and a list of tuning items, and no item is empty; an empty list of devices is none, as an empty PA68_VEC is
+        for tool in ("pa68c", "pa68run", "pa68ir"):
+            tail = ["-o", "probe.c"] if tool == "pa68c" else []
+            for word, want in (("--cpu=", "the switch --cpu= needs a value"), ("--tune=", "the switch --tune= needs a value"), ("--tune=,", "unknown tuning item"),
+                               ("--tune=inline-budget=40,", "unknown tuning item"), ("--tune=,inline-budget=40", "unknown tuning item"), ("--vec=", "")):
+                if word == "--vec=" and tool == "pa68ir": continue
+                p = ask(tool, word, "--standard", prelude, "probe.a68", *tail)
+                if (not refused(p, want)) if want else p.returncode != 0:
+                    bad.append("%s %s: status %s, %r (%s expected)" % (tool, word, p.returncode, p.stderr[:120], "status 2 and %r are" % want if want else "status 0 is"))
         p = ask("pa68c", "--standard", prelude, "--ir-listing=", "-o", "probe.s", "probe.a68")
         if not refused(p, "the switch --ir-listing= needs a value") or os.path.exists(os.path.join(scratch, "probe.s")):
             bad.append("pa68c --ir-listing= with no file: status %s, %r (status 2, \"needs a value\" and no text are expected)" % (p.returncode, p.stderr[:120]))
@@ -236,9 +245,9 @@ def main():
         for tool in ("pa68run", "pa68i", "pa68jrun"):
             p = ask(tool, "--standard", prelude, "probe.a68", "--frobnicate", "-x", "--help")
             if p.returncode != 0 or p.stdout != "42\n": bad.append("%s with arguments of the program: status %s, %r %r (they are the program's own)" % (tool, p.returncode, p.stdout[:40], p.stderr[:120]))
-        # (D78) the names that switched nothing are refused as any name a tool does not know
+        # (D78) the names that switched nothing are refused as any name a tool does not know; (X280g) so is a list without a name, or with a comma that has none beside it
         for tool in ("pa68c", "pa68run", "pa68i"):
-            for names in ("nil", "scope", "undefined", "isolation", "assert", "no-assert", "bounds,nil"):
+            for names in ("nil", "scope", "undefined", "isolation", "assert", "no-assert", "bounds,nil", "", ",", "bounds,", ",bounds"):
                 tail = ["-o", "probe.c"] if tool == "pa68c" else []
                 p = ask(tool, "--check=" + names, "--standard", prelude, "probe.a68", *tail)
                 if not refused(p, "unknown check in --check=" + names):

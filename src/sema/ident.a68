@@ -548,8 +548,8 @@ DEF
         IF d = 0 THEN error (n, "E-ID-4", "label " + symbols[sy] + " is not declared")
         ELIF kind OF decls[d] /= dk_label THEN
           error (n, "E-ID-4", "label " + symbols[sy] + " is not declared: the declaration of " + symbols[sy]
-                              + (in_environment (all_units, standard OF facts, node OF decls[d]) | " in the standard environment" | " at " + place_called (all_units, toks, tok OF nodes[node OF decls[d]], tok OF nodes[n]))
-                              + " is of no label, and hides any label of a range around (RR 7.2.1.a)")
+                              + (in_environment (all_units, standard OF facts, node OF decls[d]) | " in the standard environment is of no label"   # (X280g: no range lies around that one) #
+                                 | " at " + place_called (all_units, toks, tok OF nodes[node OF decls[d]], tok OF nodes[n]) + " is of no label, and hides any label of a range around (RR 7.2.1.a)"))
         ELSE binding[n] := d
         FI
       FI;

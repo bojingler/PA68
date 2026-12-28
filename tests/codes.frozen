@@ -43,7 +43,7 @@ E-SYN-2          told      -   a closing bracket without its opener
 E-SYN-3          told      -   a closing bracket that does not match its opener
 E-SYN-4          told      -   a bracket that is not closed at the end of the text
 E-SYN-10         told      -   one symbol was expected and another found
-E-SYN-11         told      -   `PURE` before a declarer that is no `PROC`
+E-SYN-11         told      -   `PURE` in a declarer otherwise than once before `PROC`
 E-SYN-12         told      -   a declarer is expected
 E-SYN-13         told      -   a field selector is expected in a structure declarer
 E-SYN-14         told      -   a mode indication is expected
@@ -84,7 +84,7 @@ E-SYN-48         told      -   a frame, a replicator or a suppression formed aga
 E-SYN-49         told      -   a pattern whose moulds are formed against RR 10.3.4
 E-SYN-50         told      -   a choice, format or general pattern formed against RR 10.3.4, or a dynamic replicator of several units
 E-SYN-51         told      -   a formal hole with one mark given twice
-E-SYN-52         told      -   a check pragmat that names no check or an unknown one
+E-SYN-52         told      -   a check pragmat whose list is empty, or has an empty or an unknown name
 E-SYN-53         told      -   a reserved word of the extensions declared as a mode indication, an operator or a priority
 E-SYN-54         told      -   a label definition or a completer directly in the prelude or the postlude of a module
 E-SYN-55         told      -   bounds or `FLEX` in a declarer that `FUT` makes formal
@@ -99,7 +99,7 @@ E-SYN-63         told      -   a label definition or a completer directly in an 
 E-ID-1           told      -   a mode indication that is not declared
 E-ID-2           told      -   an identifier that is not declared
 E-ID-3           told      -   an identifier or a label declared twice in one range
-E-ID-4           told      -   a label that is not declared
+E-ID-4           told      -   a jump to a tag that identifies no label
 E-ID-5           told      -   an operator declared with no operand or with more than two
 E-ID-6           told      -   an operator declared with one operand whose symbol is dyadic only
 E-ID-7           told      -   two operators of one symbol in one range whose operands are firmly related
@@ -116,7 +116,7 @@ E-MODE-111       told      -   a hip that is not enclosed, where no strong posit
 E-MODE-112       told      -   a clause whose alternatives cannot be balanced to one mode, or are all hips where no mode is required
 E-MODE-113       told      -   no alternative of a clause can be coerced to the mode a meek or firm position requires
 E-MODE-114       told      -   an operator for which two declarations apply to the operands
-E-MODE-115       told      -   `NIL` where the mode required is no name
+E-MODE-115       told      -   `NIL` where no name is required
 E-MODE-116       told      -   the destination of an assignation is no name
 E-MODE-117       told      -   an identity relation without a name on either side, or between a name and what is no name of its mode
 E-MODE-118       told      -   an empty display, or `BEGIN END`, outside a strong position of a row mode
@@ -140,9 +140,9 @@ E-MODE-135       told      -   a selector twice in one structure
 E-MODE-136       told      -   a row without bounds in an actual declarer
 E-MODE-137       told      -   bounds or `FLEX` in a formal declarer that is not behind `FUT`, or bounds in a virtual declarer
 E-MODE-138       told      -   an incestuous union
-E-MODE-139       told      -   a denotation that its mode cannot hold
+E-MODE-139       told      -   a denotation, or the replicator of a format, that its mode cannot hold
 E-MODE-140       told      -   a digit of a bits denotation beyond its radix
-E-MODE-141       told      -   a declaration of a standard mode indication, such as `STRING` or `COMPL`
+E-MODE-141       told      -   a declaration under the word of a standard mode, such as `STRING`
 E-MODE-142       told      -   a brief choice clause whose `|:` continues it as a clause of another kind
 E-MODE-143       told      -   a brief clause over an integral enquiry without two units or more behind the first `|`
 E-MODE-144       told      -   a brief clause over a united enquiry without specifications
@@ -160,7 +160,7 @@ E-EFF-3          told      -   a `SEMA` value or operation inside a body or a pu
 E-EFF-4          told      -   a routine not known to be pure that is called, applied or handed on in a body or a pure routine text, or a variable of the standard environment or a hole onto C there
 E-EFF-5          told      -   a `PAR` clause inside a body or a pure routine text
 E-EFF-6          told      -   the result of a `DPAR`, a `DPAR FOR` or an `ASYNC` is not shareable
-E-EFF-7          told      -   a `DPAR`, a `DPAR FOR` or an `ASYNC` where no strong position gives its mode, or a `DPAR` that is voided
+E-EFF-7          told      -   a `DPAR`, a `DPAR FOR` or an `ASYNC` where no strong position gives a mode that it can have, or a `DPAR` that is voided
 E-EFF-8          told      -   `FUT VOID`
 E-EFF-9          told      -   an access clause that invokes a module inside a body or a pure routine text
 E-PURE-1         told      -   a free identifier of a name applied in a pure routine text, or in a bound of a mode applied there
@@ -174,7 +174,7 @@ E-MOD-4          reserved  -   an import list of what the module does not public
 E-MOD-5          reserved  -   a Report-profile unit that accesses qualified publicized indicators
 E-MOD-6          told      -   a declaration directly in a module's postlude, or units separated by commas in its prelude or its postlude
 E-MOD-7          told      -   `PUB` where nothing can be publicized
-E-MOD-8          told      -   modules that access each other in a cycle
+E-MOD-8          told      -   a module that accesses itself, directly or through others
 E-MOD-9          told      -   a module compiled apart whose interface is missing, or whose interface or object is not the one the rest was compiled against
 E-MOD-10         reserved  -   a trust status the accessor's options do not permit
 E-MOD-11         told      -   a particular program given beside the program
@@ -252,7 +252,7 @@ E-SYN-100        told      -   units separated by commas where a series is due
 E-MODE-149       told      -   `VOID`, or an indication for it, where a mode is required
 W-jump           told      -   a jump that is the whole of what is given where a routine with parameters is required
 W-hidden         told      -   a name means its nearer declaration, which hides one further out that was probably meant
-E-LEX-108        told      -   a comment or a pragmat inside a mark of several words
+E-LEX-108        told      -   a comment or a pragmat between `GO` and `TO`, or behind `LONG` or `SHORT`
 E-SYN-101        told      -   `LONG` and `SHORT` in one size
 E-SYN-102        told      -   specified units behind `THEN`
 E-MODE-150       told      -   a clause behind `OUSE` of another kind than the clause it continues

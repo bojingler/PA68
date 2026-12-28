@@ -1,0 +1,17 @@
+fail_void_parameters.a68:7:13: error E-MODE-149: the indication NOTHING is VOID and stands where a mode is required: VOID is no mode (RR 1.2.1.A, R; 4.6.1); a routine without parameters is written without them, as PROC INT
+fail_void_parameters.a68:7:38: error E-MODE-149: the indication NOTHING is VOID and stands where a mode is required: VOID is no mode (RR 1.2.1.A, R; 4.6.1); a routine without parameters is written without them, as PROC INT
+fail_void_parameters.a68:7:77: error E-MODE-149: VOID stands where a mode is required: VOID is no mode (RR 1.2.1.A, R; 4.6.1); a routine without parameters is written without them, as PROC INT
+fail_void_parameters.a68:7:124: error E-MODE-149: VOID stands where a mode is required: VOID is no mode (RR 1.2.1.A, R; 4.6.1); a routine without parameters is written without them, as PROC INT
+fail_void_parameters.a68:8:47: error E-MODE-149: the indication NOTHING is VOID and stands where a mode is required: VOID is no mode (RR 1.2.1.A, R; 4.6.1); a routine without parameters is written without them, as PROC INT
+fail_void_parameters.a68:11:20: error E-MODE-149: the indication NOTHING is VOID and stands where a mode is required: VOID is no mode (RR 1.2.1.A, R; 4.6.1)
+fail_void_parameters.a68:11:49: error E-MODE-149: the indication NOTHING is VOID and stands where a mode is required: VOID is no mode (RR 1.2.1.A, R; 4.6.1)
+fail_void_parameters.a68:11:85: error E-MODE-149: the indication NOTHING is VOID and stands where a mode is required: VOID is no mode (RR 1.2.1.A, R; 4.6.1)
+fail_void_parameters.a68:11:113: error E-MODE-149: the indication NOTHING is VOID and stands where a mode is required: VOID is no mode (RR 1.2.1.A, R; 4.6.1)
+fail_void_parameters.a68:14:14: error E-MODE-149: the indication NOTHING is VOID and stands where a mode is required: VOID is no mode (RR 1.2.1.A, R; 4.6.1)
+fail_void_parameters.a68:14:37: error E-MODE-149: the indication NOTHING is VOID and stands where a mode is required: VOID is no mode (RR 1.2.1.A, R; 4.6.1)
+fail_void_parameters.a68:14:72: error E-MODE-149: VOID stands where a mode is required: VOID is no mode (RR 1.2.1.A, R; 4.6.1)
+fail_void_parameters.a68:14:108: error E-MODE-149: the indication NOTHING is VOID and stands where a mode is required: VOID is no mode (RR 1.2.1.A, R; 4.6.1)
+fail_void_parameters.a68:15:7: error E-MODE-149: the indication NOTHING is VOID and stands where a mode is required: VOID is no mode (RR 1.2.1.A, R; 4.6.1)
+fail_void_parameters.a68:15:30: error E-MODE-149: the indication NOTHING is VOID and stands where a mode is required: VOID is no mode (RR 1.2.1.A, R; 4.6.1)
+fail_void_parameters.a68:15:54: error E-MODE-149: the indication NOTHING is VOID and stands where a mode is required: VOID is no mode (RR 1.2.1.A, R; 4.6.1)
+fail_void_parameters.a68:15:83: error E-MODE-149: the indication NOTHING is VOID and stands where a mode is required: VOID is no mode (RR 1.2.1.A, R; 4.6.1)

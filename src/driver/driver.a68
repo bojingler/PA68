@@ -517,10 +517,9 @@ DEF
           floor OF cpu := level;
           IF name OF cpu = "" THEN write_stderr (tool + ": unknown cpu " + cpu_name + " (known: " + known_cpu_names + ")" + newline_char); terminate (2) FI;
           PROC apply = (STRING item) VOID:
-            IF item /= "" THEN
-              BOOL ok := TRUE; cpu := tune_cpu (cpu, item, ok);
-              IF NOT ok THEN write_stderr (tool + ": unknown tuning item " + item + newline_char); terminate (2) FI
-            FI;
+            BEGIN BOOL ok := TRUE; cpu := tune_cpu (cpu, item, ok);   # (X280g: an empty one, beside a comma, is no item either) #
+                  IF NOT ok THEN write_stderr (tool + ": unknown tuning item " + item + newline_char); terminate (2) FI
+            END;
           FOR q FROM LWB tunes TO UPB tunes DO
             STRING list = tunes[q]; STRING item := "";
             FOR k FROM LWB list TO UPB list DO IF list[k] = "," THEN apply (item); item := "" ELSE item +:= list[k] FI OD;

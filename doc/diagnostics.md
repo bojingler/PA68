@@ -135,7 +135,7 @@ are often consequences of the first.
 | `E-LEX-105` | **a string break that is malformed, unknown, or denotes no character** (spec/manifest.md 3.4): an apostrophe inside a string is a break | lexer | `tests/lex/lexerrors.a68` |
 | `E-LEX-106` | **a format text that is not closed** | lexer | `tests/run/fail_format_open.a68` |
 | `E-LEX-107` | **a character that has no place in a format text** | lexer | `tests/syntax/format_bad.a68` |
-| `E-LEX-108` | **a comment or a pragmat inside a mark of several words** (RR 9.1.1.f): between `GO` and `TO`, or behind `LONG` or `SHORT` | lexer | `tests/lex/parted_marks.a68` |
+| `E-LEX-108` | **a comment or a pragmat between `GO` and `TO`, or behind `LONG` or `SHORT`**: inside a mark of several words (RR 9.1.1.f) | lexer | `tests/lex/parted_marks.a68` |
 
 ## Syntax (`E-SYN`)
 
@@ -153,7 +153,7 @@ are often consequences of the first.
 | Code | Meaning | Said by | Shown by |
 |---|---|---|---|
 | `E-SYN-10` | **one symbol was expected and another found**; the message names both. `:=` where `=` defines a mode, a priority or an operation is passed over, with the reason; so is [a word of the other choice clause](diagnostics/syntax.md#e-syn-10) | parser | `tests/run/fail_loop_headless.a68` |
-| `E-SYN-11` | **`PURE` before a declarer that is no `PROC`** | parser | `tests/run/fail_mode_reserved.a68` |
+| `E-SYN-11` | **`PURE` in a declarer otherwise than once before `PROC`** | parser | `tests/run/fail_mode_reserved.a68` |
 | `E-SYN-12` | **a declarer is expected** | parser | `tests/syntax/declarer_expected.a68` |
 | `E-SYN-13` | **a field selector is expected in a structure declarer** | parser | `tests/run/fail_union_broken.a68` |
 | `E-SYN-14` | **a mode indication is expected** behind `MODE`, or a comma of its list. Before `=` another word is passed over; where no definition follows, the declaration ends | parser | `tests/run/fail_mode_reserved.a68` |
@@ -209,7 +209,7 @@ are often consequences of the first.
 | Code | Meaning | Said by | Shown by |
 |---|---|---|---|
 | `E-SYN-51` | **a formal hole with one mark given twice** (`NEST BLOCKING BLOCKING C`; spec/foreign_interface.md section 2.1) | parser | `tests/syntax/hole_marks_bad.a68` |
-| `E-SYN-52` | **a check pragmat that names no check or an unknown one**: `PR check LIST PR` takes the names that `--check` takes | coercion | `tests/run/fail_check_pragmat_name.a68` |
+| `E-SYN-52` | **a check pragmat whose list is empty, or has an empty or an unknown name**: `PR check LIST PR` takes the names that `--check` takes | coercion | `tests/run/fail_check_pragmat_name.a68` |
 | `E-SYN-53` | **a reserved word of the extensions declared as a mode indication, an operator or a priority**: [which, and `--report`](diagnostics/syntax.md#e-syn-53) | parser | `tests/run/fail_vec_reserved.a68` |
 | `E-SYN-54` | **a label definition or a completer directly in the prelude or the postlude of a module** (Foundation §4.10): [what to write](diagnostics/syntax.md#e-syn-54) | identification | `tests/mod/fail_module_labels.a68` |
 | `E-SYN-55` | **bounds or `FLEX` in a declarer that `FUT` makes formal** (Foundation §2.13.1): [example](diagnostics/syntax.md#e-syn-55) | modes | `tests/run/fail_fut_declarers.a68` |
@@ -235,7 +235,7 @@ index beside the library's modules.
 | `E-ID-1` | **a mode indication that is not declared**; where a module of the library publicizes it, the message names the module and its access clause | modes | `tests/mod/hidden_mode.a68` |
 | `E-ID-2` | **an identifier that is not declared**; where a module of the library publicizes it, the message names the module and its access clause | identification | `tests/ident/scopes.a68` |
 | `E-ID-3` | **an identifier or a label declared twice in one range** | identification | `tests/run/fail_unique.a68` |
-| `E-ID-4` | **a label that is not declared**, the target of a `GOTO`, also where a nearer declaration of the tag hides one (RR 7.2.1.a) | identification | `tests/run/fail_goto_undeclared.a68` |
+| `E-ID-4` | **a jump to a tag that identifies no label**: none is declared, or a nearer declaration of the tag hides it (RR 7.2.1.a) | identification | `tests/run/fail_goto_undeclared.a68` |
 | `E-ID-5` | **an operator declared with no operand or with more than two** | identification | `tests/run/fail_operator_form.a68` |
 | `E-ID-6` | **an operator declared with one operand whose symbol is dyadic only**: it begins with `<`, `>`, `/`, `=` or `*` (RR 9.4.2.1) | identification | `tests/run/fail_operator_form.a68` |
 | `E-ID-7` | **two operators of one symbol in one range whose operands are firmly related**: a formula could mean either (RR 7.1.1). A union is related by any one constituent: `UNION (INT, BOOL)` and `UNION (INT, CHAR)` | identification | `tests/run/fail_operators_related.a68` |
@@ -269,7 +269,7 @@ index beside the library's modules.
 | `E-MODE-112` | **a clause whose alternatives cannot be balanced to one mode, or are all hips where no mode is required** (RR 3.2.1.e, 6.4) | coercion | `tests/run/fail_rowing_flexible.a68` |
 | `E-MODE-113` | **no alternative of a clause can be coerced to the mode a meek or firm position requires**: [example](diagnostics/syntax.md#e-mode-113) | coercion | `tests/run/fail_coerce_codes.a68` |
 | `E-MODE-114` | **an operator for which two declarations apply to the operands** | coercion | `tests/run/fail_deflex_modules.a68` |
-| `E-MODE-115` | **`NIL` where the mode required is no name**, and as a statement, which `--gnu` takes | coercion | `tests/run/fail_coerce_codes.a68` |
+| `E-MODE-115` | **`NIL` where no name is required**: where another mode is, and as a statement, which `--gnu` takes | coercion | `tests/run/fail_coerce_codes.a68` |
 | `E-MODE-116` | **the destination of an assignation is no name** | coercion | `tests/run/fail_coerce_codes.a68` |
 | `E-MODE-117` | **an identity relation without a name on either side, or between a name and what is no name of its mode** (RR 5.2.2) | coercion | `tests/run/fail_coerce_codes.a68` |
 | `E-MODE-118` | **an empty display, or `BEGIN END`, outside a strong position of a row mode** | coercion | `tests/run/fail_denotations.a68` |
@@ -303,9 +303,9 @@ index beside the library's modules.
 | `E-MODE-136` | **a row without bounds in an actual declarer** (RR 4.6.1.j, 4.2.1.b): [what to write](diagnostics/syntax.md#e-mode-136) | modes | `tests/run/fail_declarer_bounds.a68` |
 | `E-MODE-137` | **bounds or `FLEX` in a formal declarer that is not behind `FUT`, or bounds in a virtual declarer** (RR 4.6.1.b, g, k, l): [where they may stand](diagnostics/syntax.md#e-mode-137) | modes | `tests/run/fail_declarer_bounds.a68` |
 | `E-MODE-138` | **an incestuous union**: a constituent is a name or a parameterless routine of another, or of a union of the others (RR 4.7.1.f) | modes | `tests/run/fail_union_related.a68` |
-| `E-MODE-139` | **a denotation that its mode cannot hold**: an integer or a real beyond its size, a bits denotation with more bits than its width, a replicator of a format beyond the integers | coercion | `tests/run/fail_denotations.a68` |
+| `E-MODE-139` | **a denotation, or the replicator of a format, that its mode cannot hold**: an integer or a real beyond its size, a bits denotation with more bits than its width, a replicator beyond the integers | coercion | `tests/run/fail_denotations.a68` |
 | `E-MODE-140` | **a digit of a bits denotation beyond its radix** | coercion | `tests/run/fail_denotations.a68` |
-| `E-MODE-141` | **a declaration of a standard mode indication, such as `STRING` or `COMPL`** (`MODE STRING = ...`; RR 4.2.1.b) | modes | `tests/run/fail_not_produced.a68` |
+| `E-MODE-141` | **a declaration under the word of a standard mode, such as `STRING`**: of a mode, an operator, a priority or a module (RR 4.2.1.b, 9.4.2.2.b) | modes | `tests/run/fail_not_produced.a68` |
 | `E-MODE-142` | **a brief choice clause whose `\|:` continues it as a clause of another kind** (RR 3.4.1) | coercion | `tests/run/fail_brief_choice.a68` |
 | `E-MODE-143` | **a brief clause over an integral enquiry without two units or more behind the first `\|`** (RR 3.4.1.g) | coercion | `tests/run/fail_brief_choice.a68` |
 | `E-MODE-144` | **a brief clause over a united enquiry without specifications** (RR 3.4.1.b, i) | coercion | `tests/run/fail_brief_choice.a68` |
@@ -343,7 +343,7 @@ routine text is one of mode `PURE PROC` (Foundation §6.2).
 | `E-EFF-4` | **a routine not known to be pure that is called, applied or handed on in a body or a pure routine text, or a variable of the standard environment or a hole onto C there**: [cases](diagnostics/bodies.md#e-eff-4) | effects | `tests/effects/boundscall.a68` |
 | `E-EFF-5` | **a `PAR` clause inside a body or a pure routine text**, or as the clause after `ASYNC` (Foundation §5.8) | effects | `tests/effects/rejected.a68` |
 | `E-EFF-6` | **the result of a `DPAR`, a `DPAR FOR` or an `ASYNC` is not shareable** | effects | `tests/effects/rejected.a68` |
-| `E-EFF-7` | **a `DPAR`, a `DPAR FOR` or an `ASYNC` where no strong position gives its mode, or a `DPAR` that is voided** (Foundation §5.3.4, §5.5): [where they may stand](diagnostics/bodies.md#e-eff-7) | coercion | `tests/run/fail_strong_only.a68` |
+| `E-EFF-7` | **a `DPAR`, a `DPAR FOR` or an `ASYNC` where no strong position gives a mode that it can have, or a `DPAR` that is voided** (Foundation §5.3.4, §5.5): [where they may stand](diagnostics/bodies.md#e-eff-7) | coercion | `tests/run/fail_strong_only.a68` |
 | `E-EFF-8` | **`FUT VOID`** (Foundation §2.13.2), told at the declarer that writes it | modes | `tests/run/fail_fut_codes.a68` |
 | `E-EFF-9` | **an access clause that invokes a module inside a body or a pure routine text** | effects | `tests/mod/invoke_refused.a68` |
 | `E-EFF-100` | **a mode declared outside an `ASYNC` clause or a pure routine text and applied inside it, a bound of which is elaborated as a routine of its own**: [which bounds, and what to write](diagnostics/bodies.md#e-eff-100) | effects | `tests/run/fail_bound_body.a68` |
@@ -370,7 +370,7 @@ The module facility is Lindsey and Boom's (Companion M, spec/modules.md). Sectio
 | `E-MOD-5` | **a Report-profile unit that accesses qualified publicized indicators**. A program of the Report profile (`--report`) accesses no module | never issued | — |
 | `E-MOD-6` | **a declaration directly in a module's postlude, or units separated by commas in its prelude or its postlude** (Lindsey and Boom 4.9.1.e, f; Foundation §4.10): [more](diagnostics/modules.md#e-mod-6) | identification | `tests/mod/fail_postlude_series.a68` |
 | `E-MOD-7` | **`PUB` where nothing can be publicized**: outside a module prelude's own range, in the revelation of an access clause, before the module of a packet | identification, link | `tests/mod/public_access.a68` |
-| `E-MOD-8` | **modules that access each other in a cycle** | identification, link | `tests/mod/cycle.a68` |
+| `E-MOD-8` | **a module that accesses itself, directly or through others** | identification, link | `tests/mod/cycle.a68` |
 | `E-MOD-9` | **a module compiled apart whose interface is missing, or whose interface or object is not the one the rest was compiled against** (spec/modules.md 10): [cases](diagnostics/modules.md#e-mod-9) | link | `tests/sep/linkage/run.sh` |
 | `E-MOD-10` | **a trust status the accessor's options do not permit**. An interface records trust, and no option refuses it | never issued | — |
 | `E-MOD-11` | **a particular program given beside the program** (with `--prelude`): a program has one, the unit that the command line names as its operand (Lindsey and Boom 10.6.2.a). A compilation whose last unit is a module has none | link | `tests/mod/fail_given_program.a68` |

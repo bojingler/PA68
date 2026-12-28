@@ -1062,22 +1062,35 @@ DEF
       and what became of the program was another thing on every engine.  FUT VOID is E-EFF-8, below.  Not said behind an
       error of the parser, as the bounds above COMMENT
     INT told_void := 0;   # (the declarer of joined definitions is told once) #
-    PROC mode_due = (INT d, BOOL parameter) VOID:   # d: a declarer where a mode is required #
+    COMMENT (X280g) whether n, a routine text or a plan, is an operator's: its plan, or a routine text or a plan in its source, the nearest
+      one from outside.  An operator has an operand, so nobody is told to write it without.  Asked behind an error alone COMMENT
+    PROC of_an_operator = (INT n) BOOL:
+      BEGIN BOOL found := FALSE;
+            PROC look = (INT q) VOID:
+              IF q = n THEN found := TRUE
+              ELIF kind OF nodes[q] /= nk_routine_text AND kind OF nodes[q] /= nk_d_proc THEN
+                INT c := first OF nodes[q]; WHILE c /= 0 AND NOT found DO look (c); c := next OF nodes[c] OD
+              FI;
+            FOR q TO nn WHILE NOT found DO IF kind OF nodes[q] = nk_op_decl THEN look (q) FI OD;
+            found
+      END;
+    PROC mode_due = (INT d, only_of) VOID:   # d: a declarer where a mode is required; only of: the routine text or the plan whose one parameter it is, or 0 #
       IF (d < 1 OR d = told_void | FALSE |: mode_of_node[d] < 1 | FALSE | kind OF modes[resolve (t, mode_of_node[d])] = mk_void) THEN
         told_void := d;
         error (d, "E-MODE-149", (kind OF nodes[d] = nk_d_indicant | "the indication " + symbols[sym OF nodes[d]] + " is VOID and stands" | "VOID stands")
-                                + " where a mode is required: VOID is no mode, and is written for the yield of a routine, in a cast and in a union alone (RR 1.2.1.A, R; 4.6.1)"
-                                + (parameter | "; a routine without parameters is written without them, as PROC INT" | ""))
+                                + " where a mode is required: VOID is no mode (RR 1.2.1.A, R; 4.6.1)"
+                                + ((only_of = 0 | FALSE | NOT of_an_operator (only_of)) | "; a routine without parameters is written without them, as PROC INT" | ""))
       FI;
     PROC last_of = (INT n) INT: BEGIN INT c := first OF nodes[n]; WHILE (c = 0 | FALSE | next OF nodes[c] /= 0) DO c := next OF nodes[c] OD; c END;
     FOR q TO (tree_whole | nn | 0) DO
       INT k = kind OF nodes[q]; INT c = first OF nodes[q];
-      IF k = nk_d_ref OR k = nk_d_field OR k = nk_generator THEN mode_due (c, FALSE)
-      ELIF k = nk_param THEN mode_due (c, TRUE)
-      ELIF k = nk_conf_alt THEN (sym OF nodes[q] > 0 | mode_due (c, FALSE))
-      ELIF k = nk_variable_decl OR k = nk_identity_decl THEN mode_due ((c = 0 | 0 | next OF nodes[c]), FALSE)
-      ELIF k = nk_d_row THEN mode_due (last_of (q), FALSE)
-      ELIF k = nk_d_proc THEN INT p := c; FOR i TO aux OF nodes[q] DO mode_due (p, TRUE); p := next OF nodes[p] OD
+      IF k = nk_d_ref OR k = nk_d_field OR k = nk_generator THEN mode_due (c, 0)
+      ELIF k = nk_routine_text THEN
+        INT p := c; FOR i TO aux OF nodes[q] DO mode_due (first OF nodes[p], (aux OF nodes[q] = 1 | q | 0)); p := next OF nodes[p] OD
+      ELIF k = nk_conf_alt THEN (sym OF nodes[q] > 0 | mode_due (c, 0))
+      ELIF k = nk_variable_decl OR k = nk_identity_decl THEN mode_due ((c = 0 | 0 | next OF nodes[c]), 0)
+      ELIF k = nk_d_row THEN mode_due (last_of (q), 0)
+      ELIF k = nk_d_proc THEN INT p := c; FOR i TO aux OF nodes[q] DO mode_due (p, (aux OF nodes[q] = 1 | q | 0)); p := next OF nodes[p] OD
       FI
     OD;
     COMMENT (X264) the constituents of a union are a set (RR 4.6.1): one that comes through several unions is taken once, and

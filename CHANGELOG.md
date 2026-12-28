@@ -7,6 +7,11 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-28
 
+- **X280g**: messages and titles that were not true for every place they speak of. `E-MODE-149` no longer says where alone
+  `VOID` is written, and tells how a routine without parameters is written only for the one parameter of a routine that is no
+  operator; `E-ID-4` says of no declaration of the standard environment that it hides a label. Nine titles in the list of codes
+  cover every place that tells the code now. And `--check=`, `--cpu=` and `--tune=` with an empty value are refused, as
+  `PR check PR` is, and so is a list of checks or items with an empty name.
 - **V8h6**: a loop that a session's input leaves in the middle no longer counts as one that the host computes, which made every
   later choice see a busier host than there is.
 - **X288**: a check tool that its time limit ends takes the programs it has started with it. They ran on alone, one for twelve
