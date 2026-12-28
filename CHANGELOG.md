@@ -7,6 +7,8 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-28
 
+- **X305**: the manifest gets back references and terms that its new form had lost, and says plainly that `1 ** x` and
+  `x ** 0` are 1 even where x is a NaN; a test holds that at every size.
 - **X283d**, for programs that use the library: names of its modules are changed before they are frozen. CHARS:
   `upper` is `upper_text`, `lower` is `lower_text`; CTEXTS: `text_at` is `c_text_at`, `bytes_at` is `c_bytes_at`,
   `text_in` is `c_text_in`; ENCODINGS: `ill_formed_at` is `ill_formed_utf8_at`, `utf8_characters` is

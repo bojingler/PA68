@@ -1,0 +1,73 @@
+COMMENT nan_powers.a68: the powers that are 1 whatever the other operand is (spec/manifest.md 9, "Powers that are 1"): a NaN to the
+  power 0, the exponent a real or an integer, and 1 to the power of a NaN, at every size; beside them powers that yield the NaN COMMENT
+PR check no-real PR
+BEGIN
+  PROC say = (STRING what, BOOL nan, one) VOID: print ((what, (nan | " a NaN" |: one | " 1" | " another value"), newline));
+  INT nought := 0, three := 3;
+  BEGIN REAL z := 0.0, u := 1.0; REAL n = z / z;
+        say ("REAL: a NaN itself:", n /= n, n = u);
+        say ("REAL: to the integral power 0:", n ** nought /= n ** nought, n ** nought = u);
+        say ("REAL: to the integral power 3:", n ** three /= n ** three, n ** three = u);
+        say ("REAL: to the real power 0:", n ** z /= n ** z, n ** z = u);
+        say ("REAL: 1 to its power:", u ** n /= u ** n, u ** n = u);
+        say ("REAL: 2 to its power:", (u + u) ** n /= (u + u) ** n, (u + u) ** n = u);
+        COMPL c = (n I n) ** nought;
+        say ("COMPL: the real part of the power 0:", RE c /= RE c, RE c = u);
+        print (("COMPL: the imaginary part of it is 0: ", IM c = z, newline))
+  END;
+  BEGIN SHORT REAL z := SHORT 0.0, u := SHORT 1.0; SHORT REAL n = z / z;
+        say ("SHORT REAL: to the integral power 0:", n ** nought /= n ** nought, n ** nought = u);
+        say ("SHORT REAL: to the integral power 3:", n ** three /= n ** three, n ** three = u);
+        say ("SHORT REAL: to the real power 0:", n ** z /= n ** z, n ** z = u);
+        say ("SHORT REAL: 1 to its power:", u ** n /= u ** n, u ** n = u)
+  END;
+  BEGIN SHORT SHORT REAL z := SHORT SHORT 0.0, u := SHORT SHORT 1.0; SHORT SHORT REAL n = z / z;
+        say ("SHORT SHORT REAL: to the integral power 0:", n ** nought /= n ** nought, n ** nought = u);
+        say ("SHORT SHORT REAL: to the integral power 3:", n ** three /= n ** three, n ** three = u);
+        say ("SHORT SHORT REAL: to the real power 0:", n ** z /= n ** z, n ** z = u);
+        say ("SHORT SHORT REAL: 1 to its power:", u ** n /= u ** n, u ** n = u)
+  END;
+  BEGIN SHORT SHORT SHORT REAL z := SHORT SHORT SHORT 0.0, u := SHORT SHORT SHORT 1.0; SHORT SHORT SHORT REAL n = z / z;
+        say ("SHORT SHORT SHORT REAL: a NaN itself:", n /= n, n = u);
+        say ("SHORT SHORT SHORT REAL: to the integral power 0:", n ** nought /= n ** nought, n ** nought = u);
+        say ("SHORT SHORT SHORT REAL: to the real power 0:", n ** z /= n ** z, n ** z = u);
+        say ("SHORT SHORT SHORT REAL: 1 to its power:", u ** n /= u ** n, u ** n = u)
+  END;
+  BEGIN LONG REAL z := LONG 0.0, u := LONG 1.0; LONG REAL n = z / z;
+        say ("LONG REAL: to the integral power 0:", n ** nought /= n ** nought, n ** nought = u);
+        say ("LONG REAL: to the integral power 3:", n ** three /= n ** three, n ** three = u);
+        say ("LONG REAL: to the real power 0:", n ** z /= n ** z, n ** z = u);
+        say ("LONG REAL: 1 to its power:", u ** n /= u ** n, u ** n = u)
+  END;
+  BEGIN LONG LONG REAL z := LONG LONG 0.0, u := LONG LONG 1.0; LONG LONG REAL n = z / z;
+        say ("LONG LONG REAL: to the integral power 0:", n ** nought /= n ** nought, n ** nought = u);
+        say ("LONG LONG REAL: to the real power 0:", n ** z /= n ** z, n ** z = u);
+        say ("LONG LONG REAL: 1 to its power:", u ** n /= u ** n, u ** n = u)
+  END;
+  # signalling NaNs, which foreign code alone makes; the C library's pow yields the NaN for one, PA/68 the 1 #
+  BEGIN PROC (REF REAL, REF BITS, INT) VOID in_r = NEST C "memcpy";
+        BITS image := 16r7ff0000000000333; REAL s := 0.0, z := 0.0, u := 1.0; in_r (s, image, 8);
+        say ("REAL, signalling: the NaN itself:", s /= s, s = u);
+        say ("REAL, signalling: to the integral power 0:", s ** nought /= s ** nought, s ** nought = u);
+        say ("REAL, signalling: to the integral power 3:", s ** three /= s ** three, s ** three = u);
+        say ("REAL, signalling: to the real power 0:", s ** z /= s ** z, s ** z = u);
+        say ("REAL, signalling: 1 to its power:", u ** s /= u ** s, u ** s = u);
+        COMPL c = (s I s) ** nought;
+        say ("COMPL, signalling: the real part of the power 0:", RE c /= RE c, RE c = u)
+  END;
+  BEGIN PROC (REF SHORT REAL, REF SHORT BITS, INT) VOID in_s = NEST C "memcpy";
+        SHORT BITS image := SHORTEN 16r7f800333; SHORT REAL s := SHORT 0.0, z := SHORT 0.0, u := SHORT 1.0; in_s (s, image, 4);
+        say ("SHORT REAL, signalling: the NaN itself:", s /= s, s = u);
+        say ("SHORT REAL, signalling: to the integral power 0:", s ** nought /= s ** nought, s ** nought = u);
+        say ("SHORT REAL, signalling: to the real power 0:", s ** z /= s ** z, s ** z = u);
+        say ("SHORT REAL, signalling: 1 to its power:", u ** s /= u ** s, u ** s = u)
+  END;
+  BEGIN PROC (REF LONG REAL, REF BITS, INT) VOID in_l = NEST C "memcpy";
+        [1 : 2] BITS image := (16ra000000000000333, 16r7fff); LONG REAL s := LONG 0.0, z := LONG 0.0, u := LONG 1.0; in_l (s, image[1], 10);
+        say ("LONG REAL, signalling: the NaN itself:", s /= s, s = u);
+        say ("LONG REAL, signalling: to the integral power 0:", s ** nought /= s ** nought, s ** nought = u);
+        say ("LONG REAL, signalling: to the integral power 3:", s ** three /= s ** three, s ** three = u);
+        say ("LONG REAL, signalling: to the real power 0:", s ** z /= s ** z, s ** z = u);
+        say ("LONG REAL, signalling: 1 to its power:", u ** s /= u ** s, u ** s = u)
+  END
+END

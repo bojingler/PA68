@@ -221,6 +221,7 @@ A *quiet* NaN is one whose first bit behind the exponent is set. The other ones 
 | invalid, without a NaN operand | the default NaN, with the sign set |
 | monadic `-`, `ABS`, `+` | only the sign changes |
 | a function of a NaN | that NaN, made quiet; of two the left one |
+| `1 ** x` and `x ** 0` | 1, also where `x` is a NaN, quiet or signalling |
 | `LENG` and `SHORTEN` | the leading bits stay; nothing changes between `LONG REAL` and `LONG LONG REAL` |
 
 FP8 and FP4 have one NaN of each sign.

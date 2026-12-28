@@ -47,6 +47,7 @@ longreal.a68                         long-real
 minusab-2.a68                        long-real
 mixed_i.a68                          long-real
 mixed_results.a68                    long-real
+nan_powers.a68                       long-real
 neg-real-1.a68                       long-real
 plusab-2.a68                         long-real
 pow-real-1.a68                       long-real

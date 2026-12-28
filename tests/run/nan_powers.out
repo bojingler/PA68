@@ -1,0 +1,42 @@
+REAL: a NaN itself: a NaN
+REAL: to the integral power 0: 1
+REAL: to the integral power 3: a NaN
+REAL: to the real power 0: 1
+REAL: 1 to its power: 1
+REAL: 2 to its power: a NaN
+COMPL: the real part of the power 0: 1
+COMPL: the imaginary part of it is 0: T
+SHORT REAL: to the integral power 0: 1
+SHORT REAL: to the integral power 3: a NaN
+SHORT REAL: to the real power 0: 1
+SHORT REAL: 1 to its power: 1
+SHORT SHORT REAL: to the integral power 0: 1
+SHORT SHORT REAL: to the integral power 3: a NaN
+SHORT SHORT REAL: to the real power 0: 1
+SHORT SHORT REAL: 1 to its power: 1
+SHORT SHORT SHORT REAL: a NaN itself: a NaN
+SHORT SHORT SHORT REAL: to the integral power 0: 1
+SHORT SHORT SHORT REAL: to the real power 0: 1
+SHORT SHORT SHORT REAL: 1 to its power: 1
+LONG REAL: to the integral power 0: 1
+LONG REAL: to the integral power 3: a NaN
+LONG REAL: to the real power 0: 1
+LONG REAL: 1 to its power: 1
+LONG LONG REAL: to the integral power 0: 1
+LONG LONG REAL: to the real power 0: 1
+LONG LONG REAL: 1 to its power: 1
+REAL, signalling: the NaN itself: a NaN
+REAL, signalling: to the integral power 0: 1
+REAL, signalling: to the integral power 3: a NaN
+REAL, signalling: to the real power 0: 1
+REAL, signalling: 1 to its power: 1
+COMPL, signalling: the real part of the power 0: 1
+SHORT REAL, signalling: the NaN itself: a NaN
+SHORT REAL, signalling: to the integral power 0: 1
+SHORT REAL, signalling: to the real power 0: 1
+SHORT REAL, signalling: 1 to its power: 1
+LONG REAL, signalling: the NaN itself: a NaN
+LONG REAL, signalling: to the integral power 0: 1
+LONG REAL, signalling: to the integral power 3: a NaN
+LONG REAL, signalling: to the real power 0: 1
+LONG REAL, signalling: 1 to its power: 1

@@ -738,7 +738,7 @@ place cannot be told.
 
 #### S10: integral operands at the two smallest sizes
 
-The alternative is the result of these operators at `SHORT SHORT` and `SHORT SHORT SHORT`, where an integral operand
+The situation is the result of these operators at `SHORT SHORT` and `SHORT SHORT SHORT`, where an integral operand
 rounds to a value of the format and does not equal it:
 
 - `+`, `-`, `*`, `/` and their assigning forms with a real or a complex and an integral operand;
@@ -1000,7 +1000,8 @@ The situation is that every live logical task is blocked on semaphores with no p
 event. A living durable callback is among the sources of external events (Foundation §4.3, Amendment
 3).
 
-Deadlock is assessed only while no failure has occurred (Amendment 1).
+It is a program failure that names the blocked positions. Deadlock is assessed only while no failure has occurred
+(Amendment 1).
 
 #### Failures in several constituents
 
@@ -1043,8 +1044,8 @@ The state is taken before the routine, and compared where the condition is asked
 
 No mood is a part of it: a routine that has only turned one has changed nothing (Foundation §3.8, Amendment 8).
 
-A picture taken ahead by a transput of no values is not reached. The end of a stream that is read is asked of its
-descriptor again first.
+A picture taken ahead by a transput of no values does not count as reached. The end of a stream that is read is asked of
+its descriptor again first.
 
 For the format end it is asked whether the file has another format.
 
@@ -1062,10 +1063,13 @@ the same value waits for a picture.
 That is a program failure where nothing of the file has changed, without another call. The Report calls the routine at
 every end (RR 10.3.5.b): the second documented departure (Foundation §0.4, §0.7, §3.8, Amendment 7).
 
-The state of the file, as above, is taken before the routine and compared at the next end, for each waiting value.
+#### What ends the comparison there
+
+Where a format begins again, the state of the file, as above, is taken before the routine and compared at the next end,
+for each waiting value.
 
 - What was read is no change, nor a variable of the program that a replicator depends on.
-- A value transput, also one that takes no room, and a jump end the comparison.
+- The comparison ends when a value is transput, even one that takes no room, or at a jump.
 
 #### A character behind the end of its line
 
@@ -1295,7 +1299,8 @@ A jump in a position that requires a pure routine is rejected (`E-CAP-3`): the r
 At `SHORT`, the plain size, `LONG` and `LONG LONG` the integer is widened to the real format of its size first, as the
 Report writes it, and enters the operation with no more precision.
 
-At `SHORT SHORT` and `SHORT SHORT SHORT` it is taken at its exact value (§2.3; S10 of §6; the two rows of §7).
+At `SHORT SHORT` and `SHORT SHORT SHORT` it is taken at its exact value (Foundation §9.1; §2.3; S10 of §6; the two rows
+of §7).
 
 ### NaNs
 
@@ -1306,7 +1311,8 @@ every engine.
 
 #### Operations of binary64 and binary32
 
-The rule is that of `+`, `-`, `*`, `/`, their assigning forms and their forms with an integral operand, and `**`.
+The rule is that of `+`, `-`, `*`, `/`, their assigning forms and their forms with an integral operand, and `**`,
+but for `1 ** x` and `x ** 0` ([Powers that are 1](#powers-that-are-1)).
 
 | Operands | Result |
 |---|---|
@@ -1321,6 +1327,8 @@ An invalid operation is `0 / 0`, an infinity less an infinity, `0 * ` an infinit
 
 The operations of `LONG REAL` and `LONG LONG REAL` have the processor's rule. They are `+`, `-`, `*`, `/`, their
 assigning forms and their forms with an integral operand, and `**` with an integral exponent, a product by product.
+
+`x ** 0` is the exception: no product is formed ([Powers that are 1](#powers-that-are-1)).
 
 | Operands | Result |
 |---|---|
@@ -1340,7 +1348,16 @@ assigning forms and their forms with an integral operand, and `**` with an integ
 A function of RR 10.2.3.12, `**` of two reals and `ARG` of a NaN yield that NaN quieted. Of two NaN arguments they take
 the left one, the real part before the imaginary one, at every size.
 
-The x87 rule is the rule of the operations alone. IEEE 754's `pow` has `1 ** x` and `x ** 0` 1 for a NaN x too.
+The x87 rule is the rule of the operations alone. Two powers are the exception to both: the next heading has them.
+
+#### Powers that are 1
+
+`1 ** x` and `x ** 0` yield 1 even where x is a NaN. IEEE 754's `pow` does so for a quiet NaN; here it holds for a
+signalling one too.
+
+So does `x ** 0` with an integral 0, at every size: the Report begins with 1 and multiplies no times (RR 10.2.3.5.g).
+
+A complex number to the power 0 is `1 I 0` by the same rule (RR 10.2.3.7.t). `tests/run/nan_powers.a68` holds all of it.
 
 #### The two smallest formats
 
@@ -1369,7 +1386,7 @@ RR 10.2.3.7.m's formula for `/` has the same values for numbers, and other NaNs.
 | `SHORT COMPL` | binary64 | binary32 |
 | `SHORT SHORT COMPL` | binary64 | FP8 |
 | `SHORT SHORT SHORT COMPL` | binary64 | FP4 |
-| `LONG COMPL` | the x87 format | |
+| `LONG COMPL`, `LONG LONG COMPL` | the x87 format | |
 
 `I` and `+*` of two integers widen each to the real of the size.
 
@@ -2008,6 +2025,8 @@ An infinity or a value that is no number is a value error (`doc/transput/values.
 
 #### An event routine that yields true
 
+What follows where an event routine of a file (RR 10.3.1.3) yields TRUE:
+
 | Case | The Report | PA/68 |
 |---|---|---|
 | the condition holds still | the routine is asked again while it holds (for ever where nothing changes) | asked again where it changed the state of the file and the condition holds; `F-event-not-mended` where it changed nothing |
@@ -2023,10 +2042,11 @@ Report calls the routine at every end (RR 10.3.5.b).
 
 #### A collection repeated no times
 
-By the remarks of the Report a collection is repeated n times, and a negative n is treated as 0.
+By the remarks of the Report a collection is repeated n times (RR 10.3.4.1.1.gg), and a negative n is treated as 0
+(RR 10.3.4.1.1.dd).
 
-By the letter of `get next picture`, which looks at the count behind the last picture alone, its pictures are selected
-once.
+By the letter of `get next picture` (RR 10.3.5.b), which looks at the count behind the last picture alone, its pictures
+are selected once.
 
 PA/68 does as the remarks say. The collection is passed over, its pictures take no value, and its two insertions are
 performed (`tests/transput/format_no_times.a68`; `doc/transput/formats.md`, "Collections of no times").
