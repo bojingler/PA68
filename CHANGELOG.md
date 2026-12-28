@@ -7,6 +7,9 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-28
 
+- **V8h1**: the rules by which the choice between the host and a device learns from whole turns of a loop, with their test; nothing uses
+  them yet. What a turn took over what was foreseen is kept for each side and size of the loop, one bad turn is not
+  believed, and a side that lost is asked again at a cost of three per cent.
 - **X284**: a `DPAR`, a `DPAR FOR` or an `ASYNC` in a position that is not strong is `E-EFF-7`, the code the Foundation gives
   it, in every such position and as the one message about it. As an operand, a primary or an enquiry it had other codes,
   up to three at a time (`AWAIT (ASYNC (2))` was `E-MODE-112` and `E-MODE-126`).

@@ -10,6 +10,7 @@ For whoever changes the layer of devices. [Validation](../validation.md) has the
 | `tests/native/sched_lost_test.c`, `sched_lostmove_test.c` | the scheduler at a loss, and at a move that meets one |
 | `tests/native/devthread_test.c` | a loop's body on the thread of the simulated device |
 | `tests/native/hand_lists_test.c` | the texts of loops that are handed routines, asked for by eight threads at once and beyond every bound: one text for a list, the bounds met exactly, every refusal counted |
+| `tests/native/learn_test.c` | the rules by which the choice of a place learns from whole turns of a loop (`rt/c/pa68vec_learn.h`): tables of true times are played without a clock, and the sum of all turns is held to the better side's |
 | `tests/native/vecmarks_test.c` | what the layer takes from a launch's marks, over more iterations than a program of the tests has |
 | `tests/native/vec_log_test.c` | that the log has whole lines and its last one |
 | `tests/tools/devices-check.py` | attaching, selectors, facts' files, budgets, placement, refusals, lies; the proof of CUDA's call for pages without their contents; no process is left behind, and no driver's library is opened |

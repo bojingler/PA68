@@ -2169,6 +2169,9 @@ check-vec: runtime $(S0)/pa68run $(S0)/pa68i $(S0)/pa68ir $(RT)/hand_texts $(RT)
 # (V8a) the marks of a body's launch as the layer takes them, over launches of more than 2^32 iterations and heads no launch writes
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c tests/native/vecmarks_test.c -o $(RT)/vecmarks_test
 > $(RT)/vecmarks_test
+# (V8h) what the choice of a place learns from whole turns of a loop, played over tables of true times without a clock
+> $(CC) $(PA68_RT_CFLAGS) -I rt/c tests/native/learn_test.c -o $(RT)/learn_test -lm -lpthread
+> $(RT)/learn_test
 # (V8g) the texts kept for loops that are handed routines, asked for by eight threads at once beyond every bound
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c tests/native/hand_lists_test.c -o $(RT)/hand_lists_test -lpthread
 > $(RT)/hand_lists_test
