@@ -402,6 +402,7 @@ and with a granule that is split.
 - By a word, OpenCL's leaves a write or a read standing in its queue too, and touches the program's memory only when it runs.
 - The CUDA stand-in loses with a device what lay on it alone: a value read there later is wrong.
 - They compute a body from its text. For PTX that is an interpreter, `tests/native/ptxrun.h`.
+
 #### What ends the run
 
 - They abort with `STRICT` where a kernel, a copy or a prefetch is given an address that they did not hand out.
@@ -418,7 +419,13 @@ and with a granule that is split.
 `PA68_FAKE_DRIVER` makes them do what real drivers do now and then: no device, no binary64, refused memory, a kernel
 that fails or never ends, wrong arithmetic, one wrong bit in a kernel's results, a lost device.
 
-They can also run a loop's body over few work-items, so that each has many iterations.
+They can also run a loop's body over few work-items, so that each has many iterations. Both can answer as the drivers do
+on Windows.
+
+Without the pragma, the option or the `.rn` forms, they fuse and approximate as NVIDIA's compilers do.
+
+The CUDA stand-in can refuse [pages without their contents](#pages-without-their-contents), or give them too late or
+too wide.
 
 #### A loss at every moment
 
@@ -428,10 +435,14 @@ be tried.
 `failed_after:N` ends the context there, as a kernel that fails does, and takes nothing. `lost_word:K` and
 `failed_word:K` choose the error that tells of it.
 
-The CUDA stand-in can be two devices, each with a context of its own. It aborts where a stream, a kernel or memory of
-one is used under the other's. It can answer as the driver does on Windows.
+#### Several devices
 
-Without the pragma, the option or the `.rn` forms, they fuse and approximate as NVIDIA's compilers do.
+The CUDA stand-in can be two devices, each with a context of its own. It aborts where a stream, a kernel or memory of
+one is used under the other's.
+
+The two stand-ins are one device seen through two libraries. By a word they are two.
+
+`tests/native/fakenvml.c` stands in for the management library that tells the version of a driver.
 
 ### Managed memory
 

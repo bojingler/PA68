@@ -126,6 +126,12 @@ everywhere. They stand here only where PA/68 adds something to them.
 | **device** | an OpenCL or CUDA device, or a [simulated one](vec/simulated.md) |
 | **granule** | the unit in which the [scheduler](vec/scheduler.md) places shared memory |
 | **co-execution** | [one computation divided](vec/offer.md#co-execution) between a device and the host |
+| **divided loop** | a loop of which [several devices](vec/bodies.md#a-loop-divided) compute a part each |
+| **mark** | how a device names an iteration that it [would not give](vec/bodies.md#the-marks). The host computes it |
+| **budget** | the memory of a device that a program [may use](vec.md#budgets) |
+| **facts**, **record** | what was [verified and measured](vec.md#the-facts-of-a-device) of a device or of the host, and the file that has it |
+| **site** | a `VEC` generator, by [what the program does](native/domains.md#vector-generators-and-the-table-of-sites) with its storage |
+| **stand-in** | a library that takes the place of a [driver's](vec/backends.md#drivers-for-the-tests) in the tests |
 
 ## Engines and tools
 

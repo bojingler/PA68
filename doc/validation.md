@@ -104,7 +104,7 @@ it holds.
 | `check-qualify` | what stands where a `PURE PROC` is required, against a model |
 | `check-sep` | separate compilation: hand tests, and programs compiled against interfaces and against sources |
 | `check-ffi` | calls of C, by hand tests and generated ones |
-| `check-vec`, `check-coexec` | `VEC` storage on simulated devices (`doc/vec.md`) |
+| `check-vec`, `check-coexec` | `VEC` storage, whole-row operations and loops on simulated devices and on stand-ins for the drivers (`doc/vec/checks.md`) |
 | `check-beside` | what lies behind a long iteration of a `DPAR FOR` is begun by others meanwhile, and what a short loop pays for it |
 | `check-vecfuzz` | generated programs whose loops run on simulated devices and on stand-ins for the drivers |
 | `check-cuda-tools` | the PTX of the runtime and of the tests' bodies with the CUDA Toolkit, where it is installed |
@@ -141,6 +141,8 @@ it holds.
 | `check-math` | the elementary functions against MPFR |
 | `check-septime` | that separately compiled programs are as fast as whole ones |
 | `check-vec-device` | the devices of this machine |
+| `check-vec-sweep` | the tests of loops on devices again, with loops that look cheap and with loops that look dear |
+| `check-vec-kth` | loops on two devices of which one call of a driver goes wrong, each call in turn |
 | `fuzz-vec-device` | generated programs on the devices of this machine, on demand only |
 | `fuzz`, `fuzz-debug`, `fuzz-ffi`, `fuzz-mod`, `fuzz-modlife`, `fuzz-par`, `fuzz-publics`, `fuzz-qualify`, `fuzz-trims` | generated programs, with `SEED=n COUNT=n` |
 

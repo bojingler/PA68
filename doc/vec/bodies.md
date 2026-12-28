@@ -30,20 +30,21 @@ If no device that runs bodies is attached, the loop is as it was, but for a load
 
 ### The offer
 
-The creator of the loop does the first iterations and measures them, as always. The rest is offered to the layer
-(`pa_x_vec_body`), which asks in this order:
+The creator of the loop does the first iterations and measures them. The rest is offered to the layer (`pa_x_vec_body`),
+which asks in this order:
 
 1. Does `offload` allow it?
 2. Which devices run bodies and are not set aside?
 3. Which of them do every format of the body exactly?
 4. Which reach every captured row and the result, [where they lie or by copies](#the-way-to-the-rows)?
 5. Which can take it: is its time there known, and may a launch last as long as that?
-6. Which [has it done first](place.md), the host among them?
-7. Is there room for the working set there? A loop is never cut into pieces.
+6. Which [has it done first](place.md), the host and a [division](#a-loop-divided) among them?
+7. Is there room for the working set there?
 
 #### What is launched
 
-What is left of the loop goes to that one device whole.
+What is left of the loop goes to that one device whole, or a part of it to each of several. A loop that
+does not fit is not cut into pieces.
 
 A launch takes a bounded number of captures. A loop with more stays on the host, and the report counts it.
 
@@ -187,11 +188,11 @@ A device that is lost then is one lost [during the loop](#a-lost-device).
 
 ### A launch that is given up
 
-It did not end within `launch_limit`, or failed. It may still run later, and must then find storage that lives:
+It did not end within `launch_limit`, or failed. It may still run later, so what it uses
+[is kept](offer.md#work-that-was-given-up), the row of results too.
 
-- the layer keeps its record, the blocks it reads and its result until the device has ended it;
-- the program gets a new row for the result, with the first iterations copied into it. Where the old one lies in the
-  device's shared memory, the host computes them again: a device that does not answer is not read.
+The program gets a new row, with the first iterations copied into it. Where the old one lies in the device's shared
+memory, the host computes them again: a device that does not answer is not read.
 
 ### A lost device
 

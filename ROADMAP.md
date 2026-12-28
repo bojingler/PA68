@@ -52,7 +52,7 @@ decision D105).
 
 ### Release 0.6.0 (next)
 
-- [0.6.0] `VEC` is completed (decisions D87 to D90): the changes V8 to V10 below. The Beta 1 work below that has
+- [0.6.0] `VEC` is completed (decisions D87 to D90): the changes of V8 below. The Beta 1 work below that has
   landed by then goes with it.
 
 ### The reference interpreter on a page (D128; what is built: `doc/web.md`)
@@ -94,7 +94,8 @@ decision D105).
 - [later] The 64 loops that `vec-check.py` has declined side by side share no home any more under a hash of the low bits,
   since their entries became smaller.
 - [later] The report of a driver's backend has no count of the device's buffers in use at its end, as the simulated
-  device's has: buffers that are never given back are told by no generated program, nor by the checks of bodies.
+  device's has. The checks of bodies tell buffers that are never given back (the stand-ins' word `held`), generated
+  programs do not.
 - [0.6.0] The verification of a device tries every operation that a loop's body can have, by loops that the compiler
   wrote. Now it tries of these the square roots, the roundings, and a product and a sum of `SHORT REAL` (`spec/vec.md`,
   "What nobody has tried"); a product and a sum of `REAL` rounded at once are found by nothing.
@@ -105,8 +106,6 @@ decision D105).
   runs.  Then sums and maps divided among devices, and rows larger than one budget.
 - [later] A loop divided among devices copies the captured rows to each, whole: a row that a loop reads again and again is
   copied each time.  No part goes to the host, whose workers would bring about three in a hundred.
-- [0.6.0] V10: the documents, the conformance
-  statement's rows of `VEC`, the skill, the nightly's configurations.
 - [later] What the choice of a place does not foresee: rows whose way to a device pays only after several turns of a loop; the
   way home of a result that the program reads; a build that goes on beside the host's turns.
 - [later] Scattered marks made cheap: the operand's granules stay on the device where the host has read them
@@ -149,7 +148,7 @@ what it still needs (the items are under their areas below):
 - The foreign interface and modules with visibility through `ACCESS` alone and interface files: there (callbacks:
   X215, D119, D120; the collector's caches of threads that end: X229); the chapter of the foreign interface is a
   revision candidate, held against the engines rule by rule (X271).
-- The third generator `VEC` with its layer and vector instructions: release 0.6.0 (V8 to V10, above).
+- The third generator `VEC` with its layer and vector instructions: release 0.6.0 (V8, above).
 - No soundness defect of the deterministic extensions known, confirmed by an independent review of the front end's
   rules: the reviews are done (2026-12-11 and 2026-12-12; X204, X209 and X211 repaired their findings). Where engines
   still differ at the foreign interface, the chapter says so: a NaN's payload and things that overlap (its §12.2), and

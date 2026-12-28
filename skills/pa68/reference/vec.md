@@ -4,17 +4,18 @@
 what `HEAP` means. It says that the rows of the value may profitably be computed on a graphics processor or another
 device. A device changes the time a program takes and nothing else: its values (bit for bit, the sign of a zero and
 the bits of a NaN included), its failures and its output are those of the same program with every `VEC` written
-`HEAP`. The normative text is `spec/vec.md`; what is built and how it decides is `doc/vec.md`; the switches are in
-`doc/options.md`.
+`HEAP`. The normative text is `spec/vec.md`; `doc/vec.md` is how to use devices, `doc/vec/report.md` the words of a program's
+report about them, and `doc/options.md` has the switches.
 
 ## Writing it
 
 - A vector generator takes any actual declarer, as a heap generator does: `VEC [1 : n] REAL a, b` declares two row
-  variables, `REF [] REAL r = VEC [1 : n] REAL` a name of a fresh row. Write it where long rows of `REAL` or `INT`
-  are made that the library's whole-row operations will work on.
+  variables, `REF [] REAL r = VEC [1 : n] REAL` a name of a fresh row. Write it where long rows of plain values
+  are made that loops (`DPAR FOR`) or the library's whole-row operations will work on.
 - No text names a device: which devices are used is chosen when the program is compiled or run (below).
 - Without a device attached, which is the default and always the case on the reference interpreter, `VEC` is `HEAP`,
-  at its cost. A program that writes no `VEC` attaches nothing, whatever the environment says.
+  at its cost. A program attaches devices only where it writes `VEC`, or is compiled with `--vec` and has a loop that a
+  device can run; any other attaches nothing, whatever the environment says.
 - Only parts of a value that hold no name, routine, format, file, channel, semaphore or row descriptor are ever placed
   where a device computes. Where a mode has no such part, the compiler warns with `W-vec`, and the generator is a heap
   generator in effect.
@@ -57,12 +58,15 @@ END
   same bits on a device. `pa68ir --vec-bodies FILE` says of each whether it qualifies, and why not. The devices of
   `opencl` and of `cuda` run such bodies.
 - `LONG REAL` rows and ordinary loops stay on the processor.
-- An offer is taken only where an operand lies in `VEC` storage, a device does the operation exactly (as its
-  verification found), the device reaches the operands and the work fits the memory the program may take there (an
-  operation of the library on longer rows is computed in pieces that fit, a loop is not), and the cost model says that
-  moving the rows and computing there is faster than the processor: short rows stay on the
-  processor. A loop learns from its turns: it goes where they took least, tries the other side again now and then, and
-  has its text built for a device once its turns have lost as much without it. No offer is taken while a C function marked `BLOCKING` runs beside the program.
+- An operation of the library goes to a device only where an operand lies in `VEC` storage. A loop may also read rows of
+  the heap: the device gets copies of them.
+- For both, the device does the work exactly (as its verification found), the rows fit the memory the program may take
+  there (an operation of the library on longer rows is computed in pieces that fit, a loop is not), and the cost model
+  says that moving the rows and computing there is faster than the processor: short rows stay on the processor.
+- A loop learns from its turns: it goes where they took least, tries the other side again now and then, and has its
+  text built for a device once its turns have lost as much without it. A loop that runs a few times may stay on the
+  processor.
+- No operation of the library is offered while a C function marked `BLOCKING` runs beside the program.
 - Whatever goes wrong on a device (memory refused, a launch that fails or does not end, a device that fails its
   verification) is done again on the processor, and the program sees nothing of it. An element that fails (an
   overflow under `--check=overflow`, a real that is not finite under the real check) fails where and as it fails
@@ -153,7 +157,7 @@ bounds outside. A local row, declared without `VEC` or `HEAP`, is out of a devic
 
 With several devices in the list each loop goes to the one that will have it done first, and a long one is divided among
 those that have it done sooner together. Two loops of two tasks may run on two devices. `VEC` storage lies with one of
-them, the fastest that computes reals exactly.
+them, the fastest that computes reals exactly; the others get copies of the rows.
 
 What a device does not give, and the processor then computes: an iteration that fails, one that makes a value that is no
 number, and under the real check one whose real is not finite. The failure is the one without a device. The other
@@ -186,8 +190,8 @@ C (`pa68cc`) a device reaches the rows only by copies, and the reference interpr
 ## Attaching devices
 
 - A list of devices is `none` or items separated by commas: `cuda`, `opencl`, `sim:FILE` (simulated devices of a
-  record file, for tests), each with selectors behind colons: an ordinal, `gpu`, `cpu`, a prefix of the device's UUID,
-  or its name (`cuda:0`, `opencl:gpu`).
+  record file, for tests), each with selectors behind colons: an ordinal, `gpu`, `cpu`, `accelerator`, a prefix of the
+  device's UUID, or its name (`cuda:0`, `opencl:gpu`); `copies` keeps a device from sharing memory (`cuda:copies`).
 - With the word `verify` beside a device (`PA68_VEC=cuda,verify`) the processor does again what the device has done and
   compares every bit. The program takes the processor's result where they differ, and says at its end how many
   computations were compared and how many differed. `PA68_VEC=verify` alone attaches no device, and compares nothing.
@@ -216,7 +220,9 @@ PA68_VEC=none ./prog                            # the same program on the proces
 - When a result is doubtful, run it once with `PA68_VEC=cuda,verify`: the last line on the standard error is
   `pa68 vec: verify: N computations compared, K different`. N must be above 0, and a line that begins with `INCOMPLETE`
   has not checked everything.
-- Whether a device did the work shows only in the time and in the report (`offers N: K done on a device`): a test that
-  something runs on a device reads the report, with rows long enough that the model gives them to the device.
+- Whether a device did the work shows only in the time and in the report (`offers N: K done on a device`, `bodies N: K
+  done on a device`). A test that something runs on a device reads the report, and does not leave the choice to the
+  model: `PA68_VEC_TUNE=attach=wait,offload=always` has the devices attached before the program starts, and gives them
+  whatever they can compute.
 - With nothing attached an operation of `ROWS` pays a load and a branch for the offer; time a program with and
   without `VEC` on the processor alone before believing a difference.

@@ -270,7 +270,7 @@ def configs_listed():
         # by the clock: everything comes back, at each of a hundred turns, by a margin that leaves the device every one (who has the loop hangs on the load otherwise; above it is the modelled clock's), and
         # the judge has where each begins and ends; tasks that wait for one build, which is noted once; and a program that ends while a future
         # that nobody awaits has a loop on the pool: the log's end says how many tasks run, and the judge holds the loops to it (a worker that came to the future too late leaves nothing to hold)
-        Config("bodies: turns by the clock, everything comes back", "body_fast", ["body_turns_back"], tune="model,margin=1e-9", env={"PA68_WORKERS": "4"}, times=MEASURED, paths=("native",), counts={"body_turns_back": "100: 100 given back by the flag;"}, self_test="a turn's"),
+        Config("bodies: turns by the clock, everything comes back", "body_fast", ["body_turns_back"], tune="model,margin=1e-9", env=dict(QUICK, PA68_WORKERS="4"), paths=("native",), counts={"body_turns_back": "100: 100 given back by the flag;"}, self_test="a turn's"),
         Config("bodies: turns by the clock, tasks that wait for one build", "body_true_time", ["body_two_tasks"], tune="model,margin=1e-9", says=[dict(SHARED_OUT, **{"rate.build": "1e-9"})], env=dict(QUICK, PA68_WORKERS="8"), paths=("native",), counts={"body_two_tasks": None}, log_count={"native": [(r"^pa68 sched: built ", 1)]}),
         Config("bodies: turns by the clock, a program that ends beside its loop", "body_true_time", ["body_left"], tune="model,margin=1e9", env=dict(QUICK, PA68_WORKERS="4"), paths=("native",), counts={"body_left": None}),
         # (V8h3) a build of a millisecond a kilobyte: six and more in all, against a gain of 0.239 ms a turn, so it is made behind some twenty-six turns of the host's (the judge has
@@ -576,6 +576,9 @@ def configs_listed():
         # (a part begins when it has been given up, and writes into the row it was launched with: the program goes on in another)
         *[Config("divided: the %s part writes behind its time" % w, r, ["body_late_marks"], tune="always,loops=divided,launch_limit=0.3", env=dict(QUICK, PA68_WORKERS="4"), paths=("native",), limit=100, counts={"body_late_marks": None},
                  want={"native": [r"1 a device did not end in time;", r"loops divided among devices 1, into 2 parts"]}) for w, r in (("first", "body_two_lag1"), ("second", "body_two_lag2"))],
+        # (V10) the row that a part given up was launched with is kept until the late part has written: rows of its size are made meanwhile, and the device writes when they are all there
+        *[Config("divided: the %s part writes into no row made since%s" % (w, ", poison" if "poison" in g else ""), "body_two_hold%d" % k, ["part_late_row"], tune="always,loops=divided,launch_limit=1", env=dict(QUICK, PA68_WORKERS="4", PA68_GC=g), paths=("native",), limit=100, counts={"part_late_row": None},
+                 want={"native": [r"1 a device did not end in time;", r"loops divided among devices 1, into 2 parts", r"offer stopped waiting: 1, "]}) for w, k in (("first", 1), ("second", 2)) for g in ("stress", "stress,poison")],
         # (what a part had of its device is the device's when that part ends, whatever the others do: loops of another task go to the device that has nothing to do)
         Config("divided: loops beside a part that never ends", "body_two_idle", ["body_two_idle"], tune="always,launch_limit=1000", env=dict(QUICK, PA68_WORKERS="4"), paths=("native",), limit=60, counts={"body_two_idle": None},
                want={"native": [r"done on device sim 1: 6\n"]}, never={"native": [r"set aside: ", r"done on device sim 0"]}, log_want={"native": [r"^pa68 sched: divide .* -> divided$", r"^pa68 sched: part tag=\d+ dev=1 .* over=1 seen=1 "]}),
@@ -816,6 +819,9 @@ def configs_listed():
                expect={("lost_kept", "native"): LOST}),
         Config("a copy fails", "copy_fail", ["ops"], want={"any": [r"1 a device failed;"]}),
         Config("a buffer refused", "alloc_fail", ["ops"], want={"any": [r"1 memory refused;", DONE]}, never={"any": [r"set aside: "]}),
+        # (V10) a constituent that waits for a device holds the others: a launch of a loop begins 0.3 s late here, and the other constituent has its turn behind it
+        Config("a constituent that waits holds the others", "body_lag", ["par_order"], tune="always", env=dict(QUICK, PA68_WORKERS="4"), paths=("native",),
+               want={"any": [r"offers 1: 1 done on a device;", r"bodies 1: 1 done on a device;"]}),
         Config("the wait", "busy", ["waits"], env={"PA68_WORKERS": "4", "PA68_GC": "poison"}, paths=("native",),
                want={"native": [DONE, r"collections while an offer waited: [1-9]"]}),
         Config("beyond the budget", "exact", ["model"], env={"PA68_VEC_MEMORY": "64K"}, want={"any": [r"\d+ beyond the budget;"]}),
@@ -845,7 +851,7 @@ def configs_listed():
         # by sched-check.py in every run, and the lines that show each rule at work here
         Config("sched: a row only host code uses", "sched", ["hostonly"], env={"PA68_VEC_MEMORY": "4M"}, paths=("native",),
                log_want={"any": [r"place .* -> host why=host only$"]}, log_never={"any": [r"-> shared"]},
-               want={"any": [r"524288 bytes in domain 1"]}, never={"any": [r"bytes in shared"]}),
+               want={"any": [r"524288 bytes in the host's memory"]}, never={"any": [r"bytes in shared"]}),
         Config("sched: three rows on a device that holds two", "sched", ["evict"], env={"PA68_VEC_MEMORY": "768K"}, paths=("native",), self_test=True,
                log_want={"any": [r"^pa68 sched: case k=3 evict shortfall=262144 taken=\d+$", r"^pa68 sched: evict k=3 u=1 ", r"^pa68 sched: evict k=4 u=2 ", r"^pa68 sched: evict k=6 u=1 "]},
                log_never={"any": [r"^pa68 sched: case k=\d+ collect "]},   # (the domain took a few bytes since the last collection: less than any plan lacks)

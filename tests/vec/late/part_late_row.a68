@@ -1,0 +1,18 @@
+COMMENT part_late_row - a loop is divided between two devices, and one of them begins its part when the program says so (sim.hold in the record): long after that
+  part was given up.  Until then the program has rows of the size of the loop's result made, and holds them all.  The late part writes into the row that it was
+  launched with, which is kept for it, and into none of these.  Without a device nobody takes the file away, and the last figure is 0 COMMENT
+BEGIN
+  PURE PROC (INT32) INT32 pause = NEST PURE C "usleep";
+  INT n = 1000, rows = 60;
+  HEAP [1 : n] REAL x; FOR i TO n DO x[i] := i OD;
+  [] REAL r = DPAR FOR i TO n DO x[i] * 0.5 + 1000.0 OD;
+  [1 : rows] REF [] REAL kept;
+  FOR q TO rows DO kept[q] := HEAP [1 : n] REAL; FOR i TO n DO kept[q][i] := q OD OD;
+  FILE go; INT made = establish (go, "go", stand_out_channel, 1, 1, 10); put (go, ("go", newline)); close (go);
+  # the device takes the file away when it has written #
+  PROC there = BOOL: BEGIN FILE f; BOOL yes = open (f, "go", stand_in_channel) = 0; IF yes THEN close (f) FI; yes END;
+  INT waited := 0; WHILE waited < 6000 AND there DO waited +:= 1 + LENG pause (SHORTEN 5000) OD;
+  REAL t := 0.0; FOR i TO n DO t +:= r[i] OD;
+  INT wrong := 0; FOR q TO rows DO FOR i TO n DO IF kept[q][i] /= REAL (q) THEN wrong +:= 1 FI OD OD;
+  print ((fixed (t, 0, 1), " ", whole (made, 0), " ", whole (wrong, 0), " ", whole (ABS (waited < 6000), 0), newline))
+END

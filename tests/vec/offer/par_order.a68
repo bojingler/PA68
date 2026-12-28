@@ -1,0 +1,13 @@
+COMMENT par_order - a constituent of a parallel clause that waits for a device holds the others (spec/vec.md 5.4): each notes
+  its turn behind its work, a sum of the library in the first clause and a loop in the second, and the first has the first
+  turn although it waited COMMENT
+ACCESS ROWS, PARALLEL
+BEGIN
+  INT n = 20000;
+  REF [] REAL a = VEC [1 : n] REAL;
+  FOR i TO n DO a[i] := i OD;
+  REAL x := 0.0, y := 0.0; INT turn := 0, one := 0, two := 0, three := 0, four := 0;
+  PAR (BEGIN x := sum_real (a); one := turn +:= 1 END, two := turn +:= 1);
+  PAR (BEGIN [] REAL r = DPAR FOR i TO n DO a[i] * 2.0 OD; y := r[n]; three := turn +:= 1 END, four := turn +:= 1);
+  print ((fixed (x, 0, 1), " ", fixed (y, 0, 1), ": ", whole (one, 0), " ", whole (two, 0), " ", whole (three, 0), " ", whole (four, 0), newline))
+END

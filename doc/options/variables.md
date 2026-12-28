@@ -60,7 +60,7 @@ A wrong size ends the program at its start, with status 2.
 | `PA68_VEC_LOG=FILE` | where the decisions are written, the standard error unless set |
 | `PA68_VEC_TUNE=ITEM=VALUE,...` | [settings](../vec.md#pa68_vec_tune) |
 | `PA68_VEC_CACHE=off` | no file of facts is read or written |
-| `PA68_VEC_SITES=off` | nothing the compiler found out about the generators is used |
+| `PA68_VEC_SITES=off` | nothing the compiler found out about the generators is used, nor are blocks counted by generator |
 | `PA68_DEVICES=PATH` | the tool that verifies devices; the run wrappers name the one beside them |
 | `PA68_HOST_QUIET=NUMBER` | how many processors other programs may keep busy while the host is measured for [its record](../vec.md#the-processor-on-a-busy-machine) |
 

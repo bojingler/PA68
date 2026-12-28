@@ -13,6 +13,10 @@ For whoever changes the layer of devices. [Validation](../validation.md) has the
 | `tests/native/learn_test.c` | what a loop learns from its turns (`rt/c/pa68vec_learn.h`): the sum of all is held to the better side's, over tables of true times; and the bounds of its first iterations (`rt/c/pa68par_look.h`) |
 | `tests/native/vecmarks_test.c` | what the layer takes from a launch's marks, over more iterations than a program of the tests has |
 | `tests/native/vec_log_test.c` | that the log has whole lines and its last one |
+| `tests/native/nap_test.c` | [the naps of whoever waits](backends.md#waiting-for-a-launch), and the thread's timer slack behind them |
+| `tests/native/vechook_test.c` | the handler for faults: it asks the layer first, and a fault of nobody's still ends the program |
+| `tests/native/ptxbody_test.c` | the stand-in's interpreter of PTX: each form against the value it has on a device, and a form it does not know |
+| `tests/tools/vecformat-check.py` | a table of generators in an older or an unknown format |
 | `tests/native/told_test.c` | the lines of [`verify`](verify.md) at the end of a program: once, whichever way it ends, and without waiting for a lock or asking for storage |
 | `tests/native/second_test.c` | the second computation of a loop under `verify`: which iterations, into which row, and that an outer loop's cost has none of its time |
 | `tests/tools/devices-check.py` | attaching, selectors, facts' files, budgets, placement, refusals, lies; the proof of CUDA's call for pages without their contents; no process is left behind, and no driver's library is opened |
@@ -25,6 +29,7 @@ For whoever changes the layer of devices. [Validation](../validation.md) has the
 | `tests/tools/devtext-check.py` | the texts of loops' bodies; what a loop needs of a device, read from its two texts alone; and the profile that a loop's entry carries in the native text |
 | `tests/tools/hand-check.py` | loops and the routines they are handed in objects compiled apart, with `--vec` and without it, and with checks of their own on either side |
 | `tests/native/hand_texts.c` | puts texts of loops and routines together for `devtext-check.py` and `ptxbody-check.py`, and compares the longer record with what was captured, value by value |
+| `tests/tools/vecreport-check.py` | that [the words of the report](report.md) are explained; it is in `make check-codes` |
 | `tests/tools/devwide-check.py` | the texts' functions of bits and of 128-bit values, by themselves, against the processor's: the ends of the words, made dividends, every distance of a shift; every instruction of the PTX is run |
 | `tests/tools/bodyfail-check.py` | the operations of a body that fail on the host for some operand: the device marks that iteration and no other, and the failure is the host's |
 | `tests/tools/sched-check.py` | [every decision of the scheduler](scheduler.md#the-judge-of-the-log), made again from the log |
@@ -52,7 +57,15 @@ In `vec-check.py` and `vecdriver-check.py` every program with a `DPAR FOR` has f
 the reason why not (`times=`).
 
 `--sweep` holds what has none: each run is made with loops that look cheap and with loops that look dear, and no verdict
-may change. It is no part of the whole check.
+may change. `make check-vec-sweep`, a step of the nightly matrix, makes it.
+
+### A call that goes wrong
+
+`make check-vec-kth`, a step of the nightly matrix too, has the stand-ins refuse, fail, lose or never end the first call
+of a kind, then the second, and so on.
+
+The loops run on two devices with memory of their own. The host has every row then. So the output is the
+host's whatever goes wrong, and the judge of the log holds every decision.
 
 ### What the model decides
 
@@ -73,7 +86,9 @@ A test of that answer has a first chunk in which such a thing is little, and a `
 | `split` | divided computations |
 | `bodies`, `late` | loops, on one device and on two, and launches that are given up |
 | `verify` | ends of every kind, results of every width, loops and operations in turn |
-| `devices` | storage that lies on a device and is given to a system call: `home.a68`, `home_waits.a68` |
+| `devices` | for `devices-check.py`: rows that come home before a C function is called, structures with files, arenas taken and given back, an end at once |
+| `mod` | modules with generators, for the tables of sites |
+| `records` | [the simulated devices](simulated.md#record-files) |
 | `cpath` | programs through C |
 | `fork` | programs that fork, or whose C library does |
 

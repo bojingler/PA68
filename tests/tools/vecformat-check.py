@@ -57,7 +57,7 @@ def main():
     if p.returncode != 0: print("vecformat: the compilation ended with %d: %s" % (p.returncode, (p.stderr or "")[-300:])); return 1
     text = open(os.path.join(scratch, "p.s")).read()
     failures = []
-    for fmt, where, said in ((4, "shared", r"a table of format 4, read as no data"), (2, "domain 1", None), (3, "domain 1", None)):
+    for fmt, where, said in ((4, "shared memory", r"a table of format 4, read as no data"), (2, "the host's memory", None), (3, "the host's memory", None)):
         forged, n = forge(text, fmt, 0)
         if n != 1: failures.append("format %d: %d site records forged, 1 expected" % (fmt, n)); continue
         s = os.path.join(scratch, "f%d.s" % fmt); exe = os.path.join(scratch, "f%d" % fmt); open(s, "w").write(forged)

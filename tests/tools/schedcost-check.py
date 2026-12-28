@@ -18,7 +18,7 @@ driver alone fails:
                                         without the table the first pass faults (the history has not seen it yet), and
                                         that pass only, and no launch faults (the refresh sees what the host took home)
   results                               no host fault (results below `return` come home by a prefetch)
-  hostonly                              the block in domain 1, nothing moved
+  hostonly                              the block in the host's memory, nothing moved
   sparse_returns (tests/vec/plans, 8 MiB rows, one element written between ten passes; sched_big.rec): the scheduler's
                                         modelled time and the host's faults together at most 0.45 times the driver's (the
                                         return rule sends home the granule the host took, not the row: the review's F7)
@@ -54,7 +54,7 @@ def facts(report):
         m = re.search(pat, report); return cast(m.group(1)) if m else None
     return {"time": num(r"modelled time ([0-9.e+-]+) s"), "launch_faults": num(r"launches' faults (\d+)", int),
             "host_faults": num(r"host faults (\d+)", int), "host_time": num(r"the host's faults ([0-9.e+-]+) s"),
-            "moves": num(r"moves to the device (\d+)", int), "domain1": re.search(r"bytes in domain 1", report) is not None,
+            "moves": num(r"moves to the device (\d+)", int), "domain1": re.search(r"bytes in the host's memory", report) is not None,
             "shared": re.search(r"bytes in shared", report) is not None}
 
 def main():
@@ -162,7 +162,7 @@ def main():
         st, dt = s["time"] + s["host_time"], d["time"] + d["host_time"]
         bound("retstop: the scheduler %s s with the host's faults, more than 1.1 times %s s where the host never writes" % (st, dt), st <= 1.1 * dt)
     s = run("hostonly", "4M")
-    if s: bound("hostonly: the block is not in domain 1, or something moved", s["domain1"] and not s["shared"] and s["moves"] == 0)
+    if s: bound("hostonly: the block is not in the host's memory, or something moved", s["domain1"] and not s["shared"] and s["moves"] == 0)
     shutil.rmtree(scratch, ignore_errors=True)
     if failures:
         print("\n".join(failures)); print("schedcost: %d failures" % len(failures)); return 1

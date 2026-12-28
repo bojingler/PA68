@@ -118,6 +118,7 @@ typedef struct {
                                     middle (1) or last (2) element, or at all (3): one bit; or (sim.wrong_how = given) a value where they would give none.  Its thread's */
   _Atomic long looks;           /* (V11) copies made of its shared memory where it lay */
   double lag;                   /* (V7b) sim.lag: a body's launch begins so long after the thread took it */
+  char hold[64];                /* (V10) sim.hold: it begins when this file is there; "" none */
   int body_text, body_strict;   /* (V7c) it runs bodies by their OpenCL C text (sim.bodies = openclc), checked (strict) */
   char text_dir[400];           /* (V7c) where it compiles them: a directory of its own under TMPDIR, removed when the text is loaded */
   struct sim_text { unsigned long key; const char *text; size_t len; pa_oclc_runner run; } *texts; int ntexts, captexts;   /* (V7c) a runner a
@@ -220,7 +221,7 @@ static int sim_attach(const char *file, pa_vec_device *out, int max, int *found)
     s->stack = (size_t)pa_vec_get_size(t, "sim.stack", s->body_host ? (int64_t)PA_DEVICE_STACK : (int64_t)256 << 10);
     if (s->stack < ((size_t)256 << 10)) s->stack = (size_t)256 << 10;   /* (its own frames: run_job, the runner's) */
     s->data_stack = pa_vec_get_size(t, "sim.data_stack", 0);   /* (0: a worker's, pa_x_device_run) */
-    s->lag = pa_vec_get_number(t, "sim.lag", 0);
+    s->lag = pa_vec_get_number(t, "sim.lag", 0); snprintf(s->hold, sizeof s->hold, "%s", pa_vec_get_text(t, "sim.hold", ""));
     s->lost_at_look = (long)pa_vec_get_number(t, "sim.lost_at_look", 0); s->wrong = (long)pa_vec_get_number(t, "sim.wrong", 0); s->wrong_times = (long)pa_vec_get_number(t, "sim.wrong_times", 1);   /* (V11) */
     { const char *w = pa_vec_get_text(t, "sim.wrong_at", "middle"); s->wrong_at = !strcmp(w, "first") ? 0 : !strcmp(w, "last") ? 2 : !strcmp(w, "all") ? 3 : 1; }
     s->wrong_given = !strcmp(pa_vec_get_text(t, "sim.wrong_how", "bit"), "given");
@@ -651,12 +652,18 @@ static int wrong_now(sim_dev *s) { long k = ++s->wrong_seen; return s->wrong > 0
 static void spoil(const sim_dev *s, char *r, int64_t n, int64_t es) {
   for (int64_t i = s->wrong_at == 0 || s->wrong_at == 3 ? 0 : s->wrong_at == 2 ? n - 1 : n / 2; i < n; i = s->wrong_at == 3 ? i + 1 : n) r[i * es] ^= 1;
 }
+/* what holds a body's launch up behind its beginning, so that the layer may give it up meanwhile: sim.lag seconds, or sim.hold, until the program has made the file (a
+   minute at the most).  With the file a test puts what a late launch writes where it wants it, whatever the machine does: run_launch removes the file behind the launch */
+static void held_up(sim_dev *s) {
+  if (s->lag > 0) { struct timespec ts = { (time_t)s->lag, (long)((s->lag - (double)(time_t)s->lag) * 1e9) }; nanosleep(&ts, NULL); }
+  for (int k = 0; s->hold[0] && k < 60000 && access(s->hold, F_OK) != 0; k++) { struct timespec ts = { 0, 1000000 }; nanosleep(&ts, NULL); }
+}
 static void run_body(sim_dev *s, pa_vec_launch *l) {
   const pa_vec_body_run *b = l->body; const pa_vecbody *dev = b->dev;
   int64_t n = b->last - b->first + 1, rb = dev->record_bytes > 0 ? dev->record_bytes : 0;
   sim_touch tc = { 0, 0, 0, 0.0 };
   l->failed = -1;
-  if (s->lag > 0) { struct timespec ts = { (time_t)s->lag, (long)((s->lag - (double)(time_t)s->lag) * 1e9) }; nanosleep(&ts, NULL); }   /* (sim.lag: the layer may give it up meanwhile) */
+  held_up(s);
   char *rec = malloc((size_t)rb + 1);
   sim_marks *marks = fresh_marks();
   if (!rec || !marks || !pa_x_device_run) { free(rec); free(marks); l->failed = b->first; l->nmarks = -1; atomic_fetch_add(&s->declined_launches, 1); return; }   /* (the layer offers a body
@@ -755,7 +762,7 @@ static void run_body_text(sim_dev *s, pa_vec_launch *l) {
   int64_t n = b->last - b->first + 1;
   sim_touch tc = { 0, 0, 0, 0.0 };
   l->failed = -1;
-  if (s->lag > 0) { struct timespec ts = { (time_t)s->lag, (long)((s->lag - (double)(time_t)s->lag) * 1e9) }; nanosleep(&ts, NULL); }
+  held_up(s);
   char why[240]; int nomem = 0; pa_oclc_runner run = text_runner(s, dev, why, sizeof why, &nomem);   /* (found: prepared before) */
   sim_marks *marks = run ? fresh_marks() : NULL;
   if (!marks) { if (!run && !nomem) note_refusal(s, dev, why); l->failed = b->first; l->nmarks = -1; atomic_fetch_add(&s->declined_launches, 1); return; }
@@ -806,7 +813,7 @@ static void run_body_text(sim_dev *s, pa_vec_launch *l) {
   atomic_fetch_add(&s->launches, 1);
 }
 static void run_launch(sim_dev *s, pa_vec_launch *l) {
-  if (l->skeleton == PA_VEC_BODY) { if (s->body_text) run_body_text(s, l); else run_body(s, l); return; }
+  if (l->skeleton == PA_VEC_BODY) { if (s->body_text) run_body_text(s, l); else run_body(s, l); if (s->hold[0]) unlink(s->hold); return; }
   size_t n = (size_t)(l->to - l->from), es = 8;
   sim_touch tc = { 0, 0, 0, 0.0 };
   int two = l->skeleton == PA_VEC_MAP2, sum = l->skeleton == PA_VEC_TREE_SUM;

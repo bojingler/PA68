@@ -8,6 +8,7 @@ as a graphics processor, may compute with the rows. `spec/vec.md` has the rules.
 | You want to know | Document |
 |---|---|
 | how to use a device | this one |
+| what the report of a program's devices says | [The words of the report](vec/report.md) |
 | how a computation is offered to a device | [The offer of whole-row work](vec/offer.md#the-offer-of-whole-row-work) |
 | how loops run on a device | [The bodies of DPAR FOR loops](vec/bodies.md#the-bodies-of-dpar-for-loops) |
 | how a loop is given to a device or kept, and what it learns | [Where a loop runs](vec/place.md) |
@@ -83,6 +84,14 @@ With `cuda:copies` neither happens: every value is at home when its operation or
 | compiled through C (`pa68cc`) | with copies, or directly where a device works on the host's own memory |
 | on the reference interpreter | none: `VEC` is `HEAP` |
 
+### Under WSL
+
+Under WSL, the Linux inside Windows, a CUDA device has memory of its own alone. `VEC` storage stays in the processor's
+memory, and the device gets copies.
+
+Windows ends a computation that runs too long. So a loop that is expected to run longer there
+[stays on the processor](vec/backends.md#a-system-that-ends-long-kernels).
+
 ## What a device computes
 
 ### Operations of the library
@@ -140,8 +149,12 @@ So the loops of several tasks run on several devices, and a second device goes o
 A long loop is [divided](vec/bodies.md#a-loop-divided) among devices where they have it done sooner together than the best
 of them alone. Each of them is given all the rows that the loop reads.
 
-`VEC` storage lies with one device: one that computes reals exactly, and of these the fastest. The library's operations on
-such rows are computed there.
+#### `VEC` storage
+
+It lies with one device: one that computes reals exactly, and of these the fastest.
+
+An operation of the library goes to the device that is expected to be done with it first: the one that holds the rows,
+as a rule, or another that gets copies.
 
 ### When none is chosen
 
@@ -212,6 +225,8 @@ Selectors follow an item, each behind a colon, as in `cuda:0`. A device must sat
 ### Limits of a list
 
 At most eight items and 4095 bytes. A longer list is refused, never cut.
+
+A program uses at most eight devices, the first of the list. The report names those that are passed over.
 
 ### Where the list comes from
 
@@ -297,6 +312,14 @@ A program's `VEC` storage may take a part of a device's memory: `PA68_VEC_MEMORY
 - Of several amounts that select a device the last counts.
 - A list of amounts has at most eight items and 255 bytes.
 
+### Several programs on one device
+
+Each program takes its budget from what was free when it attached the device, and knows nothing of what the others do
+there.
+
+Where they ask for more than there is, the driver refuses memory, and the processor computes. `PA68_VEC_MEMORY` gives
+each its share.
+
 ## The tool `pa68devices`
 
 | Command | What it does |
@@ -352,6 +375,10 @@ that was found cannot be told from the tool's own.
 - The same for loops.
 - For each `VEC` generator: its blocks and bytes, and where they lay.
 
+[What the report of devices says](vec/report.md) explains its words, with what you can do about each.
+
+### With every decision
+
 `PA68_VEC_VERBOSE=2` adds every decision about where storage lies, a line each, to the standard error or to the file
 that `PA68_VEC_LOG` names.
 
@@ -364,11 +391,8 @@ Name a file, or a pipe that somebody reads: the program waits while nobody takes
 | `--vec=LIST` | the devices: recorded by `pa68c` and the wrappers, used by `pa68i --native`, ignored where a program is interpreted |
 | `--vec-memory=AMOUNT` | the budgets, likewise |
 | `PA68_VEC`, `PA68_VEC_MEMORY` | both for one run, over what was recorded |
-| `PA68_VEC_TUNE=ITEM=VALUE,...` | the settings below |
-| `PA68_VEC_VERBOSE`, `PA68_VEC_LOG` | the report and the log |
-| `PA68_VEC_SITES=off` | nothing the compiler found out about the generators is used, nor are blocks counted by generator |
-| `PA68_VEC_CACHE=off` | no file of facts is read or written |
-| `PA68_DEVICES=PATH` | the tool that verifies devices |
+
+[Environment variables](options/variables.md#devices) has the others.
 
 ### `PA68_VEC_TUNE`
 

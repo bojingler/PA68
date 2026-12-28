@@ -7,6 +7,12 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-28
 
+- **V10**: the documents of `VEC` read as a whole and against the code. New is `doc/vec/report.md`: every word that a program's
+  report has for what became of an operation, of a loop or of a row, with what a user can do about it; `make check-codes`
+  holds it to the runtime. Stale sentences are corrected, among them who attaches devices at all, and which of several computes an
+  operation of the library. The report says "the host's memory" for "domain 1". The nightly matrix runs its generated programs on
+  every configuration, the tests of loops with loops that look cheap and dear, and loops on two devices of which one call of a
+  driver goes wrong, each in turn.
 - **X285**: the companion on vector generators and devices is a revision candidate: held against the engines sentence by
   sentence, with what binds and what may change. A device does nothing until it is verified, square roots, the rounding to
   `SHORT REAL` and a product and a sum of `SHORT REAL` included. A capability that a person gives only takes away, and goes

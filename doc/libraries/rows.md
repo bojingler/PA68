@@ -57,7 +57,10 @@ Where it fails for several elements, the failure at the least index is reported.
 
 ### Rows in `VEC` storage
 
-A graphics processor may do the operation (`doc/vec.md`). The result is the same.
+A graphics processor may do the operation. The result is the same.
+
+It takes a row where the row still lies in `VEC` storage: a trim, and a parameter of a routine that is not pure, are copies on
+the heap ([Keeping a row where a device reaches it](../vec.md#keeping-a-row-where-a-device-reaches-it)).
 
 ## Maps, reductions, scans and sorts: `PARALLEL`
 

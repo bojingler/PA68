@@ -71,6 +71,7 @@ const pa_vec_key pa_vec_keys[] = {
   { "sim.renew_fail", PA_VK_NUMBER, NULL },   /* (V9e) the k-th call that takes pages without their contents can be neither done nor undone */
   { "sim.body_each", PA_VK_NUMBER, NULL }, { "sim.mark_each", PA_VK_NUMBER, NULL },   /* (V8h) the seconds that an iteration of a body takes in truth, and that a marked one takes more */
   { "sim.host_each", PA_VK_NUMBER, NULL }, { "sim.host_mark", PA_VK_NUMBER, NULL }, { "sim.first_each", PA_VK_NUMBER, NULL }, { "sim.first_behind", PA_VK_NUMBER, NULL }, { "sim.build", PA_VK_NUMBER, NULL },   /* (V8h; clock=sim) what an iteration takes a thread of the host, what a marked one does, and what the first ones say */
+  { "sim.hold", PA_VK_TEXT, NULL },   /* (V10) a body's launch begins when the program has made that file, and the device removes the file when the launch has ended */
   { "sim.lag", PA_VK_NUMBER, NULL },   /* (V7b, the review's F2) a body's launch begins so many seconds after its thread took it (a device busy with other work) */
 };
 const int pa_vec_nkeys = (int)(sizeof pa_vec_keys / sizeof pa_vec_keys[0]);

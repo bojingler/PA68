@@ -546,8 +546,8 @@ With no library of devices attached `VEC` is `HEAP` on every engine (`tests/run/
 With OpenCL's or CUDA's devices attached its storage lies where a scheduler of shared memory places it, and the
 library's whole-row operations and the bodies of pure `DPAR FOR` loops run there (`doc/vec.md`, `doc/vec/bodies.md`).
 
-Of several devices each loop goes to one, or is divided among them (`doc/vec/bodies.md`, "A loop divided"). The library's
-operations are computed on the one device that holds `VEC` storage.
+Of several devices one holds `VEC` storage. An operation of the library or a loop goes to the one that is expected to be
+done first, and a long loop may be divided among them (`doc/vec/bodies.md`, "A loop divided").
 
 What no device computes yet, complex numbers and `**` among it, is in V §10.
 

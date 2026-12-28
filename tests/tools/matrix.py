@@ -24,7 +24,8 @@ SUMMARY = [re.compile(p) for p in (r"^run: .*", r"^corpus: .*", r"^fixpoint: .*"
 EXTRA = ["check-math", "check-workers", "check-diff-engines", "check-diff-native", "check-opt-corpus", "check-native-corpus",
          "check-jit-corpus", "check-fixpoint", "check-fixpoint-c", "check-fp-stage1",
          "check-septime",   # (M3, D99: the timing judge of separate compilation, about an hour)
-         "check-vec-device"]   # (X176: the layer's backends on the machine's devices; "not tried" where none attaches)
+         "check-vec-device",   # (X176: the layer's backends on the machine's devices; "not tried" where none attaches)
+         "check-vec-sweep", "check-vec-kth"]   # (V10: the simulated devices and the stand-ins beyond check-vec)
 
 def check_targets(makefile):
     """the sub-targets of the Makefile's check target; a prerequisite written $(NAME) stands for the list `NAME := ...` gives"""
@@ -142,7 +143,7 @@ def main():
     steps += [("fuzz-qualify", make + ["fuzz-qualify", "SEED=%d" % (seed + 8), "COUNT=%d" % (20 * a.count)])]
     # (V7e) programs whose DPAR FOR bodies run on devices, against the reference interpreter (tests/tools/vecfuzz-check.py): on the
     # simulated devices and the stand-ins for the drivers alone.  Nothing generated runs on the machine's own devices unattended
-    steps += [("fuzz-vec", make + ["fuzz", "SEED=%d" % (seed + 7), "COUNT=%d" % a.count, "PROFILE=vec", "FUZZ_OUT=" + fuzz_out("vec")])]
+    steps += [("fuzz-vec", make + ["fuzz", "SEED=%d" % (seed + 7), "COUNT=%d" % a.count, "PROFILE=vec", "VECFUZZ_ALL=1", "FUZZ_OUT=" + fuzz_out("vec")])]
     # (V12) every lifetime program of modules (tests/tools/mod-life.py: a set of 1484, not drawn) on six engines
     steps += [("fuzz-modlife", make + ["fuzz-modlife", "SEED=%d" % (seed + 5), "COUNT=0", "FUZZ_OUT=" + os.path.join(logdir, "fuzz-modlife")])]
     # (X170b, D105) the builds for the lower levels, x86-64-v3 and the x86-64 baseline, each in BUILD/<level>: made, scanned

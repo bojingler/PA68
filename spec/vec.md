@@ -536,10 +536,11 @@ read `--vec` and `--vec-memory`, attach nothing, and write no line for `verify`.
 
 - A program uses eight devices at the most, and looks at the first eight of a library's: an ordinal beyond them selects
   none. The report names what is passed over, or says how many it left out.
-- `VEC` storage lies with one device of the list, chosen by exactness and by the speed of its memory.
+- `VEC` storage lies with one device of the list, chosen by exactness and its memory's speed.
 - A loop may go to any device of the list, of any library: in place where its rows lie in that device's shared memory, by
   copies where they lie in other storage of the collector.
-- Two loops of two tasks may run on two devices at once, and the parts of one loop.
+- An operation of the library may go to a device that does not hold the rows, by copies.
+- Several devices may compute at once, for several tasks or for one loop.
 
 #### The scheduler of shared memory, for one device
 

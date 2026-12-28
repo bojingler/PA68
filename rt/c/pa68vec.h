@@ -269,7 +269,7 @@ static inline void pa_vec_doze(double nap) {
 #define PA_VK_UUID 5
 #define PA_VK_KINDS 6
 typedef struct { const char *name; int kind; const char *values; } pa_vec_key;
-#define PA_VEC_KEYS 105
+#define PA_VEC_KEYS 106
 #define PA_VEC_VALUE 48
 #define PA_VEC_LIES 8
 #define PA_VEC_GIVEN 24   /* the keys whose given value only takes away (held_keys in pa68vecrec.c) are fewer */

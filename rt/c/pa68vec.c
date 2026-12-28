@@ -3106,7 +3106,7 @@ static void report(void) {
   }
   snprintf(b, sizeof b, "pa68 vec: the offer's settings: offload=%s, margin %g, launch_limit %g s, the host's rates %s%s", offload == 0 ? "model" : offload == 1 ? "always" : "never",
            margin, launch_limit, host_from[0] ? host_from : have_host ? "from the record's [host] section" : "not known", plan_driver ? ", plan=driver" : ""); say(b);
-  const char *which[3] = { "domain 1", "shared", "domain 1 (refused by the shared domain)" };
+  const char *which[3] = { "the host's memory", "shared memory", "the host's memory (shared memory was refused)" };   /* (V10: a user reads it) */
   for (int k = 0; k < ncounts; k++) for (int w = 0; w < 3; w++) if (counts[k].blocks[w]) {
     const char *at = pa_pos_hook ? pa_pos_hook(counts[k].site->node) : NULL;
     snprintf(b, sizeof b, "pa68 vec: site %d at %s: %lld blocks, %lld bytes in %s", site_known(counts[k].site) ? counts[k].site->site : 0, at ? at : "?",

@@ -35,6 +35,7 @@ interface, vector storage and diagnostics.
 | — for when output is seen, pipes, and a full device | [transput/streams.md](transput/streams.md) |
 | What can I expect of reals? | [floating.md](floating.md) |
 | How do I put rows on a graphics processor? | [vec.md](vec.md) |
+| — for what a program reports of its devices | [vec/report.md](vec/report.md) |
 | How do I run programs in a web browser, and what do they lack there? | [web.md](web.md) |
 | What may a deterministic body or a pure routine call? | [purity.md](purity.md) |
 | What does this term mean? | [glossary.md](glossary.md) |

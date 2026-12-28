@@ -190,8 +190,8 @@ pa68 vec: scheduler: units # (at most #), listed at most #, steps # (the treap #
 pa68 vec: collections while an offer waited: #; asked for by a domain over its budgets: #
 pa68 vec: the offer's settings: offload={model|always|never}, margin #, launch_limit # s, the host's rates not known
 pa68 vec: the offer's settings: offload={model|always|never}, margin #, launch_limit # s, the host's rates from the record's [host] section
-pa68 vec: site # at @: # blocks, # bytes in {domain 1|shared}
-pa68 vec: sites not counted: # blocks, # bytes in {domain 1|shared}
+pa68 vec: site # at @: # blocks, # bytes in {the host's memory|shared memory}
+pa68 vec: sites not counted: # blocks, # bytes in {the host's memory|shared memory}
 pa68 vec: site # at @: consumers #, host writes {KNOWN}, host reads {KNOWN}, escapes {none|unknown|*}
 pa68 vec:   consumer {body|offer real op #|offer int op #|offer widen op #|offer entier op #} at @: loop depth #, in loops with the generator #
 """.replace("KNOWN", "unknown|none|only before the first consumer|after a consumer"))

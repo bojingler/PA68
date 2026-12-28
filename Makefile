@@ -57,7 +57,7 @@ SEMA_DEPS    := $(S0)/modes.o $(S0)/compilation.o $(S0)/parser.o $(S0)/skeleton.
 
 vpath %.a68 src/sysio src/lex src/boot src/syntax src/sema src/ir src/engine src/backend src/driver rt/core
 
-.PHONY: all stage0 runtime counted check-vec check-vec-device check-vecfuzz check-cuda-tools check-maps check-level check-baseline check-simd check-operators check-install chartables realconsts version check-version check check-one check-two print-checks check-generated check-dispatch check-limits check-start check-options check-skill check-codes check-library check-docs check-writes check-repl check-sep check-septime check-jit check-jit-corpus check-math check-ffi fuzz-ffi fuzz-vec-device check-beside check-workers check-par fuzz-par check-modgen fuzz-mod check-modlife fuzz-modlife fuzz-publics fuzz-trims check-qualify fuzz-qualify check-mcts check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf check-debug fuzz-debug classification check-purity check-fp check-fp-stage1 check-lib web check-web web-toolchain web-package check-examples check-webpage check-interp-c clean
+.PHONY: all stage0 runtime counted check-vec check-vec-device check-vec-sweep check-vec-kth check-vecfuzz check-cuda-tools check-maps check-level check-baseline check-simd check-operators check-install chartables realconsts version check-version check check-one check-two print-checks check-generated check-dispatch check-limits check-start check-options check-skill check-codes check-library check-docs check-writes check-repl check-sep check-septime check-jit check-jit-corpus check-math check-ffi fuzz-ffi fuzz-vec-device check-beside check-workers check-par fuzz-par check-modgen fuzz-mod check-modlife fuzz-modlife fuzz-publics fuzz-trims check-qualify fuzz-qualify check-mcts check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf check-debug fuzz-debug classification check-purity check-fp check-fp-stage1 check-lib web check-web web-toolchain web-package check-examples check-webpage check-interp-c clean
 all: stage0 runtime
 stage0: $(addprefix $(S0)/,$(PROGRAMS)) $(O)/share/pa68/level | $(O)/share/pa68/prelude $(O)/share/pa68/lib $(O)/share/pa68/gdb/pa68-gdb.py
 # (X134) the build directory has an installation's layout where its tools look for their standard prelude: from
@@ -2025,6 +2025,8 @@ check-skill: stage0 runtime
 # doc/options.md, both ways; first the checker itself on texts with one defect each (tests/tools/codes-check.py)
 check-codes:
 > python3 tests/tools/codes-check.py --self-test --doc doc/diagnostics.md --options doc/options.md --frozen tests/codes.frozen
+# (V10) and the words of the report of devices against their page
+> python3 tests/tools/vecreport-check.py --self-test
 # (X283) the names that the modules of the library publicize, with their modes as the compiler finds them, against the
 # frozen list (tests/library.frozen), and that no two modules and no declaration of the standard environment share one;
 # first the check itself on lists, facts and copies of the library with one defect each (tests/tools/library-check.py)
@@ -2480,7 +2482,7 @@ FUZZ_OUT ?= $(O)/fuzz
 # body went (tests/tools/vecfuzz-check.py; doc/validation/generated.md), on simulated devices and the stand-ins for the drivers
 ifeq ($(PROFILE),vec)
 fuzz: $(VECFUZZ_NEEDS)
-> python3 tests/tools/vecfuzz-check.py --build $(O) --seed "$(SEED)" --count "$(COUNT)" --size "$(SIZE)" --out "$(FUZZ_OUT)" --reduce --jobs 24
+> python3 tests/tools/vecfuzz-check.py --build $(O) --seed "$(SEED)" --count "$(COUNT)" --size "$(SIZE)" --out "$(FUZZ_OUT)" --reduce --jobs 24 $(if $(VECFUZZ_ALL),--all-configs,)
 else
 fuzz: runtime $(S0)/pa68run $(S0)/pa68i $(S0)/pa68jrun
 > python3 tests/tools/fuzz-check.py --seed $(SEED) --count $(COUNT) --profile $(PROFILE) --size $(SIZE) \
@@ -2490,6 +2492,17 @@ fuzz: runtime $(S0)/pa68run $(S0)/pa68i $(S0)/pa68jrun
 >   $(if $(filter report,$(PROFILE)),$(FUZZ_A68G),) $(if $(filter ga68,$(PROFILE)),--ga68,) \
 >   --out $(FUZZ_OUT) --reduce --reduce-rounds 1 --jobs 24
 endif
+# (V10) steps of the nightly beyond check-vec: the tests that leave the choice to the model, with loops that look cheap and with loops that look dear, where no
+# verdict may change; and loops on two devices of which the k-th call of a kind goes wrong
+check-vec-sweep: $(VECFUZZ_NEEDS)
+> python3 tests/tools/vec-check.py --build $(S0) --jobs 8 --sweep
+> python3 tests/tools/vecdriver-check.py --build $(S0) --library opencl --fake $(RT)/fake/opencl --jobs 8 --sweep
+> python3 tests/tools/vecdriver-check.py --build $(S0) --library cuda --fake $(RT)/fake/cuda --jobs 8 --sweep
+> python3 tests/tools/vecdriver-check.py --build $(S0) --library both --fake $(RT)/fake/opencl:$(RT)/fake/cuda --jobs 8 --sweep
+KTH ?= 8
+check-vec-kth: $(VECFUZZ_NEEDS)
+> python3 tests/tools/vecdriver-check.py --build $(S0) --library cuda --fake $(RT)/fake/cuda --jobs 8 --kth $(KTH)
+> python3 tests/tools/vecdriver-check.py --build $(S0) --library both --fake $(RT)/fake/opencl:$(RT)/fake/cuda --jobs 8 --kth $(KTH)
 # the same, and behind a batch in which nothing disagreed its programs that end on the machine's own devices: on demand and
 # attended, in no check and in no nightly (doc/validation/generated.md, "The devices of the machine").  No variable of make
 # names a device, so that nothing in the environment can: check-vecfuzz reads what the other targets would run

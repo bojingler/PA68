@@ -456,7 +456,8 @@ So:
   number of workers. `reference/parallel.md`.
 - `PURE PROC f = (REAL x) REAL: ...` is a routine whose text the compiler checks: no free variable, no effect.
 - `VEC [1 : n] REAL` is a generator like `HEAP` whose rows a graphics processor may compute on: the whole-row
-  operations of `ROWS` and the sums of `PARALLEL` are offered to an attached device (`--vec=cuda`, `opencl`;
+  operations of `ROWS` and the sums of `PARALLEL`, and in a program compiled natively with `--vec` the bodies of
+  `DPAR FOR` loops (`pa68ir --vec-bodies FILE` says which), go to an attached device (`--vec=cuda`, `opencl`;
   `PA68_VEC`) where it computes them exactly and it pays. Values, failures and output never depend on it; with no
   device attached it is `HEAP`. A row stays in `VEC` storage only as long as it is not copied (a trim, a value
   parameter of a routine that is not pure). `reference/vec.md`.

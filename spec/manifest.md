@@ -2162,7 +2162,7 @@ NaN stays one.
 |---|---|
 | libraries of devices (companion V §6) | OpenCL and CUDA |
 | kinds of devices | those of every OpenCL platform, and CUDA's; simulated ones for the tests |
-| work done on a device (companion V §5.1) | the operations of `ROWS` on `REAL` and `INT` rows, the sums of `PARALLEL`, bodies of `DPAR FOR` |
+| work done on a device (companion V §5.1) | the operations of `ROWS` on `REAL` and `INT` rows, the sums of `PARALLEL`, bodies of `DPAR FOR`; a long loop is divided among several devices |
 
 Companion V says behind its sections 5, 6 and 7 what of each is provided.
 

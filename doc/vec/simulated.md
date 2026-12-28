@@ -74,6 +74,7 @@ The verification of the device is not touched. [`verify`](verify.md) finds such 
 | Key | Effect |
 |---|---|
 | `sim.sleep = yes` | it takes the time that its rates give |
+| `sim.hold = FILE` | a loop's body begins when the program has made that file, and the device removes it behind the launch |
 | `sim.attach_delay`, `sim.busy`, `sim.lag` | seconds more, for attaching, for every launch, before a loop's body |
 | `sim.body_each`, `sim.mark_each` | what an iteration of a loop's body takes, whatever the rates say, and a marked one more |
 | `rate.build`, `sim.build` | what the build of a loop's text is thought to cost, by its length in units of 1024 bytes, and with `clock=sim` what it does |

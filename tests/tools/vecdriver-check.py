@@ -47,8 +47,9 @@ def fail(what):
 
 class Config:
     def __init__(self, name, programs, tune="always", fake=None, facts=True, env=None, want=None, never=None, paths=("native", "c"), device=True, lst=None, expect=None, named=True,
-                 sched=False, log_want=None, log_never=None, counts=None, limit=300, times=None):
+                 sched=False, log_want=None, log_never=None, counts=None, limit=300, times=None, kth=None):
         self.times = times   # (V8f) vec-check's
+        self.kth = kth   # (V10) the kind of fault
         self.name, self.programs, self.tune, self.fake, self.facts, self.env, self.named = name, programs, tune, fake, facts, env or {}, named
         self.limit = limit   # (seconds a run may take)
         self.sched, self.log_want, self.log_never = sched, log_want or {}, log_never or {}   # (X176e) the scheduler's log, judged
@@ -82,6 +83,21 @@ def configs(lib):   # ((V7c, the review's F3) the double's configurations of bod
     for c in cs:
         if c.name.startswith("bodies by their text") and c.counts is None: c.counts = vec_check.TEXT_BODIES
     return cs
+# (V10) --kth N: the k-th call of a kind goes wrong, for every k up to N, over loops on two devices with memory of their own: two of CUDA's, which count their calls together, so
+# that either has the k-th; or one of CUDA's and one of OpenCL's, which count each its own.  The words are the stand-ins'.  Whatever goes wrong, the host has every row: the output is
+# the host's, no call is STRICT, and the judge of the log accepts every decision.  Of every kind some run must show in its report that a call was refused or a device set aside, else nothing went wrong at all; but for `record`: the
+# launch asks for that event again, and nothing is to be seen
+KTH = {"cuda": ("two_devices", "cuda:copies", ("launch", "launch_nomem", "alloc", "record", "end", "sticky", "ecc", "late")),
+       "both": ("other_device", "cuda:copies,opencl", ("alloc", "write", "fill", "first_kernel", "read", "flush", "broken", "late"))}
+KTH_SEEN = r"\brefused [1-9]|: set aside: "
+KTH_ASIDE = r"[1-9]\d* (a device failed|a device was lost|a device did not end in time);"   # (what the report says of a loop so says that a device is set aside as well)
+KTH_PROGRAMS = [B + p for p in ("body_copies", "body_copies_beside", "body_two_tasks", "body_marks")]
+kth_seen = {}   # a kind: in how many runs the report showed it
+def kth(lib, most):
+    which, lst, words = KTH[lib]
+    return [Config("the %s of call %d, loops=%s" % (w, k, how), KTH_PROGRAMS, tune="always,loops=%s%s" % (how, ",launch_limit=0.5" if w == "late" else ""), fake="%s,%s:%d" % (which, w, k), lst=lst,
+                   env=dict(vec_check.QUICK, PA68_WORKERS="4", XDG_CACHE_HOME="@FACTS:even@"), paths=("native",), device=False, sched=True, limit=30, kth=w)   # (a run takes a second or two: one that waits for good is told within the half minute)
+            for w in words for k in range(1, most + 1) for how in ("divided", "whole")]
 def configs_listed(lib):
     if lib == "both":
         return [Config("both libraries", ["ops", "tree"], want={"any": [DONE, r"a device reached twice counts once; this view is taken", r"device cuda 0 ", r"facts: from \S*-cuda\.record"]},
@@ -651,7 +667,9 @@ def main():
     ap.add_argument("--jobs", type=int, default=8); ap.add_argument("--only", default=None)
     ap.add_argument("--sweep", action="store_true", help="what has no fixed times twice, with loops that look cheap and with loops that look dear, and nothing else")   # (V8f)
     ap.add_argument("--sanitizer", default=None)
+    ap.add_argument("--kth", type=int, default=0, metavar="N", help="loops on two devices of which the k-th call of a kind goes wrong, for k up to N, and nothing else")   # (V10)
     a = ap.parse_args()
+    if a.kth and (not a.fake or a.library not in KTH or a.kth < 3): print("vecdriver: --kth N goes with --fake, cuda or both, and N from 3 on (the first flushes are copies', made again unseen)"); return 2
     if a.sanitizer and not (a.device and a.library == "cuda"): print("vecdriver: --sanitizer goes with --device and cuda"); return 2
     s0 = os.path.abspath(a.build); progs = os.path.abspath(a.programs); lib = a.library
     devices = os.path.join(s0, "pa68devices")
@@ -810,7 +828,7 @@ def main():
         q = run_limited([os.path.join(s0, "pa68nc" if path == "native" else "pa68cc")] + a.flags.split() + ([] if "--no-gnu" in extra else ["--gnu", "--standard", a.gnu]) + [x for x in extra if x != "--no-gnu"] + (["--opt"] if opt else []) + [src, "-o", exe], 900)
         if q.returncode != 0: fail(f"{n} ({path}{' --opt' if opt else ''}): the compilation ended with {q.returncode}: {q.stderr[-300:]!r}")
         else: exes[job] = exe
-    cs = [c for c in configs(lib) if (not a.only or a.only in c.name) and (a.fake or c.device)]
+    cs = [c for c in (kth(lib, a.kth) if a.kth else configs(lib)) if (not a.only or a.only in c.name) and (a.fake or c.device)]
     wanted = sorted({n for c in cs for n in c.programs} | ({"ops", "big_host"} if a.fake else set()))   # (X176c: the runs of their own)
     jobs = [(n, path, opt) for n in wanted for path in ("native", "c") for opt in (False, True)]
     with ThreadPoolExecutor(max_workers=a.jobs) as pool: list(pool.map(compile_one, jobs))
@@ -864,6 +882,9 @@ def main():
         if q.returncode != status: fail(f"{where}: status {q.returncode}, {status} expected: {said[-300:]!r}")
         if q.stdout != out: fail(f"{where}: the output differs from {n}.out: {q.stdout[:300]!r}")
         if said_cmp != diag: fail(f"{where}: the error stream is not {n}.diag's: {said_cmp[-300:]!r}")
+        if c.kth and re.search(KTH_SEEN, report):
+            with lock: kth_seen[c.kth] = kth_seen.get(c.kth, 0) + 1
+        if c.kth and re.search(KTH_ASIDE, report) and ": set aside: " not in report: fail(f"{where}: no device is set aside, though a loop says why one is:\n{report}")
         if c.named and f'"{device_name}"' not in report and not (c.fake == "no_device"): fail(f"{where}: the report names no {device_name!r}:\n{report}")
         for w in c.want.get("any", []) + c.want.get(path, []):
             if n in ("fail_overflow", "fail_division", "fail_sum", "fail_late") and w == DONE: continue
@@ -889,9 +910,13 @@ def main():
                 if re.search(w, text, re.M): fail(f"{where}: the scheduler's log has a line like {w!r}")
         shutil.rmtree(run_dir, ignore_errors=True)
     with ThreadPoolExecutor(max_workers=a.jobs) as pool: list(pool.map(run_one, runs))
+    if a.kth and not a.only:
+        for w in KTH[lib][2]:
+            if w != "record" and not kth_seen.get(w): fail(f"the k-th {w}: no run's report says that anything went wrong")
+        print("vecdriver: --kth %d: runs in which a call went wrong, by its kind: %s" % (a.kth, ", ".join("%s %d" % (w, kth_seen.get(w, 0)) for w in KTH[lib][2])))
     # (X176c, C5, C6, C1) runs of their own, one after the other
     exe = exes.get(("ops", "native", False))
-    if exe and a.fake and not a.sweep and os.path.isdir(os.path.join(facts, "pa68", "devices")):   # (no facts' directory: its measurement failed, said above)
+    if exe and a.fake and not a.sweep and not a.kth and os.path.isdir(os.path.join(facts, "pa68", "devices")):   # (no facts' directory: its measurement failed, said above)
         senv = dict(base); senv.update({"PA68_VEC": listed, "PA68_VEC_VERBOSE": "1", "PA68_DEVICES": devices})
         # C5: a program that ends while its measurement of the host runs (ended here by a signal once the measuring child
         # has begun: a program of its own ends before or after the measurement by the machine's speed): the child writes

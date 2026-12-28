@@ -165,12 +165,17 @@ The reference interpreter is the authority. Against it `vecfuzz-check.py` holds
 
 - the native program without a device, with and without `--opt`;
 - simulated devices, with memory shared and with copies, computing on the host's entry or from the OpenCL C text; one
-  without `binary64`, and two in one program;
+  without `binary64`;
 - [the stand-ins for the drivers](../vec/backends.md#drivers-for-the-tests);
+- two devices, alike and unlike, and two of CUDA's stand-in;
+- [every loop divided](../vec/bodies.md#a-loop-divided) among three unlike devices, or among two of the stand-in;
 - few and many workers, the model's own choice, the collector's stress mode, and C;
 - one of these with the word [`verify`](../vec/verify.md): every loop that a device did is compared, and nothing differs.
 
-The seed deals these out, so that a few programs meet them all. `--all-configs` gives every program all of them.
+#### Which program goes where
+
+The seed deals these out, so that a few programs meet them all. `--all-configs` gives every program all of them, as the
+nightly matrix does.
 
 ### What a run may say
 
