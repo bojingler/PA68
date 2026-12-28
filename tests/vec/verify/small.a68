@@ -1,0 +1,13 @@
+COMMENT small - (V11) a loop for each width of a result, over four hundred iterations: the buffers of a launch by copies are longer than the results, and the value that a device's stand-in gives
+  wrong is still the middle one's last bit (tests/tools/verify-check.py) COMMENT
+BEGIN
+  INT n = 400;
+  VEC [1 : n] INT a; FOR i TO n DO a[i] := i OD;
+  INT t := 0; PROC add = (INT x) VOID: t := (t * 31 + x) MOD 1000003;
+  [] REAL d = DPAR FOR i TO n DO a[i] * 0.5 OD; FOR i TO n DO add (ENTIER d[i]) OD;
+  [] INT k = DPAR FOR i TO n DO a[i] * a[i] OD; FOR i TO n DO add (k[i]) OD;
+  [] SHORT REAL r = DPAR FOR i TO n DO SHORTEN (a[i] * 0.25) OD; FOR i TO n DO add (ENTIER LENG r[i]) OD;
+  [] SHORT INT s = DPAR FOR i TO n DO SHORTEN (a[i] * 2) OD; FOR i TO n DO add (LENG s[i]) OD;
+  [] BOOL b = DPAR FOR i TO n DO a[i] MOD 3 = 0 OD; FOR i TO n DO add (ABS b[i]) OD;
+  print ((whole (t, 0), newline))
+END

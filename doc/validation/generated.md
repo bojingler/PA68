@@ -167,7 +167,8 @@ The reference interpreter is the authority. Against it `vecfuzz-check.py` holds
 - simulated devices, with memory shared and with copies, computing on the host's entry or from the OpenCL C text; one
   without `binary64`, and two in one program;
 - [the stand-ins for the drivers](../vec/backends.md#drivers-for-the-tests);
-- few and many workers, the model's own choice, the collector's stress mode, and C.
+- few and many workers, the model's own choice, the collector's stress mode, and C;
+- one of these with the word [`verify`](../vec/verify.md): every loop that a device did is compared, and nothing differs.
 
 The seed deals these out, so that a few programs meet them all. `--all-configs` gives every program all of them.
 

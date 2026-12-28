@@ -434,6 +434,14 @@ static int cu_moved(pa_vec_device *d, double limit, void *mark) {
   int r = answer(s); if (r == PA_VEC_LOST) atomic_store(&c->lost, 1); else if (r == PA_VEC_BROKEN) atomic_store(&c->troubled, 1);
   return r;
 }
+/* (V11) managed memory copied to the host's by the driver, as from the device's own: it waits for no stream (measured for a kernel's marks).  That no page moves is measured by
+   the script for the card (doc/vec, the word `verify`): where the driver brought them home all the same, the values would be the same and the next launch would take them again */
+static int cu_look(pa_vec_device *d, void *dst, const void *src, size_t n) {
+  cu_dev *c = dev_of(d);
+  push(c); CUresult e = cuMemcpyDtoH(dst, (CUdeviceptr)(uintptr_t)src, n); pop();
+  int r = answer(e); if (r == PA_VEC_LOST) atomic_store(&c->lost, 1);
+  return r == PA_VEC_OK || r == PA_VEC_LOST ? r : PA_VEC_REFUSED;
+}
 static int64_t cu_resident(pa_vec_device *d, const void *p, size_t n) { (void)d; (void)p; (void)n; return 0; }
 
 /* ---- memory of its own (entries 7 to 9) ---- */
@@ -979,5 +987,5 @@ const pa_vec_backend pa_vec_cuda_backend = {
   "cuda", cu_attach, cu_verify, cu_shared_map, cu_shared_unmap, cu_fill, cu_discard, cu_dev_alloc, cu_dev_free,
   cu_copy, cu_prefetch, cu_wait, NULL, cu_detach, cu_report, NULL, cu_launch_, cu_resident, cu_lost,
   .why_none = cu_why_none, .body_prepare = cu_body_prepare, .stays = 1, .own_trim = cu_own_trim, .launch_own = cu_launch_own, .room = cu_room, .copy_at = cu_copy_at,
-  .move_home = cu_move_home, .renew = cu_renew, .moved = cu_moved,
+  .move_home = cu_move_home, .renew = cu_renew, .moved = cu_moved, .look = cu_look,
 };

@@ -200,7 +200,7 @@ class Checker:
         self.result_tag = {}   # (V9e) a decision's tag -> the moves of its result's block, to the device and home
         self.moves_dev = {}    # (V9a) (tag, the scheduler's device) -> the moves in and home of a loop's ranges
         self.loops = {}        # (V9a) the loops chosen for, by their tag
-        self.learnt = Learnt(); self.on_host = 0; self.pool_sum = self.pool_since = 0; self.least_shared = {}; self.firsts = {}; self.running = 0   # (V8h) what the turns told so far teach; the loops that the pool computes now
+        self.learnt = Learnt(); self.on_host = 0; self.pool_sum = self.pool_since = 0; self.least_shared = {}; self.firsts = {}; self.running = 0; self.seconds = 0; self.again = self.lies = None; self.looks = {}   # (V11) the second computations that the pool has now; the operands' way back that is being read; (V8h) what the turns told so far teach; the loops that the pool computes now
         self.loads = {}        # (V9a) by the layer's device: tag -> nanoseconds foreseen, of what it has in flight
         self.alive = {}        # (V9a) by the layer's device: when it last showed a sign of life (nanoseconds)
         self.rooms = {}        # (V9a) by the layer's device: tag -> bytes of buffers in memory the scheduler does not plan
@@ -469,9 +469,51 @@ class Checker:
             self.load(best, tag, ns_t, int(f["at"]))
     def left(self, f):   # loops of the main thread's that a session's input did not come to join: they have no line `turn`
         n = int(f["loops"])
-        if not 0 < n <= self.on_host: self.fail("left: %d loops of the %d on the pool" % (n, self.on_host))
+        if n > self.on_host or not (n > 0 or self.seconds): self.fail("left: %d loops of the %d on the pool" % (n, self.on_host))
         self.tick(int(f["at"])); self.on_host -= n
-    def tick(self, now): self.pool_sum += self.on_host * (now - self.pool_since); self.pool_since = now   # how many loops the pool had, summed over time
+    def tick(self, now): self.pool_sum += (self.on_host + self.seconds) * (now - self.pool_since); self.pool_since = now   # how many loops the pool had, summed over time
+    # (V11) the word `verify`: the host does a computation again and compares.  The pool computes a loop's second time as it computes any loop; behind a comparison that found nothing, what
+    # the host has read goes back where it lay: of each range the granules that are believed on the device alone, in runs, none to a device set aside; and no belief changes by it
+    def verify_runs(self, f):
+        by = int(f["by"]); self.tick(int(f["now"])); self.seconds += by
+        if by not in (1, -1) or self.seconds < 0: self.fail("verify-runs by=%d: %d second computations on the pool" % (by, self.seconds))
+    # What of the ranges lies on a device alone is noted before the host reads them: believed there, and there by the sim's own answer where it gives one
+    def lies_begin(self, f): self.no_pending("lies-begin"); self.lies = (int(f["look"]), self.ranges(f["w"]), [])
+    def lies_run(self, f): self.lies[2].append((int(f["u"]), int(f["dev"]), int(f["base"], 16), int(f["bytes"])))
+    def lies_end(self, f):
+        look, w, said = self.lies; want = []; self.lies = None
+        for p, n, _ in w:
+            u = self.unit_at(p) if p and n else None
+            if u is None or u["dev"] < 0: continue
+            b, a, g0, g1 = self.granules(u["dev"], p, n); size = self.devs[u["dev"]]["granule"]; g = g0
+            if a is None or not any(a["belief"][x] == 1 for x in range(g0, g1)): continue
+            there = self.take_answers(u["dev"], a, b, g0, g1); on = lambda x: a["belief"][x] == 1 and (there is None or there[x - g0])
+            while g < g1:
+                if not on(g): g += 1; continue
+                e = g
+                while e < g1 and on(e): e += 1
+                want.append((u["id"], u["dev"], b + g * size, (e - g) * size)); g = e
+        if want != said: self.fail("lies look=%d: %r lies on a device, the rules say %r" % (look, said, want))
+        self.looks[look] = want
+    def again_begin(self, f):
+        self.no_pending("again-begin"); self.again = []; aside = {b["sched"] for D, b in self.bodyf.items() if D in self.aside}
+        if int(f["look"]) not in self.looks: self.fail("again-begin look=%s: nothing was noted under that number" % f["look"])
+        for u, dev, base, n in self.looks.pop(int(f["look"])):
+            if dev in aside: continue
+            b, a, g0, g1 = self.granules(dev, base, n); size = self.devs[dev]["granule"]; g = g0
+            while a is not None and g < g1:
+                if a["belief"][g] != 1: g += 1; continue
+                e = g
+                while e < g1 and a["belief"][e] == 1: e += 1
+                self.again.append((u, dev, b + g * size, (e - g) * size)); g = e
+    def again_move(self, f):
+        what = (int(f["u"]), int(f["dev"]), int(f["base"], 16), int(f["bytes"]))
+        if not self.again or self.again[0] != what: self.fail("again: %r goes back, the rules say %r" % (what, self.again[0] if self.again else None))
+        self.again.pop(0)
+        if int(f["status"]) == LOST: self.again = [x for x in self.again if x[1] != what[1]]   # (nothing more goes to it)
+    def again_end(self):
+        if self.again: self.fail("again-end: the rules send %r back too" % (self.again[0],))
+        self.again = None
     def next_line(self, f, body):   # where the loop's next result is made, and why
         tag, p, why, moves, shared = int(f["tag"]), int(f["dev"]), f["why"], float(f["moves"]), body.endswith("-> shared"); L = self.loops.get(tag); D = next((E for E, b in self.bodyf.items() if b["sched"] >= 0 and b["sched"] == self.placing), -1)
         if L is None or not L.get("next_due"): self.fail("next tag=%d: no choice before it that asks for the place of the next result" % tag)
@@ -1909,6 +1951,7 @@ def check_lines(lines):
                 #   while another task's offer or loop is in the layer: its lines are cut where it stood, in the middle of its moves too)
             c.expand()   # (the moves of a unit sent home are made when the withdrawals before them have been read)
             if c.beyond_due is not None and ev != "beyond-check": c.fail("a plan beyond the room without its beyond-check")
+            if c.again is not None and ev not in ("again", "again-end") or c.lies is not None and ev not in ("lies", "lies-end"): c.fail("a line between those of a comparison's rows (V11)")
             if c.plan is not None and c.plan.get("phase") == "evict" and ev not in ("prefetch", "renew", "evict", "refresh", "case", "unadvise"): c.after_eviction()
             if c.plan is not None and c.plan.get("phase") == "evict" and ev in ("refresh", "case") and not c.pending: c.after_eviction()
             if c.host_w is not None and ev not in ("home", "home-part", "prefetch", "unadvise"): c.end_host()
@@ -1972,6 +2015,14 @@ def check_lines(lines):
             elif ev == "busy": c.busy(f)
             elif ev == "turn": c.turn(f)   # (V8h)
             elif ev == "untold": c.untold(f)
+            elif ev == "verify": pass   # (V11: what a comparison found; tests/tools/verify-check.py reads it)
+            elif ev == "verify-runs": c.verify_runs(f)
+            elif ev == "lies-begin": c.lies_begin(f)
+            elif ev == "lies": c.lies_run(f)
+            elif ev == "lies-end": c.lies_end(f)
+            elif ev == "again-begin": c.again_begin(f)
+            elif ev == "again": c.again_move(f)
+            elif ev == "again-end": c.again_end()
             elif ev == "build": c.build(f, body)   # (V8h3)
             elif ev == "built": c.built(f)
             elif ev == "off": c.off(f)
@@ -2050,6 +2101,13 @@ def self_test(path, only=None):   # (only: the alterations whose name begins so,
         variants.append(("an eviction of another unit", lines[:i] + [lines[i].replace("u=" + u, "u=" + str(int(u) + 1), 1)] + lines[i + 1:]))
     i = first(lambda l: l.startswith("return "))
     if i is not None: variants.append(("a return dropped", lines[:i] + lines[i + 1:]))
+    i = first(lambda l: l.startswith("again "))   # (V11)
+    if i is not None: variants += [("again: a move back dropped (V11)", lines[:i] + lines[i + 1:]), ("again: a move back twice (V11)", lines[:i + 1] + lines[i:]),
+                                   ("again: less goes back (V11)", lines[:i] + [re.sub(r"bytes=(\d+)", lambda m: "bytes=%d" % (int(m.group(1)) - 65536), lines[i])] + lines[i + 1:])]
+    i = first(lambda l: l.startswith("lies look="))
+    if i is not None: variants.append(("again: rows that lie on a device forgotten (V11)", lines[:i] + lines[i + 1:]))
+    i = first(lambda l: l.startswith("verify-runs ") and l.endswith("by=-1"))
+    if i is not None: variants.append(("again: a second computation that ends twice (V11)", lines[:i + 1] + lines[i:]))
     i = first(lambda l: l.startswith("body k=") and not l.startswith("body k=0 "))
     if i is not None: variants.append(("a body's launch of a computation never planned (V7b)", lines[:i] + [re.sub(r"body k=\d+", "body k=999999", lines[i], count=1)] + lines[i + 1:]))
     i = first(lambda l: l.startswith("redo k=") and not l.startswith("redo k=0 "))   # (V8a)

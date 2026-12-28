@@ -1,0 +1,22 @@
+COMMENT mixed - (V11) loops, operations and sums over rows that go to a device and come back: the host writes some of them and reads
+  others between the computations, so that the scheduler has a history to learn from.  tests/tools/verify-check.py holds its
+  log with the word verify against the one without it: the word moves no work COMMENT
+ACCESS ROWS, PARALLEL
+BEGIN
+  INT n = 100000;
+  VEC [1 : n] REAL a, b, c;
+  FOR i TO n DO a[i] := i; b[i] := 0.5; c[i] := i MOD 10 OD;
+  REAL s := 0;
+  FOR k TO 12 DO
+    [] REAL d = DPAR FOR i TO n DO a[i] * b[i] + c[i] OD;
+    s +:= sum_real (d);
+    a := d;
+    (k MOD 3 = 0 | FOR i BY 1000 TO n DO b[i] := b[i] + 0.25 OD);
+    c := a + b;
+    (k MOD 4 = 1 | FOR i TO n DO s +:= c[i] OD);
+    a := a * 0.5
+  OD;
+  [] INT e = DPAR FOR i TO n DO (i MOD 9999 = 17 | ENTIER a[i] | i * 3) OD;
+  INT t := 0; FOR i TO n DO t +:= e[i] MOD 1000 OD;
+  print ((float (s, 25, 16, 3), " ", whole (t, 0), newline))
+END

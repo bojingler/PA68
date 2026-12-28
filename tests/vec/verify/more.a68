@@ -1,0 +1,10 @@
+COMMENT more - (V11) operations on rows of a million elements, which many threads compare: with every value of the device wrong the line of the word verify tells
+  the first (tests/tools/verify-check.py) COMMENT
+ACCESS ROWS
+BEGIN
+  INT n = 1000000;
+  VEC [1 : n] REAL a; FOR i TO n DO a[i] := i OD;
+  [] REAL b = a + a;
+  [] REAL c = b * 0.25;
+  print ((fixed (b[n] + c[2], 0, 1), newline))
+END

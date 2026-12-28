@@ -1,0 +1,60 @@
+COMMENT calls - (V11) while the pool computes a loop a second time for the word verify, the main thread waits, and serves the calls that threads of a C library make then:
+  their routine computes as well, or makes rows, or waits.  Every result is right, whoever is wrong meanwhile (tests/tools/verify-check.py, which has the library).  The input: what the
+  routine does; how many threads call, and how often each; 1 where the loops are a constituent of a parallel clause, beside another with loops of its own, 2 where that one calls a C function that may wait and that calls the routine; and 1 where the calls come while
+  the host computes the last iterations, which no device gives, before the second computation COMMENT
+PR link "pa68calls" PR
+PR check no-real PR
+ACCESS ROWS, PARALLEL
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback" PENDING -1;
+  PROC (FOREIGN, INT, INT, INT) INT calls_begin = NEST C "calls_begin";
+  PROC INT calls_end = NEST BLOCKING C "calls_end";
+  PROC (INT) INT rests = NEST BLOCKING C "rests"; PROC (FOREIGN, INT) INT calls_here = NEST BLOCKING C "calls_here";
+  INT n = 2000, m = 60000, long = 700000;
+  INT kind, threads, each, beside, marks; read ((kind, threads, each, beside, marks));
+  VEC [1 : m] REAL v, w; FOR i TO m DO v[i] := i; w[i] := 0.5 OD;   { values that a loop made before the callback: a variable is not lent while one lives, and its copy is no device's }
+  [] REAL a = DPAR FOR i TO 50000 DO v[i] OD; [] REAL b = DPAR FOR i TO m DO v[i] OD; [] REAL c = DPAR FOR i TO m DO w[i] OD;
+  INT wrong := 0, bad := 0; INT last = (marks = 1 | n - 8 | n);
+
+  PROC loop_inside = VOID:
+    BEGIN [] REAL q = DPAR FOR i TO m DO b[i] * 2.0 + 1.0 OD;
+          INT other := 0; FOR i TO m DO (q[i] /= 2.0 * i + 1.0 | other +:= 1) OD; (other > 0 | bad +:= 1)
+    END;
+  PROC operation_inside = VOID:
+    BEGIN VEC [1 : m] REAL q; q := b * c;
+          INT other := 0; FOR i TO m DO (q[i] /= 0.5 * i | other +:= 1) OD; (other > 0 | bad +:= 1)
+    END;
+  PROC sum_inside = VOID: (sum_real (b) /= m * (m + 1) / 2 | bad +:= 1);
+  PROC rows_inside = VOID:          { forty rows at once, long enough for a piece of shared memory each: the scheduler's table of the pieces grows and moves }
+    BEGIN [1 : 40] REF [] REAL kept;
+          FOR k TO 40 DO
+            REF [] REAL q = VEC [1 : long] REAL; kept[k] := q; FOR i TO n DO q[i] := i OD;
+            [] REAL r = DPAR FOR i TO n DO q[i] + 1.0 OD; (r[1] /= 2.0 OR r[n] /= n + 1.0 | bad +:= 1);
+            (k MOD 20 = 0 | loop_inside)
+          OD;
+          FOR k TO 40 DO (kept[k][n] /= n | bad +:= 1) OD
+    END;
+  PROC garbage_inside = VOID:
+    BEGIN INT k := 0; TO 2000 DO HEAP [1 : 2000] REAL q; q[2000] := 1.0; k +:= ENTIER q[2000] OD; (k /= 2000 | bad +:= 1) END;
+  PROC wait_inside = VOID: (VOID (rests (2000)); loop_inside; VOID (rests (2000)); loop_inside);
+  PROC fail_inside = VOID: (INT k = bad - bad; bad := 1 OVER k);
+  PROC called = (INT k) INT:
+    BEGIN CASE kind IN loop_inside, operation_inside, sum_inside, rows_inside, garbage_inside, wait_inside, fail_inside ESAC; k END;
+
+  PROC loops = (INT turns) VOID:
+    TO turns DO
+      [] REAL r = DPAR FOR i TO n DO REAL s := a[i]; TO (i = n | 4000000 |: i = last + 1 | 200000 | 4) DO s := s * 0.5 + 1.0 OD; (i > last | (s - s) / (s - s) | s) OD;
+      INT other := 0; FOR i TO (last < n | last | n - 1) DO (r[i] /= i * 0.0625 + 1.875 | other +:= 1) OD;
+      (other > 0 OR (last < n | r[n] = r[n] | r[n] /= 2.0) | wrong +:= 1)
+    OD;
+  FOREIGN h = durable (called);
+  VOID (calls_begin (h, threads, each, marks));
+  CASE beside + 1 IN
+    loops (8),
+    PAR (loops (6), TO 6 DO loop_inside; VOID (rests (1000)) OD),
+    PAR (TO 6 DO VOID (calls_here (h, 7000)) OD, loops (6), TO 3 DO VOID (calls_here (h, 7000)); loop_inside OD)
+  ESAC;
+  VOID (calls_end);
+  print ((whole (wrong, 0), " loops wrong, ", whole (bad, 0), " wrong in the calls", newline))
+END

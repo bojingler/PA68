@@ -83,6 +83,7 @@ static int write_facts(const char *path, const pa_vec_record *r) {
   return ok;
 }
 
+const int pa_vec_told_none = 1;   /* (V11) the word `verify` in PA68_VEC is the program's that asks, which tells of it (rt/c/pa68vec_told.h) */
 static int attach_item(const char *text, pa_vec_device *out, int max, int *found, const pa_vec_backend **be) {
   pa_vec_item it[1]; int n = pa_vec_parse_list(text, it, 1);
   if (n != 1 || strchr(text, ',') || !strcmp(it[0].word, "verify")) return -1;   /* (one item, and one that names devices) */

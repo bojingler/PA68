@@ -265,7 +265,7 @@ static inline void pa_vec_doze(double nap) {
 #define PA_VK_UUID 5
 #define PA_VK_KINDS 6
 typedef struct { const char *name; int kind; const char *values; } pa_vec_key;
-#define PA_VEC_KEYS 100
+#define PA_VEC_KEYS 105
 #define PA_VEC_VALUE 48
 #define PA_VEC_LIES 8
 extern const pa_vec_key pa_vec_keys[];
@@ -378,6 +378,9 @@ typedef struct pa_vec_backend {
      the order in which they were asked for */
   int (*move_home)(pa_vec_device *d, void *p, size_t n, void **mark);
   int (*moved)(pa_vec_device *d, double limit, void *mark);
+  /* (V11) optional: n bytes of shared memory as they are now, copied to dst in the host's memory from where they lie: no page moves, and it waits for nothing that
+     is queued.  OK; REFUSED, or none: the caller reads them where they lie, and the host's faults bring them home; LOST */
+  int (*look)(pa_vec_device *d, void *dst, const void *src, size_t n);
 } pa_vec_backend;
 #define PA_VEC_ALL_MOVES ((void *)(intptr_t)-1)
 /* (V7d) a wait that ends at a time: a condition on the monotonic clock, which nobody sets, and a wait on it until `at`, seconds of
@@ -411,15 +414,16 @@ void pa_vec_chain(int cls);   /* (V9a: rt/c/pa68vecverify.c) */
 int pa_vec_verify_device(const pa_vec_backend *be, pa_vec_device *d, pa_vec_record *found, double limit, FILE *detail, int big);
 
 /* (X172c) the layer's entries beside the allocation */
-#define PA_VEC_ITEMS 8
-#define PA_VEC_LIST_BYTES 4095      /* (review of X172c, F5) the most a list or an amount may have, in bytes */
-#define PA_VEC_AMOUNT_BYTES 255
-#define PA_VEC_SELS 6
-typedef struct { char word[16]; char file[256]; int nsels; char sel[PA_VEC_SELS][64]; char amount[32]; } pa_vec_item;
+#include "pa68veclist.h"            /* (V11) the items of a list and their rule */
+#define PA_VEC_AMOUNT_BYTES 255     /* (review of X172c, F5) the most an amount may have, in bytes */
 int pa_vec_parse_list(const char *list, pa_vec_item *items, int max);   /* the items of a LIST; -1: a word that is none of these */
 int pa_vec_parse_amounts(const char *text, pa_vec_item *items, int max); /* the items of AMOUNT; -1: not an AMOUNT */
 int pa_vec_selects(const pa_vec_item *it, const pa_vec_device *d);       /* the item's selectors hold for the device */
 int64_t pa_vec_amount_bytes(const char *a, int64_t free_bytes, int64_t total);   /* an AMOUNT's bytes for a device; -1: none */
+/* (V11) the word `verify` (rt/c/pa68vec_told.h, in the pool's object): the list has it; what is counted (PA_VEC_TOLD_...); a difference, told at the end */
+extern uint8_t pa_vec_verify;
+void pa_x_vec_told_count(int what);
+void pa_x_vec_told_line(const char *line);
 int pa_x_vec_fault(void *address);                                     /* asked by the runtime's fault handler first (pa68par.c) */
 /* (X172d) the offer (plan/x172_design.md 7): the library's routines (rt/lib/rows.a68, parallel.a68) through the holes `vec
    offer ...` (pa68rt.h's helpers): kind and op as in a launch, the program's check set, the operands' first elements (8 bytes apart), b where the
@@ -436,7 +440,7 @@ int64_t pa_x_vec_offer(int kind, int op, int checks, const char *a, const char *
    numbers in the loop, rising (malloc's, the caller's from here), *count how many.  Where the device may still write into the
    row (a launch given up, or lost), the layer gives the program a row of the host's: args->results and row->data name it (the
    review of V7b, F2, F3) */
-int pa_x_vec_body(void *args, const pa_vecbody *dev, int64_t done, double ns_each, void *row, const void *desc, int64_t **marks, int64_t *count, void *turn);
+int pa_x_vec_body(void *args, const pa_vecbody *dev, int64_t done, double ns_each, void *row, const void *desc, int64_t **marks, int64_t *count, void *turn, void **given);   /* (V11) given: with the word `verify` the note of what devices have given of the loop, NULL at first, in the frame of the loop */
 /* (V8g) the time of n iterations on a device that takes `each` for one where many run at a time (seconds): never less than `alone`, what one took
    the host's thread, for no thread of a device is faster than a processor's.  That decides for loops of few and long iterations only: where
    n is at most the margin times the workers */
@@ -530,6 +534,12 @@ int pa_sched_home_ways(const pa_sched_range *w, int nw, long *comp, pa_sched_way
 int pa_sched_finish_own(const pa_vec_device *d, const pa_sched_range *w, int nw, int ok, long cut, int64_t piece, void **own);
 int pa_sched_home_part(const pa_sched_range *w, int nw, long *comp);   /* (X177f) of each range only its own granules (a division's host part) */
 void pa_sched_offered_on_host(const void *p);
+/* (V11) for `verify`: what of these ranges lies on a device alone, noted before the host reads them; and that back again behind the comparison: the devices whose moves the caller waits
+   for, a bit each by the layer's numbers, *lost those that were lost.  The note is given back there, or by free where nothing is to go back */
+typedef struct pa_sched_lay pa_sched_lay;
+pa_sched_lay *pa_sched_lies(const pa_sched_range *w, int nw);
+unsigned pa_sched_again(pa_sched_lay *l, unsigned *lost);
+const pa_vecsite *pa_sched_site_at(const void *p);   /* (V11) the generator of the block that p lies in, NULL not known */
 void pa_sched_forked(void);   /* (X289) in the child of a fork: no log */
 int pa_sched_lost(const pa_vec_device *d, int (*live)(const void *p, size_t n));
 void pa_sched_moves_home(const pa_vec_device *d);   /* (V9a) the moves home that this thread asked for as its computation's own have run: it saw them end */

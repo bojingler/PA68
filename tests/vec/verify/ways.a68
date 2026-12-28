@@ -1,0 +1,27 @@
+COMMENT ways - (V11) a program ends in one of several ways, which its input chooses.  Under a list of devices that has the
+  word verify the last line of the word stands behind each of them, once, and says how many computations were compared
+  (tests/tools/verify-check.py): 1 the end, 2 a failure, 3 stop, 4 a recursion that exhausts the stack, 5 exit in a C
+  function, 6 a fork whose child ends by exit too.  7 and 8 end where nothing can be told: abort, and _exit COMMENT
+ACCESS ROWS
+BEGIN
+  INT n = 4000; INT way; read (way);
+  VEC [1 : n] REAL a; FOR i TO n DO a[i] := i OD;
+  [] REAL b = a + a;
+  [] REAL c = DPAR FOR i TO n DO a[i] * 0.5 OD;
+  print ((fixed (b[n] + c[n], 0, 1), newline));
+  PROC deep = (INT k) INT: 1 + deep (k + 1);
+  PROC (INT32) VOID c_exit = NEST C "exit", at_once = NEST C "_exit";
+  PROC VOID c_abort = NEST C "abort";
+  PROC INT32 c_fork = NEST C "fork";
+  PROC (REF INT32) INT32 c_wait = NEST C "wait";
+  CASE way
+  IN SKIP,
+     print (whole (ENTIER a[way * n], 0)),
+     GOTO stop,
+     print (whole (deep (1), 0)),
+     c_exit (SHORT 3),
+     (INT32 child = c_fork; INT32 how; IF child = SHORT 0 THEN c_exit (SHORT 0) ELSE (c_wait (how) = child | print (("the child ended", newline))) FI),
+     c_abort,
+     at_once (SHORT 0)
+  ESAC
+END

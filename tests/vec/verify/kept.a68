@@ -1,0 +1,9 @@
+COMMENT kept - (V11) what the word verify notes of a loop goes with the loop: twenty thousand of them leave nothing behind COMMENT
+PR link "pa68calls" PR
+BEGIN
+  PROC INT held = NEST C "held";
+  INT n = 2000; VEC [1 : n] REAL a; FOR i TO n DO a[i] := i OD; INT wrong := 0;
+  PROC loops = (INT turns) VOID: TO turns DO [] REAL r = DPAR FOR i TO n DO a[i] * 0.5 OD; (r[1] /= 0.5 OR r[n] /= n * 0.5 | wrong +:= 1) OD;
+  loops (1000); INT before = held; loops (20000); INT more = held - before;
+  print ((whole (wrong, 0), " loops wrong, ", (more < 8192 | "nothing kept" | whole (more, 0) + " KiB kept"), newline))
+END

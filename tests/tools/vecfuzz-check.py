@@ -104,6 +104,10 @@ CONFIGS = {
     "sim two collecting": (None, "sim:body_two", {"PA68_VEC_TUNE": NOW, "PA68_GC": "stress,poison", "PA68_WORKERS": "16"}),
     "C": ("C", None, {}),
 }
+# (V11) the word `verify': with right devices no run finds a difference, and one that does is a finding of its own; loops in shared memory and by copies, divided, collecting, on many workers
+VERIFIED = ("cuda verified", "sim three verified", "opencl verified", "sim collecting verified", "cuda copies verified", "sim many workers verified")
+CONFIGS.update({n: CONFIGS[of] for n, of in zip(VERIFIED, ("cuda", "sim three divided", "opencl", "sim collecting", "cuda copies", "sim many workers"))})
+LAST = re.compile(r"^pa68 vec: verify: (\d+) computations? compared, (\d+) different$", re.M)
 OWN = ("cuda copies", "opencl", "sim strict copies", "sim openclc copies", "cuda collecting", "sim many workers", "sim two copies", "cuda two")   # the device's own memory, every loop offered
 SHARED = ("sim strict", "cuda many workers")   # the host's memory shared, every loop offered, and every row of a vector generator in it (no table of sites that says otherwise)
 TABLED = ("cuda", "sim openclc", "sim collecting", "sim two", "sim", "sim's host entry collecting")   # as these, with the table of sites: where it sees every reader of every row
@@ -159,6 +163,7 @@ ESCAPES = "stored|an unknown routine|C|yielded|an unknown use|code compiled apar
 EXPECTED = expected("""
 pa68: vector kernels (form @): # taken, # declined
 pa68 vec: nothing attached (no list, or the list none)
+pa68 vec: verify: # computation{s} compared, # different
 pa68 vec: the list @ (from PA68_VEC)
 pa68 vec: device {sim|cuda|opencl} # "{sim body|sim body strict|sim body openclc|sim body openclc copies|sim body, slow integers|sim body without binary64|sim no bodies|sim two, the first|sim two, the second|sim three, the first|sim three, the second|sim three, the third|a fake CUDA device|a fake OpenCL device}" (gpu, uuid @, by @): attached
 pa68 vec:   facts: verified now, not kept (PA68_VEC_CACHE=off)
@@ -197,6 +202,7 @@ def configurations(seed):
     """the configurations a program runs on: every kind of device text and memory, the executables and the others in turn"""
     names = ["host", "host opt", ("sim", "sim openclc")[seed // 2 % 2], ("sim strict", "sim strict copies", "sim openclc copies")[seed % 3], "cuda", "cuda copies", "opencl", EXTRA[seed % len(EXTRA)]]
     if names[-1] == "cuda many workers" and "sim strict" not in names: names.append("sim strict")   # (another of its group, to be compared with)
+    names.append(VERIFIED[seed // 3 % len(VERIFIED)])   # (V11)
     return names
 
 
@@ -262,7 +268,9 @@ class Judge:
         if device: e["PA68_VEC"] = "sim:" + self.record(device[4:]) if device.startswith("sim:") else device
         kind = (device or "").split(":")[0]
         if kind in STANDS: e["LD_LIBRARY_PATH"] = self.stand(kind)
-        e.update(extra); return e
+        e.update(extra)
+        if name in VERIFIED: e["PA68_VEC"] += ",verify"   # (V11)
+        return e
 
     # ---- the stand-ins ----
     def stand(self, kind): return os.path.join(self.build, "rt", "fake", kind)
@@ -283,7 +291,7 @@ class Judge:
 
     def held(self, name, env):
         """the environment of a configuration, once it is seen that it can lead to no driver of the machine"""
-        kind = env.get("PA68_VEC", "none").split(":")[0]; vendors = env.get("OCL_ICD_VENDORS")
+        kind = env.get("PA68_VEC", "none").split(",")[0].split(":")[0]; vendors = env.get("OCL_ICD_VENDORS")
         if any(env.get(k) != v for k, v in AWAY.items()) or vendors != self.env["OCL_ICD_VENDORS"] or os.listdir(vendors): raise Strayed("%s: the machine's own devices are not hidden from it" % name)
         if kind not in ("none", "sim") and (kind not in STANDS or env.get("LD_LIBRARY_PATH") != self.stand(kind)): raise Strayed("%s: no path to the stand-in for its driver" % name)
         return env
@@ -291,7 +299,7 @@ class Judge:
     def ask(self, names):
         """every configuration is asked once which device it has"""
         def one(n):
-            e = self.held(n, {**self.env, **self.settings(n, 0)}); spec = e.get("PA68_VEC", "none")
+            e = self.held(n, {**self.env, **self.settings(n, 0)}); spec = e.get("PA68_VEC", "none").split(",")[0]
             if spec == "none": return n, None, None
             if spec.startswith("sim:"):
                 with open(spec[4:]) as f: want = [x.strip() for x in re.findall(r"^name = (.*)$", f.read(), re.M)]
@@ -333,6 +341,7 @@ class Judge:
                 m = REPORT.search(r[2]); paths[n] = (int(m.group(1)), outcomes(m.group(2))) if m else (0, {})   # (a report without the line: no loop asked for a device)
                 if "pa68 vec: the list " not in r[2] and r[0] == results["interpreter"][0]: wrong.append((n, "path", "the run wrote no report"))
                 wrong += [(n, "path", words) for words in launched(n, r[2], results["interpreter"][1], paths[n]) if r[0] == results["interpreter"][0]]
+                if n in VERIFIED: wrong += [(n, "verify", words) for words in verified(r[2], r[0], paths[n])]   # (V11)
                 if UNKNOWN not in MAY.get(n, ()) and re.search("^pa68 vec: offers .* a rate not known;", r[2], re.M): wrong.append((n, "path", "an operation for which a rate is not known"))
         wrong += self.compared(results) + promised(text, *results["interpreter"][::2]) + apart(text, *results["interpreter"][:2], paths, seed)
         if bodies: wrong += self.notes(text, src, flags, cwd, env); wrong += asked(text, results, paths, {n: self.needs[cwd].get(executable(n, seed) == "opt", {}) for n in paths}); del self.needs[cwd]
@@ -390,6 +399,15 @@ def outcomes(s):
         m = re.match(r"(\d+) (.*)$", part.strip())
         if m: d[m.group(2)] = d.get(m.group(2), 0) + int(m.group(1))
     return d
+
+
+def verified(err, status, path):   # (V11) what is wrong with the word's lines; path: the loops that devices did
+    m = LAST.search(err); wrong = [l[:300] for l in err.split("\n") if l.startswith("pa68 vec: verify: DIFFERENT")]
+    if not m: return wrong + ["no last line of the word verify"]
+    if int(m.group(2)) and not wrong: wrong.append(m.group(0))
+    if status == 0 and int(m.group(1)) < path[1].get(DONE, 0) + path[1].get(MARK, 0): wrong.append("%s; devices did %d loops" % (m.group(0), path[1].get(DONE, 0) + path[1].get(MARK, 0)))
+    with LOCK: SEEN["computations compared (verify)"] += int(m.group(1))
+    return wrong
 
 
 def launched(n, err, ran, path):

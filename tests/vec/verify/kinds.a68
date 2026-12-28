@@ -1,0 +1,16 @@
+COMMENT kinds - (V11) a loop for each width of a result, of one byte to eight, long enough for a device whatever an iteration costs: a value
+  that a device gives wrong is told by its own bits; and between them loops of one iteration, which no device is asked for: what
+  the devices gave of the loop before is not looked at again for them (tests/tools/verify-check.py) COMMENT
+BEGIN
+  INT n = 60000;
+  VEC [1 : n] INT a; FOR i TO n DO a[i] := i OD;
+  INT t := 0; PROC add = (INT x) VOID: t := (t * 31 + x) MOD 1000003;
+  [] BOOL b = DPAR FOR i TO n DO a[i] MOD 3 = 0 OD; FOR i TO n DO add (ABS b[i]) OD;
+  [] SHORT INT s = DPAR FOR i TO n DO SHORTEN (a[i] * 2) OD; FOR i TO n DO add (LENG s[i]) OD;
+  [] SHORT REAL r = DPAR FOR i TO n DO SHORTEN (a[i] * 0.25) OD; FOR i TO n DO add (ENTIER LENG r[i]) OD;
+  [] REAL d = DPAR FOR i TO n DO a[i] * 0.5 OD; FOR i TO n DO add (ENTIER d[i]) OD;
+  [] INT k = DPAR FOR i TO n DO a[i] * a[i] OD; FOR i TO n DO add (k[i]) OD;
+  [] REAL one = DPAR FOR i TO 1 DO a[i] * 0.75 OD; add (ENTIER (one[1] * 4.0));
+  [] BOOL odd = DPAR FOR i TO 1 DO ODD a[i] OD; add (ABS odd[1]);
+  print ((whole (t, 0), newline))
+END

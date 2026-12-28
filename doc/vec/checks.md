@@ -13,10 +13,13 @@ For whoever changes the layer of devices. [Validation](../validation.md) has the
 | `tests/native/learn_test.c` | what a loop learns from its turns (`rt/c/pa68vec_learn.h`): the sum of all is held to the better side's, over tables of true times; and the bounds of its first iterations (`rt/c/pa68par_look.h`) |
 | `tests/native/vecmarks_test.c` | what the layer takes from a launch's marks, over more iterations than a program of the tests has |
 | `tests/native/vec_log_test.c` | that the log has whole lines and its last one |
+| `tests/native/told_test.c` | the lines of [`verify`](verify.md) at the end of a program: once, whichever way it ends, and without waiting for a lock or asking for storage |
+| `tests/native/second_test.c` | the second computation of a loop under `verify`: which iterations, into which row, and that an outer loop's cost has none of its time |
 | `tests/tools/devices-check.py` | attaching, selectors, facts' files, budgets, placement, refusals, lies; the proof of CUDA's call for pages without their contents; no process is left behind, and no driver's library is opened |
 | `tests/tools/vec-check.py` | the programs of `tests/vec` under many records and settings: the output of the reference interpreter, and the report says where the work went |
 | `tests/tools/fork-check.py` | a fork: every child ends, calls no driver, and has no row that lay in shared memory. With `fork_held=yes` in `PA68_VEC_TUNE` the child finds the layer's locks taken |
 | `tests/tools/vecdriver-check.py` | the same as `vec-check.py` with [the stand-ins for the drivers](backends.md#drivers-for-the-tests) |
+| `tests/tools/verify-check.py` | [`verify`](verify.md): right devices, one wrong bit in every launch in turn, the last line at every end, lost devices; and that the word moves no work: the log is the same with it and without |
 | `tests/tools/devtext-check.py` | the texts of loops' bodies, and the profile that a loop's entry carries in the native text |
 | `tests/tools/hand-check.py` | loops and the routines they are handed in objects compiled apart, with `--vec` and without it, and with checks of their own on either side |
 | `tests/native/hand_texts.c` | puts texts of loops and routines together for `devtext-check.py` and `ptxbody-check.py`, and compares the longer record with what was captured, value by value |
@@ -67,6 +70,7 @@ A test of that answer has a first chunk in which such a thing is little, and a `
 | `plans`, `sched` | many computations beside each other, losses, budgets |
 | `split` | divided computations |
 | `bodies`, `late` | loops, on one device and on two, and launches that are given up |
+| `verify` | ends of every kind, results of every width, loops and operations in turn |
 | `devices` | storage that lies on a device and is given to a system call: `home.a68`, `home_waits.a68` |
 | `cpath` | programs through C |
 | `fork` | programs that fork, or whose C library does |

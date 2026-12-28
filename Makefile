@@ -278,7 +278,7 @@ $(RT)/pa68ffi.o: rt/c/pa68ffi.c rt/c/pa68ffinames.h $(RT)/flags | $(RT)
 # level into a function of a higher one, never the other way round (rt/c/pa68simd.c)
 $(RT)/pa68simd.o: rt/c/pa68simd.c $(RT)/flags | $(RT)
 > $(CC) $(PA68_RT_CFLAGS) -O2 -march=x86-64 -mtune=generic -c $< -o $@
-$(RT)/libpa68rt.a: $(RT)/rtcore.c rt/c/pa68desc.c rt/c/pa68entry.c rt/c/pa68native.c rt/c/pa68par.c rt/c/pa68par_look.h rt/c/pa68vec_learn.h rt/c/pa68jit.c rt/c/pa68vec.c rt/c/pa68vec_hand.c rt/c/pa68vec_sim.c rt/c/pa68vec_sched.c rt/c/pa68vecrec.c rt/c/pa68vec_opencl.c rt/c/pa68vec_cuda.c rt/c/pa68vec_kernels.c rt/c/pa68vecverify.c rt/c/pa68rt.h rt/c/pa68tasks.h rt/c/pa68desc.h rt/c/pa68vec.h rt/c/pa68vec_pool.h rt/c/pa68vec_fork.h rt/c/pa68vec_oclc.h $(RT)/pa68ffi.o $(RT)/pa68platform.o $(RT)/pa68simd.o $(RT)/flags
+$(RT)/libpa68rt.a: $(RT)/rtcore.c rt/c/pa68desc.c rt/c/pa68entry.c rt/c/pa68native.c rt/c/pa68par.c rt/c/pa68par_look.h rt/c/pa68vec_learn.h rt/c/pa68jit.c rt/c/pa68vec.c rt/c/pa68vec_hand.c rt/c/pa68vec_sim.c rt/c/pa68vec_sched.c rt/c/pa68vecrec.c rt/c/pa68vec_opencl.c rt/c/pa68vec_cuda.c rt/c/pa68vec_kernels.c rt/c/pa68vecverify.c rt/c/pa68rt.h rt/c/pa68tasks.h rt/c/pa68desc.h rt/c/pa68vec.h rt/c/pa68veclist.h rt/c/pa68vec_told.h rt/c/pa68vec_look.h rt/c/pa68vec_look_loops.h rt/c/pa68vec_pool.h rt/c/pa68vec_fork.h rt/c/pa68vec_oclc.h $(RT)/pa68ffi.o $(RT)/pa68platform.o $(RT)/pa68simd.o $(RT)/flags
 > $(CC) $(PA68_RT_CFLAGS) -c $< -o $(RT)/rtcore.o
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68desc.c -o $(RT)/pa68desc.o
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68entry.c -o $(RT)/pa68entry.o
@@ -2162,6 +2162,11 @@ check-vec: runtime $(S0)/pa68run $(S0)/pa68i $(S0)/pa68ir $(RT)/hand_texts $(RT)
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c tests/native/vechook_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/vechook_test
 > PA68_VEC=sim:tests/vec/records/resident.rec PA68_VEC_TUNE=attach=wait PA68_VEC_CACHE=off PA68_DEVICES=/nonexistent $(RT)/vechook_test
 > python3 tests/tools/devices-check.py --build $(S0) --fake $(RT)/fake/opencl:$(RT)/fake/cuda --jobs 8
+# (V11) the word `verify': what a program says of it at its end, whichever way it ends, by the runtime alone; and programs whose devices are right, wrong by
+# one bit, or lost: every computation of a device is compared, every wrong value told and none of it in an output, and the word moves no work
+> $(CC) $(PA68_RT_CFLAGS) -I rt/c tests/native/told_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/told_test && PA68_VEC=verify $(RT)/told_test
+> $(CC) $(PA68_RT_CFLAGS) -I rt/c tests/native/second_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/second_test && for w in 1 2 4 16; do PA68_WORKERS=$$w timeout 60 $(RT)/second_test || exit 1; done
+> python3 tests/tools/verify-check.py --build $(S0) --fake $(RT)/fake/opencl:$(RT)/fake/cuda --jobs 8
 # (X289) a fork in a program that has devices: the child ends, computes with the host alone, and has no row that lay in shared memory; the parent does not notice
 > python3 tests/tools/fork-check.py --build $(S0) --fake $(RT)/fake/opencl:$(RT)/fake/cuda --jobs 8
 # (X176a) the OpenCL backend through the driver double (tests/native/fakeocl.c, found before the system's ICD loader):

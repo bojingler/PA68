@@ -96,6 +96,7 @@ static int ready; static long at_alloc = -1, alloc_from = -1, at_first_kernel = 
 static int other_device, windows, no_device, no_fp64, build_fail, arith, wrong_int, lazy;
 static int body_build_fail, body_build_nomem; static long slow_build_ms;   /* (V7c) a body's text refused; no memory for its build; a build that takes so long */
 static long most_items;   /* (V8a) */
+static long at_wrong = -1;   /* (V11) the K-th kernel gives another value for the middle one of its results: its last bit */
 static long most_queries = -1, n_queries;   /* (X281) */
 static long most_made = -1, n_made, most_held = -1, held, at_read = -1, n_read, at_fill = -1, n_fill, at_write = -1, n_write, at_flush = -1, n_flush, flushes = 1, no_pinned, slow_us, slow_fill, late_transfers;   /* (V9a) */
 static long n_alloc, n_kernel;
@@ -110,7 +111,7 @@ static void read_env(void) {
     if (!strcmp(w, "other_device")) other_device = 1; else if (!strcmp(w, "windows")) windows = 1; else if (!strcmp(w, "no_device")) no_device = 1; else if (!strcmp(w, "no_fp64")) no_fp64 = 1; else if (!strcmp(w, "build_fail")) build_fail = 1;
     else if (!strcmp(w, "arith")) arith = 1; else if (!strcmp(w, "no_pinned")) no_pinned = 1; else if (!strcmp(w, "wrong_int")) wrong_int = 1; else if (!strcmp(w, "lazy")) lazy = 1;
     else if (!strcmp(w, "alloc")) at_alloc = k; else if (!strcmp(w, "alloc_from")) alloc_from = k; else if (!strcmp(w, "first_kernel")) at_first_kernel = k;
-    else if (!strcmp(w, "broken")) at_broken = k; else if (!strcmp(w, "late")) at_late = k;
+    else if (!strcmp(w, "wrong")) at_wrong = k; else if (!strcmp(w, "broken")) at_broken = k; else if (!strcmp(w, "late")) at_late = k;
     else if (!strcmp(w, "body_build_fail")) body_build_fail = 1; else if (!strcmp(w, "slow_build")) slow_build_ms = k;
     else if (!strcmp(w, "body_build_nomem")) body_build_nomem = 1; else if (!strcmp(w, "grid")) most_items = k; else if (!strcmp(w, "held")) most_held = k; else if (!strcmp(w, "made")) most_made = k; else if (!strcmp(w, "queries")) most_queries = k; else if (!strcmp(w, "read")) at_read = k;
     else if (!strcmp(w, "fill")) at_fill = k; else if (!strcmp(w, "write")) at_write = k; else if (!strcmp(w, "flush")) at_flush = k; else if (!strcmp(w, "flushes")) flushes = k; else if (!strcmp(w, "slow")) slow_us = k; else if (!strcmp(w, "slow_fill")) slow_fill = k; else if (!strcmp(w, "late_transfers")) late_transfers = 1;
@@ -130,7 +131,7 @@ enum { C_FILL, C_KERNEL, C_READ, C_MARK, C_WRITE };
 typedef struct cmd {
   struct cmd *next; int kind; cl_int st;               /* st: what its event ends with (3: never) */
   long launch; event *ev; event **wait; cl_uint nwait;
-  mem *m[5]; int nm; size_t off, n, plen; unsigned char pat[16]; void *dst; const void *src; kernel *k;
+  mem *m[5]; int nm; size_t off, n, plen; unsigned char pat[16]; void *dst; const void *src; kernel *k; int wrong;
 } cmd;
 typedef struct queue {
   int refs, stuck, busy, gone, thread; double kernel_until;   /* stuck: a kernel that never ends stands in it; kernel_until (lazy): its last kernel is seen ended from then on */
@@ -165,6 +166,7 @@ static void give_event(void **out, cl_int status) { if (out) *out = new_event(st
 static void strict(const char *what);
 /* ---- the queues' threads (all under LOCK but where a command runs) ---- */
 static void execute(kernel *x);
+static void spoil(kernel *x);
 static void unref_event(event *e) { if (--e->refs == 0) free(e); }
 static void *serve(void *x) {
   queue *q = x; LOCK;
@@ -180,7 +182,7 @@ static void *serve(void *x) {
     if (c->kind == C_FILL && c->plen == 16 && slow_fill > 0) usleep((useconds_t)slow_fill);
     if (c->st == 0) switch (c->kind) {
       case C_FILL: for (size_t i = 0; i < c->n; i += c->plen) memcpy(c->m[0]->p + c->off + i, c->pat, c->plen); break;
-      case C_KERNEL: execute(c->k); break;
+      case C_KERNEL: execute(c->k); if (c->wrong) spoil(c->k); break;
       case C_READ: memcpy(c->dst, c->m[0]->p + c->off, c->n); break;
       case C_WRITE: memcpy(c->m[0]->p + c->off, c->src, c->n); break;
       default: break;
@@ -533,6 +535,24 @@ static void execute(kernel *x) {
   }
 }
 /* the buffer arguments of each kernel (by its number in names[]); a NULL buffer only where the kernel takes none */
+static int64_t body_bytes(const char *t) {   /* (V11) the bytes of a body's result, by the type that its text stores (a launch's buffer may be longer than its results) */
+  static const struct { const char *name; int n; } types[] = { { "uchar", 1 }, { "char", 1 }, { "ushort", 2 }, { "short", 2 }, { "uint", 4 }, { "int", 4 }, { "float", 4 }, { "ulong", 8 }, { "long", 8 }, { "double", 8 } };
+  static const char head[] = "\n  PA_STORE("; const char *p = t ? strstr(t, head) : NULL; if (!p) return 8;
+  p += sizeof head - 1; for (size_t k = 0; k < sizeof types / sizeof *types; k++) { size_t n = strlen(types[k].name); if (!strncmp(p, types[k].name, n) && p[n] == ',') return types[k].n; }
+  return 8;
+}
+static void spoil(kernel *x) {   /* (V11) wrong:K */
+  int64_t from, to, es = 8; mem *r;
+  switch (x->which) {
+    case 0: case 1: r = ARG(mem *, 4); from = ARG(int64_t, 5); to = ARG(int64_t, 6); break;
+    case 2: r = ARG(mem *, 1); from = ARG(int64_t, 2); to = ARG(int64_t, 3); break;
+    case 3: r = ARG(mem *, 2); from = ARG(int64_t, 3); to = ARG(int64_t, 4); break;
+    case 4: case 5: r = ARG(mem *, 4); from = 0; to = (int64_t)1 << ARG(int, 3); break;
+    case 8: r = ARG(mem *, 2); from = 0; to = ARG(int64_t, 6) - ARG(int64_t, 5) + 1; es = body_bytes(x->prog ? x->prog->text : NULL); break;
+    default: return;
+  }
+  r->p[(from + (to - from) / 2) * es] ^= 1;
+}
 static int buffers_of(kernel *x, mem **out) {
   static const signed char bufs[9][5] = { { 1, 2, 4, 8, -1 }, { 1, 2, 4, 8, -1 }, { 0, 1, -1 }, { 1, 2, 5, -1 }, { 0, 4, 7, -1 }, { 0, 4, 7, -1 }, { 1, 2, 3, -1 }, { 1, -1 },
                                           { 0, 1, 2, 3, 4 } };
@@ -552,10 +572,10 @@ cl_int clEnqueueNDRangeKernel(void *qu, void *k, cl_uint dims, const size_t *off
   if (x->which == 8 && most_items > 0 && x->global > (size_t)most_items) x->global = (size_t)most_items;   /* (V8a) */
   long c = ++n_kernel;
   if (hit(at_first_kernel, c)) { UNLOCK; return CL_MEM_OBJECT_ALLOCATION_FAILURE; }
-  int late = hit(at_late, c);
+  int late = hit(at_late, c), wrong = hit(at_wrong, c);
   cmd *o = enqueue(q, C_KERNEL, late ? 3 : hit(at_broken, c) ? -9999 : 0, nw, wl, ev);
   if (late) { q->stuck = 1; stuck_any = 1; }   /* (queued, for ever, and what stands behind it) */
-  o->k = malloc(sizeof *o->k); *o->k = *x;   /* (its arguments as they are now) */
+  o->k = malloc(sizeof *o->k); *o->k = *x; o->wrong = wrong;   /* (its arguments as they are now) */
   for (int i = 0; i < nm; i++) names_buffer(o, q, m[i], names[x->which]);
   if (lazy) q->kernel_until = fnow() + 0.002;
   UNLOCK; return CL_SUCCESS;

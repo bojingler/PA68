@@ -187,6 +187,9 @@ C (`pa68cc`) a device reaches the rows only by copies, and the reference interpr
 - A list of devices is `none` or items separated by commas: `cuda`, `opencl`, `sim:FILE` (simulated devices of a
   record file, for tests), each with selectors behind colons: an ordinal, `gpu`, `cpu`, a prefix of the device's UUID,
   or its name (`cuda:0`, `opencl:gpu`).
+- With the word `verify` beside a device (`PA68_VEC=cuda,verify`) the processor does again what the device has done and
+  compares every bit. The program takes the processor's result where they differ, and says at its end how many
+  computations were compared and how many differed. `PA68_VEC=verify` alone attaches no device, and compares nothing.
 - `pa68c --vec=LIST` (and the wrappers `pa68nc`, `pa68cc`, which hand it on) records the list in the executable;
   `PA68_VEC=LIST` overrides it when the program runs, `PA68_VEC=none` attaches nothing. The session takes `--vec` on
   its own command line (`pa68i --native --vec=cuda`).
@@ -209,6 +212,9 @@ PA68_VEC=none ./prog                            # the same program on the proces
 
 - Run it with `PA68_VEC=none` and with the devices: the outputs must agree byte for byte. A difference is a defect of
   PA/68, never a property of the device.
+- When a result is doubtful, run it once with `PA68_VEC=cuda,verify`: the last line on the standard error is
+  `pa68 vec: verify: N computations compared, K different`. N must be above 0, and a line that begins with `INCOMPLETE`
+  has not checked everything.
 - Whether a device did the work shows only in the time and in the report (`offers N: K done on a device`): a test that
   something runs on a device reads the report, with rows long enough that the model gives them to the device.
 - With nothing attached an operation of `ROWS` pays a load and a branch for the offer; time a program with and

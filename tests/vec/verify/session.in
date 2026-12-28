@@ -1,0 +1,7 @@
+COMMENT (V11) an input that ends while the pool computes its loop a second time for the word verify: a thread of a C library calls a routine of the program's then, the wait at the loop's end serves the call, and the routine fails, or stops.  What was noted of the loop goes with it, and the loops of the next inputs are compared COMMENT
+PR link "pa68calls" PR
+INT n = 2000, m = 50000; VEC [1 : m] REAL v; FOR i TO m DO v[i] := i OD; [] REAL a = DPAR FOR i TO m DO v[i] OD; PROC loops = (INT turns, long) INT: BEGIN INT wrong := 0; TO turns DO [] REAL r = DPAR FOR i TO n DO REAL s := a[i]; TO (i = n | long | 4) DO s := s * 0.5 + 1.0 OD; s OD; (r[1] /= 1.9375 OR ABS (r[n] - 2.0) > 1.0e+3 | wrong +:= 1) OD; wrong END; print ((whole (loops (3, 4), 0), " loops wrong", newline))
+BEGIN PROC durable = (PROC (INT) INT h) FOREIGN: NEST PA68 "callback" PENDING -1; PROC (FOREIGN, INT, INT, INT) INT calls_begin = NEST C "calls_begin"; INT k := 0; VOID (calls_begin (durable ((INT x) INT: (k := 1 OVER k; x)), 1, 1, 0)); VOID (loops (8, 4000000)); print (("not here", newline)) END
+print ((whole (loops (3, 4), 0), " loops wrong", newline))
+BEGIN PROC durable = (PROC (INT) INT h) FOREIGN: NEST PA68 "callback" PENDING -1; PROC (FOREIGN, INT, INT, INT) INT calls_begin = NEST C "calls_begin"; VOID (calls_begin (durable ((INT x) INT: (GOTO stop; x)), 1, 1, 0)); VOID (loops (8, 4000000)); print (("not here", newline)) END
+print ((whole (loops (3, 4), 0), " loops wrong", newline))

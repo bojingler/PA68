@@ -414,7 +414,9 @@ The simulated devices have the following too:
   `split` and `loops` of `PA68_VEC_TUNE`;
 - `PA68_VEC_SITES`, and the table of §6.4c.
 
-The word `verify` is recognised and does nothing yet.
+`verify` compares the operations of the library and the bodies of loops.
+
+The reference interpreter attaches no device. It makes no check, and writes no line.
 
 #### Several devices
 

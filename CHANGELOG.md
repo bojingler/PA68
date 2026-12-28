@@ -7,6 +7,9 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-28
 
+- **V11b**: with the word `verify` in the list of devices (`PA68_VEC=cuda,verify`) the processor does again whatever a device has done,
+  and compares every bit before the program has the result. Where they differ the program takes the processor's result and the device is
+  not used again. A line tells each difference, and the last line of the run how many computations were compared, also where there were none.
 - **X289**: a program with devices attached may fork. The child ends (with a simulated device it waited for good) and computes with the
   processor alone. It has no row that lay in a device's shared memory, and ends with a message where it touches one. Until now the
   simulated device's rows were shared with the parent, so that each saw what the other wrote.

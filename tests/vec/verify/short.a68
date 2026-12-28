@@ -1,0 +1,18 @@
+COMMENT short - (V11) maps, sums and loops over rows of one stretch of the comparison each, in VEC storage and in the heap: what the host compares with lies on the device alone until
+  it is read for that, and a device that is lost behind the last thing it was asked for is no difference (tests/tools/verify-check.py) COMMENT
+PR check overflow PR
+ACCESS ROWS, PARALLEL
+BEGIN
+  INT n = 1500;
+  VEC [1 : n] REAL a, b; VEC [1 : n] INT k; FOR i TO n DO a[i] := i * 0.5; b[i] := n - i; k[i] := i OD;
+  PROC total = ([] REAL r) REAL: BEGIN REAL t := 0.0; FOR i FROM LWB r TO UPB r DO t +:= r[i] OD; t END;
+  INT ks := 0; REAL first := 0.0;
+  TO 6 DO VEC [1 : n] REAL x := a + b; first +:= x[1] OD;   { behind these the rows that the host has not touched lie in granules of their own }
+  VEC [1 : n] REAL c := a + b; [] REAL d = DPAR FOR i TO n DO a[i] * 3.0 OD;
+  VEC [1 : n] REAL e := c * 2.0; [] REAL f = DPAR FOR i TO n DO c[i] - e[i] OD;
+  [] INT m = DPAR FOR i TO n DO k[i] * 7 OD; REAL s = sum_real (c); REAL u = sum_real (e);
+  [] REAL g = DPAR FOR i TO n DO (ODD k[i] | b[i] | a[i]) OD;
+  FOR i TO n DO ks +:= m[i] OD;
+  print ((fixed (total (c), 0, 1), " ", fixed (total (d), 0, 1), " ", fixed (total (e), 0, 1), " ", fixed (total (f), 0, 1), " ", whole (ks, 0), newline,
+          fixed (s, 0, 1), " ", fixed (u, 0, 1), " ", fixed (total (g), 0, 1), " ", fixed (first, 0, 1), newline))
+END

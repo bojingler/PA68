@@ -31,7 +31,7 @@ CHILD = "pa68 vec: this process is the child of a fork: it has computed with the
 ALONE = "pa68: error F-implementation: the child of a fork needs a thread of the process that made it"
 NOROW = "pa68: error F-resource-exhaustion: this row lies in a device's memory, which the child of a fork does not have: copy it before the fork into a row that is no VEC row, or run the program with PA68_VEC=none"
 # through C every row lies in the heap, and so does a short one
-SHARED = {"shared", "on the device from the beginning", "two devices", "cuda", "both libraries"}   # (of `lists': there VEC rows, and what is made of them, lie in shared memory; the others compute by copies)
+SHARED = {"shared", "shared, verify", "cuda, verify", "on the device from the beginning", "two devices", "cuda", "both libraries"}   # (of `lists': there VEC rows, and what is made of them, lie in shared memory; the others compute by copies)
 FORKS = r'''
 #include <pthread.h>
 #include <stdint.h>
@@ -118,12 +118,13 @@ def same(where, p, want):
 
 def lists(b):
     s = lambda r, **k: "sim:" + (b.record(r, **k) if k else os.path.join(RECORDS, r + ".rec"))
-    return [("shared", s("body")), ("on the device from the beginning", s("body", sim_resident="device")), ("copies", s("body_oclc_copies")), ("two devices", s("body_two")), ("cuda", "cuda"), ("cuda by copies", "cuda:copies"), ("opencl", "opencl"), ("both libraries", "cuda,opencl")]
+    return [("shared", s("body")), ("shared, verify", s("body") + ",verify"), ("cuda, verify", "cuda,verify"), ("on the device from the beginning", s("body", sim_resident="device")), ("copies", s("body_oclc_copies")), ("two devices", s("body_two")), ("cuda", "cuda"), ("cuda by copies", "cuda:copies"), ("opencl", "opencl"), ("both libraries", "cuda,opencl")]
 def ends_jobs(b, items=None):
     def one(how, l, way, path, w):
         where = "ends: way %s (%s), %s, %s workers" % (way, path, how, w); p = b.run("ends", path, l, way + "\n", {"PA68_WORKERS": w, "PA68_VEC_VERBOSE": "1"}, "offload=always" + (",fork_held=yes" if w == "4" else ""))
         if not same(where, p, b.want("ends", path, way + "\n", w)): return
-        n = p.stderr.split("\n").count(CHILD)
+        n = p.stderr.split("\n").count(CHILD); lines = [x for x in p.stderr.split("\n") if x.startswith("pa68 vec: verify:")]
+        if len(lines) != ("verify" in l) or lines and not lines[0].endswith(" compared, 0 different"): fail("%s: the word's lines: %r" % (where, lines))   # (V11)
         if n != (2 if way == "6" else 0 if way == "0" else 1): fail("%s: the child says %d times that it has no device" % (where, n))
     return [lambda j=(how, l, way, path, w): one(*j) for how, l in items or lists(b) for way in "123456" for path in ("native", "c") for w in ("1", "4")]
 def gone(where, p, want, shared):   # the child ended where it touched a row in shared memory, and the parent is right; or, where there is none, all is as without a device
@@ -210,6 +211,8 @@ def callback_jobs(b):
         end = "the parent: 0 loops wrong, the child has ended with %d, called"; lone, lost = ALONE in p.stderr, NOROW in p.stderr
         if p.returncode != 0 or not (p.stdout.split("\n") == ["the child: 0 loops wrong", end % 0, ""] or p.stdout == end % (70 * 256) + "\n" and lone or p.stdout == end % (71 * 256) + "\n" and lost): fail("%s: status %s, %r, %s" % (where, p.returncode, p.stdout, p.stderr[-300:]))
         elif not lone: went.append(where)   # (it came out of the loop's join)
+        lines = [x for x in p.stderr.split("\n") if x.startswith("pa68 vec: verify:")]
+        if len(lines) != ("verify" in l) or lines and not lines[0].endswith(" compared, 0 different"): fail("%s: the word's lines: %r" % (where, lines))   # (V11: the parent's alone)
         if not tune.endswith("margin=1e9") and loops_done(p.stderr) < 2: fail("%s: no loop but the first was a device's" % where)
     jobs = [(how, l, us, w, t) for how, l in lists(b) for w, times in (("1", ("2000",)), ("4", ("1000", "5000", "14000"))) for us in times for t in ("offload=always,loops=divided", "offload=model,margin=1e-9", "offload=model,margin=1e9")]
     within = [(how, l, us, "4", "offload=always", "0", "2") for how, l in lists(b) for us in ("1000", "5000")]   # (the host's iterations of a loop are under way)

@@ -87,6 +87,8 @@
      home:K           (V8a) the K-th copy home (cuMemcpyDtoH) answers CUDA_ERROR_ECC_UNCORRECTABLE, and every later call too
      late:K           the K-th kernel never ends (what is queued behind it neither; whatever waits for its stream never returns)
      arith            a binary64 quotient is one unit in the last place off for every eighth element
+     wrong:K          (V11) the K-th kernel gives another value for the middle one of its results: its last bit
+     home_ended:K     (V11) the K-th copy home ends well, and behind it the device is lost: every later call tells of it, and what lay on the device alone is gone
      advise:K         cuMemAdvise refuses (CUDA_ERROR_NOT_SUPPORTED)
    (X176e) Managed memory as the 4090 keeps it (doc/vec/backends.md, "The CUDA backend"): a managed block is a shared
    memory object seen twice, the program's view (the address handed out) and the device's (where the kernels read and
@@ -133,6 +135,7 @@ static void own_process(const char *name) {
 #define UNLOCK pthread_mutex_unlock(&mu)
 
 static int ready; static long at_alloc = -1, alloc_from = -1, at_launch = -1, at_sticky = -1, at_ecc = -1, at_late = -1, at_slow = -1, alloc_first = -1, launch_first = -1, at_advise = -1;
+static long at_wrong = -1, at_home_ended = -1;   /* (V11) */
 static int no_device, no_managed, ptx_fail, arith, two_devices, windows, coherent;
 static long most_queries = -1, n_queries;   /* (X281) */
 static int body_build_fail, body_build_nomem, body_load_nomem, body_build_lost; static long slow_build_ms, at_slow_run = -1;   /* (V7d) */
@@ -155,7 +158,7 @@ static void read_env(void) {
     memcpy(w, e, n); w[n] = 0; e += n; if (*e == ',') e++;
     char *c = strchr(w, ':'); long k = 0; if (c) { *c = 0; k = atol(c + 1); }
     if (!strcmp(w, "no_device")) no_device = 1; else if (!strcmp(w, "two_devices")) two_devices = 1; else if (!strcmp(w, "windows")) windows = 1; else if (!strcmp(w, "no_managed")) no_managed = 1; else if (!strcmp(w, "ptx_fail")) ptx_fail = 1;
-    else if (!strcmp(w, "arith")) arith = 1;
+    else if (!strcmp(w, "arith")) arith = 1; else if (!strcmp(w, "wrong")) at_wrong = k; else if (!strcmp(w, "home_ended")) at_home_ended = k;
     else if (!strcmp(w, "body_build_fail")) body_build_fail = 1; else if (!strcmp(w, "body_build_nomem")) body_build_nomem = 1;
     else if (!strcmp(w, "body_load_nomem")) body_load_nomem = 1; else if (!strcmp(w, "slow")) at_slow_run = k;
     else if (!strcmp(w, "body_build_lost")) body_build_lost = 1; else if (!strcmp(w, "slow_build")) slow_build_ms = k;
@@ -283,7 +286,7 @@ typedef struct function function;
 typedef struct op {
   struct op *next; int kind;
   function *f; uint64_t vals[PX_PARAMS]; int fate;             /* a kernel: its arguments' values, what becomes of it */
-  unsigned blocks, threads;                            /* (V7d) and its grid */
+  unsigned blocks, threads; int wrong;                 /* (V7d) and its grid; (V11) */
   event *e; long gen;                                  /* an event recorded, or waited for (its generation) */
   void *dst; void *src; size_t n;                      /* a copy (src owned by the op where staged) */
 } op;
@@ -342,6 +345,7 @@ static void *run_stream(void *x) {
         for (int i = 0; i < 8; i++) args[i] = &dv[i];
         UNLOCK; execute(o->f, args); LOCK;
         uintptr_t op_p[4]; size_t op_n[4]; int op_w[4], no = operands(fname(o->f), o->vals, op_p, op_n, op_w);
+        if (o->wrong && no > 0) ((char *)device_view(op_p[no - 1]))[op_n[no - 1] / 16 * 8] ^= 1;   /* (V11: the last is what it writes) */
         for (int i = 0; i < no; i++) device_takes(op_p[i], op_n[i], op_w[i]);
         if (late_renew[s->dev].n) { memset((void *)(device_view(late_renew[s->dev].p) + late_renew[s->dev].n / 2 / 4096 * 4096), 0xd7, 4096); late_renew[s->dev].n = 0; }   /* (V9e) */
       }
@@ -553,6 +557,7 @@ static void run_body(op *o) {   /* (under LOCK) */
   UNLOCK; int fine = px_run(&own, o->vals, o->blocks, o->threads, rd, nrd, wr, 3, head);
   if (!fine) { char b[300]; snprintf(b, sizeof b, "the PTX of a body, %s", own.why); strict_text(b); }
   LOCK;
+  if (o->wrong) ((char *)device_view(res))[n / 2 * t->result_bytes] ^= 1;   /* (V11) */
   for (int k = 1; k < nrd - 1; k++) device_takes(rd[k].p, rd[k].n, 0);
   device_takes(wr[0].p, wr[0].n, 1);
   free(rd);
@@ -613,8 +618,9 @@ static void lie_of_marks(void *d, size_t n, int of_head) {
 }
 CUresult cuMemcpyDtoH_v2(void *d, CUdeviceptr s, size_t n) {   /* (the legacy stream: it waits for no other stream: measured) */
   NEEDS_CONTEXT;
-  LOCK; read_env(); inside("copy home", "DtoH", 1, (uintptr_t)s, n, K_DEV | K_MANAGED); if (hit(at_home, ++n_home)) { lose(); sticky = ECC; } CUresult r = sticky; UNLOCK;
+  LOCK; read_env(); inside("copy home", "DtoH", 1, (uintptr_t)s, n, K_DEV | K_MANAGED); const long nth = ++n_home; if (hit(at_home, nth)) { lose(); sticky = ECC; } CUresult r = sticky; UNLOCK;
   if (!r) memcpy(d, (void *)(uintptr_t)s, n);
+  if (!r && hit(at_home_ended, nth)) { LOCK; lose(); sticky = ECC; UNLOCK; }   /* (V11) */
   if (!r && lie > 0) for (int i = 0; i < 64; i++) if (marks_at[i] && (s == marks_at[i] || s == marks_at[i] + 16)) { lie_of_marks(d, n, s == marks_at[i]); break; }
   return r;
 }
@@ -817,7 +823,7 @@ CUresult cuLaunchKernel(void *fp, unsigned gx, unsigned gy, unsigned gz, unsigne
   for (int i = 0; i < na; i++) if (z[i] == 8 && !(f->m->body && i == 4)) for (int j = 0; j < 64; j++) if (marks_at[j]) { CUdeviceptr v; memcpy(&v, args[i], 8); if (v == marks_at[j]) marks_at[j] = 0; }
   long k = ++n_kernel;
   o->fate = hit(at_late, k) ? FATE_STUCK : hit(at_sticky, k) ? FATE_STICKY : hit(at_ecc, k) ? FATE_ECC : hit(at_slow, k) ? FATE_SLOW_ECC : hit(at_untold, k) ? FATE_UNTOLD_ECC : hit(at_taking, k) ? FATE_TAKING_ECC : hit(at_ended, k) ? FATE_ENDED_ECC : hit(at_slow_run, k) ? FATE_SLOW : FATE_RUN;
-  enqueue(s, o); s->kernel = 1;
+  o->wrong = hit(at_wrong, k); enqueue(s, o); s->kernel = 1;
   UNLOCK;
   return OK;
 }

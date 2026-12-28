@@ -1,0 +1,18 @@
+COMMENT cancel - (V11) a loop that a device has computed is computed again for the word verify when the first unit fails: that one waits until the
+  scheduler's log, the file log beside the program, says that the second computation runs (tests/tools/verify-check.py).  The loop's task is cancelled in the
+  middle of it, nothing is compared, and the program ends with the unit's failure COMMENT
+BEGIN
+  PURE PROC ([] INT8) INT32 c_system = NEST PURE C "system";
+  INT n = 200000;
+  STRING command = "grep -qs verify-runs.now=[0-9]*.by=1$ log";
+  PURE PROC waited = (INT most) INT:
+    BEGIN [1 : UPB command + 1] INT8 b; FOR i TO UPB command DO b[i] := SHORTEN SHORTEN SHORTEN ABS command[i] OD; b[UPB b] := SHORTEN SHORTEN SHORTEN 0;
+          INT k := 0; WHILE k < most AND c_system (b) /= SHORT 0 DO k +:= 1 OD; k
+    END;
+  STRUCT (INT k, REAL t) x = DPAR
+    ((INT k = waited (20000); k OVER (k - k)),
+     (REAL t := 0.0; VEC [1 : n] REAL a; FOR i TO n DO a[i] := i OD;
+      [] REAL r = DPAR FOR i TO n DO REAL s := a[i]; TO 3000 DO s := s * 0.999 + 1.0 OD; s OD;
+      FOR i TO n DO t +:= r[i] OD; t));
+  print ((fixed (t OF x, 0, 1), newline))
+END

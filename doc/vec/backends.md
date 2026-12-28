@@ -364,7 +364,7 @@ and with a granule that is split.
 ### What can be asked of them
 
 `PA68_FAKE_DRIVER` makes them do what real drivers do now and then: no device, no binary64, refused memory, a kernel
-that fails or never ends, wrong arithmetic, a lost device.
+that fails or never ends, wrong arithmetic, one wrong bit in a kernel's results, a lost device.
 
 They can also run a loop's body over few work-items, so that each has many iterations.
 

@@ -322,6 +322,7 @@ struct pa_group {
   int64_t cap;                 /* (X159) the room of the task tables: a loop's chunks are split while there is some */
   int64_t used, next;          /* (X273, under mu; but split_at looks at `used` without it, before it makes a chunk: join_group decides) the entries of the tables in use; where the next look for one whose task has ended begins (join_group) */
   int lost;                    /* (X273) in the child of a fork: its tasks but the first are of threads that are not there (fork_child) */
+  int again;                   /* (V11) whoever joins it can compute it again: in such a child the join gives it up, and says so in `lost`, where only another thread could end it */
   int home;                    /* (X159) the worker of its creator, which joins it: where chunks split from its chunks are queued */
   _Atomic int64_t done;        /* how many of them have completed */
   _Atomic int64_t failed;      /* the least failing child index so far, 0: none (written under mu) */
@@ -759,6 +760,7 @@ static pa_failure *new_failure(int status, const char *text, const char *note) {
 static void free_failure(pa_failure *f) { if (f) { free(f->text); free(f); } }
 /* raises f in the current context: recorded in the running task, which unwinds; or the program ends (8.8) */
 static int session = 0;   /* a JIT session (X6b): a failure of the main thread ends the input, not the process (pa_x_jit_load runs the entry under pa_stop_jb) */
+#include "pa68vec_told.h"   /* (V11) what the word `verify` tells at the end */
 void pa_x_session_begin(void) { session = 1; }
 static void calls_at_an_end(int status);   /* (F6b-2, with the fibers) */
 uint8_t pa_native_collects = 0;   /* (V7b, the review's F7) set where native code runs and collects: a natively compiled program's
@@ -2456,6 +2458,7 @@ static pa_failure *join(pa_group *g) {
   while (atomic_load(&g->done) != g->ntasks) {
     if (atomic_load(&g->failed) != 0) { lock(); fix_outcome(g); unlock(); }
     pa_task *t = find_for(g, me);
+    if (!t && is_child && g->again) { g->lost = 1; break; }
     if (!t) t = sleep_at(me, g, NULL, me, 0);
     if (t) run_popped(t); else cb_serve_at_wait();   /* (X215d) the user task waits: requests of callbacks are served */
   }
@@ -2522,7 +2525,7 @@ static pa_task *chunk_task(pa_group *g, const pa_dpar_for_args *a, int kind, int
 static void dpar_for_here(pa_dpar_for_args *a), dpar_for_offered(pa_dpar_for_args *a, const void *dev, void *row, const void *desc);
 void pa_x_dpar_for(const pa_dpar_for_args *a) { dpar_for_here((pa_dpar_for_args *)a); }   /* (a is not written) */
 #define PA_VEC_TURN_ROOM 160     /* (V8h; rt/c/pa68vec.h) what the layer keeps of a loop until its join has ended; its first word: whether it wants to hear of that, 1 where a device had the rest (or gave it all back); its second when it is asked: the clock then */
-extern int pa_x_vec_body(void *args, const void *dev, int64_t done, double ns_each, void *row, const void *desc, int64_t **marks, int64_t *count, void *turn) __attribute__((weak));   /* (V7b) the layer, where a program has it */
+extern int pa_x_vec_body(void *args, const void *dev, int64_t done, double ns_each, void *row, const void *desc, int64_t **marks, int64_t *count, void *turn, void **given) __attribute__((weak));   /* (V7b) the layer, where a program has it */
 extern void pa_x_vec_turn(void *turn, int64_t from, int64_t to, int64_t stood, int ok) __attribute__((weak));
 extern void pa_x_vec_left(void) __attribute__((weak));   /* the main thread's loops are left without that */
 #define PA_VECBODY_PARTS 3       /* (rt/c/pa68vec.h) an entry whose texts are put together first */
@@ -2609,12 +2612,48 @@ static void rest_alone(pa_group *g, const pa_dpar_for_args *a, int64_t done, int
   }
   joined(f);
 }
+/* (V11) the word `verify`: the iterations that devices have given of the loop (the layer knows which) computed again, as any loop is, into a row that nobody else sees, and compared by the
+   layer (rt/c/pa68vec_look_loops.h).  It stands behind the end of the loop's turn, which it is no part of, and before the loop's outcome is told: f, its failure at the iteration `failed`, NULL
+   none.  Everything before that one is looked at, for a device may have given a value where the program fails.  Yields the loop's failure */
+extern void pa_x_vec_second_asked(const void *given, int64_t *from, int64_t *to) __attribute__((weak));
+extern void *pa_x_vec_second_room(size_t bytes) __attribute__((weak));
+extern void pa_x_vec_second_runs(void *given, int by) __attribute__((weak));
+extern void pa_x_vec_second_end(void *given) __attribute__((weak));
+extern int pa_x_vec_second(void *given, pa_dpar_for_args *a, void *row, const void *desc, const char *host, int64_t failed, int64_t to) __attribute__((weak));
+static __attribute__((noinline)) pa_failure *loop_second(void *given, pa_dpar_for_args *a, void *row, const void *desc, int64_t failed, pa_failure *f) {
+  int64_t from, to; if (stops(pa_cur_task)) return f;
+  pa_x_vec_second_asked(given, &from, &to);
+  if (f && failed <= to) to = failed - 1;
+  if (to < from) return f;
+  const int64_t t0 = mem_now(), stood = stood_still;
+  char *host = pa_x_vec_second_room((size_t)(to * a->es)); pa_dpar_for_args again = *a; again.count = to; if (host) again.results = host;   /* (the pages before its first iteration are never touched) */
+  pa_x_vec_second_runs(given, 1);
+  pa_group *g = new_group("DPAR FOR", a->node, to, 1); g->task_first[0] = from; g->again = 1; atomic_fetch_add(&g->refs, 1);
+  int64_t begun = work_now(); pa_task *first = chunk_task(g, &again, nworkers > 1 ? 3 : 2, 0, from, to);
+  run_task(first);
+  int64_t done = first->last;
+  if (done < to && atomic_load(&g->failed) == 0 && !stops(pa_cur_task)) cut_rest(g, &again, NULL, done, done - from + 1, work_now() - begun);
+  pa_failure *h = join(g);
+  if (g->lost) {   /* (X289: this is the child of a fork that was made in the join, and what other threads had begun does not come: all of it once more, by this one) */
+    free_failure(h); release_group(g); g = new_group("DPAR FOR", a->node, to, 1); g->task_first[0] = from; atomic_fetch_add(&g->refs, 1);
+    run_task(chunk_task(g, &again, 2, 0, from, to)); h = join(g);
+  }
+  int64_t at = h ? atomic_load(&g->failed) : 0; release_group(g);
+  pa_x_vec_second_runs(given, -1);
+  int r = stops(pa_cur_task) ? 0 : pa_x_vec_second(given, a, row, desc, host, at, to);   /* (given up meanwhile: nothing is told, nothing written) */
+  free(host); const int64_t stands = stood + (mem_now() - t0); if (stands > stood_still) stood_still = stands;   /* (another loop of this thread's, in a callback, may have come to its end meanwhile, and has counted more) */
+  if (h) { free_failure(f); f = h; }
+  if (r < 0) { free_failure(f); f = NULL; dpar_for_here(a); }   /* (a device was lost: the whole loop on the host, into the row that the layer has given) */
+  return f;
+}
 /* (V8h) two routines are made of it: one for every loop where no device is attached and for loops without an entry (dev NULL), in which nothing of a device is left,
    and one for loops that the layer is offered.  There a turn of the loop is timed, from the offer of the rest to the end of the join: that is
    what the layer learns from, whoever had the rest */
 static inline __attribute__((always_inline)) void dpar_for(pa_dpar_for_args *a, const void *dev, void *row, const void *desc) {
   if (a->count <= 0) return;
   _Alignas(16) char turn[PA_VEC_TURN_ROOM]; int64_t offered = 0, stood = 0; if (dev) memset(turn, 0, sizeof(int64_t));
+  int64_t since = 0;    /* (V11) when stood was read */
+  void *given = NULL;   /* (V11) the word `verify`: the layer's note of what devices have given of this loop, where they have.  It is this frame's: the join may run other loops of this thread's (callbacks) */
   room_check();   /* (X203b) the creator runs the first chunk on this stack, and (V7b) the layer's offer of the rest */
   pa_group *g = new_group("DPAR FOR", a->node, a->count, 1);
   g->task_first[0] = 1;
@@ -2631,9 +2670,9 @@ static inline __attribute__((always_inline)) void dpar_for(pa_dpar_for_args *a, 
   int64_t from = done;   /* (V7b) the iterations whose results the row holds: the host computes from + 1 to the count */
   queues[pa_worker].loops++;
   if (dev && rest > 0 && atomic_load(&g->failed) == 0 && !stops(pa_cur_task)) {   /* (V7b) the rest to a device, where the layer takes it */
-    int64_t *marks = NULL, count = done; offered = ((int64_t *)(void *)turn)[1] = mem_now(); stood = stood_still;
-    int r = pa_x_vec_body(a, dev, done, g->each, row, desc, &marks, &count, turn);   /* (the layer's report counts it) */
-    if (r == 0 && count == done && *(const int64_t *)(const void *)turn > 1) stood = stood_still;   /* (the rest is the host's: its turn began with the layer's choice.  Of a launch that gave everything back the turn is the device's still, from the offer on) */
+    int64_t *marks = NULL, count = done; offered = ((int64_t *)(void *)turn)[1] = since = mem_now(); stood = stood_still;
+    int r = pa_x_vec_body(a, dev, done, g->each, row, desc, &marks, &count, turn, &given);   /* (the layer's report counts it) */
+    if (r == 0 && count == done && *(const int64_t *)(const void *)turn > 1) { stood = stood_still; since = mem_now(); }   /* (the rest is the host's: its turn began with the layer's choice.  Of a launch that gave everything back the turn is the device's still, from the offer on) */
     if (r == 2) { g->marks = marks; g->nmarks = count; if (!stops(pa_cur_task)) compute_marked(g, a, g->each); }
     if (r > 0) rest = 0;
     else if (r < 0) { from = 0; rest = a->count; }   /* (a lost device: the whole loop again, into a row of the host's) */
@@ -2651,8 +2690,13 @@ static inline __attribute__((always_inline)) void dpar_for(pa_dpar_for_args *a, 
   if (rest > 0 && atomic_load(&g->failed) == 0 && !stops(pa_cur_task)) {
     cut_rest(g, a, NULL, from, dev ? 1000 : done, dev ? (int64_t)(g->each * 1000) : work_now() - begun);   /* (V8h: of a loop that a device may take by what its first iterations took without the dearest batch) */
   }
+  if (given) atomic_fetch_add(&g->refs, 1);
   pa_failure *f = join(g);
-  if (dev && *(const int64_t *)(const void *)turn) pa_x_vec_turn(turn, offered, mem_now(), stood_still - stood, f == NULL && !stops(pa_cur_task));
+  if (dev && *(const int64_t *)(const void *)turn) {
+    int64_t now = mem_now(), stands = stood_still - stood; const int known = stands <= now - since;   /* (V11: else a comparison that began before this turn has ended in it, another loop's in a callback, and nobody knows what this one took) */
+    pa_x_vec_turn(turn, offered, now, known ? stands : now - since, known && f == NULL && !stops(pa_cur_task));
+  }
+  if (given) { int64_t at = f ? atomic_load(&g->failed) : 0; release_group(g); f = loop_second(given, a, row, desc, at, f); pa_x_vec_second_end(given); }
   joined(f);
 }
 static __attribute__((noinline)) void dpar_for_here(pa_dpar_for_args *a) { dpar_for(a, NULL, NULL, NULL); }

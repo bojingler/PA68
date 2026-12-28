@@ -113,6 +113,10 @@ typedef struct {
   int body_host, body_running;  /* (V7b) it runs bodies in the host form (sim.bodies = host); its thread runs one now (under mu) */
   size_t stack; int64_t data_stack;   /* (V7b) its thread's machine stack, its runner's data stack (0: a worker's) */
   double body_each, mark_each;  /* (V8h) sim.body_each, sim.mark_each */
+  long lost_at_look;            /* (V11) at the k-th copy of its shared memory where it lies */
+  long wrong, wrong_times, wrong_seen; int wrong_at, wrong_given;   /* (V11) sim.wrong: the launches from the wrong-th on, wrong_times of them, give a wrong value at their first (0),
+                                    middle (1) or last (2) element, or at all (3): one bit; or (sim.wrong_how = given) a value where they would give none.  Its thread's */
+  _Atomic long looks;           /* (V11) copies made of its shared memory where it lay */
   double lag;                   /* (V7b) sim.lag: a body's launch begins so long after the thread took it */
   int body_text, body_strict;   /* (V7c) it runs bodies by their OpenCL C text (sim.bodies = openclc), checked (strict) */
   char text_dir[400];           /* (V7c) where it compiles them: a directory of its own under TMPDIR, removed when the text is loaded */
@@ -213,6 +217,9 @@ static int sim_attach(const char *file, pa_vec_device *out, int max, int *found)
     if (s->stack < ((size_t)256 << 10)) s->stack = (size_t)256 << 10;   /* (its own frames: run_job, the runner's) */
     s->data_stack = pa_vec_get_size(t, "sim.data_stack", 0);   /* (0: a worker's, pa_x_device_run) */
     s->lag = pa_vec_get_number(t, "sim.lag", 0);
+    s->lost_at_look = (long)pa_vec_get_number(t, "sim.lost_at_look", 0); s->wrong = (long)pa_vec_get_number(t, "sim.wrong", 0); s->wrong_times = (long)pa_vec_get_number(t, "sim.wrong_times", 1);   /* (V11) */
+    { const char *w = pa_vec_get_text(t, "sim.wrong_at", "middle"); s->wrong_at = !strcmp(w, "first") ? 0 : !strcmp(w, "last") ? 2 : !strcmp(w, "all") ? 3 : 1; }
+    s->wrong_given = !strcmp(pa_vec_get_text(t, "sim.wrong_how", "bit"), "given");
     s->body_each = pa_vec_get_number(t, "sim.body_each", -1); s->mark_each = pa_vec_get_number(t, "sim.mark_each", 0);
     pthread_attr_t a; pthread_attr_init(&a); pthread_attr_setstacksize(&a, s->stack);
     if (s->body_host) pthread_attr_setguardsize(&a, (size_t)1 << 20);   /* (V7b: compiled code runs on it, a frame takes up to 64 KiB at once: STACK_GUARD of rt/c/pa68par.c) */
@@ -635,6 +642,11 @@ static double body_seconds(const sim_dev *s, const pa_vecprofile *p, int64_t n, 
    mix at its rates */
 extern int pa_x_device_run(void (*run)(void *task), void *env, const char *args, int64_t first, int64_t last, int64_t control, int64_t by,
                            char *results, int64_t es, int64_t *failed_at, int64_t data_stack) __attribute__((weak));   /* (pa68par.c: pa68devices links no runtime) */
+/* (V11) sim.wrong: whether this launch is one that gives a wrong value, and the value made wrong, n results of es bytes at r: the last bit of one */
+static int wrong_now(sim_dev *s) { long k = ++s->wrong_seen; return s->wrong > 0 && k >= s->wrong && k < s->wrong + s->wrong_times; }
+static void spoil(const sim_dev *s, char *r, int64_t n, int64_t es) {
+  for (int64_t i = s->wrong_at == 0 || s->wrong_at == 3 ? 0 : s->wrong_at == 2 ? n - 1 : n / 2; i < n; i = s->wrong_at == 3 ? i + 1 : n) r[i * es] ^= 1;
+}
 static void run_body(sim_dev *s, pa_vec_launch *l) {
   const pa_vec_body_run *b = l->body; const pa_vecbody *dev = b->dev;
   int64_t n = b->last - b->first + 1, rb = dev->record_bytes > 0 ? dev->record_bytes : 0;
@@ -667,6 +679,7 @@ static void run_body(sim_dev *s, pa_vec_launch *l) {
     k = end + 1;
   }
   free(rec);
+  if (wrong_now(s)) { if (s->wrong_given) marks->head[0] = 0; else spoil(s, rv, n, b->es); }
   if (marks->head[0] > 0) take_marks(s, l, marks);
   uint32_t marked = marks->head[0]; free(marks);
   l->modelled = s->lat + body_seconds(s, dev->profile, n, marked);
@@ -745,6 +758,7 @@ static void run_body_text(sim_dev *s, pa_vec_launch *l) {
   if (b->copied) {
     run((const unsigned char *)l->b, (unsigned char *)l->a, (unsigned char *)l->r, &flag, marks->head, (long)b->first, (long)b->last, (long)b->control, (long)b->by,
         3, (unsigned long)b->rows_bytes, (unsigned long)rbytes, (unsigned long)(dev->record_bytes > 0 ? dev->record_bytes : 0), sizeof *marks);
+    if (wrong_now(s)) { if (s->wrong_given) flag = 0; else spoil(s, (char *)l->r, n, b->es); }
     if (l->out) { memcpy(l->out, l->out_src, l->out_n); atomic_fetch_add(&s->copies, 1); }   /* (V8a: also with marks: what is not marked is the device's) */
   } else {
     int64_t rb = dev->record_bytes > 0 ? dev->record_bytes : 0;
@@ -768,6 +782,7 @@ static void run_body_text(sim_dev *s, pa_vec_launch *l) {
     char *rv = device_view(s, lo, rbytes, 1, &tc);
     run(rec, (unsigned char *)base, (unsigned char *)rv, &flag, marks->head, (long)b->first, (long)b->last, (long)b->control, (long)b->by, 3,
         (unsigned long)(end - base), (unsigned long)rbytes, (unsigned long)rb, sizeof *marks);
+    if (wrong_now(s)) { if (s->wrong_given) flag = 0; else spoil(s, rv, n, b->es); }
     free(rec);
   }
   if (flag) take_marks(s, l, marks);
@@ -822,6 +837,7 @@ static void run_launch(sim_dev *s, pa_vec_launch *l) {
       break;
     default: ok = 0;
   }
+  if (wrong_now(s)) { if (s->wrong_given) ok = 1; else if (ok) spoil(s, r, sum ? 1 : (int64_t)n, (int64_t)es); }
   if (!ok) { l->failed = l->from; atomic_fetch_add(&s->declined_launches, 1); }
   else if (l->out) { memcpy(l->out, l->out_src, l->out_n); atomic_fetch_add(&s->copies, 1); }   /* (review of X172d, F2) the result's copy home is the launch's own last step */
   /* the modelled time: the moves at fault_in_bw behind one fault's latency, the work at the device's bandwidth or rate;
@@ -1167,7 +1183,7 @@ static int sim_verify(pa_vec_device *d, pa_vec_record *found, double limit) {
   if (strcmp(how, "hang") == 0) for (;;) pause();   /* the runtime ends the child at its limit */
   if (strcmp(how, "fail") == 0) { pa_vec_set(found, pa_vec_key_index("state.verification"), "failed: the device gave wrong results", PA_VF_VERIFIED); return PA_VEC_BROKEN; }
   int kinds = 0;
-  s->map_fail = s->alloc_fail = s->copy_fail = 0;   /* (a child of its own: the faults a record injects are the program's calls, not the probe's) */
+  s->map_fail = s->alloc_fail = s->copy_fail = 0; s->wrong = 0;   /* (a child of its own: the faults a record injects are the program's calls, not the probe's) */
   /* M0: a buffer of its own, a copy there and back */
   unsigned char host[4096], back[4096]; for (int i = 0; i < 4096; i++) host[i] = (unsigned char)(i * 13 + 1);
   void *buf = sim_dev_alloc(d, sizeof host);
@@ -1216,9 +1232,18 @@ static int sim_verify(pa_vec_device *d, pa_vec_record *found, double limit) {
   return PA_VEC_OK;
 }
 
+/* (V11) optional entry `look`: what lies there now, by the device's view, which is there wherever the granules lie; nothing moves and nobody waits */
+static int sim_look(pa_vec_device *d, void *dst, const void *src, size_t n) {
+  sim_dev *s = sim_of(d), *o; sim_arena *r = arena_at(src, &o);
+  if (atomic_load(&s->lost) || atomic_load(&s->lose_asked)) return PA_VEC_LOST;
+  if (!r || o != s) return PA_VEC_REFUSED;
+  if (atomic_fetch_add(&s->looks, 1) + 1 == s->lost_at_look) { ask_lose(s); return PA_VEC_LOST; }   /* (sim.lost_at_look) */
+  memcpy(dst, r->dev + ((const unsigned char *)src - r->prog), n);
+  return atomic_load(&s->lost) ? PA_VEC_LOST : PA_VEC_OK;
+}
 const pa_vec_backend pa_vec_sim_backend = {
   "sim", sim_attach, sim_verify, sim_shared_map, sim_shared_unmap, sim_fill, sim_discard, sim_dev_alloc, sim_dev_free,
   sim_copy, sim_prefetch, sim_wait, sim_fault, sim_detach, sim_report, sim_home, sim_launch, sim_resident, sim_lost,
   .where = sim_where, .advise = sim_advise, .copy_at = sim_copy_at, .body_prepare = sim_body_prepare, .move_home = sim_move_home, .moved = sim_moved,
-  .renew = sim_renew,
+  .renew = sim_renew, .look = sim_look,
 };

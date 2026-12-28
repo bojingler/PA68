@@ -1,0 +1,3 @@
+COMMENT nothing - (V11) a program without VEC and without a parallel loop: it has no layer of devices, and under a list with the
+  word verify it owes the last line all the same, with 0 (tests/tools/verify-check.py) COMMENT
+print (("nothing for a device", newline))

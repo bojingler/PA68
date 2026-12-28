@@ -1,0 +1,37 @@
+COMMENT forked - (V11) a routine that a thread of a C library calls forks while a loop is waited for, of which a device has given a part: before the host computes that part again, in the
+  middle of it, or when that is done and the loop's end is not.  The child goes on in the loop with the host alone.  It has no value that a device got wrong, or ends with a message; the parent is
+  right (tests/tools/verify-check.py, which has the library).  The input: how long the routine rests before it forks, in microseconds; and what the host has of a loop from the beginning: 0
+  nothing, 1 the last iterations, and 2 its whole second half, where the call comes before the second computation; 3 for a loop whose last iteration fails, in the child as in the parent COMMENT
+PR link "pa68calls" PR
+PR check no-real PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback" PENDING -1;
+  PROC (FOREIGN, INT, INT, INT) INT calls_begin = NEST C "calls_begin"; PROC INT calls_end = NEST BLOCKING C "calls_end";
+  PROC (INT) INT rests = NEST C "rests";
+  PROC INT32 c_fork = NEST C "fork"; PROC (REF INT32) INT32 c_wait = NEST C "wait";
+  INT n = 20000; INT rest, kind; read ((rest, kind)); INT last = CASE kind + 1 IN n, n - 8, n OVER 2, n ESAC;
+  VEC [1 : n] REAL v; VEC [1 : n] INT w; FOR i TO n DO v[i] := i; w[i] := i OD;   { values that a loop made before the callback: a variable is not lent while one lives, and its copy is no device's }
+  [] REAL a = DPAR FOR i TO n DO v[i] OD; [] INT k = DPAR FOR i TO n DO w[i] OD;
+  INT turn := 0, at := 0, wrong := 0; BOOL child := FALSE;
+  FOREIGN h = durable ((INT x) INT: (at := turn; VOID (rests (rest)); child := c_fork = SHORT 0; (kind = 3 AND NOT child | print (("forked", newline))); x));
+  VOID (calls_begin (h, 1, 1, (kind = 0 OR kind = 3 | 0 | 1)));
+  IF kind = 3 THEN
+    TO 3 DO
+      turn +:= 1;
+      [] INT r = DPAR FOR i TO n DO INT s := k[i]; TO (i = n | 2000000 | 4) DO s := (s * 5 + 3) MOD 65536 OD; (i = n | 1 OVER (s - s) | s) OD;
+      print ((whole (r[n], 0), newline))
+    OD
+  FI;
+  WHILE turn < 400 AND (at = 0 OR turn < at + 2) DO
+    turn +:= 1;
+    [] REAL r = DPAR FOR i TO n DO REAL s := a[i]; TO (i = n | 2000000 |: i = last + 1 | 200000 | 4) DO s := s * 0.5 + 1.0 OD; (i > last | (s - s) / (s - s) | s) OD;
+    INT other := 0; { every value to its last bit }
+    FOR i TO (last < n | last | n - 1) DO (r[i] /= i * 0.0625 + 1.875 | other +:= 1) OD;
+    (other > 0 OR (last < n | r[n] = r[n] | r[n] /= 2.0) | wrong +:= 1)
+  OD;
+  IF child THEN print (("the child: ", whole (wrong, 0), " loops wrong, forked in loop ", whole (at, 0), newline))
+  ELSE VOID (calls_end); INT32 how := SHORT 0; VOID (c_wait (how));
+       print (("the parent: ", whole (wrong, 0), " loops wrong, forked in loop ", whole (at, 0), ", the child has ended with ", whole (how, 0), newline))
+  FI
+END

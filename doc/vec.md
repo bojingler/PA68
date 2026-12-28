@@ -14,6 +14,7 @@ as a graphics processor, may compute with the rows. `spec/vec.md` has the rules.
 | how a device and the processor share one computation | [Co-execution](vec/offer.md#co-execution) |
 | where storage lies and when it moves | [The scheduler of shared memory](vec/scheduler.md) |
 | how the drivers are used | [The OpenCL backend](vec/backends.md#the-opencl-backend), [The CUDA backend](vec/backends.md#the-cuda-backend) |
+| how the processor checks what a device computes | [Checking a device](vec/verify.md) |
 | how devices are simulated for the tests | [The simulated device](vec/simulated.md) |
 
 ## A first program
@@ -157,7 +158,8 @@ A list of devices is `none`, or items separated by commas.
 | `opencl` | those of every OpenCL library that the system knows |
 | `sim:FILE` | the simulated devices of a record file, for tests; the name of the file ends at the first colon |
 
-The word `verify` may stand among them, or alone. It is accepted and does nothing.
+The word `verify` may stand among them: the processor then [does the work of the devices again](vec/verify.md) and compares.
+It attaches no device by itself.
 
 ### Selectors
 
@@ -327,6 +329,7 @@ Name a file, or a pipe that somebody reads: the program waits while nobody takes
 | `loops=model`, `whole`, `divided` | whether a loop is divided among devices: where that is expected to be faster (the default), never, or wherever two can take it |
 | `plan=model`, `driver` | whether PA/68 plans the moves, or leaves them to the driver |
 | `clock=sim` | for tests: the turns of loops take what a simulated device's record says |
+| `verify_room=BYTES` | for tests: with `verify`, there is no storage for a longer second result of a loop |
 
 Another item is told in the report and ignored.
 

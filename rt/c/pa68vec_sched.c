@@ -1326,6 +1326,59 @@ void pa_sched_offered_on_host(const void *p) {
   if (u && u->domain == 1 && !u->offered) { ssite *st = site_of(u->site); if (st) st->host_offered++; u->offered = 1; say("offered-on-host u=%d", u->id); }
   unlock_mu();
 }
+/* (V11) `verify`: the host is about to read these ranges, for it does a computation again.  What of them lies on a device alone will come home by its faults, and is to go
+   back behind the comparison, so that the run goes on as without the word.  So it is noted before: the granules believed there that lie there, by the backend's own answer
+   where it has one (the host may have taken one home already, for a marked iteration say, and there it stays).  Nothing is learnt from the answer.  NULL: nothing, or no storage */
+struct pa_sched_lay { long k; int n, cap; struct { int dev, arena; size_t g0, g1; int unit; } run[]; };   /* (the arena by its number: the table moves when it grows, and others make rows meanwhile) */
+pa_sched_lay *pa_sched_lies(const pa_sched_range *w, int nw) {
+  static long looks; pa_sched_lay *l = NULL; lock_mu(); const long k = ++looks;
+  if (logging) { char ws[W_TEXT]; w_text(ws, sizeof ws, w, nw); say("lies-begin look=%ld w=%s", k, ws); }
+  for (int j = 0; j < nw; j++) {
+    sunit *u = w[j].p && w[j].n ? unit_at((uintptr_t)w[j].p) : NULL; sarena *r; size_t g0, g1; int any = 0;
+    if (!u || u->dev < 0 || !granules(u->dev, (uintptr_t)w[j].p, w[j].n, &r, &g0, &g1)) continue;
+    for (size_t g = g0; g < g1 && !any; g++) any = r->belief[g] == 1;
+    if (!any) continue;
+    const int told = ask_where(u->dev, r, g0, g1); const size_t gb = gran_of(u->dev);
+    for (size_t g = g0; g < g1; ) {
+      if (r->belief[g] != 1 || (told && !map_buf[g - g0])) { g++; continue; }
+      size_t e = g; while (e < g1 && r->belief[e] == 1 && !(told && !map_buf[e - g0])) e++;
+      if (!l || l->n == l->cap) {
+        const int cap = l ? 2 * l->cap : 8; pa_sched_lay *x = realloc(l, sizeof *x + (size_t)cap * sizeof x->run[0]); if (!x) break;
+        if (!l) { x->n = 0; x->k = k; }
+        l = x; l->cap = cap;
+      }
+      l->run[l->n].dev = u->dev; l->run[l->n].arena = r->idx; l->run[l->n].g0 = g; l->run[l->n].g1 = e; l->run[l->n].unit = u->id; l->n++;
+      say("lies look=%ld u=%d dev=%d base=%#lx bytes=%zu", k, u->id, u->dev, (unsigned long)(r->base + g * gb), (e - g) * gb);
+      g = e;
+    }
+  }
+  say("lies-end look=%ld", k); unlock_mu(); return l;
+}
+/* Behind it: the belief says still that they lie there (what another task's plan has sent home meanwhile stays at home), and it is what the run without the word goes by; so
+   no move is numbered and no use noted.  Nothing goes to a device that is set aside.  The devices whose moves the caller waits for, a bit each by the layer's numbers; *lost
+   those that were lost */
+unsigned pa_sched_again(pa_sched_lay *l, unsigned *lost) {
+  unsigned moved = 0; if (!l) return 0;
+  lock_mu(); say("again-begin look=%ld", l->k);
+  for (int j = 0; j < l->n; j++) {
+    const int dev = l->run[j].dev; sdev *s = &devs[dev]; sarena *r = &arenas[l->run[j].arena]; const size_t gb = gran_of(dev), g1 = l->run[j].g1;
+    if (__atomic_load_n(&s->d->set_aside, __ATOMIC_ACQUIRE) || *lost >> s->index & 1) continue;
+    for (size_t g = l->run[j].g0; g < g1; ) {
+      if (r->belief[g] != 1) { g++; continue; }
+      size_t e = g; while (e < g1 && r->belief[e] == 1) e++;
+      int st = s->be->prefetch(s->d, (void *)(r->base + g * gb), (e - g) * gb, 1);
+      say("again u=%d dev=%d base=%#lx bytes=%zu status=%d", l->run[j].unit, dev, (unsigned long)(r->base + g * gb), (e - g) * gb, st);
+      if (st == PA_VEC_OK) moved |= 1u << s->index;
+      if (st == PA_VEC_LOST) { *lost |= 1u << s->index; break; }
+      g = e;
+    }
+  }
+  say("again-end"); unlock_mu(); free(l); return moved;
+}
+const pa_vecsite *pa_sched_site_at(const void *p) {
+  lock_mu(); const sunit *u = p ? unit_at((uintptr_t)p) : NULL; const pa_vecsite *s = u ? u->site : NULL; unlock_mu();
+  return s;
+}
 /* a lost device (D89) whose backend cannot say what it held: the units believed to lie only there (not as a read copy, asked
    of `where` once more where the backend can tell: everything queued before the loss has run) that are still in use behind
    the collection; 1 where one is.  Its decisions are logged under the lock (the review: a line of another thread's plan

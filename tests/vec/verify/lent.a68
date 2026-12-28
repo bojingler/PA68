@@ -1,0 +1,19 @@
+COMMENT lent - (V11) a routine that a thread of a C library calls while a loop is computed again writes into the row that the loop reads.  The loop has the row as it was when it began, on both
+  sides of the comparison: a right device is told as right (tests/tools/verify-check.py, which has the library) COMMENT
+PR link "pa68calls" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback" PENDING -1;
+  PROC (FOREIGN, INT, INT, INT) INT calls_begin = NEST C "calls_begin"; PROC INT calls_end = NEST BLOCKING C "calls_end";
+  INT n = 20000; INT turn := 0, at := 0, wrong := 0;
+  VEC [1 : n] REAL a; FOR i TO n DO a[i] := i OD;
+  FOREIGN h = durable ((INT x) INT: (at := turn; FOR i TO n DO a[i] := -1.0 OD; x));
+  VOID (calls_begin (h, 1, 1, 0));
+  WHILE turn < 400 AND at = 0 DO
+    turn +:= 1;
+    [] REAL r = DPAR FOR i TO n DO REAL s := a[i]; TO (i = n | 6000000 | 4) DO s := s * 0.5 + 1.0 OD; s + a[i] OD;
+    (r[n] /= n + 2.0 | wrong +:= 1)
+  OD;
+  VOID (calls_end);
+  print ((whole (wrong, 0), " loops wrong, ", (at > 0 | "called" | "not called"), newline))
+END

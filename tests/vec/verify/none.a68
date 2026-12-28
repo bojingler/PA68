@@ -1,0 +1,9 @@
+COMMENT none - (V11) every value is no number (--check=no-real): more marks than a launch has room for, so that the device gives nothing back from its first
+  iteration on, and the host computes the loop.  The word verify has nothing to compare (tests/tools/verify-check.py) COMMENT
+BEGIN
+  INT n = 60000; INT k := 0;
+  VEC [1 : n] REAL a; FOR i TO n DO a[i] := i OD;
+  [] REAL r = DPAR FOR i TO n DO (a[i] - a[i]) / (a[i] - a[i]) OD;
+  FOR i TO n DO (r[i] /= r[i] | k +:= 1) OD;
+  print ((whole (k, 0), newline))
+END

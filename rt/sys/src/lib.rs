@@ -607,7 +607,14 @@ pub extern "C" fn pa68_sys_end_now(p: *const u8, n: usize) {
     if let Some(ls) = &ls { for l in ls.iter() { all(l.fd, &l.done); all(l.fd, &l.buf); } }
     std::mem::forget(ls);
     unsafe { let _ = write(2, p as *const std::ffi::c_void, n); }
+    let f = AT_NOW.load(Ordering::SeqCst);
+    if f != 0 { let f: extern "C" fn() = unsafe { std::mem::transmute(f as usize) }; f(); }
 }
+/// (V11) What `pa68_sys_end_now` calls behind its message: the pool sets it where the list of devices has the word `verify`
+/// (rt/c/pa68vec_told.h), which is told at this end too.  It takes no lock and asks for no storage.  None: nothing.
+static AT_NOW: AtomicU64 = AtomicU64::new(0);
+#[no_mangle]
+pub extern "C" fn pa68_sys_at_now(f: Option<extern "C" fn()>) { AT_NOW.store(f.map_or(0, |f| f as usize as u64), Ordering::SeqCst); }
 
 /// (X196) What the runtime's aborts at a fault of its own call first (abort_at_fault): the scheduler of shared memory sets it
 /// where it writes a log (log_end_abort in rt/c/pa68vec_sched.c: the log ends behind the line being written, so that the

@@ -411,6 +411,8 @@ Remove the file to go back to the defaults.
 - An empty LIST is `none`, as an empty `PA68_VEC` is: a script may give either from a variable.
 - With any LIST but `none`, native code also offers parallel loops to the devices.
 
+With the word `verify` in the list, the processor [checks what the devices compute](vec/verify.md).
+
 [Devices](vec.md) has the lists and the amounts, and the tool `pa68devices`, which lists and measures the devices of a
 machine.
 

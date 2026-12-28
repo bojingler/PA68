@@ -103,6 +103,7 @@ interface, vector storage and diagnostics.
 | How do loops run on a device? | [vec/bodies.md](vec/bodies.md) |
 | Which loops go to a device, and what do they learn? | [vec/place.md](vec/place.md) |
 | How are OpenCL and CUDA used? | [vec/backends.md](vec/backends.md) |
+| Is what a device computes right? | [vec/verify.md](vec/verify.md) |
 | How are devices simulated? | [vec/simulated.md](vec/simulated.md) |
 | How are devices checked? | [vec/checks.md](vec/checks.md) |
 

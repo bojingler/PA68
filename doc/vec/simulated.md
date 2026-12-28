@@ -44,7 +44,19 @@ sim.sleep = yes
 | `sim.map_fail`, `sim.alloc_fail`, `sim.copy_fail`, `sim.launch_fail` | that call fails at the k-th time |
 | `sim.renew_fail` | the k-th call for pages without their contents can neither be done nor undone, and the next launch fails |
 | `sim.lost_at`, `sim.lost_at_move`, `sim.lost_at_home` | the device is lost at the k-th launch, move to it, or move home |
+| `sim.lost_at_look` | it is lost at the k-th copy that [`verify`](verify.md) makes of a result where it lies |
 | `sim.late` | a launch never ends |
+
+### Wrong values
+
+| Key | Effect |
+|---|---|
+| `sim.wrong` | the k-th launch gives a wrong value: its last bit is another |
+| `sim.wrong_times` | so many launches from there on do |
+| `sim.wrong_at = first`, `middle`, `last`, `all` | which element of the launch it is, or every one: the middle one unless set |
+| `sim.wrong_how = given` | the launch gives a value for each element that it should not give, and says nothing of it |
+
+The verification of the device is not touched. [`verify`](verify.md) finds such a value.
 
 ### Behaviour
 
