@@ -135,6 +135,22 @@ BEGIN
 END
 ```
 
+A jump is a routine only where a routine without parameters is wanted (RR 5.4.4.2). Where one with parameters is wanted,
+as for the events of a file, it is taken at once. Write the routine: `(REF FILE f) BOOL: GOTO done`.
+
+```algol68 warns W-jump
+BEGIN
+  INT n := 0;
+  on_logical_file_end (stand_in, GOTO done);
+  n := 1;
+done:
+  print ((whole (n, 0), newline))
+END
+```
+```output
+0
+```
+
 ## Empty clauses and `SKIP`
 
 A clause has a unit in it and at its end: `IF c THEN FI`, `DO OD` and `BEGIN INT k = 1 END` are not ALGOL 68; write

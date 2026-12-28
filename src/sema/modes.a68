@@ -650,6 +650,11 @@ DEF
           OD;
           found
     END;
+  COMMENT (X280c) whether a jump in a position of the mode m yields a routine (RR 5.4.4.2): in Case B, where the mode is some 'procedure
+    yielding MOID', a parameterless one.  In every other position the jump is made (Case A), also where a routine with
+    parameters is required.  Asked by the passes that say what a jump is, so that they agree COMMENT
+  PUB PROC jump_yields_routine = (ModeTable t, INT m) BOOL:
+    IF m < 1 THEN FALSE ELSE INT c = canonical (t, m); (kind OF (modes OF t)[c] = mk_proc | arity (t, c) = 1 | FALSE) FI;
   COMMENT (X219) firmly related (RR 7.1.1.k, l): one of the modes, or one constituent of it where it is a union, is firm
     the other.  A union whose constituents are not all among the other's may still share one with it, or have one
     that is firmly coerced to it (UNION (INT, BOOL) and UNION (INT, CHAR): INT unites to both) COMMENT

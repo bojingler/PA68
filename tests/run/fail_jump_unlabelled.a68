@@ -1,0 +1,6 @@
+COMMENT fail_jump_unlabelled - (X280) a jump without its label where a routine with parameters is required: the parser says what is missing
+  (E-SYN-32), and the warning for such a jump, which writes the label, says nothing COMMENT
+BEGIN
+  PROC (INT) INT p = GOTO; PROC (REAL) REAL v := sin; v := GOTO; OP (INT) INT WITH = GOTO;
+  print (1)
+END

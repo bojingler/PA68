@@ -824,10 +824,10 @@ DEF
             coerced (n);
             IF (d > 0 | kind OF decls[d] = dk_label | FALSE) THEN jump_scope (n, d) FI   # (after the hip step, which is primal) #
       END;
-    COMMENT a jump in a position that requires a routine yields the routine composed of a new routine text and the
+    COMMENT a jump in a position that requires a parameterless routine yields the routine composed of a new routine text and the
       environ of the label's series (RR 5.4.4.2 Case B): it has that environ's scope. Any other jump yields nothing. COMMENT
     PROC jump_scope = (INT n, INT d) VOID:
-      IF (d > 0 | kind (mode_of_unit[n]) = mk_proc AND decl_env (d) /= 0 | FALSE) THEN set (n, sc_exact, decl_env (d)) ELSE set (n, sc_primal, 0) FI;
+      IF (d > 0 | jump_yields_routine (t, mode_of_unit[n]) AND decl_env (d) /= 0 | FALSE) THEN set (n, sc_exact, decl_env (d)) ELSE set (n, sc_primal, 0) FI;
     PROC scope_generator = (INT n) VOID:
       BEGIN walk_children (n); IF rtn > 0 THEN actual_bounds (first OF nodes[n]) FI;
             BOOL heap = heap_like (aux OF nodes[n]);   # (HEAP and VEC: X156) #

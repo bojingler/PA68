@@ -45,6 +45,14 @@ It also compares the decoding of texts of every kind with Python's.
 
 `tests/tools/positions-check.py` holds the table of positions for texts that end in a declaration.
 
+### The text that a message shows
+
+`tests/tools/shown-check.py` puts what a message shows in the place it speaks of, and compiles the program again.
+Whoever follows the message gets a program.
+
+It holds the routine text for a jump ([`W-jump`](../diagnostics/runs.md#w-jump)) and the declarations for a source that
+is no routine text.
+
 ## How the front end grows with a program
 
 `tests/tools/lookupcost-check.py` generates programs of several shapes at two sizes, and bounds how the work grows from

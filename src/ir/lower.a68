@@ -1939,7 +1939,7 @@ DEF
             FI
       END;
     PROC jump_unit = (INT n, INT d) INT:
-      IF kind (mode_of_unit[n]) = mk_proc THEN
+      IF jump_yields_routine (t, mode_of_unit[n]) THEN
         # the routine whose unit is the jump; its environ is that of the label's series (RR 5.4.4.2 Case B) #
         INT r = (routine_of_node[n] /= 0 | routine_of_node[n] | define_routine (rk_routine, 0, n, own_routine_mode (n)));
         INT age := 0, how := 0; scope_here ((scope_kind_of[n] = sc_exact | scope_env_of[n] | 0), n, age, how);

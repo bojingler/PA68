@@ -229,6 +229,7 @@ Such an operator of an inner range hides the outer one (`tests/run/fail_firm_uni
 | mode, priority, identity, variable, operation and routine declarations | yes | `E-SYN-39`, `E-SYN-40`, `E-SYN-43` for the forms the Report does not produce |
 | the bounds of a mode declaration elaborated where the mode is applied, in an environ around the declaration's (RR 4.6.2) | yes | `tests/run/mode_bounds.a68` |
 | assignations, identity relations (`IS`, `ISNT`, `:=:`), generators (`LOC`, `HEAP`), selections, slices, trims, revised lower bounds (`@`), calls, formulas, routine texts, jumps, casts | yes | |
+| a jump where a routine is required (RR 5.4.4.2) | yes | one without parameters: the routine that jumps; one with parameters: the jump is made, and told (`W-jump`) where it is the whole of what is given |
 | hips: `SKIP`, `NIL`, jumps in strong positions only (Foundation §2.5) | yes | `SKIP` where no unit stands is `E-SYN-45`, a hip where no strong position gives a mode `E-MODE-111`, `NIL` where the mode is no name's `E-MODE-115`, or in a clause whose yield is dereferenced `E-MODE-134` |
 | displays and vacuums in strong positions only, of two units at least (Foundation §2.8) | yes | `E-MODE-118`, `E-MODE-128`, `E-MODE-129` |
 | denotations of every size | yes | one its mode cannot hold is `E-MODE-139` |

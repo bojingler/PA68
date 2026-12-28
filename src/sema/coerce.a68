@@ -303,6 +303,55 @@ DEF
     PROC proc_result = (INT m) INT:
       BEGIN INT c = canonical (t, m); (arity (t, c) > 0 | child (t, c, arity (t, c)) | error_mode) END;
     PROC proc_param = (INT m, INT i) INT: child (t, canonical (t, m), i);
+    COMMENT (X280) a routine text for the routine mode m, for a message that shows one: the names of its parameters, a, b and so on, f for the
+      first file, none of them the word taken, which the text applies; and how it begins, (INT a, REF FILE f) VOID: COMMENT
+    PROC param_names = (INT m, STRING taken) [] STRING:
+      BEGIN INT np = proc_params (m), file = canonical (t, file_mode OF t); [1 : np] STRING names; INT the_file := 0, last := 0;
+            FOR i TO np WHILE the_file = 0 AND taken /= "f" DO
+              INT p = proc_param (m, i); ((kind (p) = mk_ref | canonical (t, referent (p)) = file | FALSE) | the_file := i)
+            OD;
+            FOR i TO np DO
+              IF i = the_file THEN names[i] := "f"
+              ELSE STRING name := taken;
+                   WHILE name = taken OR (the_file > 0 AND name = "f") DO
+                     last +:= 1; name := REPR (ABS "a" + (last - 1) MOD 26) + (last > 26 | whole ((last - 1) OVER 26, 0) | "")
+                   OD;
+                   names[i] := name
+              FI
+            OD;
+            names
+      END;
+    PROC text_head = (INT m, [] STRING names) STRING:
+      BEGIN STRING text := "";
+            FOR i TO proc_params (m) DO text +:= (i = 1 | "(" | ", ") + sp (proc_param (m, i)) + " " + names[i] OD;
+            text + (proc_params (m) > 0 | ") " | "") + sp (proc_result (m)) + ": "
+      END;
+    COMMENT (X280c) whether a declarer can be written as sp spells the mode m: not where the mode is defined through itself, nor for SEMA,
+      whose field a program has no name for, and not of very many parts, whose spelling is cut short COMMENT
+    PROC can_be_written = (INT m) BOOL:
+      BEGIN INT parts := 0;
+            PROC whole_of = (INT x) BOOL:
+              IF parts +:= 1; x < 1 OR parts > 60 THEN FALSE   # (a mode through itself has parts without an end) #
+              ELSE INT c = canonical (t, x), k = kind (x);
+                   IF k = mk_error OR c = canonical (t, sema_mode OF t) THEN FALSE
+                   ELIF is_bytes (t, c) OR c = canonical (t, format_mode OF t) THEN TRUE
+                   ELSE BOOL yes := TRUE; FOR i TO arity (t, c) WHILE yes DO yes := whole_of (child (t, c, i)) OD; yes
+                   FI
+              FI;
+            whole_of (m)
+      END;
+    PROC inside_brackets = (INT given) INT:   # the one unit inside parentheses, BEGIN and END or a cast, at any depth; what is given itself where it is none of these #
+      BEGIN INT n := given, inner := given;
+            WHILE inner > 0 DO
+              n := inner; INT within = first OF nodes[n];   # (a declarer; a series) #
+              inner := IF within = 0 THEN 0
+                       ELIF kind OF nodes[n] = nk_cast THEN next OF nodes[within]
+                       ELIF kind OF nodes[n] = nk_closed THEN INT c = first OF nodes[within]; (c = 0 | 0 |: next OF nodes[c] = 0 | c | 0)
+                       ELSE 0
+                       FI
+            OD;
+            n
+      END;
     PROC is_pure_proc = (INT m) BOOL: kind (m) = mk_proc AND flags OF modes[canonical (t, m)] = 1;
     PROC is_union = (INT m) BOOL: kind (m) = mk_union;
     PROC relaxed_of = (INT a) INT:   # the unqualified routine mode of a PURE PROC mode (Foundation 2.13.4) #
@@ -2160,8 +2209,34 @@ DEF
         FI
       OD
     OD;
+    COMMENT (X280c) W-jump: a jump that is the whole of what is given where a routine with parameters is required.  The jump is made where it
+      stands (RR 5.4.4.2, Case A), and no routine of it is: `on logical file end (f, GOTO done)` goes to done at once.
+      Whoever writes it hopes for the routine that the same text makes where a parameterless one is required.  Given is
+      the source of a declaration or of an assignation, an actual parameter, a constituent of a display, each also in
+      brackets that hold nothing else (inside_brackets).  Asked from there inwards, so that a jump that is one branch of
+      a choice, one yield or the end of a series, or what a routine text yields is not told: there it is meant COMMENT
+    PROC jump_made = (INT given) VOID:
+      IF INT n = inside_brackets (given); (n < 1 | FALSE |: kind OF nodes[n] = nk_jump OR kind OF nodes[n] = nk_identifier | is_hip (n) AND step_count[n] = 1 AND sym OF nodes[n] > 0 | FALSE) THEN
+        INT m = result_mode[n];
+        IF (m > 0 | steps[step_first[n]] = cs_hip AND kind (m) = mk_proc AND NOT jump_yields_routine (t, m) | FALSE) THEN
+          STRING label = symbols[sym OF nodes[n]];
+          # (no text where a pure routine is required: a jump leaves it, which is E-CAP-3) #
+          STRING text = (is_pure_proc (m) | "" |: can_be_written (m) | text_head (m, param_names (m, label)) | "");
+          # (where the routine yields a parameterless one the jump alone would yield that) #
+          warn (n, "W-jump", "this jump is taken at once, not when the routine is called"
+                             + (text = "" OR UPB text > 1000 | "" | "; to jump at the call, write " + text + (jump_yields_routine (t, proc_result (m)) | "(GOTO " + label + "; SKIP)" | "GOTO " + label)))
+        FI
+      FI;
+    PROC jumps_given = (INT n) VOID:   # those of what the construct at n is given #
+      IF INT k = kind OF nodes[n]; k = nk_identity_decl OR k = nk_variable_decl OR k = nk_op_decl THEN jump_made (first OF nodes[n])
+      ELIF k = nk_assign THEN jump_made (next OF nodes[first OF nodes[n]])
+      ELIF (k = nk_apply | apply_kind[n] = 1 | k = nk_collateral) THEN
+        INT c := first OF nodes[n]; IF k = nk_apply THEN c := next OF nodes[c] FI;
+        WHILE c > 0 DO jump_made (c); c := next OF nodes[c] OD
+      FI;
     # a link pragmat names one library (spec/foreign_interface.md 7) #
     FOR n TO nn DO
+      jumps_given (n);
       IF kind OF nodes[n] = nk_pragmat THEN
         IF link_pragmat (symbols[sym OF nodes[n]]) = "?" THEN
           error (n, "E-FFI-10", "a link pragmat names one library in quotes, PR link ""name"" PR, by the name the linker knows it under (letters, digits and _ . + -, the last three not first, fewer than 4096)")

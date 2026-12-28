@@ -1,0 +1,86 @@
+COMMENT jump_made - (X280) what a jump is by the mode its position requires (RR 5.4.4.2).  Where a routine without parameters is required
+  it yields the routine that jumps when it is called (Case B).  Everywhere else the jump is made where it stands (Case A), also where a
+  routine WITH parameters is required.  There the compiler warns (W-jump) where the jump is the whole of what is given, with the text of
+  the routine that whoever wrote it hoped for; it is silent where the jump is one branch, one yield or the end of a series, for there
+  it is meant.  "late" in the output would be a jump that waited for a call.  tests/tools/shown-check.py puts every text of a
+  warning in the place of its jump and compiles it COMMENT
+BEGIN
+  PROC late = VOID: print (("late", new_line)); BOOL yes = TRUE, no = FALSE; INT one = 1, two = 2, three = 3;
+  PROC k = (INT n) INT: n;
+
+  { told: a declaration, an assignation, an actual parameter, a constituent of a display, the source of a pure routine, an operator with its plan }
+  BEGIN PROC (INT) VOID p = GOTO l; p (1); late; l: print (("declared", new_line)) END;
+  BEGIN PROC (REAL) REAL v := sin; v := GOTO l; VOID (v (1.0)); late; l: print (("assigned, ", (v (0.0) = 0.0 | "sin still" | "changed"), new_line)) END;
+  BEGIN PROC (INT) INT v := GO TO l; late; l: print (("initialized", new_line)) END;
+  BEGIN PROC q = (INT n, PROC (INT, REAL) INT f, INT m) INT: n + m; print (q (3, GOTO l, 4)); late; l: print (("handed", new_line)) END;
+  BEGIN PROC q = (PROC (INT) INT f, g) INT: f (1); print (q (k, GOTO l)); late; l: print (("handed last", new_line)) END;
+  BEGIN STRUCT (INT k, PROC (INT) INT f) s = (2, GOTO l); late; l: print (("in a structure", new_line)) END;
+  BEGIN [] PROC (INT) INT r = (k, GOTO l, GOTO l); late; l: print (("in a row", new_line)) END;
+  BEGIN PURE PROC (INT) INT p = GOTO l; late; l: print (("pure", new_line)) END;
+  BEGIN OP (INT, INT) INT WITH = l; late; l: print (("an operator, without its GOTO", new_line)) END;
+  { a name of the heap: nothing is assigned, so no scope is broken, and nothing is said of one }
+  BEGIN HEAP PROC (INT) VOID h := GOTO l; late; l: print (("a name of the heap", new_line)) END;
+
+  { told in brackets that hold nothing else }
+  BEGIN PROC (INT) INT p = (GOTO l); late; l: print (("in parentheses", new_line)) END;
+  BEGIN PROC (INT) INT p = ((GOTO l)); late; l: print (("in two pairs", new_line)) END;
+  BEGIN PROC (INT) INT v := k; v := BEGIN GOTO l END; late; l: print (("behind BEGIN", new_line)) END;
+  BEGIN PROC (CHAR) BOOL p = PROC (CHAR) BOOL (GOTO l); late; l: print (("in a cast", new_line)) END;
+  BEGIN PROC q = (PROC (INT) INT f) INT: f (1); print (q ((PROC (INT) INT ((l))))); late; l: print (("in a cast in parentheses", new_line)) END;
+
+  { the event routine of a file: the jump is made at the call that was to set it }
+  BEGIN FILE f; STRING s := "12"; associate (f, s); INT n := 0;
+        on_logical_file_end (f, GOTO done); get (f, n); late;
+        done: print (("the end was never met: ", whole (n, 0), new_line))
+  END;
+  BEGIN FILE f; STRING s := "12"; associate (f, s); INT n := 0, m := 7;
+        on_logical_file_end (f, (REF FILE g) BOOL: GOTO done); get (f, n); get (f, m); late;
+        done: print (("the end was met behind ", whole (n, 0), new_line))
+  END;
+
+  { the text that is shown: no parameter has the name of the label, the first file is f, and there are more than twenty-six }
+  BEGIN PROC (INT, REAL) INT p = GOTO a; late; a: print (("the label is a", new_line)) END;
+  BEGIN PROC (REF FILE, INT) VOID p = GOTO f; late; f: print (("the label is f", new_line)) END;
+  BEGIN PROC (INT, INT, INT, INT, INT, INT, INT, REF FILE, REF FILE) VOID p = GOTO l; late; l: print (("two files behind seven", new_line)) END;
+  BEGIN PROC (REF INT, REF FILE) VOID p = GOTO l; late; l: print (("a file behind another name", new_line)) END;
+  BEGIN PROC (INT, INT, INT, INT, INT, INT, INT, INT, INT, INT, INT, INT, INT, INT, INT, INT, INT, INT, INT, INT, INT, INT, INT, INT, INT, INT, INT, INT) INT p = GOTO l;
+        late; l: print (("twenty-eight parameters", new_line)) END;
+  BEGIN PROC (STRING, REF STRING, [, ] COMPL, UNION (INT, VOID), FORMAT, LONG BITS, BYTES, REF CHANNEL) STRUCT (INT k, REF [] INT r) p = GOTO l;
+        late; l: print (("modes of many kinds", new_line)) END;
+  { what is called yields a routine: the jump alone would be that routine }
+  BEGIN PROC (INT) PROC VOID p = GOTO l; late; l: print (("yields a parameterless routine", new_line)) END;
+  BEGIN PROC (INT) PROC (INT) INT p = GOTO l; late; l: print (("yields one with parameters", new_line)) END;
+  { no text: a mode that is defined through itself, and SEMA, whose field has no name }
+  BEGIN MODE List = STRUCT (INT k, REF List next); PROC (REF List) INT p = GOTO l; late; l: print (("a list", new_line)) END;
+  BEGIN PROC (SEMA) VOID p = GOTO l; late; l: print (("a semaphore", new_line)) END;
+
+  { silent: one branch of a choice of any kind, in bold words and with strokes, with one alternative too }
+  BEGIN PROC (INT) INT p = (no | k | GOTO l); late; l: print (("chosen", new_line)) END;
+  BEGIN PROC (INT) INT p = (yes | GOTO l); late; l: print (("chosen, one alternative", new_line)) END;
+  BEGIN PROC (INT) INT p = IF no THEN k ELIF yes THEN GOTO l ELSE k FI; late; l: print (("behind ELIF", new_line)) END;
+  BEGIN PROC (INT) INT p = CASE two IN k, GOTO l OUT k ESAC; late; l: print (("in a CASE", new_line)) END;
+  BEGIN PROC (INT) INT p = CASE three IN k, k OUT GOTO l ESAC; late; l: print (("behind OUT", new_line)) END;
+  BEGIN PROC (INT) INT p = (three | k, k | GOTO l); late; l: print (("behind the second stroke", new_line)) END;
+  BEGIN UNION (INT, REAL) u = 1; PROC (INT) INT p = CASE u IN (INT i): GOTO l, (REAL): k ESAC; late; l: print (("in a conformity clause", new_line)) END;
+  BEGIN PROC q = (PROC (INT) INT f) INT: f (1); print (q ((yes | GOTO l | k))); late; l: print (("handed, chosen", new_line)) END;
+  { one yield of several, and the end of a series }
+  BEGIN PROC (INT) INT p = (IF yes THEN GOTO m FI; k EXIT m: GOTO l); late; l: print (("behind EXIT", new_line)) END;
+  BEGIN PROC (INT) INT p = (print ("on the way, "); GOTO l); late; l: print (("the end of a series", new_line)) END;
+  BEGIN PROC (INT) INT p = (INT n = one; GOTO l); late; l: print (("behind a declaration", new_line)) END;
+  { what a routine yields, and a cast that is nobody's source }
+  BEGIN PROC make = PROC (INT) INT: GOTO l; VOID (make); late; l: print (("yielded", new_line)) END;
+  BEGIN VOID ((PROC (CHAR) BOOL (GOTO l)) ("a")); late; l: print (("a cast that is called", new_line)) END;
+
+  { Case B: a routine }
+  BEGIN PROC VOID p = GOTO l; print ("not yet, "); p; late; l: print (("called", new_line)) END;
+  BEGIN PROC INT p := GOTO l; print ("not yet, "); print (p); late; l: print (("called for a value", new_line)) END;
+  BEGIN PROC q = (PROC BOOL c) BOOL: (print ("not yet, "); c); VOID (q (GOTO l)); late; l: print (("called as a parameter", new_line)) END;
+  BEGIN PROC PROC (INT) INT p = GOTO l; print ("not yet, "); VOID (p); late; l: print (("called for a routine", new_line)) END;
+
+  { Case A elsewhere, without a warning }
+  BEGIN INT n = GOTO l; late; l: print (("an integer", new_line)) END;
+  BEGIN REF PROC VOID p = GOTO l; late; l: print (("a name of a routine", new_line)) END;
+  BEGIN UNION (INT, PROC VOID, PROC (INT) INT) u = GOTO l; late; l: print (("a union", new_line)) END;
+  BEGIN PROC (INT) INT p = SKIP, q = (SKIP); REF PROC (INT) INT r = NIL; print (("no jump", new_line)) END;
+  BEGIN GOTO l; late; l: print (("a statement", new_line)) END
+END

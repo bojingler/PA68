@@ -2516,6 +2516,8 @@ check-coerce: runtime $(S0)/pa68coerce $(S0)/pa68run
 # (X264) nothing is dropped because a table is full: the steps of a coercion, modes behind many names, a union's modes, an error
 # behind many warnings; and every question about a mode is asked once: modes that lead to themselves, modes that name another twice
 > python3 tests/tools/room-check.py --interpreter "$(S0)/pa68run" --compiler "$(S0)/pa68nrun" --jobs 12
+# (X280) what a message shows to write instead is right in its place
+> python3 tests/tools/shown-check.py --tool "$(S0)/pa68effects --count --standard rt/prelude/standard.a68" --self-test tests/run/jump_made.a68
 > python3 tests/tools/corpus-check.py --tool $(S0)/pa68coerce --prereq $(PREREQ) --flags "--standard rt/prelude/standard.a68" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/coerce/corpus-allow.txt --jobs $(CHECK_JOBS)
 

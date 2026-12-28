@@ -40,6 +40,41 @@ END
 
 An input that applies what a jump of an earlier input passed over gets no warning. It fails at the application.
 
+### `W-jump`
+
+A jump yields a routine only where a routine without parameters is required. Everywhere else it is taken where it stands
+(RR 5.4.4.2). The event routine of a file has a parameter, so this jump leaves before anything is read:
+
+```algol68 warns W-jump
+BEGIN
+  FILE f; STRING s := "12"; associate (f, s); INT n := 0;
+  on_logical_file_end (f, GOTO done);
+  get (f, n);
+  done: print ((whole (n, 0), newline))
+END
+```
+```output
+0
+```
+
+To jump at the call, write a routine text whose unit is the jump, `(REF FILE f) BOOL: GOTO done` here. The warning shows
+the text for the mode that is required.
+
+It shows none where a pure routine is required, which no jump may leave (`E-CAP-3`), nor where no declarer can be
+written for a mode.
+
+#### Where it is told
+
+It is told where the jump is the whole of what is given, for a routine of any mode with parameters:
+
+- an actual parameter;
+- the source of a declaration or of an assignation;
+- a constituent of a display;
+- each of these in parentheses, `BEGIN` and `END` or a cast that hold nothing else.
+
+It is silent where the jump is a branch of a choice, as in `(ok | handler | GOTO fail)`, the end of a series, or what a
+routine text yields. There it is probably meant.
+
 ### `W-pragmat`
 
 The tools read these pragmats, and pass over every other:

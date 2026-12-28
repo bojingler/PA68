@@ -488,12 +488,12 @@ DEF
           error (n, "E-MOD-13", "PR stop: revoke PR in a packet that is not the particular program: how a program ends is for the program to say")
         FI
       FI;
-    COMMENT a jump where a pure routine is required would be the pure routine text that performs it (RR 5.4.4.2 Case B),
+    COMMENT a jump where a pure routine without parameters is required would be the pure routine text that performs it (RR 5.4.4.2 Case B),
       and that text leaves itself for a label declared outside it: rule C4, which a pure text keeps (Foundation 6.2.1
       item 3). Unchecked, a future could hold such a routine and jump into the frame of what created it (X35) COMMENT
     PROC jump_as_pure = (INT n, INT d) VOID:
       IF (d > 0 | kind OF decls[d] = dk_label | FALSE) THEN
-        IF is_pure (mode_of_unit[n]) THEN error (n, "E-CAP-3", "a jump to label " + decl_name (d) + " where a pure routine is required: the routine would leave itself") FI
+        IF (is_pure (mode_of_unit[n]) | jump_yields_routine (t, mode_of_unit[n]) | FALSE) THEN error (n, "E-CAP-3", "a jump to label " + decl_name (d) + " where a pure routine is required: the routine would leave itself") FI
       FI;
     COMMENT (X204) whether the identifier at n is called where it stands: the primary of a call, or deprocedured there COMMENT
     PROC called_at = (INT n) BOOL:

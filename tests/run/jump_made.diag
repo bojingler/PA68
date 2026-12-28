@@ -1,0 +1,27 @@
+jump_made.a68:12:29: warning W-jump: this jump is taken at once, not when the routine is called; to jump at the call, write (INT a) VOID: GOTO l
+jump_made.a68:13:41: warning W-jump: this jump is taken at once, not when the routine is called; to jump at the call, write (REAL a) REAL: GOTO l
+jump_made.a68:14:29: warning W-jump: this jump is taken at once, not when the routine is called; to jump at the call, write (INT a) INT: GOTO l
+jump_made.a68:15:82: warning W-jump: this jump is taken at once, not when the routine is called; to jump at the call, write (INT a, REAL b) INT: GOTO l
+jump_made.a68:16:65: warning W-jump: this jump is taken at once, not when the routine is called; to jump at the call, write (INT a) INT: GOTO l
+jump_made.a68:17:50: warning W-jump: this jump is taken at once, not when the routine is called; to jump at the call, write (INT a) INT: GOTO l
+jump_made.a68:18:35: warning W-jump: this jump is taken at once, not when the routine is called; to jump at the call, write (INT a) INT: GOTO l
+jump_made.a68:18:43: warning W-jump: this jump is taken at once, not when the routine is called; to jump at the call, write (INT a) INT: GOTO l
+jump_made.a68:19:33: warning W-jump: this jump is taken at once, not when the routine is called
+jump_made.a68:20:34: warning W-jump: this jump is taken at once, not when the routine is called; to jump at the call, write (INT a, INT b) INT: GOTO l
+jump_made.a68:22:35: warning W-jump: this jump is taken at once, not when the routine is called; to jump at the call, write (INT a) VOID: GOTO l
+jump_made.a68:25:29: warning W-jump: this jump is taken at once, not when the routine is called; to jump at the call, write (INT a) INT: GOTO l
+jump_made.a68:26:30: warning W-jump: this jump is taken at once, not when the routine is called; to jump at the call, write (INT a) INT: GOTO l
+jump_made.a68:27:43: warning W-jump: this jump is taken at once, not when the routine is called; to jump at the call, write (INT a) INT: GOTO l
+jump_made.a68:28:48: warning W-jump: this jump is taken at once, not when the routine is called; to jump at the call, write (CHAR a) BOOL: GOTO l
+jump_made.a68:29:77: warning W-jump: this jump is taken at once, not when the routine is called; to jump at the call, write (INT a) INT: GOTO l
+jump_made.a68:33:33: warning W-jump: this jump is taken at once, not when the routine is called; to jump at the call, write (REF FILE f) BOOL: GOTO done
+jump_made.a68:42:34: warning W-jump: this jump is taken at once, not when the routine is called; to jump at the call, write (INT b, REAL c) INT: GOTO a
+jump_made.a68:43:39: warning W-jump: this jump is taken at once, not when the routine is called; to jump at the call, write (REF FILE a, INT b) VOID: GOTO f
+jump_made.a68:44:79: warning W-jump: this jump is taken at once, not when the routine is called; to jump at the call, write (INT a, INT b, INT c, INT d, INT e, INT g, INT h, REF FILE f, REF FILE i) VOID: GOTO l
+jump_made.a68:45:43: warning W-jump: this jump is taken at once, not when the routine is called; to jump at the call, write (REF INT a, REF FILE f) VOID: GOTO l
+jump_made.a68:46:163: warning W-jump: this jump is taken at once, not when the routine is called; to jump at the call, write (INT a, INT b, INT c, INT d, INT e, INT f, INT g, INT h, INT i, INT j, INT k, INT m, INT n, INT o, INT p, INT q, INT r, INT s, INT t, INT u, INT v, INT w, INT x, INT y, INT z, INT a1, INT b1, INT c1) INT: GOTO l
+jump_made.a68:48:138: warning W-jump: this jump is taken at once, not when the routine is called; to jump at the call, write ([] CHAR a, REF FLEX [] CHAR b, [,] STRUCT (REAL re, REAL im) c, UNION (INT, VOID) d, FORMAT e, LONG BITS f, BYTES g, REF CHANNEL h) STRUCT (INT k, REF [] INT r): GOTO l
+jump_made.a68:51:34: warning W-jump: this jump is taken at once, not when the routine is called; to jump at the call, write (INT a) PROC VOID: (GOTO l; SKIP)
+jump_made.a68:52:39: warning W-jump: this jump is taken at once, not when the routine is called; to jump at the call, write (INT a) PROC (INT) INT: GOTO l
+jump_made.a68:54:76: warning W-jump: this jump is taken at once, not when the routine is called
+jump_made.a68:55:30: warning W-jump: this jump is taken at once, not when the routine is called

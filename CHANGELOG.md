@@ -7,6 +7,11 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-28
 
+- **X280c**: a jump where a routine with parameters is required is taken where it stands, as the Report has it:
+  `on_logical_file_end (f, GOTO done)` goes to `done` at once. It was made a routine that jumps when it is called, which
+  it is only where a routine without parameters is required. The compiler warns where the jump is the whole of what is
+  given (`W-jump`) and shows the text to write, `(REF FILE f) BOOL: GOTO done`; it is silent where the jump is one
+  branch of a choice.
 - **X280b**: `VOID` where a mode is required is refused (`E-MODE-149`): a variable, a field, an element or a parameter
   of `VOID`, also through an indication for it. A replicator beyond the integers is refused (`E-MODE-139`); it was cut
   to its low bits, `$ 18446744073709551619d $` read as `$ 3d $`. And the front end no longer aborts where a pass

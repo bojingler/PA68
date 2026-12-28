@@ -1,0 +1,3 @@
+fail_jump_unlabelled.a68:4:26: error E-SYN-32: label expected after GOTO
+fail_jump_unlabelled.a68:4:64: error E-SYN-32: label expected after GOTO
+fail_jump_unlabelled.a68:4:90: error E-SYN-32: label expected after GOTO
