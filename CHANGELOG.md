@@ -7,6 +7,8 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-28
 
+- **X288**: a check tool that its time limit ends takes the programs it has started with it. They ran on alone, one for twelve
+  hours, and loaded what was measured beside them.
 - **X287**: a test of two constituents that read one named pipe no longer stands still where the system gives small pipes, and it
   tells the fault it is for in nearly every run. The document on streams says that a write which waits holds the other constituents.
 - **X286**: the number of a loop's chunks is stored atomically, since a worker that would split its chunk looks at it without the

@@ -19,6 +19,11 @@ code "memory"; a tool that started it some other way sees it killed, and the too
 whatever it concluded. Every such program is named on the standard error when it is ended.
 `PA68_CHECK_MEM_VERBOSE=1` lists the largest programs seen when the tool ends (for choosing limits).
 
+The tool's own end. (X288) The programs run in sessions of their own, so a signal that ends the tool, as the time limit
+around a check sends it, does not reach them: they ran on alone, one of them for twelve hours, and loaded whatever was
+measured beside them. A tool that gets SIGTERM, SIGHUP or SIGINT ends its programs first and then itself, by the same
+signal. (SIGKILL leaves it no time: whoever ends a tool sends SIGTERM first, as `timeout -k` does.)
+
 A tool that starts programs imports this module; a tool that starts whole checks (`matrix.py`) does not: to its
 watcher a check with everything below it would be one program. `limited.py --self-test` (in `make check-limits`)
 checks the watcher with programs that hold memory, and that no tool has forgotten the import."""
@@ -113,6 +118,27 @@ class Watch:
         self.fake_left = None           # (the self-test) a routine in the place of memory_left
         self.quiet = False              # a tool that expects programs to be ended (the checks of the limits) says so: those of run_limited are then not named
         self.thread = None
+        self.leaving = False            # (X288) a signal ends the tool: nothing more is started
+
+    def leave(self, sig, frame):
+        """(X288) a signal that ends the tool: every program it has started ends first, whatever session it is in"""
+        self.leaving = True
+        for _ in range(4):   # (another thread may have been starting one)
+            programs = self.scan()
+            if not programs: break
+            for root, (size, pids, leads) in programs.items():
+                for kill, p in [(os.killpg, root)] * leads + [(os.kill, pid) for pid in pids]:
+                    try: kill(p, signal.SIGKILL)
+                    except (ProcessLookupError, PermissionError): pass
+            time.sleep(0.05)
+        signal.signal(sig, signal.SIG_DFL)
+        os.kill(self.me, sig)
+
+    def leaves_nothing(self):
+        """for the signals that would end the tool as they are; one that is ignored, or that the tool answers itself, stays so"""
+        if threading.current_thread() is not threading.main_thread(): return
+        for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
+            if signal.getsignal(sig) in (signal.SIG_DFL, signal.default_int_handler): signal.signal(sig, self.leave)
 
     def start(self, asked=False):
         """the watcher's thread, once: when a rule or the list is wanted, or a program has a limit of its own (asked)"""
@@ -246,6 +272,7 @@ class Watch:
             os._exit(1)
 
 WATCH = Watch()
+WATCH.leaves_nothing()
 WATCH.start()
 atexit.register(WATCH.report)
 
@@ -266,6 +293,7 @@ def run_limited(cmd, limit, mem_gib=None, started=None, **kw):
     the result has returncode "timeout" and says so on stderr; a program the watcher ended for its memory in use has
     returncode "memory" (mem_gib: a limit for this program in the place of the default); started is called with the
     process as soon as it runs"""
+    while WATCH.leaving: time.sleep(1)   # (X288: the tool is about to end)
     proc = watched(subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace", start_new_session=True,
                                     stdin=subprocess.PIPE if "input" in kw else subprocess.DEVNULL,
                                     **{k: v for k, v in kw.items() if k != "input"}), mem_gib)
@@ -355,7 +383,26 @@ def self_test():
         p = run_limited(["/bin/sh", "-c", " ".join(held(400, 30, "five")) + " &"], 60, mem_gib=0.2)
         if p.returncode != "memory" or time.time() - start > 20:
             bad.append(f"a program that left the process holding 400 MiB behind came back with {p.returncode!r} after {time.time() - start:.0f} s")
-    # 6: every tool that starts programs has the watcher
+        # 6: (X288) a tool that is ended by a signal while two threads of it wait for programs: neither these nor what they
+        #    have started below them, one of it in a session of its own, runs on, and the tool ends by the signal
+        for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
+            marks = [os.path.join(tmp, f"six{sig.name}{k}") for k in range(3)]
+            below = f"import subprocess, sys; subprocess.Popen({held(1, 60, os.path.basename(marks[1]))!r}, start_new_session=True).wait()"
+            tool = (f"import sys; sys.path.insert(0, {os.path.dirname(os.path.abspath(__file__))!r})\n"
+                    "import limited, threading\n"
+                    f"for c in ({held(1, 60, os.path.basename(marks[0]))!r}, [sys.executable, '-c', {below!r}], ['/bin/sh', '-c', {' '.join(held(1, 60, os.path.basename(marks[2])))!r} + ' & wait']):\n"
+                    "    t = threading.Thread(target=limited.run_limited, args=(c, 60)); t.start()\n"
+                    "t.join()\n")
+            t = subprocess.Popen([sys.executable, "-c", tool], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
+                                 preexec_fn=lambda: [signal.signal(x, signal.SIG_DFL) for x in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)])   # (a check that runs in the background has them ignored)
+            if not all(waited(m + ".held") for m in marks): bad.append(f"the programs of the tool ended by {sig.name} did not start")
+            t.send_signal(sig)
+            try: said = t.communicate(timeout=20)[1]
+            except subprocess.TimeoutExpired: t.kill(); said = t.communicate()[1] + " (it did not end)"
+            left = [m for m in marks if os.path.exists(m) and not gone(int(open(m).read()))]
+            if t.returncode != -sig or left: bad.append(f"a tool ended by {sig.name} came back with {t.returncode} and left {len(left)} of 3 programs running: {said.strip()[-200:]!r}")
+            for m in left: os.kill(int(open(m).read()), signal.SIGKILL)
+    # 7: every tool that starts programs has the watcher
     here = os.path.dirname(os.path.abspath(__file__))
     for name in sorted(os.listdir(here)):
         if name.endswith(".py") and name != "limited.py":
@@ -363,7 +410,7 @@ def self_test():
             if "subprocess" in text and "import limited" not in text and "from limited import" not in text and "no memory watch:" not in text:
                 bad.append(f"{name} starts programs and does not import limited (or say `no memory watch:` and why)")
     for line in bad: print("LIMITED FAIL " + line)
-    print(f"limited: the watcher on 5 kinds of program, the tools' imports: {len(bad)} failures")
+    print(f"limited: the watcher on 5 kinds of program, the end of a tool by 3 signals, the tools' imports: {len(bad)} failures")
     return 1 if bad else 0
 
 if __name__ == "__main__":
