@@ -7,6 +7,12 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-28
 
+- **X273a**: a `DPAR FOR` with a failing iteration no longer waits for good, as it seldom did with several workers
+  where later iterations run until the failure cancels them: a part split from a chunk could hide the chunks before it
+  from the join, or be left in the queue with every worker busy in what only its failure would end. The join
+  looks for the least of all now, and the chunk's own worker runs what nobody has begun. A chunk is split only
+  where none of its loop's waits to be taken: a loop of a million cheap iterations takes 3.6 ms for 6.1 at 128 workers.
+  And a worker that sleeps at a join or an `AWAIT` above a loop is woken while chunks of it are queued.
 - **X278**: two threads of a program that fork at the same moment no longer leave the allocator locked for good: each
   held the lock through one word that both wrote.
 

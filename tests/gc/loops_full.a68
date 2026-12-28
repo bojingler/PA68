@@ -1,0 +1,11 @@
+COMMENT Loops of a million cheap iterations at 128 workers (pool-check --most split): a chunk is split only where the loop
+  has nothing queued.  Split while other chunks lay queued, for the workers that were coming to take these, the chunks
+  filled the loop's task tables at its start, and at its end, where a split is for a worker without work, none could be COMMENT
+BEGIN
+  INT acc := 0;
+  FOR r TO 5 DO
+    [] INT x = DPAR FOR i TO 1000000 DO INT s := i; TO 20 DO s := (s * 7 + r) MOD 1000003 OD; s OD;
+    FOR i BY 1000 TO UPB x DO acc +:= x[i] MOD 101 OD
+  OD;
+  print (("loops_full ", whole (acc, 0), new_line))
+END

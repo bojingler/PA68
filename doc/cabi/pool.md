@@ -15,15 +15,23 @@ bound worker could not follow.
 ## The queues
 
 Every worker has a queue for children of groups and one for futures. A task is queued with the worker that creates it.
-Three rules say who runs it.
+Four rules say who runs it.
 
 ### The creator, at the join
 
 It runs the children of the group that are still queued, the least index first. The choice of the failure needs that
 order: a child behind a failing one is cancelled only once the failing one has run.
 
-So the least index lies newest in the queue: a loop queues its chunks from the last to the first, and a unit goes under
-its siblings.
+The join looks at each of them. Their order in the queue does not tell the least: the parts split from several chunks
+come as their chunks were split.
+
+### The worker of a chunk, behind it
+
+It runs the parts that were split from the chunk and that nobody has begun, the least index first, before it looks for
+anything else. The chunk's record remembers them.
+
+The choice of the failure needs this too. Every other worker, the creator among them, may be in a task that ends only by
+being cancelled, and what cancels it may be the failure of such a part.
 
 ### An idle worker
 
@@ -50,8 +58,18 @@ It runs only what its wait needs:
 
 ### What follows
 
-No task waits for another worker to come: whoever queued it runs it, or it is a future, which its awaiter runs. The
-other workers are there for speed.
+No task waits for another worker to come. Whoever queued it runs it, or the worker of the chunk it was split from, or it
+is a future, which its awaiter runs. The other workers are there for speed.
+
+### The order of a queue
+
+The groups lie in a queue as its worker has begun them, one inside the other, the innermost newest. The children of one
+group lie side by side.
+
+A part split from a chunk is queued with the worker that created the loop. It goes under whatever that worker has queued
+since the chunk.
+
+So the newest task tells which work its worker is at, and whose wait may need what lies there.
 
 ### Entries that stay behind
 
@@ -85,8 +103,20 @@ Then it sleeps on a condition of its own: as idle, or as the sleeper of the task
 | at an `AWAIT` | the end of the future |
 | either of these two | a task queued below its task, when no worker is idle |
 
-The last searching worker that finds a task wakes the next one while tasks are left. So tasks that keep coming wake the
-workers one after another, and never all at once.
+### While tasks are queued
+
+While a task is queued that the wait of a sleeping worker needs, one worker is on its way to look for tasks. It searches,
+or it has been woken for a queued task.
+
+Behind its look it hands the search on, while tasks are left: to an idle worker, or, where there is none, to a sleeper
+that may take one. A searching worker does so where it is the last.
+
+So tasks that keep coming wake the workers one after another, and never all at once.
+
+#### Under a future run in place
+
+What a worker queues below a future that it runs in place hides the tasks under it. A worker that goes to sleep, or was
+woken, looks there too, down to a limit.
 
 ### No wake-up is lost
 

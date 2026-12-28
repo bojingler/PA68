@@ -267,7 +267,10 @@ static int64_t run_node(uint64_t key, int depth, int mode, inst *owner) {
     atomic_fetch_add(&n_groups, 1);
     inst *in = new_inst_up(s.n, owner);
     pa_group *g = pa_x_group_begin("DPAR", 1, s.n);
-    for (int i = 1; i <= s.n; i++) pa_x_spawn(g, child_run, NULL, new_args(sub(key, (uint64_t)i), depth + 1, child_mode(&s, i), in, NULL), i, &in->results[i], 1);
+    for (int i = 1; i <= s.n; i++) {   /* (X273: now and then the values of a unit take their time: others queue parts of loops here meanwhile) */
+      if (i > 1 && (mix(key + 77 * (uint64_t)i) & 15) == 0) spin(key, s.spin * 4, owner);
+      pa_x_spawn(g, child_run, NULL, new_args(sub(key, (uint64_t)i), depth + 1, child_mode(&s, i), in, NULL), i, &in->results[i], 1);
+    }
     pa_x_group_join(g);   /* raises the selected failure */
     atomic_store(&in->joined, 1);
     if (s.fail_at) die("a group that must fail was joined without a failure", key);
@@ -535,7 +538,7 @@ static void check_unreached_inplace(int workers) {
   h[0] = pa_x_async(ul_rbody, NULL, NULL, 0, 35);
   for (int64_t k = 0; !atomic_load(&ul_r_started); k++) { if (k > 400000000) die("check_unreached: R2 never ran", 0); poll(); }
   for (int b = 0; b < workers - 3; b++) h[2 + b] = pa_x_async(ip_blocker, NULL, (void *)(intptr_t)3, 0, 36);
-  for (int64_t k = 0; atomic_load(&ip_started) < workers - 3 && k < 400000000; k++) poll();
+  for (int64_t e = ip_now(); atomic_load(&ip_started) < workers - 3 && ip_now() - e < 20000000000; ) poll();
   char *mark = pa_ds_top;
   pa_fut **l = (pa_fut **)pa_ds_alloc(sizeof *l);
   *l = pa_x_async(ul_lbody, NULL, NULL, 0, 37);
@@ -604,7 +607,7 @@ static void check_stale(int workers) {
   pa_fut **h = (pa_fut **)pa_ds_alloc((size_t)(workers + 6) * sizeof *h);
   for (int i = 0; i < workers + 6; i++) h[i] = NULL;
   for (int b = 0; b < workers - 1; b++) h[6 + b] = pa_x_async(ip_blocker, NULL, (void *)(intptr_t)1, 0, 42);
-  for (int64_t k = 0; atomic_load(&ip_started) < workers - 1 && k < 400000000; k++) poll();
+  for (int64_t e = ip_now(); atomic_load(&ip_started) < workers - 1 && ip_now() - e < 20000000000; ) poll();
   if (atomic_load(&ip_started) < workers - 1) die("check_stale: the blockers did not start", 0);
   h[0] = pa_x_async(ip_short, NULL, NULL, 0, 43);   /* the oldest of the main thread's queue */
   for (int i = 1; i < 6; i++) h[i] = pa_x_async(ip_short, NULL, NULL, 0, 44);   /* five newer ones: the await leaves the first one's entry behind */
@@ -660,10 +663,10 @@ static void sf_wbody(pa_fut *t) {
   while (!atomic_load(&sf_release)) {
     if (atomic_load(&sf_w_mode) == 1) {
       atomic_store(&sf_w_in, 1);   /* holds: no poll, no look, until told */
-      while (!atomic_load(&sf_w_poll) && !atomic_load(&sf_release)) sf_still(100000);
+      for (int64_t e = ip_now(); !atomic_load(&sf_w_poll) && !atomic_load(&sf_release) && ip_now() - e < 1000000000; ) sf_still(100000);   /* (a collection asked for meanwhile, by the watcher, waits for it, and nobody can tell it: another attempt) */
       if (atomic_load(&sf_w_poll)) { atomic_store(&sf_w_poll_at, ip_now()); atomic_store(&sf_w_polled, 1); poll(); atomic_store(&sf_w_back_at, ip_now()); atomic_store(&sf_w_back, 1); }
       atomic_store(&sf_w_mode, 2);
-    } else ip_spin(1000);
+    } else { ip_spin(1000); poll(); }   /* (a collection may begin before the hold or behind it) */
   }
   ip_value(t, 2);
 }
@@ -673,12 +676,12 @@ static int stressed(void) { return getenv("PA68_GC") && strstr(getenv("PA68_GC")
 static void check_settle(int workers) {
   if (workers < 3 || reach_off() || stressed()) return;   /* (under the stress mode a collection is always due, and the flag stays up for that) */
   int built = 0; char *ds0 = pa_ds_top;
-  for (int attempt = 0; attempt < 10 && !built; attempt++) {
+  for (int attempt = 0; attempt < 40 && !built; attempt++) {
     sf_x_started = sf_w_started = sf_x_mode = sf_x_in = sf_w_mode = sf_w_in = sf_w_poll = sf_w_polled = sf_w_back = sf_release = 0;
     sf_main_count = sf_w_poll_at = sf_w_back_at = sf_block_from = sf_block_to = 0;
     pa_fut **h = (pa_fut **)pa_ds_alloc(2 * sizeof *h);
     h[0] = pa_x_async(sf_xbody, NULL, NULL, 0, 50); h[1] = pa_x_async(sf_wbody, NULL, NULL, 0, 51);
-    for (int64_t k = 0; !(atomic_load(&sf_x_started) && atomic_load(&sf_w_started)) && k < 400000000; k++) poll();
+    for (int64_t e = ip_now(); !(atomic_load(&sf_x_started) && atomic_load(&sf_w_started)) && ip_now() - e < 20000000000; ) poll();
     atomic_store(&sf_x_mode, 1); while (!atomic_load(&sf_x_in)) poll();
     atomic_store(&sf_w_mode, 1); while (!atomic_load(&sf_w_in)) poll();
     if (setjmp(pa_stop_jb) == 0) {   /* an outcome fixed while W runs: W owes a look, which it holds */
@@ -700,7 +703,7 @@ static void check_settle(int workers) {
     built = atomic_load(&sf_w_back) && sf_block_from > 0 && sf_w_poll_at > sf_block_from && sf_w_poll_at < sf_block_to && sf_w_back_at >= sf_block_to - 1000000;
     pa_ds_top = ds0;
   }
-  if (!built) die("check_settle: the case was not built in 10 attempts", 0);
+  if (!built) die("check_settle: the case was not built in 40 attempts", 0);
   printf("check_settle: the flag stayed up\n");
 }
 /* ---- (X158, the review) the watcher's interval comes from the collection's own time, not from its wait for the world
@@ -722,7 +725,7 @@ static void check_waitcost(int workers) {
     wc_mode = wc_started = 0; wc_beat = 0;
     pa_fut **h = (pa_fut **)pa_ds_alloc(sizeof *h);
     *h = pa_x_async(wc_xbody, NULL, NULL, 0, 55);
-    for (int64_t k = 0; !atomic_load(&wc_started) && k < 400000000; k++) poll();
+    for (int64_t e = ip_now(); !atomic_load(&wc_started) && ip_now() - e < 20000000000; ) poll();
     for (int i = 0; i < 100 && pa68_gc_due(); i++) { char *g = (char *)pa_heap_raw(16); g[0] = 0; poll(); }
     int64_t c0 = pa_gc_collections_so_far(), until = ip_now() + 5000000000LL, longest = 0;
     atomic_store(&wc_mode, 1);
@@ -799,6 +802,213 @@ static void check_split_published(int workers) {
   free(results);
   if (!built) die("check_split_published: the case was not built in 10 attempts", 0);
   printf("check_split_published: the part was cancelled (attempts %d)\n", attempt);
+}
+
+/* ---- (X273) the join of a loop runs the least of its queued chunks first, also where parts split from others have been
+   queued since.  A part went on top of the queue: with two of them there, the later one's index the lesser, the join
+   took that one for the least, with the chunks before both still queued; where the failing iteration lies in
+   those and the part runs until it is cancelled, nobody ever ran the failing one.  (Since then no chunk is split while others of its loop are queued either.)  Built with five workers: H runs until the
+   end, G sleeps at the await of H (so workers are hungry, and none can take anything), A and B run the last two chunks of
+   three iterations each.  Each splits its last iteration off behind its first one, A before B, and waits in its second
+   to be cancelled; then the main thread, which has waited in the loop's first chunk, takes the next: iteration 5, which
+   fails, must run (a part that has waited seven seconds for its cancellation is the failure of the check) */
+enum { LF_N = 1 + 4 * 5 * 3 };
+static _Atomic int lf_h, lf_a, lf_b, lf_both, lf_end;
+static void lf_hbody(pa_fut *t) { atomic_store(&lf_h, 1); while (!atomic_load(&lf_end)) ip_spin(1000); ip_value(t, 1); }
+static void lf_gbody(pa_fut *t) {
+  pa_fut **h = (pa_fut **)pa_ds_alloc(sizeof *h); *h = pa_x_async(lf_hbody, NULL, NULL, 0, 61);
+  while (!atomic_load(&lf_h)) ip_spin(1000);
+  pa_x_await(*h, 62); ip_value(t, 2);
+}
+static void lf_until(_Atomic int *f, const char *what) { for (int64_t e = ip_now(); !atomic_load(f); ) { ip_spin(100); if (ip_now() - e > 5000000000LL) die(what, 0); } }
+static void lf_body(pa_task *t) {
+  for (int64_t k = t->index; k <= t->last; k++) {
+    pa_task_index = k;
+    if (k == 1) { sf_still(30000); continue; }                                /* dear enough for chunks of three */
+    if (k == 5) pa_x_raise_text(80, "pool_test: an iteration of the second chunk fails\n");
+    if (k == LF_N - 2) { lf_until(&lf_both, "check_least_first: nobody runs the last chunk but one"); sf_still(30000); continue; }   /* A's first: long enough for a split */
+    if (k == LF_N - 5) { atomic_store(&lf_both, 1); lf_until(&lf_a, "check_least_first: the last chunk was not split"); sf_still(30000); continue; }   /* B's first */
+    if (k == 2) { lf_until(&lf_b, "check_least_first: the last chunk but one was not split"); continue; }
+    if (k <= 4) continue;
+    if (k == LF_N - 1) atomic_store(&lf_a, 1);   /* (A goes on: its part is queued) */
+    if (k == LF_N - 4) atomic_store(&lf_b, 1);
+    for (int64_t e = ip_now(); ; ) { poll(); if (ip_now() - e > 7000000000LL) die("check_least_first: the join ran a part of a later chunk before the second one, whose failure would have ended it", (uint64_t)k); }
+  }
+}
+static void check_least_first(int workers) {   /* five */
+  char *ds0 = pa_ds_top; lf_h = lf_a = lf_b = lf_both = lf_end = 0;
+  pa_fut **g = (pa_fut **)pa_ds_alloc(sizeof *g); *g = pa_x_async(lf_gbody, NULL, NULL, 0, 63);
+  for (int64_t e = ip_now(); ; ) { int asleep = 0; for (int w = 1; w < workers; w++) asleep |= pa_x_test_asleep(w); if (asleep) break; poll(); if (ip_now() - e > 5000000000LL) die("check_least_first: G does not sleep", 0); }
+  int64_t *results = (int64_t *)calloc(LF_N, sizeof *results);
+  if (setjmp(pa_stop_jb) == 0) {
+    pa_dpar_for_args a = { lf_body, NULL, NULL, 1, 1, LF_N, (char *)results, sizeof(int64_t), 64 };
+    pa_x_dpar_for(&a); die("check_least_first: a loop whose iteration fails did not fail", 0);
+  }
+  if (pa_status != 80) die("check_least_first: the loop failed otherwise", (uint64_t)pa_status);
+  atomic_store(&lf_end, 1); pa_x_await(*g, 65); free(results); pa_ds_top = ds0;
+  printf("check_least_first: the failing iteration ran\n");
+}
+/* and what is split from a chunk is run whatever the other workers do: a part of a chunk that runs is a child again that waits,
+   and with every other worker in a task that waits for its cancellation nobody came for it, where its iteration is the
+   one whose failure would cancel them.  Six workers, G and H as above, and chunks of three iterations: the last one waits
+   for its cancellation, on C.  A runs the one before it: its first iteration begins two units, which wait for theirs; it runs
+   one, and the main thread, at the loop's join with no child of the loop queued, the other.  B runs 5 to 7: it splits 7 off,
+   and 6 makes a future that never ends, which B would find first.  B must run 7, which fails, before it looks for
+   anything else.  PA68_CHUNK_NS is two milliseconds, so that the chunks are of three on a busy machine too */
+static _Atomic int pr_main, pr_seven, pr_begun; static pthread_t pr_thread;
+static void pr_wait(uint64_t k) { for (int64_t e = ip_now(); ; ) { poll(); if (ip_now() - e > 7000000000LL) die("check_part_run: an iteration split from a chunk, whose failure would have ended this one, was never run", k); } }
+static void pr_forever(pa_fut *t) { while (!atomic_load(&lf_end)) ip_spin(1000); ip_value(t, 3); }
+static void pr_unit(pa_task *t) { if (pthread_equal(pthread_self(), pr_thread)) atomic_store(&pr_main, 1); pr_wait((uint64_t)t->index); }
+static void pr_body(pa_task *t) {
+  for (int64_t k = t->index; k <= t->last; k++) {
+    pa_task_index = k;
+    if (k == 1) sf_still(800000);                  /* the creator's first chunk: dear enough for a cut into chunks of three */
+    else if (k == 2) { for (int64_t e = ip_now(); atomic_load(&pr_begun) < 3 && ip_now() - e < 200000000; ) ip_spin(100); }   /* (A, B and C have theirs) */
+    else if (k == 7) { atomic_store(&pr_seven, 1); pa_x_raise_text(81, "pool_test: an iteration split from its chunk fails\n"); }
+    else if (k == 5) { atomic_fetch_add(&pr_begun, 1); if (pthread_equal(pthread_self(), pr_thread)) continue; lf_until(&pr_main, "check_part_run: the main thread did not take the unit"); sf_still(3000000); }
+    else if (k == 6) { pa_fut **f = (pa_fut **)pa_ds_alloc(sizeof *f); *f = pa_x_async(pr_forever, NULL, NULL, 0, 67); *(pa_fut **)t->args = *f; }
+    else if (k == 8) {
+      atomic_fetch_add(&pr_begun, 1);
+      int64_t r[2]; pa_group *g = pa_x_group_begin("DPAR", 68, 2);
+      for (int i = 1; i <= 2; i++) pa_x_spawn(g, pr_unit, NULL, NULL, i, &r[i - 1], 68);
+      pa_x_group_join(g);
+    } else if (k > 8) { if (k == 11) atomic_fetch_add(&pr_begun, 1); pr_wait((uint64_t)k); }
+  }
+}
+static void check_part_run(int workers) {   /* six */
+  char *ds0 = pa_ds_top; int built = 0, attempt = 0;
+  for (; attempt < 20 && !built; attempt++) {
+    lf_h = lf_end = pr_main = pr_seven = pr_begun = 0; pr_thread = pthread_self();
+    pa_fut **g = (pa_fut **)pa_ds_alloc(2 * sizeof *g); g[1] = NULL; g[0] = pa_x_async(lf_gbody, NULL, NULL, 0, 63);
+    for (int64_t e = ip_now(); ; ) { int asleep = 0; for (int w = 1; w < workers; w++) asleep |= pa_x_test_asleep(w); if (asleep) break; poll(); if (ip_now() - e > 5000000000LL) die("check_part_run: G does not sleep", 0); }
+    int64_t results[14];
+    if (setjmp(pa_stop_jb) == 0) {
+      pa_dpar_for_args a = { pr_body, NULL, g + 1, 1, 1, 13, (char *)results, sizeof(int64_t), 66 };
+      pa_x_dpar_for(&a); die("check_part_run: a loop whose iteration fails did not fail", 0);
+    }
+    if (pa_status != 81 || !atomic_load(&pr_seven)) die("check_part_run: the loop failed otherwise", (uint64_t)pa_status);
+    built = atomic_load(&pr_main);
+    atomic_store(&lf_end, 1); pa_x_await(g[0], 65); pa_ds_top = ds0;
+  }
+  if (!built) die("check_part_run: the case was not built in 20 attempts", 0);
+  printf("check_part_run: the iteration split from its chunk ran (attempts %d)\n", attempt);
+}
+
+/* the same for the units of a DPAR begun in an iteration of the loop: a part that is split from a chunk between two spawns has
+   the same home, the main thread, and lay between the two units, so that the join took the second one for the least; it
+   waits here until the first one's failure cancels it.  Five workers, H and G as above.  The main thread has the chunk [53 .. 55],
+   Y and X the last two, so none is queued: X splits its own between the two spawns */
+enum { UN = 61 };
+static _Atomic int un_y, un_x, un_first, un_part;
+static void un_unit(pa_task *t) {
+  if (t->index == 1) pa_x_raise_text(82, "pool_test: the first unit fails\n");
+  for (int64_t e = ip_now(); ; ) { poll(); if (ip_now() - e > 7000000000LL) die("check_least_unit: the join ran the second unit before the first one, whose failure would have ended it", 2); }
+}
+static void un_body(pa_task *t) {
+  for (int64_t k = t->index; k <= t->last; k++) {
+    pa_task_index = k;
+    if (k == 1) sf_still(30000);
+    else if (k == 52) { lf_until(&un_x, "check_least_unit: nobody has the last chunk"); lf_until(&un_y, "check_least_unit: nobody has the last chunk but one"); }
+    else if (k == 53) {
+      int64_t r[2]; pa_group *g = pa_x_group_begin("DPAR", 69, 2);
+      pa_x_spawn(g, un_unit, NULL, NULL, 1, &r[0], 69); atomic_store(&un_first, 1); lf_until(&un_part, "check_least_unit: the last chunk was not split");
+      pa_x_spawn(g, un_unit, NULL, NULL, 2, &r[1], 69); pa_x_group_join(g);
+    } else if (k == UN - 2) { atomic_store(&un_x, 1); lf_until(&un_first, "check_least_unit: no unit is queued"); sf_still(30000); }
+    else if (k > 53) {
+      if (k == UN - 5) atomic_store(&un_y, 1);
+      if (k == UN - 1) atomic_store(&un_part, 1);
+      for (int64_t e = ip_now(); ; ) { poll(); if (ip_now() - e > 9000000000LL) die("check_least_unit: an iteration was never cancelled", (uint64_t)k); }
+    }
+  }
+}
+static void check_least_unit(int workers) {   /* five */
+  char *ds0 = pa_ds_top; lf_h = lf_end = un_y = un_x = un_first = un_part = 0;
+  pa_fut **g = (pa_fut **)pa_ds_alloc(sizeof *g); *g = pa_x_async(lf_gbody, NULL, NULL, 0, 63);
+  for (int64_t e = ip_now(); ; ) { int asleep = 0; for (int w = 1; w < workers; w++) asleep |= pa_x_test_asleep(w); if (asleep) break; poll(); if (ip_now() - e > 5000000000LL) die("check_least_unit: G does not sleep", 0); }
+  int64_t *results = (int64_t *)calloc(UN, sizeof *results);
+  if (setjmp(pa_stop_jb) == 0) {
+    pa_dpar_for_args a = { un_body, NULL, NULL, 1, 1, UN, (char *)results, sizeof(int64_t), 64 };
+    pa_x_dpar_for(&a); die("check_least_unit: a loop whose iteration fails did not fail", 0);
+  }
+  if (pa_status != 82) die("check_least_unit: the loop failed otherwise", (uint64_t)pa_status);
+  atomic_store(&lf_end, 1); pa_x_await(*g, 65); free(results); pa_ds_top = ds0;
+  printf("check_least_unit: the unit that fails ran\n");
+}
+/* ---- (X273) a worker asleep at a wait above a loop takes part in the loop: while a task is queued that a sleeping worker's wait needs,
+   and nobody who is awake is on his way to it, that worker is woken.  A loop of one iteration, for the cut, and of as many as
+   there are workers, which meet: each waits until all have begun, so every worker must have come, the sleeping ones too.
+   They were left asleep where some workers were idle when the chunks were queued: the last idle one woke nobody.
+   Above the loop: a chain of pairs, at each of whose joins a worker sleeps that has run the short unit; or the main
+   thread's await of the future the loop is in */
+enum { SL_DEEP = 12 };
+static _Atomic int sl_come, sl_begun[SL_DEEP + 1], sl_apart, sl_slept; static int sl_due, sl_workers;
+static void sl_until(_Atomic int *f, int n, const char *what) { for (int64_t e = ip_now(); atomic_load(f) < n; ) { poll(); sched_yield(); if (ip_now() - e > 10000000000LL) die(what, (uint64_t)atomic_load(f)); } }
+static void sl_body(pa_task *t) {
+  for (int64_t k = t->index; k <= t->last; k++) { pa_task_index = k; if (k == 1) sf_still(100000); else { atomic_fetch_add(&sl_come, 1); sl_until(&sl_come, sl_due, "check_sleepers: iterations are queued, and a worker that may take one sleeps: begun are"); } }
+}
+static void sl_loop(int workers) {   /* once those above it sleep (all of them mostly: one woken for a unit further down may have it) */
+  int n = 0; for (int64_t e = ip_now(); n < atomic_load(&sl_apart) && ip_now() - e < 50000000; ) { n = 0; for (int w = 0; w < workers; w++) n += pa_x_test_asleep(w); poll(); }
+  atomic_fetch_add(&sl_slept, n);
+  int64_t r[1]; pa_dpar_for_args a = { sl_body, NULL, NULL, 1, 1, workers + 1, (char *)r, 0, 71 }; pa_x_dpar_for(&a);
+}
+typedef struct { int depth, workers; pthread_t creator; } sl_level;
+static void sl_pairs(int depth, int workers);
+static void sl_unit(pa_task *t) {
+  sl_level l = *(sl_level *)t->args;
+  if (t->index == 1) { sl_until(&sl_begun[l.depth], 1, "check_sleepers: nobody takes the second unit"); return; }
+  if (!pthread_equal(pthread_self(), l.creator)) atomic_fetch_add(&sl_apart, 1);   /* (then its creator runs the short one, and sleeps) */
+  atomic_store(&sl_begun[l.depth], 1); sl_pairs(l.depth - 1, l.workers);
+}
+static void sl_pairs(int depth, int workers) {
+  if (depth == 0) { sl_loop(workers); return; }
+  int64_t r[1]; pa_group *g = pa_x_group_begin("DPAR", 72, 2);
+  for (int i = 1; i <= 2; i++) { sl_level *l = (sl_level *)pa_heap_raw(sizeof *l); *l = (sl_level){ depth, workers, pthread_self() }; pa_x_spawn(g, sl_unit, NULL, l, i, &r[0], 72); }
+  pa_x_group_join(g);
+}
+static void sl_future(pa_fut *t) { atomic_store(&sl_begun[0], 1); atomic_store(&sl_apart, 1); sl_loop(sl_workers); ip_value(t, 1); }
+/* what the main thread's wait needs lies in the queue of another worker under the tasks of a future that this one runs in place: three
+   workers beside those that are kept busy.  V has the loop's second iteration, which awaits a future of its own with a loop
+   in it, whose iterations wait for the third one of the outer loop; the main thread comes to its join behind that */
+static _Atomic int hd_under, hd_third, hd_apart; static pthread_t hd_main;
+static void hd_inner(pa_task *t) { for (int64_t k = t->index; k <= t->last; k++) { pa_task_index = k; if (k == 1) sf_still(100000); else { atomic_store(&hd_under, 1); sl_until(&hd_third, 1, "check_sleepers: a task the main thread's wait needs is queued under those of a future, and it sleeps"); } } }
+static void hd_future(pa_fut *t) { int64_t r[1]; pa_dpar_for_args a = { hd_inner, NULL, NULL, 1, 1, 4, (char *)r, 0, 73 }; pa_x_dpar_for(&a); ip_value(t, 1); }
+static void hd_body(pa_task *t) {
+  for (int64_t k = t->index; k <= t->last; k++) {
+    pa_task_index = k;
+    if (k == 1) sf_still(100000);
+    else if (k == 2) { pa_fut **f = (pa_fut **)pa_ds_alloc(sizeof *f); *f = pa_x_async(hd_future, NULL, NULL, 0, 74); pa_x_await(*f, 75); }
+    else atomic_store(&hd_third, 1);
+  }
+}
+static void hd_unit(pa_task *t) {
+  if (t->index == 1) { sl_until(&hd_under, 1, "check_sleepers: the future's loop is not cut"); return; }
+  if (!pthread_equal(pthread_self(), hd_main)) atomic_store(&hd_apart, 1);
+  int64_t r[1]; pa_dpar_for_args a = { hd_body, NULL, NULL, 1, 1, 3, (char *)r, 0, 76 }; pa_x_dpar_for(&a);
+}
+static void check_sleepers(int workers) {
+  if (workers < 2 || (getenv("PA68_CHUNK_NS") && atoll(getenv("PA68_CHUNK_NS")) > 20000)) return;
+  sl_slept = 0;
+  for (int k = 0; k < 12; k++) {
+    int deep = 1 + k % SL_DEEP; if (deep > workers - 1) deep = workers - 1;
+    sl_due = workers; sl_come = sl_apart = 0; for (int d = 0; d <= SL_DEEP; d++) sl_begun[d] = 0;
+    sl_pairs(deep, workers); poll();
+    sl_come = sl_apart = sl_begun[0] = 0; sl_workers = workers; char *ds0 = pa_ds_top;
+    pa_fut **f = (pa_fut **)pa_ds_alloc(sizeof *f); *f = pa_x_async(sl_future, NULL, NULL, 0, 77); sl_until(&sl_begun[0], 1, "check_sleepers: nobody takes the future"); pa_x_await(*f, 78); pa_ds_top = ds0;
+  }
+  if (atomic_load(&sl_slept) < 12) die("check_sleepers: hardly a worker slept above a loop in 24 attempts", (uint64_t)atomic_load(&sl_slept));
+  int built = 0, attempt = 0;
+  for (; workers >= 3 && workers <= 16 && attempt < 20 && !built; attempt++) {
+    char *ds0 = pa_ds_top; lf_end = hd_under = hd_third = hd_apart = 0; hd_main = pthread_self();
+    pa_fut **h = (pa_fut **)pa_ds_alloc((size_t)workers * sizeof *h); for (int k = 0; k < workers; k++) h[k] = NULL;
+    for (int k = 0; k < workers - 2; k++) { lf_h = 0; h[k] = pa_x_async(lf_hbody, NULL, NULL, 0, 79); lf_until(&lf_h, "check_sleepers: a worker is not kept busy"); }
+    int64_t r[1]; pa_group *g = pa_x_group_begin("DPAR", 80, 2);
+    for (int i = 1; i <= 2; i++) pa_x_spawn(g, hd_unit, NULL, NULL, i, &r[0], 80);
+    pa_x_group_join(g); built = atomic_load(&hd_apart);
+    atomic_store(&lf_end, 1); for (int k = 0; k < workers - 2; k++) pa_x_await(h[k], 81);
+    pa_ds_top = ds0;
+  }
+  if (attempt > 0 && !built) die("check_sleepers: the task under a future's was not laid out in 20 attempts", 0);
+  printf("check_sleepers: whoever slept above a loop took part in it (%d times; under a future's tasks: attempts %d)\n", atomic_load(&sl_slept), attempt);
 }
 
 /* ---- (V8a's review) a loop cancelled among its marked iterations begins none of them any more: each chunk of marks looks
@@ -899,11 +1109,12 @@ static void check_marked_split(int workers) {
    below, two units are queued, and the creator runs the first, which waits for the second: the main thread alone can
    run it.  Beyond sixteen steps the push asks the sleepers' row (wake_choice, sleeping_on); a sleeper missing from it
    sleeps to the join's end, and the creator runs the second unit after the first has given up waiting (two seconds).
+   (Woken by the first unit's push it may take that one, and the creator the second: X273.)
    Two workers; each unit of the outer group takes its part by the thread it runs on, and the chain waits until the
    main thread is asleep (pa_x_test_asleep) before the push */
 #define FS_LEVELS 40
-static _Atomic int fs_bottom, fs_u2_done; static _Atomic uintptr_t fs_u2_thread; static uintptr_t fs_main;
-static void fs_u1(pa_task *t) { for (int64_t e = ip_now(); !atomic_load(&fs_u2_done) && ip_now() - e < 2000000000LL; ) ip_spin(1000); *(int64_t *)t->value = 1; }
+static _Atomic int fs_bottom, fs_u2_done; static _Atomic uintptr_t fs_u1_thread, fs_u2_thread; static uintptr_t fs_main;
+static void fs_u1(pa_task *t) { atomic_store(&fs_u1_thread, (uintptr_t)pthread_self()); for (int64_t e = ip_now(); !atomic_load(&fs_u2_done) && ip_now() - e < 2000000000LL; ) ip_spin(1000); *(int64_t *)t->value = 1; }
 static void fs_u2(pa_task *t) { atomic_store(&fs_u2_thread, (uintptr_t)pthread_self()); atomic_store(&fs_u2_done, 1); *(int64_t *)t->value = 2; }
 static void fs_level(pa_task *t) {
   int level = (int)(intptr_t)t->args; int64_t results[2];
@@ -933,7 +1144,7 @@ static void check_far_sleeper(int workers) {
   for (int i = 1; i <= 2; i++) pa_x_spawn(g, fs_top, NULL, (void *)(intptr_t)1, i, &results[i - 1], 30);
   pa_x_group_join(g);
   if (!atomic_load(&fs_bottom)) die("check_far_sleeper: the chain was not built (both units on one thread)", 0);
-  if (atomic_load(&fs_u2_thread) != fs_main) die("check_far_sleeper: the main thread, asleep forty levels above a unit only it could run, was not woken (wake_choice: sleeping_on)", 0);
+  if (atomic_load(&fs_u2_thread) != fs_main && atomic_load(&fs_u1_thread) != fs_main) die("check_far_sleeper: the main thread, asleep forty levels above a unit only it could run, was not woken (wake_choice: sleeping_on)", 0);
   printf("check_far_sleeper: the main thread was woken forty levels up\n");
 }
 
@@ -947,6 +1158,7 @@ int main(int argc, char **argv) {
   if (getenv("HARNESS_DEVICE")) { with_device = atoi(getenv("HARNESS_DEVICE")); pa_vec_on = pa_vec_bodies = with_device != 2; if (!with_device) die("HARNESS_DEVICE is 1, 2 or 3", 0); }   /* (V7b) */
   if (!getenv("PA68_WORKERS") || atoi(getenv("PA68_WORKERS")) == 1) unit_mode_of_left = ANY_FINITE;
   pa_init(); pa_pos_hook = hook_pos; pa_x_session_begin(); pa_x_pool_collects();   /* (X158: the harness collects at its polls, so the pool may ask for collections) */
+  if (getenv("HARNESS_LEAST")) { int k = atoi(getenv("HARNESS_LEAST")); if (k == 2) check_part_run(6); else if (k == 4) check_least_unit(5); else check_least_first(5); fflush(stdout); return 0; }   /* (X273) alone: 1 and 4 with PA68_WORKERS=5, 2 with PA68_WORKERS=6 PA68_CHUNK_NS=2000000 */
   if (getenv("PA68_WORKERS") && atoi(getenv("PA68_WORKERS")) != 1 && !getenv("HARNESS_NO_ORDER")) check_order();   /* (one worker runs a future at its await) */
   int devnull = open("/dev/null", O_WRONLY); int saved_err = dup(2); dup2(devnull, 2);   /* the failures' texts */
   if (getenv("PA68_WORKERS") && !getenv("HARNESS_NO_INPLACE")) for (int mode = 0; mode < 3; mode++) check_inplace(atoi(getenv("PA68_WORKERS")), mode);
@@ -958,7 +1170,7 @@ int main(int argc, char **argv) {
   if (getenv("PA68_WORKERS") && !getenv("HARNESS_NO_REACH")) check_waitcost(atoi(getenv("PA68_WORKERS")));
   if (getenv("PA68_WORKERS") && !getenv("HARNESS_NO_SPLIT")) check_split_published(atoi(getenv("PA68_WORKERS")));
   if (getenv("PA68_WORKERS") && !getenv("HARNESS_NO_SPLIT")) { check_marked_cancelled(atoi(getenv("PA68_WORKERS"))); check_marked_split(atoi(getenv("PA68_WORKERS"))); }   /* (V8a) */
-  if (getenv("PA68_WORKERS") && !getenv("HARNESS_NO_SLEEPER")) check_far_sleeper(atoi(getenv("PA68_WORKERS")));   /* (X206) */
+  if (getenv("PA68_WORKERS") && !getenv("HARNESS_NO_SLEEPER")) { check_far_sleeper(atoi(getenv("PA68_WORKERS"))); check_sleepers(atoi(getenv("PA68_WORKERS"))); }   /* (X206, X273) */
   static volatile long round; static volatile int expected; static volatile int64_t value; static inst *volatile round_inst;
   long fails = 0, oks = 0;
   char *ds0 = pa_ds_top;

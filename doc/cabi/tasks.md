@@ -50,10 +50,17 @@ left becomes a new chunk where
 
 - this chunk has run as long as a chunk should;
 - the rest is worth two chunks, by what the iterations have cost here;
+- the loop has no chunk queued, which would be taken first;
 - a worker is *hungry*: idle, looking for a task, or asleep at a join.
 
-The new chunk is queued with the worker that created the loop, whose join takes it like the others. So iterations that
-turn out dearer than the first ones do not leave one worker with a long chunk.
+So iterations that turn out dearer than the first ones do not leave one worker with a long chunk.
+
+#### Who runs the new chunk
+
+It is queued with the worker that created the loop, and the join takes it like the others.
+
+Where nobody has begun it when the chunk it was split from ends, the worker of that chunk
+[runs it next](pool.md#the-worker-of-a-chunk-behind-it).
 
 ## `ASYNC` and `AWAIT`
 

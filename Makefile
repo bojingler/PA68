@@ -1149,13 +1149,22 @@ check-workers: runtime
 # (X158) a chain of futures run in place on the main thread is the user task's: no collection takes it apart
 > python3 tests/tools/pool-check.py --engine $(S0)/pa68nrun --flags "--standard rt/prelude/standard.a68" --workers 1 --need settled --most parts=0 tests/gc/chain_inplace.a68 || exit 1
 # (X159) the chunks of a loop whose last iterations are dear are split again
-> for w in 2 4 128; do for e in pa68crun pa68nrun; do python3 tests/tools/pool-check.py --engine $(S0)/$$e --flags "--standard rt/prelude/standard.a68" --workers $$w --need own,cut,split tests/gc/loops_split.a68 || exit 1; done; done
+> for w in 2 4 16; do for e in pa68crun pa68nrun; do python3 tests/tools/pool-check.py --engine $(S0)/$$e --flags "--standard rt/prelude/standard.a68" --workers $$w --need own,cut,split tests/gc/loops_split.a68 || exit 1; done; done
+# (X273a: with 128 workers this loop, the program's first, may be over before one of its chunks is worth splitting and none lies queued)
+> for e in pa68crun pa68nrun; do python3 tests/tools/pool-check.py --engine $(S0)/$$e --flags "--standard rt/prelude/standard.a68" --workers 128 --need own,cut tests/gc/loops_split.a68 || exit 1; done
 # (X159) loops of cheap and even iterations, each with a fresh row of results: a chunk is split only once it has run as
 # long as a chunk should (split from its first parts on, every loop filled its task tables: some 15 000 splits here;
 # a few hundred on a quiet machine, up to 7 200 with a whole check beside: a chunk that loses its processor is dear)
 > python3 tests/tools/pool-check.py --engine $(S0)/pa68nrun --flags "--standard rt/prelude/standard.a68" --workers 128 --need own,cut --most split=10000 tests/gc/loops_even.a68 || exit 1
+# (X273a) nor while the loop has chunks queued: at a loop's start the tables were filled so, and at its end nothing could be split
+# (7600 splits here; 500 now)
+> python3 tests/tools/pool-check.py --engine $(S0)/pa68nrun --flags "--standard rt/prelude/standard.a68" --workers 128 --need own,cut --most split=3000 tests/gc/loops_full.a68 || exit 1
 > $(CC) $(PA68_CFLAGS) -I rt/c tests/native/pool_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/pool_test
 > for w in 2 3 4 16 128; do for s in 1 2 3 4 5 6 7 8; do PA68_WORKERS=$$w timeout 300 $(RT)/pool_test $$s 300 > $(RT)/pool_test.out 2>&1 && grep -q "^pool_test ok" $(RT)/pool_test.out || { echo "POOL TEST FAIL: $$w workers, seed $$s"; tail -n 3 $(RT)/pool_test.out; exit 1; }; done; echo "pool_test: $$w workers, 8 seeds of 300 rounds"; done
+# (X273a) the join of a loop runs the least of its queued chunks, also where parts split from others were queued later; and what is
+# split from a chunk and begun by nobody is run by the chunk's worker, with every other worker in a task that waits for the
+# cancellation which that part's failure brings
+> for i in 1 2 3; do { PA68_WORKERS=5 HARNESS_LEAST=1 timeout 120 $(RT)/pool_test && PA68_WORKERS=6 PA68_CHUNK_NS=2000000 HARNESS_LEAST=2 timeout 120 $(RT)/pool_test && PA68_WORKERS=5 HARNESS_LEAST=4 timeout 120 $(RT)/pool_test; } > $(RT)/pool_test.out 2>&1 || { echo "POOL TEST FAIL: the parts split from chunks"; tail -n 3 $(RT)/pool_test.out; exit 1; }; done; echo "pool_test: the parts split from chunks are run"
 # (V7b) the loops with an entry and a device attached that never takes a body: the first chunk measured also with one
 # worker, the layer asked only behind it (the double in pool_test.c holds that), the rest the host's (one chunk in place
 # with one worker); the count of the asks must not be 0

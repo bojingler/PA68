@@ -87,10 +87,7 @@ decision D105).
 - [later] A driver that hands over fewer of a loop's marks than its kernel counted is not told. The kernel could add a mixed
   value of every marked number into the head's fourth word, which is free, and the host sum the list again. It must be
   no plain sum: two marks moved against each other leave that as it was.
-- [later] Two checks of the runtime: `tests/native/pool_test.c` waits for good now and then on a busy machine
-  (`check_settle`: the main thread begins a collection while the future that holds its look has not been told to poll),
-  and fails there with 128 workers (`check_stale`: its blockers have not all begun after a bounded number of polls);
-  and in the other the 64 loops that `vec-check.py` has declined side by side share no home any more under a hash of the low bits,
+- [later] The 64 loops that `vec-check.py` has declined side by side share no home any more under a hash of the low bits,
   since their entries became smaller.
 - [later] The report of a driver's backend has no count of the device's buffers in use at its end, as the simulated
   device's has: buffers that are never given back are told by no generated program, nor by the checks of bodies.
