@@ -7,6 +7,7 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-28
 
+- **X285e**: a check of devices that is asked for configurations by a name that none has ends with an error; it ran nothing and passed.
 - **X308**: through OpenCL an NVIDIA card was given up for the rest of a run now and then, in some three of a hundred runs with many
   short operations and loops, though nothing had failed: the driver had still called a command "submitted" behind which another had
   ended. No value was wrong; the processor did the work. In 0.5.0 too. And each line of a program's report of devices is

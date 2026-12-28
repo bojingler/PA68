@@ -44,6 +44,7 @@ def main():
     base = {k: v for k, v in os.environ.items() if not k.startswith("PA68_")}; fast = os.path.join(d, "fast")
     base.update(CUDA_VISIBLE_DEVICES="-1", LD_LIBRARY_PATH=libs["cuda"] + ":" + libs["opencl"],  PA68_DEVICES=os.path.join(s0, "pa68devices"), PA68_MEASURE_NS="1", PA68_CHUNK_NS="1", PA68_VEC_VERBOSE="1", TMPDIR=d, XDG_CACHE_HOME=os.path.join(d, "kept"))
     ways = [w for w in WAYS if not a.only or re.search(a.only, w[0])]
+    if not ways: p.error("--only: no way's name matches %r" % a.only)
     def make(how):
         c = run_limited([os.path.join(s0, "pa68cc" if how == "c" else "pa68nc"), "--gnu", "--vec=cuda"] + (["--opt"] if how == "opt" else []) + [a.program, "-o", os.path.join(d, "losses." + how)], 600)
         return "%s, %s: status %d: %s" % (a.program, how, c.returncode, c.stderr[-500:]) if c.returncode else ""

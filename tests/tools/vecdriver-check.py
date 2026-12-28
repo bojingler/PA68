@@ -867,6 +867,7 @@ def main():
         if q.returncode != 0: fail(f"{n} ({path}{' --opt' if opt else ''}): the compilation ended with {q.returncode}: {q.stderr[-300:]!r}")
         else: exes[job] = exe
     cs = [c for c in (kth(lib, a.kth) if a.kth else configs(lib)) if (not a.only or a.only in c.name) and (a.fake or c.device)]
+    if a.only and not cs: ap.error("--only: no configuration has %r in its name (a text, no expression)" % a.only)
     wanted = sorted({n for c in cs for n in c.programs} | ({"ops", "big_host"} if a.fake else set()))   # (X176c: the runs of their own)
     jobs = [(n, path, opt) for n in wanted for path in ("native", "c") for opt in (False, True)]
     with ThreadPoolExecutor(max_workers=a.jobs) as pool: list(pool.map(compile_one, jobs))

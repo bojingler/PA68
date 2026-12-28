@@ -133,6 +133,7 @@ def main():
         if os.path.exists(exe): os.remove(exe)
         return bad
     cs = [c for c in cases() if a.only in c[0]]
+    if not cs: ap.error("--only: no case has %r in its name (a text, no expression)" % a.only)
     if cs: wrong += one(0, cs[0])   # (the devices' facts verified once, before the programs run side by side)
     with ThreadPoolExecutor(a.jobs) as ex:
         for b in ex.map(lambda kc: one(*kc), list(enumerate(cs))[1:]): wrong += b

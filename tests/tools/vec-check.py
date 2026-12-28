@@ -1120,6 +1120,7 @@ def main():
     ap.add_argument("--only", default=None, help="the configurations whose name has this text")
     ap.add_argument("--sweep", action="store_true", help="what has no fixed times twice, with loops that look cheap and with loops that look dear, and nothing else")
     a = ap.parse_args()
+    if a.only and not any(a.only in c.name for c in configs()) and not any(a.only in "sweep " + s[0] for s in SWEEPS): ap.error("--only: no configuration has %r in its name (a text, no expression)" % a.only)
     s0 = os.path.abspath(a.build); records = os.path.abspath(a.records)
     where_of = {}   # (X177c) a program's directory, by its name: the names of all directories are one set
     for d in a.programs.split(","):
