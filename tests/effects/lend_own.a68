@@ -1,0 +1,46 @@
+COMMENT which row variables nobody but their own text can write (X302): a row of such a one is lent to a parallel loop and to a routine
+  without the question whether somebody else may write meanwhile (the dump: its own) COMMENT
+BEGIN
+  INT n = 6; MODE Pair = STRUCT (INT a, b);
+  PURE PROC sum = ([] INT r) INT: (INT s := 0; FOR i FROM LWB r TO UPB r DO s +:= r[i] OD; s);
+  PURE PROC firsts = ([] Pair r) INT: (a OF r[1]) + b OF r[2];
+  PURE PROC corner = ([, ] INT r) INT: r[1, 1];
+  COMMENT read, and written in the clause that declares it or in a clause inside: its own COMMENT
+  [1 : n] INT whole_row; whole_row := (1, 2, 3, 4, 5, 6); INT o1 = sum (whole_row);
+  [1 : n] INT by_element; FOR i TO n DO by_element[i] := i OD; by_element[1] +:= 3; by_element[2] := by_element[3] := 7; INT o2 = sum (by_element);
+  [1 : n] INT by_trim; by_trim[1 : 3] := (1, 2, 3); by_trim[4 : 6] := by_trim[1 : 3]; INT o3 = sum (by_trim);
+  [1 : 2] Pair by_field; a OF by_field[1] := 1; b OF by_field := (3, 4); (n > 5 | b OF by_field[2] *:= 2); INT o4 = firsts (by_field);
+  [1 : 2, 1 : 2] INT by_line; by_line[1, ] := (1, 2); by_line[2, 1] := UPB by_line; INT o5 = corner (by_line);
+  [1 : n] INT in_a_loop; FOR i TO n DO in_a_loop[i] := i; [] INT twice = DPAR FOR j TO n DO in_a_loop[j] * 2 OD; in_a_loop[i] := twice[i] OD;
+  [1 : n] INT read_by_a_routine; read_by_a_routine[1] := 3; PROC reader = INT: read_by_a_routine[1]; INT o6 = sum (read_by_a_routine) + reader;
+  PROC own_of_a_routine = INT: ([1 : n] INT mine; FOR i TO n DO mine[i] := i OD; sum (mine));
+  [1 : n] INT voided; voided; voided := whole_row; [] INT o7 = DPAR FOR j TO n DO voided[j] OD;
+  COMMENT written in a text that somebody else may run: not its own COMMENT
+  [1 : n] INT by_a_routine; PROC writer = VOID: by_a_routine[1] := 1; writer; INT w1 = sum (by_a_routine);
+  [1 : n] INT by_an_operator_there; PROC adder = VOID: by_an_operator_there[1] +:= 1; adder; INT w4 = sum (by_an_operator_there);
+  [1 : n] INT by_a_format; putf (stand_out, ($ n (by_a_format[1] := 2) d l $, 1)); INT w2 = sum (by_a_format);
+  [1 : n] INT by_a_constituent; PAR (by_a_constituent[1] := 1, SKIP); INT w3 = sum (by_a_constituent);
+  PROC around = INT: ([1 : n] INT outer; PROC inner = VOID: outer[2] := 1; inner; sum (outer));
+  COMMENT read in a text that may go on when the clause has ended: not its own there; the call behind it in the own text is asked nothing COMMENT
+  [1 : n] INT loop_in_a_routine; PROC loops = INT: ([] INT q = DPAR FOR j TO n DO loop_in_a_routine[j] OD; q[1]); INT t1 = loops + sum (loop_in_a_routine);
+  [1 : n] INT call_in_a_routine; PROC calls = INT: sum (call_in_a_routine); INT t2 = calls + sum (call_in_a_routine);
+  [1 : n] INT in_a_constituent; PAR (([] INT q = DPAR FOR j TO n DO in_a_constituent[j] OD; SKIP), VOID (sum (in_a_constituent))); INT t3 = sum (in_a_constituent);
+  [1 : n] INT loop_in_a_loop; TO 2 DO (n > 5 | [] INT q = DPAR FOR j TO n DO loop_in_a_loop[j] OD; SKIP) OD;
+  COMMENT the name, or the name of a part, handed on: not its own COMMENT
+  [1 : n] INT named; REF [] INT other = named; INT h1 = sum (named);
+  [1 : n] INT part_named; REF INT third = part_named[3]; INT h2 = sum (part_named);
+  [1 : n] INT parameter; PROC fill = (REF [] INT r) VOID: r[1] := 1; fill (parameter); INT h3 = sum (parameter);
+  [1 : n] INT read_into; associate (stand_in, LOC STRING := "1"); read (read_into[1]); INT h4 = sum (read_into);
+  [1 : n] INT yielded; REF INT kept = yielded[1] := 3; INT h5 = sum (yielded);
+  [1 : n] INT yielded_by_an_operator; REF INT held = yielded_by_an_operator[1] +:= 3; INT h6 = sum (yielded_by_an_operator);
+  [1 : n] INT closed; (closed)[1] := 1; INT h7 = sum (closed);
+  [1 : 2] Pair a_field; REF INT field = b OF a_field[1]; INT h8 = firsts (a_field);
+  [1 : n] INT compared; BOOL same = compared IS named; INT h9 = sum (compared);
+  OP HIT = (REF [] INT r) VOID: r[1] := 1; [1 : n] INT operand; HIT operand; INT h10 = sum (operand);
+  [1 : n] INT pointed; REF [] INT pointer; pointer := pointed; INT h11 = sum (pointed);
+  PRIO PUTS = 5; OP PUTS = (REF [] INT r, INT k) REF [] INT: (r[k] := 1; r); [1 : n] INT put_into; put_into PUTS 3; INT h12 = sum (put_into);
+  COMMENT a module's outermost range may be written from elsewhere; a clause inside it may not COMMENT
+  MODULE Box = DEF PUB [1 : 3] INT content; content[1] := 1; PUB INT inside = sum (content);
+                   PUB INT deeper = ([1 : 3] INT own; own[2] := 2; sum (own)) FED;
+  ACCESS Box (print ((inside, deeper)))
+END

@@ -20,7 +20,10 @@ def main():
     # (X83) the same for a row given to a pure routine that only reads it in place: 18 MB held, 338 with the copies
     calls = [("forty calls over a row of 8 MB", "", "lend_call_large 320630", 60, 60)]
     bad += cost.bounded("lendcost", "tests/gc/lend_call_large.a68", a.cc, a.tree, calls, a.show)
-    print("lendcost: %d runs of loops and calls over a row variable with a bound on storage, %d beyond it or wrong" % (len(cases) + len(calls), bad))
+    # (X302) the same while a durable callback lives, for a row that nobody but its variable's own text writes: 19 MB held, 332 with the copies
+    own = [("forty loops and calls over a row of 8 MB while a durable callback lives", "", "lend_own_large 2629", 60, 60)]
+    bad += cost.bounded("lendcost", "tests/ffi/lend_own_large.a68", a.cc, a.tree, own, a.show)
+    print("lendcost: %d runs of loops and calls over a row variable with a bound on storage, %d beyond it or wrong" % (len(cases) + len(calls) + len(own), bad))
     sys.exit(1 if bad else 0)
 
 if __name__ == "__main__":

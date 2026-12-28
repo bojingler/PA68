@@ -563,7 +563,7 @@ DEF
                      follow_slot (k, kind, pos, out)
                 FI
               ELIF op = io_deref THEN
-                IF kind = k_name AND b OF in = 1 THEN walk (u, k_row, pos, out) ELSE host_read FI
+                IF kind = k_name AND b OF in > 0 THEN walk (u, k_row, pos, out) ELSE host_read FI
               ELIF op = io_slice THEN
                 # (an element of the lent row is read; a trim of it is not lent, X83: it is never a slice of the row here) #
                 (kind = k_row | host_read | walk (u, k_name, pos, out))   # (the name of an element, or of a trim: of a row of rows, a row again) #

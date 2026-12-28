@@ -1,0 +1,10 @@
+COMMENT forty loops and calls over a row of 8 MB that nobody but its variable's own text writes, while a durable callback lives: the row is
+  lent as ever (X302).  The largest resident set of a program compiled through C says so (tests/tools/lendcost-check.py) COMMENT
+BEGIN
+  PROC durable = (PROC (INT) INT h) FOREIGN: NEST PA68 "callback" PENDING 0;
+  PURE PROC ends = ([] INT r) INT: r[LWB r] + r[UPB r];
+  INT n = 1000000; [1 : n] INT row; FOR i TO n DO row[i] := i MOD 97 OD;
+  FOREIGN h = durable ((INT k) INT: k); INT s := 0;
+  FOR k TO 20 DO [] INT got = DPAR FOR i TO 8 DO row[i * k * 1000] OD; row[k] +:= got[8]; s +:= got[3] + ends (row) OD;
+  print (("lend_own_large ", whole (s, 0), newline))
+END

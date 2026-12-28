@@ -1,0 +1,4 @@
+site 1 of unit 3 at 6:20: loop depth 0, consumers 1, host writes only before the first consumer, host reads none, escapes none
+  consumer offer real op 21 at 8:21: loop depth 0, in loops with the generator 0
+site 2 of unit 3 at 7:20: loop depth 0, consumers 1, host writes unknown, host reads none, escapes none
+  consumer offer real op 21 at 8:39: loop depth 0, in loops with the generator 0

@@ -1,0 +1,23 @@
+COMMENT While a durable callback lives, a row that nobody but its variable's own text can write is lent to loops and to routines as ever, and
+  not copied (X302).  What the program allocates says so: tests/tools/gc-check.py bounds it (400 copies of a row are 625 megabytes).
+  A row that a routine writes is copied then: the callbacks write it all the while, and no loop sees two values of it COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback" PENDING 0;
+  PROC let_go = (FOREIGN h) VOID: NEST PA68 "release callback";
+  PROC (FOREIGN, INT) INT write_start = NEST C "ffitest_write_start";
+  PROC INT write_join = NEST BLOCKING C "ffitest_write_join";
+  PURE PROC at = ([] INT r, INT k) INT: r[k];
+  INT n = 200000; [1 : n] INT own; FOR i TO n DO own[i] := i OD;
+  [1 : 500] INT theirs; FOR i TO 500 DO theirs[i] := 0 OD; INT calls := 0;
+  FOREIGN h = durable ((INT k) INT: (calls +:= 1; FOR i TO 500 DO theirs[i] := k OD; k));
+  VOID (write_start (h, 20));
+  INT s := 0, torn := 0;
+  FOR k TO 400 DO
+    [] INT got = DPAR FOR i TO 8 DO own[i * k] OD; s +:= got[8] + at (own, k); own[n - k] +:= 1;
+    [] INT seen = DPAR FOR i TO 500 DO theirs[i] OD; (seen[1] = seen[500] | SKIP | torn +:= 1)
+  OD;
+  WHILE calls < 3 DO SKIP OD; INT all = write_join; let_go (h);
+  print (("own: ", whole (s, 0), "; theirs torn: ", whole (torn, 0), "; ", (calls >= 3 | "called" | "NOT CALLED"), newline))
+END

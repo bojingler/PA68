@@ -38,7 +38,7 @@ tests/ir/listing/given.a68:11 |   PURE PROC inc = (INT v) INT: v + 1;
 tests/ir/listing/given.a68:12 |   PURE PROC mapped = ([] INT r, PURE PROC (INT) INT f) INT:
 tests/ir/listing/given.a68:13 |     total (DPAR FOR i FROM LWB r TO UPB r DO f (r[i]) OD);
 tests/ir/listing/given.a68:14 |   print ((whole (mapped (a, inc), 0), new_line))
-  44382: deref [] INT %44360 lent
+  44382: deref [] INT %44360 lent, its own
   44383: closure PURE PROC ([] INT, PURE PROC (INT) INT) INT routine 2033 scope primal
   44384: call INT %44383 (%44382 %44381)
   44385: unite UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL) %44384

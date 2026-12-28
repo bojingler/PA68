@@ -17,14 +17,15 @@ ACCESS LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, COERCE, PRIMITIVES
 DEF
   PUB INT body_dpar = 1, body_dpar_for = 2, body_async = 3, body_pure = 4;
   PUB INT cap_value = 1, cap_deref = 2,   # C1: the value as ascribed; C2: the name dereferenced once at initiation #
-          cap_lend = 3;                   # C2 where the body only subscripts the row: the row as the name has it (below) #
+          cap_lend = 3,                   # C2 where the body only subscripts the row: the row as the name has it (below) #
+          cap_lend_own = 4;               # so, and nobody but the variable's own text can write the row (X302, below) #
   PUB MODE EffectsResult = STRUCT (FLEX [1 : 0] INT body_kind,          # per node: body dpar .. body pure for the construct, else 0 #
                                    FLEX [1 : 0] INT cap_first, FLEX [1 : 0] INT cap_count,   # per body node: its captures #
                                    FLEX [1 : 0] INT cap_decl, FLEX [1 : 0] INT cap_rule,     # the captures: declaration, rule #
                                    FLEX [1 : 0] INT cap_mode,           # and the mode of the value the body holds #
                                    FLEX [1 : 0] INT captured_of_node,   # per identifier node: the capture it applies, else 0 #
                                    FLEX [1 : 0] INT body_of_node,       # per node: the innermost body containing it, else 0 #
-                                   FLEX [1 : 0] INT lent_arg,           # per node: 1 for an actual parameter whose row is lent to the call (X83) #
+                                   FLEX [1 : 0] INT lent_arg,           # per node: 1 for an actual parameter whose row is lent to the call (X83), 2 where nobody but the variable's own text can write it (X302) #
                                    FLEX [1 : 0] INT early_of_node,      # per node: 1 where the slot read is tested for its declaration's elaboration (X140) #
                                    FLEX [1 : 0] INT early_decl,         # per declaration: 1 where an application of it may come before it (X140) #
                                    FLEX [1 : 0] INT early_mode,         # per node: 1 at a mode declaration with a routine bound applied before it (X153) #
@@ -1224,6 +1225,71 @@ DEF
         FI
       OD
     FI;
+    COMMENT (X302) a row that nobody but its variable's own text can write.  Somebody else may run while a row is lent: a
+      callback of a thread that the runtime does not know, at any poll or wait of the main thread, or a C function that
+      another constituent has called; the compiled text asks for them at a lent row and copies it then (pa_writers).  It
+      need not ask where neither can reach the variable: every applied occurrence of it is
+      (1) read: dereferenced or voided where it stands, or the value that a body holds of it;
+      (2) written in the variable's own text: the destination of an assignation, or an operand of a standard operator that
+          assigns, whose own yield (the name again) is dereferenced or voided.  It stands in no routine text, no format
+          text and no constituent of a parallel clause within the clause that declares the variable: a callback runs
+          routines, and one that comes to this very text again has a variable of its own;
+      the variable, or a slice of it, or a field of either (the rows of a structure's field).  Any other occurrence hands
+      the name on, and nobody knows then who writes.  A variable of a module's outermost range is not asked: another
+      input of the session or another object may write it.
+      And the loop, or the call, that the row is lent to stands in the variable's own text itself.  Then the text that waits for it
+      is the one whose end is the end of the variable.  In a routine the row may end first: a callback that a thread asked for
+      stands at the join of its loop, another is served there, and the program below them leaves the block COMMENT
+    [1 : ndecls] BOOL handed_on; FOR d TO ndecls DO handed_on[d] := FALSE OD;
+    PROC yields_no_name = (INT n) BOOL: (step_count[n] > 0 | steps[step_first[n]] = cs_deref OR steps[step_first[n]] = cs_void | FALSE);
+    PROC declaring_clause = (INT d) INT:   # the serial clause whose range declares d, 0 where that is a module's outermost range or none #
+      BEGIN INT s := parent[decl_node_of (d)];
+            WHILE (s > 0 | kind OF nodes[s] /= nk_serial | FALSE) DO s := parent[s] OD;
+            (s = 0 | 0 |: parent[s] = 0 | s |: kind OF nodes[parent[s]] = nk_module_def | 0 | s)
+      END;
+    PROC in_own_text = (INT n, INT s) BOOL:   # from the occurrence n up to the clause s no text and no constituent that somebody else may run #
+      BEGIN INT up := parent[n]; BOOL own := TRUE;
+            WHILE (up > 0 AND own | up /= s | FALSE) DO
+              INT k = kind OF nodes[up];
+              IF k = nk_routine_text OR k = nk_format OR k = nk_module_def OR (k = nk_collateral | aux OF nodes[up] = coll_par | FALSE) THEN own := FALSE FI;
+              up := parent[up]
+            OD;
+            own AND up = s
+      END;
+    PROC harmless = (INT n, INT s) BOOL:
+      IF (captured_of_node[n] > 0 | cap_rule[captured_of_node[n]] /= cap_value | FALSE) THEN TRUE   # (the value that the body holds) #
+      ELSE INT q := n; BOOL part := TRUE;
+           WHILE part DO   # a slice, or a field, of what q is: still a name of the variable's storage #
+             INT p = parent[q];
+             part := (p = 0 OR step_count[q] > 0 | FALSE |: kind OF nodes[p] = nk_apply | apply_kind[p] = 2 AND first OF nodes[p] = q | kind OF nodes[p] = nk_selection);
+             IF part THEN q := p FI
+           OD;
+           IF yields_no_name (q) THEN TRUE
+           ELIF step_count[q] > 0 THEN FALSE
+           ELSE INT p = parent[q];
+                IF p = 0 THEN FALSE
+                ELIF kind OF nodes[p] = nk_assign THEN first OF nodes[p] = q AND yields_no_name (p) AND in_own_text (n, s)
+                ELIF kind OF nodes[p] = nk_dyadic THEN
+                  (operator_of[p] > 0 | in_prelude (operator_of[p]) | FALSE) AND yields_no_name (p) AND in_own_text (n, s)
+                ELSE FALSE
+                FI
+           FI
+      FI;
+    PROC row_name = (INT d) BOOL:   # a variable of a row #
+      (kind OF decls[d] /= dk_variable OR mode OF decls[d] < 1 | FALSE |: kind (mode OF decls[d]) /= mk_ref | FALSE | kind (child (t, canonical (t, mode OF decls[d]), 1)) = mk_row);
+    FOR d TO ndecls DO IF (row_name (d) | declaring_clause (d) = 0 | TRUE) THEN handed_on[d] := TRUE FI OD;
+    FOR n TO nn DO
+      IF (kind OF nodes[n] = nk_identifier | binding[n] > 0 | FALSE) THEN
+        INT d = binding[n]; IF (handed_on[d] | FALSE | NOT harmless (n, declaring_clause (d))) THEN handed_on[d] := TRUE FI
+      FI
+    OD;
+    PROC its_own = (INT d, INT site) BOOL: (handed_on[d] | FALSE | in_own_text (site, declaring_clause (d)));   # lent unasked to the loop or the call at site #
+    PROC lent_as = (INT a) INT: (binding[a] > 0 | (its_own (binding[a], a) | 2 | 1) | 1);
+    FOR bn TO nn DO
+      FOR q FROM cap_first[bn] TO cap_first[bn] + cap_count[bn] - 1 DO
+        IF (cap_rule[q] = cap_lend | its_own (cap_decl[q], bn) | FALSE) THEN cap_rule[q] := cap_lend_own FI
+      OD
+    OD;
     [1 : nn] INT lend_facts; FOR q TO nn DO lend_facts[q] := 0 OD;   # (M3) for the writer of interfaces #
     FOR d TO ndecls DO IF param_ok[d] = 1 THEN lend_facts[decl_node_of (d)] := 1 FI OD;
     FOR u TO nn DO
@@ -1263,7 +1329,7 @@ DEF
             j := 0; a := next OF nodes[first OF nodes[p]];
             WHILE a /= 0 DO
               INT f = param_at (u, (j +:= 1));
-              IF (kind OF nodes[a] = nk_identifier AND param_ok[f] = 1 | row_variable (a) | FALSE) THEN lent_arg[a] := 1 FI;
+              IF (kind OF nodes[a] = nk_identifier AND param_ok[f] = 1 | row_variable (a) | FALSE) THEN lent_arg[a] := lent_as (a) FI;
               a := next OF nodes[a]
             OD
           FI
@@ -1273,7 +1339,7 @@ DEF
           IF calm THEN
             INT j := 0; a := next OF nodes[first OF nodes[p]];
             WHILE a /= 0 DO
-              IF (kind OF nodes[a] = nk_identifier AND hole_fact (p, (j +:= 1)) = 1 | row_variable (a) | FALSE) THEN lent_arg[a] := 1 FI;
+              IF (kind OF nodes[a] = nk_identifier AND hole_fact (p, (j +:= 1)) = 1 | row_variable (a) | FALSE) THEN lent_arg[a] := lent_as (a) FI;
               a := next OF nodes[a]
             OD
           FI
@@ -1292,7 +1358,7 @@ DEF
             j := 0; a := first OF nodes[p];
             WHILE a /= 0 DO
               INT f = param_at (u, (j +:= 1));
-              IF (kind OF nodes[a] = nk_identifier AND param_ok[f] = 1 | row_variable (a) | FALSE) THEN lent_arg[a] := 1 FI;
+              IF (kind OF nodes[a] = nk_identifier AND param_ok[f] = 1 | row_variable (a) | FALSE) THEN lent_arg[a] := lent_as (a) FI;
               a := next OF nodes[a]
             OD
           FI

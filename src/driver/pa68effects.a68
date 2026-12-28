@@ -36,13 +36,15 @@ BEGIN
                   put (out, ": captures");
                   FOR i FROM cap_first[q] TO cap_first[q] + cap_count[q] - 1 DO
                     INT d = cap_decl[i];
-                    put (out, (" ", symbols[sym OF decls[d]], (cap_rule[i] = cap_value | " (C1 value)" |: cap_rule[i] = cap_lend | " (C2 lent)" | " (C2 dereferenced)")))
+                    put (out, (" ", symbols[sym OF decls[d]], (cap_rule[i] = cap_value | " (C1 value)" |: cap_rule[i] = cap_lend | " (C2 lent)" |: cap_rule[i] = cap_lend_own | " (C2 lent, its own)" | " (C2 dereferenced)")))
                   OD
                 FI;
                 put_char (out, newline_char)
               FI
             FI;
-            IF lent_arg[q] = 1 AND NOT counts_only THEN put_line (out, (pos (q), (in_formula[q] | " a row lent to the operator: " | " a row lent to the call: "), symbols[sym OF nodes[q]])) FI;
+            IF lent_arg[q] > 0 AND NOT counts_only THEN
+              put_line (out, (pos (q), (in_formula[q] | " a row lent to the operator: " | " a row lent to the call: "), symbols[sym OF nodes[q]], (lent_arg[q] = 2 | " (its own)" | "")))
+            FI;
             IF early_of_node[q] = 1 AND NOT counts_only THEN   # (X140) #
               put_line (out, (pos (q), " tested for the elaboration of its declaration: ",
                               (kind OF nodes[q] = nk_identifier OR kind OF nodes[q] = nk_module_name OR kind OF nodes[q] = nk_d_indicant | (sym OF nodes[q] > 0 | symbols[sym OF nodes[q]] | "?") | "the captures of a body")))

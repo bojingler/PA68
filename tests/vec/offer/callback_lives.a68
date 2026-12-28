@@ -1,0 +1,14 @@
+COMMENT callback_lives - (X302) while a durable callback lives, a VEC variable that nobody but its own text writes is computed on a device as
+  ever: an operation, a sum and a loop (until then each read a copy of the row on the heap, which no device reaches) COMMENT
+ACCESS ROWS, PARALLEL
+BEGIN
+  PROC durable = (PROC (INT) INT h) FOREIGN: NEST PA68 "callback" PENDING 0;
+  PROC let_go = (FOREIGN h) VOID: NEST PA68 "release callback";
+  INT n = 4000; VEC [1 : n] REAL v; FOR i TO n DO v[i] := i OD;
+  FOREIGN h = durable ((INT k) INT: k);
+  [] REAL twice = v + v; v[1] := 3.0;
+  REAL s = sum_real (v);
+  [] REAL halves = DPAR FOR i TO n DO v[i] / 2.0 OD;
+  let_go (h);
+  print ((twice[1] = 2.0 AND twice[n] = 8000.0, s = 8002002.0, halves[1] = 1.5 AND halves[n] = 2000.0, newline))
+END

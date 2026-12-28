@@ -77,8 +77,9 @@ decision D105).
   for a row's readers, so a device that shares memory computes both loops by copies; so it is for a loop inside another
   loop's body, and with `--opt` for the copies of one routine that is handed several others. Two loops over one row are the
   ordinary program.
-- [later] While a durable callback lives, a row is copied for every loop and every call that would read it in place. Only a
-  row that a routine with effects assigns to needs that.
+- [later] While a durable callback lives, a row whose name the program hands on is copied for every loop and every call that
+  would read it in place. That copy lies on the heap, also of a `VEC` row, where a device with shared memory alone and the
+  library's operations do not reach it.
 - [later] The child of a fork has the rows that lay in shared memory: today it ends where it touches one.
 - [later] A row on the stack is out of every device's reach, though the layer copies what lies on the heap: the elements
   could be packed from the stack as well, since the creator of the loop waits.

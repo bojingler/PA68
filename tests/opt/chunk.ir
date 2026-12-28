@@ -27,7 +27,7 @@ routine 2027 program at 4:1: 0 parameters, 12 slots, parent 1
   44382: const INT 1
   44383: const INT 1
   44384: const INT 6
-  44385: deref [] INT %44361 lent
+  44385: deref [] INT %44361 lent, its own
   44386: dpar-for [] INT routine 2029 (%44382 %44383 %44384 %44358 %44385)
   44387: const INT 0
   44388: st [0:11] %44387

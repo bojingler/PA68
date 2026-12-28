@@ -701,7 +701,7 @@ def main():
         src = os.path.join(progs, n + ".a68")
         extra = open(os.path.join(progs, n + ".flags")).read().split() if os.path.exists(os.path.join(progs, n + ".flags")) else ["--vec=sim:/dev/null"] if os.path.basename(n).startswith("handed") else []
         exe = os.path.join(scratch, f"{os.path.basename(n)}.{path}{'.opt' if opt else ''}")
-        q = run_limited([os.path.join(s0, "pa68nc" if path == "native" else "pa68cc")] + a.flags.split() + ["--gnu", "--standard", a.gnu] + extra + (["--opt"] if opt else []) + [src, "-o", exe], 900)
+        q = run_limited([os.path.join(s0, "pa68nc" if path == "native" else "pa68cc")] + a.flags.split() + ([] if "--no-gnu" in extra else ["--gnu", "--standard", a.gnu]) + [x for x in extra if x != "--no-gnu"] + (["--opt"] if opt else []) + [src, "-o", exe], 900)
         if q.returncode != 0: fail(f"{n} ({path}{' --opt' if opt else ''}): the compilation ended with {q.returncode}: {q.stderr[-300:]!r}")
         else: exes[job] = exe
     cs = [c for c in configs(lib) if (not a.only or a.only in c.name) and (a.fake or c.device)]

@@ -94,18 +94,18 @@
 13:21 pure routine text
 14:20 pure routine text: captures total (C1 value)
 15:17 pure routine text: captures ELEMAT (C1 value)
-17:13 a row lent to the operator: a
-17:22 a row lent to the operator: b
-18:13 a row lent to the operator: a
-19:21 a row lent to the operator: a
-20:13 a row lent to the operator: a
-21:13 a row lent to the operator: a
-22:16 a row lent to the operator: a
-22:20 a row lent to the operator: b
-23:18 a row lent to the operator: a
-24:16 a row lent to the operator: a
+17:13 a row lent to the operator: a (its own)
+17:22 a row lent to the operator: b (its own)
+18:13 a row lent to the operator: a (its own)
+19:21 a row lent to the operator: a (its own)
+20:13 a row lent to the operator: a (its own)
+21:13 a row lent to the operator: a (its own)
+22:16 a row lent to the operator: a (its own)
+22:20 a row lent to the operator: b (its own)
+23:18 a row lent to the operator: a (its own)
+24:16 a row lent to the operator: a (its own)
 27:19 pure routine text
 28:20 pure routine text
 30:44 pure routine text
-37:21 a row lent to the operator: b
-37:25 a row lent to the operator: b
+37:21 a row lent to the operator: b (its own)
+37:25 a row lent to the operator: b (its own)

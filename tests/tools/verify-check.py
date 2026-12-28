@@ -92,8 +92,9 @@ class Bench:
         if not first: ev.wait(); return self.exes[key][1]
         kind, stem = name.split("/"); src = os.path.join(PROGRAMS[kind], stem)
         flags = open(src + ".flags").read().split() if os.path.exists(src + ".flags") else ["--vec=sim:/dev/null"]
+        own = stem in ("calls", "kept", "forked", "lent") or "--no-gnu" in flags; flags = [f for f in flags if f != "--no-gnu"] or ["--vec=sim:/dev/null"]   # (own: a program in PA/68's own dialect, NEST PA68)
         exe = os.path.join(self.scratch, "%s.%s.%s" % (kind, stem, path))
-        p = run_limited([os.path.join(self.s0, "pa68nc" if path == "native" else "pa68cc"), "--standard", "rt/prelude/standard.a68"] + ([] if stem in ("calls", "kept", "forked", "lent") else ["--gnu", "--standard", "rt/prelude/ga68compat.a68"]) + flags + ["-L", self.scratch, src + ".a68", "-o", exe], 600)
+        p = run_limited([os.path.join(self.s0, "pa68nc" if path == "native" else "pa68cc"), "--standard", "rt/prelude/standard.a68"] + ([] if own else ["--gnu", "--standard", "rt/prelude/ga68compat.a68"]) + flags + ["-L", self.scratch, src + ".a68", "-o", exe], 600)
         if p.returncode != 0: fail("%s (%s) does not compile: %s" % (name, path, p.stderr[-300:])); exe = None
         text = lambda ext, other: open(src + ext).read() if os.path.exists(src + ext) else other
         got = (exe, text(".out", None), text(".diag", ""), int(text(".status", "0")))

@@ -819,6 +819,7 @@ def configs_listed():
         Config("storage home, the driver alone", "exact", ["home_offer"], tune="always,plan=driver", want={"native": [DONE, r"host faults [1-9]", r", home [1-9]"]}),
         Config("not in VEC storage", "exact", ["notvec"], want={"any": [r"offers \d+: 1 done on a device; 2 no operand in VEC storage;"]}),
         Config("beside a call that may wait", "exact", ["beside"], want={"any": [r"1 a call that may wait ran beside;"]}),
+        Config("while a durable callback lives", "exact", ["callback_lives"], want={"any": [r"offers 2: 2 done on a device;"]}, never={"any": [r"no operand in VEC storage"]}),   # (X302)
         # (plan/x172_design.md 4.9) the collector's stress mode collects at every moment of an offer (before it decides,
         # between the result's allocation and the launch, behind the wait, behind the outcome): a reference the layer
         # holds in no root is lost there, and the poison shows it
@@ -1114,7 +1115,7 @@ def main():
         progs = where_of[name]; src = os.path.join(progs, name + ".a68")
         extra = open(os.path.join(progs, name + ".flags")).read().split() if os.path.exists(os.path.join(progs, name + ".flags")) else ["--vec=sim:/dev/null"] if name.startswith("handed") else []
         exe = os.path.join(scratch, f"{name}.{path}{'.opt' if opt else ''}")
-        p = run_limited([os.path.join(s0, "pa68nc" if path == "native" else "pa68cc")] + a.flags.split() + ["--gnu", "--standard", a.gnu] + extra + (["--opt"] if opt else []) + [src, "-o", exe], 900)
+        p = run_limited([os.path.join(s0, "pa68nc" if path == "native" else "pa68cc")] + a.flags.split() + ([] if "--no-gnu" in extra else ["--gnu", "--standard", a.gnu]) + [x for x in extra if x != "--no-gnu"] + (["--opt"] if opt else []) + [src, "-o", exe], 900)
         if p.returncode != 0: fail(f"{name} ({path}{' --opt' if opt else ''}): the compilation ended with {p.returncode}: {p.stderr[-300:]!r}")
         else: exes[job] = exe
     jobs = [(n, path, opt) for n in names for path in ("native", "c") for opt in (False, True)]

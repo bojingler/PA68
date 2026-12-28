@@ -176,7 +176,7 @@ def parse_instr(op, rest):
     elif op == "loc":
         m = re.match(r"^(.*?)( \((?:%\d+ ?)+\))?$", rest); d.update(mode=m.group(1), bounds=bool(m.group(2)))
     elif op == "deref":
-        m = re.match(r"^(.*) %(\d+)( lent)?$", rest); d.update(mode=m.group(1), ops=[int(m.group(2))])
+        m = re.match(r"^(.*) %(\d+)( lent(?:, its own)?)?$", rest); d.update(mode=m.group(1), ops=[int(m.group(2))])
     elif op in ("assign", "loop-step"):
         m = re.match(r"^(.*) %(\d+) %(\d+)$", rest); d.update(mode=m.group(1), ops=[int(m.group(2)), int(m.group(3))])
     elif op in ("loop-test", "loop-more", "elem-put"):

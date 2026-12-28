@@ -2235,7 +2235,7 @@ DEF
             has them.  Not while somebody may write into it meanwhile (pa_writers in rt/c/pa68par.c): a function that
             may wait and runs beside the program on a thread of its own (F6b-2), or a durable callback, whose routine runs
             at any poll or wait of the main thread's (X293).  The row is copied then #
-          def (i, (flat (m) OR lent (i) | v
+          def (i, (flat (m) OR lent (i) OR b = 2 | v   # (b = 2: nobody can write the row, X302) #
                   |: b = 1 | "(pa_writers ? copy_" + w (cm (m)) + "(" + v + ") : " + v + ")"
                   | "copy_" + w (cm (m)) + "(" + v + ")"))
         END;

@@ -1,0 +1,39 @@
+5:19 pure routine text
+6:22 pure routine text
+7:22 pure routine text
+9:73 a row lent to the call: wholerow (its own)
+10:136 a row lent to the call: byelement (its own)
+11:101 a row lent to the call: bytrim (its own)
+12:125 a row lent to the call: byfield (its own)
+13:102 a row lent to the call: byline (its own)
+14:93 DPAR FOR body: captures inaloop (C2 lent, its own)
+15:116 a row lent to the call: readbyaroutine (its own)
+16:87 a row lent to the call: mine (its own)
+17:83 DPAR FOR body: captures voided (C2 lent, its own)
+19:93 a row lent to the call: byaroutine
+20:108 a row lent to the call: byanoperatorthere
+21:98 a row lent to the call: byaformat
+22:85 a row lent to the call: byaconstituent
+23:88 a row lent to the call: outer
+25:83 DPAR FOR body: captures loopinaroutine (C2 lent)
+25:137 a row lent to the call: loopinaroutine (its own)
+26:57 a row lent to the call: callinaroutine
+26:99 a row lent to the call: callinaroutine (its own)
+27:69 DPAR FOR body: captures inaconstituent (C2 lent)
+27:111 a row lent to the call: inaconstituent
+27:146 a row lent to the call: inaconstituent (its own)
+28:78 DPAR FOR body: captures loopinaloop (C2 lent, its own)
+30:62 a row lent to the call: named
+31:72 a row lent to the call: partnamed
+32:102 a row lent to the call: parameter
+33:102 a row lent to the call: readinto
+34:70 a row lent to the call: yielded
+35:101 a row lent to the call: yieldedbyanoperator
+36:55 a row lent to the call: closed
+37:75 a row lent to the call: afield
+38:70 a row lent to the call: compared
+39:93 a row lent to the call: operand
+40:79 a row lent to the call: pointed
+41:132 a row lent to the call: putinto
+43:84 a row lent to the call: content
+44:73 a row lent to the call: own (its own)

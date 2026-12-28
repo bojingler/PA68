@@ -1,0 +1,10 @@
+COMMENT the table of places (pa68ir --vec-sites) knows a row that is lent to the library as read there, whether nobody but the variable's own text
+  writes it (v; X302: lent without a question) or somebody else may (w): no copy, so no read of the host's COMMENT
+ACCESS PARALLEL
+BEGIN
+  INT n = 4000;
+  VEC [1 : n] REAL v; FOR i TO n DO v[i] := i OD;
+  VEC [1 : n] REAL w; PROC other = VOID: w[1] := 2.0; FOR i TO n DO w[i] := i OD; other;
+  REAL s = sum_real (v), t = sum_real (w);
+  print ((s > t, newline))
+END

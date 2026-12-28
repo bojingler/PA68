@@ -559,7 +559,7 @@ X215_R1_REF := tests/ffi/callbacks_par_fin_ref.a68
 # (X215, the second review of X215c and X215d) the call on its way, the request that holds its record, the turns of served
 # callbacks, the order of what they write: every engine; the served callback halted at a DOWN on the compiled engines, its
 # documented failure on the reference engines; the cost of a request that waits while tasks run, at one worker
-X215_R2_ALL := tests/ffi/callbacks_files.a68 tests/ffi/callbacks_let_go.a68 tests/ffi/fail_let_go_deadlock.a68 tests/ffi/callbacks_write.a68 tests/ffi/callbacks_on_its_way.a68 tests/ffi/callbacks_on_its_way_call.a68 tests/ffi/callbacks_retire_queued.a68 tests/ffi/callbacks_served_turns.a68 tests/ffi/callbacks_served_blocking.a68 tests/ffi/callbacks_order_out.a68
+X215_R2_ALL := tests/ffi/callbacks_own.a68 tests/ffi/lend_own_large.a68 tests/ffi/callbacks_files.a68 tests/ffi/callbacks_let_go.a68 tests/ffi/fail_let_go_deadlock.a68 tests/ffi/callbacks_write.a68 tests/ffi/callbacks_on_its_way.a68 tests/ffi/callbacks_on_its_way_call.a68 tests/ffi/callbacks_retire_queued.a68 tests/ffi/callbacks_served_turns.a68 tests/ffi/callbacks_served_blocking.a68 tests/ffi/callbacks_order_out.a68
 X215_R2_COMPILED := tests/ffi/callbacks_home.a68 tests/ffi/fail_let_go_halted.a68 tests/ffi/callbacks_served_down.a68 tests/ffi/callbacks_read_wait.a68
 X215_R2_REF := tests/ffi/callbacks_served_down_ref.a68 tests/ffi/callbacks_nest_ref.a68
 check-ffi: runtime $(S0)/pa68run $(S0)/pa68i $(FFI_LIBS)
@@ -652,6 +652,7 @@ check-ffi: runtime $(S0)/pa68run $(S0)/pa68i $(FFI_LIBS)
 >   PA68_WORKERS=$$w python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own tests/ffi/callbacks_collect.a68 --jobs 1 --timeout 300 || exit 1; done; done
 # (X293) a durable callback that is released: rows are lent to loops again, not copied
 > for o in "" "--opt"; do python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "$$o $(FFI_FLAGS)" --max-total-kib 4000 tests/ffi/callbacks_released.a68 || exit 1; done
+> for o in "" "--opt"; do python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "$$o $(FFI_FLAGS)" --max-total-kib 8000 tests/ffi/callbacks_own.a68 || exit 1; done
 # (X229) and a thread of the library's own that allocates from the program's collector by naming its entry: a program compiled
 # natively, through C or run by the reference engine exports no entry of the collector to its libraries (-1); the interactive
 # engine does, and the collector refuses the thread there (status 70)

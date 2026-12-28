@@ -37,7 +37,7 @@ routine 2097 program at 14:1: 0 parameters, 94 slots, parent 2027
   50227: const INT 1
   50228: const INT 1
   50229: const INT 6
-  50230: deref [] INT %50197 lent
+  50230: deref [] INT %50197 lent, its own
   50231: dpar-for [] INT routine 2103 (%50227 %50228 %50229 %50221 %50230)
   50232: spawn routine 2104 (%50221)
   50233: spawn routine 2105 (%50221)
@@ -50,33 +50,33 @@ routine 2097 program at 14:1: 0 parameters, 94 slots, parent 2027
   50240: const INT 1
   50241: const INT 6
   50242: deref PURE PROC (INT) INT %50222
-  50243: deref [] INT %50197 lent
+  50243: deref [] INT %50197 lent, its own
   50244: dpar-for [] INT routine 2107 (%50239 %50240 %50241 %50242 %50243)
   50245: const INT 1
   50246: const INT 1
   50247: const INT 6
-  50248: deref [] INT %50197 lent
+  50248: deref [] INT %50197 lent, its own
   50249: dpar-for [] INT routine 2108 (%50245 %50246 %50247 %50224 %50248)
   50250: async FUT INT routine 2109 (%50221)
-  50251: deref [] INT %50197 lent
+  50251: deref [] INT %50197 lent, its own
   50252: closure PURE PROC ([] INT, PURE PROC (INT) INT) [] INT routine 2119 scope primal
   50253: call [] INT %50252 (%50251 %50221)
-  50254: deref [] INT %50197 lent
+  50254: deref [] INT %50197 lent, its own
   50255: closure PURE PROC ([] INT, PURE PROC (INT) INT) [] INT routine 2120 scope primal
   50256: call [] INT %50255 (%50254 %50221)
-  50257: deref [] INT %50197 lent
+  50257: deref [] INT %50197 lent, its own
   50258: closure PURE PROC ([] INT, PURE PROC (INT) INT) [] INT routine 2120 scope primal
   50259: call [] INT %50258 (%50257 %50221)
-  50260: deref [] INT %50197 lent
+  50260: deref [] INT %50197 lent, its own
   50261: closure PURE PROC (INT) INT routine 2110 scope primal
   50262: closure PURE PROC ([] INT, PURE PROC (INT) INT) [] INT routine 2121 scope primal
   50263: call [] INT %50262 (%50260 %50261)
-  50264: deref [] INT %50197 lent
+  50264: deref [] INT %50197 lent, its own
   50265: deref PURE PROC (INT) INT %50222
   50266: call [] INT %50225 (%50264 %50265)
-  50267: deref [] INT %50197 lent
+  50267: deref [] INT %50197 lent, its own
   50268: call [] INT %50225 (%50267 %50224)
-  50269: deref [] INT %50197 lent
+  50269: deref [] INT %50197 lent, its own
   50270: closure PURE PROC ([] INT, PURE PROC (INT) INT) INT routine 2122 scope primal
   50271: call INT %50270 (%50269 %50221)
   50272: closure PROC (INT) INT routine 2111 scope current

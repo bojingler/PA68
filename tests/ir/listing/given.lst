@@ -52,7 +52,7 @@ tests/ir/listing/given.a68:12 |   PURE PROC mapped = ([] INT r, PURE PROC (INT) 
 tests/ir/listing/given.a68:13 |     total (DPAR FOR i FROM LWB r TO UPB r DO f (r[i]) OD);
 tests/ir/listing/given.a68:14 |   print ((whole (mapped (a, inc), 0), new_line))
   41621: ld REF [] INT [0:1]
-  41622: deref [] INT %41621 lent
+  41622: deref [] INT %41621 lent, its own
   41623: ld PURE PROC (INT) INT [0:4]
   41624: ld PURE PROC ([] INT, PURE PROC (INT) INT) INT [0:5]
   41625: call INT %41624 (%41622 %41623)

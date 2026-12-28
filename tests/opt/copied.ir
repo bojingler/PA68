@@ -43,10 +43,10 @@ routine 2027 program at 9:1: 0 parameters, 17 slots, parent 1
   44398: closure PROC ([] INT, PURE PROC (INT) INT) INT routine 2037 scope current
   44399: closure PROC ([] INT, PURE PROC (INT) INT) INT routine 2038 scope current
   44400: ld REF [] INT [0:1]
-  44401: deref [] INT %44400 lent
+  44401: deref [] INT %44400 lent, its own
   44402: closure PURE PROC ([] INT, PURE PROC (INT) INT) INT routine 2058 scope primal
   44403: call INT %44402 (%44401 %44389)
-  44404: deref [] INT %44400 lent
+  44404: deref [] INT %44400 lent, its own
   44405: closure PURE PROC ([] INT, PURE PROC (INT) INT) INT routine 2059 scope primal
   44406: call INT %44405 (%44404 %44389)
   44407: hole INT int plus (%44403 %44406)

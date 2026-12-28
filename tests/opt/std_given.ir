@@ -26,11 +26,11 @@ routine 2097 program at 5:1: 0 parameters, 13 slots, parent 2027
   50220: br L2694
   50221: label L2695
   50222: closure PURE PROC (PURE PROC (REAL) REAL, REAL) REAL routine 2098 scope primal
-  50223: deref [] REAL %50201 lent
+  50223: deref [] REAL %50201 lent, its own
   50224: ld PURE PROC (REAL) REAL [2:484]
   50225: closure PURE PROC ([] REAL, PURE PROC (REAL) REAL) [] REAL routine 2102 link 1 scope primal
   50226: call [] REAL %50225 (%50223 %50224)
-  50227: deref [] REAL %50201 lent
+  50227: deref [] REAL %50201 lent, its own
   50228: closure PURE PROC (REAL) REAL routine 2099 scope primal
   50229: closure PURE PROC ([] REAL, PURE PROC (REAL) REAL) [] REAL routine 2103 scope primal
   50230: call [] REAL %50229 (%50227 %50228)
@@ -41,7 +41,7 @@ routine 2097 program at 5:1: 0 parameters, 13 slots, parent 2027
   50235: const INT 1
   50236: const INT 1
   50237: const INT 4
-  50238: deref [] REAL %50201 lent
+  50238: deref [] REAL %50201 lent, its own
   50239: dpar-for [] REAL routine 2100 (%50235 %50236 %50237 %50222 %50238)
   50240: const INT 4
   50241: slice REAL %50226 [%1 %50240]

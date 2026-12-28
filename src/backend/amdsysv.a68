@@ -2621,7 +2621,7 @@ DEF
             ELIF op = io_deref THEN
                 INT rm = kid_of (cm (mode OF instrs[a]), 1);
                 check_nil (a, i, "dereferencing NIL");
-                IF flat (rm) OR lent (i, rm) THEN line (("        movq ", val (a), ", %rsi")); move (csize (rm), "+0(%rsi)", at_val (i))
+                IF flat (rm) OR lent (i, rm) OR b = 2 THEN line (("        movq ", val (a), ", %rsi")); move (csize (rm), "+0(%rsi)", at_val (i))   { (b = 2: X302, nobody can write the row) }
                 ELIF b = 1 THEN
                   { (X82) a row that the lowering lends to a parallel loop: its descriptor, the elements stay where the name has
                     them (the loop's bodies only subscript it, and its creator waits).  Not while somebody may write into it

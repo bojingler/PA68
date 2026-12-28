@@ -984,7 +984,7 @@ DEF
               ELIF s = cs_deref THEN
                 vm := (rm /= 0 | rm | referent (vm));
                 # (X83) an actual parameter whose row is lent to the call: the row as the name has it (b = 1, as X82's captures) #
-                IF keep_name AND i + 1 >= stop THEN SKIP ELSE val := emit (io_deref, vm, val, (lent_arg[n] = 1 | 1 | 0), 0, n) FI
+                IF keep_name AND i + 1 >= stop THEN SKIP ELSE val := emit (io_deref, vm, val, lent_arg[n], 0, n) FI
               ELIF s = cs_unite THEN vm := target; val := emit (io_unite, vm, val, 0, 0, n)
               ELIF s = cs_widen THEN   # L BYTES widens to its only field, the row of characters (RR 6.5.2 Case C, 10.2.2.h) #
                 BOOL bytes = is_bytes (t, vm); vm := target; val := (bytes | emit (io_select, vm, val, 1, 0, n) | emit (io_widen, vm, val, 0, 0, n))
@@ -2669,10 +2669,10 @@ DEF
     PROC capture_args = (INT bn, REF INT f, REF INT cnt) VOID:
       BEGIN [1 : cap_count[bn]] INT vals; INT nv := 0;
             FOR q FROM cap_first[bn] TO cap_first[bn] + cap_count[bn] - 1 DO
-              INT d = cap_decl[q]; INT dm = mode OF decls[d]; BOOL lend = cap_rule[q] = cap_lend; BOOL deref = cap_rule[q] = cap_deref OR lend;
+              INT d = cap_decl[q]; INT dm = mode OF decls[d]; INT lend = (cap_rule[q] = cap_lend | 1 |: cap_rule[q] = cap_lend_own | 2 | 0); BOOL deref = cap_rule[q] = cap_deref OR lend > 0;
               # the value of d in the context that creates the body: the name itself under C2, else the value as it is held there #
               INT v := value_in (body_of_node[bn], bn, d, (deref | dm | cap_mode[q]));
-              IF deref THEN v := emit (io_deref, referent (dm), v, (lend | 1 | 0), 0, bn) FI;   # (lent: the row as the name has it, X82) #
+              IF deref THEN v := emit (io_deref, referent (dm), v, lend, 0, bn) FI;   # (lent: the row as the name has it, X82; 2: nobody else writes it, X302) #
               vals[nv +:= 1] := v
             OD;
             f := nx + 1; FOR q TO nv DO VOID (push_extra (vals[q])) OD; cnt := nv

@@ -239,7 +239,7 @@ def main():
                 (line, column), = [(i + 1, l.index(call) + call.index("(") + 2) for i, l in enumerate(text) if call in l]   # (where the row stands in the call)
                 want.append("%d:%d a row lent to the call: %s" % (line, column, name))
             r = run(a.effects.split() + [source], 600, cwd=a.tree, env=env)
-            said = set((r.stdout + r.stderr).splitlines())
+            said = set((r.stdout + r.stderr).replace(" (its own)", "").splitlines())
             if a.show: print("  the effects pass: %d of the %d calls have their row lent" % (sum(1 for w in want if w in said), len(want)))
             if r.returncode != 0: fail("the effects of %s: status %s %s" % (source, r.returncode, r.stderr[-300:]))
             for w in want:

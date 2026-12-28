@@ -8,13 +8,13 @@
 12:133 DPAR unit: captures halves (C1 value) r (C1 value) lo (C1 value) hi (C1 value)
 13:22 pure routine text
 14:39 pure routine text
-16:20 a row lent to the call: a
-17:20 a row lent to the call: a
-18:18 a row lent to the call: a
-19:25 a row lent to the call: a
-20:21 a row lent to the call: a
-21:21 a row lent to the call: a
-22:23 a row lent to the call: a
+16:20 a row lent to the call: a (its own)
+17:20 a row lent to the call: a (its own)
+18:18 a row lent to the call: a (its own)
+19:25 a row lent to the call: a (its own)
+20:21 a row lent to the call: a (its own)
+21:21 a row lent to the call: a (its own)
+22:23 a row lent to the call: a (its own)
 25:22 pure routine text
 26:20 pure routine text
 27:21 pure routine text
@@ -26,7 +26,7 @@
 31:55 pure routine text: captures r (C1 value)
 32:22 pure routine text
 33:25 pure routine text: captures itself (C1 value)
-38:22 a row lent to the call: a
+38:22 a row lent to the call: a (its own)
 45:20 pure routine text
 48:36 pure routine text
 49:23 pure routine text
@@ -42,13 +42,13 @@
 71:43 pure routine text
 72:20 pure routine text
 73:20 pure routine text
-74:19 a row lent to the call: a
+74:19 a row lent to the call: a (its own)
 74:22 pure routine text: captures k (C1 value)
 75:21 pure routine text: captures k (C1 value)
-75:43 a row lent to the call: a
-76:24 a row lent to the call: a
+75:43 a row lent to the call: a (its own)
+76:24 a row lent to the call: a (its own)
 76:27 pure routine text
-77:20 a row lent to the call: a
-77:23 a row lent to the call: a
+77:20 a row lent to the call: a (its own)
+77:23 a row lent to the call: a (its own)
 77:26 pure routine text
-78:20 a row lent to the call: a
+78:20 a row lent to the call: a (its own)

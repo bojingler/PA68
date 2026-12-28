@@ -1,8 +1,8 @@
 6:21 pure routine text
 13:43 DPAR FOR body: captures a (C2 lent) n (C1 value)
-14:41 DPAR FOR body: captures grid (C2 lent)
-15:42 DPAR FOR body: captures a (C2 lent) index (C2 lent)
-16:45 DPAR FOR body: captures records (C2 lent)
+14:41 DPAR FOR body: captures grid (C2 lent, its own)
+15:42 DPAR FOR body: captures a (C2 lent) index (C2 lent, its own)
+16:45 DPAR FOR body: captures records (C2 lent, its own)
 17:43 DPAR FOR body: captures n (C1 value) a (C2 lent)
 17:92 DPAR FOR body: captures a (C1 value)
 21:45 DPAR FOR body: captures total (C1 value) a (C2 dereferenced)

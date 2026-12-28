@@ -65,6 +65,25 @@ A row variable is lent where all of this holds (`cap_lend`):
 So the compiled text asks at a lent `deref` whether there is one (`pa_writers`), and copies the row then. None of them can
 begin while the loop or the call runs.
 
+### Where nobody else can write
+
+The text does not ask where the variable's own text alone writes it (`cap_lend_own`; the dump says `lent, its own`). That
+is so where every use of the variable, of a slice of it or of its field
+
+- reads it; or
+- assigns to it, in no routine text, no format text and no constituent of a parallel clause inside the clause that
+  declares it.
+
+### Where the loop or the call stands
+
+The loop or the call must itself stand in that text. A loop in a routine may outlive the variable: a callback waits at
+its join, another is served there, and the program below them leaves the clause.
+
+A use that hands the name on ends it: an actual parameter that is a name, an identity declaration, `read (v)`. So does a
+declaration in the outermost range of a module, which another input or another object may write.
+
+`tests/effects/lend_own.a68` holds the decisions, `tests/ffi/callbacks_own.a68` what they save.
+
 ### What is always copied
 
 A row that a unit of a `DPAR` or an `ASYNC` clause captures.
