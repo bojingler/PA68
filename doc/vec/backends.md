@@ -358,6 +358,7 @@ and with a granule that is split.
   the flag and the marks.
 - They abort where a launch is given marks that hold those of another.
 - They abort where a launch names a buffer that work of another, still to run, reads or writes.
+- They abort where the child of a fork calls one of their functions.
 - The CUDA stand-in aborts where a body is loaded while something runs.
 
 ### What can be asked of them

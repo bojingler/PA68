@@ -265,6 +265,7 @@ static void *sim_shared_map(pa_vec_device *d, size_t bytes) {
     free(where); free(advice); free(last); free(ready); free(used); close(fd);
     pthread_mutex_unlock(&s->mu); return NULL;
   }
+  (void)madvise(prog, bytes, MADV_DONTFORK); (void)madvise(dev, bytes, MADV_DONTFORK);   /* (X289) as a driver's memory: the child of a fork has nothing here */
   if (!s->zero) memset(dev, 0x5c, bytes);   /* fresh shared memory that is not zero (shared.zero = no, sim.zero = no) */
   if (s->resident) { memset(where, SIM_ON_DEVICE, ng); atomic_fetch_add(&pa_vec_away, (int32_t)ng); atomic_fetch_add(&s->on_device, (int64_t)ng * s->granule); mprotect(prog, bytes, PROT_NONE); }   /* sim.resident = device: it lies on the device */
   sim_arena *ar = &s->arenas[i]; ar->prog = prog; ar->dev = dev; ar->bytes = bytes; ar->fd = fd;

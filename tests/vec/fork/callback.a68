@@ -1,0 +1,36 @@
+COMMENT callback - (X289) a thread of a C library calls a routine of the program's, which forks, while a loop runs that began before: the main thread serves the call where it
+  waits or polls, and the child goes on in the middle of that loop, whose place was chosen, and which a device may have done in part.  The last iterations are the longest:
+  the main thread waits for the worker that has them, and the routine rests before it forks, so that they have ended, or does not.  The child's loop is right, or the child ends
+  with a message: its row lies in shared memory, or another thread was at it.  The parent's is right (tests/tools/fork-check.py).  The input: how long after the loops' beginning
+  the call comes, and how long the routine rests, in microseconds; and 1 for loops that a device does whole, 2 for those of which it leaves the last iterations to the host COMMENT
+PR link "pa68forks" PR
+PR check no-real PR
+ACCESS PARALLEL
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback" PENDING -1;
+  PROC (FOREIGN, INT) INT calls_later = NEST C "calls_later";
+  PROC INT called = NEST C "called";
+  PROC INT32 c_fork = NEST C "fork";
+  PROC (REF INT32) INT32 c_wait = NEST C "wait"; PROC (INT) VOID rests = NEST C "rests";
+  INT n = 30000; INT after, rest, kind; read ((after, rest, kind));
+  VEC [1 : n] REAL v; FOR i TO n DO v[i] := i OD;
+  [] REAL a = DPAR FOR i TO n DO v[i] OD;   { values that a loop made before the callback: a variable is not lent while one lives, and its copy is no device's }
+  BOOL forked := FALSE, child := FALSE;
+  FOREIGN h = durable ((INT x) INT: (NOT forked | forked := TRUE; rests (rest); child := c_fork = SHORT 0; x | x));
+  INT began = calls_later (h, after); INT wrong := 0, turns := 0;
+  WHILE turns < 400 AND NOT (forked AND turns >= 8) DO
+    IF kind = 1 THEN
+      [] REAL r = DPAR FOR i TO n DO REAL s := a[i]; TO (i > n - 60 | 20000 | 4) DO s := s * 0.5 + 1.0 OD; s OD;
+      (r[n] /= 2.0 OR ABS (r[n - 60] - ((n - 60 - 2.0) / 16.0 + 2.0)) > 1.0e-9 | wrong +:= 1)
+    ELSE                                             { what is no number is the host's affair: the first such iteration is this thread's, the last a worker's }
+      [] REAL r = DPAR FOR i TO n DO REAL s := a[i]; TO (i = n | 1000000 |: i = n - 7 | 200000 | 4) DO s := s * 0.5 + 1.0 OD; (i > n - 8 | (s - s) / (s - s) | s) OD;
+      (r[n] = r[n] OR r[n - 7] = r[n - 7] OR ABS (r[n - 8] - ((n - 8 - 2.0) / 16.0 + 2.0)) > 1.0e-9 | wrong +:= 1)
+    FI;
+    turns +:= 1
+  OD;
+  IF child THEN print (("the child: ", whole (wrong, 0), " loops wrong", newline))
+  ELSE INT32 how := SHORT 0; INT back = called; (forked | c_wait (how));
+       print (("the parent: ", whole (wrong, 0), " loops wrong, the child has ended with ", whole (how, 0), ", ", (forked | "called" | "not called"), newline))
+  FI
+END

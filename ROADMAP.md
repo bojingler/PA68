@@ -79,6 +79,7 @@ decision D105).
   ordinary program.
 - [later] While a durable callback lives, a row is copied for every loop and every call that would read it in place. Only a
   row that a routine with effects assigns to needs that.
+- [later] The child of a fork has the rows that lay in shared memory: today it ends where it touches one.
 - [later] A row on the stack is out of every device's reach, though the layer copies what lies on the heap: the elements
   could be packed from the stack as well, since the creator of the loop waits.
 - [later] A loop beyond the longest launch that a device's system allows (`limits.launch_time`) could be cut into launches.

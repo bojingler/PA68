@@ -530,6 +530,7 @@ int pa_sched_home_ways(const pa_sched_range *w, int nw, long *comp, pa_sched_way
 int pa_sched_finish_own(const pa_vec_device *d, const pa_sched_range *w, int nw, int ok, long cut, int64_t piece, void **own);
 int pa_sched_home_part(const pa_sched_range *w, int nw, long *comp);   /* (X177f) of each range only its own granules (a division's host part) */
 void pa_sched_offered_on_host(const void *p);
+void pa_sched_forked(void);   /* (X289) in the child of a fork: no log */
 int pa_sched_lost(const pa_vec_device *d, int (*live)(const void *p, size_t n));
 void pa_sched_moves_home(const pa_vec_device *d);   /* (V9a) the moves home that this thread asked for as its computation's own have run: it saw them end */
 /* (the review of X177d, O2) the answer of a backend that tells what a lost device held (dead: a block in use lay there alone,

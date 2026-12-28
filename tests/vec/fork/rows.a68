@@ -1,0 +1,36 @@
+COMMENT rows - (X289) the child of a fork touches one thing of the parent's, and ends there with a message where that lay in a device's shared memory, never with another
+  value: 1 it reads a VEC row, 2 one of few elements, which lies in the heap all the same, 3 the result of an operation, 4 a loop's, 5 it writes into a VEC row, 6 a C function that is lent one reads it, 7 the
+  tasks of a loop do, 8 it reads one behind much storage of its own, which lies where the parent has that row, were the place not closed.  9: rows of the stack and the heap, which it has, and new VEC rows, with collections that free what the
+  parent had in shared memory.  The parent writes into its rows meanwhile, goes on with its devices and finds nothing changed (tests/tools/fork-check.py).  The input is
+  the length of the rows and the way COMMENT
+PR link "pa68forks" PR
+ACCESS ROWS, PARALLEL
+BEGIN
+  INT n, way; read ((n, way));
+  PROC INT32 c_fork = NEST C "fork";
+  PROC (REF INT32) INT32 c_wait = NEST C "wait";
+  PROC (REF [] REAL) REAL c_sum = NEST C "sum_of";
+  VEC [1 : n] REAL a; VEC [1 : 20] INT small; [1 : n] REAL own; REF [] REAL heap = HEAP [1 : n] REAL;
+  FOR i TO n DO a[i] := i; own[i] := - i; heap[i] := 2.0 * i OD; FOR i TO 20 DO small[i] := i * i OD;
+  [] REAL b = a + a;                                             { an operation's result }
+  [] REAL c = DPAR FOR i TO n DO a[i] * 0.5 + b[i] OD;           { a loop's }
+  PROC sums = VOID: print ((fixed (sum_real (a), 0, 1), " ", fixed (sum_real (b), 0, 1), " ", fixed (sum_real (c), 0, 1), " ", whole (small[7], 0), newline));
+  sums;
+  INT32 child = c_fork;
+  IF child = SHORT 0 THEN
+    REAL got := 0.0;
+    CASE way
+    IN got := a[n], got := small[7], got := sum_real (b), got := sum_real (c), (a[1] := 7.0; got := a[1]), got := c_sum (a),
+       ([] REAL r = DPAR FOR i TO n DO a[i] * 2.0 OD; got := r[n]),
+       ([1 : 200] REF [] REAL much; FOR k TO 200 DO much[k] := HEAP [1 : (ODD k | 600000 | 1000000)] REAL OD; got := b[n] + UPB much[200]),
+       (TO 30 DO VEC [1 : n] REAL v; v := own + heap; own := v * 0.5; heap := v + v OD;
+        [] REAL r = DPAR FOR i TO n DO own[i] + heap[i] OD; got := sum_real (r) + own[n])
+    ESAC;
+    print (("the child has ", fixed (got, 0, 1), newline))
+  ELSE
+    FOR i TO n DO a[i] := a[i] + 1.0 OD; small[7] := 0;
+    [] REAL d = a * 3.0;
+    INT32 how; c_wait (how); print (("the child has ended with ", whole (how, 0), newline));
+    sums; print ((fixed (sum_real (d), 0, 1), " ", fixed (own[n], 0, 1), " ", fixed (heap[n], 0, 1), newline))
+  FI
+END

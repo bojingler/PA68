@@ -129,6 +129,9 @@ A thread that allocates after that is refused.
 The child has the forking thread alone. The allocator's lock is held across the fork, and the child forgets the caches
 of the other threads.
 
+A device's shared memory is not there in the child. The collector reads and writes there through the layer of devices alone,
+whose entries do nothing in the child (`rt/c/pa68vec_fork.h`).
+
 ## How it is checked
 
 | Check | What it holds |

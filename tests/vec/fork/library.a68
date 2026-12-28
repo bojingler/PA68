@@ -1,0 +1,15 @@
+COMMENT library - (X289) a C library forks by itself: on a thread of its own (1), in a function that a constituent of a parallel clause calls beside another (2), and in one that
+  the program calls (3).  Each child adds up what the function was lent, a value or a row of the stack, and ends by exit; the function yields what it told.  4: it is lent a VEC
+  row by its name, which the child of a program with shared memory has not: that child ends with status 71 (tests/tools/fork-check.py) COMMENT
+PR link "pa68forks" PR
+ACCESS ROWS, PARALLEL
+BEGIN
+  INT n = 100000;
+  PROC ([] REAL) INT on_a_thread = NEST BLOCKING C "forks_on_a_thread", beside = NEST BLOCKING C "forks_here", here = NEST C "forks_here"; PROC (REF [] REAL) INT in_place = NEST C "forks_here";
+  VEC [1 : n] REAL a; FOR i TO n DO a[i] := i OD; [] REAL b = a + a; [1 : n] REAL h := b;
+  INT x := 0, y := 0; REAL s := 0;
+  INT t = on_a_thread (b);
+  PAR (x := beside (b), y := on_a_thread (a));
+  [] REAL c = DPAR FOR i TO n DO a[i] + b[i] OD;
+  print ((whole (t, 0), " ", whole (x, 0), " ", whole (y, 0), " ", whole (here (c), 0), " ", whole (in_place (h), 0), " ", whole (in_place (a), 0), " ", fixed (sum_real (c), 0, 1), newline))
+END

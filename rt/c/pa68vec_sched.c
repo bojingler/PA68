@@ -226,6 +226,7 @@ void pa_sched_log_end(const char *why) {
   }
 }
 static void log_end_abort(void) { pa_sched_log_end("abort"); }
+void pa_sched_forked(void) { logging = 0; }   /* (X289: the log is the parent's) */
 extern void pa68_sys_before_abort(void (*f)(void)) __attribute__((weak));   /* the system layer's (absent where a test links the scheduler alone) */
 static unsigned char *map_buf; static size_t map_cap;           /* the answers of `where`, grown by doubling */
 static long long n_steps, n_tree, n_lists, n_gran, n_dead; static long n_units_max;   /* (F8, F10, F11) the work, counted: the cost checks bound it */

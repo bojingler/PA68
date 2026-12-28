@@ -55,6 +55,10 @@ A child that a worker makes ends so behind the task it was made in. It makes no 
 
 Where no worker had been started, the child starts its own.
 
+##### Its devices
+
+It has none, and no row that lay in a device's memory: [A program that forks](../vec.md#a-program-that-forks).
+
 ### Where the workers run
 
 Workers are not bound to cores. Where several programs run at once, the system's scheduler balances between them, and a

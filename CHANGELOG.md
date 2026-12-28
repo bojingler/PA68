@@ -7,6 +7,9 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-28
 
+- **X289**: a program with devices attached may fork. The child ends (with a simulated device it waited for good) and computes with the
+  processor alone. It has no row that lay in a device's shared memory, and ends with a message where it touches one. Until now the
+  simulated device's rows were shared with the parent, so that each saw what the other wrote.
 - **X285c**: `pa68i` attaches devices with `--native` alone. An interpreting session, and even `pa68i --help`, opened the driver's
   library that `PA68_VEC` names and had its device verified, though it computes nothing there.
 - **X285b**: `FED` and `POSTLUDE` declared as a mode indication, an operator or a priority are `E-MOD-1`, as the other words of the

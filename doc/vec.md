@@ -330,6 +330,32 @@ Name a file, or a pipe that somebody reads: the program waits while nobody takes
 
 Another item is told in the report and ignored.
 
+## A program that forks
+
+A C function may fork the program. The child has no device and computes with the processor alone. The devices stay with the
+parent, which notices nothing.
+
+### What the child has
+
+- Every row of the heap and of the stack, as it was at the fork.
+- New rows. `VEC` is `HEAP` there.
+
+It does not have what lay in a device's shared memory at the fork. Where it reads or writes there, also in a C function that was
+lent such a row, it ends with status 71 and a message.
+
+A result may lie there without the program asking for it: that of an operation or a loop on `VEC` rows.
+
+### What to do
+
+Copy what the child needs before the fork, into a variable that is no `VEC` row, or into storage of C. Or run the program without
+devices, with `PA68_VEC=none`.
+
+A child that only starts another program needs nothing.
+
+### The reports
+
+The parent's report is as without the fork. With `PA68_VEC_VERBOSE` the child says in one line that it had no device.
+
 ## What a user can rely on about cost
 
 ### Where it pays

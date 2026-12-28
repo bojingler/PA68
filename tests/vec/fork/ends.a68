@@ -1,0 +1,24 @@
+COMMENT ends - (X289) the child of a fork ends in the way that the input names, in a program that has computed on its devices and does so behind it: 1 it does
+  nothing more, 2 it computes and prints, 3 it fails, 4 it stops, 5 a C function ends it, 6 it forks again and ends, and its own child computes.  0: there is no fork, for the
+  parent's report, which is to be the same (tests/tools/fork-check.py) COMMENT
+ACCESS ROWS, PARALLEL
+BEGIN
+  INT n = 100000; INT way; read (way);
+  PROC INT32 c_fork = NEST C "fork", c_getpid = NEST C "getpid";
+  PROC (REF INT32) INT32 c_wait = NEST C "wait";
+  PROC (INT32) VOID c_exit = NEST C "exit";
+  VEC [1 : n] REAL a; FOR i TO n DO a[i] := i OD; [1 : n] REAL h := a;
+  PROC computes = REAL: BEGIN VEC [1 : n] REAL v := h + h; [] REAL r = DPAR FOR i TO n DO v[i] * 2.0 OD; sum_real (r) END;
+  REAL s := sum_real (a + a);
+  INT32 child = (way = 0 | c_getpid | c_fork);
+  IF child = SHORT 0 THEN
+    CASE way
+    IN SKIP, print (("the child computes ", fixed (computes, 0, 1), newline)), h[n OVER (way - 3)] := 0, GOTO stop, c_exit (SHORT 5),
+       (IF c_fork = SHORT 0 THEN print (("the second child computes ", fixed (computes, 0, 1), newline)) ELSE INT32 how; c_wait (how) FI)
+    ESAC
+  ELSE
+    INT32 how := SHORT 0; (way > 0 | c_wait (how));
+    [] REAL b = DPAR FOR i TO n DO a[i] * 3.0 OD;
+    print (("the child has ended with ", whole (how, 0), ", the parent computes ", fixed (s + sum_real (b), 0, 1), newline))
+  FI
+END

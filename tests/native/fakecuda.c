@@ -121,7 +121,15 @@ enum { OK = 0, INVALID_VALUE = 1, OOM = 2, NO_DEVICE = 100, INVALID_CONTEXT = 20
        LAUNCH_OUT_OF_RESOURCES = 701, LAUNCH_TIMEOUT = 702, LAUNCH_FAILED = 719, ECC = 214, NOT_SUPPORTED = 801, UNKNOWN = 999 };
 static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t idle_cv = PTHREAD_COND_INITIALIZER;   /* broadcast whenever a stream has run something */
-#define LOCK pthread_mutex_lock(&mu)
+static pid_t owner;   /* (X289) the process whose driver this is: the child of a fork has none, and may call nothing of it */
+static void own_process(const char *name) {
+  if (!owner) owner = getpid();
+  if (owner == getpid()) return;
+  char b[200]; snprintf(b, sizeof b, "STRICT: %s is called in the child of a fork (pid %d)\n", name, (int)getpid()); if (write(2, b, strlen(b)) < 0) {}
+  const char *lg = getenv("STRICT_LOG"); if (lg) { FILE *f = fopen(lg, "a"); if (f) { fputs(b, f); fclose(f); } }
+  abort();
+}
+#define LOCK (own_process(__func__), pthread_mutex_lock(&mu))
 #define UNLOCK pthread_mutex_unlock(&mu)
 
 static int ready; static long at_alloc = -1, alloc_from = -1, at_launch = -1, at_sticky = -1, at_ecc = -1, at_late = -1, at_slow = -1, alloc_first = -1, launch_first = -1, at_advise = -1;
@@ -205,6 +213,7 @@ static void *managed_new(size_t bytes) {   /* (under no lock) the program's view
   if (at > res) munmap(res, (size_t)(at - res));
   if (at + n < res + n + align) munmap(at + n, (size_t)(res + n + align - (at + n)));
   char *prog = mmap(at, n, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_FIXED, fd, 0), *dev = mmap(NULL, n, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+  if (madvise(prog, n, MADV_DONTFORK) || madvise(dev, n, MADV_DONTFORK)) abort();   /* (X289) managed memory is not there in the child of a fork */
   mblk *m = calloc(1, sizeof *m); size_t ng = (n + GRAN - 1) / GRAN;
   if (prog == MAP_FAILED || dev == MAP_FAILED || !m || !(m->rm = calloc(ng, 1)) || !(m->dup = calloc(ng, 1)) || !(m->took = calloc(ng, 1))) abort();
   m->prog = (uintptr_t)prog; m->dev = dev; m->n = n; m->fd = fd; m->owner = here;
@@ -265,7 +274,7 @@ static int ctx_obj[2]; static __thread void *cur[16]; static __thread int ncur;
 static int current(void) { return ncur > 0; }
 static void settle(void) { here = ncur > 0 && cur[ncur - 1] == &ctx_obj[1]; }
 static void mine(int dev, const char *what) { if (dev != here) strict_text(what); }   /* (V9a) */
-#define NEEDS_CONTEXT if (!current()) return INVALID_CONTEXT
+#define NEEDS_CONTEXT if (own_process(__func__), !current()) return INVALID_CONTEXT
 
 /* ---- streams, run by threads of their own ---- */
 typedef struct event { long gen, done_gen; CUresult err; int dev, tells; } event;   /* tells: (V9a) who hears of its end is told of the loss at the next call */

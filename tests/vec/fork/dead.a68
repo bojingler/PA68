@@ -1,0 +1,14 @@
+COMMENT dead - (X289) rows in shared memory that nobody holds any more at the fork: the child's collector finds them, fills them and gives their places back, for itself alone.  No driver is
+  called there, and the parent's rows are as they were (tests/tools/fork-check.py) COMMENT
+ACCESS ROWS, PARALLEL
+BEGIN
+  INT n = 3000000, m = 20000;
+  PROC INT32 c_fork = NEST C "fork"; PROC (REF INT32) INT32 c_wait = NEST C "wait";
+  REAL s := 0.0;
+  PROC on_the_device = (INT n) VOID: TO 3 DO VEC [1 : n] REAL v; FOR i TO n DO v[i] := i OD; s +:= sum_real (v + v) OD;
+  on_the_device (n); on_the_device (m);
+  VEC [1 : m] REAL kept; FOR i TO m DO kept[i] := i OD; s +:= sum_real (kept + kept);
+  PROC collects = REAL: BEGIN REAL t := 0.0; FOR k TO 300 DO HEAP [1 : 1000000] REAL q; q[k] := k; t +:= q[k] OD; t END;
+  IF c_fork = SHORT 0 THEN print (("the child: ", fixed (collects, 0, 1), newline))
+  ELSE INT32 how; c_wait (how); on_the_device (m); print (("the parent: ", whole (how, 0), " ", fixed (collects + s + sum_real (kept), 0, 1), newline)) FI
+END

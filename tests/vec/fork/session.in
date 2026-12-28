@@ -1,0 +1,17 @@
+COMMENT (X289) an input whose loop is waited for: the routine that a thread of a C library calls then forks, and fails in the child.  The child's input ends there, in the middle of the loop, and the child reads on COMMENT
+ACCESS PARALLEL (PR link "pa68forks" PR PR check no-real PR
+  MODE Handler = PROC (INT) INT;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback" PENDING -1;
+  PROC (FOREIGN, INT) INT calls_later = NEST C "calls_later";
+  PROC INT called = NEST C "called";
+  PROC INT32 c_fork = NEST C "fork";
+  PROC (REF INT32) INT32 c_wait = NEST C "wait";
+  INT n = 30000; VEC [1 : n] REAL v; FOR i TO n DO v[i] := i OD; [] REAL a = DPAR FOR i TO n DO v[i] OD;
+  BOOL forked := FALSE; [1 : 1] INT one;
+  FOREIGN h = durable ((INT x) INT: (NOT forked | forked := TRUE; (c_fork = SHORT 0 | one[2 * x] := 0); x | x));
+  INT began = calls_later (h, 1000); INT turns := 0;
+  WHILE turns < 400 AND NOT (forked AND turns >= 8) DO
+    [] REAL r = DPAR FOR i TO n DO REAL s := a[i]; TO (i > n - 60 | 20000 | 4) DO s := s * 0.5 + 1.0 OD; s OD;
+    turns +:= 1
+  OD;
+  INT32 how; INT back = called; c_wait (how); print (("the child has ended with ", whole (how, 0), newline)))

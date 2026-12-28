@@ -1,0 +1,14 @@
+COMMENT given - (X289) shared memory goes back to the library before the fork, and rows of the heap come to lie in its place: the child has them (tests/tools/fork-check.py) COMMENT
+ACCESS ROWS, PARALLEL
+BEGIN
+  INT n = 3000000;
+  PROC INT32 c_fork = NEST C "fork"; PROC (REF INT32) INT32 c_wait = NEST C "wait";
+  REAL s := 0.0;
+  PROC on_the_device = VOID: TO 3 DO VEC [1 : n] REAL v; FOR i TO n DO v[i] := i OD; s +:= sum_real (v + v) OD;
+  on_the_device;
+  TO 60 DO HEAP [1 : 1000000] REAL OD;                       { collections, behind which nothing of it is in use }
+  [1 : 12] REF [] REAL rows; FOR k TO 12 DO rows[k] := HEAP [1 : n] REAL; rows[k][1] := k; rows[k][n] := k OD;
+  PROC told = REAL: BEGIN REAL t := 0.0; FOR k TO 12 DO t +:= sum_real (rows[k]) OD; t END;
+  IF c_fork = SHORT 0 THEN print (("the child: ", fixed (told, 0, 1), newline))
+  ELSE INT32 how; c_wait (how); print (("the parent: ", whole (how, 0), " ", fixed (told + s, 0, 1), newline)) FI
+END

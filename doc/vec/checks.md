@@ -15,7 +15,8 @@ For whoever changes the layer of devices. [Validation](../validation.md) has the
 | `tests/native/vec_log_test.c` | that the log has whole lines and its last one |
 | `tests/tools/devices-check.py` | attaching, selectors, facts' files, budgets, placement, refusals, lies; the proof of CUDA's call for pages without their contents; no process is left behind, and no driver's library is opened |
 | `tests/tools/vec-check.py` | the programs of `tests/vec` under many records and settings: the output of the reference interpreter, and the report says where the work went |
-| `tests/tools/vecdriver-check.py` | the same with [the stand-ins for the drivers](backends.md#drivers-for-the-tests) |
+| `tests/tools/fork-check.py` | a fork: every child ends, calls no driver, and has no row that lay in shared memory. With `fork_held=yes` in `PA68_VEC_TUNE` the child finds the layer's locks taken |
+| `tests/tools/vecdriver-check.py` | the same as `vec-check.py` with [the stand-ins for the drivers](backends.md#drivers-for-the-tests) |
 | `tests/tools/devtext-check.py` | the texts of loops' bodies, and the profile that a loop's entry carries in the native text |
 | `tests/tools/hand-check.py` | loops and the routines they are handed in objects compiled apart, with `--vec` and without it, and with checks of their own on either side |
 | `tests/native/hand_texts.c` | puts texts of loops and routines together for `devtext-check.py` and `ptxbody-check.py`, and compares the longer record with what was captured, value by value |
@@ -68,6 +69,7 @@ A test of that answer has a first chunk in which such a thing is little, and a `
 | `bodies`, `late` | loops, on one device and on two, and launches that are given up |
 | `devices` | storage that lies on a device and is given to a system call: `home.a68`, `home_waits.a68` |
 | `cpath` | programs through C |
+| `fork` | programs that fork, or whose C library does |
 
 ### Others
 

@@ -80,7 +80,15 @@
 
 typedef int32_t cl_int; typedef uint32_t cl_uint; typedef uint64_t cl_ulong;
 static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
-#define LOCK pthread_mutex_lock(&mu)
+static pid_t owner;   /* (X289) the process whose driver this is: the child of a fork has none, and may call nothing of it */
+static void own_process(const char *name) {
+  if (!owner) owner = getpid();
+  if (owner == getpid()) return;
+  char b[200]; snprintf(b, sizeof b, "STRICT: %s is called in the child of a fork (pid %d)\n", name, (int)getpid()); if (write(2, b, strlen(b)) < 0) {}
+  const char *lg = getenv("STRICT_LOG"); if (lg) { FILE *f = fopen(lg, "a"); if (f) { fputs(b, f); fclose(f); } }
+  abort();
+}
+#define LOCK (own_process(__func__), pthread_mutex_lock(&mu))
 #define UNLOCK pthread_mutex_unlock(&mu)
 
 /* ---- the injections ---- */

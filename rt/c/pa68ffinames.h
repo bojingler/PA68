@@ -186,6 +186,7 @@ static const char *const pa_ffi_runtime_names[] = {
   "pa_sched_done_mode",
   "pa_sched_done_own",
   "pa_sched_finish_own",
+  "pa_sched_forked",
   "pa_sched_freed",
   "pa_sched_home",
   "pa_sched_home_own",

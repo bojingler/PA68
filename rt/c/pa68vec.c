@@ -38,6 +38,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <sys/mman.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <time.h>
@@ -75,6 +76,7 @@ static int ndevices;
 static _Atomic(pa_vec_device *) published;      /* the devices, once the attach thread has done */
 static pthread_t attach_thread; static int attach_started;
 static int verbose, wait_attach, sites_off; static int64_t tune_min_shared = -1; static double probe_limit = 20.0;
+static int fork_held;        /* (X289: a test aid) PA68_VEC_TUNE=fork_held=yes: the child of a fork finds the layer's locks taken */
 static long place_wait_us;   /* (X226) PA68_VEC_TUNE=place_wait=MICROSECONDS: a test aid, the wait in pa_x_vec_d between the choice of
                                 the placing device and the allocation in its domain (the window a loss on another thread comes in) */
 static int64_t tune_piece;   /* (X177d) PA68_VEC_TUNE=piece=BYTES: a piece's working set (0: an eighth of the budget, at least what one needs) */
@@ -476,17 +478,23 @@ static void bring_home(void) {
   for (int i = 0; i < ndevices; i++) if (shared_domain[i] && backend_of[i]->home) backend_of[i]->home(&devices[i]);
 }
 /* the collector's entries for a device's shared memory: the backend's, with the device as the context */
+static int forked;   /* (X289: rt/c/pa68vec_fork.h) this process is the child of a fork: no device, and nothing at these places */
+static struct { char *at; size_t bytes; } *areas; static int nareas, careas;   /* (X289) the shared memory that the collector has: written under its lock, which a fork has too */
 static void *dom_map(void *ctx, size_t bytes) {
+  if (nareas == careas) { int k = careas ? 2 * careas : 16; void *w = realloc(areas, (size_t)k * sizeof *areas); if (!w) return NULL; areas = w; careas = k; }
   pa_vec_device *d = ctx; void *p = backend_of[d - devices]->shared_map(d, bytes);
+  if (p) { areas[nareas].at = p; areas[nareas++].bytes = bytes; }
   if (p && !plan_driver) pa_sched_arena(d, p, bytes, 1);   /* (X177c) the scheduler's belief of its granules (the collector's lock is held: the scheduler calls nothing of it) */
   return p;
 }
 static int dom_unmap(void *ctx, void *p, size_t bytes) {
+  if (forked) return 0;   /* (the place stays closed) */
   pa_vec_device *d = ctx; int st = backend_of[d - devices]->shared_unmap(d, p, bytes) == PA_VEC_OK ? 0 : -1;
+  if (st == 0) for (int k = 0; k < nareas; k++) if (areas[k].at == p) { areas[k] = areas[--nareas]; break; }
   if (st == 0 && !plan_driver) pa_sched_arena(d, p, bytes, 0);
   return st;
 }
-static void dom_fill(void *ctx, void *p, int byte, size_t n) { pa_vec_device *d = ctx; backend_of[d - devices]->fill(d, p, byte, n); }
+static void dom_fill(void *ctx, void *p, int byte, size_t n) { if (forked) return; pa_vec_device *d = ctx; backend_of[d - devices]->fill(d, p, byte, n); }
 static const pa_gc_domain_ops dom_ops = { dom_map, dom_unmap, dom_fill };
 
 /* (V9a) the device whose shared memory takes VEC storage: of those that do the library's arithmetic on reals exactly (else of all) the one
@@ -1963,6 +1971,7 @@ _Static_assert(sizeof(turn_record) <= PA_VEC_TURN_ROOM, "a loop's turn has its r
 static void host_tick(int64_t now) { host_sum += host_loops * (now - host_since); host_since = now; }
 static double sim_says(const char *key) { for (int i = 0; i < ndevices; i++) { double v = pa_vec_get_number(&devices[i].rec, key, -1.0); if (v >= 0) return v; } return -1.0; }   /* (-1: no record says it) */
 void pa_x_vec_turn(void *turn, int64_t from, int64_t to, int64_t stood, int ok) {
+  if (forked) return;   /* (X289: the loop began before the fork) */
   turn_record *r = turn; if (r->side == PA_LEARN_HOST) from = r->since;   /* (the host's begins with the choice) */
   double took = (double)(to - from - stood) * 1e-9, loops = 1, workers = (double)pa_x_pool_workers();
   pthread_mutex_lock(&load_mu); int64_t now = 0;
@@ -1984,7 +1993,7 @@ void pa_x_vec_turn(void *turn, int64_t from, int64_t to, int64_t stood, int ok) 
 }
 /* the main thread, behind an input of a session that did not come to its end: none of its loops comes to pa_x_vec_turn */
 void pa_x_vec_left(void) {
-  if (!own_loops) return;
+  if (forked || !own_loops) return;   /* (X289: a loop's end there, of one that began before the fork, takes nothing off) */
   pthread_mutex_lock(&load_mu); const int64_t now = clock_ns(); host_tick(now); host_loops -= own_loops;
   pa_sched_note("left at=%lld loops=%d", (long long)now, own_loops); own_loops = 0;
   pthread_mutex_unlock(&load_mu);
@@ -2890,6 +2899,7 @@ int pa_x_vec_body(void *args, const pa_vecbody *dev, int64_t done, double ns_eac
 }
 /* the end of every collection, also while an offer waits (counted: tests/tools/vec-check.py reads that the waiting thread
    did not hold a collection up) */
+#include "pa68vec_fork.h"   /* (X289) the child of a fork */
 static void note_collection(void) {
   if (atomic_load(&waiting) > 0) atomic_fetch_add(&waited_collections, 1);
   if (atomic_load(&building) > 0) atomic_fetch_add(&built_beside, 1);
@@ -2898,6 +2908,7 @@ static void note_collection(void) {
 /* the runtime's fault handler asks first (a signal handler: no lock, no allocation); (X172d) a granule that a lost device
    held, read by the host before the layer met the loss, ends the program as the layer would */
 int pa_x_vec_fault(void *address) {
+  if (forked) return fork_fault(address);
   if (!atomic_load(&published)) return 0;
   for (int i = 0; i < ndevices; i++) {
     int r = backend_of[i]->fault ? backend_of[i]->fault(address) : 0;
@@ -3018,6 +3029,10 @@ static void report(void) {
   }
 }
 static void at_end_work(void) {
+  if (forked) {   /* (X289: devices, threads, counts and rows are the parent's) */
+    if (verbose && list_text[0]) { fflush(stdout); say("pa68 vec: this process is the child of a fork: it has computed with the host alone; the devices are its parent's, and so is their report"); }
+    return;
+  }
   pthread_mutex_lock(&probe_mu);   /* no verification starts from now on, and one running ends with the program */
   ending = 1;
   if (probing > 0) kill(probing, SIGKILL);
@@ -3053,7 +3068,7 @@ static void at_end_work(void) {
    layer's constructor, before anything that logs): behind its work, whatever that returned from, it ends the log, so that
    the exit cuts no line of another thread's (pa_sched_log_end; nothing where no log is written).  At its end, not before:
    the devices' threads it waits for may still write lines */
-static void at_end(void) { at_end_work(); pa_sched_log_end("exit"); }
+static void at_end(void) { at_end_work(); pa_sched_log_end("exit"); }   /* (X289: the child of a fork has no log) */
 
 /* PA68_VEC_TUNE=ITEM=VALUE,... (6.7): attach=wait|async, min_shared=N, probe_limit=SECONDS; anything else is said in the
    report and ignored (the items of the offer come with it) */
@@ -3083,6 +3098,7 @@ static void tune(const char *t) {
       else if (!strncmp(b, "margin=", 7) && atof(b + 7) > 0) margin = atof(b + 7);
       else if (!strcmp(b, "clock=sim")) sim_clock = 1;   /* (V8h: a test aid) */
       else if (!strncmp(b, "place_wait=", 11) && atol(b + 11) > 0 && atol(b + 11) <= 1000000) place_wait_us = atol(b + 11);   /* (X226: a test aid) */
+      else if (!strcmp(b, "fork_held=yes")) fork_held = 1;   /* (X289: a test aid) */
       else if (!strncmp(b, "launch_limit=", 13) && atof(b + 13) > 0) launch_limit = atof(b + 13);
       else note("PA68_VEC_TUNE: %s is no item of this release; it is ignored", b, NULL);
     }
@@ -3103,6 +3119,7 @@ __attribute__((constructor)) static void pa_vec_start(void) {
   if (&pa_vec_unused && pa_vec_unused) return;
   if (!list || !*list || strcmp(list, "none") == 0) return;   /* (spec 6.2: no library, no thread) */
   if (strlen(list) >= sizeof list_text) { list_too_long = strlen(list); return; }
+  if (pthread_atfork(NULL, NULL, no_devices) != 0) return;   /* (X289: refused, there are no devices) */
   snprintf(list_text, sizeof list_text, "%s", list);
   if (wait_attach) { attach_main(NULL); return; }   /* attach=wait: before the program runs, so that its first VEC sees the devices */
   pthread_attr_t a; pthread_attr_init(&a); pthread_attr_setstacksize(&a, (size_t)256 << 10);
