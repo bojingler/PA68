@@ -159,7 +159,7 @@ what it still needs (the items are under their areas below):
   Legal programs that are refused (calls of row elements in bodies, the routine bounds in bodies) may be accepted after
   Beta 1: lifting a refusal keeps the promise.
 - Fourteen clean nights in a row of the nightly matrix (D82: it runs behind each day's landings): the count
-  stands at six. A step that failed in the check's own script does not break the row where its cause is shown, the
+  stands at eight. A step that failed in the check's own script does not break the row where its cause is shown, the
   script is repaired, and what it left out runs clean on the same commit and build (D139).
 
 ## Open items, by area

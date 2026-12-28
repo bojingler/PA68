@@ -31,9 +31,6 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   And a worker that sleeps at a join or an `AWAIT` above a loop is woken while chunks of it are queued.
 - **X278**: two threads of a program that fork at the same moment no longer leave the allocator locked for good: each
   held the lock through one word that both wrote.
-
-## 2026-12-27
-
 - **X281**: the end of a launch is seen a sixty-fourth of its length late on the average, instead of up to a half: whoever waits
   naps for a 32nd of what it has waited so far, not twice as long each time, and the timer's slack is off meanwhile. The looks
   that follow each other at the beginning last a sixth as long, which many waiting tasks at once paid with processors.
@@ -46,6 +43,9 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   was cleared by the host first, which brought its pages home, and they were moved to the device again to be written over.
   Pages that lie at home go there without their contents, by one call of CUDA's driver that `pa68devices` has proven for
   the device and the driver. A freed block with a mapping of its own is kept for the next of its size.
+
+## 2026-12-27
+
 - **X279** `c553ea7`: three limits of `vecdriver-check.py` on a measurement of the host are for a program that stands still, not for a
   busy machine: beside two whole checks the measurement took longer than its 20 seconds, and `check-vec` ended there.
 - **V8i** `02a5d1f`: the tests of what the model of devices learns from iterations that come back no longer hang on the machine's load.
@@ -63,13 +63,13 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   the stand-in for CUDA's driver, not on a card. A launch was given up as late, another task found the same device lost,
   and the late launch wrote its result over a row made since. Or a driver refused a call behind a kernel that it had
   taken. And a program that failed while a future nobody awaits began its first work on a device could end with a crash.
-- **X277d**: `sessionwait-check.py` removes the directories that the sessions it ends leave behind.
-- **X277c**: the reference interpreter's list of the calls of routines that a file keeps takes a call off when it has returned,
+- **X277d** `48e2613`: `sessionwait-check.py` removes the directories that the sessions it ends leave behind.
+- **X277c** `48e2613`: the reference interpreter's list of the calls of routines that a file keeps takes a call off when it has returned,
   as the compiled engines' does. It compared the names of two fields, which never are the same. No program could tell.
-- **X277b**: `getf` at the end of a stream whose last line has no newline calls the routine for the logical end. It failed with
+- **X277b** `48e2613`: `getf` at the end of a stream whose last line has no newline calls the routine for the logical end. It failed with
   "reading beyond the end of the line", where the same text in a book in memory called it. `get` reads such a line whole,
   as before.
-- **X277a**: a session gave out a routine made in a unit of a `DPAR` or the body of a `DPAR FOR` over a value of an earlier
+- **X277a** `48e2613`: a session gave out a routine made in a unit of a `DPAR` or the body of a `DPAR FOR` over a value of an earlier
   input, `DPAR (BEGIN PURE PROC h = (REAL x) REAL: x + k; h END, 1)`, where a program fails with `F-scope`: the routine
   uses the value that the body holds. It is `F-scope` there now too, as it was for the body of a future.
 - **X275c** `80d8a4c`: Amendment 8 of the Foundation, the owner's text, with its list of tests. No mood of a file is a part of the state that is
@@ -118,284 +118,87 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-26
 
-- **V8f** `c0113f1`: the tests of loops on devices no longer hang on how fast the host is at the moment: every loop whose offer a test
-  waits for has fixed times. On a quiet machine with a graphics card one had failed. `vec-check.py --sweep` and
-  `vecdriver-check.py --sweep` hold what has none.
-- **V8e** `f4b6933`: an operation of the library whose result goes home at once, and a computation that the host does because a device
-  has no room for it, waited until the device had nothing at all to do, other tasks' launches included. They wait for their
-  own moves home alone now.
-- **V8b** `048c836`: the bodies of `DPAR FOR` loops with integers and bits of 128 bits, with `SHL`, `SHR`, `ELEM`, `BIN`, `LENG` and
-  `SHORTEN` of bits run on devices, with the host's bits: 128 bits as two words, a carry by comparison, the product and
-  the quotient by functions in the loop's text. The model counts what such an operation costs a device beyond the
-  host. Found by its tests: the reference interpreter did not shift `BITS` and shorter ones by -2^32 and less at all.
-- **X272** `a312eec`: the processor's rates in `host.record`, by which the runtime decides whether work goes to a device, no longer depend on what
-  ran beside the measurement. Beside programs that want the memory they came out fifty times too low and worse, the record
-  stayed, and work could go to a device up to fifty times slower. The rates are the best of several passes now, the
-  costs of a division are formed within a round, and a record measured on a busy machine is preliminary: it is taken for a
-  minute, and then the processor is measured again. `pa68devices --measure host` on a quiet machine makes one that is kept.
-- **X270** `3c3cb0f`: three checks no longer fail because other programs want the machine's memory. `schedscale-check` counts the
-  instructions that the scheduler of shared memory adds to an operation, and `watchcost-check` those of some values and
-  returns at the bottom of a deep recursion; both compared times. `coexec-check` measures the cost of a division again, and
-  bounds it in the record of its device: beside such programs that figure was up to a thousand times too large, and the
-  model then rightly divided nothing.
-- **X267b** `3b79a4b`: C's `errno` can be read behind a call: `INT error = c_errno` of the library module `CTEXTS`, with `c_error_text (error)`
-  for the C library's words and `clear_c_errno` for functions such as `strtol`. It holds until the next call of a C function,
-  transput or a wait, on every engine, also for a call marked `BLOCKING` that ran on a thread apart: the runtime keeps
-  the value over its own work (memory, collections, callbacks of other threads, devices). A call that is given a copy of a row pays
-  twelve instructions, a call with a callback some more, and other calls nothing. A program that
-  accesses `CTEXTS` and declares one of the three names outside the access clause gets the module's inside it.
-- **X267a** `cfa3a7c`: a C function that ends the program by a signal is told: `prog.a68:12:7: error E-RT-2: a segmentation fault (SIGSEGV) while the
-  C function strcpy ran in task main`, behind everything the program has printed, which was lost before. The process still ends by
-  the signal, so a shell, a debugger and a core file see what they saw. A callback, a task, a constituent's call on a thread
-  apart and a session have their own place, whatever the function has done to its stack. A call pays two instructions for it.
-  A fault of the program's own code, a signal sent from outside and a library with handlers of its own are as they were.
-- **X266c** `e7ee37d`: `tools/pa68-gdb.py`, a package for `gdb`: unions, rows inside rows, routines and futures are written as the
-  language has them, rows whose elements lie apart can be printed, and `pa68 tasks`, `pa68 task path`, `pa68 futures`
-  and `pa68 environ` tell of the logical tasks and the environs. An installation has it under `share/pa68/gdb`.
-- **X266b** `6ba7ae8`: with `-g`, `gdb` shows unions by the constituent they hold, routines with their names, and what a future has come to;
-  in a routine what it applies of the routines around it and of modules, in a parallel or concurrent body what it takes from
-  outside, and reals that live in registers. A name is that of the declaration which the text sees there: what an access
-  clause reveals is shown in the clause.
-- **X269c** `f8ba986`: the generator of module programs has a program for every seed. One in some ten thousand found none among the 200
-  candidates it drew, by chance alone, and ended the tool, and with it the lane of a validation. It goes on drawing now
-  and says which programs took more. The programs of every other seed are what they were.
-- **X269b** `33d2d46`: the report of `PA68_VEC_VERBOSE=1` counts the first call of the processor's vector kernels too where it is a search
-  for a character or a count: a program with one such call said that none was taken.
-- **X269a** `531084a`: when a file calls an event routine, or a routine of its format, whose environ has ended, the message says where
-  the routine was set: `...; the routine set at prog.a68:8:19`, the call of `on_line_end`, or that of the `putf` that gave
-  the file the format. It named only the place in the standard prelude where the failure is raised. The words are those
-  of a jump that fails in such a routine. A call that does not fail costs what it did.
-- **V8a** `462bf02`: an iteration of a `DPAR FOR` loop that a device does not vouch for (a check that fails, a value that is no
-  number) is marked, and the host computes the marked iterations alone, with the program's own code: the values and the
-  failure with the least index are the host's, and the device's other results stay. Before, the whole rest of the loop was
-  computed twice. A loop with more of them than a launch can name is computed from the first of them on, and the model
-  counts what came back of a loop before it offers the loop again. The simulated device can be lost at a move home.
-- **V8a0** `f20df00`: `pa68devices` ended with "free(): double free detected" on the program's error stream where a device refused
-  memory at the beginning of its verification; the device's record says now that it was refused.
-- **X268** `1c81e1f`: every object, interface and program says under what it was made: the version of the baseline manifest, the
-  profile, the memory model, the checks, the engine, and whether the optimiser has run. `PROGRAM --pa68-record` prints it,
-  for each unit of the program, and `pa68nc --pa68-record FILE` reads it from a file. A link refuses an object of another
-  manifest or memory model, or without a record, with `E-MOD-23`: until now objects of an earlier release were linked with
-  the runtime of this one without a word. Objects and interfaces made before must be compiled again.
-- **X266a** `ef739b0`: `pa68nc -g` describes a native program to a debugger: `gdb` shows parameters, variables and identities with their
-  modes, rows with their bounds, strings as text, structures by their fields, and says of a variable without a value
-  that it has none. The program's code and data are the same with and without the switch. Unions, routine values and
-  futures are named and not shown yet; `pa68cc -g` puts the lines of the source into the C text (`doc/native/debugging.md`).
-- **X264d** `053c33c`: the front end ends for every text: a question about a mode is asked once for each mode, there and in the emitters. Unions
-  that contain each other took all the storage there is, or the compiler died, where `E-MODE-2` was due; so did a C function's
-  mode that holds itself. Legal texts did not end either: fourteen rowings behind fourteen names, sixteen choices inside one
-  another as an operand, eighteen unions each of all before it, ten structures of eight fields, each the one before
-  (`print` of it, or any mention of it natively). An operator of an outer range is hidden, and a union refused, behind any
-  number of names. Structures more than twenty deep are transput. `E-EFF-2` no longer hangs on which of two modes is used
-  first. A module text in `--supper` or `--point` stropping given with `-c` is refused; it became an object without an interface.
-  Values of a gibibyte are laid out natively, and one of two is refused by its mode's name (`E-MODE-148`).
-- **X264c** `b9abc73`: nothing is dropped because a table of the front end is full. Two of the losses gave a wrong result without a word, on every
-  engine. An error behind 100 warnings of the parser (100 semicolons before an `END`), or behind 200 of the coercer, was not
-  told, and the program was compiled and run. A routine called as a statement behind 63 names or more (`REF REF ... PROC
-  VOID p`; `p;`) was not called. Besides, a coercion of 32 rowings or more lost its value or ended the compiler; a choice between
-  unions of many row modes was refused under `UPB`; two related operators, one of them behind 64 names or more, were taken;
-  and the front end did not come to its end where a value of `MODE A = REF A` was used.
-- **X264b** `71e5ec3`: a module compiled apart can publicize a variable whose mode has a row without bounds: `REF [] INT`, `PROC ([] INT)
-  INT`, a structure, a union or a future with one inside. Its interface had bounds there, and every program that accesses
-  the module was refused with `E-MODE-137` or `E-SYN-55`. `publics-gen.py` writes such variables.
-- **X264a** `7534d46`: under the reference interpreter a name had another scope than on the compiled engines in three places, and was given to
-  an older name where they fail with `F-scope`: the name of a string or a book of three rows that a file was associated
-  with, which counted as made on the heap from then on; the row of the fields of a row of structures (`names OF
-  records`), which had the scope of its values; and the row, the element or the field made from a name that C gives a callback.
+- **V8f** `c0113f1`: the tests of loops on devices do not hang on how fast the host is
+- **V8e** `f4b6933`: a computation waits for its own moves home alone
+- **V8b** `048c836`: shifts, places of bits and 128-bit integers and bits on devices
+- **X272** `a312eec`: what the processor can do is measured whatever runs beside it
+- **X270** `3c3cb0f`: three checks no longer blame the code for the machine's load
+- **X267b** `3b79a4b`: C's errno is read behind a call, by c_errno of CTEXTS
+- **X267a** `cfa3a7c`: a fault inside a C function is told with the place of its call
+- **X266c** `e7ee37d`: a package for gdb
+- **X266b** `6ba7ae8`: unions, futures, outer variables and reals in registers under -g
+- **X269c** `f8ba986`: the generator of module programs has a program for every seed
+- **X269b** `33d2d46`: the report of the vector kernels counts the first search or count
+- **X269a** `531084a`: the failure of an ended kept routine names where it was set
+- **V8a** `462bf02`: a device marks what it does not give, the host computes that alone
+- **V8a0** `f20df00`: pa68devices and memory refused while it verifies a device
+- **X268** `1c81e1f`: the record in every artifact
+- **X266a** `ef739b0`: -g describes a native program to a debugger
+- **X264d** `053c33c`: the front end ends for every text
+- **X264c** `b9abc73`: nothing is dropped because a table of the front end is full
+- **X264b** `71e5ec3`: a module compiled apart publicizes variables with any rows
+- **X264a** `7534d46`: under the interpreter a name keeps its scope
 
 ## 2026-12-25
 
-- **V7e** `3d0ae23`: `make fuzz PROFILE=vec SEED=n COUNT=n` runs generated programs whose `DPAR FOR` bodies devices compute: the
-  simulated device in its forms and the stand-ins for the drivers of CUDA and OpenCL. The interpreter's values are the
-  authority, bit by bit; every line that a run writes and what became of each body are held as well, and a class of loops
-  or an outcome that a batch lacks is a failure. `make check` has a fixed batch (`check-vecfuzz`), the nightly matrix
-  others by its date. `make fuzz-vec-device` runs programs that end on the machine's own graphics processor, on demand
-  only. The stand-in for OpenCL and the strict simulated device now tell a read beyond a launch's arguments. The
-  published skill says what makes a loop eligible, how to see it, and what gives a body back.
-- **X257i** `a127f5f`: the owner has decided the twelve points where a companion of `spec/` and the build disagree. The texts say now what is there: a dump tool
-  for every stage, the first of two places for a module, six intrinsics, integers that wrap with the check off. Four things are still to be built
-  before 1.0 and named so: the record of an artifact, the message at a fault in C, C's `errno`, and debug information for native programs.
-- **X261c** `efd10ed`: a bold choice clause has the words of its own kind: `ELSE` and `ELIF` in a case or a conformity clause, `OUT`
-  and `OUSE` in a conditional clause are refused, `E-SYN-10`, with the word that is due. They were taken for one another.
-  A program that has one writes the other word: `CASE k IN a, b OUT c ESAC`.
-- **X261b** `51a448f`: a comma between units where a series is due is refused, `E-SYN-100`: in an enquiry, in a `THEN`, `ELSE`, `OUT`,
-  `WHILE` or `DO` part, and in the brief forms. Every engine took it for a semicolon, in the releases too, so that
-  `IF b THEN 6, 5 ELSE 7 FI` yielded 5; the Report has no such text. In a program that has one, write a semicolon, which
-  does what the comma did, or parentheses where a display was meant: `THEN (6, 5)`.
-- **X261** `89f7934`: a clause that stands alone in the parentheses of a general pattern is one width whatever commas it has:
-  `$ g (INT a = 1, b = 5; a + b) $`, `$ g (k | 5, 7) $`, `$ g (ACCESS A, B (five)) $`. The text of the format counted
-  every comma of the outermost level as one between two widths. The widths that were not there were taken from the
-  replicators that follow, a wrong output without a word, or the value failed with "a format lacks the routine of a
-  replicator". A choice clause beside another width, `$ g (b | 5 | 6, 2) $`, did so too and is refused now.
-- **X260b** `913f8c1`: whoever prints lets an end that waits go first. Without that an `exit` called by another thread took effect,
-  in a program that prints on and on, only when it happened to find the lines' lock free.
-- **X260a** `beed150`: the end of a program waits for a write of its output that another thread is in. A worker with a future that
-  nobody awaits writes the program's lines out before it calls a C function; where the program ended meanwhile, by its
-  last unit, a jump to `stop` or an exhausted stack, those lines were lost, with status 0, and a refusal of that
-  write was not told. The end now takes as long as that write, as in a program with one thread, and of two ends the first decides.
-- **X262d** `f091427`: reading into a name of a row or a structure that is `NIL` went on without a word on every engine, and the items
-  behind it got its values: `get (f, (nowhere, n))`. It is `F-nil-dereference` now, before anything of the list is read.
-  And the compiled engines passed over names of rows and structures that a row, a structure or a united value holds
-  (`[] REF Point corners = (a, b); get (f, corners)` read nothing); they read into them as the reference interpreter does.
-- **X262c** `8faf0fa`: an event routine that nobody gave (`PROC (REF FILE) BOOL p; on_line_end (f, p)`) is `F-undefined-value` where it is
-  set, on every engine. The compiled engines took it: the file had no routine then, or failed at the event with a message
-  about the position.
-- **X262b** `ecb8ac5`: in an interpreting session an assignation of a structure, or of a row of structures, that was refused at one field
-  still assigned the fields behind it. It assigns nothing behind the refusal now, as in a compiled session.
-- **X262a** `57be82a`: natively a name that is `NIL` ended the program with a segmentation fault, and what it had printed was lost, in
-  two cases: where the bounds of its row were asked (`UPB a`, also at the head of a loop), and wherever a name taken out
-  of a row or structure value was used, such as the end of a list walked by its values. Both are `F-nil-dereference`
-  now, behind the output. A variable's bounds are asked without a test. Through C the message is "bounds of NIL", as on
-  the other engines; a file that is `NIL` is told as such by the reference interpreter too.
-- **X257g2** `a92df69`: `make check-docs` follows the sections that the documents of `doc/` and `spec/` name by a number without a file's name (“manifest §7”,
-  “§3.4”), asks the contents of `spec/` for their numbered sections of the second level too, holds a row's “below” to a heading behind it, and tells
-  a word of history or measurement at the head of a sentence.
-- **X257h** `95029bf`: the roadmap names what the companions ask for, the build does not have and nobody has decided; `CONTRIBUTING.md` says how the
-  conformance statement marks what is not there.
-- **X257f2** `54b17a4`: the conformance statement names what the companions ask for and the build does not have: the record of an artifact, `pa68 --dump`, parts
-  of the dumps and of the debug information, the diagnostic of a fault in C. Rows on `errno`, the search path and the first stage's functions.
-- **X257f** `68e7e54`: the conformance statement (`spec/conformance.md`) written anew with its contents, its statuses and its numbers unchanged: a table of
-  contents, small tables by subject, the long cells under headings of their own, no history.
-- **X257e3** `18e6a7f`: the manifest has the lines on devices that section 8 of `spec/vec.md` had ready for it: arithmetic, memory, and which work goes to a
-  device.
-- **X257e2** `65ab6ec`: the manifest says what the build does where its text had fallen behind: how wide values are stored, where a parallel clause changes,
-  how many workers a program has, which engines check overflow, what a compiled program needs, which codes have no test. New are the zero
-  pattern of storage that nobody has written, mode by mode, and three depths at which the coercer refuses a program.
-- **X257e** `ef4e6c2`: the baseline manifest (`spec/manifest.md`) written anew with its contents and its numbers unchanged: a table of contents, the long
-  cells of its tables under headings of their own, no history and no measurement.
-- **X257d4** `4219150`: the companion on the foreign interface says in 5.4 what the Foundation's 4.3 has: a constituent inside a call of foreign code is
-  terminated when that call returns, one marked `BLOCKING` included.
-- **X257d3** `4c509ed`: in the companion on the foreign interface two references lead to the bootstrap subset again, the examples run as they
-  stand, `E-FFI-17` has its row, and what an interface records of `PURE` and of libraries is said as it is. A C function sees the zero
-  pattern of what the program has not written, a blank for a character.
-- **X257d2** `016b724`: the companion on the foreign interface lists the tests of the callbacks (its section 10.2, which the Foundation cites);
-  `doc/testlists.md` answers every item, `make check-testlists` holds the two together, and five tests that the list asks for are new.
-- **X257d** `ae726f7`: the companion on the foreign interface (`spec/foreign_interface.md`) written anew with its contents and its numbers unchanged; the rule
-  that a jump, a failure or a stop out of a callback waits for the call's return has the section 5.6 that the Foundation cites.
-- **X257c2** `8c79bd1`: the companion on modules: a session elaborates the postludes at its end, the example of a module runs, and where the bootstrap
-  compiler looks for a module is said as it does.
-- **X257c** `ed204c8`: the companion on modules (`spec/modules.md`) written anew with its contents and its numbers unchanged: a table of contents, the
-  rules of the extensions and the implementation status under numbers of their own (7.1 to 7.9, 10.1 to 10.12).
-- **X257b3** `c74a03d`: units whose records disagree on the manifest version or the memory-model mode have a code of their own, `E-MOD-23` (reserved). The
-  companion on observability gave them `E-MOD-10`, which Companion M has for a trust status that is not permitted; that companion's table names
-  the new code too.
-- **X257b2** `3b8a8ac`: the companion on observability says what PA/68 provides of it today: its last section stood as at the first stage (no check
-  selection, one task, no debug information). Two failure classes, what `bounds` and `undefined` cover and three kinds of the token dump are named.
-- **X257b** `6c199eb`: the companion on observability (`spec/observability.md`) written anew with its contents and its numbers unchanged: a table of
-  contents, a heading for every topic, tables where a sentence listed what each part is; dates, stages and decisions are gone.
-- **X257a2** `e276dab`: Companion V said four things of the build that did not hold: where the items of `PA68_VEC_TUNE` are listed, that whole-row work
-  is always done on one side, that `:hmm` reaches the host's pages, and how the files of facts are kept.
-- **X257a** `f1ca824`: Companion V (`spec/vec.md`) written anew with its contents and its numbers unchanged: an item of a section is a subsection of its
-  own, what PA/68 provides stands at the end of each section, and dates, releases, decisions and slices are gone.
-- **X257g** `57872b6`: `make check-docs` holds the documents of `spec/` beside the Foundation and the assessments by the rules of `doc/`: paragraphs
-  of one thought, a heading for every topic, no name of a slice, no decision, date or measurement; every numbered section is linked from
-  a table of contents, and their examples are run.
-- **X258f** `b0a132b`: a routine text called as a unit of a `DPAR` where a pure routine is wanted, `DPAR (PURE PROC INT: (INT w = v; ...), 2)`,
-  applies the value that a `DPAR FOR`, `DPAR` or `ASYNC` around it holds of a variable `v`. Since 0.2.0 it took the variable
-  itself: another result on each engine without a word, and through C the C compiler refused the text. Such a unit may
-  also yield a routine over what the routine around declares, which was `E-IR-4`.
-- **X258c** `57ebe67`: the rules of pure routine texts and deterministic bodies look through an access clause as through
-  parentheses: a routine of the text's own may be called behind one (`ACCESS M (f) (x)` was `E-EFF-4`). A routine that calls
-  itself out of an access clause is no longer tested for its declaration, and an interface marks what stands in one as it
-  marks what stands in parentheses.
-- **X258b** `c91b54f`: an access clause around a display, an empty display or a `DPAR FOR` takes the mode of its position also as an
-  alternative of a choice clause and as the last unit of a range (`(b | ACCESS M (1, 2) | (3, 4))`,
-  `BEGIN INT k = 5; ACCESS M (k, 2) END`), as that clause does. It was refused with `E-MODE-128`, `E-MODE-118` or
-  `E-EFF-7`.
-- **X258e** `a81db23`: a routine text that is called where it stands may apply what the routine around it declares
-  (`PROC p = (INT d) INT: (INT y = (INT: d + 1); y)` was `E-IR-4`) and what a module invoked on the stack publicizes
-  (`E-IR-7`): the scope of its yield was read for the environ of the text.
-- **X258d** `f6d8c96`: a routine text without parameters that is called where it stands (`INT x = (INT: x + 1)`) is no longer taken for
-  the routine of the declaration it stands in: such an application of `x` is warned and fails (it printed 1), what the
-  declared routine yields is checked for its scope (a name outlived its range), and a module compiled apart may declare one
-  (the link found no such symbol). A pure routine declared so is no member of a recursive group: one that calls itself,
-  `PURE PROC (INT) INT fact = PURE PROC (INT) INT: (INT k) INT: ... fact (k - 1) ...`, is refused with `E-PURE-3`. It ran at
-  the outermost level; inside a routine it died natively and gave a wrong value under the interpreter. The text itself as
-  the source, `(INT k) INT: ... fact (k - 1) ...`, is the way to write it. Refused likewise, though it ran, is a routine
-  that calls itself, or is applied before its definition, where a neighbour in the same declaration calls a text
-  (`f = (INT n) INT: ... f (n - 1) ..., g = PURE PROC (INT) INT: ...`): every member of a group is a pure routine text
-  (Foundation 6.2.3), as was asked of any other neighbour (`g = sq`). A semicolon or a declarer of its own for `g` avoids it.
-- **X258a** `7d6a2e3`: an access clause may be the clause of a cast (`INT ACCESS M (one)`, `REF INT ACCESS M (x) := 3`,
-  `VOID ACCESS M (...)`), which was `E-SYN-29`, and stand without parentheses as the clause of a format's replicator,
-  format pattern or width (`$ n ACCESS M (one) d $`), which was `E-LEX-107`: it is an enclosed clause (Lindsey and Boom
-  1.2.2.A). The mode in front of it is looked up around the clause, not in the module. The parser asks one question
-  now where it had two lists of the symbols that begin an enclosed clause.
-- **X263** `b80678c`: `make check-septime` finds the C compiler's switches in `pa68cc` again and times the programs through C. Since
-  X256c the wrapper calls the compiler in a routine of its own, and the tool stopped before its first program there; the
-  quick checks ask for the switches now (`--show-flags`).
-- **X259b** `f65bdd2`: with `--opt` a variable declared without a value starts afresh at every elaboration of its declaration. It kept
-  what the last turn of a loop, a jump back, or another iteration of a parallel loop had left there, on every engine: the
-  optimiser replaces the variable by a place in the frame, which is cleared once a call. A flexible row with bounds of its
-  own keeps its generator, and with it its bounds and the failure of a row that cannot be had. Such bodies may run on a
-  device now.
-- **X259d** `93fd19d`: a character that nobody gave a value is a blank in the body of a parallel loop on a device too, as on the host: a
-  `SKIP`, or a choice clause without the part that would yield. It was the character with the code 0.
-- **X259a** `deb1883`: storage that nobody has written holds the zero pattern of its mode under the reference interpreter too, wherever
-  it is read. It held a mark that each reader had to translate: a row of characters came as `???` where it was printed,
-  joined, compared or searched, a C function saw a null character for a blank, and an unwritten `LONG BITS` taken as a
-  row of truth values ended the first-stage interpreter. The pattern is written where the storage is made.
+- **V7e** `3d0ae23`: generated programs whose DPAR FOR bodies run on devices
+- **X257i** `a127f5f`: the owner's decisions where companions and build disagree
+- **X261c** `efd10ed`: a bold choice clause has the words of its own kind
+- **X261b** `51a448f`: a comma between units where a series is due is refused
+- **X261** `89f7934`: a clause alone in a general pattern's parentheses is one width
+- **X260b** `913f8c1`: a program that prints on and on lets an end that waits go first
+- **X260a** `beed150`: the end of a program waits for a write another thread is in
+- **X262d** `f091427`: names of rows and structures that are read into
+- **X262c** `8faf0fa`: an event routine that nobody gave is told where it is set
+- **X262b** `ecb8ac5`: a refused assignation goes no further under the interpreter
+- **X262a** `57be82a`: natively a name that is NIL is told wherever it is used
+- **X257g2** `a92df69`: docs-check follows sections named by a number alone
+- **X257h** `95029bf`: the documents that cite the six, and the roadmap
+- **X257f2** `54b17a4`: spec/conformance.md: what was not named, and stale rows
+- **X257f** `68e7e54`: spec/conformance.md written anew, contents unchanged
+- **X257e3** `18e6a7f`: spec/manifest.md: the lines on devices
+- **X257e2** `65ab6ec`: spec/manifest.md: what the build does
+- **X257e** `ef4e6c2`: spec/manifest.md written anew, contents unchanged
+- **X257d4** `4219150`: Companion F 5.4 says what the Foundation's 4.3 has
+- **X257d3** `4c509ed`: spec/foreign_interface.md: references, examples, interfaces
+- **X257d2** `016b724`: the tests of the callbacks: Companion F 10.2 and its record
+- **X257d** `ae726f7`: spec/foreign_interface.md written anew, with its section 5.6
+- **X257c2** `8c79bd1`: spec/modules.md: sessions, the bootstrap search, an example
+- **X257c** `ed204c8`: spec/modules.md written anew, contents unchanged
+- **X257b3** `c74a03d`: E-MOD-23 for records that disagree; E-MOD-10 keeps its meaning
+- **X257b2** `3b8a8ac`: spec/observability.md: what is provided, and three lists
+- **X257b** `6c199eb`: spec/observability.md written anew, contents unchanged
+- **X257a2** `e276dab`: spec/vec.md: four sentences about the build that did not hold
+- **X257a** `f1ca824`: spec/vec.md written anew, contents unchanged
+- **X257g** `57872b6`: docs-check holds the documents of spec/
+- **X258f** `b0a132b`: a routine text called as a unit of a DPAR is the text alone
+- **X258c** `57ebe67`: the passes look through an access clause as through parentheses
+- **X258b** `c91b54f`: an access clause around a display takes the mode of its position
+- **X258e** `a81db23`: a routine text called where it stands keeps its environ
+- **X258d** `f6d8c96`: a routine text called where it stands is not its place's value
+- **X258a** `7d6a2e3`: an access clause is the clause of a cast and of a format's unit
+- **X263** `b80678c`: check-septime finds the C path's switches again
+- **X259b** `f65bdd2`: with --opt a variable starts afresh at every elaboration
+- **X259d** `93fd19d`: a character nobody gave is a blank on a device too
+- **X259a** `deb1883`: unwritten storage holds its zero pattern under the interpreter
 
 ## 2026-12-24
 
-- **X256c** `84f929e`: the interactive engine starts the C compiler, `readelf` and `objcopy` without a shell, so `TMPDIR` may name a
-  directory with a blank, a quote, a semicolon or `$(...)`, which was run as a command; the wrappers and the link helper
-  take such names too. A C symbol `main` in a hole is `E-FFI-17` on every engine (a linked program called itself, an
-  interpreter crashed), no engine exports its `main`, and an input whose object cannot be built leaves nothing behind.
-- **X256b** `3eb3631`: a unit given to a session with `--standard` is treated as one given with `--prelude`, by both engines: elaborated
-  before the first prompt, told once where it does not compile, and the session does not begin (status 2) where it fails
-  or stops. The interpreting session left it to the first input, whose failure it seemed, told an error at every input
-  and nothing without one.
-- **X256a** `8ecbce1`: a program's C libraries find one another's functions and objects by one rule on every engine: the preloaded
-  ones, the program's in the order named, the C library, their dependencies. Under the interpreters a library's own calls
-  went to the interpreter and its C library first, also calls of its own functions; in linked programs the program's own
-  routines, `main` and the runtime were in the libraries' way, and a hole onto `floor`, `cbrt` and fifty more of libm was
-  bound to copies that the system layer's language brings (898 of 2000 cube roots had another last bit). The interpreters
-  load the libraries under a root object, bound deeply, and export the runtime's names alone (3841 became 700). What still
-  differs there (functions the runtime calls, a library's own `malloc`, `dlopen`, sanitizers) is in `doc/foreign.md`.
-- **X255l** `5413306`: a file's last line that the system refuses at the end of the run is told by the reference interpreter and
-  by every session too, with status 1 (D73). They ended with 0 and without a word, the compiled engines told it. Where
-  several files are refused, each engine names the one with the least descriptor.
-- **X255k** `7cf24ff`: a picture that waits for a value, taken when a format pattern's routine transputs under the same format,
-  is read where it stands in its own format, and comes behind the format that the pattern yields. It was read in the
-  text of whatever format had been begun meanwhile, or came first: `$ f (r), "<" n (one) d ">", "(" n (one) d ")" $`
-  gave `<1>(2)3!` for `<1>2!(3)` without a word.
-- **X255j** `64d0092`: `put`, `putf`, `get` and `getf` end the binary mood, `put_bin` and `get_bin` the character mood, and
-  `reset` both, as the Report has it (RR 10.3.1.4.l, m, 10.3.1.6.j). The binary mood stayed set behind characters.
-  That is seen by an event routine alone: one that puts in binary and then a string of no characters has changed
-  nothing now, and one that turns the mood of a value in the making has.
-- **X255i** `3ac5f12`: where the routine for `on format end` gives the file a format and yields `FALSE`, that format is used
-  from its first picture on, as the Report has it. Its first picture came twice: `$ "a" d, "b" d $` wrote `a1a2b3` for
-  `a1b2a3`.
-- **X255h** `7d7aa80`: the interpreting session keeps the unfinished line of a file from one input to the next, as the compiled
-  session does: a `backspace` in the next input failed, or what was put behind it went to the wrong place. Finished
-  lines are in the file after every input. A line that the system refuses is given up where it is refused, as in the
-  compiled engines, and nothing of it is kept behind that place. A transcript of `tests/repl` may have a `NAME.left`,
-  what the session leaves in its directory.
-- **X255g** `4488c75`: a character 10 or 12 put over a character of an output stream, behind `backspace` or `set char number`,
-  takes its place, as the Report has it. As text it ended the line behind what stood there, so the file held another
-  value; `put bin` refused it with `F-transput`, and does it now. `newline` and `newpage` end the whole line as
-  before.
-- **X255f** `2e793ee`: Amendment 7 of the Foundation, the owner's text: a format that begins again after `FALSE` and comes to
-  its end for the same value with nothing of the file changed is a failure (§3.8). `doc/testlists.md` names the tests
-  of its list, and the manifest and the conformance statement have the rows.
-- **X255e** `09eb475`: what the routine for `on format end` has read is no change of the file any more when the format begins
-  again: a routine that reads, goes back and yields `FALSE` was called for ever, and fails with `F-event-not-mended`
-  at the second end. One that reads on moves the position, which is a change. The read and the write mood are no part
-  of the comparison.
-- **X255d** `222df59`: what is put before the end of a line of an output stream that is out already fails with `F-transput`,
-  "writing over what has been written out". It was written behind the line without a word:
-  `put (f, "125"); backspace (f); flush (f); put (f, "6")` made 1256. A read of the same file, or a prompt before a
-  read of the standard input, had the same effect. Behind an input of a session the standard output stands at the end
-  of the line that the session has shown.
-- **X255c** `9193909`: `doc/transput/formats.md` says what a collection repeated no times, or a negative number of times, does:
-  it is passed over, and the insertions around it are written. A test holds it.
-- **X255b** `bca132d`: the format `$ $` is one empty picture and begins again as every format does: its second end with nothing
-  changed is `F-event-not-mended`, where it was `F-transput`, "the format is empty", at the first, also where the
-  routine for `on format end` had changed the file.
-- **X255a** `15d07f1`: a routine for `on format end` that ends in a jump is called again where the next value meets the same
-  end. The program failed there with `F-event-not-mended`, as if the format had begun again with nothing changed. The
-  two ends of a format that begins again are compared for one waiting value: a value that is transput, and a jump, end
-  the comparison, and a transput inside the routine has its own.
+- **X256c** `84f929e`: the session starts the C compiler without a shell
+- **X256b** `3eb3631`: both session engines elaborate --standard units at the start
+- **X256a** `8ecbce1`: a program's C libraries bind the same way on every engine
+- **X255l** `5413306`: a file's last line that is refused is told on every engine
+- **X255k** `7cf24ff`: a picture that waits for a value keeps its place in its format
+- **X255j** `64d0092`: the character and the binary mood as the Report sets them
+- **X255i** `3ac5f12`: the format that begins again is the one the file then has
+- **X255h** `7d7aa80`: the interpreting session keeps a file's unfinished line
+- **X255g** `4488c75`: a byte 10 or 12 replaces a character of an output stream
+- **X255f** `2e793ee`: Amendment 7 of the Foundation, the owner's text
+- **X255e** `09eb475`: what a format-end routine reads is no change of the file
+- **X255d** `222df59`: what is put over a line of an output stream that is out fails
+- **X255c** `9193909`: what a collection repeated no times does is said and tested
+- **X255b** `bca132d`: the empty format begins again as every format does
+- **X255a** `15d07f1`: a jump out of the format-end routine is no format begun again
 
 ## 2026-12-23
 
@@ -423,253 +226,36 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-22
 
-- **W2** `52b9f11`: the page that runs programs in a browser on W1's engine (decision D128; `doc/web.md`, "The page"): twelve
-  examples of our own (`web/examples`, none of them with a `LONG REAL`), a program and an input box, Run and Stop, the
-  Report profile, the GNU additions and the overflow check as settings, the diagnostics apart from the output with
-  positions that lead into the program. A run is in a worker, in a fresh instance; a Stop makes the next worker from what
-  the page holds. The page loads nothing from another host, sends and stores nothing, and names the release in every
-  address. `make check-webpage` tries the packed page through its own worker under Node and, where `WEB_BROWSER` names
-  one, in a headless browser by keys and clicks; `make check-examples` runs the examples on every engine. `make
-  web-package` writes a release's web package, its notices held to what the linker put into the module, and
-  `.github/workflows/pages.yml`, started by hand, publishes a release's package on GitHub Pages.
-- **W2a** `3fe5c90`: a program that uses up the memory of the browser's engine ends with status 71, whatever the length of what it
-  makes. Where a run of the collector's granules was asked for at the end of the 4 GiB, the sum of an address and a
-  length was 2^32 and more, a small number in 32 bits: a run beyond the arena was handed out, and the program ended with a
-  panic of the system layer ("attempt to divide by zero", status 70) or not at all. The collector takes no mapping that
-  reaches the end of the address space now. `tests/tools/webfull-check.py`.
-- **X245c** `366d1ee`: `doc/differences.md` says what PA/68 leaves out and what to write instead: the constructs of modules, of
-  bodies and of a session that are refused, RES stropping, the tools that are not there (JSON, warnings as errors,
-  recording and replay), the C path, which has no garbage collector, C functions with any number of arguments; and that
-  a program without `BEGIN` and `END` and a semicolon before a closing symbol are accepted. Its examples are run.
-- **X245b** `366d1ee`: the diagnostic codes are frozen: from Beta 1 on every code keeps its meaning, its class and its number, the
-  specification's numbers below 100 and the implementation's from 100 on. `tests/codes.frozen` has a line a code with
-  its title, the rows of `doc/diagnostics.md` begin with it, and `make check-codes` refuses a code that is removed,
-  renumbered, given to another condition or another class, and a new one without a line. Two numbers had been given
-  again before that: `E-SYN-54` and `E-SYN-55` of 0.3.0 to 0.5.0 are `E-SYN-61` and `E-SYN-62`.
-- **X245d** `366d1ee`: an integer raised to a negative power (`2 ** -1`) is `F-undefined-value` on every engine, under every check
-  set: the Report gives it no value (RR 10.2.3.3.p). It was `F-integral-overflow`, also where the overflow check is off.
-- **X245a** `366d1ee`: `E-EFF-100`, a code of its own for a bound that is a routine (it declares, loops, generates locally, holds
-  a routine text or applies its own mode again), of a mode declared outside an `ASYNC` clause or a pure routine text and
-  applied inside it: it was told as `E-EFF-4`, a call of what is no pure routine. What is refused has not changed.
-- **X244** `b867ad3`: through C a united value that held something else than a long real could lose six of its sixteen bytes where a
-  routine asked for the long real in it and copied the value: GCC copied the union through its `long double` member, ten
-  bytes (its bug 58416, in every release tried).  A right program failed with `F-scope` or computed wrongly, with and
-  without the optimiser, from `-O1` on; the reference interpreter compiled through C failed at its first instructions.
-  The native engine was right.  In a union a `LONG REAL` is two integers now (`pa_lreal_boxed` in `rt/c/pa68rt.h`), and a
-  structure that holds one has a second form for this place, of the same layout; no union of a C text holds a `long
-  double` (`tests/tools/unions-check.py`).  `check-c` compiles the reference interpreter through C and runs the run tests
-  on it (`check-interp-c`), and the generated programs have united values with long reals.  A recipe that runs parts of
-  a check side by side ends them when it is interrupted (`tools/parts.sh`).
-- **X247c** `3bcf517`: conversion keys (RR 10.3.1.2.d, bb, 10.3.1.3.j, dd): `standconv` yields the key of a channel, `make conv`
-  gives it to a file. There is one key, the one every channel has: a character is its own external character. Another
-  key, which only a program that spells the prelude's structures can make, is undefined. Given again in an event routine
-  it mends nothing. `tests/transput/conversion_key.a68`, `fail_not_mended_conv.a68`, `fail_conv_other.a68`,
-  `fail_conv_closed.a68`.
-- **X247b** `1e46650`: the module `RANDOM` is the generator its text named, xorshift64*: the value of a state is made of its
-  product with the generator's constant (the bare state's upper bits were taken), and `seed_of` gives an integer an
-  output of SplitMix64 (it gave its absolute value with the last bit set, so that the first value of every small seed
-  was next to 0, and `n` and `- n`, `2 n` and `2 n + 1` had one seed). The values drawn from a seed are other ones.
-  `tests/lib/random.a68`, the model in `tests/tools/random-check.py`.
-- **X247a** `e54ed9a`: `L next random` and `L last random` at every size (they were declared for `REAL` alone), and `L random` as
-  the Report has it, `L next random (L last random)` (RR 10.2.3.12.k, 10.5.1). The other five sizes drew from a
-  generator of the engines, one state for all of them, a `REAL` in the runtime and a `LONG REAL` in the interpreter, so
-  that the engines parted, and a draw could be 1.0 at the short sizes. One text of the prelude now, in whole numbers: a
-  generator modulo `L max int + 1` of full period for every size, no two of them with the same numbers, the real cut to
-  the steps its format has just below 1, so that every draw is below 1 and as likely as another. The draws of `random`
-  itself are what they were. The hole `random` is gone from the engines and the runtime. `tests/run/random_sizes.a68`,
-  `random_sizes_long.a68`, `random_apart.a68`, `tests/fp/random_long.a68`, `tests/tools/random-check.py`.
-- **X249e** `5da16c6`: an event routine, or a routine of a format a file keeps, over a loop's control or the specification of a
-  conformity clause that has ended is `F-scope` where the file calls it, as over any other environ that has ended; it
-  ran where the block around lived, and failed inside a clause of labels only. A loop whose control such a routine
-  applies enters its age beside the frame's brackets, once for the loop, and an alternative likewise; every other loop
-  and alternative compiles as before. `tests/run/fail_event_loop*.a68`, `fail_event_specification*.a68`,
-  `fail_format_scope_{loop,specification}.a68`, `event_loops.a68`, `tests/ir/kept_environs.a68`,
-  `tests/repl/event_loop.in`; `event_alive.a68` (b) and `labels_kept.a68` (e) call their routines while the loop runs.
-- **X249d** `43a985e`: a routine for character errors that yields TRUE with a character that is not expected is `F-transput`
-  always (RR 10.3.3.2.a, 10.3.5.2.b: the Report tests the suggestion once and calls undefined; Foundation 3.8 leaves the
-  event out): it was `F-event-not-mended` where the routine had changed nothing of the file.
-  `tests/transput/fail_char_unexpected*.a68` in the place of `fail_not_mended_char*.a68`.
-- **X249c** `66fb073`: a format-end routine that yields TRUE and gives the file no other format is `F-event-not-mended` always,
-  at the program's call of the transput (Foundation 3.8; RR 10.3.5.b): where it had changed something else of the file
-  PA/68 said "the format is exhausted" (`F-transput`), and where it had closed the file or given it a book without a
-  format, that there is no file or no format. `tests/transput/fail_format_exhausted.a68`,
-  `fail_format_end_*.a68`, `format_end_given.a68`.
-- **X249b** `3c1983a`: what an event routine has only read, a movement it took back and a value that takes no room are no change
-  of the file (Foundation 3.8, Amendment 6): a routine that yields TRUE behind nothing else is `F-event-not-mended` at
-  the first test, where PA/68 called it again. What is written stays a change, the position back or not, and a routine
-  given again is the same one wherever it is given (its text and its environ). The place reached in a format is the
-  position and the turns of every format that is open; a picture that a transput of no values took ahead is not
-  reached. `tests/transput/fail_not_mended_*.a68`, `event_written.a68`, `event_given_other.a68`, `event_places.a68`;
-  `event_mended.a68`'s cases (o) and (p) are failures of their own.
-- **X249a** `0dc0d45`: Foundation Amendment 6 (the owner's text): a profile is a program's alone and a module is extended-profile
-  text in every compilation, so no collision with a reserved word arises on import and `E-LEX-1` is retired; §3.8
-  compares the state of the file. The companions' passages stand as the owner's entries have them. Tests that §10.3
-  asks for: the seven words declared by a program in each profile (`tests/run/report_words.a68`,
-  `fail_reserved_words.a68`), and by a module found by a program, compiled for itself and read through an interface
-  made before a word was reserved (`tests/mod/fail_reserved_*.a68`, `tests/sep/reserved_words`).
-- **W1** `e6582b4`: the reference interpreter built for WebAssembly, the engine of a page in a browser (decision D128;
-  `doc/web.md`): `make web` compiles the stage-1 `pa68run` through C for `wasm32-wasip1` (`pa68c --target=wasm32-wasip1`,
-  whose differences from x86-64's C text stand in one place of the C backend) with wasi-sdk's clang, the runtime in a
-  configuration of its own (`rt/c/pa68web.c`: one thread, no signal, no C function) and the system layer for WASI;
-  `web/pa68.js` answers WASI from a file system in memory, in a page's worker and under Node (`make check-web`, the run,
-  transput, library and module tests and the corpora; what that configuration refuses is listed in
-  `tests/web/refused.txt`). Where the host's `long double` is not the x87 format the interpreter refuses `LONG REAL` at
-  the program's first instruction that makes, holds or takes one, and the short random generators, whose sequence it
-  computes there (`F-implementation`, `tests/web`; with `--opt` no such routine is put in place). The PA/68 variant of
-  HOSTTEXT asks the system layer whether a descriptor is a directory and where a link leads (C's `fdopendir` and
-  `readlink` cannot be declared for a 32-bit host); `tests/run/real_shorter.a68`, `read_directory.a68`. The toolchain:
-  `contrib/download_prerequisites --only wasm`.
-
-- **X241c** `07ac4bb`: the failure `event not mended` is positioned at the program's call of the transput or layout routine
-  during which the event arose, and its message names the position in the file ("... changes nothing of the file
-  (page 1, line 1, character 5)"), on every engine (Foundation 3.8; X238's review, D2): it was positioned at the
-  one line of the prelude that raises it. The lowering brackets every call outside the standard environment whose
-  routine's mode reaches FILE, CHANNEL or FORMAT (print, read, write, printf and readf among them) with the
-  origin of the transput, a word of the fiber the engines keep (three holes), and every formula whose operator's
-  mode does; the prelude's own calls are not bracketed, so print's put has print's call; the innermost of nested
-  calls (an event routine's, a format's routine's) counts, a call of a routine of the program's text is not
-  bracketed (its own calls are), and a clause whose labels a jump out of such a call reaches (from a routine text,
-  a format's unit or a mode's bound) sets the origin back there. The setters of routines a file keeps take the
-  origin into the witness: X242's place of the setter's call is now the origin, its holes `setter at` and `setter
-  taken` are gone, and a setter called through a routine variable is named too.
-  Other failures raised in the prelude keep their positions. `tests/transput/fail_origin_*.a68`,
-  `tests/repl/transput_origin.in`; the `.diag` of the 18 failure tests of the event are compared exactly now.
-- **X241d** `bffccfd`: the lexer yields its row of tokens at its length. It yielded a trim of the row that doubles as it grows,
-  and the bootstrap compiler copies a trim whole wherever it is handed on: where the standard prelude's tokens passed
-  65 280 the row doubled to 130 816 and every compilation's front end asked 25 MB and 6 400 page faults more (17 %;
-  toolcost-check, met by X241c's prelude). One copy at the end of the lexing now.
-- **X241** `ace3331`: a line of a book in memory before the line of its logical end has its characters as its book bounds for
-  a writer as for a reader: every such book is compressible, and the newline that leaves the line of the logical end
-  shortens it to its characters (RR 10.3.1.6.aa, c, 10.3.1.5.e; a text read in has lines of their own lengths). A
-  character behind them finds the line ended (the default newline of `put` takes it to the next line, a format
-  calls the line-end routine and fails where it does not mend), a number wider than such a line is undefined, and
-  `set` and `set char number` take no place further than the one behind it. Until X241 a writer had the room of
-  the book in every line and wrote on behind them (X236's review, F3). `tests/transput/compressed_lines.a68`,
-  `fail_compressed_value.a68`, `fail_set_compressed.a68`; `runs.a68`, `moods.a68` and
-  `tests/run/transput_get_refile.a68` changed with the Report's pages beside them. The review of X241: `set` to a line
-  more than one behind the last line of its page is undefined (RR 10.3.1.6.i: `F-transput`, "set beyond its page";
-  any line was taken), and `newpage` at the logical end shortens the page also behind a text read in (RR
-  10.3.1.6.d: the empty line behind its last newline stayed). Next pos asks the reader's characters only where
-  the line takes none, a run asks the room once, and a line's length in memory is one routine, so that writing
-  in the line of the logical end is faster than before (F7).
-  `fail_set_page.a68`, `fail_set_page_rows.a68`, `fail_set_empty_line.a68`, `newpage_read_in.a68`. And `space`
-  on an output stream before its logical end (behind `backspace` or `set char number`, also through `set char
-  number` forward and a format's `k` and `x`) moves on over what stands there and writes nothing (RR 10.3.1.6.a,
-  bb): the engines step forward in the line they hold (the hole `fforward`); it wrote a blank (X236's review, F4).
-  A blank that `space` writes, at the logical end alone, moves the logical end and is no transfer of its own for
-  D118's state.
-  `tests/transput/stream_space.a68`, `fail_not_mended_space.a68`; `event_paths.a68` writes a character instead.
-  The review of X241: `newpage` on a stream behind a step back to character 1 writes the newline before the form
-  feed (RR 10.3.1.6.d: `cpos := lpos`; it wrote none); the line of an output stream is written out at the
-  character that takes it beyond 64 KiB in bytes on every engine (the reference interpreter had no limit for the
-  standard output and counted characters, the system layer tested behind each piece of 4 KiB); `fsize` of
-  descriptor 0, 1 or 2 writes out the standard output's line on the reference interpreter too.
-  `newpage_stream_back.a68`, `tests/run/outline_limit.a68`, `fail_outline_limit*.a68`, `fsize_std.a68`.
-- **X235** `67186ab`: the engines that load a C library (the reference interpreters, `pa68i` and its sessions) and those that link
-  it (`pa68nrun`, `pa68crun`) agree (X234's review, O1 to O4, all old): a library that needs one named after it, the
-  C library's companions, a file under a library's name that is no shared object, a C symbol of no library (run up to
-  its call by the reference engine, refused at the link by the compiled ones; in a routine nothing calls refused by
-  the interactive engine alone) and the line for each. The system's linker now decides for every engine: a new helper,
-  `pa68link`, links for the engines that load a small shared object whose table names the program's C symbols, with
-  the same libraries (each as needed, in the order named) and no symbol left undefined, and a program for `pa68nc` and
-  `pa68cc` behind the same link of the same table (so a symbol that only a program's own link defines,
-  `__executable_start`, is refused by all); it tells what the linker refuses in one set of lines. The engines that
-  load then load that object, so a symbol two libraries define, a script for the linker, an archive and the order of
-  the libraries' constructors are the linked program's. The names the runtime exports
-  (`rt/c/pa68ffinames.h`, generated, weak exports included) go to no linker and are taken from the engine alone; a
-  thread-local object is refused by every engine (it has no single address); the run wrappers refuse `-lNAME`. The
-  addresses are looked up in the object's own dependency order, so a library's definition comes before the engine's
-  own exports, as in a linked program (deep binding was tried: a library then reads `environ` as NULL); the
-  interactive engines call the holes' functions through stubs of those addresses (hidden members, versions); a
-  session's later objects are linked with the earlier ones (an archive's member is linked once); the objects bind
-  their own definitions (`-Bsymbolic`: members compiled `-fPIE`) and find a library's dependencies in the `-L`
-  directories. A compiled program's link asks the engines' question beside it, so a symbol only a program's own link
-  defines (`__executable_start`) is refused everywhere, and so is a hole onto a C object given to `pa68nc` or `pa68cc`.
-  Names of 4096 characters or more are `E-FFI-9` and `E-FFI-10`, `-L ""` is refused. The third review's round: an
-  archive member's hidden function and a preloaded library's function keep their binding on every engine, every name
-  of a datum the engine copies is the copy, the interactive engines take a C object's address from the table as they
-  take a function's, the object's own table has names no C library can define, a library that
-  needs a name of PA/68's runtime (a plug-in) is refused everywhere with the name, a C object counts for the question by
-  its symbols alone, a member that is no position-independent code is told to be compiled `-fPIC`, a hole onto the
-  emitters' own symbols is `E-FFI-17`, the session's descriptors are closed in a program's children and a linker out
-  of them says so, and a library's dependency that its own run path misses is named by the engines' object where the
-  run wrappers find it. Tests `tests/ffi/libs` (`tests/tools/libs-check.py`, every engine at one and four workers),
-  transcripts `tests/ffi/sessions/link_*`.
-- **X242e** `5f9914d`: the repairs of X242's review.  printf, writef and readf name the program's call, not the putf or getf
-  inside the prelude (`setter at` is written only in units outside the standard environment); a jump to fin, or a stop
-  that revokes, forgets every call of a kept routine made before it (a later failure in a postlude names the routine
-  text); the compiled engines forget the calls a jump leaves also where it goes to a static frame (the program's
-  outermost, a module invoked once) and where a constituent jumps out of a call of the user task's, as the reference
-  engines did (they disagreed, and a loop of such jumps cost in proportion to the square of its turns); a jump to fin
-  inside a postlude begins the revocation anew, so a routine over the postlude's clause it leaves is `F-scope` where a
-  file calls it.  Tests `tests/run/fail_jump_set_{printf,writef,readf,putf}.a68`, `fail_{fin,stop}_kept_event.a68`,
-  `fail_kept_left_{static,par,par_proc}.a68`, `fail_fin_nested.a68`; the cost check `tests/tools/keptcost-check.py`.
-
-- **X242d** `0ee561a`: the owner's D127 for the jumps of X242b and X242c that fail: the failure is raised before anything is left
-  (no clause of either constituent, no frame, bracket or watched frame given up first: it is the jumping constituent's,
-  on its path), and its message names where the routine the jump stands in was set: "the routine set at POS", the call
-  of the setter (`on value error` and the six others, or the `putf`, `getf`, `printf`, `writef`, `readf` that associated
-  the format) where the jump is made within a call of a routine a file keeps; "the routine at POS", the routine text,
-  elsewhere (a durable callback, a routine a module holds, a setter called through a routine variable).  The origin
-  position stays the jump's.  The lowering writes the hole `setter at` before such calls, the prelude keeps the place in
-  the routine's witness and brackets the calls of kept routines (`kept call`, `kept done`).  Tests
-  `tests/run/fail_jump_set_*.a68` (each setter), `tests/mod/fail_fin_par_hook.a68` (the order),
-  `tests/ffi/fail_par_jump_callback.a68`.
-
-- **X242c** `ed4560c`: a jump from a constituent of a parallel clause to a label of a clause that another constituent elaborates
-  (an event routine set in the one, which waits, and called by the other's transput) ended the program by SIGILL
-  natively and through C, status -4 on the interactive engine, and `F-implementation` without a position on the
-  reference engines (X237's review, r45).  RR 5.4.4.2 terminates the other constituent's series and gives the jump no
-  end in the jumping one: now it fails with F-scope at the jump, on the jumping constituent's path, on every engine
-  (decision D127: the owner agreed with the orchestrator's option, X215d's rule for a jump whose target belongs to
-  another task).  Jumps out of the clause and within a constituent are unchanged.  Beside it (old): a constituent of a
-  parallel clause inside a callback that a thread the program does not know asked for, whose jump leaves the callback,
-  went on natively and through C and ended the interactive engine by a signal, where the reference engines fail with
-  X215d's F-scope; the compiled engines fail so too now.  Tests `tests/run/fail_par_jump_*.a68`, `par_jump_out_event.a68`,
-  `par_jump_own.a68`, `tests/ffi/fail_served_par_jump.a68`.
-
-- **X242b** `4cf7f3b`: a jump to `fin`, or a stop that revokes, terminates the elaboration of the whole particular program (`fin`
-  is a label of the standard environment, D70; RR 5.4.4.2), and the postludes pending are elaborated behind it.  They
-  ran as if the program still lived: a postlude's transput called an event routine over a clause the jump had left,
-  which jumped back into the program and ran it on (X237's review, r03, r03b, r04), and a constituent the jump had
-  terminated ran again where a postlude halted.  Now the prelude's `pa68_fin` tells the engine that the revocation
-  begins and which environs the modules not yet revoked have; while it runs, every other environ of the particular
-  program has ended: a routine a file calls over one fails with F-scope at the call (D74, D76; durable callbacks too),
-  a jump into one fails with F-scope at the jump (its clause is no longer being elaborated), and only the revoking
-  constituent and those made since run (a deadlock names those).  Storage is not given back: a module on the stack
-  needs its frame and the frames around it, and a name a module holds is still read.  The normal end and a stop that
-  does not revoke are unchanged.  Tests `tests/mod/fail_fin_*.a68`, `fail_stop_revokes_event.a68`,
-  `fail_revoked_module_end.a68`, `fin_kept.a68`, `fin_par_postlude.a68`, `tests/ffi/fail_fin_durable.a68`,
-  `fail_fin_in_callback.a68`, `tests/repl/fin_session_*.in`.
-
-- **X242a** `856063a`: a deadlock that a callback brings about while the user task waits at a `DOWN` outside every parallel clause
-  (the callback, called by a thread of the C library, releases the last durable callback) was reported by the compiled
-  engines as a parallel clause's, with no origin position and on the callback's task path, where the reference engines
-  name the user task's `DOWN` in task main (X238's defect D1: the failure outcomes were not equivalent, Foundation
-  5.11.1).  The compiled runtime reports the user task's `DOWN` first now, as the reference engines do;
-  `tests/ffi/fail_deadlock_released_waiting.a68` runs on every engine and configuration of `check-testlists`.
+- **W2** `52b9f11`: the page that runs PA/68 programs in a browser (D128)
+- **W2a** `3fe5c90`: a program that uses up the browser engine's memory ends with status 71
+- **X245c** `366d1ee`: the diagnostic codes frozen, and what PA/68 leaves out told
+- **X245b** `366d1ee`: the diagnostic codes frozen, and what PA/68 leaves out told
+- **X245d** `366d1ee`: the diagnostic codes frozen, and what PA/68 leaves out told
+- **X245a** `366d1ee`: the diagnostic codes frozen, and what PA/68 leaves out told
+- **X244** `b867ad3`: a long real inside a union is two integers in the C text
+- **X247c** `3bcf517`: conversion keys, with the one key every channel has
+- **X247b** `1e46650`: the module RANDOM is xorshift64*, every integer a good seed
+- **X247a** `e54ed9a`: the Report's random numbers at every size, in whole numbers
+- **X249e** `5da16c6`: a kept routine over a loop's control that has ended is F-scope
+- **X249d** `43a985e`: a suggestion that is not expected on input is undefined, always
+- **X249c** `66fb073`: a format's end is not mended without another format
+- **X249b** `3c1983a`: reading and a movement taken back are no change of a file
+- **X249a** `0dc0d45`: Foundation Amendment 6 taken in, with the tests it asks for
+- **W1** `e6582b4`: the reference interpreter built for WebAssembly (D128)
+- **X241c** `07ac4bb`: event not mended at the program's call of the transput
+- **X241d** `bffccfd`: the lexer yields its row of tokens at its length
+- **X241** `ace3331`: space before an output stream's logical end only moves on
+- **X235** `67186ab`: every engine links a program's C libraries through one helper
+- **X242e** `5f9914d`: the repairs of X242's review
+- **X242d** `0ee561a`: D127, a failing jump names where its routine was set
+- **X242c** `ed4560c`: a jump into another constituent's clause is F-scope
+- **X242b** `4cf7f3b`: behind a jump to fin the particular program has ended
+- **X242a** `856063a`: a deadlock a callback brings about is the user task's DOWN
 
 ## 2026-12-21
 
-- **X240** `b2fa571`: the program of `tests/tools/heapcost-check.py` with many workers (512 bodies at 128 workers) failed three
-  validations of the day beside other heavy runs (33 to 51 MB against its bound of 30) and passed alone.  It read the
-  system's count of the process's largest resident set (`wait4`), which the system keeps per processor and reads
-  without what has not been carried over yet: short by megabytes with many threads, or with one thread that moves, the
-  more the quieter the machine (the program read 11 to 45 MB where it had 55 to 67 MB).  The collector now counts the
-  resident pages of its arenas itself (`PA68_GC=resident`, `mincore`), exactly where it gives back with the world
-  stopped; a count that follows the collector alone is had at its interface: `tests/native/workers.c`, 128 threads that
-  make blocks of every class in five steps around collections at a barrier (made, every second one dropped, made
-  again from the lists; two classes dropped whole; a new class on the used granules and ranges of carved spans), the
-  pages under the blocks worked out from their addresses and the count held to them page for page, which no number of
-  processors and no order of the threads changes.  It catches huge pages in the arenas, a span or a thread's range
-  written when it is taken (fresh, on a used granule or the rest of a carved span), what a thread pays for written when
-  it pays (the first payment or a later one), and a cache that keeps more of its class's free list at a refill than a
-  refill takes or a list cut wrong, alone, confined to one processor or beside a full machine.
-  `tests/native/resident.c` proves the count first (four arenas, the giving back of a collection and of the owe rule,
-  collections and a rise after a giving back, sixteen threads and the report's last look).  The program of 128 workers
-  stays, bounded at 100000 KiB, above what any schedule gives a correct build (at most about 90 MiB handed out at
-  once; its count follows how many bodies are in flight at a collection: 45 to 55 MB beside 128 spinners, 26 to 35
-  confined to few processors) and below what it writes when nothing is collected (121 to 122 MB), and by a floor.
+- **X240** `b2fa571`: the collector's own count, and many threads held to it
+
 ## 2026-12-20
 
 - **X243** `343ba38`: a glossary of the project's terms (doc/glossary.md)
