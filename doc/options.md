@@ -407,7 +407,7 @@ Remove the file to go back to the defaults.
 `--vec=LIST` names devices, and `--vec-memory=AMOUNT` how much of their memory a program may use.
 
 - The compiler notes both in the program. `PA68_VEC` and `PA68_VEC_MEMORY` override them when it runs.
-- `pa68i` uses them for the session, and `pa68run` reads them and uses no device.
+- `pa68i --native` uses them for the session. `pa68run`, and `pa68i` without `--native`, read them and use no device.
 - An empty LIST is `none`, as an empty `PA68_VEC` is: a script may give either from a variable.
 - With any LIST but `none`, native code also offers parallel loops to the devices.
 

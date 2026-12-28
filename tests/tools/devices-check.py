@@ -259,6 +259,17 @@ def check_session(session_tool, s0, records, program, flags):
     # a --vec behind the program's file is the program's own argument, not the session's switch
     p = run_limited([session_tool, "--native"] + flags.split() + [program, "--vec=sim:" + os.path.join(records, "m2.rec")], 300, env=env)
     if p.returncode != 0 or "nothing attached" not in p.stderr: fail(f"pa68i FILE --vec=...: status {p.returncode}, the program's argument taken for the session's switch: {p.stderr[-300:]!r}")
+    # only --native attaches: an interpreting session and a tool that answers --help or --version leave the devices that PA68_VEC names alone.
+    # --native counts where it is the session's switch: not as the value of another switch, behind the program's file or behind --
+    # (there it is a program's file, which nobody has: status 2)
+    named = dict(env, PA68_VEC="sim:" + os.path.join(records, "m2.rec")); vec = "REF [] INT v = VEC [1 : 20000] INT\nv[20000] := 5\nv[20000] + 1\n"
+    for args, attaches, says in ((["--native"], True, "+6"), ([], False, "+6"), (["--help"], False, "Switches:"), (["--native", "--help"], False, "Switches:"),
+                                 (["--version"], False, "Foundation"), (["--native", "--version"], False, "Foundation"), (["-I", "--native"], False, "+6"),
+                                 (["-I", "--help", "--native"], True, "+6"), (["-L", "--native"], False, "+6"),
+                                 ([program, "--native"], False, ""), (["--native", program, "--help"], True, ""), (["--", "--native"], False, "")):
+        p = run_limited([session_tool] + flags.split() + args, 300, env=named, input=vec)
+        if p.returncode != (2 if args[:1] == ["--"] else 0) or says not in p.stdout or ("pa68 vec: device sim" in p.stderr) != attaches:
+            fail(f"pa68i {' '.join(args)} with PA68_VEC: status {p.returncode}, devices {'expected' if attaches else 'attached though it uses none'}: {p.stdout[-120:]!r} {p.stderr[-300:]!r}")
 
 def check_switches(s0, records, program, flags, exes, scratch, jobs):
     """the values the drivers take, against the layer's rule; the texts with and without the switches; the session and the

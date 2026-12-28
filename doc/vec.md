@@ -189,6 +189,9 @@ told in the report, and nothing is attached.
 Only one that has a vector generator, or one compiled with `--vec` that has a loop which a device may run. Any other
 program attaches nothing and starts no thread for devices, whatever `PA68_VEC` says.
 
+`pa68i` attaches devices with `--native` alone. A session that interprets opens no driver's library, and neither does a
+tool that only answers `--help` or `--version`.
+
 ### When devices are ready
 
 They are attached while the program already runs. Until then `VEC` storage is ordinary heap storage.
@@ -299,7 +302,7 @@ Name a file, or a pipe that somebody reads: the program waits while nobody takes
 
 | Where | What |
 |---|---|
-| `--vec=LIST` | the devices: recorded by `pa68c` and the wrappers, used by `pa68i`, ignored by `pa68run` |
+| `--vec=LIST` | the devices: recorded by `pa68c` and the wrappers, used by `pa68i --native`, ignored where a program is interpreted |
 | `--vec-memory=AMOUNT` | the budgets, likewise |
 | `PA68_VEC`, `PA68_VEC_MEMORY` | both for one run, over what was recorded |
 | `PA68_VEC_TUNE=ITEM=VALUE,...` | the settings below |

@@ -3090,6 +3090,7 @@ static void tune(const char *t) {
   }
 }
 
+extern unsigned char pa_vec_unused __attribute__((weak));   /* (src/sysio/vecsession.c, in pa68i alone) this process uses no device */
 __attribute__((constructor)) static void pa_vec_start(void) {
   const char *list = getenv("PA68_VEC");
   if (!list && &pa_vec_default) list = pa_vec_default;
@@ -3099,6 +3100,7 @@ __attribute__((constructor)) static void pa_vec_start(void) {
     for (const char *p = g; p; p++) { if (*p == ',' || !*p) { w[k] = 0; if (!strcmp(w, "stress")) stress = 1; k = 0; if (!*p) break; } else if (k < sizeof w - 1) w[k++] = *p; } }
   tune(getenv("PA68_VEC_TUNE"));
   atexit(at_end);
+  if (&pa_vec_unused && pa_vec_unused) return;
   if (!list || !*list || strcmp(list, "none") == 0) return;   /* (spec 6.2: no library, no thread) */
   if (strlen(list) >= sizeof list_text) { list_too_long = strlen(list); return; }
   snprintf(list_text, sizeof list_text, "%s", list);

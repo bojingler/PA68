@@ -30,7 +30,7 @@ BEGIN
      ("--prelude", opt_value, "FILE", prelude_help, (STRING v) VOID: give_unit (v, FALSE))),
     # (X172c) the values of --vec and --vec-memory are checked here; the layer of devices has them from src/sysio/vecsession.c,
       which reads the command line before the layer starts: the compiled session attaches what they name, the interpreting one
-      attaches it too and uses it not (VEC is HEAP there) #
+      attaches nothing (VEC is HEAP there) #
     # the first operand is the program FILE, the arguments after it are its own #
     (STRING a) BOOL:
       IF file /= "" THEN program_args := appended (program_args, a); TRUE
