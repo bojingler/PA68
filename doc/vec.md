@@ -320,6 +320,9 @@ there.
 Where they ask for more than there is, the driver refuses memory, and the processor computes. `PA68_VEC_MEMORY` gives
 each its share.
 
+A device that [does not come to a computation](vec/offer.md#a-launch-that-does-not-begin) within `launch_limit`, since another
+program has it, is set aside.
+
 ## The tool `pa68devices`
 
 | Command | What it does |

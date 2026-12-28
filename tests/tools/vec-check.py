@@ -252,6 +252,11 @@ def configs_listed():
         # second, of another loop, behind three
         Config("bodies: turns by a modelled clock, a build ten times as fast as was thought", "body_true_time", ["body_two_texts"], tune="model,clock=sim", says=[dict(SHARED_OUT, **{"rate.build": "1e-2", "sim.build": "1e-3"})], env=dict(QUICK, PA68_WORKERS="4"),
                paths=("native",), want={"native": [r"bodies 200: 1[67]\d done on a device; 3\d the model chose the host;"]}, log_count={"native": [(r"^pa68 sched: built ", 2)]}),
+        # (X298) every loop divided, whatever the model says, and nothing left of the division where fewer than two devices take the text: the texts were made ready, or refused, before the model
+        # chooses, and the judge knows it from their lines
+        *[Config("bodies: every loop divided, and the model chooses behind it, %s" % w, "body_true_time", ["body_two_texts", "body_copies"], tune="model,clock=sim,loops=divided", says=[dict(SHARED_OUT, **{"rate.build": "1e-3", "sim.build": "1e-3"})] * 2,
+                 env=dict(QUICK, PA68_WORKERS="4", **e), paths=("native",), counts={"body_two_texts": None, "body_copies": None}, log_want={"native": [r"^pa68 sched: ready tag=\d+ dev=1$", r"^pa68 sched: %s tag=" % l]}, self_test="a text made ready" if e else None)
+          for w, e, l in (("texts that are taken", {}, "divide"), ("texts that are refused", {"PA68_SIM_CC": "false"}, "undivided"))],
         # (V8h's review) What the first iterations say behind a device's turn is nearly twice what they take, and the device is slower by a third in truth: it has its tries and no more, as
         # where they say the truth.  A list of routines behind one that lost begins with the factor of that, and is tried when 32 times the loss and the build have been spent.  Of two devices the first
         # is ten times slower than it says, so the second is thought so too: it has the loop from its first try on, whose loss has the build in it.  A turn that is dear every third time has the average:

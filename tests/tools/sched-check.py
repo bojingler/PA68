@@ -556,6 +556,11 @@ class Checker:
         self.learnt.built(L["entry"], D, int(f["bytes"]), self.bodyf[D]["build"], float(f["took"]), int(f["taken"]))
         if not L.get("wanted", 0) >> D & 1: self.fail("built tag=%s dev=%d: a build that the choice did not ask for" % (f["tag"], D))
         L["built"] = L.get("built", 0.0) + float(f["took"])
+    def ready(self, f):   # (X298) a text made ready though no choice asked for it: where every loop is divided whatever the model says, before the division is decided
+        tag, D = int(f["tag"]), int(f["dev"]); L = self.loops.get(tag)
+        if L is None or D not in self.by_copies(L, True) or (L["entry"], D) in self.learnt.there: self.fail("ready tag=%d dev=%d: no loop that could be divided with it, or ready already" % (tag, D))
+        if self.bodyf[D]["loops"] != 2 or L["asked"] or "chosen" in L or L.get("parts"): self.fail("ready tag=%d dev=%d: a text that no choice asked for, where not every loop is divided, or behind the decision" % (tag, D))
+        self.learnt.there.add((L["entry"], D))
     def turn(self, f):   # (V8h) the end of a loop's turn, whoever had it
         tag, side, told = int(f["tag"]), int(f["side"]), int(f["told"]); L = self.loops.get(tag); foreseen, off, took, loops = (float(f[k]) for k in ("foreseen", "off", "took", "loops"))
         if L is None or L.get("side") != side or L["told"]: self.fail("turn tag=%d side=%d: no such choice, or told already" % (tag, side))
@@ -2025,6 +2030,7 @@ def check_lines(lines):
             elif ev == "again-end": c.again_end()
             elif ev == "build": c.build(f, body)   # (V8h3)
             elif ev == "built": c.built(f)
+            elif ev == "ready": c.ready(f)
             elif ev == "off": c.off(f)
             elif ev == "room": c.room_line(f, body)
             elif ev == "rows-home": c.rows_home(f)
@@ -2141,6 +2147,12 @@ def self_test(path, only=None):   # (only: the alterations whose name begins so,
     if i is not None: variants += [("a divided loop's part launched before the others have their memory", lines[:i] + lines[i + 1:])]
     i = first(lambda l: l.startswith("part "))
     if i is not None: variants += [("a divided loop's part not told", lines[:i] + lines[i + 1:]), ("a divided loop's part broken and its result kept", lines[:i] + [re.sub(r" code=0 ", " code=2 ", lines[i])] + lines[i + 1:])]
+    # (X298) a text that no choice asked for, made ready before a division: not told, told twice, told behind the loop's choice
+    i = first(lambda l: l.startswith("ready "))
+    if i is not None:
+        k = first(lambda l: l.startswith("choose ") and " tag=%s " % re.search(r"tag=(\d+)", lines[i]).group(1) in l)
+        variants += [("a text made ready and not told", lines[:i] + lines[i + 1:]), ("a text made ready twice", lines[:i] + [lines[i]] + lines[i:])]
+        if k is not None: variants.append(("a text made ready behind the choice", lines[:i] + lines[i + 1:k + 1] + [lines[i]] + lines[k + 1:]))
     # (V8h) a turn by the clock: its time a tenth, its end another, a slow turn not taught, what stood before it left on; where the next result is made turned, and the first iterations' figure another
     i = first(lambda l: l.startswith("turn ") and " clock=real " in l and " told=1 " in l and " side=0 " not in l)
     if i is not None:

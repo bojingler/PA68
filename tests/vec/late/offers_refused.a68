@@ -1,0 +1,9 @@
+COMMENT offers_refused - (X298) eleven hundred sums of two rows, one behind the other, on a device whose driver refuses a launch behind its kernel, which never ends:
+  what stands behind it waits no longer than launch_limit, and where every launch is refused so, all that they had is kept, more than the layer's table takes COMMENT
+ACCESS ROWS
+BEGIN
+  INT n = 1000; REF [] REAL x = VEC [1 : n] REAL, y = VEC [1 : n] REAL;
+  FOR i TO n DO x[i] := i; y[i] := 2 * i OD;
+  REAL t := 0.0; FOR k TO 1100 DO [] REAL s = x + y; t +:= s[(k - 1) MOD n + 1] OD;
+  print ((fixed (t, 0, 0), newline))
+END

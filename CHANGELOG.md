@@ -7,6 +7,9 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-28
 
+- **X298**: a program no longer stands still behind a computation that the driver refused when its kernel was queued already, and
+  whose kernel then never ends. Nobody waited for that kernel, and so nobody bounded it; the device is set aside now, and the
+  processor goes on. No task waits any more for a device without a limit.
 - **V10**: the documents of `VEC` read as a whole and against the code. New is `doc/vec/report.md`: every word that a program's
   report has for what became of an operation, of a loop or of a row, with what a user can do about it; `make check-codes`
   holds it to the runtime. Stale sentences are corrected, among them who attaches devices at all, and which of several computes an

@@ -227,7 +227,7 @@ Under `PA68_GC=stress` it collects wherever it holds something. A reference in n
 | an element that the device would not give: a NaN, a value a check refuses | stays | what the library's text does, which then does the work |
 | memory is refused | stays | nothing |
 | a launch or a copy fails | is set aside | nothing |
-| a launch does not end within `launch_limit` | is set aside | nothing |
+| a launch does not end within `launch_limit`, or [does not begin](#a-launch-that-does-not-begin) | is set aside | nothing |
 | the device was set aside while the launch waited behind another | | nothing |
 | the device is lost | is set aside | the failure, where the only copy of a value still in use may have been there; otherwise nothing |
 
@@ -237,6 +237,14 @@ Where every device is set aside, `VEC` is `HEAP` again.
 
 It counts from when the device begins the launch, not the work queued before it.
 
+#### A launch that does not begin
+
+Whoever waits for a launch bounds it. Something else may stand before it that nobody waits for: a kernel that the driver
+had taken when it refused the rest of its launch, or a copy.
+
+So the device has `launch_limit` to come to a launch, counted from when one was last seen to begin or to end there.
+Then it is set aside.
+
 ### Work that was given up
 
 The device may still run what was queued. The launch's record, the device's buffers and the blocks it reads and writes
@@ -244,6 +252,9 @@ are kept until the device has ended them, or until the program ends.
 
 So it is where the driver refuses a call behind a kernel it had taken, and where another task's call finds the device
 lost: what was queued before may still run.
+
+Of more than a thousand such launches at once the further ones are kept until the program ends. No task waits for a
+device without a limit.
 
 What the layer alone keeps for such work is no value of the program's any more. A device that is lost with it ends
 nothing.

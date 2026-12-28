@@ -1,0 +1,12 @@
+COMMENT offer_then_loop - (X298) three turns of a loop, and behind the first a sum of two rows whose launch the driver refuses behind its kernel, which never ends: the second
+  turn's launch on that device stands behind the kernel, whole or as a part of a divided loop, and waits no longer than launch_limit COMMENT
+ACCESS ROWS
+BEGIN
+  INT n = 4000; REF [] REAL x = VEC [1 : n] REAL, y = VEC [1 : n] REAL; HEAP [1 : n] REAL z; REAL t := 0.0;
+  FOR i TO n DO x[i] := i; y[i] := 2 * i; z[i] := i * 0.5 OD;
+  FOR k TO 3 DO
+    [] REAL r = DPAR FOR i TO n DO z[i] * 2.0 + i OD; FOR i TO n DO t +:= r[i] * k OD;
+    IF k = 1 THEN [] REAL s = x + y; FOR i TO n DO t +:= s[i] OD FI
+  OD;
+  print ((fixed (t, 0, 0), newline))
+END

@@ -52,7 +52,7 @@ No outcome changes what the program computes. Only a lost device may end it.
 | `an element the device would not give` | a value that is no number, or one that a check refuses: the processor did the whole operation | |
 | `memory refused` | the driver or the system gave no memory for it | see what else uses the device, or lower `PA68_VEC_MEMORY` |
 | `a device failed` | a copy or a computation failed there. The device is set aside | look at its line, and into the system's log |
-| `a device did not end in time` | it took longer than `launch_limit`. The device is set aside | raise `launch_limit` for a device that is only slow |
+| `a device did not end in time` | it took longer than `launch_limit`, or [did not begin](offer.md#a-launch-that-does-not-begin). The device is set aside | raise `launch_limit` for a device that is only slow |
 | `its device was set aside while it waited` | another computation failed or hung there | look at the device's line |
 | `a device was lost` | it disappeared. The program ends only where the last copy of a value was there | |
 | `the host's result was another (verify)` | with the word `verify`: the device had computed something else, and is set aside. The program has the processor's result | [find out what is wrong](verify.md#where-a-device-was-wrong) with the device |
@@ -77,7 +77,7 @@ No outcome changes what the program computes. Only a lost device may end it.
 | `a text not loaded on a busy device` | a driver loads a text only while nothing runs, and something ran for too long | nothing: a later turn of the loop asks again |
 | `memory refused` | the driver or the system gave no memory for it | see what else uses the device, or lower `PA68_VEC_MEMORY` |
 | `a device failed` | a copy or a computation failed there. The device is set aside | look at its line, and into the system's log |
-| `a device did not end in time` | it took longer than `launch_limit`. The device is set aside | raise `launch_limit` for a device that is only slow |
+| `a device did not end in time` | it took longer than `launch_limit`, or [did not begin](offer.md#a-launch-that-does-not-begin). The device is set aside | raise `launch_limit` for a device that is only slow |
 | `its device was set aside while it waited` | another computation failed or hung there | look at the device's line |
 | `a device was lost` | it disappeared. The program ends only where the last copy of a value was there | |
 | `a text the driver did not take` | a defect of PA/68, or of the driver: the text should be valid | report it, with the loop |

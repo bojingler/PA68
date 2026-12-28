@@ -288,7 +288,7 @@ otherwise, in either direction.
 - Which devices are asked for one, and the way that each takes it.
 - Its time there with the copies and the moves, the device's load, and the device chosen.
 - When a turn began and ended, against the choices around it, how many loops shared the pool, and what was taken off.
-- Which texts are built, for which price, and where a loop's next result is made.
+- Which texts are built, for which price, which are `ready` before the choice, and where the next result is made.
 - That the next device is asked where nothing was launched, and none that was set aside.
 - That no part of a divided loop is launched before all have their memory, and that a loop is divided anew only where a
   device refused.

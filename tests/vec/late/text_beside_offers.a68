@@ -1,0 +1,16 @@
+COMMENT text_beside_offers - (X298) three futures keep a device at work with operations, one behind the other, each in its time and all of them much longer than launch_limit;
+  two loops whose texts wait for the device to be idle, one behind the other, have nothing to complain of but that COMMENT
+ACCESS ROWS
+BEGIN
+  PROC (BITS32) INT32 c_usleep = NEST C "usleep";
+  INT n = 3000; REF [] REAL p = VEC [1 : n] REAL, q = VEC [1 : n] REAL; HEAP [1 : n] REAL z;
+  FOR i TO n DO p[i] := i; q[i] := 2 * i; z[i] := i * 0.5 OD;
+  [] REAL base = p + q;
+  FUT REAL a = ASYNC (BEGIN REAL t := 0.0; FOR k TO 4 DO [] REAL s = base * REAL (k); t +:= s[n] OD; t END);
+  FUT REAL b = ASYNC (BEGIN REAL t := 0.0; FOR k TO 4 DO [] REAL s = base * REAL (k + 4); t +:= s[n] OD; t END);
+  FUT REAL c = ASYNC (BEGIN REAL t := 0.0; FOR k TO 4 DO [] REAL s = base * REAL (k + 8); t +:= s[n] OD; t END);
+  VOID (c_usleep (SHORTEN BIN 200000));
+  [] REAL r = DPAR FOR i TO n DO z[i] * 2.0 + i OD, u = DPAR FOR i TO n DO z[i] * 4.0 - i OD;
+  REAL t := 0.0; FOR i TO n DO t +:= r[i] + u[i] OD;
+  print ((fixed (t, 0, 0), " ", fixed (AWAIT a + AWAIT b + AWAIT c, 0, 0), newline))
+END

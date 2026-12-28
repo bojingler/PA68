@@ -1,0 +1,13 @@
+COMMENT shared behind copies - a future offers the sum of an ordinary row, which a device takes by a copy, and of a VEC row; half a second later another
+  offers the sum of two VEC rows, which has nothing to copy: its launch waits from there on for the first, which begins behind the copy only.  The time
+  of that copy counts for neither launch: 3000 3000 COMMENT
+ACCESS ROWS
+BEGIN
+  INT n = 1000;
+  PURE PROC (INT32) INT32 c_usleep = NEST PURE C "usleep";
+  PURE PROC copied = REAL: ([1 : n] REAL x; REF [] REAL y = VEC [1 : n] REAL; FOR i TO n DO x[i] := i; y[i] := 2 * i OD; [] REAL s = x + y; s[n]);
+  PURE PROC shared = REAL: (REF [] REAL x = VEC [1 : n] REAL, y = VEC [1 : n] REAL; FOR i TO n DO x[i] := i; y[i] := 2 * i OD;
+    c_usleep (SHORT 500000); [] REAL s = x + y; s[n]);
+  FUT REAL f1 = ASYNC (copied), f2 = ASYNC (shared);
+  print ((fixed (AWAIT f1, 0, 0), " ", fixed (AWAIT f2, 0, 0), newline))
+END
