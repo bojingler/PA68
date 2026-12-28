@@ -146,6 +146,21 @@ estimate of its time counts.
 
 Only a local row, declared without `HEAP` or `VEC`, is out of its reach.
 
+### While a durable callback lives
+
+A thread of a C library may [call the program](cabi/callbacks.md#calls-from-other-threads) at any wait then, and the
+routine may assign to a row. A `VEC` variable that its own block alone assigns to is computed on a device as ever.
+
+A variable whose name the program hands on is [copied for what reads it](ir/captures.md#where-nobody-else-can-write): a
+name goes to a routine, to an identity declaration or to `read`, for instance.
+
+| What reads such a copy | Where it is computed |
+|---|---|
+| an operation of the library | on the processor |
+| a loop | on a device that takes copies; one with shared memory alone declines it |
+
+`PA68_VEC_VERBOSE` says so: `no operand in VEC storage`, `a row no device reaches`.
+
 ## Attaching devices
 
 ### The list

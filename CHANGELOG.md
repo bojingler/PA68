@@ -27,18 +27,18 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 - **X289**: a program with devices attached may fork. The child ends (with a simulated device it waited for good) and computes with the
   processor alone. It has no row that lay in a device's shared memory, and ends with a message where it touches one. Until now the
   simulated device's rows were shared with the parent, so that each saw what the other wrote.
-- **X285c**: `pa68i` attaches devices with `--native` alone. An interpreting session, and even `pa68i --help`, opened the driver's
+- **X285c** `cff7330`: `pa68i` attaches devices with `--native` alone. An interpreting session, and even `pa68i --help`, opened the driver's
   library that `PA68_VEC` names and had its device verified, though it computes nothing there.
-- **X285b**: `FED` and `POSTLUDE` declared as a mode indication, an operator or a priority are `E-MOD-1`, as the other words of the
+- **X285b** `a7b72d1`: `FED` and `POSTLUDE` declared as a mode indication, an operator or a priority are `E-MOD-1`, as the other words of the
   module facility are. They were `E-SYN-14` or `E-SYN-15`, and `DEF` and `FED` had messages about brackets beside them.
-- **X294**: a program no longer stands still where two calls from threads of a C library wait for their tasks while a collection is due:
+- **X294** `6a96a72`: a program no longer stands still where two calls from threads of a C library wait for their tasks while a collection is due:
   the main thread, which serves both and went round between them, stops for it.
-- **X293**: a routine of the program that a thread of a C library calls runs at a poll of the main thread, and may write any variable.
+- **X293** `60695c8`: a routine of the program that a thread of a C library calls runs at a poll of the main thread, and may write any variable.
   Two places did not reckon with that. The bodies of a `DPAR FOR`, or a pure routine, could read a row that was written meanwhile
   where they had been given its value; and with `--opt`, natively, an identity of a structure could change. Both hold the value now.
-- **X292**: a compiled session goes on behind an input that forks. The child removed the directory of the session's objects at its
+- **X292** `13d1216`: a compiled session goes on behind an input that forks. The child removed the directory of the session's objects at its
   end, and no later input could be built; a child that reads on has a directory of its own now.
-- **X291**: a line of `check-vec` failed now and then on a busy machine: it named the first of two devices as the one that fails, and
+- **X291** `e3c5d16`: a line of `check-vec` failed now and then on a busy machine: it named the first of two devices as the one that fails, and
   which of them has the first kernel is a matter of who comes first. It asks now that one fails and the other has the loops.
 - **X290** `4eb80f8`: a line of `check-ffi` failed once in some forty runs since X273: it counts the threads that use the collector's storage,
   and did not count the one that hands out the rest of a loop.
