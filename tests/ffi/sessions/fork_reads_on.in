@@ -1,0 +1,13 @@
+COMMENT the child of a fork reads the lines behind it as its parent does, and both build them at once: its output goes into a pipe that nobody reads, its status says what it has made COMMENT PROC INT32 c_fork = NEST C "fork"
+PROC (INT32) VOID c_exit = NEST C "exit"
+PROC (REF INT32) INT32 c_wait = NEST C "wait"
+PROC (REF INT32) INT32 c_pipe = NEST C "pipe"
+PROC (INT32, INT32) INT32 c_dup2 = NEST C "dup2"
+[1 : 2] INT32 p; INT32 how, child
+VOID (c_pipe (p[1])); child := c_fork; (child = SHORT 0 | c_dup2 (p[2], SHORT 1))
+INT a = 3
+INT b = a * 7
+PROC twice = (INT n) INT: 2 * n
+twice (b)
+(child = SHORT 0 | c_exit (SHORTEN (twice (b) OVER 6)))
+c_wait (how); print (("the child ended with ", whole (how OVER SHORT 256, 0), newline))

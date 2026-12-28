@@ -22,6 +22,14 @@ extern void pa_x_session_begin(void);
 extern uint8_t pa_native_collects;   /* (V7b: rt/c/pa68par.c) */
 extern void pa_x_session_reset(void *frame_top, int path_len);
 static char jit_dir[300]; static int jit_ready = 0; static int64_t jit_last = -1;
+static pid_t jit_pid = 0;   /* (X292) whose directory it is: a C function of an input may fork, and the child has its parent's still */
+static int jit_own_dir(void) {   /* a directory of this process's own; 0, or -1 where none can be made */
+  if (jit_pid == getpid()) return 0;
+  const char *tmp = getenv("TMPDIR"); if (!tmp || !*tmp) tmp = "/tmp";
+  snprintf(jit_dir, sizeof jit_dir, "%s/pa68i.XXXXXX", tmp);
+  if (!mkdtemp(jit_dir)) return -1;
+  jit_pid = getpid(); return 0;
+}
 /* the session's data stack: the LOC storage of the loaded modules lives for the session, above every mark the host's own
    routines keep (a PA/68-compiled host restores its marks when its routines return: the session's storage must not lie
    between them).  It is the thread's data stack while an input runs; the host's is saved and scanned meanwhile */
@@ -34,7 +42,7 @@ int pa_x_jit_roots(int k, char **base, char **top) {   /* the data stack that is
 }
 /* at exit the objects go (they stay mapped until the process ends, so the files may vanish); PA68I_KEEP keeps them for a debugger */
 static void jit_cleanup(void) {
-  if (!jit_ready || getenv("PA68I_KEEP")) return;
+  if (!jit_ready || jit_pid != getpid() || getenv("PA68I_KEEP")) return;
   char path[360];
   static const char *const made[] = { "s", "o", "so", "r", "n", "h.s", "dl" };   /* (all but the third where a build has failed) */
   for (int64_t k = 0; k <= jit_last; k++)
@@ -61,9 +69,7 @@ int64_t pa_x_jit_init(int64_t checks) {
   if (!jit_ready) {
     host_back();   /* (the runtime's start, once: in the count; out again behind it) */
     if (pa_ds_base == NULL) { pa_init(); pa_pos_hook = pa_x_pos; pa68rt_init(); }
-    const char *tmp = getenv("TMPDIR"); if (!tmp || !*tmp) tmp = "/tmp";
-    snprintf(jit_dir, sizeof jit_dir, "%s/pa68i.XXXXXX", tmp);
-    if (!mkdtemp(jit_dir)) return -1;
+    if (jit_own_dir() != 0) return -1;
     size_t ds = (size_t)1 << 30;   /* lazily mapped zero pages, as the thread's own (pa_init) */
     sess_base = (char *)pa68_sys_alloc_zeroed(ds); sess_top = sess_base; sess_limit = sess_base + ds;
     { extern void pa_x_c_primal_stack(char *, char *); pa_x_c_primal_stack(sess_base, sess_limit); }   /* (X100) the inputs' storage has the primal scope */
@@ -233,6 +239,7 @@ static int jit_stubs(const char *base) {
 }
 static int64_t jit_build(const uint32_t *s, size_t len, size_t stride, int64_t serial, char *base, size_t bcap) {
   char path[360];
+  if (jit_own_dir() != 0) return -1;   /* (the child of a fork that reads on) */
   snprintf(base, bcap, "%s/a%lld", jit_dir, (long long)serial); if (serial > jit_last) jit_last = serial;
   snprintf(path, sizeof path, "%s.s", base);
   FILE *f = fopen(path, "w"); if (!f) return -1;

@@ -1,0 +1,7 @@
+PROC INT32 c_fork = NEST C "fork"
+PROC (INT32) VOID c_exit = NEST C "exit"
+PROC (REF INT32) INT32 c_wait = NEST C "wait"
+INT32 how; INT32 child := c_fork; (child = SHORT 0 | c_exit (SHORT 7)); c_wait (how)
+print (("the child ended with ", whole (how OVER SHORT 256, 0), newline))
+INT a = 3
+a * 14
