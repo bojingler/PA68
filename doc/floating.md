@@ -235,6 +235,7 @@ FP8 and FP4 have one NaN of each sign.
 
 - `make check-fp` folds the bits of many results of every kind into hashes, and compares them on all engines; the `LONG`
   sizes not on the interpreter of the bootstrap stage.
+- `make check-fp` also makes powers and arctangents that lie in the middle between two values, or beside it.
 - `make check-math` compares the functions with the library MPFR.
 - `tests/run/mixed_real_int.a68`, `short_mixed_real.a68` and `mixed_fp8_fp4.a68` hold the rule for integers among reals.
 - `tests/run/nan_rule.a68` and `compl_nan_ieee.a68` read the bits of NaNs.

@@ -1,4 +1,4 @@
-/* oracle.c - the correctly rounded elementary functions by MPFR (300 bits, rounded once to the target format), for
+/* oracle.c - the correctly rounded elementary functions by MPFR (300 bits and a mark of what lies behind them, rounded once to the target format), for
    tests/tools/math-check.py (WP L2, plan/l_design.md).  Reads lines "f x" with f a function name and x the binary64
    bit pattern of the argument (hexadecimal, or two patterns for arctan2 and pow), writes "f x r" with r the bit
    pattern of the correctly rounded result in the format named by the first argument (64, 32 or 80 bits).
@@ -66,19 +66,23 @@ int main(int argc, char **argv) {
     if (two && scanf("%llx", &by) != 1) break;
     set_bits(x, bx);
     if (two) set_bits(y, by);
-    if (!strcmp(f, "exp")) mpfr_exp(r, x, MPFR_RNDN);
-    else if (!strcmp(f, "ln")) mpfr_log(r, x, MPFR_RNDN);
-    else if (!strcmp(f, "log")) mpfr_log10(r, x, MPFR_RNDN);
-    else if (!strcmp(f, "sin")) mpfr_sin(r, x, MPFR_RNDN);
-    else if (!strcmp(f, "cos")) mpfr_cos(r, x, MPFR_RNDN);
-    else if (!strcmp(f, "tan")) mpfr_tan(r, x, MPFR_RNDN);
-    else if (!strcmp(f, "arcsin")) mpfr_asin(r, x, MPFR_RNDN);
-    else if (!strcmp(f, "arccos")) mpfr_acos(r, x, MPFR_RNDN);
-    else if (!strcmp(f, "arctan")) mpfr_atan(r, x, MPFR_RNDN);
-    else if (!strcmp(f, "arctan2")) mpfr_atan2(r, x, y, MPFR_RNDN);
-    else if (!strcmp(f, "pow")) mpfr_pow(r, x, y, MPFR_RNDN);
-    else if (!strcmp(f, "sqrt")) mpfr_sqrt(r, x, MPFR_RNDN);
+    int cut;   /* (X303) towards 0, and the last bit set where something was cut off: so a value beside a middle is no middle for the rounding that follows */
+    mpfr_clear_flags();
+    if (!strcmp(f, "exp")) cut = mpfr_exp(r, x, MPFR_RNDZ);
+    else if (!strcmp(f, "ln")) cut = mpfr_log(r, x, MPFR_RNDZ);
+    else if (!strcmp(f, "log")) cut = mpfr_log10(r, x, MPFR_RNDZ);
+    else if (!strcmp(f, "sin")) cut = mpfr_sin(r, x, MPFR_RNDZ);
+    else if (!strcmp(f, "cos")) cut = mpfr_cos(r, x, MPFR_RNDZ);
+    else if (!strcmp(f, "tan")) cut = mpfr_tan(r, x, MPFR_RNDZ);
+    else if (!strcmp(f, "arcsin")) cut = mpfr_asin(r, x, MPFR_RNDZ);
+    else if (!strcmp(f, "arccos")) cut = mpfr_acos(r, x, MPFR_RNDZ);
+    else if (!strcmp(f, "arctan")) cut = mpfr_atan(r, x, MPFR_RNDZ);
+    else if (!strcmp(f, "arctan2")) cut = mpfr_atan2(r, x, y, MPFR_RNDZ);
+    else if (!strcmp(f, "pow")) cut = mpfr_pow(r, x, y, MPFR_RNDZ);
+    else if (!strcmp(f, "sqrt")) cut = mpfr_sqrt(r, x, MPFR_RNDZ);
     else { fprintf(stderr, "oracle: unknown function %s\n", f); return 2; }
+    if (mpfr_overflow_p()) mpfr_set_inf(r, mpfr_sgn(r));   /* towards 0 it is the largest number of MPFR */
+    else if (cut && mpfr_regular_p(r) && mpfr_min_prec(r) < mpfr_get_prec(r)) { if (mpfr_sgn(r) > 0) mpfr_nextabove(r); else mpfr_nextbelow(r); }
     if (two) printf("%s %llx %llx ", f, bx, by); else printf("%s %llx ", f, bx);
     put_bits(r, fmt);
   }

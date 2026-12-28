@@ -5001,7 +5001,7 @@ DEF
                     (IF real OF checks_here THEN load_c (a1, "%xmm0", "%xmm1"); cchk_xmm (cs) FI; IF dst /= "" THEN move (cs, at_val (a1), dst) FI),
                     (load_c (a1, "%xmm0", "%xmm1"); sse ("        mulsd %xmm0, %xmm0"); sse ("        mulsd %xmm1, %xmm1"); sse ("        addsd %xmm1, %xmm0"); line (("        movq $", wk (node), ", %rdi")); line ("        call pa_x_sqrt"); store_real_result),
                     { arg: arctan2 (im, re); the zeros keep their signs (IEEE 754 atan2) }
-                    (load_c (a1, "%xmm0", "%xmm1"); sse ("        movapd %xmm0, %xmm4"); sse ("        movapd %xmm1, %xmm0"); sse ("        movapd %xmm4, %xmm1"); line ("        call pa_x_rm_arctan2"); store_real_result),
+                    (load_c (a1, "%xmm0", "%xmm1"); sse ("        movapd %xmm0, %xmm4"); sse ("        movapd %xmm1, %xmm0"); sse ("        movapd %xmm4, %xmm1"); line (("        call pa_x_rm_arctan2", (compl_eff = -1 | "f" | ""))); store_real_result),   { (X303) rounded once }
                     { (X228) I of two integers: each widened to FP8 or FP4 (RR 10.2.3.3.u), an overflow judged as a complex result's;
                       (X230c) I of two SHORT REALs: the display (a, b) (RR 10.2.3.4.s), the binary32 values moved as they are (the
                       hole's operands are of one kind: a real with an integer is a display of the prelude's, which widens) }

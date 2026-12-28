@@ -433,6 +433,57 @@ DEF
   PUB PROC asin_fx = (Fx x) Fx: atan_fx (fx_div (x, fx_sqrt (fx_sub (fx_of_int (1), fx_mul (x, x)))));   # |x| < 1 #
   PUB PROC acos_fx = (Fx x) Fx: fx_shift (atan_fx (fx_sqrt (fx_div (fx_sub (fx_of_int (1), x), fx_add (fx_of_int (1), x)))), 1);   # |x| < 1 #
 
+  COMMENT ---- the values that no approximation can round: a power of two reals that ends ----
+    An approximation, however close, falls to one side of a middle between two values of a format by chance.  Of all functions here
+    only a power can be one, and only the arctangent of a quotient can lie nearer to one than 400 bits show (below).  Every other yields
+    a transcendental number for an argument other than those answered apart, but for the logarithm to the base 10 of 10^n: that is n,
+    and is rounded to n from either side.
+    A power.  Let x = m 2^e with m odd, and y = k 2^-j with k odd, or j = 0: any two values of a binary format, x > 0, y not 0.
+    Let x^y = q 2^f with q odd.  Then m^k 2^(e k) = q^(2^j) 2^(f 2^j).  For k > 0 the multiplicity of every prime in m, and e, are
+    multiples of 2^j, since k is odd or j = 0: x = s^(2^j), and x^y = s^k.  For k < 0 m = q = 1: x is a power of 2, and so is x^y.
+    A value of p bits, or a middle, is a q of at most p + 1 bits.  An s that is no power of 2 has an odd part of 3 at least, so
+    3^(2^j) < 2^p and 3^k < 2^(p + 1): j <= 3, 5, 5 and k <= 15, 34, 41 for p = 24, 53, 64.  All of these, and more, are made here:
+    what is left to the approximation never is a middle. COMMENT
+  Big big_one = big_of_long (LENG 1);
+  PROC fx_odd = (Fx a) Fx:   # a, not zero, with an odd number of units #
+    BEGIN INT k := 0; WHILE NOT big_bit (mant OF a, k) DO k +:= 1 OD; (neg OF a, big_shift_right (mant OF a, k), exp OF a + k) END;
+  PROC fx_root = (REF Fx a) BOOL:   # a > 0 with an odd number of units, below 2^64: its square root in its place, where that ends #
+    IF ODD exp OF a OR (limb OF mant OF a)[1] MOD 8 /= 1 THEN FALSE   # (an odd square is 1 beyond a multiple of 8) #
+    ELSE Big s = big_of_long (LENG treal_entier (treal_sqrt (treal_of_big_small (mant OF a)) + half));   # the nearest integer, so the root of a square #
+         IF big_compare (big_mul (s, s), mant OF a) /= 0 THEN FALSE ELSE a := (FALSE, s, exp OF a OVER 2); TRUE FI
+    FI;
+  COMMENT num / den, not zero, for one rounding to at most 64 bits: 66 bits of it and a last one that says on which side of them the
+    rest lies; below: for a value less than the quotient by a trifle COMMENT
+  PROC fx_quotient = (Fx num, den, BOOL below) Fx:
+    BEGIN INT s = big_bits (mant OF den) - big_bits (mant OF num) + 66; INT up = (s > 0 | s | 0);
+          Big rest; Big q = big_divmod (big_shift_left (mant OF num, up), mant OF den, rest); INT e = exp OF num - exp OF den - up;
+          IF NOT big_is_zero (rest) THEN (FALSE, big_add_small (big_shift_left (q, 1), 1), e - 1)
+          ELIF below THEN (FALSE, big_sub (big_shift_left (q, 1), big_one), e - 1)
+          ELSE (FALSE, q, e) FI
+    END;
+  INT power_bits = 4096;   # a power of more bits than this is left to the approximation, which costs less then #
+  PUB PROC fx_power = (Fx x, y, REF Fx r) BOOL:   # x > 0, y not zero: r is x^y, or for y < 0 a value that rounds as it does, where that is one of the powers above #
+    BEGIN Fx s := fx_odd (x); Fx k = fx_odd (y); BOOL ends := TRUE;
+          TO (exp OF k < 0 | -exp OF k | 0) WHILE ends DO ends := fx_root (s) OD;
+          INT places = big_bits (mant OF k) + (exp OF k > 0 | exp OF k | 0);   # of the exponent, an integer now #
+          IF NOT ends OR places > 15 THEN FALSE
+          ELSE INT n := (limb OF mant OF k)[1]; TO exp OF k DO n +:= n OD;
+               INT width = big_bits (mant OF s); Big p := big_one;
+               IF width > 1 AND n * width > power_bits THEN FALSE
+               ELSE IF width > 1 THEN
+                         INT place := 1; WHILE 2 * place <= n DO place := 2 * place OD;   # by the places of n from the left: a square for each, and s where it has a 1 #
+                         WHILE place > 0 DO p := big_mul (p, p); IF ODD (n OVER place) THEN p := big_mul (p, mant OF s) FI; place := place OVER 2 OD
+                    FI;
+                    r := (neg OF y | fx_quotient ((FALSE, big_one, -exp OF s * n), (FALSE, p, 0), FALSE) | (FALSE, p, exp OF s * n)); TRUE
+               FI
+          FI
+    END;
+  COMMENT The arctangent of a quotient.  For x > 0 and a quotient q = |y| / x below 2^-200 it is q (1 - q^2 / 3 + ...): less than q by what no
+    400 bits show.  Below the normal range q can be a middle, and then the value lies below it COMMENT
+  PUB PROC fx_arctan2 = (Fx y, x) Fx:   # x and y not zero: the angle, its sign aside #
+    IF NOT neg OF x AND fx_lead (y) - fx_lead (x) < -200 THEN fx_quotient (y, x, TRUE)
+    ELSE Fx a = atan_fx (fx_div (fx_abs (y), fx_abs (x))); (neg OF x | fx_sub (pi_fx, a) | a) FI;
+
   COMMENT ---- the public functions: the status is 0 for a finite result, 1 overflow (the value is the sign of the infinity), 2 invalid, 3 division by
          zero (the sign of the infinity), 4 the result rounds to zero (the value is the signed zero) ---- COMMENT
   PUB INT realmath_prec_64 = 53, realmath_emin_64 = -1022, realmath_emax_64 = 1023, realmath_prec_32 = 24, realmath_emin_32 = -126, realmath_emax_32 = 127;
@@ -573,10 +624,7 @@ DEF
               IF y < zero THEN v := dd_neg (v) FI;
               done := decided (v, prec, r);
               IF done THEN r
-              ELSE Fx a := atan_fx (fx_div (fx_of_treal (ABS y), fx_of_treal (ABS x)));
-                   IF x < zero THEN a := fx_sub (pi_fx, a) FI;
-                   IF y < zero THEN a := fx_neg (a) FI;
-                   rounded (a, prec, status)
+              ELSE Fx a = fx_arctan2 (fx_of_treal (y), fx_of_treal (x)); rounded ((y < zero | fx_neg (a) | a), prec, status)
               FI
          FI
     FI;
@@ -606,7 +654,8 @@ DEF
          IF hi OF l > (prec = 53 | exp_over_64 | exp_over_32) + one THEN status := 1; (negate | -one | one)
          ELIF hi OF l < (prec = 53 | exp_under_64 | exp_under_32) - one THEN status := 4; (negate | -zero | zero)
          ELSE TREAL v = IF decided (exp_dd2 (l), prec, r) THEN r
-                        ELSE rounded (exp_fx (fx_mul (ln_fx (fx_of_treal (a)), fx_of_treal (y))), prec, status) FI;
+                        ELSE Fx e; Fx fa = fx_of_treal (a), fy = fx_of_treal (y);   # (X303) an exact power first #
+                             rounded ((fx_power (fa, fy, e) | e | exp_fx (fx_mul (ln_fx (fa), fy))), prec, status) FI;
               (negate | -v | v)
          FI
          FI

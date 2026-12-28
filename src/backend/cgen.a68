@@ -1148,7 +1148,7 @@ DEF
               (cchecked | mk_c (ar, ai) | a1),
               (mk_c (ar, "-" + ai)),
               ("sqrt" + fl + "(" + rop ("add", lc, rop ("mul", lc, ar, ar), rop ("mul", lc, ai, ai)) + ")"),
-              (rp + "arctan2(" + ai + ", " + ar + ")"   # the x87 form for LONG COMPL; the zeros keep their signs (IEEE 754 atan2) #),
+              ((ff = "f" | "pa_rm_arctan2f(" | rp + "arctan2(") + ai + ", " + ar + ")"   # the x87 form for LONG COMPL; the zeros keep their signs (IEEE 754 atan2) #),
               (ar),
               (ai),
               ((mini AND kd (m1) = mk_int | mk_mini (r1, r2) | mk_compl (r1, r2))),   # (X228) I of two integers: each widened to FP8 or FP4 #

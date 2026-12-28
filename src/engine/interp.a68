@@ -3315,7 +3315,7 @@ DEF
       BEGIN LONG REAL x = real_of (a1), y = real_of (a2);
             # (X221, the review) under the check zero to a negative real power is a division by zero, as an integral one's (D95) #
             IF (x = LONG 0.0 AND y < LONG 0.0 | real_on (node) | FALSE) THEN fail (task, "division by zero", node, "real division by zero"); set := FALSE
-            ELSE r := r_pow (lr, x, y) FI
+            ELSE r := r_pow (lr, single_hole (m), x, y) FI
       END;
     # (X230d) an operand of a comparison of the size of REAL (a REAL, or an INT that RR 10.2.3.5.c, d widen first) in
       binary64: the second stage's host holds an INT exactly, so 9007199254740992.0 = 9007199254740993 was FALSE there and
@@ -3576,9 +3576,9 @@ DEF
     PROC hole_compl_conj = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl_parts (a1, ar, ai); compl_checked (task, node, ar, -ai, mk_compl (act, ar, -ai), r, set) END;
     PROC hole_compl_abs = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
-      BEGIN BOOL lc = psize > 0; LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl_parts (a1, ar, ai); r := r_fun (lc, rf_sqrt, r_add (lc, r_mul (lc, ar, ar), r_mul (lc, ai, ai))) END;
+      BEGIN BOOL lc = psize > 0; LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl_parts (a1, ar, ai); r := r_fun (lc, FALSE, rf_sqrt, r_add (lc, r_mul (lc, ar, ar), r_mul (lc, ai, ai))) END;
     PROC hole_compl_arg = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
-      BEGIN LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl_parts (a1, ar, ai); r := arctan2 (lr, ai, ar) END;   # the zeros keep their signs (IEEE 754 atan2) #
+      BEGIN LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl_parts (a1, ar, ai); r := arctan2 (lr, single_hole (m), ai, ar) END;   # the zeros keep their signs (IEEE 754 atan2) #
     PROC hole_compl_re = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl_parts (a1, ar, ai); r := ar END;
     PROC hole_compl_im = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
@@ -3629,13 +3629,13 @@ DEF
       END;
     # mathematical #
     PROC hole_sqrt = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
-      BEGIN IF (real_of (a1) < LONG 0.0 | real_on (node) | FALSE) THEN fail (task, "real exception", node, "sqrt of a negative number"); set := FALSE ELSE r := r_fun (lr, rf_sqrt, real_of (a1)) FI END;
+      BEGIN IF (real_of (a1) < LONG 0.0 | real_on (node) | FALSE) THEN fail (task, "real exception", node, "sqrt of a negative number"); set := FALSE ELSE r := r_fun (lr, FALSE, rf_sqrt, real_of (a1)) FI END;
     PROC hole_exp = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
-      BEGIN r := r_fun (lr, rf_exp, real_of (a1)) END;
+      BEGIN r := r_fun (lr, single_hole (m), rf_exp, real_of (a1)) END;
     PROC hole_ln = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
-      BEGIN IF (real_of (a1) <= LONG 0.0 | real_on (node) | FALSE) THEN fail (task, "real exception", node, "logarithm of a nonpositive number"); set := FALSE ELSE r := r_fun (lr, (variant = 1 | rf_ln | rf_log), real_of (a1)) FI END;
+      BEGIN IF (real_of (a1) <= LONG 0.0 | real_on (node) | FALSE) THEN fail (task, "real exception", node, "logarithm of a nonpositive number"); set := FALSE ELSE r := r_fun (lr, single_hole (m), (variant = 1 | rf_ln | rf_log), real_of (a1)) FI END;
     PROC hole_cos = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
-      BEGIN r := r_fun (lr, CASE variant IN rf_cos, rf_sin, rf_tan, rf_arccos, rf_arcsin, rf_arctan ESAC, real_of (a1)) END;
+      BEGIN r := r_fun (lr, single_hole (m), CASE variant IN rf_cos, rf_sin, rf_tan, rf_arccos, rf_arcsin, rf_arctan ESAC, real_of (a1)) END;
     PROC hole_pi = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN r := (psize > 0 | long_pi |: psize = 0 | LONG 3.141592653589793115997963468544185161590576171875 | long_of_treal (treal_of (long_pi)))   # binary64 pi exactly; the host's for the LONG sizes # END;
     # environment enquiries #
@@ -4194,20 +4194,27 @@ DEF
     PROC r_mul = (BOOL long, LONG REAL x, y) LONG REAL:
       (long | x * y | BEGIN TREAL a = treal_of (x), b = treal_of (y); long_of_treal ((a /= a OR b /= b | nan_left (a, b) | a * b)) END);
     PROC r_div = (BOOL long, LONG REAL x, y) LONG REAL: (long | x / y | long_of_treal (treal_of (x) / treal_of (y)));
-    PROC r_pow = (BOOL long, LONG REAL x, y) LONG REAL:
-      (long | long_pow (x, y) | BEGIN INT st := 0; TREAL r = pow_64 (treal_of (x), treal_of (y), st); long_of_treal (realmath_outcome (r, st)) END);
+    PROC single_hole = (INT m) BOOL: (m > 0 | eff_size (size OF modes[canonical_of (m)]) = -1 | FALSE);   # (X303) a SHORT REAL result: REALMATH's binary32 routine, so that it is rounded once #
+    PROC r_pow = (BOOL long, single, LONG REAL x, y) LONG REAL:
+      (long | long_pow (x, y)
+       | BEGIN INT st := 0; TREAL a = treal_of (x), b = treal_of (y); TREAL r = (single | pow_32 (a, b, st) | pow_64 (a, b, st)); long_of_treal (realmath_outcome (r, st)) END);
     COMMENT the mathematical functions by a code (RR 10.2.3.12): the x87 host's for the LONG sizes, REALMATH (the one implementation,
       WP L2) for binary64; the result check below applies the policy. (ga68 cannot take its intrinsics as routine values: a CASE, not a row) COMMENT
     INT rf_sqrt = 1, rf_exp = 2, rf_ln = 3, rf_log = 4, rf_cos = 5, rf_sin = 6, rf_tan = 7, rf_arccos = 8, rf_arcsin = 9, rf_arctan = 10;
-    PROC r_fun = (BOOL long, INT f, LONG REAL x) LONG REAL:
+    PROC r_fun = (BOOL long, single, INT f, LONG REAL x) LONG REAL:
       IF long THEN
         CASE f IN long_sqrt (x), long_exp (x), long_ln (x), long_log10 (x), long_cos (x), long_sin (x), long_tan (x), long_arccos (x), long_arcsin (x), long_arctan (x) ESAC
       ELSE TREAL v = treal_of (x); INT st := 0;
-           TREAL r = CASE f IN treal_sqrt (v), exp_64 (v, st), ln_64 (v, st), log_64 (v, st), cos_64 (v, st), sin_64 (v, st), tan_64 (v, st), arccos_64 (v, st), arcsin_64 (v, st), arctan_64 (v, st) ESAC;
+           TREAL r =
+             IF single AND f > rf_sqrt   { (a square root rounded to binary64 and then to binary32 is the one rounded once: 53 >= 2 * 24 + 2) }
+             THEN CASE f - 1 IN exp_32 (v, st), ln_32 (v, st), log_32 (v, st), cos_32 (v, st), sin_32 (v, st), tan_32 (v, st), arccos_32 (v, st), arcsin_32 (v, st), arctan_32 (v, st) ESAC
+             ELSE CASE f IN treal_sqrt (v), exp_64 (v, st), ln_64 (v, st), log_64 (v, st), cos_64 (v, st), sin_64 (v, st), tan_64 (v, st), arccos_64 (v, st), arcsin_64 (v, st), arctan_64 (v, st) ESAC
+             FI;
            long_of_treal (realmath_outcome (r, st))
       FI;
-    PROC arctan2 = (BOOL long, LONG REAL y, LONG REAL x) LONG REAL:
-      (long | long_arctan2 (y, x) | BEGIN INT st := 0; TREAL r = arctan2_64 (treal_of (y), treal_of (x), st); long_of_treal (realmath_outcome (r, st)) END);
+    PROC arctan2 = (BOOL long, single, LONG REAL y, LONG REAL x) LONG REAL:
+      (long | long_arctan2 (y, x)
+       | BEGIN INT st := 0; TREAL b = treal_of (y), a = treal_of (x); TREAL r = (single | arctan2_32 (b, a, st) | arctan2_64 (b, a, st)); long_of_treal (realmath_outcome (r, st)) END);
 
     # (X140) the dispatch rows, filled here where the run begins: their routines apply helpers declared after them,
       and a routine value stored before a declaration that it applies would be tested at every call #

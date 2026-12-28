@@ -125,6 +125,30 @@ and never shortcuts what they decide.
 
 The slow path is correct for every argument: the reduction is exact, and the series are Taylor's and that of artanh.
 
+### What no approximation can round
+
+A value in the middle between two neighbouring reals goes to the even one. An approximation, however close, falls to one
+side of it by chance. So the slow path makes such values exactly first.
+
+- **A power of two reals.** `fx_power` finds the exponent `k / 2^j` and takes `j` square roots of the base. Where they end, the
+  power is a product of integers.
+- **`ARG` with a tiny quotient.** The arctangent is less than the quotient by far less than 400 bits show. `fx_quotient`
+  divides exactly and says on which side the value lies.
+
+No other function can yield a middle. The comment at `fx_power` has the reason, and which powers can.
+
+#### The limit
+
+An exact power of more than 4096 bits is left to the approximation, which costs less there. It is no middle: that has at most
+one bit more than its format.
+
+### Short reals are rounded once
+
+`exp`, `**`, `ARG` and the others of a `SHORT REAL` have routines of their own (`exp_32` and its kin), in every engine. A
+result rounded to binary64 first can lie in a middle of binary32 that the true value misses.
+
+The two smallest sizes take the binary64 result. For them that is the same, as trying every argument has shown.
+
 ### The x87 format
 
 - The argument is split exactly into two binary64 words. The fast path serves the high word, and the function's
@@ -342,6 +366,8 @@ The programs are `tests/fp/binary64.a68`, `binary32.a68`, `extended.a68` and `co
 | Check | What it holds |
 |---|---|
 | `make check-math` | the functions against MPFR (`tests/tools/math-check.py`, `tests/math/oracle.c`): random, special and boundary arguments, signed zeros, both paths, three formats |
+| `tests/tools/middles-check.py`, in `make check-fp` | powers and arctangents made to lie in a middle or beside it, worked out in integers; every argument of a `SHORT REAL` that rounding twice would get wrong; what an exact power costs |
+| `tests/math/powers.c`, in `make check-math` | which powers can be a middle: found by trying every power of small formats, and of `SHORT REAL` |
 | `tests/fp/slowconsts.a68` | the constants of the slow path, limb by limb |
 | `tests/fp/slowpath.a68` | results that take the slow path whatever their arguments |
 | `tests/tools/realconsts-check.py`, in `make check-start` | with other formulas, that the constants are the numbers meant |

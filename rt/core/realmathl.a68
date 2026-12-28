@@ -214,10 +214,7 @@ DEF
            LONG REAL w = (lis_inf (x) | (x < lzero | lconstant (fx_mul (pio2_fx, fx_of_treal (1.5)), status) | lconstant (fx_shift (pio2_fx, -1), status)) | lconstant (pio2_fx, status));
            (y < lzero | -w | w)
          ELIF lis_inf (x) THEN (x < lzero | LONG REAL v = lconstant (pi_fx, status); (y < lzero | -v | v) | (y < lzero | -lzero | lzero))
-         ELSE Fx a := atan_fx (fx_div (fx_of_lreal (ABS y), fx_of_lreal (ABS x)));   # the slow path throughout: rare in programs #
-              IF x < lzero THEN a := fx_sub (pi_fx, a) FI;
-              IF y < lzero THEN a := fx_neg (a) FI;
-              rounded (a, status)
+         ELSE Fx a = fx_arctan2 (fx_of_lreal (y), fx_of_lreal (x)); rounded ((y < lzero | fx_neg (a) | a), status)   # the slow path throughout: rare in programs #
          FI
     FI;
   LONG REAL ltwo63 = lldexp (lone, 63);
@@ -237,12 +234,15 @@ DEF
          IF y < lzero THEN status := 3; (lis_odd_integer (y) AND lnegative_zero (x) | -lone | lone)
          ELSE status := 0; (lis_odd_integer (y) | x | lzero) FI   # an exact zero, with x's sign for odd integral y #
     ELIF x < lzero AND NOT lis_integer (y) THEN status := 2; lzero
-    ELSE status := 0; BOOL negate = x < lzero AND lis_odd_integer (y); LONG REAL a = ABS x;
-         Fx l = fx_mul (ln_fx (fx_of_lreal (a)), fx_of_lreal (y));   # y ln |x| exactly enough: the slow path throughout #
+    ELSE status := 0; BOOL negate = x < lzero AND lis_odd_integer (y); Fx a = fx_of_lreal (ABS x), fy = fx_of_lreal (y); Fx e;
+         IF fx_power (a, fy, e) THEN LONG REAL v = rounded (e, status); (negate | -v | v)   # (X303) an exact power first #
+         ELSE
+         Fx l = fx_mul (ln_fx (a), fy);   # y ln |x| exactly enough: the slow path throughout #
          LONG REAL est = lreal_of_fx (l);
          IF est > LONG 11357.0 THEN status := 1; (negate | -lone | lone)
          ELIF est < -LONG 11400.0 THEN status := 4; (negate | -lzero | lzero)
          ELSE LONG REAL v = rounded (exp_fx (l), status); (negate | -v | v) FI
+         FI
     FI;
 
   SKIP

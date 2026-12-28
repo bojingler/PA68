@@ -31,6 +31,9 @@ def pairs(f, n, rnd):
     out = [(bits(a), bits(b)) for a, b in [(1.0, 1.0), (2.0, 0.5), (2.0, 3.0), (-8.0, 1.0 / 3.0), (0.0, -1.0), (-2.0, 3.0), (10.0, -2.0), (1.0, 1e300),
                                             (0.0, 0.0), (-0.0, 1.0), (1.0, -1.0), (3.0, 4.0), (-1.0, -1.0), (1e308, 1e308),
                                             (-0.0, -3.0), (-0.0, -2.0), (0.0, -3.0), (-0.0, 0.0), (0.0, -0.0), (-0.0, -0.0), (-0.0, -1.0), (-0.0, 3.0), (-1.0, -0.0)]]   # the signed zeros
+    least, short = 5e-324, 2.0 ** -149   # (X303) middles of the formats, and quotients whose arctangent lies beside one (tests/tools/middles-check.py makes many)
+    out += [(bits(a), bits(b)) for a, b in ([(4097.0, 2.0), (65 * 2.0 ** -32, 4.0), (841 * 2.0 ** -32, 2.5), (94906267.0, 2.0), (105 * 2.0 ** -64, 8.0), (2505889.0, 2.5), (4294967297.0, 2.0), (3.0, 41.0), (10.0, -310.0), (2.0, -1075.0), (1.5, -1830.0)] if f == "pow"
+                                             else [(3 * least, 2.0), (-7 * least, 2.0), (5 * least, 2.0), (11 * least, 4.0), (3 * short, 2.0), (-7 * short, 2.0), (5 * short, 2.0), (13 * short, 8.0)])]
     while len(out) < n:
         if f == "pow": a = rnd.uniform(0.01, 100.0) if rnd.random() < 0.8 else of_bits(rnd.getrandbits(64)); b = rnd.uniform(-20.0, 20.0) if rnd.random() < 0.8 else float(rnd.randint(-50, 50))
         else: a, b = (rnd.uniform(-10.0, 10.0), rnd.uniform(-10.0, 10.0)) if rnd.random() < 0.8 else (of_bits(rnd.getrandbits(64)), of_bits(rnd.getrandbits(64)))

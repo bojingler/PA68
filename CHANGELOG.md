@@ -7,6 +7,10 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-28
 
+- **X303**: a power of two reals that lies exactly in the middle between two neighbouring values, as `208067.0 ** 3.0` does, could be wrong in
+  its last bit, in every size. So could `ARG` be for results below the normal range, and that of a `SHORT COMPL`, which was rounded
+  twice; the interpreter rounded every function of a `SHORT REAL` twice. Results change there alone, by one unit in the last place. An exact
+  power that took a millisecond takes some microseconds.
 - **X285e**: a check of devices that is asked for configurations by a name that none has ends with an error; it ran nothing and passed.
 - **X308**: through OpenCL an NVIDIA card was given up for the rest of a run now and then, in some three of a hundred runs with many
   short operations and loops, though nothing had failed: the driver had still called a command "submitted" behind which another had

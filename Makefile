@@ -751,6 +751,10 @@ check-fp: runtime $(S0)/pa68run
 > for e in pa68crun pa68nrun; do python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68 --opt" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/fp/union_long_bits.a68 --jobs 1 --timeout 600 || exit 1; done
 > python3 tests/tools/run-check.py --engine $(S0)/pa68run --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/fp/binary64.a68 tests/fp/binary32.a68 tests/fp/conversions.a68 tests/fp/slowconsts.a68 --jobs 8 --timeout 600
 > python3 tests/tools/nanrule-check.py --compiler "$(S0)/pa68c --standard rt/prelude/standard.a68"
+# (X303) powers and arctangents that lie in the middle between two values, or beside it, in every size, and what an exact power costs
+> python3 tests/tools/middles-check.py --engine "native=$(S0)/pa68nrun --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" --again 200 --seconds 5
+> python3 tests/tools/middles-check.py --engine "C=$(S0)/pa68crun --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68"
+> python3 tests/tools/middles-check.py --engine "interpreter=$(S0)/pa68run --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" --formats 24,53
 # the extension libraries (doc/libraries.md) and the modules found by their names (X22, spec/modules.md 6): the library
 # tests name no library file; tests/mod has modules beside a program, in a directory of -I and of PA68_LIB, a Markdown
 # module, a missing one and a cycle; the three engines against shared goldens
@@ -923,6 +927,7 @@ check-lib: runtime $(S0)/pa68run $(S0)/pa68restyle
 # the determinism suite under the stage-1 reference engine (compiled by PA/68: the x87 host): the one configuration of
 # Foundation 10.7 that stage 0 cannot represent (on demand: builds stage 1)
 check-fp-stage1: stage1 $(FFI_LIBS)
+> python3 tests/tools/middles-check.py --engine "interpreter=$(S1)/pa68run --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68"
 > python3 tests/tools/random-check.py --library --engine "$(S1)/pa68run --standard rt/prelude/standard.a68" --long
 > python3 tests/tools/libs-check.py --build $(S1) --stage1 --flags "$(FFI_FLAGS)" --workers 1,4 --jobs 20 $(LIBS_TESTS)
 # (X267) a fault in a C function under the interpreter and the session that PA/68 built, whose runtime has handlers of its own
@@ -2438,7 +2443,11 @@ MPFR_LIBS   ?= /usr/lib/x86_64-linux-gnu/libmpfr.so.6 /usr/lib/x86_64-linux-gnu/
 MATH_PRELUDES := --check=no-real --standard rt/prelude/standard.a68 --standard rt/prelude/ga68compat.a68 --prelude src/sysio/platform_pa68.a68 --prelude rt/core/bignum.a68 --prelude rt/core/realmath.a68 --prelude rt/core/realmathl.a68
 $(RT)/oracle: tests/math/oracle.c | $(RT)
 > $(CC) $(MPFR_CFLAGS) $< $(MPFR_LIBS) -lm -o $@
-check-math: $(RT)/oracle runtime
+# (X303) which powers end within a format's bits and one more: every pair of small formats, and SHORT REAL (a minute on eight processors)
+$(RT)/powers: tests/math/powers.c | $(RT)
+> $(CC) -O2 -fopenmp $(MPFR_CFLAGS) $< $(MPFR_LIBS) -lm -o $@
+check-math: $(RT)/oracle $(RT)/powers runtime
+> $(RT)/powers toy 5 6 && $(RT)/powers toy 6 5 && $(RT)/powers short
 > python3 tests/tools/math-check.py --oracle $(RT)/oracle --engine $(S0)/pa68nrun --preludes "$(MATH_PRELUDES)" --count 300 --seed 1
 > python3 tests/tools/math-check.py --oracle $(RT)/oracle --engine $(S0)/pa68nrun --preludes "$(MATH_PRELUDES)" --count 200 --format 32 --seed 2
 > python3 tests/tools/math-check.py --oracle $(RT)/oracle --engine $(S0)/pa68nrun --preludes "$(MATH_PRELUDES)" --count 60 --slow --seed 3
