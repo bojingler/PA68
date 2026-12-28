@@ -78,15 +78,15 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 - **X280a**: a `DPAR` where a matrix is required builds it: `[, ] INT m = DPAR ((1, 2), (3, 4))` was taken and gave
   wrong values, other ones on every engine. The rows of the units are composed as those of a display are, with its check
   of their bounds. `DPAR FOR`, which yields a row of one dimension by the specification, is refused there (`E-EFF-7`).
-- **V11a**: a list of devices (`--vec`, `PA68_VEC`) has no word `any` any more, and the selector `:hmm`, of a list or an amount, is
+- **V11a** `4795fac`: a list of devices (`--vec`, `PA68_VEC`) has no word `any` any more, and the selector `:hmm`, of a list or an amount, is
   refused. Both were accepted and did nothing. `:hmm` is no device's name either: the word is reserved.
-- **X282b**: the tests and the documents for Amendment 9. The compiler did what it says already; every item of the two
+- **X282b** `f70152f`: the tests and the documents for Amendment 9. The compiler did what it says already; every item of the two
   new test lists has its test. The generators write the clause after `ASYNC` in every form, and operators in up to three
   ranges against a model of the three steps.
-- **X282a**: Amendment 9 of the Foundation, the owner's text: the clause after `ASYNC` is any enclosed clause and the whole of
+- **X282a** `d066196`: Amendment 9 of the Foundation, the owner's text: the clause after `ASYNC` is any enclosed clause and the whole of
   it the body, the brackets of `DPAR` may be `BEGIN` and `END`, a unit that is rowed is in a strong position of the
   elements' mode, and the operator of a formula is found in three steps where a position may qualify an operand.
-- **X273b**: a `DPAR FOR` of a few long iterations runs them side by side from the beginning. The first one ran alone until
+- **X273b** `5fad827`: a `DPAR FOR` of a few long iterations runs them side by side from the beginning. The first one ran alone until
   now, because the loop's creator measures it before it cuts the rest: two iterations of 0.8 s took 1.7 s on sixteen
   processors, and take 0.9 s. The same holds for a long iteration in the middle of a loop. A loop
   of two short iterations takes 140 instructions more, 220 in a program that has no workers yet: a twentieth.
@@ -94,23 +94,23 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   system gives to a process of one thread only (`unshare`) is asked for before that.
   A program may fork at any moment. Beside workers that are there, the child is a program with one worker, and ends with
   a message where it needs a thread of its parent's; it used to wait for good.
-- **X273a**: a `DPAR FOR` with a failing iteration no longer waits for good, as it seldom did with several workers
+- **X273a** `525e889`: a `DPAR FOR` with a failing iteration no longer waits for good, as it seldom did with several workers
   where later iterations run until the failure cancels them: a part split from a chunk could hide the chunks before it
   from the join, or be left in the queue with every worker busy in what only its failure would end. The join
   looks for the least of all now, and the chunk's own worker runs what nobody has begun. A chunk is split only
   where none of its loop's waits to be taken: a loop of a million cheap iterations takes 3.6 ms for 6.1 at 128 workers.
   And a worker that sleeps at a join or an `AWAIT` above a loop is woken while chunks of it are queued.
-- **X278**: two threads of a program that fork at the same moment no longer leave the allocator locked for good: each
+- **X278** `8fc932f`: two threads of a program that fork at the same moment no longer leave the allocator locked for good: each
   held the lock through one word that both wrote.
-- **X281**: the end of a launch is seen a sixty-fourth of its length late on the average, instead of up to a half: whoever waits
+- **X281** `45f3256`: the end of a launch is seen a sixty-fourth of its length late on the average, instead of up to a half: whoever waits
   naps for a 32nd of what it has waited so far, not twice as long each time, and the timer's slack is off meanwhile. The looks
   that follow each other at the beginning last a sixth as long, which many waiting tasks at once paid with processors.
-- **V9b**: a long `DPAR FOR` loop is divided among several devices where they have it done sooner together than the best
+- **V9b** `892b7bb`: a long `DPAR FOR` loop is divided among several devices where they have it done sooner together than the best
   of them alone: contiguous parts, cut so that all end together by the model, each a loop by copies with the captured
   rows whole. Two CUDA devices, or one of CUDA's and one of OpenCL's, share a loop so. What a part does not deliver is
   the host's. `PA68_VEC_TUNE=loops=whole` leaves a loop to one device. And a loop that every device declines
   pays a tenth of what the question cost.
-- **V9e**: the result of an operation or a loop on a device with shared memory gets its block as it lies. Every used block
+- **V9e** `d3bccfa`: the result of an operation or a loop on a device with shared memory gets its block as it lies. Every used block
   was cleared by the host first, which brought its pages home, and they were moved to the device again to be written over.
   Pages that lie at home go there without their contents, by one call of CUDA's driver that `pa68devices` has proven for
   the device and the driver. A freed block with a mapping of its own is kept for the next of its size.
