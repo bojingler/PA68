@@ -96,9 +96,9 @@ BEGIN
     END;
   { a row of the mode of a transput list, spliced into a list where it stands among the values: none of its elements, and the
     list is as long as its other values }
-  PROC length = ([] SIMPLOUT list) INT: ELEMS list;
+  PROC length = ([] Simplout list) INT: ELEMS list;
   PROC spliced = VOID:
-    BEGIN [lo : hi] SIMPLIN names; [lo : hi] SIMPLOUT list; REF [] SIMPLOUT kept = HEAP [lo : hi] SIMPLOUT;
+    BEGIN [lo : hi] Simplin names; [lo : hi] Simplout list; REF [] Simplout kept = HEAP [lo : hi] Simplout;
           print (("[", list, "] [", kept, "] [", list, 7, list, "] ", whole (length ((list, 7, kept, "a", list)), 0), " ", whole (length (list), 0)));
           read ((names, names)); put (stand_out, (" ", list, "."))
     END;
@@ -115,6 +115,18 @@ BEGIN
           associate (f, book); put (f, ("ab", 12)); close (f);
           print (("[", book, "] ", whole (LWB book, 0), ":", whole (UPB book, 0)))
     END;
+  { the modes of a transput list (RR 10.3.2.2.a, b), which the standard environment keeps hidden, as the Report does }
+  MODE Simplout = UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT,
+                         SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL,
+                         SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS,
+                         SHORT SHORT SHORT COMPL, SHORT SHORT COMPL, SHORT COMPL, COMPL, LONG COMPL, LONG LONG COMPL, BOOL,
+                         CHAR, [] CHAR, PROC (REF FILE) VOID);
+  MODE Simplin = UNION (REF SHORT SHORT SHORT INT, REF SHORT SHORT INT, REF SHORT INT, REF INT, REF LONG INT,
+                        REF LONG LONG INT, REF SHORT SHORT SHORT REAL, REF SHORT SHORT REAL, REF SHORT REAL, REF REAL,
+                        REF LONG REAL, REF LONG LONG REAL, REF SHORT SHORT SHORT BITS, REF SHORT SHORT BITS, REF SHORT BITS,
+                        REF BITS, REF LONG BITS, REF LONG LONG BITS, REF SHORT SHORT SHORT COMPL, REF SHORT SHORT COMPL,
+                        REF SHORT COMPL, REF COMPL, REF LONG COMPL, REF LONG LONG COMPL, REF BOOL, REF CHAR, REF [] CHAR,
+                        REF STRING, PROC (REF FILE) VOID);
   print (("begun", newline));
   CASE which IN
     local, heap, chars, second, first, both, assign, assign_longer, assign_plain, flex, ghost, text, written, loops, handed, stow,

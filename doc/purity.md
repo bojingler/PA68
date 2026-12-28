@@ -67,6 +67,14 @@ Operators of the same mode stand in one line.
 
 You may write blanks in a name in the place of underscores.
 
+### The unions in the tables
+
+`NUMBER` is the union of the integers and the reals of every size, which `whole`, `fixed` and `float` take. A program may
+write it, as in `PURE PROC (NUMBER, INT) STRING text = whole`.
+
+`SIMPLOUT` and `SIMPLIN` are the values that are written and the names that are read into. The Report hides them (RR
+10.3.2.2.a, b), and so does PA/68: a program that wants one declares it.
+
 ## The standard prelude
 
 ### Routines that are not allowed
@@ -154,7 +162,6 @@ All of them: synchronization (RR 10.2.4).
 | `L_arctan` | `(L REAL x) L REAL` | `SHORT SHORT SHORT` to `LONG LONG` | mathematical function |
 | `L_next_random` | `(REF L INT a) L REAL` | `SHORT SHORT SHORT` to `LONG LONG` | the step of the generator (RR 10.2.3.12.k: its REF INT is the caller's name) |
 | `L_bytes_pack` | `(STRING a) L BYTES` | `SHORT SHORT` to `LONG LONG` | packing |
-| `compl_parts` | `(COMPL z) [] REAL` | - | complex parts |
 | `whole` | `(NUMBER v, INT width) STRING` | - | conversion (RR 10.3.2.1) |
 | `fixed` | `(NUMBER v, INT width, after) STRING` | - | conversion |
 | `float` | `(NUMBER v, INT width, after, exp) STRING` | - | conversion |
@@ -381,7 +388,7 @@ The library's pure routines apply these. A program that names one is refused wit
 
 ## How the tables are made
 
-`make classification` runs `rt/prelude/gen_classification.py`. It reads the preludes, 1718 declarations, and
+`make classification` runs `rt/prelude/gen_classification.py`. It reads the preludes, 1717 declarations, and
 writes this document and `src/sema/primitives.a68`, the table that the effects pass reads.
 
 A routine that the script does not know stops it. Whoever adds a routine to a prelude says there to which class it

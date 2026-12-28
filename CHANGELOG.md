@@ -7,6 +7,10 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-28
 
+- **X280e**: a program no longer sees three names of the standard prelude: `SIMPLOUT` and `SIMPLIN`, which the Report
+  hides, and `compl_parts`, a helper of ours. A program that wants such a union declares it. `NUMBER`, the union that
+  `whole`, `fixed` and `float` take, is hidden in the Report too and stays: the specification writes the mode of `whole`
+  with it, and the manifest names it as an extension.
 - **X280d**: forms that no text of the language has, and that the compiler took, are refused: `LONG SHORT INT`
   (`E-SYN-101`); specified units behind `THEN` (`E-SYN-102`); a conformity clause behind the `OUSE` of a case clause and
   the reverse (`E-MODE-150`); `[ : 3] INT` (`E-SYN-28`); `a[2 @ 5]` (`E-SYN-20`); a call in brackets, `f[3]`

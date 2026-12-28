@@ -4,8 +4,19 @@ COMMENT every_size - what is put is got: every mode that the lists of transput t
   between them.  The values are the ends of each integral and bits size and reals with digits that need their size; the
   expected digits are worked out apart from any engine COMMENT
 BEGIN
+  MODE Simplout = UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT,
+                         SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL,
+                         SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS,
+                         SHORT SHORT SHORT COMPL, SHORT SHORT COMPL, SHORT COMPL, COMPL, LONG COMPL, LONG LONG COMPL, BOOL,
+                         CHAR, [] CHAR, PROC (REF FILE) VOID);
+  MODE Simplin = UNION (REF SHORT SHORT SHORT INT, REF SHORT SHORT INT, REF SHORT INT, REF INT, REF LONG INT,
+                        REF LONG LONG INT, REF SHORT SHORT SHORT REAL, REF SHORT SHORT REAL, REF SHORT REAL, REF REAL,
+                        REF LONG REAL, REF LONG LONG REAL, REF SHORT SHORT SHORT BITS, REF SHORT SHORT BITS, REF SHORT BITS,
+                        REF BITS, REF LONG BITS, REF LONG LONG BITS, REF SHORT SHORT SHORT COMPL, REF SHORT SHORT COMPL,
+                        REF SHORT COMPL, REF COMPL, REF LONG COMPL, REF LONG LONG COMPL, REF BOOL, REF CHAR, REF [] CHAR,
+                        REF STRING, PROC (REF FILE) VOID);
   INT trips := 0, good := 0;
-  PROC trip = (STRING name, SIMPLOUT value, SIMPLIN into, PROC VOID clear, PROC BOOL same, FORMAT fmt) VOID:
+  PROC trip = (STRING name, Simplout value, Simplin into, PROC VOID clear, PROC BOOL same, FORMAT fmt) VOID:
     BEGIN
       STRING text, pictured; BOOL plain, formatted, binary;
       FILE f; associate (f, text); put (f, (value, newline)); reset (f); clear; get (f, into); plain := same; close (f);

@@ -116,7 +116,7 @@ def classify_operator(sym, sig):
     return True, "arithmetic, comparison or combined assignation (RR 10.2.3)"
 
 # modes of the prelude that have no name in a program, by their fields (conversion keys, RR 10.3.1.2.d)
-HIDDEN = {"Pa68Book": "STRUCT (INT pa68_record)", "Pa68Conv": "STRUCT (INT pa68_key)"}
+HIDDEN = {"Pa68Book": "STRUCT (INT pa68_record)", "Pa68Conv": "STRUCT (INT pa68_key)"}   # (and SIMPLOUT, SIMPLIN, from the prelude's text: X280e) #
 def mode_cast(mode):
     """a value of the mode for the generated test calls: a cast of SKIP"""
     for name, fields in HIDDEN.items(): mode = re.sub(rf"\b{name}\b", fields, mode)
@@ -145,7 +145,7 @@ def main():
     # (tests/tools/purity-check.py compares them with the committed ones: a check writes nothing into the sources)
     out_root = sys.argv[sys.argv.index("--out") + 1] if "--out" in sys.argv else root
     for d in ("doc", os.path.join("src", "sema")): os.makedirs(os.path.join(out_root, d), exist_ok=True)
-    std = open(os.path.join(here, "standard.a68")).read(); gnu = open(os.path.join(here, "ga68compat.a68")).read()
+    std = open(os.path.join(here, "standard.a68")).read(); HIDDEN.update(re.findall(r"^  MODE (\w+) = (UNION \(.*\));$", std, re.M)); gnu = open(os.path.join(here, "ga68compat.a68")).read()
     for f in ("transput.a68", "formats.a68", "binary.a68"):
         for name, _ in declarations(open(os.path.join(here, f)).read(), "PUB PROC"): TRANSPUT_NAMES.add(folded(name))
     rows = []   # (section, kind, name, signature, eligible, class)
@@ -225,7 +225,15 @@ The column of sizes says from which to which size of `L` there is such a declara
 
 Operators of the same mode stand in one line.
 
-You may write blanks in a name in the place of underscores."""]
+You may write blanks in a name in the place of underscores.
+
+### The unions in the tables
+
+`NUMBER` is the union of the integers and the reals of every size, which `whole`, `fixed` and `float` take. A program may
+write it, as in `PURE PROC (NUMBER, INT) STRING text = whole`.
+
+`SIMPLOUT` and `SIMPLIN` are the values that are written and the names that are read into. The Report hides them (RR
+10.3.2.2.a, b), and so does PA/68: a program that wants one declares it."""]
     # a family of declarations that differ in one size is one line
     SIZE = re.compile(r"\b((?:(?:LONG|SHORT) )*)(INT|REAL|COMPL|BITS|BYTES)\b")
     def steps(size): return size.split().count("LONG") - size.split().count("SHORT")

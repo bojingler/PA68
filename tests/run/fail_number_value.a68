@@ -1,0 +1,7 @@
+COMMENT fail_number_value - (X280) the example of Foundation 6.3: whole is qualified where its own modes are required, and nowhere else: no parameter is
+  coerced to make two routine modes agree COMMENT
+BEGIN
+  PURE PROC (NUMBER, INT) STRING wn = whole;
+  PURE PROC (INT, INT) STRING wi = whole;
+  print ((wn (17, 0), wi (17, 0)))
+END

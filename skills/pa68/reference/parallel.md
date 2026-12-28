@@ -261,8 +261,9 @@ a routine's result, and there also in parentheses, in a cast and as any part of 
 routine may call, where the mode has exactly the routine's own parameters and result: `map_real (a, sqrt)`,
 `[] PURE PROC (REAL) REAL fs = (sqrt, exp, ln)`. Nothing else becomes pure (`E-MODE-3`): not a second name
 (`PROC (REAL) REAL s = sqrt`, then `s`), not `random` or a transput routine, not `whole` where a
-`PURE PROC (INT, INT) STRING` is required, because `whole` takes a union of all numbers: write
-`(INT n, width) STRING: whole (n, width)`. `PURE PROC f = sqrt` without the declarer is `E-MODE-3` too.
+`PURE PROC (INT, INT) STRING` is required, because `whole` takes a `NUMBER`, the union of all numbers: its mode is
+`PURE PROC (NUMBER, INT) STRING`, and for integers alone write `(INT n, width) STRING: whole (n, width)`.
+`PURE PROC f = sqrt` without the declarer is `E-MODE-3` too.
 
 ```algol68 program
 ACCESS PARALLEL

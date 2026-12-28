@@ -1,0 +1,12 @@
+COMMENT number_provided - (X280) NUMBER is the union of the integers and the reals of every size that whole, fixed and float take (RR
+  10.3.2.1.a).  The Report hides it; the standard environment provides the indication, which Foundation 6.3 allows and its example uses:
+  whole is qualified for the mode with NUMBER, a routine of the program takes a NUMBER, and an indication of the program's own hides it COMMENT
+BEGIN
+  PURE PROC (NUMBER, INT) STRING wn = whole;
+  PURE PROC (INT, INT) STRING ww = (INT x, width) STRING: whole (x, width);
+  print ((wn (17, 0), " ", wn (2.5, 0), " ", wn (SHORT SHORT 7, 0), " ", ww (18, 0), new_line));
+  PROC kind = (NUMBER v) STRING: CASE v IN (INT): "INT", (REAL): "REAL", (SHORT REAL): "SHORT REAL" OUT "another size" ESAC;
+  print ((kind (1), ", ", kind (1.5), ", ", kind (SHORT 1.5), ", ", kind (SHORT 1), new_line));
+  BEGIN MODE NUMBER = STRUCT (INT value, STRING name); NUMBER two = (2, "two"); print ((name OF two, " ", whole (value OF two, 0), new_line)) END;
+  BEGIN PRIO NUMBER = 6; OP NUMBER = (INT a, b) INT: 10 * a + b; print ((whole (4 NUMBER 2, 0), new_line)) END
+END

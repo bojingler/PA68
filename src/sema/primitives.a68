@@ -6,8 +6,8 @@ COMMENT PRIMITIVES - the deterministic primitive set (Foundation 5.12.1, 9.3): t
 MODULE PRIMITIVES =
 DEF
 
-  [] STRING eligible_names = ("arccos", "arcsin", "arctan", "assert", "bitspack", "bytespack", "charinstring", "complparts", "cos",
-                              "exp", "fixed", "float", "ln", "log", "longarccos", "longarcsin", "longarctan", "longbitspack",
+  [] STRING eligible_names = ("arccos", "arcsin", "arctan", "assert", "bitspack", "bytespack", "charinstring", "cos", "exp",
+                              "fixed", "float", "ln", "log", "longarccos", "longarcsin", "longarctan", "longbitspack",
                               "longbytespack", "longcos", "longexp", "longln", "longlog", "longlongarccos", "longlongarcsin",
                               "longlongarctan", "longlongbitspack", "longlongbytespack", "longlongcos", "longlongexp",
                               "longlongln", "longlonglog", "longlongnextrandom", "longlongsin", "longlongsqrt", "longlongtan",

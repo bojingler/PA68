@@ -1934,6 +1934,7 @@ The text of the Foundation stands as it is. The tests are `tests/effects/rejecte
 |---|---|---|
 | RR 10.3.2.2.c, 10.3.3.2.a a real that is read | `string to l real`: the digits scaled by a power of ten | the correctly rounded value (below) |
 | RR 10.3.5.1.a, 10.3.5.2.a a bits value under a bits pattern | through the integer of the size, which has no value for bits whose first bit is set | every value of the size is written and read; digits that denote more bits than the size has are a value error (`doc/transput/values.md`, "Bits values") |
+| RR 10.3.2.1.a the union `number` | hidden from programs | provided under the indication `NUMBER` (below) |
 | RR 10.3.6 binary transput of a text that was read in | the characters of a book; how a text outside becomes one is left open | the characters 10 and 12 end lines and pages of the book, and are characters for binary input and output (`doc/transput/values.md`, "Bytes that end a line or a page") |
 | RR 10.3.2.1.g, 10.3.5.1.a a real written under a picture | `standardize` scales the number by powers of ten in its own arithmetic; `subfixed` adds half a unit in binary | the digits of the exact value (below) |
 | RR 10.3.1.3 an event routine that yields true | below | asked again only where it changed the state of the file (below) |
@@ -1942,6 +1943,16 @@ The text of the Foundation stands as it is. The tests are `tests/effects/rejecte
 | RR 10.3.1.5.i the logical end of a text whose last line has no newline, read as a stream | in that line, behind its last character | behind that line, as if it had its newline; for a format in the line (below) |
 | RR 10.3.1.4 a file on the stand back channel | the Report's book, kept when the file is closed | a book in memory that lies in the file its identification names (below) |
 | RR 10.3.1.6 `backspace`, `set char number` | the Report's book | in every kind of book; on an output stream in the line that is being written (below) |
+
+#### The mode `NUMBER`
+
+The standard environment provides `NUMBER`, the union of the integers and the reals of every size. `whole`, `fixed` and
+`float` take it, and it stands in their modes where one of them is a value (Foundation §6.3).
+
+It is an extension of PA/68's. A program's own declaration of the word hides it, as it hides any indication of the standard
+environment (`tests/run/number_provided.a68`).
+
+`simplout` and `simplin` (RR 10.3.2.2.a, b) are hidden, as in the Report.
 
 #### A real that is read
 

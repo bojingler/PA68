@@ -6,7 +6,9 @@ COMMENT complread - reads the complex numbers and the short reals that tests/too
 BEGIN
   INT errors := 0; on_value_error (stand_in, (REF FILE f) BOOL: (errors +:= 1; TRUE));
   PROC show = (LONG REAL re, im) VOID: BEGIN print ((float (re, 31, 20, 5), " ", float (im, 31, 20, 5), " ", whole (errors, 0), newline)); errors := 0 END;
-  PROC in = (SIMPLIN name, BOOL pictured) VOID:
+  MODE Part = UNION (REF SHORT SHORT SHORT COMPL, REF SHORT SHORT COMPL, REF SHORT COMPL, REF COMPL, REF LONG COMPL, REF LONG LONG COMPL,
+                     REF SHORT SHORT SHORT REAL, REF SHORT SHORT REAL, REF SHORT REAL, REF REAL, REF LONG REAL, REF LONG LONG REAL);
+  PROC in = (Part name, BOOL pictured) VOID:
     IF pictured THEN readf (($ +d.40de+4d x i x +d.40de+4d $, name)); read (newline) ELSE read ((name, newline)) FI;
   PROC complex = (BOOL pictured) VOID:
     BEGIN INT size; read ((size, space));

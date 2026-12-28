@@ -446,7 +446,7 @@ be one, with exactly the routine's own parameters and result (§6.3).
 |---|---|---|---|---|
 | Y1 | "`sqrt` where a `PURE PROC (REAL) REAL` is required, as an actual parameter, as the source of an identity declaration, of a variable declaration and of an assignation" | `tests/run/std_positions.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped` | ref aot jit opt |
 | Y2 | "as a unit of a row display and as the result of a routine, where a call of the value yields what a call of `sqrt` yields": and of the other functions of RR 10.2.3.12 | `tests/run/std_positions.a68`, `tests/lib/map_standard.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped`, `check-lib` | ref aot jit opt |
-| Y3 | "`whole` where a `PURE PROC` mode with exactly its parameter and result modes is required": with the prelude's indication for the union and with one of the program's own | `tests/run/std_positions.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped` | ref aot jit opt |
+| Y3 | "`whole` where a `PURE PROC` mode with exactly its parameter and result modes is required": with the prelude's indication for the union and with one of the program's own | `tests/run/number_provided.a68`, `tests/run/std_positions.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped` | ref aot jit opt |
 | Y4 | "`sqrt` so qualified inside a deterministic body and inside a pure routine text, without `E-CAP-1`" | `tests/run/std_positions.a68`, `tests/lib/map_standard.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped`, `check-lib` | ref aot jit opt |
 
 ### What is rejected

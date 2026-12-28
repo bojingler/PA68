@@ -17,8 +17,8 @@ ints = [f"{L}INT" for L, _ in SIZES]; reals = [f"{L}REAL" for L, _ in SIZES]
 bitss = [f"{L}BITS" for L, _ in SIZES]
 p("  PUB MODE NUMBER = UNION (" + ", ".join(ints + reals) + ");")
 compls = [f"{L}COMPL" for L, _ in SIZES]
-p("  PUB MODE SIMPLOUT = UNION (" + ", ".join(ints + reals + bitss + compls) + ", BOOL, CHAR, [] CHAR, PROC (REF FILE) VOID);")
-p("  PUB MODE SIMPLIN = UNION (" + ", ".join("REF " + m for m in ints + reals + bitss + compls) + ", REF BOOL, REF CHAR, REF [] CHAR, REF STRING, PROC (REF FILE) VOID);")
+p("  MODE SIMPLOUT = UNION (" + ", ".join(ints + reals + bitss + compls) + ", BOOL, CHAR, [] CHAR, PROC (REF FILE) VOID);")
+p("  MODE SIMPLIN = UNION (" + ", ".join("REF " + m for m in ints + reals + bitss + compls) + ", REF BOOL, REF CHAR, REF [] CHAR, REF STRING, PROC (REF FILE) VOID);")
 p()
 p("  # ---- the fixed-width names of the ladder (manifest 2, decision D29; foreign interface 3.3): the same modes ---- #")
 p("  PUB MODE INT8 = SHORT SHORT SHORT INT, INT16 = SHORT SHORT INT, INT32 = SHORT INT, INT64 = INT, INT128 = LONG INT,")
@@ -220,7 +220,7 @@ for n, (L, l) in enumerate(BYTES):
     if n > 0:
         P, pl = BYTES[n - 1]
         p(f'  PUB OP LENG = ({P}BYTES a) {B}: {l}bytes pack (a), SHORTEN = ({B} a) {P}BYTES: {pl}bytes pack (STRING (a)[: {pl}bytes width]);')
-p('  PUB PROC compl parts = (COMPL z) [] REAL: (re OF z, im OF z);   # also makes the selectors re and im known #')
+p('  PROC compl parts = (COMPL z) [] REAL: (re OF z, im OF z);   # also makes the selectors re and im known #')
 p("  # semaphores (RR 10.2.4) #")
 p('  PUB OP LEVEL = (INT a) SEMA: NEST PA68 "sema level", LEVEL = (SEMA s) INT: NEST PA68 "sema value", UP = (SEMA s) VOID: NEST PA68 "sema up", DOWN = (SEMA s) VOID: NEST PA68 "sema down";')
 p("  # around the call of a C function that may wait (NEST BLOCKING C, spec/foreign_interface.md 5.3): the compiler writes the two calls #")

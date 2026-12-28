@@ -1,0 +1,7 @@
+COMMENT fail_hidden_names - (X280) the unions of the values that are written and of the names that are read into are hidden in the Report (RR 10.3.2.2.a,
+  b) and here, and so is a helper of the prelude, compl parts: a program saw all three.  A program may have the names for its own COMMENT
+BEGIN
+  PROC show = ([] SIMPLOUT list) VOID: SKIP; PROC take = (INT k, SIMPLIN name) VOID: SKIP;
+  print (compl_parts (1.0 I 2.0));
+  BEGIN MODE SIMPLOUT = UNION (INT, CHAR), SIMPLIN = REF INT; INT compl_parts := 3; SIMPLOUT v := compl_parts; SIMPLIN n = compl_parts; n := 4 END
+END
