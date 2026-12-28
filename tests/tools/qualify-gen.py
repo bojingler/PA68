@@ -322,10 +322,14 @@ def case_row_primary(g):
     if "E-MODE-112" in v.codes: v.codes.discard("E-PURE-1"); v.extra.add("E-PURE-1")
     return f"show ({t.text}[1] (9.0))", v, live(t).value
 def case_source(g):
-    """the source of a PURE OP declaration with its plan is a routine text itself (6.3): nothing else is qualified there"""
+    """the source of a PURE OP declaration with its plan is a routine text itself (6.3): nothing else is qualified there, and nothing
+    else stands there (X280): E-MODE-152 where the coercer has not refused something inside already"""
     t = g.tree("r", g.rng.choice((0, 0, 1, 2)), False); v = Verdict()
     if undefined(t): return None
     q = strong_codes(t, pure("r"), v, False, barred=True); q |= inside(t, v, False); finish(t, q, v, False)
+    if not (isinstance(t, Leaf) and t.kind == "text"):
+        v.extra.add("E-MODE-152")
+        if not any(c.startswith("E-MODE-") for c in v.codes): v.codes.add("E-MODE-152")
     return f"PURE OP (REAL) REAL WH = {t.text}; show (WH 9.0)", v, live(t).value
 def case_abbreviated(g):
     """PURE PROC f = a routine text, and nothing else becomes pure there"""

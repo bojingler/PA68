@@ -1,0 +1,89 @@
+4:1 BEGIN |BEGIN|
+5:3 GO |GO|
+6:5 TO |TO|
+6:8 tag |l| =l
+6:9 ; |;|
+6:17 GO |GO|
+6:20 TO |TO|
+6:29 tag |l| =l
+6:30 ; |;|
+6:32 GOTO |GOTO|
+6:43 tag |l| =l
+6:44 ; |;|
+6:46 FOR |FOR|
+6:50 tag |i| =i
+6:52 TO |TO|
+6:55 int |2| =2
+6:57 DO |DO|
+6:60 SKIP |SKIP|
+6:65 OD |OD|
+6:67 ; |;|
+7:3 LONG |LONG|
+8:3 INT |INT|
+8:7 tag |k| =k
+8:9 = |=| ==
+8:11 LONG |LONG|
+8:16 int |3| =3
+8:17 ; |;|
+8:25 SHORT |SHORT|
+8:31 INT |INT|
+8:41 tag |m| =m
+8:43 = |=| ==
+8:51 SHORT |SHORT|
+8:57 bits |2r101| =2r101
+8:62 ; |;|
+8:64 LONG |LONG|
+8:69 LONG |LONG|
+8:74 REAL |REAL|
+8:79 tag |x| =x
+8:81 = |=| ==
+8:83 LONG |LONG|
+8:88 LONG |LONG|
+8:93 real |1.0| =1.0
+8:102 ; |;|
+9:3 tag |l| =l
+9:4 : |:|
+9:6 GO |GO|
+9:15 TO |TO|
+9:18 tag |l| =l
+9:19 ; |;|
+9:21 GO |GO|
+9:30 TO |TO|
+9:33 tag |l| =l
+9:34 ; |;|
+9:36 GO |GO|
+9:57 TO |TO|
+9:60 tag |l| =l
+9:61 ; |;|
+9:63 GO |GO|
+9:66 pragmat |PR nothing PR| =nothing
+9:80 TO |TO|
+9:83 tag |l| =l
+9:84 ; |;|
+9:86 GO |GO|
+10:5 TO |TO|
+10:8 tag |l| =l
+10:9 ; |;|
+10:11 GO |GO|
+10:20 pragmat |PR nothing PR| =nothing
+11:3 TO |TO|
+11:6 tag |l| =l
+11:7 ; |;|
+12:3 LONG |LONG|
+12:14 INT |INT|
+12:18 tag |k| =k
+12:20 = |=| ==
+12:22 SHORT |SHORT|
+12:34 int |3| =3
+12:35 ; |;|
+12:37 LONG |LONG|
+12:42 LONG |LONG|
+12:55 LONG |LONG|
+12:66 INT |INT|
+12:70 tag |m| =m
+12:72 = |=| ==
+12:74 SHORT |SHORT|
+12:80 pragmat |PR nothing PR| =nothing
+12:94 bits |2r101| =2r101
+13:1 END |END|
+14:1 eof

@@ -269,6 +269,17 @@ still held is lost.
 A hole marked `PURE` (`NEST PURE C "name"`) is the programmer's word that the C function is pure. No compiler can check
 it. PA/68 writes down wherever it took that word.
 
+### A pure operator over a C function
+
+The source of a `PURE OP` is a routine text, never the hole itself (`E-MODE-152`). The text calls the function:
+
+```algol68 fragment
+PURE PROC (REAL) REAL c_floor = NEST PURE C "floor";
+PURE OP (REAL) REAL FLOOR = (REAL x) REAL: c_floor (x)
+```
+
+An operator that is not `PURE` takes the hole: `OP (REAL) REAL FLOOR = NEST C "floor"`.
+
 ### In the interface of a module
 
 The interface of a module compiled by itself has a line for every pure routine and operator that it describes. Every

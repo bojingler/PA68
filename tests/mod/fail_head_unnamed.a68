@@ -1,0 +1,10 @@
+COMMENT fail_head_unnamed - (X280) an access clause names its modules (spec/modules.md 2.1): a head without a name, before DEF or behind a comma,
+  and an access clause of a program so, were taken for a list without the entry COMMENT
+BEGIN
+  MODULE Ground = DEF PUB INT gv = 5 FED;
+  MODULE First = ACCESS DEF PUB INT fv = 1 FED;
+  MODULE Second = ACCESS Ground, DEF PUB INT sv = gv FED;
+  MODULE Third = ACCESS PUB DEF PUB INT tv = 1 FED;
+  MODULE Fourth = ACCESS Ground, PUB DEF PUB INT hv = gv FED;
+  print (ACCESS Ground, (gv))
+END

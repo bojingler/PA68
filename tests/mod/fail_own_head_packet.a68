@@ -1,0 +1,2 @@
+COMMENT fail_own_head_packet - (X280) as fail_own_head, of the module of a packet, which the compiler finds beside the program COMMENT
+ACCESS SELFHEADED BEGIN print ((owned, new_line)) END

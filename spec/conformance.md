@@ -219,7 +219,7 @@ Such an operator of an inner range hides the outer one (`tests/run/fail_firm_uni
 | serial clauses with labels and completers (`EXIT`) | yes | a declaration behind a label of the same clause is `E-SYN-35` (RR 3.2.1.b); a comma between the units of a series, in an enquiry, a part of a choice clause or of a loop, `E-SYN-100` |
 | a semicolon before the closing symbol of a clause (not produced by RR 3.2.1.b) | otherwise | taken as if it were not there and told (`W-separator`); an empty clause and a comma, a label or `EXIT` with no unit behind are `E-SYN-41`, such a comma in a call `E-MODE-123` |
 | collateral clauses; parallel clauses (`PAR`) | yes | section 6 |
-| conditional, case and conformity clauses, with `ELIF`, `OUSE`, `OUT` and their brief forms | yes | a conformity clause without `OUT` that names no alternative for a constituent is told (`W-conformity`); the words of one kind in a clause of the other are `E-SYN-10` |
+| conditional, case and conformity clauses, with `ELIF`, `OUSE`, `OUT` and their brief forms | yes | a conformity clause without `OUT` that names no alternative for a constituent is told (`W-conformity`); the words of one kind in a clause of the other are `E-SYN-10`; two kinds mixed `E-SYN-102`, `E-MODE-142`, `E-MODE-150` |
 | loops with `FOR`, `FROM`, `BY`, `TO`, `WHILE`; the loop's environ elaborated once (RR 3.5.2) | yes | |
 
 ### Declarations and units
@@ -230,7 +230,7 @@ Such an operator of an inner range hides the outer one (`tests/run/fail_firm_uni
 | the bounds of a mode declaration elaborated where the mode is applied, in an environ around the declaration's (RR 4.6.2) | yes | `tests/run/mode_bounds.a68` |
 | assignations, identity relations (`IS`, `ISNT`, `:=:`), generators (`LOC`, `HEAP`), selections, slices, trims, revised lower bounds (`@`), calls, formulas, routine texts, jumps, casts | yes | |
 | a jump where a routine is required (RR 5.4.4.2) | yes | one without parameters: the routine that jumps; one with parameters: the jump is made, and told (`W-jump`) where it is the whole of what is given |
-| hips: `SKIP`, `NIL`, jumps in strong positions only (Foundation §2.5) | yes | `SKIP` where no unit stands is `E-SYN-45`, a hip where no strong position gives a mode `E-MODE-111`, `NIL` where the mode is no name's `E-MODE-115`, or in a clause whose yield is dereferenced `E-MODE-134` |
+| hips: `SKIP`, `NIL`, jumps in strong positions only (Foundation §2.5) | yes | `SKIP` where no unit stands is `E-SYN-45`, a hip where no strong position gives a mode `E-MODE-111`, `NIL` where the mode is no name's or as a statement `E-MODE-115`, or in a clause whose yield is dereferenced `E-MODE-134` |
 | displays and vacuums in strong positions only, of two units at least (Foundation §2.8) | yes | `E-MODE-118`, `E-MODE-128`, `E-MODE-129` |
 | denotations of every size | yes | one its mode cannot hold is `E-MODE-139` |
 
@@ -240,6 +240,7 @@ Such an operator of an inner range hides the outer one (`tests/run/fail_firm_uni
 |---|---|---|
 | the coercions: deproceduring, dereferencing, uniting, widening, rowing, voiding (RR 6); balancing | yes | `E-MODE-110`, `E-MODE-112`, `E-MODE-113` |
 | identification (RR 7.2), an outer operator hidden by a firmly related one of an inner range (RR 7.2.1.a) | yes | `tests/run/fail_hidden_operator.a68` |
+| a tag declared in an inner range hides that tag of an outer one, a label and an identifier each other too (RR 7.1.1, 7.2.1.a) | yes | `tests/run/fail_label_hidden.a68`, `tests/run/fail_identifier_hidden.a68`, `tests/run/label_beside.a68` |
 | the scope of a routine is its necessary environ (Foundation §2.10) | yes | a routine text that needs nothing of a block leaves it |
 | scope conditions checked statically where they can be and at run time otherwise (Foundation §2.10, §2.11) | yes | `F-scope`; told before the run where the scope pass sees it (`W-scope`) |
 | the scope of a heap name: older than the outermost range of the program (RR 5.2.3.2.a) | chosen | a routine over the outermost range assigned to a heap name is `F-scope` (manifest 7) |
@@ -661,7 +662,7 @@ mode again.
 | Construct | Status | Where a program meets it |
 |---|---|---|
 | the pure routine text: permitted dependencies, closure creation, recursive groups (Foundation §6.2) | yes | `E-PURE-1` to `E-PURE-3`; a pure routine holds the values it was made with; a group is one defining list, each member the pure routine text itself (one that is called there is none: `E-PURE-3`, `tests/run/fail_pure_called_group.a68`) |
-| `PURE OP` | yes | |
+| `PURE OP` (Foundation §6.3) | yes | its source is a routine text, with a plan or without: `E-MODE-152`, `E-MODE-147` |
 | imported interfaces: qualified modes, pure operations, readiness, frozen closures, the profile, trust (Foundation §6.3) | yes | below |
 
 #### What an interface tells of purity

@@ -1,0 +1,4 @@
+fail_own_head.a68:6:25: error E-MOD-8: module ALONE is accessed by its own head: a module is invoked for what stands behind DEF, and its head stands before that (spec/modules.md 3.5)
+fail_own_head.a68:8:38: error E-MOD-8: module BEHIND is accessed by its own head: a module is invoked for what stands behind DEF, and its head stands before that (spec/modules.md 3.5)
+fail_own_head.a68:8:127: error E-MOD-8: module JOINED is accessed by its own head: a module is invoked for what stands behind DEF, and its head stands before that (spec/modules.md 3.5)
+fail_own_head.a68:9:55: error E-MOD-8: module INNER is accessed by its own head: a module is invoked for what stands behind DEF, and its head stands before that (spec/modules.md 3.5)

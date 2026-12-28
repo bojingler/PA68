@@ -1,0 +1,16 @@
+COMMENT fail_pure_op_source - (X280) the source of a PURE OP is a routine text (Foundation 1.6, 6.3), with its plan as without: a second name of a pure routine, an
+  element, a choice, a call, a closed clause, a hole onto C were taken (E-MODE-152 with the plan, E-MODE-147 without one).  Beside
+  them the texts that call those routines, an identity of a pure routine, which takes any source of its mode, and operators that are not PURE.
+  An identifier that nothing declares is told once, as that COMMENT
+BEGIN
+  PURE PROC one = (REAL x) REAL: x + 1, two = (REAL x, y) REAL: x + y; [] PURE PROC (REAL) REAL row = (one, one); PURE PROC made = PURE PROC (REAL) REAL: one;
+  PURE OP (REAL) REAL NAMED = one, PLAIN = (REAL x) REAL: x, ELEMENT = row[1], CHOSEN = (TRUE | one | one), CALLED = made, CLOSED = (one);
+  PURE OP (REAL, REAL) REAL DYADIC = two; PURE OP (REAL) REAL FLOOR = NEST PURE C "floor", LAST = (PURE PROC t = (REAL x) REAL: x; t);
+  PURE OP SECOND = one, THIRD = row[2]; PURE OP (REAL) REAL UNKNOWN = nobody, NOBODY = (nobody);
+  PURE PROC a = (REAL x, y) REAL: x - y; PURE OP (REAL, REAL) REAL LESS = a;   { the text that is shown names no parameter a }
+
+  PURE PROC (REAL) REAL c_floor = NEST PURE C "floor", again = one, chosen = (TRUE | one | row[1]);
+  PURE OP (REAL) REAL FLOORED = (REAL x) REAL: c_floor (x), AGAIN = (REAL x) REAL: one (x); PURE OP PLUS = (REAL x, y) REAL: two (x, y);
+  OP (REAL) REAL OPEN = one, HOLE = NEST C "ceil";
+  print ((FLOORED 1.5, AGAIN 1.5, OPEN 1.5, HOLE 1.5))
+END

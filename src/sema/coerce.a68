@@ -933,7 +933,11 @@ DEF
                 IF declared /= 0 THEN
                   # the unit is strong in the declared mode (the referent for a variable with initialization) #
                   IF (k = nk_op_decl AND kind OF nodes[u] /= nk_routine_text | is_pure_proc (declared) | FALSE) THEN bar_yields (u) FI;
-                  IF kind OF nodes[u] /= nk_omitted THEN VOID (unit (u, strong, declared)) FI;
+                  IF kind OF nodes[u] /= nk_omitted THEN
+                    INT errors_before = nd - nwarned; INT yielded = unit (u, strong, declared);
+                    # (an error inside says enough, and one of the identification: an identifier that nothing declares has no name here) #
+                    (k = nk_op_decl AND aux OF dn = 1 AND yielded /= error_mode AND nd - nwarned = errors_before | pure_source (d, u, declared, "E-MODE-152"))
+                  FI;
                   IF k = nk_variable_decl THEN bounds_in_declarer (declarer) FI;   # an actual declarer #
                   IF (k = nk_variable_decl | aux OF dn = gen_vec | FALSE) THEN vec_warning (d, declared) FI;
                   decl_mode[d] := (k = nk_variable_decl | intern_ref (t, declared) | declared)
@@ -1086,15 +1090,37 @@ DEF
       an error has said already COMMENT
     BOOL modes_whole := TRUE;
     FOR q TO nd OF t DO IF severity OF (diags OF t)[q] = severity_error THEN modes_whole := FALSE FI OD;
-    PROC plan_form = (INT m) STRING:   # the plan of an operation of the routine mode m, as it is written: OP (INT) INT #
+    PROC plan_form = (INT m) STRING:   # the plan of an operation that takes a routine of the mode m, as it is written: OP (INT) INT #
       BEGIN STRING s = sp (m);
-            IF (UPB s > 10 | s[1 : 10] = "PURE PROC " | FALSE) THEN "PURE OP " + s[11 : UPB s]
+            IF (UPB s > 10 | s[1 : 10] = "PURE PROC " | FALSE) THEN "OP " + s[11 : UPB s]   # (X280d: PURE OP takes a text alone) #
             ELIF (UPB s > 5 | s[1 : 5] = "PROC " | FALSE) THEN "OP " + s[6 : UPB s]
             ELSE "OP " + s
             FI
       END;
     PROC error_behind_names = (INT a) BOOL:   # (the review's F3) the error mode, or a name of it at any depth (REF ? of a variable in a cycle), or none #
       BEGIN INT m = base_of (a); m < 1 OR m = error_mode END;
+    COMMENT (X280d) with its plan too a PURE OP takes a routine text (Foundation 1.6, 6.3).  A value of the mode, a second name, a clause or a
+      hole, was taken.  (What an interface of a module writes for the operators it carries is the module's own text, compiled.)
+      The message shows a text that serves, which calls the routine, where there is one: only a pure routine can be
+      called there.  tests/tools/shown-check.py compiles what is shown COMMENT
+    PROC applies = (INT n, STRING word) BOOL:   # whether an identifier in the construct at n is the tag word #
+      IF kind OF nodes[n] = nk_identifier AND sym OF nodes[n] > 0 THEN symbols[sym OF nodes[n]] = word
+      ELSE BOOL yes := FALSE; INT c := first OF nodes[n]; WHILE (c = 0 | FALSE | NOT yes) DO yes := applies (c, word); c := next OF nodes[c] OD; yes
+      FI;
+    PROC pure_source = (INT d, INT u, INT m, STRING code) VOID:   # m: the operator's mode #
+      IF NOT parsed_whole OR NOT modes_whole OR kind OF nodes[u] = nk_routine_text THEN SKIP
+      ELIF (kind OF nodes[u] = nk_hole | interface_hole (u) | FALSE) OR proc_params (m) < 1 OR proc_params (m) > 2 THEN SKIP   # (an operator of three operands: E-ID-5) #
+      ELSE STRING name = (sym OF nodes[d] > 0 | symbols[sym OF nodes[d]] | "it"); BOOL named = kind OF nodes[u] = nk_identifier;
+           BOOL callable = (is_pure_proc (m) | TRUE |: named | eligible_standard (u) | kind OF nodes[inside_brackets (u)] = nk_routine_text);
+           STRING callee := (named | name_of (u) | "f"); INT letter := ABS "f";
+           (named | SKIP | WHILE applies (u, callee) AND letter < ABS "z" DO letter +:= 1; callee := REPR letter OD);
+           [] STRING names = param_names (m, callee);
+           error (u, code, "the source of operator " + name + " is no routine text: PURE OP takes one (Foundation 1.6, 6.3)"
+                           + (NOT callable | ", and " + (named | callee | "what stands here") + " is no pure routine, which such a text could call"
+                              |: NOT can_be_written (m) | "; a text that calls the routine serves"
+                              | "; a text that calls the routine serves: " + (named | "" | (is_pure_proc (m) | "" | "PURE ") + sp (m) + " " + callee + " = ...; ")
+                                + "PURE OP " + name + " = " + text_head (m, names) + callee + " (" + names[1] + (proc_params (m) = 2 | ", " + names[2] | "") + ")"))
+      FI;
     PROC abbreviated_source = (INT d, INT k, INT u, INT a) VOID:
       IF NOT parsed_whole OR NOT modes_whole OR error_behind_names (a) OR kind OF nodes[u] = nk_routine_text THEN SKIP
       ELSE STRING name = (sym OF nodes[d] > 0 | symbols[sym OF nodes[d]] | "it");
@@ -1110,6 +1136,7 @@ DEF
            ELIF NOT is_proc (a) THEN
              error (u, "E-MODE-147", "the source of " + declared + " is of mode " + sp (a) + ", which is no routine mode: without a declarer, PROC " + name + becomes
                     + " declares a routine (RR 4.4.1.b, d, f)" + (a = void_mode | "" | "; a value of mode " + sp (a) + " is declared with its declarer"))
+           ELIF (k = nk_op_decl AND aux OF nodes[d] = 1 | proc_params (a) = 1 OR proc_params (a) = 2 | FALSE) THEN pure_source (d, u, a, "E-MODE-147")
            ELIF k /= nk_identity_decl THEN
              error (u, "E-MODE-147", "the source of " + declared + " is no routine text: " +
                     (k = nk_op_decl | "an operation declared without a plan takes one (RR 4.5.1.c)" +
@@ -1214,10 +1241,17 @@ DEF
     PROC apriori_omitted = (INT n, INT s, INT m) Yield: error_mode;
     PROC apriori_skip = (INT n, INT s, INT m) Yield: hip (n, s, m, "SKIP");
     PROC apriori_jump = (INT n, INT s, INT m) Yield: hip (n, s, m, "a jump");
+    # (X280d) the jump that an identifier alone is, for a message: which label it means, for another declaration of the tag may lie behind it #
+    PROC jump_to = (INT n, INT d) STRING:
+      "a jump (" + symbols[sym OF nodes[n]] + " is the label " + (node OF decls[d] = 0 | "of the standard environment"
+                                                                  | "at " + place_called (units, toks, tok OF nodes[node OF decls[d]], tok OF nodes[n])) + ")";
     PROC apriori_nil = (INT n, INT s, INT m) Yield:
       BEGIN INT a = hip (n, s, m, "NIL");
-            IF a /= error_mode AND kind (a) /= mk_ref AND kind (a) /= mk_void THEN error (n, "E-MODE-115", "NIL requires a reference mode, not " + sp (m)); error_mode
-            ELSE a
+            IF a = error_mode OR kind (a) = mk_ref THEN a
+            ELIF kind (a) = mk_void THEN
+              # (X280d) a nihil is of a mode REF to MODE and is not voided (RR 5.2.4.1.a); GNU Algol 68 and programs written for it take NIL as a statement #
+              IF aux OF nodes[n] = 0 THEN error (n, "E-MODE-115", "NIL is a name and no statement (RR 5.2.4.1.a): SKIP is the unit that does nothing (a program read with --gnu may have it)"); error_mode ELSE a FI
+            ELSE error (n, "E-MODE-115", "NIL requires a reference mode, not " + sp (m)); error_mode
             FI
       END;
     # (X170c) a routine of the standard prelude whose body is a vector kernel of the runtime (COMPILATION.kernel_hole) #
@@ -1244,7 +1278,7 @@ DEF
                 error (n, "E-FFI-13", symbols[sym OF nodes[n]] + " is a vector kernel of the runtime, which only the modules of the library may apply")
               FI
             FI;
-            (d = 0 | error_mode |: kind OF decls[d] = dk_label | hip (n, s, m, "a jump") | mode_in_body (n, d, mode_of_decl (d)))
+            (d = 0 | error_mode |: kind OF decls[d] = dk_label | hip (n, s, m, jump_to (n, d)) | mode_in_body (n, d, mode_of_decl (d)))
       END;
     PROC apriori_format = (INT n, INT s, INT m) Yield: BEGIN fmt_units (n); format_mode END;
     COMMENT a formal hole (spec/foreign_interface.md 2): its mode is the one its strong position requires.  NEST PA68 names an
@@ -1679,6 +1713,9 @@ DEF
             step_first[prim] := nsteps + 1; FOR q FROM mark + 1 TO sn DO push_step (scratch[q]) OD; step_count[prim] := sn - mark; sn := mark;
             result_mode[prim] := m; apply_kind[n] := what;
             IF what = 1 THEN
+              IF sym OF nd = 1 THEN   # (X280d: 1 for [, by the parser) #
+                error (n, "E-MODE-151", "the actual parameters of a call stand in parentheses, not in brackets, which enclose the subscripts of a row (RR 5.4.3.1.a)")
+              FI;
               INT np = proc_params (m);
               IF np /= nargs THEN error (n, "E-MODE-122", "call with " + whole (nargs, 0) + " arguments of a routine with " + whole (np, 0) + " parameters") FI;
               INT c := next OF nodes[prim]; INT i := 0;
@@ -2044,7 +2081,12 @@ DEF
             WHILE part /= 0 DO
               INT pk = kind OF nodes[part];
               IF pk = nk_choice THEN
-                IF brief_style (part) THEN continues[part] := which FI;
+                IF brief_style (part) THEN continues[part] := which
+                ELIF INT next = aux OF nodes[part]; (which /= next AND which /= choice_conditional | next = choice_case OR next = choice_conformity | FALSE) THEN
+                  # (X280d) the parser reads the kind of a clause in words by its in part, as E-MODE-142 has it for strokes (ELIF: its word is told there) #
+                  error (part, "E-MODE-150", "the clause behind OUSE is a " + (next = choice_case | "case" | "conformity") + " clause and continues a "
+                                             + (which = choice_case | "case" | "conformity") + " clause: the enquiries of one chain are of one kind (RR 3.4.1.l, m)")
+                FI;
                 add_alt (part); IF which = choice_conformity THEN note_ouse (part, n) FI
               ELIF pk = nk_serial THEN
                 IF brief AND nparts = 0 THEN   # the part behind the first stroke of a brief clause #
@@ -2234,6 +2276,21 @@ DEF
         INT c := first OF nodes[n]; IF k = nk_apply THEN c := next OF nodes[c] FI;
         WHILE c > 0 DO jump_made (c); c := next OF nodes[c] OD
       FI;
+    COMMENT (X280d) W-hidden: an identifier alone that is a jump, for a nearer label hides what is declared of its tag further out (RR 5.4.4.1.a,
+      b, 7.2.1.a).  Whoever writes print (a) with an INT a around mostly wants the value, and nothing in the text says jump
+      (the identifier was read past the label until then).  Told where the jump is made; where none may stand it is E-MODE-111 COMMENT
+    [] INT by_label = hidden_by_label OF id;
+    FOR q BY 2 TO UPB by_label DO
+      INT n = by_label[q], d = by_label[q + 1];
+      IF is_hip_list (n) THEN
+        INT m = mode_of_decl (d); STRING name = symbols[sym OF nodes[n]];
+        STRING called = (m < 1 | "identifier" |: kind (m) = mk_error | "identifier" | sp ((kind OF decls[d] = dk_variable AND kind (m) = mk_ref | referent (m) | m)));
+        warn (n, "W-hidden", name + " is the label at " + place_called (units, toks, tok OF nodes[node OF decls[binding[n]]], tok OF nodes[n]) + " here, so this is a jump, not the "
+                             + (UPB called > 60 | "identifier" | called)
+                             + (in_environment (units, env_unit, node OF decls[d]) | " of the standard environment" | " declared at " + place_called (units, toks, tok OF nodes[node OF decls[d]], tok OF nodes[n]))
+                             + "; give one of them another name")
+      FI
+    OD;
     # a link pragmat names one library (spec/foreign_interface.md 7) #
     FOR n TO nn DO
       jumps_given (n);

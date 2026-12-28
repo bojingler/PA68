@@ -1,0 +1,4 @@
+fail_parted_marks.a68:3:18: error E-LEX-108: a comment or a pragmat behind LONG, which is one mark with the mode or the denotation that follows (RR 9.4.2.2.c, 8.1.0.1.a): nothing but layout stands there
+fail_parted_marks.a68:3:47: error E-LEX-108: a comment or a pragmat between GO and TO, which are one mark of a jump (RR 5.4.4.1.b, 9.1.1.f): nothing but layout stands there
+fail_parted_marks.a68:3:78: error E-LEX-108: a comment or a pragmat behind SHORT, which is one mark with the mode or the denotation that follows (RR 9.4.2.2.c, 8.1.0.1.a): nothing but layout stands there
+fail_parted_marks.a68:3:83: error E-LEX-105: malformed string break: the codes in its parentheses are u and four hexadecimal digits or U and eight, with commas between them

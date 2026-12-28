@@ -26,6 +26,7 @@ DEF
                                  FLEX [1 : 0] INT cand_first, FLEX [1 : 0] INT cand_count,   # per operator node #
                                  FLEX [1 : 0] INT candidates,         # decl indices, innermost first #
                                  FLEX [1 : 0] INT brought,            # (X266) pairs: an access clause or the head of a module text, a declaration that it reveals #
+                                 FLEX [1 : 0] INT hidden_by_label,    # (X280d) pairs: an identifier that is a label, the declaration of its tag further out, of no label, that the label hides #
                                  FLEX [1 : 0] INT candidate_depths,   # per candidate: the depth of the range it is seen in (a revealed one: the revelation's) #
                                  FLEX [1 : 0] DIAGNOSTIC diagnostics);
 
@@ -109,6 +110,7 @@ DEF
     INT flag_pub = 1, flag_hidden = 2, flag_session = 3;
     REF [] INT decl_flag := HEAP [1 : 512] INT; INT flag_cap := 512;
     BOOL in_standard := TRUE;   # the unit being walked belongs to the standard environment #
+    INT input_series := 0;   # (X280d) the series of the input of a session being walked, 0 elsewhere #
     BOOL in_session := FALSE, sees_session := FALSE;   # it is an input of a session; it sees what the inputs declare (an input, the program behind them) #
     # (hidden: a declaration of the standard environment without PUB; of a session: one of an input, which a module found for a later input does not see) #
     PROC seen = (INT d) BOOL: (decl_flag[d] = flag_hidden | in_standard |: decl_flag[d] = flag_session | sees_session | TRUE);
@@ -201,14 +203,35 @@ DEF
             push_decl (ndecl);
             ndecl
       END;
-    PROC lookup = (INT sym, BOOL want_label) INT:   # innermost declaration of sym, 0 when none (X173e: down its chain) #
+    COMMENT (X280d) the innermost declaration of the tag sym, a label or any other, 0 when none (X173e: down its chain).  Two declarations of
+      one tag are never independent, whatever they are of (RR 7.1.1.c, and the remark behind it), so the nearer makes the
+      other inaccessible, and the search for either ends in the range that declares the tag (7.2.1.a).  So there is one
+      search, and whoever wants a label asks what was found.  (There were two, of which each passed the other kind by: a
+      jump went to a label behind a nearer identifier of its name, and an identifier was read behind a nearer label) COMMENT
+    PROC lookup = (INT sym) INT:
       BEGIN INT found := 0, q := sym_top[sym];
             WHILE (q /= 0 | found = 0 | FALSE) DO
-              Decl d = decls[stack[q]];
-              IF kind OF d /= dk_operator AND (kind OF d = dk_label) = want_label THEN (seen (stack[q]) | found := stack[q]) FI;
+              IF kind OF decls[stack[q]] /= dk_operator THEN (seen (stack[q]) | found := stack[q]) FI;
               q := below_same[q]
             OD;
             found
+      END;
+
+    # (X280d) an identifier that is a label, and what the label hides of its tag further out: see IdentResult #
+    INT by_label_cap := 16, nby_label := 0; REF [] INT by_label := HEAP [1 : by_label_cap] INT;
+    PROC note_hidden = (INT n, INT sym, INT label) VOID:
+      BEGIN INT found := 0, q := sym_top[sym], at := depth;
+            WHILE stack[q] /= label DO q := below_same[q] OD;
+            WHILE (at > 1 | range_mark[at] >= q | FALSE) DO at -:= 1 OD;   # (the label's range; what else it declares of this tag is E-ID-3) #
+            WHILE (q > range_mark[at]) DO q := below_same[q] OD;
+            WHILE (q /= 0 | found = 0 | FALSE) DO
+              INT k = kind OF decls[stack[q]]; IF k /= dk_operator AND k /= dk_label THEN (seen (stack[q]) | found := stack[q]) FI;
+              q := below_same[q]
+            OD;
+            IF found > 0 THEN
+              IF nby_label + 2 > by_label_cap THEN by_label_cap *:= 2; REF [] INT more = HEAP [1 : by_label_cap] INT; FOR i TO nby_label DO more[i] := by_label[i] OD; by_label := more FI;
+              by_label[nby_label + 1] := n; by_label[nby_label + 2] := found; nby_label +:= 2
+            FI
       END;
 
     # ---- modes of declarations ---- #
@@ -250,7 +273,10 @@ DEF
               IF k = nk_label THEN VOID (declare (dk_label, sym OF en, e, 0))
               ELIF k = nk_declaration_group THEN
                 BOOL of_a_packet = (a_packet[serial] | (first OF en > 0 | kind OF nodes[first OF en] = nk_module_def | FALSE) | FALSE);
-                IF aux OF en = 1 AND NOT a_prelude[serial] AND NOT of_a_packet THEN
+                # (X280d) an input of a session is a declaration, not the prelude of a module, though the session makes one of it #
+                IF aux OF en = 1 AND serial = input_series THEN
+                  error (e, "E-MOD-7", "PUB in an input of a session: nothing is publicized here, and later inputs see what an input declares without it")
+                ELIF aux OF en = 1 AND NOT a_prelude[serial] AND NOT of_a_packet THEN
                   error (e, "E-MOD-7", "PUB outside the prelude of a module: nothing is publicized here (PUB belongs to what the prelude of a module declares in its own range)")
                 FI;
                 INT d := first OF en; INT flag = (aux OF en = 1 | flag_pub |: in_standard | flag_hidden |: in_session | flag_session | 0);   # (a group is one declaration: one PUB) #
@@ -394,13 +420,26 @@ DEF
         mod_state[k] := complete
       FI;
     COMMENT (M2d) a cycle among the heads of the modules of ranges is E-MOD-8 (Companion M 3.5: the search for the first
-      uninvoked module would not end).  A module whose head calls its own module closes none: there the module
-      is invoked (3.4 (3)).  Nor does the head of a module declared inside a module's text that calls that
-      module: no head leads from that one back inside its text.  A module of a packet is not looked at: no head
+      uninvoked module would not end).  (X280d) A head that calls its own module closes the smallest one, of a packet's
+      module too: the module is invoked in its series, behind DEF, and its head stands before (LB 4.9.1.c, 3.6.2.b, c).
+      The head of a module declared inside a module's text that calls that
+      module closes none: no head leads from that one back inside its text.  Otherwise a module of a packet is not looked at: no head
       of a packet calls a module of a range, and among the packets the finder has looked COMMENT
     PROC head_cycles = VOID:
       BEGIN INT nu = UPB all_units, nm = UPB module_def;
             [1 : nm + 1] INT state; FOR m TO nm + 1 DO state[m] := 0 OD;   # 1: its head is being looked through, 2: done #
+            PROC in_a_cycle = (INT c) VOID:
+              error (c, "E-MOD-8", "module " + symbols[sym OF nodes[c]] + " is accessed in a cycle: it accesses the accessing module itself, directly or through others");
+            PROC own_calls = (INT m) VOID:   # those of the head of m that name m #
+              IF INT access = (module_def[m] = 0 | 0 | first OF nodes[module_def[m]]); (access = 0 | FALSE | kind OF nodes[access] = nk_access) THEN
+                INT c := first OF nodes[access];
+                WHILE c /= 0 DO
+                  IF (kind OF nodes[c] = nk_module_name | named[c] = m | FALSE) THEN
+                    error (c, "E-MOD-8", "module " + symbols[sym OF nodes[c]] + " is accessed by its own head: a module is invoked for what stands behind DEF, and its head stands before that (spec/modules.md 3.5)")
+                  FI;
+                  c := next OF nodes[c]
+                OD
+              FI;
             PROC look = (INT m) VOID:
               IF state[m] = 0 THEN
                 state[m] := 1; INT access = first OF nodes[module_def[m]];
@@ -409,8 +448,7 @@ DEF
                   WHILE c /= 0 DO
                     INT x = (kind OF nodes[c] = nk_module_name | named[c] | 0);
                     IF x > nu AND x /= m THEN
-                      IF state[x] = 1 THEN
-                        error (c, "E-MOD-8", "module " + symbols[sym OF nodes[c]] + " is accessed in a cycle: it accesses the accessing module itself, directly or through others")
+                      IF state[x] = 1 THEN in_a_cycle (c)
                       ELSE look (x)
                       FI
                     FI;
@@ -419,6 +457,7 @@ DEF
                 FI;
                 state[m] := 2
               FI;
+            FOR m TO nm DO own_calls (m) OD;
             FOR m FROM nu + 1 TO nm DO look (m) OD
       END;
     COMMENT what the modules of a revelation reveal comes into the range just opened (one range for one revelation, LB 3.6.1.b).
@@ -497,16 +536,22 @@ DEF
     PROC identify_none = (INT n) VOID: SKIP;
     PROC identify_serial = (INT n) VOID: walk_serial (n, FALSE);
     PROC identify_identifier = (INT n) VOID:
-      BEGIN INT sy = sym OF nodes[n]; INT d := lookup (sy, FALSE);
-            IF d = 0 THEN d := lookup (sy, TRUE) FI;   # a bare label identifier is a jump #
+      BEGIN INT sy = sym OF nodes[n]; INT d = lookup (sy);   # (a label: the identifier is a jump without its GO TO, RR 5.4.4.1.a, b) #
+            (d > 0 | (kind OF decls[d] = dk_label | note_hidden (n, sy, d)));
             IF d = 0 THEN error (n, "E-ID-2", "identifier " + symbols[sy] + " is not declared" + library_hint (symbols[sy])) ELSE binding[n] := d FI   # (X165: with the modules that publicize it) #
       END;
     PROC identify_jump = (INT n) VOID:
       # (X58) a jump the parser found no label for has no symbol: it has said so, and nothing is looked up
         (the message below indexed the symbols with 0, and the tool ended before any diagnostic was written) #
       IF sym OF nodes[n] > 0 THEN
-        INT sy = sym OF nodes[n]; INT d = lookup (sy, TRUE);
-        IF d = 0 THEN error (n, "E-ID-4", "label " + symbols[sy] + " is not declared") ELSE binding[n] := d FI
+        INT sy = sym OF nodes[n]; INT d = lookup (sy);
+        IF d = 0 THEN error (n, "E-ID-4", "label " + symbols[sy] + " is not declared")
+        ELIF kind OF decls[d] /= dk_label THEN
+          error (n, "E-ID-4", "label " + symbols[sy] + " is not declared: the declaration of " + symbols[sy]
+                              + (in_environment (all_units, standard OF facts, node OF decls[d]) | " in the standard environment" | " at " + place_called (all_units, toks, tok OF nodes[node OF decls[d]], tok OF nodes[n]))
+                              + " is of no label, and hides any label of a range around (RR 7.2.1.a)")
+        ELSE binding[n] := d
+        FI
       FI;
     PROC identify_formula = (INT n) VOID:
       # visible operator declarations with this symbol, innermost first #
@@ -642,6 +687,7 @@ DEF
       IF c /= 0 THEN
         IF kind OF nodes[c] = nk_module_def AND (in_standard OR session_unit[u]) THEN   # (an input of a session: COMPILATION) #
           INT access = first OF nodes[c]; INT body = next OF nodes[access];
+          input_series := (session_unit[u] | body | 0);
           # (X184) a dropped input sees the inputs before it; its own range is closed behind it, and nothing sees what it declares #
           IF dropped OF units[u] THEN walk_serial (body, FALSE) ELSE walk_serial (body, TRUE); open_ranges +:= 1 FI;
           # (X184) an input of a session is a declaration or a unit (doc/repl.md): a POSTLUDE in it would be the postlude of the
@@ -660,7 +706,7 @@ DEF
     walk (root OF units[nunits]);
     WHILE open_ranges > 0 DO pop_range; open_ranges -:= 1 OD;
 
-    (decls[1 : ndecl], binding, cand_first, cand_count, cands[1 : ncand], brought[1 : nbrought], cand_depths[1 : ncand], diags[1 : nd])
+    (decls[1 : ndecl], binding, cand_first, cand_count, cands[1 : ncand], brought[1 : nbrought], by_label[1 : nby_label], cand_depths[1 : ncand], diags[1 : nd])
   END;
 
   SKIP

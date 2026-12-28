@@ -1,0 +1,3 @@
+COMMENT fail_parted_marks - (X280) a comment inside GO TO, behind LONG and behind SHORT, and a string break without its comma, on every engine; tests/lex/parted_marks
+  and tests/lex/break_codes have the forms COMMENT
+BEGIN LONG { a } INT k = LONG 3; GO # there # TO l; l: print ((SHORT CO b CO 3, "a'(u0041u0042)", k)) END

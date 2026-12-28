@@ -196,8 +196,8 @@ are read as such.
 
 ### Texts for GNU Algol 68
 
-`--gnu` takes `NOTE ... ETON` comments, tags that end in an underscore, and a case clause with a single unit in its in
-part, among others.
+`--gnu` takes `NOTE ... ETON` comments, tags that end in an underscore, a case clause with a single unit in its in part,
+and `NIL` as a statement, among others.
 
 `b SET n`, `b CLEAR n` and `b TEST n` are for bits of every size. Bit n is the n-th least significant, counted from 0;
 `ELEM` counts from 1 at the most significant.

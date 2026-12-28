@@ -1,0 +1,32 @@
+COMMENT label_beside - (X280) one tag as a label and as something else is legal where neither range lies around the other's application: beside each other, one
+  behind the other, and where the nearer declaration is what is meant.  An identifier alone whose nearer declaration is a label is a jump (RR
+  5.4.4.1.a, b), and it is made; it was the identifier declared around.  The compiler warns there (W-hidden): the text does not say that it
+  jumps, and mostly the value is wanted.  It is silent for a jump that says GOTO, and where the label hides nothing COMMENT
+BEGIN
+  PROC late = VOID: print (("late", new_line)); UNION (INT, REAL) u := 1;
+  BEGIN (INT a = 1; print ((whole (a, 0), new_line))); GOTO a; late; a: print (("a serial clause beside", new_line)) END;
+  BEGIN PROC p = (INT a) INT: a + 1; print ((whole (p (1), 0), " ")); GOTO a; late; a: print (("parameters beside", new_line)) END;
+  BEGIN OP TWICE = (INT a) INT: 2 * a; print ((whole (TWICE 2, 0), " ")); GOTO a; late; a: print (("operands beside", new_line)) END;
+  BEGIN FOR a TO 2 DO print ((whole (a, 0), " ")) OD; GOTO a; late; a: print (("a loop beside", new_line)) END;
+  BEGIN CASE u IN (INT a): print ((whole (a, 0), " ")), (REAL): SKIP ESAC; GOTO a; late; a: print (("a specification beside", new_line)) END;
+  BEGIN IF INT a = 1; a = 1 THEN print ((whole (a, 0), " ")) FI; GOTO a; late; a: print (("an enquiry beside", new_line)) END;
+  BEGIN MODULE AA = DEF PUB INT a = 5 FED; ACCESS AA (print ((whole (a, 0), " "))); GOTO a; late; a: print (("a module beside", new_line)) END;
+  { the nearer one is meant, and is of the kind that is wanted }
+  BEGIN INT a = 7; BEGIN GOTO a; late; a: print (("the nearer label, ")) END; print ((whole (a, 0), " behind it", new_line)) END;
+  BEGIN BEGIN INT a = 8; print ((whole (a, 0), " ")) END; GOTO a; late; a: print (("the label around", new_line)) END;
+  BEGIN PROC p = (INT a) VOID: BEGIN IF a = 1 THEN GOTO out FI; late; out: print ((whole (a, 0), " ")) END; p (1); print (("a label in a routine", new_line)) END;
+  { an identifier alone: a jump to the nearer label }
+  BEGIN INT a = 9; BEGIN INT k = a; late; a: print (("a jump in a source", new_line)) END END;
+  BEGIN INT a = 9; BEGIN a; late; a: print (("a jump as a statement", new_line)) END END;
+  BEGIN REAL a := 9; BEGIN PROC VOID p = a; print ("not yet, "); p; late; a: print (("a routine that jumps", new_line)) END END;
+  BEGIN INT k = pi; late; pi: print (("in front of the standard environment", new_line)) END;
+  BEGIN MODULE AA = DEF PUB PROC a = (INT k) INT: k FED; ACCESS AA BEGIN INT k = a; late; a: print (("in front of a module", new_line)) END END;
+  { without a warning: nothing is hidden, or the jump says that it is one }
+  BEGIN INT k = b; late; b: print (("nothing hidden", new_line)) END;
+  BEGIN INT a = 9; BEGIN INT k = GOTO a; late; a: print (("the jump says so", new_line)) END END;
+  BEGIN BEGIN INT k = a; late; a: print (("a label in front of a label, ")) END; GOTO a; late; a: print (("and that one", new_line)) END;
+  BEGIN INT k = compl_parts; late; compl_parts: print (("in front of a helper that no program sees", new_line)) END;
+  BEGIN INT stop = 3; print ((whole (stop, 0), " is the stop of the program", new_line)) END;
+  STRUCT (INT a, b) s = (1, 2); BEGIN GOTO a; late; a: print ((whole (a OF s, 0), " is a field", new_line)) END;
+  BEGIN GOTO stop END; late
+END

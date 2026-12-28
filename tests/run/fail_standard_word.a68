@@ -1,0 +1,10 @@
+COMMENT fail_standard_word - (X280) the word of a standard mode is that mode's symbol (RR 9.4.2.1.D, E) and is declared as no operator (9.4.2.2.b),
+  with a priority or without: in its range STRING was the operator, and the mode could not be written.  First, in the middle and
+  last of a list, monadic and dyadic, and as the name of a module; beside them words of the program's own.  (E-MODE-141 as for MODE STRING) COMMENT
+BEGIN
+  PRIO COMPL = 3, WITH = 4, FILE = 5; PRIO SEMA = 2;
+  OP STRING = (INT a) INT: a; OP WITH = (INT a, b) INT: a, BITS = (INT a, b) INT: b, UNTO = (INT a) INT: a, BYTES = (INT a) INT: a;
+  OP (INT) INT CHANNEL = (INT a) INT: a, FORMAT = (INT a) INT: a;
+  BEGIN MODULE BYTES = DEF PUB INT a = 1 FED; MODULE Kept = DEF PUB INT b = 2 FED; SKIP END;
+  print ((1 WITH 2, UNTO 3))
+END

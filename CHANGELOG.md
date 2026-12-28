@@ -7,6 +7,17 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-28
 
+- **X280d**: forms that no text of the language has, and that the compiler took, are refused: `LONG SHORT INT`
+  (`E-SYN-101`); specified units behind `THEN` (`E-SYN-102`); a conformity clause behind the `OUSE` of a case clause and
+  the reverse (`E-MODE-150`); `[ : 3] INT` (`E-SYN-28`); `a[2 @ 5]` (`E-SYN-20`); a call in brackets, `f[3]`
+  (`E-MODE-151`); an operator, a priority or a module under the word of a standard mode (`E-MODE-141`); `PURE` written
+  twice (`E-SYN-11`); an access clause with a name missing (`E-SYN-21`) and a module whose head calls the module itself
+  (`E-MOD-8`); `NIL` as a statement (`E-MODE-115`; `--gnu` takes it); a string break without codes or without its commas
+  (`E-LEX-105`); a program of units with commas and without brackets (`E-SYN-100`); a comment between `GO` and `TO` or
+  behind `LONG` or `SHORT` (`E-LEX-108`); a check pragmat that ends in a comma (`E-SYN-52`); a `PURE OP` whose source is
+  no routine text (`E-MODE-152`); `PUB` in an input of a session (`E-MOD-7`); a jump to a label that a nearer
+  declaration of its tag hides (`E-ID-4`), which went past it. The other way round an identifier was read past a nearer
+  label of its tag: it is the jump to that label now, as the Report has it, and the compiler warns of it (`W-hidden`).
 - **X280c**: a jump where a routine with parameters is required is taken where it stands, as the Report has it:
   `on_logical_file_end (f, GOTO done)` goes to `done` at once. It was made a routine that jumps when it is called, which
   it is only where a routine without parameters is required. The compiler warns where the jump is the whole of what is

@@ -327,7 +327,8 @@ A module's own accessed modules are therefore invoked before it, in textual orde
 Whether a module is invoked in a nest is a property of the text. It is invoked in the nest of everything inside
 
 - an access clause that invokes it;
-- its own module text (a module text that accesses its own module finds it invoked; LB 3.6.2.c).
+- its own module text behind the head, from `DEF` on (a module text that accesses its own module finds it invoked; LB
+  3.6.2.c).
 
 The choice of what an access clause invokes is therefore made at compile time (LB p. 34).
 
@@ -435,7 +436,10 @@ not end.
 
 Here it is an error at compile time: a cycle among module texts' revelations is `E-MOD-8`.
 
-An access clause *inside* the text of the module it names is no cycle (§3.4 (3)).
+A head that calls its own module is the smallest cycle. The module is invoked in the nest of its series, which begins
+behind `DEF`, and its head stands before that (LB 4.9.1.c, 3.6.2.b, c; pp. 30, 33, 34).
+
+An access clause *inside* the text of the module it names, behind `DEF`, is no cycle (§3.4 (3)).
 
 ---
 
@@ -1305,8 +1309,8 @@ untested.
 | a cycle among the heads of the modules of ranges (§3.5) | `E-MOD-8` |
 | not implemented: a module declared in a range in a session of the interactive engine or in a module compiled for itself, where no access clause invokes | `E-MOD-15` |
 
-The head of a module declared inside a module's text may call that module, also with `PUB`. A head may call its own
-module (§3.4 (3): there the module is invoked).
+The head of a module declared inside a module's text may call that module, also with `PUB`. No head may call its own
+module (§3.5).
 
 #### Its environ and its scopes
 

@@ -1,0 +1,3 @@
+.COMMENT parted_marks_point - (X280) as parted_marks, in point stropping: the point of the second word is the word's own and parts nothing .COMMENT
+.BEGIN .GO .TO l; .LONG .INT k = .LONG 3; .LONG .LONG .REAL x = .SHORT 1.0;
+  l: .GO # a # .TO l; .LONG # b # .INT m = .SHORT .CO c .CO 2r101 .END

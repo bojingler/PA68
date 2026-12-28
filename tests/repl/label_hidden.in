@@ -1,0 +1,7 @@
+INT l = 3
+GOTO l
+BEGIN GOTO l; print ("late"); l: print ("the nearer label") END
+INT stop = 4
+GOTO stop
+stop
+whole (stop + l, 0)

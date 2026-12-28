@@ -1,0 +1,47 @@
+COMMENT fail_source_texts - (X280) what the messages for a source that is no routine text show to write instead is a program: tests/tools/shown-check.py puts
+  every text shown in the place of its declaration, the source as it stands for the dots, and compiles.  So each line has one declaration
+  that is refused.  A PURE OP is shown a text that calls the routine where that one is pure, under a name that the source does not
+  apply, with parameters that have not its name; nothing is shown where no pure routine stands there, nor for three operands (E-ID-5) COMMENT
+BEGIN
+  PURE PROC one = (INT k) INT: k + 1, two = (INT k, m) INT: k - m, three = (INT k, m, n) INT: k + m + n; BOOL yes = TRUE; [] PURE PROC (INT) INT row = (one, one);
+  PURE PROC made = PURE PROC (INT) INT: one; PROC open_one = (INT k) INT: (print (k); k); PROC (INT) INT v := open_one;
+
+  { a PURE OP with its plan: a name, brackets, a text in brackets, a choice, an element, a call, a cast }
+  BEGIN PURE OP (INT) INT WITH = one; SKIP END;
+  BEGIN PURE OP (INT, INT) INT WITH = two; SKIP END;
+  BEGIN PURE OP (INT) INT WITH = (one); SKIP END;
+  BEGIN PURE OP (INT, INT) INT WITH = ((two)); SKIP END;
+  BEGIN PURE OP (INT) INT WITH = ((INT k) INT: k); SKIP END;
+  BEGIN PURE OP (INT) INT WITH = (yes | one | (INT k) INT: k); SKIP END;
+  BEGIN PURE OP (INT) INT WITH = row[1]; SKIP END;
+  BEGIN PURE OP (INT) INT WITH = made; SKIP END;
+  BEGIN PURE OP (INT) INT WITH = PURE PROC (INT) INT (one); SKIP END;
+  BEGIN PURE OP (REAL) REAL WITH = sqrt; SKIP END;
+  { without one }
+  BEGIN PURE OP WITH = one; SKIP END;
+  BEGIN PURE OP WITH = two; SKIP END;
+  BEGIN PURE OP WITH = (one); SKIP END;
+  BEGIN PURE OP WITH = ((INT k) INT: k); SKIP END;
+  BEGIN PURE OP WITH = ((INT k, m) INT: k + m); SKIP END;
+  BEGIN PURE OP WITH = (yes | one | row[2]); SKIP END;
+  BEGIN PURE OP WITH = row[1]; SKIP END;
+  BEGIN PURE OP WITH = sqrt; SKIP END;
+  { the routine has the name of a parameter, and the source applies the name that would be given it }
+  BEGIN PURE PROC a = (INT k, m) INT: k * m; PURE OP (INT, INT) INT WITH = a; SKIP END;
+  BEGIN PURE PROC a = (INT k) INT: k; PURE OP WITH = a; SKIP END;
+  BEGIN PURE PROC f = (INT k) INT: k, g = (INT k) INT: k; PURE OP (INT) INT WITH = (yes | f | g); SKIP END;
+  { nothing pure stands there: no text is shown }
+  BEGIN PURE OP WITH = open_one; SKIP END;
+  BEGIN PURE OP WITH = (yes | open_one | open_one); SKIP END;
+  { three operands: that alone is told }
+  BEGIN PURE OP (INT, INT, INT) INT WITH = three; SKIP END;
+  { an operator that is not PURE is shown its plan, a procedure variable its declarer, and the name of a routine too }
+  BEGIN OP WITH = open_one; SKIP END;
+  BEGIN OP WITH = two; SKIP END;
+  BEGIN OP WITH = (yes | one | one); SKIP END;
+  BEGIN PROC w := open_one; SKIP END;
+  BEGIN PROC w := one; SKIP END;
+  BEGIN PROC w = v; SKIP END;
+  BEGIN PURE PROC w = sqrt; SKIP END;
+  SKIP
+END

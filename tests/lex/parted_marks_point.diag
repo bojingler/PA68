@@ -1,0 +1,3 @@
+parted_marks_point.a68:3:16: error E-LEX-108: a comment or a pragmat between GO and TO, which are one mark of a jump (RR 5.4.4.1.b, 9.1.1.f): nothing but layout stands there
+parted_marks_point.a68:3:35: error E-LEX-108: a comment or a pragmat behind LONG, which is one mark with the mode or the denotation that follows (RR 9.4.2.2.c, 8.1.0.1.a): nothing but layout stands there
+parted_marks_point.a68:3:61: error E-LEX-108: a comment or a pragmat behind SHORT, which is one mark with the mode or the denotation that follows (RR 9.4.2.2.c, 8.1.0.1.a): nothing but layout stands there

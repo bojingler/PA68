@@ -1,0 +1,34 @@
+2:1 BEGIN |.BEGIN|
+2:8 GO |.GO|
+2:12 TO |.TO|
+2:16 tag |l| =l
+2:17 ; |;|
+2:19 LONG |.LONG|
+2:25 INT |.INT|
+2:30 tag |k| =k
+2:32 = |=| ==
+2:34 LONG |.LONG|
+2:40 int |3| =3
+2:41 ; |;|
+2:43 LONG |.LONG|
+2:49 LONG |.LONG|
+2:55 REAL |.REAL|
+2:61 tag |x| =x
+2:63 = |=| ==
+2:65 SHORT |.SHORT|
+2:72 real |1.0| =1.0
+2:75 ; |;|
+3:3 tag |l| =l
+3:4 : |:|
+3:6 GO |.GO|
+3:16 TO |.TO|
+3:20 tag |l| =l
+3:21 ; |;|
+3:23 LONG |.LONG|
+3:35 INT |.INT|
+3:40 tag |m| =m
+3:42 = |=| ==
+3:44 SHORT |.SHORT|
+3:61 bits |2r101| =2r101
+3:67 END |.END|
+4:1 eof

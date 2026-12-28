@@ -1,7 +1,7 @@
 COMMENT (X220e) pragmats between the symbols that the scans of the tokens read before the parse, one place a line (RR
   9.1.1.f: a pragmat may stand before any symbol; 9.2: it means nothing): PUB before MODULE in a prelude, the comma of a
   joined module definition, PUB before PRIO, the comma of a joined priority declaration, the operator of a plan before
-  its =, PUB before a call of a head (what the head publicizes, and a module it publicizes), GO before TO, ACCESS
+  its =, PUB before a call of a head (what the head publicizes, and a module it publicizes), GO TO before its label, ACCESS
   before a module that publicizes the module the clause calls, and behind a comma before one, = before the DEF of a
   joined module definition; UPON and DOWN have a priority and an operator of the program's own besides COMMENT
 BEGIN
@@ -31,6 +31,6 @@ BEGIN
   ACCESS PR check bounds PR Outer (ACCESS Inner (print ((whole (2 UPON 2 * 3, 0), new_line))));
   ACCESS Sides, PR check bounds PR Outer (ACCESS Inner (print ((whole (3 UPON 2 * 3, 0), new_line))));
   ACCESS Jright (print ((whole (jr, 0), new_line)));
-  IF FALSE THEN PRIO UPON = 9; GO PR check bounds PR TO out ELSE print ((whole (1 UPON 2 * 3, 0), new_line)) FI;
+  IF FALSE THEN PRIO UPON = 9; GO TO PR check bounds PR out ELSE print ((whole (1 UPON 2 * 3, 0), new_line)) FI;
   out: SKIP
 END

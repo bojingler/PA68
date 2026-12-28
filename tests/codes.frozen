@@ -251,5 +251,12 @@ E-MODE-148       told      -   a value, or values that stand together, too large
 E-SYN-100        told      -   units separated by commas where a series is due
 E-MODE-149       told      -   `VOID`, or an indication for it, where a mode is required
 W-jump           told      -   a jump that is the whole of what is given where a routine with parameters is required
+W-hidden         told      -   a name means its nearer declaration, which hides one further out that was probably meant
+E-LEX-108        told      -   a comment or a pragmat inside a mark of several words
+E-SYN-101        told      -   `LONG` and `SHORT` in one size
+E-SYN-102        told      -   specified units behind `THEN`
+E-MODE-150       told      -   a clause behind `OUSE` of another kind than the clause it continues
+E-MODE-151       told      -   a call whose actual parameters stand in brackets
+E-MODE-152       told      -   the source of a `PURE OP` with a plan that is no routine text
 change E-MODE-5 told
 end

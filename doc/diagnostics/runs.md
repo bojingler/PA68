@@ -75,6 +75,29 @@ It is told where the jump is the whole of what is given, for a routine of any mo
 It is silent where the jump is a branch of a choice, as in `(ok | handler | GOTO fail)`, the end of a series, or what a
 routine text yields. There it is probably meant.
 
+### `W-hidden`
+
+A name means its nearer declaration, and that one hides what is declared under the name further out (RR 7.2.1.a). The
+warning is told where the hidden one was probably meant.
+
+A label hides an identifier so. Alone, its name is a jump (RR 5.4.4.1), and `a` is no integer here:
+
+```algol68 warns W-hidden
+BEGIN
+  INT a = 3;
+  BEGIN
+    print ((whole (1, 0), newline));
+    print (a);
+    a: SKIP
+  END
+END
+```
+```output
+1
+```
+
+The warning names both places. Give the label or the integer another name; write `GOTO a` where the jump is meant.
+
 ### `W-pragmat`
 
 The tools read these pragmats, and pass over every other:

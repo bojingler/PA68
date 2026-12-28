@@ -1,0 +1,7 @@
+fail_identifier_hidden.a68:6:17: error E-MODE-111: a jump (a is the label at 6:36) is only allowed in a strong position with a required mode
+fail_identifier_hidden.a68:7:9: error E-MODE-111: a jump (a is the label at 7:25) is only allowed in a strong position with a required mode
+fail_identifier_hidden.a68:8:17: error E-MODE-111: a jump (r is the label at 8:35) is only allowed in a strong position with a required mode
+fail_identifier_hidden.a68:9:17: error E-MODE-111: a jump (f is the label at 9:36) is only allowed in a strong position with a required mode
+fail_identifier_hidden.a68:10:12: error E-MODE-113: no alternative can be coerced to BOOL in a meek position
+fail_identifier_hidden.a68:11:30: error E-MODE-111: a jump (a is the label at 11:34) is only allowed in a strong position with a required mode
+fail_identifier_hidden.a68:10:12: warning W-hidden: yes is the label at 10:30 here, so this is a jump, not the BOOL declared at 5:70; give one of them another name

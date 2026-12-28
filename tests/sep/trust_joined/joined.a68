@@ -9,7 +9,9 @@ DEF PUB MODE Fn = PURE PROC (REAL) REAL;
     PUB PURE PROC twice = (REAL r) REAL: (REAL s = r; PROC q = REAL: s * 2; q), over = (REAL r) REAL: floored (r),
       PUB PURE OP DOWN = (REAL r) REAL: floored (r), PUB PURE OP UPWARD = (REAL r) REAL: r + 1, PURE OP SAME = (REAL r) REAL: r,
       PUB PURE PROC last = (REAL r) REAL: SAME r;
-    PUB PURE OP (REAL) REAL LEFT = floored, RIGHT = raised, PUB Fn between = raised, PUB PURE OP (REAL) REAL NORTH = raised, SOUTH = floored;
+    PUB PURE PROC (REAL) REAL west = floored, east = raised, PUB Fn beside = raised, PUB PURE PROC (REAL) REAL above = raised, below = floored;
+    PUB PURE OP (REAL) REAL LEFT = (REAL r) REAL: west (r), RIGHT = (REAL r) REAL: east (r), PUB Fn between = raised,
+      PUB PURE OP (REAL) REAL NORTH = (REAL r) REAL: above (r), SOUTH = (REAL r) REAL: below (r);
     PUB Fn variable := raised, PUB INT counter := 4, PUB Fn behind = raised;
     SKIP
 FED

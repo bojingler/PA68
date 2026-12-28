@@ -1,0 +1,5 @@
+label_beside.a68:19:34: warning W-hidden: a is the label at 19:43 here, so this is a jump, not the INT declared at 19:13; give one of them another name
+label_beside.a68:20:26: warning W-hidden: a is the label at 20:35 here, so this is a jump, not the INT declared at 20:13; give one of them another name
+label_beside.a68:21:42: warning W-hidden: a is the label at 21:75 here, so this is a jump, not the REAL declared at 21:14; give one of them another name
+label_beside.a68:22:17: warning W-hidden: pi is the label at 22:27 here, so this is a jump, not the REAL of the standard environment; give one of them another name
+label_beside.a68:23:82: warning W-hidden: a is the label at 23:91 here, so this is a jump, not the PROC (INT) INT declared at 23:34; give one of them another name

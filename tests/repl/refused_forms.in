@@ -1,0 +1,17 @@
+PUB INT k = 1
+INT k = 1, PUB INT j = 2
+PUB MODE Pair = STRUCT (INT a, b)
+PUB PROC f = (INT n) INT: n
+BEGIN PUB INT inner = 3; inner END
+k
+INT k = 6
+k
+NIL
+PRIO STRING = 3
+STRING s := "still the mode"
+s
+GO # there # TO l
+print (1), print (2)
+PROC g = (INT n) INT: n + 1
+g[2]
+PROC (INT) VOID p = GOTO l; print ("late"); l: print ("made at once")

@@ -1,0 +1,6 @@
+fail_pure_twice.a68:4:25: error E-SYN-11: PURE qualifies PROC only: it is written once (Foundation 1.6)
+fail_pure_twice.a68:4:59: error E-SYN-11: PURE qualifies PROC only: it is written once (Foundation 1.6)
+fail_pure_twice.a68:4:64: error E-SYN-11: PURE qualifies PROC only: it is written once (Foundation 1.6)
+fail_pure_twice.a68:5:23: error E-SYN-11: PURE qualifies PROC only: it is written once (Foundation 1.6)
+fail_pure_twice.a68:5:58: error E-SYN-11: PURE qualifies PROC only: it is written once (Foundation 1.6)
+fail_pure_twice.a68:5:92: error E-SYN-11: PURE qualifies PROC only: it is written once (Foundation 1.6)

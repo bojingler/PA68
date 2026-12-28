@@ -1,0 +1,1 @@
+fail_packet_commas.a68:1:53: error E-SYN-100: units separated by commas in a program without BEGIN and END: it is a series (RR 3.2.1.b, 10.1.1.g); write semicolons between them, or enclose units that belong together, as in (a, b)

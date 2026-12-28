@@ -1,0 +1,13 @@
+COMMENT fail_identifier_hidden - (X280) and the other way round: a tag that is a label of a nearer range is not the identifier declared around it (RR
+  7.2.1.a).  Such an identifier was read past the label.  Alone it is a jump, which stands where a strong position requires a mode and
+  nowhere else: not as an operand, a primary, a destination or an enquiry COMMENT
+BEGIN
+  INT a := 1; [1 : 2] INT r := (1, 2); PROC f = (INT k) INT: k; BOOL yes = TRUE; INT stop = 2;
+  BEGIN print ((a + 1, new_line)); a: SKIP END;
+  BEGIN a := 2; GOTO a; a: SKIP END;
+  BEGIN print ((r[1], new_line)); r: SKIP END;
+  BEGIN print ((f (3), new_line)); f: SKIP END;
+  BEGIN IF yes THEN SKIP FI; yes: SKIP END;
+  BEGIN (INT k = 1; print (- a); a: SKIP) END;
+  print (stop + 1)
+END

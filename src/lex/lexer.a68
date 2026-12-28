@@ -264,7 +264,11 @@ DEF
     PROC closes_bracket = (INT kind) BOOL:
       kind = tk_close OR kind = tk_bus OR kind = tk_end OR kind = tk_fi OR kind = tk_esac OR kind = tk_od OR kind = tk_fed;
     PROC emit = (INT kind, INT sym, INT start, INT stop) VOID:   # stop = one past the last char #
-      BEGIN push_token ((kind, sym, start, stop - start, line, start - line_start + 1));
+      BEGIN IF (ntok = 0 OR kind = tk_pragmat | FALSE | INT last = kind OF tokens[ntok]; last = tk_long OR last = tk_short OR last = tk_go OR last = tk_pragmat) THEN
+              STRING where = parted_from (kind, start);
+              (where /= "" | error_at (start, "E-LEX-108", "a comment or a pragmat " + where + ": nothing but layout stands there"))
+            FI;
+            push_token ((kind, sym, start, stop - start, line, start - line_start + 1));
             IF opens_bracket (kind) THEN depth +:= 1
             ELIF closes_bracket (kind) THEN depth -:= 1; IF kw_depth > depth THEN kw_depth := -1 FI
             ELIF kind = tk_op OR kind = tk_prio THEN kw_depth := depth
@@ -274,6 +278,20 @@ DEF
       END;
 
     PROC error_at = (INT at, STRING code, STRING message) VOID: push_diagnostic (severity_error, at, code, message);
+
+    COMMENT (X280d) a comment or a pragmat stands in front of a symbol in a token only (RR 9.1.1.f).  GO TO is a go token and a to SYMBOL (5.4.4.1.b);
+      LONG or SHORT is one symbol with the mode behind it, which typographical display features alone may part (9.4.2.2.c), and a
+      part of the denotation behind it (8.1.0.1.a, 8.2.1.a to c).  So nothing but layout stands there.  Asked where a token begins at
+      start: what the token in front of it, pragmats left out, is no longer one mark with; "" where all is well COMMENT
+    PROC parted_from = (INT kind, INT start) STRING:
+      BEGIN INT k := ntok; WHILE (k > 0 | kind OF tokens[k] = tk_pragmat | FALSE) DO k -:= 1 OD;
+            INT before = (k = 0 | tk_eof | kind OF tokens[k]); BOOL parted := FALSE;
+            IF before = tk_long OR before = tk_short OR (before = tk_go AND kind = tk_to) THEN
+              FOR j FROM start OF tokens[k] + length OF tokens[k] TO start - 1 DO IF NOT is_blank (src[j]) AND src[j] /= newline THEN parted := TRUE FI OD
+            FI;
+            (NOT parted | "" |: before = tk_go | "between GO and TO, which are one mark of a jump (RR 5.4.4.1.b, 9.1.1.f)"
+             | "behind " + (before = tk_long | "LONG" | "SHORT") + ", which is one mark with the mode or the denotation that follows (RR 9.4.2.2.c, 8.1.0.1.a)")
+      END;
 
     # skip blanks (not newlines) from j; yield the index of the next non-blank #
     PROC skip_blanks = (INT j) INT: BEGIN INT k := j; WHILE is_blank (at (k)) DO k +:= 1 OD; k END;
@@ -705,7 +723,7 @@ DEF
                 ELIF d = "r" THEN put (REPR 13); j +:= 2
                 ELIF d = "f" THEN put (REPR 12); j +:= 2
                 ELIF d = "(" THEN
-                  INT m := skip_blanks (j + 2); BOOL ok := TRUE;
+                  INT m := skip_blanks (j + 2); BOOL ok := at (m) /= ")";   # (X280d: one code at the least, and a comma between two codes) #
                   WHILE ok AND at (m) /= ")" DO
                     IF at (m) = "u" OR at (m) = "U" THEN
                       INT digits = (at (m) = "u" | 4 | 8); INT code := 0; m +:= 1;
@@ -718,12 +736,14 @@ DEF
                       FI;
                       IF ok THEN put (REPR code) FI;
                       m := skip_blanks (m);
-                      IF at (m) = "," THEN m := skip_blanks (m + 1) FI
+                      IF at (m) = "," THEN m := skip_blanks (m + 1); (at (m) = ")" | ok := FALSE)
+                      ELIF at (m) /= ")" THEN ok := FALSE
+                      FI
                     ELSE ok := FALSE
                     FI
                   OD;
                   IF ok THEN j := m + 1
-                  ELSE error_at (j, "E-LEX-105", "malformed string break"); j := m
+                  ELSE error_at (j, "E-LEX-105", "malformed string break: the codes in its parentheses are u and four hexadecimal digits or U and eight, with commas between them"); j := m
                   FI
                 ELSE error_at (j, "E-LEX-105", "unknown string break"); j +:= 2
                 FI

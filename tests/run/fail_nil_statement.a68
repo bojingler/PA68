@@ -1,0 +1,11 @@
+COMMENT fail_nil_statement - (X280) NIL is a name and no statement: a nihil is of a mode REF to MODE (RR 5.2.4.1.a) and is not voided.  First, in
+  the middle, last, as the alternatives of a choice that is voided, in a cast to VOID, as the unit of a PROC VOID, behind DO.
+  Beside them NIL where a name is wanted, a relation of it, and SKIP.  (A program read with --gnu may have it: nil_statement) COMMENT
+BEGIN
+  NIL; REF INT r := NIL; NIL;
+  (REF INT (r) IS NIL | NIL | NIL); IF REF INT (r) IS NIL THEN r := HEAP INT := 1 ELSE NIL FI; CASE 1 IN SKIP, NIL OUT NIL ESAC;
+  VOID (NIL); PROC p = VOID: NIL; p; TO 2 DO NIL OD; [] PROC VOID ps = (VOID: SKIP, VOID: NIL);
+
+  r := (REF INT (r) IS NIL | NIL | r); REF REF INT rr = LOC REF INT := NIL; REF INT (NIL) :=: rr; PROC q = REF INT: NIL; q; SKIP;
+  NIL
+END

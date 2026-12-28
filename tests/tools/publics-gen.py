@@ -277,6 +277,7 @@ class Gen:
         def op1():
             o = "Q" + letters(self.n)
             if r.random() < 0.4: t, f = self.text(E(), pure=pure); return f"OP {o} = {t}", f, o
+            if pure: t, f = self.rval(known_to_pure(E()), 0, pure); l = self.fresh("l"); return f"OP (INT) INT {o} = (INT x) INT: BEGIN PURE {RR} {l} = {t}; {l} (x) END", f, o   # (X280: E-MODE-152)
             t, f = self.rval(E(), 0, pure); return f"OP (INT) INT {o} = {t}", f, o
         def op2():
             o = "Q" + letters(self.n); t, f, ms = self.body(known_to_pure(E()) if pure else E(), "x"); k = r.randrange(1, 4); w = r.randrange(3)
@@ -284,6 +285,7 @@ class Gen:
             self.shapes.add("dyadic")
             if w == 0: return f"OP {o} = {text}", g, o
             if w == 1: return f"OP (INT, INT) INT {o} = {text}", g, o
+            if pure: return f"OP (INT, INT) INT {o} = (INT x, y) INT: BEGIN PURE PROC {l} = {text}; {l} (x, y) END", g, o
             return f"OP (INT, INT) INT {o} = BEGIN {mark}PROC {l} = {text}; {l} END", g, o
         def reads(nm, pure=False):
             t, f = self.reader(E(), pure); w = r.randrange(3); l = self.fresh("l"); self.shapes.add("reader")

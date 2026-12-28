@@ -1,0 +1,5 @@
+fail_head_unnamed.a68:5:25: error E-SYN-21: module indication expected
+fail_head_unnamed.a68:6:34: error E-SYN-21: module indication expected
+fail_head_unnamed.a68:7:29: error E-SYN-21: module indication expected
+fail_head_unnamed.a68:8:38: error E-SYN-21: module indication expected
+fail_head_unnamed.a68:9:25: error E-SYN-21: module indication expected

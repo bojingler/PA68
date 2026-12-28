@@ -1,0 +1,11 @@
+COMMENT fail_own_head - (X280) a module whose head calls the module itself is a cycle of one (Lindsey and Boom 3.6.2.b, c, 4.9.1.c: the module is
+  invoked for its series, behind DEF, and its head stands before that): alone, with PUB, behind another call, in a joined
+  definition, in a routine, and as a module that nothing accesses.  Beside them a module inside a module's text that calls the one
+  around it, which is invoked there COMMENT
+BEGIN
+  MODULE Alone = ACCESS Alone DEF PUB INT av = 3 FED;
+  MODULE Ground = DEF PUB INT gv = 5; MODULE Over = ACCESS PUB Ground DEF PUB INT ov = gv + 1 FED; PUB INT both = ACCESS Over (ov + gv) FED;
+  MODULE Behind = ACCESS Ground, PUB Behind DEF PUB INT bv = gv FED, Beside = DEF PUB INT sv = 2 FED, Joined = ACCESS Beside, Joined DEF PUB INT jv = sv FED;
+  PROC routine = INT: BEGIN MODULE Inner = ACCESS PUB Inner DEF PUB INT iv = 4 FED; ACCESS Inner (iv) END;
+  print ((ACCESS Alone (av), ACCESS Behind (bv), ACCESS Ground (both), routine))
+END

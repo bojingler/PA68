@@ -1,0 +1,2 @@
+COMMENT (X280) a module of a packet of its own whose head calls the module itself; fail_own_head_packet accesses it COMMENT
+MODULE SELFHEADED = ACCESS SELFHEADED DEF PUB INT owned = 1 FED

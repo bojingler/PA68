@@ -427,7 +427,8 @@ requires. Recognised breaks:
 Each code is `u` followed by four hexadecimal digits or `U` followed by eight. Codes are separated by commas; blanks are
 allowed around codes.
 
-A code outside the scalar-value range is a lexical error.
+A code outside the scalar-value range is a lexical error. So are parentheses without a code, and codes without a comma
+between them or with one too many.
 
 #### Quotes, line ends, and what a denotation is
 
@@ -529,6 +530,9 @@ string denotations inside it.
 
 A bold comment symbol closes a comment only when it is a bold word of the regime (`co` in UPPER stropping is a tag).
 
+A comment or a pragmat stands in front of a symbol, never inside a mark of several words (RR 9.1.1.f): not between `GO`
+and `TO` (RR 5.4.4.1.b), nor behind `LONG` or `SHORT` (RR 9.4.2.2.c, 8.1.0.1.a). There it is `E-LEX-108`.
+
 #### Pragmats
 
 Pragmat forms: `PR … PR`, `PRAGMAT … PRAGMAT`.
@@ -585,6 +589,8 @@ Only when explicitly enabled, and never under either PA/68 profile, the lexer ad
 - `\` followed by a line end as a continuation inside a string denotation;
 - bold words without digits (`4I5` is `4 I 5`), except for the fixed-width names of §2 (`INT32`, `BITS8`, `REAL80`),
   which keep their digits in every mode.
+
+The compiler takes `NIL` as a statement there, and a case clause with a single unit in its in part.
 
 These exist to lex the GNU Algol 68 test corpus and are not representation choices of PA/68.
 
@@ -1859,10 +1865,12 @@ The second name is an extension of PA/68's in both profiles, which its own texts
 
 - A source of no routine mode is `E-MODE-147`.
 - A source of a procedure variable or an operation that is a routine but no routine text is `E-MODE-147` too.
-- `PURE` before a source that is no routine text qualifies nothing, so that source has a `PURE PROC` mode or it is
+- `PURE PROC` before a source that is no routine text qualifies nothing, so that source has a `PURE PROC` mode or it is
   `E-MODE-3`.
+- `PURE OP` takes a routine text alone (Foundation §6.3), with a plan (`E-MODE-152`) as without one (`E-MODE-147`): a
+  hole marked `PURE` is called in such a text.
 
-The tests are `tests/run/proc_source.a68` and `tests/run/fail_proc_source.a68`.
+The tests are `tests/run/proc_source.a68`, `tests/run/fail_proc_source.a68` and `tests/run/fail_pure_op_source.a68`.
 
 #### A bound that applies its own mode again
 

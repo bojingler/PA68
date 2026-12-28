@@ -1,0 +1,13 @@
+COMMENT parted_marks - (X280) a comment or a pragmat stands in front of a symbol, never inside a mark that is written in two words (RR 9.1.1.f): the GO TO
+  of a jump (5.4.4.1.b), and LONG or SHORT with the mode or the denotation behind it (9.4.2.2.c, 8.1.0.1.a).  First what stands: layout
+  between them, comments before and behind the whole; then the refused, each E-LEX-108 where the second word begins COMMENT
+BEGIN
+  GO
+    TO l; { a } GO TO { b } l; GOTO # c # l; FOR i TO 2 DO SKIP OD;
+  LONG
+  INT k = LONG	3; # d # SHORT INT # e # m = # f # SHORT 2r101; LONG LONG REAL x = LONG LONG 1.0 # g #;
+  l: GO { h } TO l; GO # i # TO l; GO COMMENT j COMMENT TO l; GO PR nothing PR TO l; GO # m
+  # TO l; GO # n # PR nothing PR
+  TO l;
+  LONG { o } INT k = SHORT # p # 3; LONG LONG CO q CO LONG # r # INT m = SHORT PR nothing PR 2r101
+END

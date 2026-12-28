@@ -580,7 +580,8 @@ DEF
   PUB CheckSet all_checks = (TRUE, TRUE, TRUE),
                compiler_default_checks = (TRUE, FALSE, TRUE);   # D27: compiled code wraps #
   PUB PROC parse_checks = (STRING list, REF CheckSet set) BOOL:   # yields FALSE on an unknown name #
-    BEGIN BOOL ok := TRUE; INT a := LWB list;
+    BEGIN INT a := LWB list;
+          BOOL ok := (UPB list < LWB list | TRUE | list[UPB list] /= ",");   # (X280d: a comma has a name behind it) #
           WHILE a <= UPB list DO
             INT b := a; WHILE (b <= UPB list | list[b] /= "," | FALSE) DO b +:= 1 OD;
             STRING item = list[a : b - 1];
@@ -2145,6 +2146,12 @@ DEF
   PROC no_library_hint = (STRING tag) STRING: "";
   PUB PROC (STRING) STRING library_hint := no_library_hint;
   # (the units alone: a program given as a value is copied with all its rows by a program of the bootstrap compiler, X99) #
+  COMMENT (X280d) where the token at tok stands, for a message told at the token seen from: its line and column, with the unit's name before
+    them where it is another unit COMMENT
+  PUB PROC place_called = ([] Unit units, [] TOKEN toks, INT tok, seen_from) STRING:
+    BEGIN INT u = unit_of_token (units, tok);
+          (u = 0 OR u = unit_of_token (units, seen_from) | "" | name OF units[u] + ":") + whole (line OF toks[tok], 0) + ":" + whole (column OF toks[tok], 0)
+    END;
   PUB PROC format_diagnostic = ([] Unit units, DIAGNOSTIC d) STRING:
     BEGIN INT u = unit_of_token (units, tok OF d);
           (u > 0 | name OF units[u] | "?") + ":" + whole (line OF d, 0) + ":" + whole (column OF d, 0) + ": "

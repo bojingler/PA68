@@ -1,0 +1,5 @@
+fail_specified_then.a68:6:13: error E-SYN-102: a specified unit behind THEN: the in part of a conditional clause is a series (RR 3.4.1.f); a united value is taken apart by a conformity clause, CASE u IN (INT i): ... OUT ... ESAC (RR 3.4.1.h, 9.1.1.a to e)
+fail_specified_then.a68:7:36: error E-SYN-102: a specified unit behind THEN: the in part of a conditional clause is a series (RR 3.4.1.f); a united value is taken apart by a conformity clause, CASE u IN (INT i): ... OUT ... ESAC (RR 3.4.1.h, 9.1.1.a to e)
+fail_specified_then.a68:8:13: error E-SYN-102: a specified unit behind THEN: the in part of a conditional clause is a series (RR 3.4.1.f); a united value is taken apart by a conformity clause, CASE u IN (INT i): ... OUT ... ESAC (RR 3.4.1.h, 9.1.1.a to e)
+fail_specified_then.a68:7:24: warning W-conformity: the conformity clause names no alternative for BOOL and has no OUT part: it does nothing there
+fail_specified_then.a68:8:3: warning W-conformity: the conformity clause names no alternative for REAL and has no OUT part: it does nothing there

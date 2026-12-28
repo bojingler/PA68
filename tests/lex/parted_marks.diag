@@ -1,0 +1,11 @@
+parted_marks.a68:9:15: error E-LEX-108: a comment or a pragmat between GO and TO, which are one mark of a jump (RR 5.4.4.1.b, 9.1.1.f): nothing but layout stands there
+parted_marks.a68:9:30: error E-LEX-108: a comment or a pragmat between GO and TO, which are one mark of a jump (RR 5.4.4.1.b, 9.1.1.f): nothing but layout stands there
+parted_marks.a68:9:57: error E-LEX-108: a comment or a pragmat between GO and TO, which are one mark of a jump (RR 5.4.4.1.b, 9.1.1.f): nothing but layout stands there
+parted_marks.a68:9:80: error E-LEX-108: a comment or a pragmat between GO and TO, which are one mark of a jump (RR 5.4.4.1.b, 9.1.1.f): nothing but layout stands there
+parted_marks.a68:10:5: error E-LEX-108: a comment or a pragmat between GO and TO, which are one mark of a jump (RR 5.4.4.1.b, 9.1.1.f): nothing but layout stands there
+parted_marks.a68:11:3: error E-LEX-108: a comment or a pragmat between GO and TO, which are one mark of a jump (RR 5.4.4.1.b, 9.1.1.f): nothing but layout stands there
+parted_marks.a68:12:14: error E-LEX-108: a comment or a pragmat behind LONG, which is one mark with the mode or the denotation that follows (RR 9.4.2.2.c, 8.1.0.1.a): nothing but layout stands there
+parted_marks.a68:12:34: error E-LEX-108: a comment or a pragmat behind SHORT, which is one mark with the mode or the denotation that follows (RR 9.4.2.2.c, 8.1.0.1.a): nothing but layout stands there
+parted_marks.a68:12:55: error E-LEX-108: a comment or a pragmat behind LONG, which is one mark with the mode or the denotation that follows (RR 9.4.2.2.c, 8.1.0.1.a): nothing but layout stands there
+parted_marks.a68:12:66: error E-LEX-108: a comment or a pragmat behind LONG, which is one mark with the mode or the denotation that follows (RR 9.4.2.2.c, 8.1.0.1.a): nothing but layout stands there
+parted_marks.a68:12:94: error E-LEX-108: a comment or a pragmat behind SHORT, which is one mark with the mode or the denotation that follows (RR 9.4.2.2.c, 8.1.0.1.a): nothing but layout stands there

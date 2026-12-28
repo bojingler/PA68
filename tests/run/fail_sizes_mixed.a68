@@ -1,0 +1,11 @@
+COMMENT fail_sizes_mixed - (X280) a size is LONG as often as wanted or SHORT as often as wanted (RR 1.2.1.C to F, 8.1.0.1.a): LONG SHORT INT
+  was taken for INT, the two added up.  In declarers and denotations, first, in the middle and last; beside them the sizes that
+  stand COMMENT
+BEGIN
+  LONG SHORT INT a := 3; SHORT LONG REAL b = 1.0; LONG LONG SHORT BITS c = SKIP;
+  STRUCT (INT k, LONG SHORT INT l, REAL x) s; PROC p = (INT k, SHORT SHORT LONG INT l) LONG SHORT COMPL: SKIP;
+  [1 : LONG SHORT 3] INT r; UNION (INT, SHORT LONG REAL, CHAR) u;
+  print ((LONG SHORT 1, 2, SHORT LONG 2r101, LONG SHORT LONG 1.5));
+
+  LONG LONG INT d = LONG LONG 3; SHORT SHORT SHORT REAL e = SHORT SHORT SHORT 1.5; LONG BITS f = LONG 16rff
+END

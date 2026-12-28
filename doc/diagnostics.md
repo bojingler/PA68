@@ -135,6 +135,7 @@ are often consequences of the first.
 | `E-LEX-105` | **a string break that is malformed, unknown, or denotes no character** (spec/manifest.md 3.4): an apostrophe inside a string is a break | lexer | `tests/lex/lexerrors.a68` |
 | `E-LEX-106` | **a format text that is not closed** | lexer | `tests/run/fail_format_open.a68` |
 | `E-LEX-107` | **a character that has no place in a format text** | lexer | `tests/syntax/format_bad.a68` |
+| `E-LEX-108` | **a comment or a pragmat inside a mark of several words** (RR 9.1.1.f): between `GO` and `TO`, or behind `LONG` or `SHORT` | lexer | `tests/lex/parted_marks.a68` |
 
 ## Syntax (`E-SYN`)
 
@@ -221,6 +222,8 @@ are often consequences of the first.
 | `E-SYN-62` | **the in part of a `CASE` clause that is a single unit or a series, or of a conformity clause that is no list of specified units** (RR 3.4.1.g, h, i; 3.3.1.b): [what to write](diagnostics/syntax.md#e-syn-62) | parser | `tests/run/fail_case_series.a68` |
 | `E-SYN-63` | **a label definition or a completer directly in an enquiry clause** (RR 3.4.1.c, 3.5.1.g): [where](diagnostics/syntax.md#e-syn-63) | parser | `tests/run/fail_enquiry_label.a68` |
 | `E-SYN-100` | **units separated by commas where a series is due** (RR 3.2.1.b, 3.4.1.c, f, l, 3.5.1.g, h): [where, and what to write](diagnostics/syntax.md#e-syn-100) | parser, coercion | `tests/run/fail_series_commas.a68` |
+| `E-SYN-101` | **`LONG` and `SHORT` in one size**, as in `LONG SHORT INT` (RR 1.2.1.C to F) | parser | `tests/run/fail_sizes_mixed.a68` |
+| `E-SYN-102` | **specified units behind `THEN`**, as in `IF u THEN (INT i): i FI`: a conformity clause is written with `CASE` and `IN` (RR 3.4.1.f, h, i) | parser | `tests/run/fail_specified_then.a68` |
 
 ## Identification (`E-ID`)
 
@@ -232,7 +235,7 @@ index beside the library's modules.
 | `E-ID-1` | **a mode indication that is not declared**; where a module of the library publicizes it, the message names the module and its access clause | modes | `tests/mod/hidden_mode.a68` |
 | `E-ID-2` | **an identifier that is not declared**; where a module of the library publicizes it, the message names the module and its access clause | identification | `tests/ident/scopes.a68` |
 | `E-ID-3` | **an identifier or a label declared twice in one range** | identification | `tests/run/fail_unique.a68` |
-| `E-ID-4` | **a label that is not declared**, the target of a `GOTO` | identification | `tests/run/fail_goto_undeclared.a68` |
+| `E-ID-4` | **a label that is not declared**, the target of a `GOTO`, also where a nearer declaration of the tag hides one (RR 7.2.1.a) | identification | `tests/run/fail_goto_undeclared.a68` |
 | `E-ID-5` | **an operator declared with no operand or with more than two** | identification | `tests/run/fail_operator_form.a68` |
 | `E-ID-6` | **an operator declared with one operand whose symbol is dyadic only**: it begins with `<`, `>`, `/`, `=` or `*` (RR 9.4.2.1) | identification | `tests/run/fail_operator_form.a68` |
 | `E-ID-7` | **two operators of one symbol in one range whose operands are firmly related**: a formula could mean either (RR 7.1.1). A union is related by any one constituent: `UNION (INT, BOOL)` and `UNION (INT, CHAR)` | identification | `tests/run/fail_operators_related.a68` |
@@ -266,7 +269,7 @@ index beside the library's modules.
 | `E-MODE-112` | **a clause whose alternatives cannot be balanced to one mode, or are all hips where no mode is required** (RR 3.2.1.e, 6.4) | coercion | `tests/run/fail_rowing_flexible.a68` |
 | `E-MODE-113` | **no alternative of a clause can be coerced to the mode a meek or firm position requires**: [example](diagnostics/syntax.md#e-mode-113) | coercion | `tests/run/fail_coerce_codes.a68` |
 | `E-MODE-114` | **an operator for which two declarations apply to the operands** | coercion | `tests/run/fail_deflex_modules.a68` |
-| `E-MODE-115` | **`NIL` where the mode required is no name** | coercion | `tests/run/fail_coerce_codes.a68` |
+| `E-MODE-115` | **`NIL` where the mode required is no name**, and as a statement, which `--gnu` takes | coercion | `tests/run/fail_coerce_codes.a68` |
 | `E-MODE-116` | **the destination of an assignation is no name** | coercion | `tests/run/fail_coerce_codes.a68` |
 | `E-MODE-117` | **an identity relation without a name on either side, or between a name and what is no name of its mode** (RR 5.2.2) | coercion | `tests/run/fail_coerce_codes.a68` |
 | `E-MODE-118` | **an empty display, or `BEGIN END`, outside a strong position of a row mode** | coercion | `tests/run/fail_denotations.a68` |
@@ -311,6 +314,9 @@ index beside the library's modules.
 | `E-MODE-147` | **the source of a declaration without a declarer that is no routine, or no routine text where one is needed** (RR 4.4.1.b, d, f; 4.5.1.c): [cases](diagnostics/syntax.md#e-mode-147) | coercion | `tests/run/fail_proc_source.a68` |
 | `E-MODE-148` | **a value, or values that stand together, too large for an engine to lay out** (spec/manifest.md section 10): [which](diagnostics/syntax.md#e-mode-148) | lowering, native emitter | `tests/run/fail_large_values.a68` |
 | `E-MODE-149` | **`VOID`, or an indication for it, where a mode is required** (RR 1.2.1.A, R): [where it may stand](diagnostics/syntax.md#e-mode-149) | modes | `tests/run/fail_void_mode.a68` |
+| `E-MODE-150` | **a clause behind `OUSE` of another kind than the clause it continues** (RR 3.4.1.l, m): a case clause and a conformity clause | coercion | `tests/run/fail_ouse_kind.a68` |
+| `E-MODE-151` | **a call whose actual parameters stand in brackets**, as in `f[3]` (RR 5.4.3.1.a) | coercion | `tests/run/fail_call_brackets.a68` |
+| `E-MODE-152` | **the source of a `PURE OP` with a plan that is no routine text** (Foundation §1.6, §6.3): [what to write](diagnostics/syntax.md#e-mode-152) | coercion | `tests/run/fail_pure_op_source.a68` |
 
 ## The deterministic extensions (`E-CAP`, `E-EFF`, `E-PURE`)
 
@@ -460,6 +466,7 @@ The form that the neutralizer knows is `FOR id [FROM u] [BY u] TO u DO body OD`,
 | `W-before` | **an application that is, or may be, reached before its declaration is elaborated**: [which applications, and how they are reached](diagnostics/runs.md#w-before) | effects | `tests/run/fail_before_own.a68` |
 | `W-conformity` | **a conformity clause without `OUT` that names no alternative for a constituent of its union**: for such a value it yields `SKIP` (RR 3.4.2); `OUT SKIP` says that the omission is meant | coercion | `tests/coerce/conformity.a68` |
 | `W-jump` | **a jump that is the whole of what is given where a routine with parameters is required**: it is taken at once (RR 5.4.4.2): [what was hoped for](diagnostics/runs.md#w-jump) | coercion | `tests/run/jump_made.a68` |
+| `W-hidden` | **a name means its nearer declaration, which hides one further out that was probably meant**: an identifier alone that is a jump to a nearer label (RR 5.4.4.1, 7.2.1.a): [what to write](diagnostics/runs.md#w-hidden) | coercion | `tests/run/label_beside.a68` |
 | `W-pragmat` | **a pragmat that the tools do not read** (spec/manifest.md 4.4): [those that they read](diagnostics/runs.md#w-pragmat) | coercion | `tests/run/pragmat_unknown.a68` |
 | `W-scope` | **a scope condition that is broken for certain or may be** (an assignation, a yield of a routine, a call, a formula, a clause, an alternative, a task); the run checks it and fails with `F-scope` where it is | scope | `tests/scope/choice.a68` |
 | `W-separator` | **a semicolon with no unit behind it**: before the closing symbol of a clause, or behind the last unit of a program without `BEGIN` and `END` (RR 3.2.1.b). It is taken as if it were not there | parser | `tests/run/separator.a68` |

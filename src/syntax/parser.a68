@@ -43,11 +43,11 @@ DEF
   COMMENT (X261b) where a series is due and nothing else, for E-SYN-100: in the parser (series_due), and the first part of
     a clause written with strokes over a truth value, which the coercer finds.  Such a clause stands beside other units
     in parentheses of its own, and commas were often meant so: g (b | 5 | 6, 2) COMMENT
-  PUB INT due_enquiry = 1, due_brief_enquiry = 2, due_while = 3, due_then = 4, due_else = 5, due_out = 6, due_brief_out = 7, due_do = 8, due_brief_then = 9;
+  PUB INT due_enquiry = 1, due_brief_enquiry = 2, due_while = 3, due_then = 4, due_else = 5, due_out = 6, due_brief_out = 7, due_do = 8, due_brief_then = 9, due_packet = 10;
   PUB PURE PROC comma_message = (INT part) STRING:
-    "units separated by commas in " + CASE part IN "an enquiry", "an enquiry", "a WHILE part", "a THEN part", "an ELSE part", "an OUT part", "the part behind the second |", "a DO part"
-                                      OUT "the part behind the first |, over a truth value" ESAC
-    + ": it is a series (RR 3.2.1.b, " + CASE part IN "3.4.1.c", "3.4.1.c", "3.5.1.g", "3.4.1.f", "3.4.1.l", "3.4.1.l", "3.4.1.l", "3.5.1.h" OUT "3.4.1.f" ESAC
+    "units separated by commas in " + CASE part IN "an enquiry", "an enquiry", "a WHILE part", "a THEN part", "an ELSE part", "an OUT part", "the part behind the second |", "a DO part", "the part behind the first |, over a truth value"
+                                      OUT "a program without BEGIN and END" ESAC
+    + ": it is a series (RR 3.2.1.b, " + CASE part IN "3.4.1.c", "3.4.1.c", "3.5.1.g", "3.4.1.f", "3.4.1.l", "3.4.1.l", "3.4.1.l", "3.5.1.h", "3.4.1.f" OUT "10.1.1.g" ESAC
     + "); write semicolons between them, or enclose units that belong together, as in (a, b)"
     + (part = due_brief_enquiry OR part = due_brief_out OR part = due_brief_then | "; a choice clause beside another unit is enclosed too, as in ((b | 5 | 6), 2)" | "");
   PUB PURE PROC has_bit = (INT flags, INT bit) BOOL: flags MOD (2 * bit) >= bit;
@@ -261,10 +261,19 @@ DEF
                  (size > longest | longest | shortest)   # (read so behind the refusal: no pass after it says more of the size) #
             FI
       END;
+    COMMENT (X280d) the size written at pos, LONGs above 0 and SHORTs below, passed over: before a declarer or a denotation a size
+      is LONG as often as wanted or SHORT as often as wanted (RR 1.2.1.C to F, 8.1.0.1.a).  LONG SHORT INT was INT, the two added
+      up.  (ga68's WORD, with --gnu, is the machine word: LONG) COMMENT
+    PROC size_read = INT:
+      BEGIN INT at = pos; INT size := 0; BOOL longer := FALSE, shorter := FALSE;
+            WHILE is_sizety (pos) DO (kind = tk_short | shorter := TRUE; size -:= 1 | longer := TRUE; size +:= 1); advance OD;
+            IF longer AND shorter THEN error (at, "E-SYN-101", "LONG and SHORT in one size: a size is one or the other, as often as wanted (RR 1.2.1.C to F)") FI;
+            size
+      END;
     PROC starts_declarer = (INT p) BOOL:
       BEGIN INT k = kind_at (p);
             is_primitive (k) OR k = tk_ref OR k = tk_sub OR k = tk_flex OR k = tk_struct OR k = tk_union OR
-            k = tk_proc OR k = tk_long OR k = tk_short OR k = tk_fut OR (k = tk_pure AND kind_at (p + 1) = tk_proc) OR
+            k = tk_proc OR k = tk_long OR k = tk_short OR k = tk_fut OR (k = tk_pure AND (kind_at (p + 1) = tk_proc OR kind_at (p + 1) = tk_pure)) OR
             is_word (p) OR is_mode_indicant (p)
       END;
     PROC is_closer_kind = (INT k) BOOL:
@@ -304,7 +313,7 @@ DEF
       BEGIN INT q := p; WHILE is_sizety (q) DO q +:= 1 OD; q END;
     PROC skip_declarer = (INT p) INT:   # position after a declarer at p, or 0 #
       BEGIN INT k = kind_at (p); INT result := 0;
-            IF k = tk_pure THEN (kind_at (p + 1) = tk_proc | result := skip_declarer (p + 1))
+            IF k = tk_pure THEN (kind_at (p + 1) = tk_proc OR kind_at (p + 1) = tk_pure | result := skip_declarer (p + 1))
             ELIF k = tk_fut OR k = tk_ref THEN result := skip_declarer (p + 1)
             ELIF k = tk_flex THEN (kind_at (p + 1) = tk_sub | result := skip_declarer (p + 1))
             ELIF k = tk_sub THEN INT after = skip_balanced (p); (after /= 0 | result := skip_declarer (after))
@@ -338,7 +347,9 @@ DEF
     PROC parse_declarer = INT:
       BEGIN INT k = kind; INT t = tok; INT result := 0; INT last := 0;
             IF k = tk_pure THEN
-              advance; result := parse_declarer;
+              advance;
+              IF kind = tk_pure THEN error (pos, "E-SYN-11", "PURE qualifies PROC only: it is written once (Foundation 1.6)") FI;   # (X280d) #
+              result := parse_declarer;
               IF kind OF nodes[result] = nk_d_proc THEN sym OF nodes[result] := 1
               ELSE error (pos, "E-SYN-11", "PURE qualifies PROC only")
               FI
@@ -349,9 +360,8 @@ DEF
             ELIF k = tk_union THEN result := parse_union_declarer
             ELIF k = tk_proc THEN result := parse_proc_declarer
             ELIF is_sizety (pos) THEN
-              INT size := 0;
               INT sized_at = pos;
-              WHILE is_sizety (pos) DO size +:= (kind = tk_long | 1 |: kind = tk_short | -1 | 1); advance OD;   # ga68's WORD is the machine word: LONG #
+              INT size = size_read;
               result := parse_declarer;
               # (the modes with sizes are INT, REAL, COMPL, BITS and BYTES, RR 10.2.2: `LONG BOOL` was taken as BOOL, and
                  the size was written over what a row, a structure or a routine keeps in its node) #
@@ -384,8 +394,12 @@ DEF
                 INT b = new_node (nk_d_bound, tok, 0, 0); INT bl := 0;
                 IF kind = tk_comma OR kind = tk_bus THEN add_child (b, bl, omitted); add_child (b, bl, omitted)
                 ELIF kind = tk_colon THEN
-                  advance; add_child (b, bl, omitted);
-                  IF kind = tk_comma OR kind = tk_bus THEN add_child (b, bl, omitted) ELSE add_child (b, bl, parse_unit); aux OF nodes[b] := 2 FI
+                  INT colon = pos; advance; add_child (b, bl, omitted);
+                  IF kind = tk_comma OR kind = tk_bus THEN add_child (b, bl, omitted)
+                  ELSE # (X280d) [ : 3] INT was taken with the lower bound 1 #
+                       error (colon, "E-SYN-28", "a lower bound is expected before this colon: the bounds of a row are written [1 : 3], or [3] for a lower bound of 1 (RR 4.6.1.j)");
+                       add_child (b, bl, parse_unit); aux OF nodes[b] := 2
+                  FI
                 ELSE INT u = parse_unit;
                      IF kind = tk_colon THEN advance; add_child (b, bl, u); add_child (b, bl, parse_unit); aux OF nodes[b] := 3
                      ELSE add_child (b, bl, omitted); add_child (b, bl, u); aux OF nodes[b] := 2
@@ -881,7 +895,12 @@ DEF
             INT part = parse_part;
             IF kind_of_clause = choice_conditional AND (kind = tk_elif OR kind = tk_else OR kind = closer OR closed AND (kind = tk_ouse OR kind = tk_out)) THEN series_due (part, part_errors, due_then) FI;
             IF kind OF nodes[part] = nk_serial AND first OF nodes[part] /= 0 THEN
-              IF kind OF nodes[first OF nodes[part]] = nk_conf_alt THEN aux OF nodes[c] := choice_conformity
+              IF kind OF nodes[first OF nodes[part]] = nk_conf_alt THEN
+                # (X280d) IF u THEN (INT i): a ELSE b FI was read as a conformity clause; it is read on as one #
+                IF kind_of_clause = choice_conditional AND entered THEN
+                  error (part_at, "E-SYN-102", "a specified unit behind THEN: the in part of a conditional clause is a series (RR 3.4.1.f); a united value is taken apart by a conformity clause, CASE u IN (INT i): ... OUT ... ESAC (RR 3.4.1.h, 9.1.1.a to e)")
+                FI;
+                aux OF nodes[c] := choice_conformity
               ELIF kind_of_clause = choice_case AND nerrors = errors_before THEN
                 # (X186) RR 3.4.1.g with 3.3.1.b: the in part of a case clause is a joined portrait, units separated by
                   commas, two at least (the in part of a conditional clause and every out part are series) #
@@ -1301,7 +1320,13 @@ DEF
                   IF kind /= tk_comma AND kind /= closer AND kind /= tk_at THEN add_child (tr, tl, parse_unit); set_bit (flags, 2) ELSE add_child (tr, tl, omitted) FI
                 ELSE add_child (tr, tl, omitted)
                 FI;
-                IF kind = tk_at THEN advance; add_child (tr, tl, parse_unit); set_bit (flags, 4) ELSE add_child (tr, tl, omitted) FI;
+                IF kind = tk_at THEN
+                  IF flags = 1 THEN   # (X280d) a[2 @ 5] was read as a[2 : @ 5] #
+                    error (pos, "E-SYN-20", "unexpected @ after a subscript (RR 5.3.2.1.d to g): it revises the lower bound of a trimmer, which has its colon, as in a[2 : @ 5], or of the whole row, as in a[@ 5]")
+                  FI;
+                  advance; add_child (tr, tl, parse_unit); set_bit (flags, 4)
+                ELSE add_child (tr, tl, omitted)
+                FI;
                 aux OF nodes[tr] := flags; add_child (a, last, tr)
               ELSE add_child (a, last, lower)
               FI
@@ -1328,7 +1353,7 @@ DEF
               # (a skip is a unit and nothing less, RR 5.1.A: parse_unit takes it where a unit stands) #
               error (pos, "E-SYN-45", "SKIP is a unit (RR 5.1.A): no operand, no side of an identity relation, no primary; enclosed in parentheses it is one");
               advance; result := new_node (nk_skip, t, 0, 0)
-            ELIF k = tk_nil THEN advance; result := new_node (nk_nil, t, 0, 0)
+            ELIF k = tk_nil THEN advance; result := new_node (nk_nil, t, 0, (gnu | 1 | 0))   # (X280d) 1: a text read with --gnu may void it #
             ELIF k = tk_tag THEN advance; result := new_node (nk_identifier, t, sym_at (pos - 1), 0)
             ELIF k = tk_fmt_open THEN result := parse_format
             ELIF k = tk_nest THEN
@@ -1368,8 +1393,7 @@ DEF
               # sized denotation or a cast with a sized declarer #
               INT q = skip_sizety (pos); INT kq = kind_at (q);
               IF kq = tk_int_denotation OR kq = tk_real_denotation OR kq = tk_bits_denotation THEN
-                INT size := 0; INT sized_at = pos;
-                WHILE is_sizety (pos) DO size +:= (kind = tk_long | 1 |: kind = tk_short | -1 | 1); advance OD;
+                INT sized_at = pos; INT size = size_read;
                 result := new_node ((kq = tk_int_denotation | nk_int_den |: kq = tk_real_denotation | nk_real_den | nk_bits_den), t, sym, fitted (size, sized_at, FALSE)); advance
               ELSE result := parse_cast
               FI
@@ -1502,7 +1526,9 @@ DEF
               INT a = new_node (nk_access, tok, 0, 0); INT al := 0; advance; BOOL more := TRUE;
               WHILE more DO
                 BOOL pub = kind = tk_pub; IF pub THEN advance FI;
-                IF kind = tk_bold_tag THEN add_child (a, al, new_node (nk_module_name, tok, sym, (pub | 1 | 0))); advance ELSE more := FALSE FI;
+                IF kind = tk_bold_tag THEN add_child (a, al, new_node (nk_module_name, tok, sym, (pub | 1 | 0))); advance
+                ELSE error (pos, "E-SYN-21", "module indication expected"); more := FALSE   # (X280d: ACCESS DEF, ACCESS B, DEF; Companion M 2.1) #
+                FI;
                 IF kind = tk_comma THEN advance ELSE more := FALSE FI
               OD;
               add_child (m, ml, a)
@@ -1525,7 +1551,9 @@ DEF
             ELSE
               # (a particular program is an enclosed clause, RR 10.1.1.g: a text of comments and pragmats alone is none) #
               IF kind = tk_eof THEN error (pos, "E-SYN-38", "the text is empty: a program is a clause") FI;
-              add_child (p, last, parse_series (TRUE))
+              INT series_at = enquiry_count; INT s = parse_series (TRUE); add_child (p, last, s);
+              # (X280d) what a program without BEGIN and END leaves out are the brackets of a series: print (1), print (2) was a collateral clause #
+              IF s /= 0 THEN series_due (s, series_at, due_packet) FI
             FI;
             IF kind /= tk_eof THEN error (pos, "E-SYN-33", "text after the end of the program: " + kind_name[kind]) FI;
             p

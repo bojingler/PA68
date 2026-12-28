@@ -1,0 +1,12 @@
+COMMENT fail_specified_then - (X280) specified units, (INT i): u, are the in part of a conformity clause, whose words are CASE and IN (RR 3.4.1.h, i,
+  9.1.1); behind THEN they were read as one.  Behind IF and behind ELIF, one unit and several; beside them the conformity
+  clause, a cast and a routine text behind THEN COMMENT
+BEGIN
+  UNION (INT, REAL, BOOL) u := 1; INT n := 0;
+  IF u THEN (INT i): n := i ELSE n := 2 FI;
+  IF n = 1 THEN n := 3 ELIF u THEN (REAL x): n := 4, (INT): n := 5 FI;
+  IF u THEN (BOOL): n := 6, (INT i): n := i FI;
+
+  CASE u IN (INT i): n := i, (REAL): n := 7, (BOOL): SKIP ESAC;
+  IF n = 1 THEN INT (n := 8) ELSE (INT i) INT: i; SKIP FI
+END

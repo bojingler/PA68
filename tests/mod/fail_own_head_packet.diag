@@ -1,0 +1,1 @@
+tests/mod/selfheaded.a68:2:28: error E-MOD-8: module SELFHEADED is accessed by its own head: a module is invoked for what stands behind DEF, and its head stands before that (spec/modules.md 3.5)

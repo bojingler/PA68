@@ -1,0 +1,12 @@
+COMMENT fail_ouse_kind - (X280) the clause behind OUSE has the kind of the clause it continues (RR 3.4.1.l, m): a conformity clause behind a case
+  clause and the reverse, as the second and as the third of a chain, were taken.  Beside them chains of one kind, and a clause of the
+  other kind behind OUT, which stands COMMENT
+BEGIN
+  UNION (INT, REAL) u := 1; INT n := 3;
+  CASE n IN n := 1, n := 2 OUSE u IN (INT i): n := i, (REAL): n := 4 ESAC;
+  CASE u IN (REAL): n := 5 OUSE n IN n := 6, n := 7 OUT n := 8 ESAC;
+  CASE n IN n := 1, n := 2 OUSE n + 1 IN n := 3, n := 4 OUSE u IN (INT i): n := i OUT SKIP ESAC;
+
+  CASE n IN n := 1, n := 2 OUSE n + 1 IN n := 3, n := 4 OUT CASE u IN (INT i): n := i OUT SKIP ESAC ESAC;
+  CASE u IN (INT i): n := i OUSE u IN (REAL): n := 9 ESAC
+END

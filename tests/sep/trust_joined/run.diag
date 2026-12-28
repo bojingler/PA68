@@ -11,11 +11,16 @@ verified-over-trusted OP (REAL) REAL DOWN
 verified OP (REAL) REAL UPWARD
 verified OP (REAL) REAL SAME
 verified last
-trusted OP ( REAL ) REAL LEFT
+trusted west
+verified east
+verified beside
+verified above
+trusted below
+verified-over-trusted OP ( REAL ) REAL LEFT
 verified OP ( REAL ) REAL RIGHT
 verified between
 verified OP ( REAL ) REAL NORTH
-trusted OP ( REAL ) REAL SOUTH
+verified-over-trusted OP ( REAL ) REAL SOUTH
 trusted variable
 verified behind
 -- over

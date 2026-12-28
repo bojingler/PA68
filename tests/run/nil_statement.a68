@@ -1,0 +1,6 @@
+COMMENT nil_statement - (X280) NIL as a statement is taken from a program read with --gnu, as every program of this directory is unless its flags say
+  otherwise: programs written for GNU Algol 68 have it where the Report has SKIP COMMENT
+BEGIN
+  NIL; REF INT r := NIL; (REF INT (r) IS NIL | NIL | NIL); IF REF INT (r) IS NIL THEN r := HEAP INT := 1 ELSE NIL FI;
+  PROC p = VOID: NIL; p; TO 2 DO NIL OD; print ((whole (r, 0), new_line)); NIL
+END

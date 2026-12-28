@@ -446,7 +446,7 @@ class Gen:
                 self.note("head: calls a module " + ("of a packet" if dh.packet else "of the same range" if h in [q.id for q in mods] else "of a range around") + (" with PUB" if pub else ""))
         for m in mods:
             if self.v12 and "noself" not in self.opts and self.r2.random() < 0.15:   # (V12, the second stream)
-                m.selfhead = self.r2.random() < 0.5; self.replaced += 1; self.note("the head of a module of a range calls the module itself" + (" with PUB" if m.selfhead else ""))
+                self.r2.random()   # (X280) a head that called the module itself stood here: refused now (E-MOD-8), a text of ranges_mutants; the draws stay
             if c.mods.get(m.name) is not None:
                 self.note("module of a range hides " + ("a packet module" if self.decl[c.mods[m.name]].packet else "a module of a range around") + " of its indication")
             self.note("module declared " + where + (" (wild: its prelude may jump)" if m.wild else ""))
@@ -671,7 +671,7 @@ class Render:
         raise Exception(k)
     def mdef(self, m):
         head = ""
-        calls = list(m.head) + ([(m.selfhead, m.id)] if getattr(m, "selfhead", None) is not None else [])   # (V12: a call of the module itself last)
+        calls = list(m.head) + ([(m.selfhead, m.id)] if getattr(m, "selfhead", None) is not None else [])   # (V12: a call of the module itself last; X280: in own.a68 alone)
         if calls: head = "ACCESS " + ", ".join(("PUB " if pub else "") + self.decl[h].name for pub, h in calls) + " "
         parts = []
         for it in m.items:
@@ -737,7 +737,9 @@ def sites(p):
 def ranges_mutants(g, p, seed):
     """texts of the program that must be refused, each with the code the reference interpreter must give (V12):
       cycle.a68   a module of a range whose head calls a module of its range, which is given a call of it in its head
-                  (E-MOD-8; a head that calls its own module closes no cycle: there the module is invoked, 3.4 (3));
+                  (E-MOD-8);
+      own.a68     (X280) a module of a range whose head is given a call of the module itself, with PUB or without (E-MOD-8:
+                  a module is invoked for its series, behind DEF, and not for its head, Companion M 3.5);
       hidden.a68  a mode indication, an operator or a priority of a module's indication declared in the serial clause
                   where an access clause names the module, which that hides (E-MOD-19; not a module that a module
                   publicizes: the revelation that brings it may lie inside that serial clause, and then it is the nearer);
@@ -764,6 +766,11 @@ def ranges_mutants(g, p, seed):
     if pairs:
         m, h = r.choice(pairs); p2, d2 = again(); d2[h].head.append((False, m.id))
         out.append(("cycle.a68", Render(d2).program(p2), "E-MOD-8", f"the head of module {d2[m.id].name} calls {d2[h].name} of its range, whose head is given a call of it"))
+    # (X280) a module whose head calls the module itself, drawn with a stream of its own
+    own = random.Random(seed * 31 + 280)
+    if mods:
+        m, _ = own.choice(mods); p2, d2 = again(); d2[m.id].selfhead = own.random() < 0.5
+        out.append(("own.a68", Render(d2).program(p2), "E-MOD-8: module %s is accessed by its own head" % m.name.upper(), f"the head of module {m.name} is given a call of the module itself"))
     # a mode indication, an operator or a priority that hides a module
     cands = [(i, n) for i, (e, blk) in enumerate(accs) if blk is not None for m, n in zip(e[1], e[2]) if n not in {q.name for q in blk["mods"]} and not getattr(g.decl[m], "pub", False)]
     if cands:

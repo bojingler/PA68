@@ -1,0 +1,21 @@
+COMMENT fail_label_hidden - (X280) a tag that a nearer range declares as something else is no label of a range around: two declarations of one tag are not
+  independent, whatever they are of, and the search ends in the range that has one (RR 7.1.1.c, 7.2.1.a).  Such a jump went past the nearer
+  declaration.  A range of every kind: a serial clause, the parameters of a routine and of an operator, a loop's identifier, a
+  specification, an enquiry around the parts of its clause and a WHILE part around its DO part, the prelude of a module, what an access
+  clause reveals.  And the standard environment's stop behind the program's own, and a standard identifier in front of the program COMMENT
+BEGIN
+  UNION (INT, REAL) u := 1;
+  BEGIN BEGIN INT a = 1; GOTO a END; a: SKIP END;
+  BEGIN PROC (INT) INT p = (INT a) INT: GOTO a; VOID (p (1)); a: SKIP END;
+  BEGIN OP TWICE = (INT a) INT: (GOTO a; 2 * a); VOID (TWICE 1); a: SKIP END;
+  BEGIN FOR a TO 3 DO GO TO a OD; a: SKIP END;
+  BEGIN CASE u IN (INT a): GOTO a, (REAL): SKIP ESAC; a: SKIP END;
+  BEGIN IF INT a = 1; a = 1 THEN GOTO a FI; a: SKIP END;
+  BEGIN IF INT a = 1; a = 2 THEN SKIP ELSE GOTO a FI; a: SKIP END;
+  BEGIN WHILE INT a = 1; a = 1 DO GOTO a OD; a: SKIP END;
+  BEGIN BEGIN PROC a = VOID: SKIP; BEGIN BEGIN GOTO a END END END; a: SKIP END;
+  BEGIN MODULE AA = DEF INT a = 1; (a = 1 | GOTO a) FED; ACCESS AA (SKIP); a: SKIP END;
+  BEGIN MODULE BB = DEF PUB INT a = 1 FED; ACCESS BB (GOTO a); a: SKIP END;
+  BEGIN INT stop := 3; stop +:= 1; GOTO stop END;
+  GOTO print
+END

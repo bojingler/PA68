@@ -823,6 +823,9 @@ MOD_TESTS += tests/mod/gnu_word_module.a68 tests/mod/fail_gnu_word_module.a68
 # (X249) a module that declares the reserved words of the extensions (reserves.a68), found by a program that applies one and by
 # one that applies none: E-SYN-53 in the module's text (Foundation 1.7, 10.3)
 MOD_TESTS += tests/mod/fail_reserved_applied.a68 tests/mod/fail_reserved_unapplied.a68
+# (X280) a module whose head calls the module itself, in a range and as the module of a packet (selfheaded.a68), and heads and an
+# access clause with the name of a module missing
+MOD_TESTS += tests/mod/fail_own_head.a68 tests/mod/fail_own_head_packet.a68 tests/mod/fail_head_unnamed.a68
 # (X242) the revocation by a jump to fin or a stop that revokes: what has ended, what lives on, the constituents
 MOD_TESTS += tests/mod/fail_fin_par_hook.a68 tests/mod/fail_fin_event.a68 tests/mod/fail_fin_event_block.a68 tests/mod/fail_stop_revokes_event.a68 tests/mod/fail_fin_from_event.a68 tests/mod/fail_fin_range_event.a68 tests/mod/fail_fin_range_hook.a68 tests/mod/fail_fin_siblings.a68 tests/mod/fail_fin_siblings_halted.a68 tests/mod/fail_fin_revoked_module.a68 tests/mod/fail_revoked_module_end.a68 tests/mod/fin_kept.a68 tests/mod/fin_par_postlude.a68
 # (X258) an access clause as the clause of a cast, wherever a cast may stand, and in the bold style as the clause of a
@@ -2517,7 +2520,7 @@ check-coerce: runtime $(S0)/pa68coerce $(S0)/pa68run
 # behind many warnings; and every question about a mode is asked once: modes that lead to themselves, modes that name another twice
 > python3 tests/tools/room-check.py --interpreter "$(S0)/pa68run" --compiler "$(S0)/pa68nrun" --jobs 12
 # (X280) what a message shows to write instead is right in its place
-> python3 tests/tools/shown-check.py --tool "$(S0)/pa68effects --count --standard rt/prelude/standard.a68" --self-test tests/run/jump_made.a68
+> python3 tests/tools/shown-check.py --tool "$(S0)/pa68effects --count --standard rt/prelude/standard.a68" --self-test tests/run/jump_made.a68 tests/run/fail_source_texts.a68
 > python3 tests/tools/corpus-check.py --tool $(S0)/pa68coerce --prereq $(PREREQ) --flags "--standard rt/prelude/standard.a68" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/coerce/corpus-allow.txt --jobs $(CHECK_JOBS)
 

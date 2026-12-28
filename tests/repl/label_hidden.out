@@ -1,0 +1,5 @@
+> > input 2:1:1: error E-ID-4: label l is not declared: the declaration of l at input 1:1:5 is of no label, and hides any label of a range around (RR 7.2.1.a)
+> the nearer label> > input 4:1:1: error E-ID-4: label stop is not declared: the declaration of stop at input 3:1:5 is of no label, and hides any label of a range around (RR 7.2.1.a)
+>                    +4
+> 7
+> 

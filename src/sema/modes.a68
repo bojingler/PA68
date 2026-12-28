@@ -876,6 +876,16 @@ DEF
         error (decl_node[d], "E-MODE-141", symbols[decl_sym[d]] + " is a mode of the language and cannot be declared (RR 4.2.1.b)")
       FI
     OD;
+    COMMENT (X280d) nor is such a word an operator, a priority or a module: a bold word that a program declares is represented by no word that
+      represents another symbol (RR 9.4.2.2.b; the standard modes are symbols, 9.4.2.1.D, E).  OP STRING = ... was taken, and in its range
+      STRING was the operator and no longer the mode COMMENT
+    FOR q TO nn DO
+      INT k = kind OF nodes[q];
+      IF ((k = nk_op_decl OR k = nk_prio_decl OR k = nk_module_def) AND sym OF nodes[q] > 0 | standard_of (sym OF nodes[q]) /= 0 | FALSE) THEN
+        error (q, "E-MODE-141", symbols[sym OF nodes[q]] + " is a mode of the language and no " + (k = nk_op_decl | "operator" |: k = nk_prio_decl | "operator with a priority" | "module")
+                                + " can have its name (RR 9.4.2.2.b)")
+      FI
+    OD;
 
     # ---- modes of declarer nodes (RR 4.6): the declarer kinds have consecutive codes, one alternative each ---- #
     PROC wrapping = (INT k, INT c, INT count, INT sy) INT:   # a mode of kind k over the one constituent c, already built #

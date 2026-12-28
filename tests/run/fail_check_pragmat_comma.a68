@@ -1,0 +1,2 @@
+COMMENT fail_check_pragmat_comma - (X280) a comma in the list of a check pragmat has a name behind it: bounds, and nothing was taken for bounds COMMENT
+BEGIN PR check bounds, PR INT k = 1; PR check bounds, no-overflow PR print (k) PR check , PR PR check bounds,,real PR END

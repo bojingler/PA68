@@ -1,0 +1,6 @@
+fail_call_brackets.a68:6:12: error E-MODE-151: the actual parameters of a call stand in parentheses, not in brackets, which enclose the subscripts of a row (RR 5.4.3.1.a)
+fail_call_brackets.a68:6:18: error E-MODE-151: the actual parameters of a call stand in parentheses, not in brackets, which enclose the subscripts of a row (RR 5.4.3.1.a)
+fail_call_brackets.a68:6:29: error E-MODE-151: the actual parameters of a call stand in parentheses, not in brackets, which enclose the subscripts of a row (RR 5.4.3.1.a)
+fail_call_brackets.a68:6:40: error E-MODE-151: the actual parameters of a call stand in parentheses, not in brackets, which enclose the subscripts of a row (RR 5.4.3.1.a)
+fail_call_brackets.a68:6:46: error E-MODE-151: the actual parameters of a call stand in parentheses, not in brackets, which enclose the subscripts of a row (RR 5.4.3.1.a)
+fail_call_brackets.a68:6:55: error E-MODE-151: the actual parameters of a call stand in parentheses, not in brackets, which enclose the subscripts of a row (RR 5.4.3.1.a)

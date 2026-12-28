@@ -1,0 +1,16 @@
+> input 1:1:1: error E-MOD-7: PUB in an input of a session: nothing is publicized here, and later inputs see what an input declares without it
+> input 1:1:12: error E-MOD-7: PUB in an input of a session: nothing is publicized here, and later inputs see what an input declares without it
+> input 1:1:1: error E-MOD-7: PUB in an input of a session: nothing is publicized here, and later inputs see what an input declares without it
+> input 1:1:1: error E-MOD-7: PUB in an input of a session: nothing is publicized here, and later inputs see what an input declares without it
+> input 1:1:7: error E-MOD-7: PUB outside the prelude of a module: nothing is publicized here (PUB belongs to what the prelude of a module declares in its own range)
+> input 1:1:1: error E-ID-2: identifier k is not declared
+> >                   +6
+> input 3:1:1: error E-MODE-115: NIL is a name and no statement (RR 5.2.4.1.a): SKIP is the unit that does nothing (a program read with --gnu may have it)
+> input 3:1:6: error E-MODE-141: STRING is a mode of the language and no operator with a priority can have its name (RR 9.4.2.2.b)
+> > still the mode
+> input 5:1:14: error E-LEX-108: a comment or a pragmat between GO and TO, which are one mark of a jump (RR 5.4.4.1.b, 9.1.1.f): nothing but layout stands there
+input 5:1:1: error E-ID-4: label l is not declared
+> input 5:1:10: error E-SYN-34: units separated by commas form a collateral clause or case alternatives (RR 3.1.1, 9.4.1): no semicolon, declaration, label or completer among them
+> > input 6:1:2: error E-MODE-151: the actual parameters of a call stand in parentheses, not in brackets, which enclose the subscripts of a row (RR 5.4.3.1.a)
+> input 6:1:21: warning W-jump: this jump is taken at once, not when the routine is called; to jump at the call, write (INT a) VOID: GOTO l
+made at once> 

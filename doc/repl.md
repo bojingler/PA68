@@ -65,6 +65,11 @@ An input goes on while a bracket, a comment, a pragmat or a format text is open.
 - An input that the end of the session leaves unfinished is told in one line and not run.
 - A last line needs no newline behind it.
 
+### `PUB` in an input
+
+Nothing of an input is publicized, and `PUB INT k = 1` is `E-MOD-7` as in a program: later inputs see `k` without the
+word. It stands in the prelude of a module.
+
 ### Reading in an input
 
 What `read` in an input reads stands in the lines behind that input:

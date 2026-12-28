@@ -1,0 +1,8 @@
+break_codes.a68:6:18: error E-LEX-105: malformed string break: the codes in its parentheses are u and four hexadecimal digits or U and eight, with commas between them
+break_codes.a68:6:27: error E-LEX-105: malformed string break: the codes in its parentheses are u and four hexadecimal digits or U and eight, with commas between them
+break_codes.a68:6:38: error E-LEX-105: malformed string break: the codes in its parentheses are u and four hexadecimal digits or U and eight, with commas between them
+break_codes.a68:6:57: error E-LEX-105: malformed string break: the codes in its parentheses are u and four hexadecimal digits or U and eight, with commas between them
+break_codes.a68:6:77: error E-LEX-105: malformed string break: the codes in its parentheses are u and four hexadecimal digits or U and eight, with commas between them
+break_codes.a68:6:92: error E-LEX-105: malformed string break: the codes in its parentheses are u and four hexadecimal digits or U and eight, with commas between them
+break_codes.a68:6:107: error E-LEX-105: malformed string break: the codes in its parentheses are u and four hexadecimal digits or U and eight, with commas between them
+break_codes.a68:6:128: error E-LEX-105: malformed string break: the codes in its parentheses are u and four hexadecimal digits or U and eight, with commas between them

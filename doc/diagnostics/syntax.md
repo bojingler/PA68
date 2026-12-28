@@ -158,6 +158,8 @@ END
 The units of a series have semicolons between them (RR 3.2.1.b). A series is every enquiry, both parts of a conditional
 clause, every out part, and the `WHILE` and the `DO` part of a loop.
 
+So is a program without `BEGIN` and `END`.
+
 ```algol68 refused E-SYN-100
 BEGIN
   INT k := 3;
@@ -396,6 +398,25 @@ END
 ```
 
 A routine without parameters is written without them: `PROC INT next`.
+
+### `E-MODE-152`
+
+An operator declared `PURE` takes a routine text, whose purity the compiler checks (Foundation §6.3). Another pure
+routine is called in such a text:
+
+```algol68 program
+BEGIN
+  PURE PROC (REAL) REAL c_floor = NEST PURE C "floor";
+  PURE OP (REAL) REAL FLOOR = (REAL x) REAL: c_floor (x);
+  print ((fixed (FLOOR 2.5, 0, 1), newline))
+END
+```
+```output
+2.0
+```
+
+These are refused, as `PURE OP (REAL) REAL FLOOR = c_floor` is: the name of a routine, a hole, a choice, a call, an
+element of a row, a text in parentheses.
 
 ### `E-MODE-148`
 

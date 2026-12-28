@@ -1,0 +1,8 @@
+COMMENT fail_pure_twice - (X280) PURE stands once before PROC (Foundation 1.6): in a parameter, a plan, a field, a cast and a mode, twice and three times.
+  Beside them the mark written once COMMENT
+BEGIN
+  PROC a = (INT k, PURE PURE PROC INT p) INT: k; REF PURE PURE PURE PROC (INT) INT b;
+  STRUCT (INT k, PURE PURE PROC INT p) c; MODE Fn = PURE PURE PROC (INT) INT; [1 : 2] PURE PURE PROC INT d;
+
+  PURE PROC e = (INT k, PURE PROC (INT) INT p) INT: p (k); PURE PROC (INT) INT f = (INT k) INT: k; print (e (1, f))
+END

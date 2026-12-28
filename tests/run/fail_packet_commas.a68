@@ -1,0 +1,4 @@
+print (("one", new_line)), print (("two", new_line)),
+IF TRUE THEN print ((1, 2)) FI
+COMMENT fail_packet_commas - (X280) a program without BEGIN and END is a series (RR 10.1.1.g, 3.2.1.b), and commas between its units made a collateral
+  clause of it (E-SYN-100); commas in the units' own brackets are theirs COMMENT

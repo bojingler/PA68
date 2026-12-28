@@ -31,7 +31,7 @@ BEGIN
   BEGIN IF b THEN r := 1, r := 2 FI; WHILE b, NOT b DO SKIP OD; (b | SKIP | r := 3, r := 4) END;
   # in a format #
   FORMAT f = $ n (b | 5 | 6, 2) d, g (b | 5 | 6, 2), f (b, b | $ d $ | $ 2d $), n IF b THEN 5, 6 ELSE 6 FI d, g (9, b | 5 | 6) $;
-  # told by an older rule alone, or behind the parser (specified units in a conditional clause) #
+  # told by another rule alone (specified units in a conditional clause: E-SYN-102) #
   r := IF b THEN (INT i): 5, (REAL x): 6 ELSE 7 FI;
   r := IF b THEN 6; 5, 4 ELSE 7 FI;
   r := (b | 1 | INT i = 1; i, 4);
