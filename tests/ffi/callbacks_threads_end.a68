@@ -2,7 +2,9 @@ COMMENT Routines that threads of a C library call back while they live, beside w
   such a thread runs no PA/68 code (its callbacks run on the program's main thread: spec/foreign_interface.md 4.5, D120),
   so it takes no cache of the collector and leaves none behind when it ends.  Four times eight threads of the library are
   made and end while the routine they call makes a row each call; the workers make rows in a parallel loop; the main
-  thread makes rows so that collections come.  tests/tools/gc-check.py --thread-caches counts the caches natively COMMENT
+  thread makes rows so that collections come.  tests/tools/gc-check.py --thread-caches counts the caches natively: one a
+  worker at most, and one of the thread that hands out the rest of a loop while its first chunk runs, which makes the
+  tasks for it (X273) COMMENT
 PR link "pa68ffitest" PR
 BEGIN
   PROC (PROC (INT) INT, INT, INT) INT on_threads = NEST BLOCKING C "ffitest_on_threads";

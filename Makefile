@@ -646,7 +646,7 @@ check-ffi: runtime $(S0)/pa68run $(S0)/pa68i $(FFI_LIBS)
 > for e in pa68crun pa68nrun pa68jrun; do for w in 1 4 128; do \
 >   PA68_WORKERS=$$w python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own tests/ffi/callbacks_threads_end.a68 --jobs 1 --timeout 600 || exit 1; done; done
 > PA68_GC=stress,poison PA68_WORKERS=4 python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own tests/ffi/callbacks_threads_end.a68 --jobs 1 --timeout 600
-> for w in 4 128; do PA68_WORKERS=$$w python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "$(FFI_FLAGS)" --thread-caches $$w tests/ffi/callbacks_threads_end.a68 || exit 1; done
+> for w in 4 128; do PA68_WORKERS=$$w python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "$(FFI_FLAGS)" --thread-caches $$(($$w + 1)) tests/ffi/callbacks_threads_end.a68 || exit 1; done
 # (X229) and a thread of the library's own that allocates from the program's collector by naming its entry: a program compiled
 # natively, through C or run by the reference engine exports no entry of the collector to its libraries (-1); the interactive
 # engine does, and the collector refuses the thread there (status 70)

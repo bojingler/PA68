@@ -7,6 +7,8 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-28
 
+- **X290**: a line of `check-ffi` failed once in some forty runs since X273: it counts the threads that use the collector's storage,
+  and did not count the one that hands out the rest of a loop.
 - **X280g**: messages and titles that were not true for every place they speak of. `E-MODE-149` no longer says where alone
   `VOID` is written, and tells how a routine without parameters is written only for the one parameter of a routine that is no
   operator; `E-ID-4` says of no declaration of the standard environment that it hides a label. Nine titles in the list of codes
