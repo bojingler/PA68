@@ -3,7 +3,7 @@ COMMENT ENCODINGS - texts as bytes and bytes as texts (Foundation 9.4; doc/libra
   mbstowcs, wcstombs, mbrtowc and c32rtomb).  A text is a row of characters, each a Unicode scalar value; a byte is a
   BITS8.
   utf8_of gives the bytes of a text and utf8_length their number; text_of_utf8 gives the text of bytes and
-  utf8_characters its length; ill_formed_at and is_utf8 say whether bytes are well formed (table 3-7 of the Standard:
+  count_utf8_characters its length; ill_formed_utf8_at and is_utf8 say whether bytes are well formed (table 3-7 of the Standard:
   no longer form than needed, no surrogate, nothing above U+10FFFF, no byte missing).  Bytes that are not well formed
   have a text all the same: every maximal part of an ill-formed sequence stands for one U+FFFD, the replacement
   character (the Standard's substitution of maximal subparts, which is what a browser does).  So text_of_utf8 never
@@ -107,7 +107,7 @@ DEF
     BEGIN INT i := lo; WHILE (i <= hi | NOT begins_unit (b, i) | FALSE) DO i +:= 1 OD; i END;
 
   { the number of characters of the text that the bytes stand for: of their units, the ill-formed ones counted each }
-  PUB PURE PROC utf8_characters = ([] BITS8 b) INT:
+  PUB PURE PROC count_utf8_characters = ([] BITS8 b) INT:
     count_where (LWB b, UPB b, leaf,
                  (INT lo, hi) INT:
                    BEGIN INT n := 0; INT i := first_unit (b, lo, hi);
@@ -118,7 +118,7 @@ DEF
                          n
                    END);
   { the least index at which an ill-formed sequence begins; LWB b - 1 when the bytes are well-formed UTF-8 }
-  PUB PURE PROC ill_formed_at = ([] BITS8 b) INT:
+  PUB PURE PROC ill_formed_utf8_at = ([] BITS8 b) INT:
     BEGIN INT at = first_where (LWB b, UPB b, leaf,
                                 (INT lo, hi) INT:
                                   BEGIN INT found := hi + 1; INT i := first_unit (b, lo, hi);
@@ -132,7 +132,7 @@ DEF
           (at > UPB b | LWB b - 1 | at)
     END;
   { whether the bytes are well-formed UTF-8 (no bytes are) }
-  PUB PURE PROC is_utf8 = ([] BITS8 b) BOOL: ill_formed_at (b) < LWB b;
+  PUB PURE PROC is_utf8 = ([] BITS8 b) BOOL: ill_formed_utf8_at (b) < LWB b;
   { the text of the units that begin in l .. h of b }
   PURE PROC decoded = ([] BITS8 b, INT l, h) STRING:
     BEGIN [1 : h - l + 1] CHAR t; INT at := 0; INT i := first_unit (b, l, h);

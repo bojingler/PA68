@@ -17,7 +17,7 @@ BEGIN
 
   [-7 : 5] REAL a; FOR i FROM -7 TO 5 DO a[i] := 1.0 / (i + 9) OD;
   [1 : 13] REAL b; FOR i TO 13 DO b[i] := a[i - 8] OD;
-  print ((sum_real (a) = sum_real (b), reduce_real (a, minus, 0.0) = reduce_real (b, minus, 0.0), reduce_real (a, real_max, 0.0) = a[-7], new_line));
+  print ((sum_real (a) = sum_real (b), reduce_real (a, minus, 0.0) = reduce_real (b, minus, 0.0), reduce_real (a, real_larger, 0.0) = a[-7], new_line));
   [] REAL sa = scan_real (a, real_plus), sb = scan_real (b, real_plus);
   BOOL same := UPB sa - LWB sa = UPB sb - LWB sb; FOR i TO 13 DO IF sa[LWB sa + i - 1] /= sb[i] THEN same := FALSE FI OD;
   print ((same, LWB sa, UPB sa, new_line));
@@ -26,5 +26,5 @@ BEGIN
 
   [-4 : -1] INT c; c[-4] := 40; c[-3] := 10; c[-2] := 30; c[-1] := 20;
   [] INT rc = sort_int (c);
-  print ((sum_int (c), reduce_int (c, int_min, max_int), rc[LWB rc], rc[UPB rc], new_line))
+  print ((sum_int (c), reduce_int (c, int_smaller, max_int), rc[LWB rc], rc[UPB rc], new_line))
 END

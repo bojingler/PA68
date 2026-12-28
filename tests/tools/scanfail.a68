@@ -8,7 +8,7 @@ COMMENT scanfail - a scan over 5000 elements that fails, for tests/tools/scancos
   2  1000 as the 300th and 2000 as the 1000th element: the routine takes a remainder by zero where its left
      operand is 1000 and its right one 2000, which is where the tree of the first 1250 elements combines its
      halves, in the task of that tree and of no smaller one; and again -1 as the 4100th.
-  3  prefix_sums over zeros and three times half the largest real, as the 3000th to 3002nd elements: the
+  3  prefix_sums_real over zeros and three times half the largest real, as the 3000th to 3002nd elements: the
      overflow of the library's own addition, in the tree of 625 elements that begins with the 2501st. COMMENT
 ACCESS PARALLEL
 BEGIN
@@ -26,6 +26,6 @@ BEGIN
     BEGIN a[300] := 1000.0; a[1000] := 2000.0; a[4100] := -1.0 END,
     BEGIN FOR i TO n DO a[i] := 0.0 OD; a[3000] := a[3001] := a[3002] := max_real / 2.0 END
   ESAC;
-  [] REAL r = (kind = 3 | prefix_sums (a) | scan_real (a, careful));
+  [] REAL r = (kind = 3 | prefix_sums_real (a) | scan_real (a, careful));
   print ((fixed (r[n], 0, 1), new_line))
 END

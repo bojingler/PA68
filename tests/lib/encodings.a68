@@ -55,8 +55,8 @@ BEGIN
   PROC check_bytes = (STRING what, [] BITS8 b) VOID:
     BEGIN STRING want = ref_text (b); INT bad = ref_bad;
           check (what + ": the text", text_of_utf8 (b) = want);
-          check (what + ": the number of characters", utf8_characters (b) = UPB want);
-          check (what + ": where it is ill formed", ill_formed_at (b) = bad);
+          check (what + ": the number of characters", count_utf8_characters (b) = UPB want);
+          check (what + ": where it is ill formed", ill_formed_utf8_at (b) = bad);
           check (what + ": whether it is well formed", is_utf8 (b) = (bad < LWB b))
     END;
 
@@ -81,9 +81,9 @@ BEGIN
   check_bytes ("the bytes of a text", mixed_bytes);
   check_bytes ("bytes with other bounds", shifted_bytes);
   check_bytes ("a trim that cuts sequences", shifted_bytes[13 : UPB shifted_bytes - 2]);
-  check ("where a trim is ill formed is an index of the trim", ill_formed_at (shifted_bytes[13 : 40]) = (ref_text (shifted_bytes[13 : 40]); ref_bad));
+  check ("where a trim is ill formed is an index of the trim", ill_formed_utf8_at (shifted_bytes[13 : 40]) = (ref_text (shifted_bytes[13 : 40]); ref_bad));
   [1 : 0] BITS8 no_bytes; [1 : 0] CHAR no_text;
-  check ("no bytes", is_utf8 (no_bytes) AND utf8_characters (no_bytes) = 0 AND text_of_utf8 (no_bytes) = "" AND ill_formed_at (no_bytes) = 0);
+  check ("no bytes", is_utf8 (no_bytes) AND count_utf8_characters (no_bytes) = 0 AND text_of_utf8 (no_bytes) = "" AND ill_formed_utf8_at (no_bytes) = 0);
   check ("no text", utf8_length (no_text) = 0 AND UPB utf8_of (no_text) = 0);
 
   { ---- every short row over the bytes at the edges of the ranges ---- }
@@ -119,10 +119,10 @@ BEGIN
     INT from = (at - 1) OVER 10 * 10 - 9;   { the turn before the one the place lies in begins here, and a unit with it }
     STRING window = ref_text (many[from : from + 29]); INT bad = ref_bad;
     INT before = (from - 1) OVER 10 * 4;    { a turn is four characters }
-    check ("a byte changed where leaves meet: where the row is ill formed", ill_formed_at (many) = from + bad - 1);
+    check ("a byte changed where leaves meet: where the row is ill formed", ill_formed_utf8_at (many) = from + bad - 1);
     { (the reference engine at its first stage keeps what a pass over the row needs: the other routines at some of the places) }
     IF p = 1 THEN check ("a byte changed where leaves meet: whether it is well formed", NOT is_utf8 (many)) FI;
-    IF p = 2 OR p = 3 THEN check ("a byte changed where leaves meet: the number of characters", utf8_characters (many) = units - 12 + UPB window) FI;
+    IF p = 2 OR p = 3 THEN check ("a byte changed where leaves meet: the number of characters", count_utf8_characters (many) = units - 12 + UPB window) FI;
     IF p = 4 THEN
       check ("a byte changed where leaves meet: the text", text_of_utf8 (many) = whole_text[1 : before] + window + whole_text[before + 13 : units])
     FI;
@@ -134,8 +134,8 @@ BEGIN
     INT length = 2 * leaf + leaf OVER 4 + single; [1 : length] BITS8 fours;
     FOR i TO length DO fours[i] := byte ((i <= single | 97 | turn[1 + (i - single - 1) MOD 4])) OD;
     INT whole_ones = (length - single) OVER 4, rest = (length - single) MOD 4;   { what is left of a sequence at the end is one ill-formed part }
-    check ("sequences of four with a leaf beginning inside", utf8_characters (fours) = single + whole_ones + (rest > 0 | 1 | 0));
-    check ("sequences of four: where the last breaks off", ill_formed_at (fours) = (rest > 0 | length - rest + 1 | 0))
+    check ("sequences of four with a leaf beginning inside", count_utf8_characters (fours) = single + whole_ones + (rest > 0 | 1 | 0));
+    check ("sequences of four: where the last breaks off", ill_formed_utf8_at (fours) = (rest > 0 | length - rest + 1 | 0))
   OD;
   { a long text as bytes: the lengths are counted in leaves of characters }
   INT many_chars = 2 * leaf + leaf OVER 3;

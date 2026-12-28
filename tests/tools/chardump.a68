@@ -29,21 +29,21 @@ BEGIN
   { the full mappings of a text of one character, where the text changes }
   FOR a FROM 0 TO top DO
     IF has_char (a) THEN
-      STRING one = REPR a; STRING u = upper (one);
+      STRING one = REPR a; STRING u = upper_text (one);
       IF (UPB u = 1 | u[1] /= REPR a | TRUE) THEN print (("upper ", whole (a, 0), ":")); codes (u); print (newline) FI
     FI
   OD;
   FOR a FROM 0 TO top DO
     IF has_char (a) THEN
-      STRING one = REPR a; STRING l = lower (one);
+      STRING one = REPR a; STRING l = lower_text (one);
       IF (UPB l = 1 | l[1] /= REPR a | TRUE) THEN print (("lower ", whole (a, 0), ":")); codes (l); print (newline) FI
     FI
   OD;
   { the final sigma }
   CHAR sigma = REPR 931, final = REPR 962;
-  ranges ("sigma after a and x", (CHAR x) BOOL: BEGIN STRING l = lower ("a" + x + sigma); l[UPB l] = final END);
-  ranges ("sigma before x and b", (CHAR x) BOOL: BEGIN STRING l = lower ("a" + sigma + x + "b"); l[2] = final END);
-  ranges ("sigma before x", (CHAR x) BOOL: BEGIN STRING l = lower ("a" + sigma + x); l[2] = final END);
+  ranges ("sigma after a and x", (CHAR x) BOOL: BEGIN STRING l = lower_text ("a" + x + sigma); l[UPB l] = final END);
+  ranges ("sigma before x and b", (CHAR x) BOOL: BEGIN STRING l = lower_text ("a" + sigma + x + "b"); l[2] = final END);
+  ranges ("sigma before x", (CHAR x) BOOL: BEGIN STRING l = lower_text ("a" + sigma + x); l[2] = final END);
   { the white space of TEXTS, which is written out there: the characters at which words cuts }
   ranges ("words", (CHAR x) BOOL: UPB words ("a" + x + "b") = 2)
 END

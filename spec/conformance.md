@@ -66,7 +66,11 @@ The promise covers the language. A name that a library module publicizes keeps i
 A later release may add names to a module, and a program that accesses the whole module may then be refused or identify
 the new name.
 
+#### The names of the library
+
 - `tests/library.frozen` has the names and their modes (`make check-library`).
+- What `CHARS` says of a character, and where `words` divides a text, follows the version of Unicode that
+  `unicode_version` names.
 - The modules `CHARTABLES` and `KERNELS`, which serve other modules of the library, are outside the promise.
 - The compiler warns where a name of the library hides one of the program's own (`W-hidden`).
 

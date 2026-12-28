@@ -86,7 +86,7 @@ BEGIN
   [1 : 6] BITS8 bytes;
   FOREIGN at = c_memset (bytes[1], SHORT 65, 3);
   c_memset (bytes[4], SHORT 66, 3);
-  print ((text_in (bytes), newline))
+  print ((c_text_in (bytes), newline))
 END
 ```
 ```output
@@ -97,8 +97,8 @@ AAABBB
 
 A C function takes a text as bytes with a zero behind them and gives one back as a pointer into its own memory. The
 library module `CTEXTS` has both ways: `c_string (s)` is a new row with the UTF-8 bytes of `s` and a zero, whose
-first element `c_string (s)[1]` is the pointer for a `REF BITS8` parameter (`char *`); `text_at (p)` is the text at
-a handle, `bytes_at (p, n)` so many bytes there, `text_in (row)` the text in a row a function was lent to fill (up
+first element `c_string (s)[1]` is the pointer for a `REF BITS8` parameter (`char *`); `c_text_at (p)` is the text at
+a handle, `c_bytes_at (p, n)` so many bytes there, `c_text_in (row)` the text in a row a function was lent to fill (up
 to its first zero).
 
 ```algol68 program
@@ -107,7 +107,7 @@ BEGIN
   PROC (REF BITS8, REF BITS8, INT32) INT32 c_setenv = NEST C "setenv";   { int setenv (const char *, const char *, int) }
   PROC (REF BITS8) FOREIGN c_getenv = NEST C "getenv";                   { char *getenv (const char *) }
   INT32 done = c_setenv (c_string ("GREETING")[1], c_string ("hello")[1], SHORT 1);
-  print ((text_at (c_getenv (c_string ("GREETING")[1])), " ", whole (done, 0), newline));
+  print ((c_text_at (c_getenv (c_string ("GREETING")[1])), " ", whole (done, 0), newline));
   FOREIGN none = c_getenv (c_string ("PA68_NO_SUCH_VARIABLE")[1]);
   print ((address OF none = address OF null_foreign, newline))
 END
@@ -184,7 +184,7 @@ BEGIN
   PROC (INT32, REF [] BITS8) INT c_read = NEST BLOCKING C "read";   { ssize_t read (int, void *, size_t): the row is its buffer and its length }
   [1 : 64] BITS8 buffer;
   INT got = c_read (SHORT 0, buffer);
-  print ((whole (got, 0), " [", text_in (buffer[1 : got]), "]", newline))
+  print ((whole (got, 0), " [", c_text_in (buffer[1 : got]), "]", newline))
 END
 ```
 ```output

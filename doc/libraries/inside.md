@@ -123,7 +123,7 @@ No result depends on them. Their values and the reasons stand beside them in `rt
 
 | Name | What it decides |
 |---|---|
-| `parallel_leaf` (public) | from how many elements a reduction with a routine, a scan and a sort make tasks |
+| `parallel_leaf` | from how many elements a reduction with a routine, a scan and a sort make tasks |
 | `reduction_leaf` | the same for `sum_real` and `sum_int` |
 | `short_tree` | up to how many elements a reduction is a recursion |
 | `kernel_leaf` | from how many elements a leaf of `sum_real` goes to a vector kernel |

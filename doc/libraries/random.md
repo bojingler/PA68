@@ -28,7 +28,7 @@ One integer is an exception: `- max_int - 1` has the seed of 0.
 `next_seed` combines the state by exclusive or with itself shifted 12 places to the right, then 25 to the left, then 27
 to the right.
 
-`value_of` multiplies the state by 2685821657736338717 modulo 2 ** 64. It takes the upper 53 bits of the product over 2
+`random_value` multiplies the state by 2685821657736338717 modulo 2 ** 64. It takes the upper 53 bits of the product over 2
 ** 53.
 
 A sequence passes all 2 ** 64 - 1 states that are not zero before one returns.

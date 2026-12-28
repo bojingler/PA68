@@ -11,7 +11,7 @@ BEGIN
   { what the library says of a row: its text, the number of its characters, where it is ill formed (from one on, 0 for nowhere), whether it is well formed }
   PROC say = (REF INT h, [] BITS8 b) VOID:
     BEGIN STRING t = text_of_utf8 (b);
-          fold (h, UPB t); fold (h, utf8_characters (b)); fold (h, ill_formed_at (b) - LWB b + 1); fold (h, ABS is_utf8 (b));
+          fold (h, UPB t); fold (h, count_utf8_characters (b)); fold (h, ill_formed_utf8_at (b) - LWB b + 1); fold (h, ABS is_utf8 (b));
           FOR i TO UPB t DO fold (h, ABS t[i]) OD
     END;
   { the numbers both sides draw: a seed made the next by a fixed rule, its upper fifteen bits taken }

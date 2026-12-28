@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """What a scan or a sort of the PARALLEL library costs, and where a long scan fails: counts and a line.
 
-The serial part of scan_real, prefix_sums, sort_real and sort_int (a tree of at most parallel_leaf = 1024 elements;
+The serial part of scan_real, prefix_sums_real, sort_real and sort_int (a tree of at most parallel_leaf = 1024 elements;
 rt/lib/parallel.a68, doc/libraries.md) works in rows of its own since X89: a scan makes its prefixes in one row,
 a sort merges between two.  Until then the scan was a recursion that made a row at every node of its tree and for
 every element, the sort one that made a row at every merge and a descriptor for every element: 116 to 236 bytes
@@ -76,13 +76,13 @@ threading.stack_size(4 << 20)   # (the pool's threads start programs and wait; u
 import limited
 from limited import run_limited
 
-KINDS = ((1, "prefix_sums"), (2, "scan_real with a routine"), (3, "sort_real"), (4, "sort_int"))
+KINDS = ((1, "prefix_sums_real"), (2, "scan_real with a routine"), (3, "sort_real"), (4, "sort_int"))
 LENGTHS = (1, 2, 3, 4, 5, 9, 100, 1000)   # (the rows of the trace: the first is what the others are counted from)
 # (elements, calls, the most bytes an element a call)
 STORAGE = ((1000, 200, 12), (5000, 40, 60))
 A_TASK_AT_MOST_FOR, A_TASK_AT_LEAST_FOR = 256, 512
 FEW = 4                                   # (a scan of at most so many elements is written out in a routine of its own)
-LENT = (("prefix_sums (a)", "a"), ("scan_real (a, plus)", "a"), ("sort_real (a)", "a"), ("sort_int (k)", "k"))   # (the calls of scancost.a68 and their rows)
+LENT = (("prefix_sums_real (a)", "a"), ("scan_real (a, plus)", "a"), ("sort_real (a)", "a"), ("sort_int (k)", "k"))   # (the calls of scancost.a68 and their rows)
 STACK_MIB, DEEP_NATIVE, DEEP_C = 64, 32000, 40000
 # (elements, the machine stack in MiB, the levels natively, the levels through C or 0: not tried there)
 NESTS = ((16, 64, 14000, 18000), (1024, 1024, 56000, 0))

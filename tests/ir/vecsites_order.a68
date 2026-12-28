@@ -38,10 +38,10 @@ BEGIN
   END;
   VEC [1 : n] REAL e; FOR i TO n DO e[i] := i OD;
   s +:= sum_real (e);
-  s +:= reduce_real (e, real_max, 0.0);
+  s +:= reduce_real (e, real_larger, 0.0);
   [] REAL m = map_real (e, twice);
   VEC [1 : n] REAL f; FOR i TO n DO f[i] := i OD;
-  s +:= reduce_real (f, real_max, 0.0);
+  s +:= reduce_real (f, real_larger, 0.0);
   [] REAL m2 = map_real (f, twice);
   PROC thrice = (REF [] REAL x) VOID: TO 3 DO s +:= sum_real (x) OD;
   VEC [1 : n] REAL g; FOR i TO n DO g[i] := i OD; thrice (g);

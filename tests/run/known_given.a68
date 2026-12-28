@@ -42,7 +42,7 @@ BEGIN
     END;
   INT t := 0; FOR i TO 5 DO t := both (t, c[i], by_three) OD;
   print ((whole (deep (9), 0), " ", whole (deep (20), 0), " ", whole (t, 0), newline));
-  [] REAL sums = prefix_sums (a[1 : 6]);
+  [] REAL sums = prefix_sums_real (a[1 : 6]);
   print ((fixed (sums[1], 0, 1), " ", fixed (sums[6], 0, 1), " ", whole (reduce_int (c[1 : 40], paired, 0), 0), " ", whole (folded_by (c[1 : 5], paired), 0), newline));
   PURE PROC lone = (INT x, y) INT: (LOC [1 : 2] INT := ((x * 2 + y) MOD 9973, y))[1];
   PURE PROC swept = ([] INT r, PURE PROC (INT, INT) INT f) INT:

@@ -70,7 +70,7 @@ A graphics processor may do the operation (`doc/vec.md`). The result is the same
 | `reduce_int (a, f, unit)` | `[] INT`, `PURE PROC (INT, INT) INT`, `INT` | the same for integers |
 | `sum_real (a)`, `sum_int (a)` | a row | the sum |
 | `scan_real (a, f)` | `[] REAL`, `PURE PROC (REAL, REAL) REAL` | at every place, the elements up to there put together |
-| `prefix_sums (a)` | `[] REAL` | the same with `+` |
+| `prefix_sums_real (a)` | `[] REAL` | the same with `+` |
 | `sort_real (a)`, `sort_int (a)` | a row | the elements in ascending order |
 
 - Maps, scans and sorts keep the bounds of the row.
@@ -80,7 +80,7 @@ A graphics processor may do the operation (`doc/vec.md`). The result is the same
 
 A standard function goes by its name: `map_real (a, sqrt)`. Anything else is a routine text or a `PURE PROC` of yours.
 
-`real_plus`, `real_times`, `real_max`, `real_min`, `int_plus`, `int_max` and `int_min` are ready for reductions.
+`real_plus`, `real_times`, `real_larger`, `real_smaller`, `int_plus`, `int_larger` and `int_smaller` are ready for reductions.
 
 ```algol68 program
 ACCESS PARALLEL
@@ -89,9 +89,9 @@ BEGIN
   PURE PROC square = (REAL x) REAL: x * x;
   PROC show = ([] REAL r) VOID: (FOR i FROM LWB r TO UPB r DO print (fixed (r[i], -3, 0)) OD; print (newline));
   show (map_real (a, square));
-  show (prefix_sums (a));
+  show (prefix_sums_real (a));
   show (sort_real (a));
-  print ((fixed (reduce_real (a, real_max, 0.0), 0, 0), newline))
+  print ((fixed (reduce_real (a, real_larger, 0.0), 0, 0), newline))
 END
 ```
 ```output
@@ -244,10 +244,10 @@ making while it calls your routine. A deep recursion with long rows can end with
 
 ### When tasks are made
 
-The module's public integer `parallel_leaf` is the length up to which a reduction with a routine, a scan and a sort make
-no tasks. The two sums make tasks for longer rows only, because an addition is cheap.
+A reduction with a routine, a scan and a sort make tasks from a certain length of the row on. The two sums make them for
+longer rows only, because an addition is cheap.
 
-No result depends on `parallel_leaf`, and its value may change.
+No result depends on these lengths, and they may change.
 
 ## How this is checked
 

@@ -17,7 +17,7 @@ DEF
   PURE PROC same_reals = ([] REAL a, INT lwb, upb) [] REAL: IF upb < lwb THEN [lwb : upb] REAL none; none ELSE [] REAL one = a[lwb]; one[@ lwb] FI;
   PURE PROC same_ints = ([] INT a, INT lwb, upb) [] INT: IF upb < lwb THEN [lwb : upb] INT none; none ELSE [] INT one = a[lwb]; one[@ lwb] FI;
 
-  PUB INT parallel_leaf = 1024;   { a tree with a routine continues serially below this many elements; a performance parameter only, and 15 at the least: the loop of a reduction is for eight elements or more, which the halves of sixteen are the first to have (a block of a scan or a sort needs two, the halves of four) }
+  INT parallel_leaf = 1024;   { a tree with a routine continues serially below this many elements; a performance parameter only, and 15 at the least: the loop of a reduction is for eight elements or more, which the halves of sixteen are the first to have (a block of a scan or a sort needs two, the halves of four) }
   INT reduction_leaf = 16384;   { the halves of sum_real and sum_int are tasks from more than this many elements on; likewise }
   INT short_tree = 16;   { a tree of at most this many elements is a recursion with its small trees written out, a longer one a loop; likewise, and 7 at the least }
   INT kernel_leaf = 32;   { (X170c) a leaf of sum_real of fewer elements is the library's loop (serial_sum_real), not the runtime's kernel, whose call cost more than it saved there through C; a performance parameter only }
@@ -257,11 +257,11 @@ DEF
   PUB PURE PROC reduce_int = ([] INT a, PURE PROC (INT, INT) INT f, INT unit) INT: (UPB a < LWB a | unit | tree_int (a, LWB a, UPB a, f));
   PUB PURE PROC real_plus = (REAL x, y) REAL: x + y;
   PUB PURE PROC real_times = (REAL x, y) REAL: x * y;
-  PUB PURE PROC real_max = (REAL x, y) REAL: (x > y | x | y);
-  PUB PURE PROC real_min = (REAL x, y) REAL: (x < y | x | y);
+  PUB PURE PROC real_larger = (REAL x, y) REAL: (x > y | x | y);
+  PUB PURE PROC real_smaller = (REAL x, y) REAL: (x < y | x | y);
   PUB PURE PROC int_plus = (INT x, y) INT: x + y;
-  PUB PURE PROC int_max = (INT x, y) INT: (x > y | x | y);
-  PUB PURE PROC int_min = (INT x, y) INT: (x < y | x | y);
+  PUB PURE PROC int_larger = (INT x, y) INT: (x > y | x | y);
+  PUB PURE PROC int_smaller = (INT x, y) INT: (x < y | x | y);
   { (X172d) a device of the layer of devices is offered the whole sum first where one is ready (rt/c/pa68vec.c): it adds by
     this tree, or yields a row without elements and the tree is done here (a sum the device would not finish, under a
     check, is done here whole and fails where it fails).  The row is handed on as it is, and read where it stands (X83).
@@ -283,7 +283,7 @@ DEF
     prefixes of the left halves that stand before it on its way down the tree: a call for each of them,
     (n / 2) log n calls in all, whatever way the tree is elaborated.
 
-    A tree of at most parallel_leaf elements is a block (scan_block, and sum_block for prefix_sums with + in
+    A tree of at most parallel_leaf elements is a block (scan_block, and sum_block for prefix_sums_real with + in
     place): its prefixes are made in one row, where they stand.  The depth is taken at which a node has two to
     four elements; the nodes of that depth are taken from left to right and written out, each read from the row
     given.  `count` is the number of a node read backwards, as in the loop of a reduction above: a node has an
@@ -406,7 +406,7 @@ DEF
           ELSE at_real ((upb - lwb < 4 | scan_few (a, lwb, upb, f) | scan_tree (a, lwb, upb, f)), lwb)
           FI
     END;
-  PUB PURE PROC prefix_sums = ([] REAL a) [] REAL:
+  PUB PURE PROC prefix_sums_real = ([] REAL a) [] REAL:
     BEGIN INT lwb = LWB a, upb = UPB a;
           IF upb <= lwb THEN same_reals (a, lwb, upb)
           ELSE at_real ((upb - lwb < 4 | sum_few (a, lwb, upb) | sum_scan_tree (a, lwb, upb)), lwb)

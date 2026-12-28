@@ -29,9 +29,9 @@ DEF
   PUB PURE PROC next_seed = (Seed s) Seed:
     BEGIN BITS x := s; x := x XOR (x SHR 12); x := x XOR (x SHL 25); x := x XOR (x SHR 27); x END;
   { the upper 53 of the 64 bits of the state's product as a fraction }
-  PUB PURE PROC value_of = (Seed s) REAL:
+  PUB PURE PROC random_value = (Seed s) REAL:
     ABS SHORTEN (BIN (ABS LENG s * LONG 2685821657736338717) SHR 11 AND LONG 16r1fffffffffffff) / 9007199254740992.0;
-  PUB PURE PROC draw = (Seed s) Draw: BEGIN Seed n = next_seed (s); (n, value_of (n)) END;
+  PUB PURE PROC draw = (Seed s) Draw: BEGIN Seed n = next_seed (s); (n, random_value (n)) END;
   PUB PURE PROC random_row = (Seed s, INT n) [] REAL:   { n values from the seed, serially }
     BEGIN [1 : n] REAL out; Seed state := s;
           FOR i TO n DO Draw d = draw (state); state := next OF d; out[i] := value OF d OD;

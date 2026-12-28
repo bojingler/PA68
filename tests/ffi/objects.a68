@@ -61,11 +61,11 @@ BEGIN
   PROC (BITS8) VOID c_flag_byte = NEST C "ffitest_o_flag_byte";
   c_flag_byte (SHORT SHORT SHORT 16r2);
   BOOL odd = NEST C "ffitest_o_flag";
-  print ((text_at (text), " ", truth (odd), truth (NOT odd), truth (odd = TRUE), newline));
+  print ((c_text_at (text), " ", truth (odd), truth (NOT odd), truth (odd = TRUE), newline));
 
   { objects of the C library }
   FOREIGN environment = NEST C "environ"; INT32 option = NEST C "optind"; FOREIGN program = NEST C "program_invocation_short_name";
-  print ((truth (address OF environment /= address OF null_foreign), " ", whole (option, 0), " ", truth (UPB text_at (program) > 0), newline));
+  print ((truth (address OF environment /= address OF null_foreign), " ", whole (option, 0), " ", truth (UPB c_text_at (program) > 0), newline));
 
   { in a loop, in a routine of the program, in a parallel clause }
   INT total := 0;

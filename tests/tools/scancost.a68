@@ -1,5 +1,5 @@
 COMMENT scancost - what a scan or a sort of the PARALLEL library costs, for tests/tools/scancost-check.py: so many
-  calls of one kind over a row of n elements (read: n with five digits, the kind, the calls; kinds 1 prefix_sums,
+  calls of one kind over a row of n elements (read: n with five digits, the kind, the calls; kinds 1 prefix_sums_real,
   2 scan_real with a routine that adds, 3 sort_real, 4 sort_int).  The check counts the calls on the reference
   interpreter's trace, the storage in the collector's report and the tasks in the pool's. COMMENT
 ACCESS PARALLEL
@@ -12,7 +12,7 @@ BEGIN
   REAL s := 0.0; INT q := 0;
   TO calls DO
     CASE kind IN
-      BEGIN [] REAL r = prefix_sums (a); s +:= r[n] END,
+      BEGIN [] REAL r = prefix_sums_real (a); s +:= r[n] END,
       BEGIN [] REAL r = scan_real (a, plus); s +:= r[n] END,
       BEGIN [] REAL r = sort_real (a); s +:= r[(n + 1) OVER 2] END,
       BEGIN [] INT r = sort_int (k); q +:= r[(n + 1) OVER 2] MOD 1000 END

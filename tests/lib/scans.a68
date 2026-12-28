@@ -70,11 +70,11 @@ BEGIN
   BOOL trees := TRUE;
   FOR n TO 100 DO
     [] REAL w = wide[1 : n], z = zeros[1 : n], c = counts[1 : n];
-    [] REAL sums = prefix_sums (w), shaped = scan_real (w, shape), stirred = scan_real (c, stir);
+    [] REAL sums = prefix_sums_real (w), shaped = scan_real (w, shape), stirred = scan_real (c, stir);
     trees := trees AND same (sums, tree_scan (w, 1, n, plus)) AND same (shaped, tree_scan (w, 1, n, shape)) AND same (stirred, tree_scan (c, 1, n, stir));
     fold_whole (n); fold_row (sums); fold_row (shaped); fold_row (stirred);
     IF n <= 24 THEN
-      [] REAL cancelled = prefix_sums (z), signed = scan_real (z, plus);
+      [] REAL cancelled = prefix_sums_real (z), signed = scan_real (z, plus);
       trees := trees AND same (cancelled, tree_scan (z, 1, n, plus)) AND same (signed, cancelled);
       fold_row (cancelled)
     FI
@@ -86,7 +86,7 @@ BEGIN
   BOOL fours := TRUE;
   FOR i TO 96 DO
     [] REAL w = wide[i : i + 3];
-    [] REAL sums = prefix_sums (w), shaped = scan_real (w, shape);
+    [] REAL sums = prefix_sums_real (w), shaped = scan_real (w, shape);
     fours := fours AND same (sums, tree_scan (w, 1, 4, plus)) AND same (shaped, tree_scan (w, 1, 4, shape));
     fold_row (sums); fold_row (shaped)
   OD;
@@ -97,7 +97,7 @@ BEGIN
   FOR q TO UPB long DO
     INT n = long[q];
     [] REAL w = wide[1 : n], c = counts[1 : n];
-    [] REAL sums = prefix_sums (w), shaped = scan_real (w, shape), stirred = scan_real (c, stir);
+    [] REAL sums = prefix_sums_real (w), shaped = scan_real (w, shape), stirred = scan_real (c, stir);
     print ((whole (n, 0), " elements: ", (same (sums, tree_scan (w, 1, n, plus)) AND same (shaped, tree_scan (w, 1, n, shape)) | "the tree" | "ANOTHER TREE")));
     fold_row (sums); print ((" ", whole (folded, 0)));
     fold_row (shaped); print ((" ", whole (folded, 0)));
@@ -111,11 +111,11 @@ BEGIN
   FOR i TO n DO below[i - n - 1] := wide[i]; matrix[i, 1] := 1.0; matrix[i, 2] := wide[i]; matrix[i, 3] := -1.0; recs[i - 1] := (i, wide[i], "x") OD;
   [] REAL want = tree_scan (wide, 1, n, shape), sums = tree_scan (wide, 1, n, plus);
   [] REAL from_below = scan_real (below, shape), from_column = scan_real (matrix[, 2], shape), from_field = scan_real (x OF recs, shape),
-          sums_below = prefix_sums (below), sums_field = prefix_sums (x OF recs);
+          sums_below = prefix_sums_real (below), sums_field = prefix_sums_real (x OF recs);
   print (("other bounds: ", same (from_below, want), same (from_column, want), same (from_field, want), same (sums_below, sums), same (sums_field, sums),
           " ", whole (LWB from_below, 0), " ", whole (UPB from_below, 0), " ", whole (LWB from_column, 0), " ", whole (UPB from_column, 0),
           " ", whole (LWB from_field, 0), " ", whole (UPB from_field, 0), new_line));
-  [] REAL none = prefix_sums (wide[5 : 4]), nothing = scan_real (wide[9 : 2][@ 20], shape), one = prefix_sums (wide[7 : 7][@ -3]);
+  [] REAL none = prefix_sums_real (wide[5 : 4]), nothing = scan_real (wide[9 : 2][@ 20], shape), one = prefix_sums_real (wide[7 : 7][@ -3]);
   print (("flat rows and one element: ", whole (LWB none, 0), " ", whole (UPB none, 0), " ", whole (LWB nothing, 0), " ", whole (UPB nothing, 0),
           " ", whole (LWB one, 0), " ", whole (UPB one, 0), " ", same_real (one[-3], wide[7]), new_line))
 END

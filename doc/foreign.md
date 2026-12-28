@@ -201,7 +201,7 @@ It holds for a call marked `BLOCKING` too, and in each constituent of a parallel
 
 ### What ends it
 
-- the next call of a C function, also one in a library module, such as `c_string`'s neighbours `text_at` and `bytes_at`;
+- the next call of a C function, also one in a library module, such as `c_string`'s neighbours `c_text_at` and `c_bytes_at`;
 - transput;
 - a wait: `AWAIT`, `DOWN`, a parallel clause, a `DPAR` clause or loop.
 

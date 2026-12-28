@@ -1,7 +1,7 @@
 COMMENT CTEXTS - texts as C has them (spec/foreign_interface.md 3.1, 4.2; doc/libraries.md).  A C function takes a text as a
   pointer to its bytes, which end with a zero, and gives one back as such a pointer into memory of its own; the bytes
-  are UTF-8 here.  c_string makes the bytes of a text for a parameter of that kind; text_at reads the text at a
-  handle the C side gave (FOREIGN, the standard prelude), bytes_at so many bytes there; text_in reads the text in
+  are UTF-8 here.  c_string makes the bytes of a text for a parameter of that kind; c_text_at reads the text at a
+  handle the C side gave (FOREIGN, the standard prelude), c_bytes_at so many bytes there; c_text_in reads the text in
   a row of bytes that a C function was lent to fill.  The conversions are those of ENCODINGS, our own text; the
   functions of the C library that read the C side's memory are called under their own names.
   c_errno is the number that a C function has left in errno, for a program that reads it behind the call; clear_c_errno
@@ -27,15 +27,15 @@ DEF
           z
     END;
   { so many bytes of the C side's memory from the handle on; none for the null handle }
-  PUB PROC bytes_at = (FOREIGN p, INT n) [] BITS8:
+  PUB PROC c_bytes_at = (FOREIGN p, INT n) [] BITS8:
     IF n < 1 OR address OF p = 16r0 THEN [1 : 0] BITS8 none; none
     ELSE [1 : n] BITS8 bytes; c_memcpy (bytes[1], p, n); bytes
     FI;
   { the text at the handle: the bytes up to the first zero, read as UTF-8 (what is ill formed becomes U+FFFD); the empty
     text for the null handle }
-  PUB PROC text_at = (FOREIGN p) STRING: (address OF p = 16r0 | "" | text_of_utf8 (bytes_at (p, c_strlen (p))));
+  PUB PROC c_text_at = (FOREIGN p) STRING: (address OF p = 16r0 | "" | text_of_utf8 (c_bytes_at (p, c_strlen (p))));
   { the text in a row of bytes that a C function has filled: up to the first zero, all of the row when it has none }
-  PUB PURE PROC text_in = ([] BITS8 bytes) STRING:
+  PUB PURE PROC c_text_in = ([] BITS8 bytes) STRING:
     BEGIN INT end := UPB bytes; BOOL found := FALSE;
           FOR i FROM LWB bytes TO UPB bytes WHILE NOT found DO IF bytes[i] = zero THEN found := TRUE; end := i - 1 FI OD;
           (end < LWB bytes | "" | text_of_utf8 (bytes[LWB bytes : end]))   { (no bytes are not trimmed: their bounds may lie far apart) }
@@ -52,7 +52,7 @@ DEF
   PUB PROC c_errno = INT: BEGIN INT32 e; c_read_errno (e, c_errno_location, 4); LENG e END;
   PUB PROC clear_c_errno = VOID: BEGIN INT32 e := SHORT 0; c_write_errno (c_errno_location, e, 4) END;
   { the text for such a number, in the words of the C library }
-  PUB PROC c_error_text = (INT error) STRING: text_at (c_strerror (SHORTEN error));
+  PUB PROC c_error_text = (INT error) STRING: c_text_at (c_strerror (SHORTEN error));
 
   SKIP
 FED

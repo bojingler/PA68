@@ -7,6 +7,12 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-28
 
+- **X283d**, for programs that use the library: names of its modules are changed before they are frozen. CHARS:
+  `upper` is `upper_text`, `lower` is `lower_text`; CTEXTS: `text_at` is `c_text_at`, `bytes_at` is `c_bytes_at`,
+  `text_in` is `c_text_in`; ENCODINGS: `ill_formed_at` is `ill_formed_utf8_at`, `utf8_characters` is
+  `count_utf8_characters`; PARALLEL: `int_max` is `int_larger`, `int_min` is `int_smaller`, `real_max` is
+  `real_larger`, `real_min` is `real_smaller`, `prefix_sums` is `prefix_sums_real`; RANDOM: `value_of` is
+  `random_value`. `parallel_leaf` of `PARALLEL` is no longer public.
 - **X302**: while a callback of a C library's thread may come, a row variable that only its own block assigns to is no longer copied for
   every parallel loop and pure routine that reads it. So `VEC` variables are computed on a device then as well.
 - **X299**: a routine of the standard environment is one action for the calls that a C library's threads make: `print`, `open` or

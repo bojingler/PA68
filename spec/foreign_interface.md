@@ -2362,7 +2362,7 @@ A C function takes a text as bytes with a zero behind them and gives one back as
 The library module `CTEXTS` (`rt/lib/ctexts.a68`, `doc/libraries.md`) has both ways:
 
 - `c_string (s)[1]` is the pointer for a `REF BITS8` parameter;
-- `text_at (p)` is the text at a handle.
+- `c_text_at (p)` is the text at a handle.
 
 The conversions between a text and UTF-8, `utf8_of` and `text_of_utf8`, are PA/68 text of the module `ENCODINGS`.
 

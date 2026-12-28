@@ -49,7 +49,7 @@ green
 What a module publicizes is a `PURE PROC` or a `PURE OP`. So it may be used in a `DPAR`, a `DPAR FOR`, an `ASYNC` clause
 and a pure routine.
 
-The exceptions are the routines of `CTEXTS` but `text_in`: they call C or make storage for it.
+The exceptions are the routines of `CTEXTS` but `c_text_in`: they call C or make storage for it.
 
 ### Results do not depend on engine or workers
 
@@ -106,6 +106,9 @@ END
 ### What stays
 
 A name that a module of the library publicizes keeps the mode and the meaning that these documents give it.
+
+What `CHARS` says of a character, and where `words` divides a text, follows the version of Unicode that
+`unicode_version` names.
 
 `CHARTABLES` and `KERNELS` serve other modules of the library. Their names may change or go.
 
@@ -173,7 +176,7 @@ The generator of `RANDOM` keeps its state in a value, the seed. Every draw yield
 | `Seed`, `Draw` | `BITS`, `STRUCT (Seed next, REAL value)` | |
 | `seed_of (n)` | `(INT) Seed` | a seed made of an integer |
 | `draw (s)` | `(Seed) Draw` | the next seed and a number from 0 up to, not including, 1 |
-| `next_seed (s)`, `value_of (s)` | `(Seed) Seed`, `(Seed) REAL` | the two halves of `draw` |
+| `next_seed (s)`, `random_value (s)` | `(Seed) Seed`, `(Seed) REAL` | the two halves of `draw` |
 | `random_row (s, n)` | `(Seed, INT) [] REAL` | the first `n` numbers |
 | `nth_seed (s, k)` | `(Seed, INT) Seed` | the seed after `k` draws |
 

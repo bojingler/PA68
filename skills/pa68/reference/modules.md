@@ -315,19 +315,19 @@ END
 ## The library
 
 Every module of `rt/lib` is found by its name (no switch needed), and what it exports is pure, so it may be used in
-deterministic bodies (but those of `CTEXTS`; `text_in` may). The chapters of `doc/libraries.md` list
+deterministic bodies (but those of `CTEXTS`; `c_text_in` may). The chapters of `doc/libraries.md` list
 every routine with what it yields.
 
 | Module | What it has |
 |---|---|
 | `ROWS` | elementwise `+ - * /`, `ABS`, `WIDEN`, `ENTIER`, `ROUND` on rows of `REAL` and `INT`, with scalars broadcast |
-| `PARALLEL` | `map_real`, `map_int`, `map_real_int`; `reduce_real`, `reduce_int` (a balanced tree fixed by the number of elements: the same bits on every engine at every number of workers), `sum_real`, `sum_int`, and the operations `real_plus`, `real_max`, `int_plus`, ...; `scan_real`, `prefix_sums`; `sort_real`, `sort_int` (stable) |
-| `RANDOM` | a seeded generator (xorshift64*) whose state is a value; every integer makes a good seed: `seed_of`, `next_seed`, `value_of`, `draw`, `random_row`, `nth_seed` |
+| `PARALLEL` | `map_real`, `map_int`, `map_real_int`; `reduce_real`, `reduce_int` (a balanced tree fixed by the number of elements: the same bits on every engine at every number of workers), `sum_real`, `sum_int`, and the operations `real_plus`, `real_larger`, `int_plus`, ...; `scan_real`, `prefix_sums_real`; `sort_real`, `sort_int` (stable) |
+| `RANDOM` | a seeded generator (xorshift64*) whose state is a value; every integer makes a good seed: `seed_of`, `next_seed`, `random_value`, `draw`, `random_row`, `nth_seed` |
 | `KERNELS` | `first_where`, `last_where`, `count_where`, `places_where` over a range of indices with a routine for a piece of it; `leaf_of`. It serves the other modules: its names may change in a later release |
 | `TEXTS` | `find_char`, `find_text`, `find_in_set`, `count_char`, `count_text`, `compare`, `first_difference`, their `last` forms; `split`, `split_text`, `lines`, `words`, `join`, `replace_char`, `replace_text`, `translate`, `places_of_char`, `places_of_text` |
-| `CHARS` | `is_alpha`, `is_digit`, `is_space`, ... for every code point of Unicode; `to_upper`, `to_lower`; `upper`, `lower` of a text (the full case mapping) |
-| `ENCODINGS` | UTF-8: `utf8_of`, `utf8_length`, `text_of_utf8` (ill-formed bytes become U+FFFD), `utf8_characters`, `is_utf8`, `ill_formed_at` |
-| `CTEXTS` | texts as a C function takes and gives them: `c_string`, `text_at`, `bytes_at`, `text_in`; the error number behind a call: `c_errno`, `clear_c_errno`, `c_error_text` (`reference/foreign.md`) |
+| `CHARS` | `is_alpha`, `is_digit`, `is_space`, ... for every code point of Unicode; `to_upper`, `to_lower`; `upper_text`, `lower_text` of a text (the full case mapping) |
+| `ENCODINGS` | UTF-8: `utf8_of`, `utf8_length`, `text_of_utf8` (ill-formed bytes become U+FFFD), `count_utf8_characters`, `is_utf8`, `ill_formed_utf8_at` |
+| `CTEXTS` | texts as a C function takes and gives them: `c_string`, `c_text_at`, `c_bytes_at`, `c_text_in`; the error number behind a call: `c_errno`, `clear_c_errno`, `c_error_text` (`reference/foreign.md`) |
 
 Without the access clause, what a module of the library publicizes is not declared, and the message names the
 module: `identifier islower is not declared; the library module CHARS publicizes it (ACCESS CHARS)` (also for a mode
@@ -386,7 +386,7 @@ BEGIN
   STRING line = "the quick brown fox";
   [] STRING parts = words (line);
   print ((whole (UPB parts, 0), " ", whole (find_text (line, "brown"), 0), " ", whole (find_char (line, "z"), 0), newline));
-  print ((join (parts, "-"), " ", upper (parts[2]), newline));
+  print ((join (parts, "-"), " ", upper_text (parts[2]), newline));
   [] INT sorted = sort_int ((5, 3, 9, 1));
   PURE PROC twice = (REAL x) REAL: 2.0 * x;
   print ((whole (sorted[1], 0), whole (sorted[4], 0), " ", fixed (sum_real (map_real ((1.0, 2.0, 3.5), twice)), 0, 1), newline))

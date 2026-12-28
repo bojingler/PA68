@@ -6,7 +6,7 @@ ACCESS CTEXTS
 BEGIN
   PROC (REF BITS8, INT, PROC (INT) INT32) INT stop_on_file = NEST C "ffitest_stop_on_file" PENDING SHORTEN 1;
   PROC (REF BITS8) FOREIGN c_getenv = NEST C "getenv";
-  STRING name = text_at (c_getenv (c_string ("TMPDIR")[1])) + "/pa68-callback-book.txt";
+  STRING name = c_text_at (c_getenv (c_string ("TMPDIR")[1])) + "/pa68-callback-book.txt";
   FILE book;
   IF establish (book, name, stand_back_channel, 1, 10, 40) /= 0 THEN print (("no book", newline)) FI;
   put (book, ("the book, written at the stop", newline));

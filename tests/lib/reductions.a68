@@ -47,12 +47,12 @@ BEGIN
   BOOL trees := TRUE;
   FOR n FROM 0 TO top DO
     [] REAL w = wide[1 : n], z = zeros[1 : n]; [] INT k = whole_numbers[1 : n];
-    REAL sum = sum_real (w), shaped = reduce_real (w, shape, 1.5), cancelled = sum_real (z), least = reduce_real (z, real_min, 2.5);
+    REAL sum = sum_real (w), shaped = reduce_real (w, shape, 1.5), cancelled = sum_real (z), least = reduce_real (z, real_smaller, 2.5);
     INT total = sum_int (k), stirred = reduce_int (k, mixed, -1);
     IF n = 0 THEN trees := trees AND same (sum, 0.0) AND same (shaped, 1.5) AND same (cancelled, 0.0) AND same (least, 2.5) AND total = 0 AND stirred = -1
     ELSE INT plain := 0; FOR i TO n DO plain +:= k[i] OD;
          trees := trees AND same (sum, tree (w, 1, n, plus)) AND same (shaped, tree (w, 1, n, shape)) AND same (cancelled, tree (z, 1, n, plus))
-                   AND same (least, tree (z, 1, n, real_min)) AND total = plain AND stirred = whole_tree (k, 1, n, mixed)
+                   AND same (least, tree (z, 1, n, real_smaller)) AND total = plain AND stirred = whole_tree (k, 1, n, mixed)
     FI;
     fold (sum); fold (shaped); fold (cancelled); fold (least); fold_whole (total); fold_whole (stirred)
   OD;

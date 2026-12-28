@@ -1,5 +1,5 @@
 COMMENT what only the bits of a result tell, of the PARALLEL library (doc/libraries.md).
-  prefix_sums yields the prefixes of one tree: the prefixes of a tree are those of its left half, the first
+  prefix_sums_real yields the prefixes of one tree: the prefixes of a tree are those of its left half, the first
   (n + 1) OVER 2 elements, and, for every element of the right half, the last prefix of the left half + that
   element's prefix in the right half.  A sum of reals in another tree is the same number but for its rounding,
   so only rows whose sums round tell the tree from the wrong trees beside it: the sums from left to right, a
@@ -83,7 +83,7 @@ BEGIN
     FOR q TO UPB short_kinds DO
       [] REAL value = row_of (short_kinds[q], n);
       [1 : n] REAL variable := value;
-      [] REAL lent = prefix_sums (variable), given = prefix_sums (value);
+      [] REAL lent = prefix_sums_real (variable), given = prefix_sums_real (value);
       trees := trees AND same (lent, tree_sums (value, 1, n));
       alike := alike AND same (lent, given);
       added := added AND same (scan_real (variable, plus), lent);
@@ -101,7 +101,7 @@ BEGIN
     FOR q TO UPB long_kinds DO
       [] REAL value = row_of (long_kinds[q], n);
       [1 : n] REAL variable := value;
-      [] REAL lent = prefix_sums (variable), given = prefix_sums (value);
+      [] REAL lent = prefix_sums_real (variable), given = prefix_sums_real (value);
       tree := tree AND same (lent, tree_sums (value, 1, n));
       as_given := as_given AND same (lent, given);
       with_plus := with_plus AND same (scan_real (variable, plus), lent);

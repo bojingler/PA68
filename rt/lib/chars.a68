@@ -152,14 +152,14 @@ DEF
     END;
 
   { s in capitals: every character its full upper case mapping }
-  PUB PURE PROC upper = ([] CHAR s) STRING:
+  PUB PURE PROC upper_text = ([] CHAR s) STRING:
     BEGIN [] INT places = places_of_full (s, near_full_upper, full_upper_from);
           IF UPB places = 0 THEN DPAR FOR i FROM LWB s TO UPB s DO INT a = ABS s[i]; REPR (a < near | near_upper[a] | simple_upper (a)) OD
           ELSE widened (s, places, TRUE, full_upper_from, full_upper_at, full_upper_count, full_upper_codes)
           FI
     END;
   { s in small letters: every character its full lower case mapping }
-  PUB PURE PROC lower = ([] CHAR s) STRING:
+  PUB PURE PROC lower_text = ([] CHAR s) STRING:
     BEGIN [] INT places = places_of_full (s, near_full_lower, full_lower_from);
           IF UPB places = 0 THEN DPAR FOR i FROM LWB s TO UPB s DO INT a = ABS s[i]; REPR (a < near AND a /= capital_sigma | near_lower[a] | small_of (s, i)) OD
           ELSE widened (s, places, FALSE, full_lower_from, full_lower_at, full_lower_count, full_lower_codes)

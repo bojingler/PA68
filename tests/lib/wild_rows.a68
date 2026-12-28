@@ -42,7 +42,7 @@ BEGIN
 
   INT before_last := 0;
   FOR n TO 100 DO
-    [] REAL s = sort_real (values[1 : n]), p = prefix_sums (values[1 : n]);
+    [] REAL s = sort_real (values[1 : n]), p = prefix_sums_real (values[1 : n]);
     fold_whole (n); fold_row (s); fold_row (p);
     FOR i TO n - 1 DO (no_number (s[i]) | before_last +:= 1) OD
   OD;
@@ -50,7 +50,7 @@ BEGIN
   [] INT long = (1000, 1024, 1025);
   FOR q TO UPB long DO
     INT n = long[q];
-    [] REAL s = sort_real (values[1 : n]), p = prefix_sums (values[1 : n]);
+    [] REAL s = sort_real (values[1 : n]), p = prefix_sums_real (values[1 : n]);
     fold_row (s); print ((whole (n, 0), " elements: ", whole (folded, 0)));
     fold_row (p); print ((" ", whole (folded, 0), new_line))
   OD;
@@ -62,7 +62,7 @@ BEGIN
     [1 : n] REAL row; INT rows := 1; TO n DO rows *:= 5 OD;
     FOR code FROM 0 TO rows - 1 DO
       INT c := code; FOR i TO n DO row[i] := five[c MOD 5 + 1]; c := c OVER 5 OD;
-      fold_row (sort_real (row)); fold_row (prefix_sums (row))
+      fold_row (sort_real (row)); fold_row (prefix_sums_real (row))
     OD
   OD;
   print (("every row of two to four elements of five values: ", whole (folded, 0), new_line));

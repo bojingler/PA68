@@ -48,37 +48,37 @@ BEGIN
   check ("punctuation of other scripts", is_punct (REPR 191) AND is_punct (REPR 8212) AND is_punct (REPR 12290) AND NOT is_punct (REPR 8364));
 
   { ---- the full mappings of a text ---- }
-  check ("upper, plain", upper ("Hello, World 42!") = "HELLO, WORLD 42!" AND lower ("Hello, World 42!") = "hello, world 42!");
-  check ("upper, empty", UPB upper ("") = 0 AND UPB lower ("") = 0);
-  check ("sharp s", upper ("Stra" + REPR 223 + "e") = "STRASSE" AND upper (REPR 223) = "SS" AND upper (REPR 223 + REPR 223 + "a" + REPR 223) = "SSSSASS");
-  check ("ligature", upper (text ((64257, 110))) = "FIN" AND upper (text ((64259))) = "FFI");
-  check ("apostrophe n", upper (text ((329))) = text ((700, 78)) AND upper (text ((496, 97))) = text ((74, 780, 65)));
-  check ("dotted capital i", lower (text ((304))) = text ((105, 775)) AND lower (text ((65, 304, 66))) = text ((97, 105, 775, 98)) AND ABS to_lower (REPR 304) = 105);
-  check ("greek text", upper (text ((945, 946, 947))) = text ((913, 914, 915)) AND lower (text ((913, 914, 915))) = text ((945, 946, 947)));
+  check ("upper, plain", upper_text ("Hello, World 42!") = "HELLO, WORLD 42!" AND lower_text ("Hello, World 42!") = "hello, world 42!");
+  check ("upper, empty", UPB upper_text ("") = 0 AND UPB lower_text ("") = 0);
+  check ("sharp s", upper_text ("Stra" + REPR 223 + "e") = "STRASSE" AND upper_text (REPR 223) = "SS" AND upper_text (REPR 223 + REPR 223 + "a" + REPR 223) = "SSSSASS");
+  check ("ligature", upper_text (text ((64257, 110))) = "FIN" AND upper_text (text ((64259))) = "FFI");
+  check ("apostrophe n", upper_text (text ((329))) = text ((700, 78)) AND upper_text (text ((496, 97))) = text ((74, 780, 65)));
+  check ("dotted capital i", lower_text (text ((304))) = text ((105, 775)) AND lower_text (text ((65, 304, 66))) = text ((97, 105, 775, 98)) AND ABS to_lower (REPR 304) = 105);
+  check ("greek text", upper_text (text ((945, 946, 947))) = text ((913, 914, 915)) AND lower_text (text ((913, 914, 915))) = text ((945, 946, 947)));
   { the final sigma: at the end of a word, not alone, not before a letter; a character that case ignores does not end the word }
-  check ("sigma at the end", lower (text ((913, 931))) = text ((945, 962)) AND lower (text ((913, 931, 46))) = text ((945, 962, 46)));
-  check ("sigma inside", lower (text ((913, 931, 913))) = text ((945, 963, 945)) AND lower (text ((927, 931, 927, 931))) = text ((959, 963, 959, 962)));
-  check ("sigma alone", lower (text ((931))) = text ((963)) AND lower (text ((32, 931, 32))) = text ((32, 963, 32)) AND lower (text ((931, 913))) = text ((963, 945)));
-  check ("sigma and an apostrophe", lower (text ((913, 931, 39, 913))) = text ((945, 963, 39, 945)) AND lower (text ((913, 39, 931))) = text ((945, 39, 962)) AND lower (text ((913, 931, 39))) = text ((945, 962, 39)));
-  check ("sigma after latin", lower ("A" + REPR 931) = "a" + REPR 962 AND lower ("1" + REPR 931) = "1" + REPR 963);
+  check ("sigma at the end", lower_text (text ((913, 931))) = text ((945, 962)) AND lower_text (text ((913, 931, 46))) = text ((945, 962, 46)));
+  check ("sigma inside", lower_text (text ((913, 931, 913))) = text ((945, 963, 945)) AND lower_text (text ((927, 931, 927, 931))) = text ((959, 963, 959, 962)));
+  check ("sigma alone", lower_text (text ((931))) = text ((963)) AND lower_text (text ((32, 931, 32))) = text ((32, 963, 32)) AND lower_text (text ((931, 913))) = text ((963, 945)));
+  check ("sigma and an apostrophe", lower_text (text ((913, 931, 39, 913))) = text ((945, 963, 39, 945)) AND lower_text (text ((913, 39, 931))) = text ((945, 39, 962)) AND lower_text (text ((913, 931, 39))) = text ((945, 962, 39)));
+  check ("sigma after latin", lower_text ("A" + REPR 931) = "a" + REPR 962 AND lower_text ("1" + REPR 931) = "1" + REPR 963);
   { other bounds, a variable that changes, the bounds of a result }
   STRING base := "--Mixed Case--";
-  check ("a trim", upper (base[3 : 12]) = "MIXED CASE" AND lower (base[3 : 12][@ -5]) = "mixed case" AND LWB upper (base[3 : 12][@ 100]) = 1);
-  STRING v := "one"; STRING first = upper (v); v := "Two" + REPR 223; STRING second = upper (v);
+  check ("a trim", upper_text (base[3 : 12]) = "MIXED CASE" AND lower_text (base[3 : 12][@ -5]) = "mixed case" AND LWB upper_text (base[3 : 12][@ 100]) = 1);
+  STRING v := "one"; STRING first = upper_text (v); v := "Two" + REPR 223; STRING second = upper_text (v);
   check ("a variable", first = "ONE" AND second = "TWOSS" AND LWB second = 1 AND UPB second = 5);
   print ((whole (cases, 0), " cases, ", whole (faults, 0), " faults", newline));
 
   { ---- long texts, made by tasks: against a loop over the characters ---- }
   INT n = 14000;
   [1 : n] CHAR long; FOR i TO n DO long[i] := REPR ((i MOD 7 = 0 | 32 |: i MOD 5 = 0 | 945 + i MOD 20 |: ODD i | 65 + i MOD 26 | 97 + i MOD 26)) OD;
-  STRING ups = upper (long), lows = lower (long);
+  STRING ups = upper_text (long), lows = lower_text (long);
   BOOL same := UPB ups = n AND UPB lows = n;
   FOR i TO n WHILE same DO same := ups[i] = to_upper (long[i]) AND lows[i] = to_lower (long[i]) OD;
   check ("long, character for character", same);
   { with characters that become several, at the ends and where leaves meet }
   [] INT wide = (1, 4096, 4097, 6144, 6145, 14000);
   FOR q TO UPB wide DO long[wide[q]] := REPR 223 OD;
-  STRING widened = upper (long);
+  STRING widened = upper_text (long);
   BOOL right := UPB widened = n + UPB wide; INT at := 0;
   FOR i TO n WHILE right DO
     IF long[i] = REPR 223 THEN right := widened[at + 1] = "S" AND widened[at + 2] = "S"; at +:= 2 ELSE right := widened[at +:= 1] = to_upper (long[i]) FI
@@ -86,7 +86,7 @@ BEGIN
   check ("long, with sharp s", right);
   { capital sigmas all over: each small, or final where a word ends }
   FOR i TO n DO (i MOD 11 = 3 | long[i] := REPR 931) OD;
-  STRING sigmas = lower (long);
+  STRING sigmas = lower_text (long);
   INT finals := 0, smalls := 0; FOR i TO UPB sigmas DO (sigmas[i] = REPR 962 | finals +:= 1 |: sigmas[i] = REPR 963 | smalls +:= 1) OD;
   INT expected := 0;
   FOR i TO n DO

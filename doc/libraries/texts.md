@@ -133,13 +133,13 @@ follows, 18.0.0.
 | `is_graph` | `iswgraph` | an assigned character that is no space, no control and no surrogate |
 | `is_print` | `iswprint` | `is_graph` or `is_blank`, and no control |
 | `to_upper (c)`, `to_lower (c)` | `towupper`, `towlower` | the character in the other case, or itself |
-| `upper (s)`, `lower (s)` | | the whole text in upper or lower case |
+| `upper_text (s)`, `lower_text (s)` | | the whole text in upper or lower case |
 
 ```algol68 program
 ACCESS CHARS
 BEGIN
   STRING street = "stra" + REPR 223 + "e";
-  print ((upper (street), " ", whole (UPB street, 0), " ", whole (UPB upper (street), 0), newline))
+  print ((upper_text (street), " ", whole (UPB street, 0), " ", whole (UPB upper_text (street), 0), newline))
 END
 ```
 ```output
@@ -148,7 +148,7 @@ STRASSE 6 7
 
 ### Case and the length of a text
 
-- `upper` and `lower` may change the length of a text: the German sharp s becomes two letters, a ligature its letters.
+- `upper_text` and `lower_text` may change the length of a text: the German sharp s becomes two letters, a ligature its letters.
 - `to_upper` and `to_lower` give one character for one.
 
 ### Languages
@@ -167,9 +167,9 @@ STRASSE 6 7
 | `utf8_of (s)` | `wcstombs`, `c32rtomb` | the bytes of a text |
 | `utf8_length (s)` | | how many bytes those are |
 | `text_of_utf8 (b)` | `mbstowcs`, `mbrtowc` | the text that the bytes stand for |
-| `utf8_characters (b)` | | how many characters that text has |
+| `count_utf8_characters (b)` | | how many characters that text has |
 | `is_utf8 (b)` | | whether the bytes are well-formed UTF-8 |
-| `ill_formed_at (b)` | | the first index at which they are not; `LWB b - 1` if they are |
+| `ill_formed_utf8_at (b)` | | the first index at which they are not; `LWB b - 1` if they are |
 
 ```algol68 program
 ACCESS ENCODINGS
@@ -178,7 +178,7 @@ BEGIN
   [] BITS8 bytes = utf8_of (word);
   print ((whole (UPB word, 0), " ", whole (UPB bytes, 0), " ", text_of_utf8 (bytes) = word, newline));
   [] BITS8 cut = bytes[1 : 4];
-  print ((is_utf8 (cut), " ", whole (ill_formed_at (cut), 0), " ", whole (utf8_characters (cut), 0), newline))
+  print ((is_utf8 (cut), " ", whole (ill_formed_utf8_at (cut), 0), " ", whole (count_utf8_characters (cut), 0), newline))
 END
 ```
 ```output
@@ -216,9 +216,9 @@ converts both ways, with UTF-8 as the encoding.
 | Routine | Yields |
 |---|---|
 | `c_string (s)` | a name of a new row with the bytes of the text and a zero behind them |
-| `text_at (p)` | the text at a handle (`FOREIGN`) that a C function gave; the empty text for the null handle |
-| `bytes_at (p, n)` | `n` bytes from the handle on; none for the null handle |
-| `text_in (bytes)` | the text in a row that a C function has filled, up to the first zero or the end of the row |
+| `c_text_at (p)` | the text at a handle (`FOREIGN`) that a C function gave; the empty text for the null handle |
+| `c_bytes_at (p, n)` | `n` bytes from the handle on; none for the null handle |
+| `c_text_in (bytes)` | the text in a row that a C function has filled, up to the first zero or the end of the row |
 
 ```algol68 program
 ACCESS CTEXTS
@@ -226,7 +226,7 @@ BEGIN
   PROC (REF BITS8, REF BITS8, INT32) INT32 c_setenv = NEST C "setenv";   { int setenv (const char *, const char *, int) }
   PROC (REF BITS8) FOREIGN c_getenv = NEST C "getenv";                    { char *getenv (const char *) }
   c_setenv (c_string ("GREETING")[1], c_string ("good day")[1], SHORT 1);
-  print ((text_at (c_getenv (c_string ("GREETING")[1])), newline))
+  print ((c_text_at (c_getenv (c_string ("GREETING")[1])), newline))
 END
 ```
 ```output
@@ -270,7 +270,7 @@ number holds](../foreign.md#when-a-c-function-reports-an-error).
 
 ### Which of them are pure
 
-`text_in` is. The others are not, so a deterministic body cannot call them.
+`c_text_in` is. The others are not, so a deterministic body cannot call them.
 
 ## Using them well
 
