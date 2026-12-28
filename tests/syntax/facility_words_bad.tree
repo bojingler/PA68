@@ -1,0 +1,71 @@
+packet @3:1
+  serial @3:1
+    closed @3:1
+      serial #2 @4:3
+        declarations @4:3
+          module A @4:3
+            - @4:14
+            serial #2 @4:18
+              declarations @4:18
+                identity-decl a @4:22
+                  int 1 @4:26
+                  INT @4:18
+              declarations @4:29
+            - @4:34
+        declarations @5:3
+          module B @5:3
+            - @5:14
+            serial #2 @5:18
+              declarations @5:18
+                identity-decl b @5:22
+                  int 1 @5:26
+                  INT @5:18
+              declarations @5:29
+            serial @5:43
+              SKIP @5:43
+        declarations @6:3
+          module C @6:3
+            - @6:14
+            serial #2 @6:18
+              declarations @6:18
+                identity-decl c @6:22
+                  int 1 @6:26
+                  INT @6:18
+              declarations @6:29
+            - @6:32
+        declarations @7:3
+          module D @7:3
+            - @7:14
+            serial @7:18
+              dyadic = #4 @7:18
+                - @7:18
+                int 3 @7:20
+            - @7:22
+        declarations @8:3
+          module E @8:3
+            - @8:14
+            serial #2 @8:18
+              declarations @8:18
+                identity-decl e @8:22
+                  int 1 @8:26
+                  INT @8:18
+              SKIP @8:28
+            serial @8:37
+              dyadic = #4 @8:37
+                - @8:37
+                int 3 @8:39
+        declarations @9:3
+          mode-decl @9:8
+            INT @9:13
+        declarations @10:3
+          mode-decl @10:8
+            INT @10:15
+        declarations @11:3
+          op-decl @11:6
+            routine #1 @11:13
+              param a @11:18
+                INT @11:14
+              INT @11:21
+              id a @11:26
+            - @11:27
+        SKIP @12:3

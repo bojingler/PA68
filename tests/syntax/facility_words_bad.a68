@@ -1,0 +1,13 @@
+COMMENT facility_words_bad - the words that open, divide and close a module text where a definition is broken: they are told as
+  declared words (E-MOD-1) only where an = or := follows, and they stay the brackets of a module text elsewhere COMMENT
+BEGIN
+  MODULE A = DEF INT a = 1; MODE FED;
+  MODULE B = DEF INT b = 1; PRIO POSTLUDE SKIP FED;
+  MODULE C = DEF INT c = 1; OP FED;
+  MODULE D = DEF = 3 FED;
+  MODULE E = DEF INT e = 1 POSTLUDE = 3 FED;
+  MODE NEST INT;
+  MODE FED := INT;
+  OP DEF := (INT a) INT: a;
+  SKIP
+END

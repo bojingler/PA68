@@ -123,6 +123,17 @@ DEF
     PROC kind_at = (INT k) INT: (k < 1 OR k > ntok | 0 | kind OF toks[k]);
     PROC after = (INT k) INT: BEGIN INT j := k + 1; WHILE kind_at (j) = tk_pragmat DO j +:= 1 OD; j END;
     PROC before = (INT k) INT: BEGIN INT j := k - 1; WHILE kind_at (j) = tk_pragmat DO j -:= 1 OD; j END;
+    COMMENT a word of the module facility where a mode indication, an operator or a priority is defined (`MODE FED = INT`): no
+      bracket and no part.  It is known by what stands around it: = or := behind it, and before it the symbol of the
+      declaration, the comma of its list, or the last symbol of the mode in a plan (`OP (INT) INT FED = ...`).  The parser
+      tells the word (E-MOD-1), and no bracket is told beside it COMMENT
+    PROC defined_word = (INT k) BOOL:
+      IF INT q = kind_at (k); q /= tk_def AND q /= tk_fed AND q /= tk_postlude THEN FALSE
+      ELIF INT q = kind_at (after (k)); q /= tk_equals AND q /= tk_becomes THEN FALSE
+      ELSE INT q = kind_at (before (k));
+           q = tk_mode OR q = tk_prio OR q = tk_op OR q = tk_comma OR
+           q = tk_int OR q = tk_real OR q = tk_bool OR q = tk_char OR q = tk_void OR q = tk_bold_tag
+      FI;
     PROC loop_head = (INT kind) BOOL: kind = tk_for OR kind = tk_from OR kind = tk_by OR kind = tk_to;
     PROC loop_begins = (INT k) BOOL:
       IF NOT loop_head (kind OF toks[k]) THEN FALSE
@@ -131,7 +142,7 @@ DEF
       FI;
     PROC drop_loop_heads = VOID: WHILE (sp > 0 | loop_head (kind OF toks[stack_tok[sp]]) | FALSE) DO current := stack_range[sp]; sp -:= 1 OD;
     FOR k TO ntok DO
-      INT kind = kind OF toks[k];
+      INT kind = (defined_word (k) | tk_bold_tag | kind OF toks[k]);
       IF is_closer (kind) THEN drop_loop_heads FI;
       range_of[k] := current;
       IF closer_for (kind) /= 0 OR kind = tk_do OR kind = tk_while OR loop_begins (k) THEN
@@ -190,7 +201,7 @@ DEF
     PROC skip_definition = (INT from) INT:   # yields the index of the terminating , or ; or closer #
       BEGIN INT j := from; INT depth := 0; BOOL stop := FALSE;
             WHILE NOT stop AND j <= ntok DO
-              INT kj = kind OF toks[j];
+              INT kj = (defined_word (j) | tk_bold_tag | kind OF toks[j]);
               IF closer_for (kj) /= 0 OR kj = tk_do THEN depth +:= 1; j +:= 1
               ELIF is_closer (kj) THEN (depth = 0 | stop := TRUE | depth -:= 1; j +:= 1)
               ELIF depth = 0 AND (kj = tk_comma OR kj = tk_semicolon OR kj = tk_eof OR is_part (kj) OR kj = tk_exit) THEN stop := TRUE

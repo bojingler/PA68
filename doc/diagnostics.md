@@ -363,7 +363,7 @@ The module facility is Lindsey and Boom's (Companion M, spec/modules.md). Sectio
 
 | Code | Meaning | Said by | Shown by |
 |---|---|---|---|
-| `E-MOD-1` | **a word of the module facility used as an indication**: [which words](diagnostics/modules.md#e-mod-1) | parser | `tests/run/fail_vec_reserved.a68` |
+| `E-MOD-1` | **a word of the module facility used as an indication**: [which words](diagnostics/modules.md#e-mod-1) | parser | `tests/run/fail_facility_words.a68` |
 | `E-MOD-2` | **a module, or the object of one compiled apart, that is not found**: [where it is looked for](diagnostics/modules.md#e-mod-2) | identification, link | `tests/mod/missing.a68` |
 | `E-MOD-3` | **two modules of one revelation reveal declarations that are not independent**: one bold word, or operators of one symbol with firmly related operands | identification, link | `tests/mod/revealed_twice.a68` |
 | `E-MOD-4` | **an import list of what the module does not publicize**. Import lists are not built (spec/modules.md section 10) | never issued | — |

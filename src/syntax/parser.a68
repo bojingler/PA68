@@ -294,6 +294,9 @@ DEF
       priority is declared: a program of the Report may declare it, and is read in the Report profile (--report, D88).
       1 a word of the module facility (E-MOD-1), 2 a word of the extensions (E-SYN-53), 0 neither COMMENT
     PROC profile_word = (INT k) INT: (k >= tk_module AND k <= tk_postlude | 1 |: k >= tk_dpar AND k <= tk_vec | 2 | 0);
+    COMMENT the word at pos is declared: one that closes or divides a module text (FED, POSTLUDE) only where the = of a definition
+      stands behind it, else the declaration has ended before it COMMENT
+    PROC declares_reserved = BOOL: (profile_word (kind) /= 0 | (no_definition | misplaced_at (pos) | TRUE) | FALSE);
     PROC declared_word_at = (INT p) BOOL: (profile_word (kind_at (p)) /= 0 | kind_at (p + 1) = tk_equals | FALSE);   # (behind the comma of a list) #
     PROC declared_reserved = VOID:   # the word at pos told, and passed over as if it were the indication #
       BEGIN STRING word = kind_name[kind];
@@ -534,7 +537,7 @@ DEF
               advance; BOOL more := TRUE;
               WHILE more DO
                 INT d = new_node (nk_mode_decl, tok, sym, 0); INT dl := 0; BOOL told := FALSE;
-                IF kind = tk_bold_tag THEN advance ELIF (profile_word (kind) /= 0 | NOT no_definition | FALSE) THEN declared_reserved
+                IF kind = tk_bold_tag THEN advance ELIF declares_reserved THEN declared_reserved
                 ELSE error (pos, "E-SYN-14", "mode indication expected"); told := TRUE; (misplaced_at (pos) | advance)
                 FI;
                 IF (told | no_definition | FALSE) THEN more := FALSE
@@ -547,7 +550,7 @@ DEF
               advance; BOOL more := TRUE;
               WHILE more DO
                 INT d = new_node (nk_prio_decl, tok, sym, 0); BOOL told := FALSE;
-                IF kind = tk_operator OR kind = tk_bold_tag OR kind = tk_equals THEN advance ELIF (profile_word (kind) /= 0 | NOT no_definition | FALSE) THEN declared_reserved
+                IF kind = tk_operator OR kind = tk_bold_tag OR kind = tk_equals THEN advance ELIF declares_reserved THEN declared_reserved
                 ELSE error (pos, "E-SYN-15", "operator expected"); told := TRUE; (misplaced_at (pos) | advance)
                 FI;
                 IF (told | no_definition | FALSE) THEN more := FALSE
@@ -571,7 +574,7 @@ DEF
               BOOL more := TRUE;
               WHILE more DO
                 INT d = new_node (nk_op_decl, tok, sym, (pure | 1 | 0)); INT dl := 0; BOOL told := FALSE;
-                IF kind = tk_operator OR kind = tk_bold_tag OR kind = tk_equals THEN advance ELIF (profile_word (kind) /= 0 | NOT no_definition | FALSE) THEN declared_reserved
+                IF kind = tk_operator OR kind = tk_bold_tag OR kind = tk_equals THEN advance ELIF declares_reserved THEN declared_reserved
                 ELSE error (pos, "E-SYN-15", "operator expected"); told := TRUE; (misplaced_at (pos) | advance)
                 FI;
                 IF (told | no_definition | FALSE) THEN more := FALSE

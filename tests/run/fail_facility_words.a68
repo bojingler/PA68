@@ -1,0 +1,22 @@
+COMMENT fail_facility_words - every word of the module facility declared as a mode indication, with a priority and as an
+  operator, in the extended profile: E-MOD-1 for each, also for FED, which closes a module text, and POSTLUDE, which
+  divides one, and nothing else.  No bracket is told beside DEF or FED, a joined declaration is read to its end, and the
+  DEF, POSTLUDE and FED of the module below are its own.  With --report such a program runs (facility_words.a68) COMMENT
+BEGIN
+  MODE Module = INT, Access = REAL, Def = BOOL, Fed = CHAR;
+  MODE Pub = [1 : 2] INT, Postlude = STRUCT (INT a, b), Nest = REF INT;
+  MODE Fed = INT; MODE Postlude = INT; MODE Def = INT;
+  BEGIN
+    PRIO FED = 4, MODULE = 1, ACCESS = 2, DEF = 3, PUB = 5, POSTLUDE = 6, NEST = 7;
+    OP MODULE = (INT a) INT: a, ACCESS = (INT a) INT: a, DEF = (INT a) INT: a, FED = (INT a) INT: a;
+    OP PUB = (INT a) INT: a, POSTLUDE = (INT a) INT: a, NEST = (INT a) INT: a;
+    OP (INT, INT) INT FED = (INT a, b) INT: a, POSTLUDE = (INT a, b) INT: b, DEF = (INT a, b) INT: b;
+    OP (INT) REAL FED = (INT a) REAL: a; OP (INT) BOOL FED = (INT a) BOOL: a > 1; OP (INT) CHAR DEF = (INT a) CHAR: REPR a;
+    OP (INT) VOID FED = (INT a) VOID: SKIP; OP (INT) STRING FED = (INT a) STRING: "a" * a; OP (INT) INT FED = (INT a) INT: a;
+    PURE OP FED = (REAL x) REAL: x
+  END;
+  OP HOLDS = (INT a) INT: (MODE Fed = INT; a), TWICE = (INT a) INT: 2 * a; INT six = TWICE HOLDS 3;
+  BEGIN REAL z = Later (2.5); MODE Postlude = INT, Later = REAL; print ((fixed (z, 0, 1), newline)) END;
+  MODULE Own = DEF MODE Fed = INT; PRIO POSTLUDE = 3; OP DEF = (INT a) INT: a; PUB INT one = 1 POSTLUDE print (("over", newline)) FED;
+  print ((whole (1, 0), newline))
+END

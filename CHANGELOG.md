@@ -7,6 +7,8 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-28
 
+- **X285b**: `FED` and `POSTLUDE` declared as a mode indication, an operator or a priority are `E-MOD-1`, as the other words of the
+  module facility are. They were `E-SYN-14` or `E-SYN-15`, and `DEF` and `FED` had messages about brackets beside them.
 - **X294**: a program no longer stands still where two calls from threads of a C library wait for their tasks while a collection is due:
   the main thread, which serves both and went round between them, stops for it.
 - **X293**: a routine of the program that a thread of a C library calls runs at a poll of the main thread, and may write any variable.

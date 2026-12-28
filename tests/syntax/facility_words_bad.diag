@@ -1,0 +1,11 @@
+facility_words_bad.a68:4:34: error E-SYN-14: mode indication expected
+facility_words_bad.a68:5:34: error E-SYN-15: operator expected
+facility_words_bad.a68:6:32: error E-SYN-15: operator expected
+facility_words_bad.a68:7:18: error E-SYN-28: unit expected but found =
+facility_words_bad.a68:8:37: error E-SYN-28: unit expected but found =
+facility_words_bad.a68:9:8: error E-MOD-1: NEST is a word of the module facility: a program that declares it is read in the Report profile (--report), where the facility is not
+facility_words_bad.a68:9:13: error E-SYN-10: expected = but found INT
+facility_words_bad.a68:10:8: error E-MOD-1: FED is a word of the module facility: a program that declares it is read in the Report profile (--report), where the facility is not
+facility_words_bad.a68:10:12: error E-SYN-10: expected = but found := (a mode is defined by =, RR 4.2.1.b, 4.3.1.b, 4.5.1.c; := declares a variable)
+facility_words_bad.a68:11:6: error E-MOD-1: DEF is a word of the module facility: a program that declares it is read in the Report profile (--report), where the facility is not
+facility_words_bad.a68:11:10: error E-SYN-10: expected = but found := (an operation is defined by =, RR 4.2.1.b, 4.3.1.b, 4.5.1.c; := declares a variable)

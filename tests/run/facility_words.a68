@@ -1,0 +1,27 @@
+COMMENT facility_words - a program of the Report profile declares every word of the module facility (spec/modules.md 1.3) as a
+  mode indication, with a priority and as an operator, dyadic and monadic, and applies each.  DEF and FED are a pair of
+  brackets in a module text and POSTLUDE divides one: here they are words like any other COMMENT
+BEGIN
+  BEGIN
+    MODE Module = INT, Access = REAL, Def = BOOL, Fed = CHAR;
+    MODE Pub = [1 : 2] INT, Postlude = STRUCT (INT a, b), Nest = REF INT;
+    Module i = 1; Access x = 2.5; Def t = TRUE; Fed c = "c"; Pub two := (3, 4); Postlude pair = (5, 6);
+    INT v := 7; Nest name = v; name := 8;
+    print ((whole (i, 0), " ", fixed (x, 0, 1), " ", (t | "yes" | "no"), " ", c, " ", whole (two[2], 0), " ",
+            whole (b OF pair, 0), " ", whole (v, 0), new_line))
+  END;
+  BEGIN
+    PRIO MODULE = 1, ACCESS = 2, DEF = 3, FED = 4, PUB = 5, POSTLUDE = 6, NEST = 7;
+    OP MODULE = (INT a, b) INT: 10 * a + b, ACCESS = (INT a, b) INT: 10 * a + b, DEF = (INT a, b) INT: 10 * a + b;
+    OP FED = (INT a, b) INT: 10 * a + b, PUB = (INT a, b) INT: 10 * a + b, POSTLUDE = (INT a, b) INT: 10 * a + b;
+    OP NEST = (INT a, b) INT: 10 * a + b;
+    { a priority of its own for each: the last operator of the first formula binds the tightest, the last of the second the least }
+    print ((whole (1 MODULE 2 ACCESS 3 DEF 4 FED 5 PUB 6 POSTLUDE 7 NEST 8, 0), " ", whole (1 NEST 2 POSTLUDE 3 MODULE 4, 0), new_line))
+  END;
+  BEGIN
+    OP MODULE = (INT a) INT: a + 1, ACCESS = (INT a) INT: 2 * a, DEF = (INT a) INT: a - 3, FED = (INT a) INT: a * a;
+    OP PUB = (INT a) INT: - a, POSTLUDE = (INT a) INT: a + 100, NEST = (INT a) INT: a OVER 2;
+    OP (INT, REAL) REAL FED = (INT a, REAL x) REAL: a * x;
+    print ((whole (MODULE ACCESS DEF FED PUB POSTLUDE NEST 9, 0), new_line))
+  END
+END
