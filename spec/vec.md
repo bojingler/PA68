@@ -276,8 +276,8 @@ A library is attached
 
 #### 6.1.2 What a list holds
 
-LIST is `none`, or a list, separated by commas, of library words and of the words of §6.1.4. The library words are
-`cuda`, `opencl` and `sim:FILE`, each with optional selectors.
+LIST is `none`, or a list, separated by commas, of library words and of the word `verify` (§6.1.4). The library words
+are `cuda`, `opencl` and `sim:FILE`, each with optional selectors.
 
 #### 6.1.3 Selectors
 
@@ -288,14 +288,34 @@ LIST is `none`, or a list, separated by commas, of library words and of the word
 | `:NAME` | devices by name |
 | `:UUIDPREFIX` | a device by the beginning of its UUID |
 | `:copies` | memory: the devices' own, with copies made around each computation, never shared memory |
-| `:hmm` | memory: the host's own pages reached by the device, only after a verification |
 
-#### 6.1.4 The words `any` and `verify`
+#### 6.1.4 The word `verify`
 
-| Word | Meaning |
-|---|---|
-| `any` | work on rows outside vector storage may be offered too |
-| `verify` | every offered computation is done on the host as well, and the two are compared: a debugging aid |
+`verify` is a debugging aid. With `verify` in the list, the host does again every computation, or part of one, that a
+device has done.
+
+The implementation compares what the device gave with the host's result, bit for bit, before the program takes the
+result.
+
+`verify` changes time, and what the implementation reports. The second computation is possible because work on a device
+has no effect but the elements of its result (§5.1.2).
+
+#### 6.1.5 A difference that `verify` finds
+
+Where the two results differ, the host's result is the result of the computation, and the device is not used again in
+that run. A value of the device where the host's computation fails is a difference too.
+
+The implementation reports every difference when the program ends, also where no report is asked for (§6.3). The report
+names the computation, the device, and the first element that differs.
+
+Where `verify` is in the list, one line at the end of the program tells how many computations were compared, also where
+there were none.
+
+#### 6.1.6 The reserved selector `:hmm`
+
+`:hmm` is reserved for memory of the host's own that a device reaches. No device is given such memory.
+
+A list that holds the selector is refused (§9.1), and `:hmm` is never read as a name (§6.1.3).
 
 ### 6.2 Without a library
 
@@ -394,7 +414,7 @@ The simulated devices have the following too:
   `split` and `loops` of `PA68_VEC_TUNE`;
 - `PA68_VEC_SITES`, and the table of §6.4c.
 
-The words `any` and `verify` and the selector `:hmm` are recognised and do nothing.
+The word `verify` is recognised and does nothing yet.
 
 #### Several devices
 
@@ -503,8 +523,10 @@ The manifest has a text for each of the four, for OpenCL and CUDA.
 No new failure class is needed. Work on a device fails with the classes it has on the host (§4.2), and a lost device
 with the only copy of values is `resource exhaustion` (§4.4).
 
-A list given to `--vec` that names no known library is a usage error of the tool (status 2, `doc/options.md`), not a
-diagnostic.
+A value given to `--vec` that is no LIST of §6.1.2, or that holds the reserved selector of §6.1.6, is a usage error of
+the tool (status 2, `doc/options.md`), not a diagnostic.
+
+A value of `PA68_VEC` that the tools would refuse attaches nothing, and the report says so (§6.3).
 
 ## 10. Not provided
 

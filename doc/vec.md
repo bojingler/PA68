@@ -156,7 +156,7 @@ A list of devices is `none`, or items separated by commas.
 | `opencl` | those of every OpenCL library that the system knows |
 | `sim:FILE` | the simulated devices of a record file, for tests; the name of the file ends at the first colon |
 
-The words `any` and `verify` are accepted and do nothing.
+The word `verify` may stand among them, or alone. It is accepted and does nothing.
 
 ### Selectors
 
@@ -168,7 +168,7 @@ Selectors follow an item, each behind a colon, as in `cuda:0`. A device must sat
 | `gpu`, `cpu`, `accelerator` | by kind |
 | eight or more hexadecimal digits | by the beginning of its UUID, dashes left out of account |
 | `copies` | nothing: the device is used with memory of its own, never shared |
-| `hmm` | nothing: accepted, and without effect |
+| `hmm` | nothing: the word is reserved, and a list that has it is refused |
 | anything else | by name, in capital or small letters |
 
 ### Limits of a list

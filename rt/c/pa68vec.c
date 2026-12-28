@@ -395,13 +395,12 @@ extern uint8_t pa_vec_bodies;    /* (V7b) pa68par.c: a device that runs bodies i
 static void *attach_main(void *arg) {
   (void)arg; if (pa_x_thread_known) pa_x_thread_known();
   pa_vec_item items[PA_VEC_ITEMS]; int n = pa_vec_parse_list(list_text, items, PA_VEC_ITEMS);
-  if (n < 0) { note("the list %s is not understood: nothing is attached", list_text, NULL); n = 0; }
+  if (n < 0) { note("the list is not understood: nothing is attached", "", NULL); n = 0; }   /* (the report has named it) */
   for (int i = 0; i < n; i++) {
     pa_vec_item *it = &items[i];
-    if (!strcmp(it->word, "any") || !strcmp(it->word, "verify")) { note("%s: recognised; it does nothing in this release", it->word, NULL); continue; }
+    if (!strcmp(it->word, "verify")) { note("%s: recognised; it does nothing in this release", it->word, NULL); continue; }
     const pa_vec_backend *be = backend_named(it->word);
     if (!be) { note("%s: not built in this release; nothing of it is loaded", it->word, NULL); continue; }
-    if (has_sel(it, "hmm")) note("%s: the selector hmm is recognised; this release reaches no host pages from a device", it->word, NULL);
     pa_vec_device found[VEC_DEVICES]; int nf = 0;
     int r = be->attach(it->file, found, VEC_DEVICES, &nf);
     if (r == PA_VEC_OK && !have_host && it->file[0]) {   /* (X172d) the host's rates: the first record with a [host] section (no host is measured in this release) */
@@ -504,7 +503,7 @@ static void budgets(void) {
   const char *text = getenv("PA68_VEC_MEMORY"), *whence = "PA68_VEC_MEMORY";
   if (!text && &pa_vec_memory_default && pa_vec_memory_default[0]) { text = pa_vec_memory_default; whence = "--vec-memory"; }
   pa_vec_item items[PA_VEC_ITEMS]; int n = text ? pa_vec_parse_amounts(text, items, PA_VEC_ITEMS) : 0;
-  if (n < 0) { note("the amount %s is not understood: every budget is the default", text, NULL); n = 0; }
+  if (n < 0) { note("the amount is not understood: every budget is the default (%s)", text, NULL); n = 0; }
   for (int i = 0; i < ndevices; i++) {
     pa_vec_device *d = &devices[i];
     const char *a = "default"; int which = -1;

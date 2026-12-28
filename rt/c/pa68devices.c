@@ -25,7 +25,7 @@ static const char help[] =
   "Lists the devices of LIST (PA68_VEC when no LIST is given) and their records; verifies and measures a device for the\n"
   "runtime, which runs it as a child with a time limit; writes a record file in its canonical form; writes given values\n"
   "into a device's facts' file.  LIST is none, or items separated by commas: sim:FILE, cuda, opencl, each with\n"
-  "selectors behind colons (an ordinal, gpu, cpu, accelerator, a name, a prefix of the UUID, copies, hmm), any, verify.\n"
+  "selectors behind colons (an ordinal, gpu, cpu, accelerator, a name, a prefix of the UUID, copies), and the word verify.\n"
   "\n"
   "Switches:\n"
   "  --measure ITEM      verify and measure the device of ITEM (one item of LIST) that --uuid names; write its record\n"
@@ -85,7 +85,7 @@ static int write_facts(const char *path, const pa_vec_record *r) {
 
 static int attach_item(const char *text, pa_vec_device *out, int max, int *found, const pa_vec_backend **be) {
   pa_vec_item it[1]; int n = pa_vec_parse_list(text, it, 1);
-  if (n != 1 || strchr(text, ',')) return -1;
+  if (n != 1 || strchr(text, ',') || !strcmp(it[0].word, "verify")) return -1;   /* (one item, and one that names devices) */
   *be = backend_named(it[0].word);
   if (!*be) { *found = 0; return 0; }
   int nf = 0; (*be)->attach(it[0].file, out, max, &nf);
@@ -98,7 +98,7 @@ static int attach_item(const char *text, pa_vec_device *out, int max, int *found
 static int measure(const char *item, const char *uuid) {
   pa_vec_device ds[8]; int nf = 0; const pa_vec_backend *be = NULL;
   int r = attach_item(item, ds, 8, &nf, &be);
-  if (r < 0) return refuse("--measure takes one item of a list, not %s", item);
+  if (r < 0) return refuse("--measure takes one item of a list that names devices, not %s", item);
   if (!be) { fprintf(stderr, "pa68devices: %s: not built in this release\n", item); return 1; }
   pa_vec_device *d = NULL;
   for (int i = 0; i < nf; i++) if (!strcmp(pa_vec_get_text(&ds[i].rec, "uuid", ""), uuid)) d = &ds[i];
@@ -127,7 +127,7 @@ static int measure(const char *item, const char *uuid) {
 static int verify_all(const char *item) {
   pa_vec_device ds[8]; int nf = 0; const pa_vec_backend *be = NULL;
   int r = attach_item(item, ds, 8, &nf, &be);
-  if (r < 0) return refuse("--verify takes one item of a list, not %s", item);
+  if (r < 0) return refuse("--verify takes one item of a list that names devices, not %s", item);
   if (!be) { fprintf(stderr, "pa68devices: %s: not built in this release\n", item); return 1; }
   if (nf == 0) { printf("%s: no device\n", item); return 1; }
   int bad = 0;
@@ -408,7 +408,7 @@ static int list(const char *text) {
   if (n == 0) { printf("no devices (the list is none)\n"); return 0; }
   for (int i = 0; i < n; i++) {
     const pa_vec_backend *be = backend_named(items[i].word);
-    if (!be) { printf("%s: %s\n", items[i].word, strcmp(items[i].word, "any") && strcmp(items[i].word, "verify") ? "not built in this release" : "recognised; it does nothing in this release"); continue; }
+    if (!be) { printf("%s: %s\n", items[i].word, strcmp(items[i].word, "verify") ? "not built in this release" : "recognised; it does nothing in this release"); continue; }
     pa_vec_device ds[8]; int nf = 0; be->attach(items[i].file, ds, 8, &nf);
     if (nf == 0) { const char *why = be->why_none ? be->why_none() : NULL; printf("%s:%s: no device%s%s%s\n", items[i].word, items[i].file, why ? " (" : "", why ? why : "", why ? ")" : ""); continue; }
     for (int k = 0; k < nf; k++) {

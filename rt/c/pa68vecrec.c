@@ -218,10 +218,12 @@ int pa_vec_kinds_of(const char *v) {   /* M0..M3 as bits */
 }
 
 /* ---- LIST (spec/vec.md 6.1): none, or items separated by commas: sim:FILE, cuda, opencl, each with selectors behind
-   colons, and the words any and verify.  A selector: digits an ordinal; gpu, cpu, accelerator a kind; copies or hmm the
-   memory; eight hex digits or more (dashes not counted) a prefix of the UUID; anything else a name.  A sim's FILE ends
-   at the first colon behind `sim:` (a file name with a colon cannot be given).  Yields the number of items, or -1 ---- */
-static int split_item(const char *text, size_t len, pa_vec_item *it, int with_file) {
+   colons, and the word verify, which has none.  A selector: digits an ordinal; gpu, cpu, accelerator a kind; copies the
+   memory; eight hex digits or more (dashes not counted) a prefix of the UUID; anything else a name, but for hmm, which is
+   reserved: an item that has it is none (6.1.6).  A sim's FILE ends at the first colon behind `sim:` (a file name with a
+   colon cannot be given).  in_list: an item of LIST; else the library word and the selectors before an amount's `=`, where a sim
+   has no FILE and verify names nothing.  Yields the number of items, or -1 ---- */
+static int split_item(const char *text, size_t len, pa_vec_item *it, int in_list) {
   char w[512]; if (len == 0 || len >= sizeof w) return 0;
   memcpy(w, text, len); w[len] = 0;
   memset(it, 0, sizeof *it);
@@ -229,11 +231,10 @@ static int split_item(const char *text, size_t len, pa_vec_item *it, int with_fi
   if (c) *c = 0;
   if (strlen(p) >= sizeof it->word) return 0;
   strcpy(it->word, p);
-  int known = !strcmp(p, "sim") || !strcmp(p, "cuda") || !strcmp(p, "opencl") || !strcmp(p, "any") || !strcmp(p, "verify");
-  if (!known) return 0;
-  if ((!strcmp(p, "any") || !strcmp(p, "verify")) && c) return 0;
+  if (!strcmp(p, "verify")) return in_list && !c;
+  if (strcmp(p, "sim") && strcmp(p, "cuda") && strcmp(p, "opencl")) return 0;
   p = c ? c + 1 : NULL;
-  if (!strcmp(it->word, "sim") && with_file) {
+  if (!strcmp(it->word, "sim") && in_list) {
     if (!p || !*p) return 0;
     c = strchr(p, ':'); if (c) *c = 0;
     if (strlen(p) >= sizeof it->file) return 0;
@@ -241,7 +242,7 @@ static int split_item(const char *text, size_t len, pa_vec_item *it, int with_fi
   }
   while (p) {
     c = strchr(p, ':'); if (c) *c = 0;
-    if (!*p || strlen(p) >= sizeof it->sel[0] || it->nsels == PA_VEC_SELS) return 0;
+    if (!*p || strlen(p) >= sizeof it->sel[0] || it->nsels == PA_VEC_SELS || !strcmp(p, "hmm")) return 0;
     strcpy(it->sel[it->nsels++], p); p = c ? c + 1 : NULL;
   }
   return 1;
@@ -299,7 +300,7 @@ int pa_vec_parse_amounts(const char *text, pa_vec_item *items, int max) {
     memcpy(w, p, len); w[len] = 0;
     pa_vec_item it; memset(&it, 0, sizeof it);
     char *eq = strchr(w, '='), *amount = w;
-    if (eq) { *eq = 0; amount = eq + 1; if (!split_item(w, strlen(w), &it, 0) || !strcmp(it.word, "any") || !strcmp(it.word, "verify")) return -1; }
+    if (eq) { *eq = 0; amount = eq + 1; if (!split_item(w, strlen(w), &it, 0)) return -1; }
     if (strlen(amount) >= sizeof it.amount || pa_vec_amount_bytes(amount, (int64_t)1 << 40, (int64_t)1 << 40) < 0) return -1;
     strcpy(it.amount, amount);
     if (n == max || n == PA_VEC_ITEMS) return -1;
@@ -314,12 +315,12 @@ static int is_hex_prefix(const char *s) {
   return n >= 8;
 }
 static int all_digits(const char *s) { if (!*s) return 0; for (; *s; s++) if (!isdigit((unsigned char)*s)) return 0; return 1; }
-/* whether the selectors of an item hold for a device (copies and hmm select no device) */
+/* whether the selectors of an item hold for a device (copies selects no device) */
 int pa_vec_selects(const pa_vec_item *it, const pa_vec_device *d) {
   if (strcmp(it->word, d->library) != 0) return 0;
   for (int i = 0; i < it->nsels; i++) {
     const char *s = it->sel[i];
-    if (!strcmp(s, "copies") || !strcmp(s, "hmm")) continue;
+    if (!strcmp(s, "copies")) continue;
     if (all_digits(s)) { if (atoi(s) != d->ordinal) return 0; continue; }
     if (!strcmp(s, "gpu") || !strcmp(s, "cpu") || !strcmp(s, "accelerator")) { if (strcmp(pa_vec_get_text(&d->rec, "kind", ""), s) != 0) return 0; continue; }
     if (is_hex_prefix(s)) {

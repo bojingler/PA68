@@ -498,6 +498,13 @@ operations are computed on the one device that holds `VEC` storage.
 
 A shared memory over several devices, and the precision of every mode on devices, are not built (`ROADMAP.md`).
 
+#### The words of a list of devices (V §6.1)
+
+| Construct | Status | Where a program meets it |
+|---|---|---|
+| a list that names no library, or that holds the reserved selector `:hmm` (V §6.1.6, §9.1) | yes | `--vec` ends with status 2, `PA68_VEC` attaches nothing and says so in the report: one table of lists in `make check-vec` |
+| `verify` (V §6.1.4, §6.1.5) | no | the word is taken, and nothing is compared |
+
 #### A `VEC` name, the warning and the word
 
 The scope, the warning and the refusal are the same with devices and without.

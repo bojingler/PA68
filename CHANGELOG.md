@@ -7,6 +7,8 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-28
 
+- **V11a**: a list of devices (`--vec`, `PA68_VEC`) has no word `any` any more, and the selector `:hmm`, of a list or an amount, is
+  refused. Both were accepted and did nothing. `:hmm` is no device's name either: the word is reserved.
 - **X282b**: the tests and the documents for Amendment 9. The compiler did what it says already; every item of the two
   new test lists has its test. The generators write the clause after `ASYNC` in every form, and operators in up to three
   ranges against a model of the three steps.

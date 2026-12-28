@@ -411,9 +411,9 @@ DEF
   COMMENT ---- (X172c) the values of --vec=LIST and --vec-memory=AMOUNT (spec/vec.md 6.1, 6.4), by the rule the layer of
     devices applies when a program starts (pa_vec_parse_list and pa_vec_parse_amounts in rt/c/pa68vecrec.c;
     tests/tools/devices-check.py holds the two to one table): LIST is none, or items separated by commas, each a word
-    (sim with its file, cuda, opencl) and up to six selectors behind colons, or the word any or verify alone; AMOUNT is
+    (sim with its file, cuda, opencl) and up to six selectors behind colons, or the word verify alone; AMOUNT is
     items separated by commas, each an amount (a size with K, M, G or T, a share N% of the free memory, default) or a
-    word with selectors and = before its amount.  A number is digits, and a point with digits behind it.  Lengths are
+    library word with selectors and = before its amount.  No selector is hmm, which is reserved.  A number is digits, and a point with digits behind it.  Lengths are
     counted in bytes of UTF-8, as the layer counts them: a list holds at most 4095 bytes and an amount 255, each at most
     eight items (the review of X172c, F5: characters were counted here, and a list or an amount the layer cannot hold was
     cut or dropped there) ---- COMMENT
@@ -455,19 +455,20 @@ DEF
          ELSE FALSE
          FI
     FI;
-  PROC vec_item = (STRING item, BOOL with_file) BOOL:
+  # an item of LIST; or (NOT in_list) what stands before the = of an amount, where a sim has no file and verify names nothing #
+  PROC vec_item = (STRING item, BOOL in_list) BOOL:
     BEGIN [] STRING p = vec_parts (item, ":"); STRING w = p[1];
-          BOOL alone = w = "any" OR w = "verify";
-          BOOL ok := (w = "sim" OR w = "cuda" OR w = "opencl" OR alone) AND vec_bytes (item) < 512;
-          INT first := 2;
-          IF alone AND UPB p > 1 THEN ok := FALSE FI;
-          IF ok AND w = "sim" AND with_file THEN
-            IF UPB p < 2 THEN ok := FALSE ELIF UPB p[2] = 0 OR vec_bytes (p[2]) >= 256 THEN ok := FALSE FI;
-            first := 3
-          FI;
-          IF UPB p - first + 1 > 6 THEN ok := FALSE FI;
-          FOR i FROM first TO UPB p WHILE ok DO IF UPB p[i] = 0 OR vec_bytes (p[i]) >= 64 THEN ok := FALSE FI OD;
-          ok
+          IF w = "verify" THEN in_list AND UPB p = 1
+          ELSE BOOL ok := (w = "sim" OR w = "cuda" OR w = "opencl") AND vec_bytes (item) < 512;
+               INT first := 2;
+               IF ok AND w = "sim" AND in_list THEN
+                 IF UPB p < 2 THEN ok := FALSE ELIF UPB p[2] = 0 OR vec_bytes (p[2]) >= 256 THEN ok := FALSE FI;
+                 first := 3
+               FI;
+               IF UPB p - first + 1 > 6 THEN ok := FALSE FI;
+               FOR i FROM first TO UPB p WHILE ok DO IF UPB p[i] = 0 OR vec_bytes (p[i]) >= 64 OR p[i] = "hmm" THEN ok := FALSE FI OD;
+               ok
+          FI
     END;
   PUB PROC vec_list_ok = (STRING list) BOOL:
     IF list = "" OR list = "none" THEN TRUE
@@ -483,13 +484,12 @@ DEF
            FOR k TO UPB it WHILE eq = 0 DO IF it[k] = "=" THEN eq := k FI OD;
            IF eq = 0 THEN ok := UPB it > 0 AND vec_bytes (it) < 32 AND vec_amount_one (it)
            ELSE STRING left = it[1 : eq - 1], right = it[eq + 1 : UPB it];
-                [] STRING lp = vec_parts (left, ":");
-                ok := UPB left > 0 AND vec_bytes (it) < 256 AND lp[1] /= "any" AND lp[1] /= "verify" AND vec_item (left, FALSE) AND UPB right > 0 AND vec_bytes (right) < 32 AND vec_amount_one (right)
+                ok := UPB left > 0 AND vec_bytes (it) < 256 AND vec_item (left, FALSE) AND UPB right > 0 AND vec_bytes (right) < 32 AND vec_amount_one (right)
            FI
          OD;
          ok
     FI;
-  PUB STRING vec_help = "the devices the program attaches unless PA68_VEC says otherwise: none, or sim:FILE, cuda, opencl with selectors, any, verify (doc/vec.md)",
+  PUB STRING vec_help = "the devices the program attaches unless PA68_VEC says otherwise: none, or sim:FILE, cuda, opencl with selectors, and verify (doc/vec.md)",
              vec_memory_help = "how much of the memory of each device the VEC storage of the program may hold unless PA68_VEC_MEMORY says otherwise (a size, N%, default)";
   COMMENT (X210, D117) PA68_MAIN_STACK or PA68_TASK_STACK as an engine that hosts a program reads it (pa68run, pa68i): the
     KiB, 0 where it is not set or empty; a value that is no stack size ends the tool with the status 2 and the line a
