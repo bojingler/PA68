@@ -87,6 +87,8 @@ Before a change lands, the maintainer runs the following on its tree, and again 
   differ.
 - **The documents beside the code.**
   - A new or changed diagnostic code goes into `doc/diagnostics.md` (`make check-codes`).
+  - A new name that a module of the library publicizes goes into `tests/library.frozen` (`make check-library`). A name that
+    is there keeps its mode and its meaning.
   - A new or changed switch goes into `doc/options.md` (`make check-options`).
   - Anything a user types or sees goes into the skill `skills/pa68` (`make check-skill`).
   - The other documents of `doc/` say what a thing does, its limits and how it is used, as it is: no history, no

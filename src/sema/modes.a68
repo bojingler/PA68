@@ -31,6 +31,10 @@ DEF
   COMMENT (X264) what a question about modes was answered, per mode; the row grows with the table (memo_room).  What an entry
     says is the asker's, 0: not asked COMMENT
   PUB MODE ModeMemo = STRUCT (REF [] INT known, INT cap);
+  COMMENT (X283a) a bold word that means what a module of the library publicizes and hides one of the program's own: the node that applies it, the tokens of the two
+    declarations, whether the program's is a mode (an operator otherwise) and comes by a module of the program's, whether the
+    revelation is the head of a module text COMMENT
+  PUB MODE HiddenWord = STRUCT (INT node, INT theirs, INT yours, BOOL a_mode, BOOL revealed, BOOL of_module);
   PUB MODE ModeStore = STRUCT (FLEX [1 : 0] ModeEntry modes, INT nm,
                                FLEX [1 : 0] INT kids, FLEX [1 : 0] INT kid_syms, INT nk,
                                FLEX [1 : 0] INT mode_of_node,        # per global node: declarers, mode declarations #
@@ -44,6 +48,7 @@ DEF
                                FLEX [1 : 0] INT fa_next, INT fa_done,  # per mode: the next of its chain; how many modes are in a chain #
                                INT fa_level,                    # 0 while the mode pass runs, 1 behind it: what the key of a chain holds #
                                FLEX [1 : 0] DIAGNOSTIC diags, INT nd,
+                               FLEX [1 : 0] HiddenWord hidden_words,   # (X283a) for W-hidden, told by the coercion pass; in the order of the nodes #
                                FLEX [1 : 0] BOOL bf_routine,    # (X200) per node: a bound of a mode declaration that is a routine of its own (bound_facts) #
                                FLEX [1 : 0] INT bf_owner,       # per node: the mode declaration whose declarer has the bound, 0 for any other node #
                                FLEX [1 : 0] INT bf_unit_first, FLEX [1 : 0] INT bf_unit_count, FLEX [1 : 0] INT bf_units,   # per mode declaration: its own bounds #
@@ -886,6 +891,66 @@ DEF
                                 + " can have its name (RR 9.4.2.2.b)")
       FI
     OD;
+
+    COMMENT (X283a) W-hidden of a bold word that a module of the library publicizes and that hides one of the program's own: a mode where a declarer applies it, and an
+      operator where the program's is a mode, for which the parser took the word until then.  (Of two operators the operands
+      decide: the coercion pass.)  Sought are the nearest indicant of the word around the applied one and the nearest of the program's
+      behind it, range by range outwards: in a range what is declared there, then what is revealed, the later revelation first
+      (ACCESS A ACCESS B).  Noted at the first application in each clause, for the coercion pass, which tells it.  Only words
+      that have indicants of both owners are looked up, in a table of the pairs of a word and a range COMMENT
+    IF (BOOL some := FALSE; FOR u TO UPB units WHILE NOT some DO some := library OF units[u] OD; some) THEN
+      [0 : nsym] BOOL theirs, yours, your_mode; FOR s FROM 0 TO nsym DO theirs[s] := yours[s] := your_mode[s] := FALSE OD;
+      [0 : UPB inds] INT owner, word_next; [0 : UPB inds] BOOL told;   # owner: 1 the library, 2 the program, 0 the standard environment #
+      FOR q FROM 0 TO UPB inds DO owner[q] := word_next[q] := 0; told[q] := FALSE OD;
+      # (the units given to a routine are copied at the bootstrap stage, and there are thousands of indicants) #
+      [1 : UPB units] INT unit_owner, unit_last;
+      FOR u TO UPB units DO unit_owner[u] := (standard_unit[u] | 0 |: library OF units[u] | 1 | 2); unit_last[u] := token_base OF units[u] + token_count OF units[u] OD;
+      PROC owner_of_token = (INT tk) INT:   # by halving #
+        BEGIN INT lo := 1, hi := UPB units; WHILE lo < hi DO INT mid = (lo + hi) OVER 2; (unit_last[mid] < tk | lo := mid + 1 | hi := mid) OD; unit_owner[lo] END;
+      FOR q TO UPB inds DO
+        Indicant d = inds[q]; INT s = sym OF d;
+        IF s > 0 AND s <= nsym AND tok OF d > 0 AND range OF d > 0 THEN
+          owner[q] := owner_of_token (tok OF d);
+          IF owner[q] = 1 THEN theirs[s] := TRUE ELIF owner[q] = 2 THEN yours[s] := TRUE; IF role OF d = role_mode THEN your_mode[s] := TRUE FI FI
+        FI
+      OD;
+      # (two modules of one revelation that reveal one word: the linker has refused it, and neither hides the other) #
+      BOOL refused_twice = revealed_twice (diagnostics OF p);
+      PROC revealed_there = (INT q) BOOL: range_of[tok OF inds[q]] /= range OF inds[q];
+      [0 : dhash - 1] INT word_head; FOR h FROM 0 TO dhash - 1 DO word_head[h] := 0 OD;
+      FOR q TO UPB inds DO   # (the later stands first in its chain) #
+        IF INT s = sym OF inds[q]; (owner[q] = 0 | FALSE | theirs[s] AND yours[s]) THEN
+          INT h = decl_hash (s, range OF inds[q]); word_next[q] := word_head[h]; word_head[h] := q
+        FI
+      OD;
+      INT nh := 0;
+      FOR n TO nn DO
+        INT k = kind OF nodes[n], s = sym OF nodes[n];
+        IF (k = nk_d_indicant OR k = nk_dyadic OR k = nk_monadic | (s > 0 AND s <= nsym | (theirs[s] | (k = nk_d_indicant | yours[s] | your_mode[s]) | FALSE) | FALSE) | FALSE) THEN
+          INT near := 0, hid := 0, r := range_of[tok OF nodes[n]]; BOOL done := FALSE;
+          WHILE r /= 0 AND NOT done DO
+            FOR part TO 2 DO
+              INT q := word_head[decl_hash (s, r)];
+              WHILE q /= 0 AND NOT done DO
+                IF (sym OF inds[q] = s AND range OF inds[q] = r | (part = 2 | revealed_there (q) | NOT revealed_there (q)) | FALSE) THEN
+                  IF near = 0 THEN near := q; done := owner[q] = 2 OR part = 1 OR told[q]
+                  ELIF owner[q] = 2 AND NOT (refused_twice AND r = range OF inds[near]) THEN hid := q; done := TRUE
+                  FI
+                FI;
+                q := word_next[q]
+              OD
+            OD;
+            r := parent OF ranges[r]
+          OD;
+          IF (hid = 0 | FALSE | k = nk_d_indicant OR role OF inds[hid] = role_mode) THEN
+            told[near] := TRUE; INT opened = opener OF ranges[range OF inds[near]];
+            IF nh = UPB hidden_words OF t THEN [1 : 2 * nh + 8] HiddenWord bigger; bigger[1 : nh] := (hidden_words OF t)[1 : nh]; hidden_words OF t := bigger FI;
+            (hidden_words OF t)[nh +:= 1] := (n, tok OF inds[near], tok OF inds[hid], role OF inds[hid] = role_mode, revealed_there (hid), (opened = 0 | FALSE | kind OF toks[opened] = tk_def))
+          FI
+        FI
+      OD;
+      [1 : nh] HiddenWord found; FOR w TO nh DO found[w] := (hidden_words OF t)[w] OD; hidden_words OF t := found
+    FI;
 
     # ---- modes of declarer nodes (RR 4.6): the declarer kinds have consecutive codes, one alternative each ---- #
     PROC wrapping = (INT k, INT c, INT count, INT sy) INT:   # a mode of kind k over the one constituent c, already built #

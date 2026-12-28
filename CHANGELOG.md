@@ -7,6 +7,14 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-28
 
+- **X283a**: the compiler warns where a name of the library hides one of the program's own (`W-hidden`): a declaration outside the access
+  clause, or one of a module accessed around it, whose place the library's takes without a word where the modes fit. For
+  identifiers, modes and operators, once for each clause and name.
+- **X283b**: the names that the modules of the library publicize are frozen with their modes (`tests/library.frozen`), as the
+  diagnostic codes are. `make check-library` asks the compiler what each module publicizes: a name that goes, changes its
+  mode, stands in two modules or has no line is refused.
+- **X283c**: what the promise of Beta 1 says of those names, in the conformance statement and the roadmap; selective import is a
+  condition of Beta 2, before the library grows. The documents advise to declare one's own names inside the access clause.
 - **V11b**: with the word `verify` in the list of devices (`PA68_VEC=cuda,verify`) the processor does again whatever a device has done,
   and compares every bit before the program has the result. Where they differ the program takes the processor's result and the device is
   not used again. A line tells each difference, and the last line of the run how many computations were compared, also where there were none.

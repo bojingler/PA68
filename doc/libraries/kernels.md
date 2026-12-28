@@ -5,6 +5,7 @@
 
 - It searches or counts over a long range of indices with as many workers as there are.
 - Over a short range it works where it stands.
+- It serves other modules of the library, so nothing is promised of its names: a later release may change them.
 
 ## A kernel and its piece routine
 

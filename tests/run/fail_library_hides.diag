@@ -1,0 +1,11 @@
+fail_library_hides.a68:11:3: error E-MOD-3: DRAW is revealed by two modules of one revelation as a mode indication
+fail_library_hides.a68:10:16: error E-MOD-3: join is revealed by two modules of one revelation
+fail_library_hides.a68:12:16: error E-MOD-3: operator ROUND is revealed by two modules of one revelation for operands that are firmly related
+fail_library_hides.a68:5:30: error E-MODE-127: no declaration of operator + applies to PURE PROC ([] CHAR) [] [] CHAR and INT
+fail_library_hides.a68:7:67: error E-MODE-127: no declaration of operator ABS applies to INT: the one of an outer range is hidden by a firmly related declaration of a range between (RR 7.2.1.a)
+fail_library_hides.a68:8:40: error E-MODE-120: selection from BITS, which is not a structure
+fail_library_hides.a68:10:30: error E-MODE-4: PURE PROC ([] [] CHAR, [] CHAR) [] CHAR contains FUT or PURE PROC and cannot be transput (Foundation 2.13.7)
+fail_library_hides.a68:12:29: error E-MODE-114: operator ROUND is ambiguous for these operands
+fail_library_hides.a68:5:24: warning W-hidden: words is what the library module TEXTS publicizes here, and hides the INT declared at 4:7; declare yours inside the access clause, or give it another name
+fail_library_hides.a68:7:67: warning W-hidden: ABS is what the library module ROWS publicizes here, and hides the operator declared at 7:6; declare yours inside the access clause, or give it another name
+fail_library_hides.a68:8:18: warning W-hidden: SEED is what the library module RANDOM publicizes here, and hides the mode declared at 4:50; declare yours inside the access clause, or give it another name

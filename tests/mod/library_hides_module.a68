@@ -1,0 +1,21 @@
+COMMENT library_hides_module - (X283) what a module of the program's publicizes is the program's own: a name of the library that an inner access clause brings
+  hides it, and the compiler says so (W-hidden) with the file that declares it.  The other way round it is silent.  What a module
+  of the program's hands on of the library is the library's.  A program's module that lies in the head of a module, too COMMENT
+BEGIN
+  PROC show = (INT i) VOID: print ((whole (i, 0), " ")); [] REAL x = (1.0, 2.0);
+  ACCESS HIDINGOWN ACCESS TEXTS, RANDOM, ROWS
+  BEGIN Seed s = 16r5; show (compare ("a", "b")); show (compare ("b", "a")); show (ABS s); show (UPB (x + x)); show (minimum) END;
+  ACCESS TEXTS, RANDOM, ROWS ACCESS HIDINGOWN BEGIN Seed s = 5; show (compare ("a", "b")); show (s); show (x + x) END; print (newline);
+  # its own and the library's stand in one clause where they share no name #
+  INT split = 4, text_of_utf8 = 5;
+  ACCESS HIDINGTHROUGH (show (UPB split ("a,b", ",")); show (through)); show (split);
+  # (one module by two ways: every name keeps its own module) #
+  ACCESS TEXTS, HIDINGTHROUGH (show (UPB text_of_utf8 (utf8_of ("Ab")))); show (text_of_utf8); print (newline);
+  # the program's reveals inside the module's head what the clause around has hidden: nearest is what counts #
+  ACCESS HIDINGOWN
+  BEGIN MODULE Inner = ACCESS TEXTS DEF PUB INT k = compare ("a", "a"); SKIP FED;
+        MODULE Other = ACCESS HIDINGOWN DEF PUB INT m = compare ("a", "a"); SKIP FED;
+        ACCESS Inner, Other (show (k); show (m)); show (compare ("a", "a"))
+  END;
+  print (newline)
+END

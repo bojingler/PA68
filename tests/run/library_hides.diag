@@ -1,0 +1,14 @@
+library_hides.a68:14:50: warning W-hidden: compare is what the library module TEXTS publicizes here, and hides the PROC ([] CHAR, [] CHAR) INT declared at 5:8; declare yours inside the access clause, or give it another name
+library_hides.a68:15:31: warning W-hidden: compare is what the library module TEXTS publicizes here, and hides the PROC ([] CHAR, [] CHAR) INT declared at 5:8; declare yours inside the access clause, or give it another name
+library_hides.a68:15:81: warning W-hidden: compare is what the library module TEXTS publicizes here, and hides the PROC ([] CHAR, [] CHAR) INT declared at 5:8; declare yours inside the access clause, or give it another name
+library_hides.a68:17:52: warning W-hidden: split is what the library module TEXTS publicizes here, and hides the INT declared at 17:3; declare yours inside the access clause, or give it another name
+library_hides.a68:18:67: warning W-hidden: words is what the library module TEXTS publicizes here, and hides the INT declared at 18:17; declare yours inside the access clause, or give it another name
+library_hides.a68:21:18: warning W-hidden: DRAW is what the library module RANDOM publicizes here, and hides the mode declared at 6:8; declare yours inside the access clause, or give it another name
+library_hides.a68:22:33: warning W-hidden: SEED is what the library module RANDOM publicizes here, and hides the operator declared at 8:6; declare yours inside the access clause, or give it another name
+library_hides.a68:24:54: warning W-hidden: ROUND is what the library module ROWS publicizes here, and hides the mode declared at 7:8; declare yours inside the access clause, or give it another name
+library_hides.a68:27:43: warning W-hidden: + is what the library module ROWS publicizes here, and hides the operator declared at 9:6; declare yours inside the access clause, or give it another name
+library_hides.a68:27:83: warning W-hidden: + is what the library module ROWS publicizes here, and hides the operator declared at 9:41; declare yours inside the access clause, or give it another name
+library_hides.a68:28:86: warning W-hidden: ABS is what the library module ROWS publicizes here, and hides the operator declared at 28:7; declare yours inside the access clause, or give it another name
+library_hides.a68:32:66: warning W-hidden: isalpha is what the library module CHARS publicizes here, and hides the INT declared at 31:7; declare yours inside the module, or give it another name
+library_hides.a68:33:36: warning W-hidden: DRAW is what the library module RANDOM publicizes here, and hides the mode declared at 6:8; declare yours inside the module, or give it another name
+library_hides.a68:37:31: warning W-hidden: lines is what the library module TEXTS publicizes here, and hides the label at 36:3; declare yours inside the access clause, or give it another name

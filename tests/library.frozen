@@ -1,0 +1,124 @@
+# The names of the library, frozen: what a program that accesses its modules may rely on.
+#
+# From the release that a block names on, each of its names stays in its module as what it is there, with its mode and its
+# meaning.  A later release may add names to a module, and a program that accesses the whole module may then be refused or
+# identify the new name (spec/conformance.md).
+#
+# A line:  MODULE  KIND  NAME  MODE
+#   KIND   identifier, mode or operator; an operator has a line for every pair of operands that it is declared for
+#   MODE   as the compiler spells it in its messages: of a mode indication the mode that it stands for
+# The meaning of a name is what doc/libraries.md and the documents under it say.
+#
+# The modules CHARTABLES and KERNELS serve other modules of the library.  They have no lines: nothing is promised of them.
+#
+# A block has the name of the version that makes its names; the blocks stand in the order of the versions, and a release
+# closes its block.  A new name goes into the last block, by hand.  No line is taken out.
+#
+# make check-library (tests/tools/library-check.py) compares this file with what the compiler finds that the modules
+# publicize, and holds a digest of this head and of every block that is closed.
+
+block 1.0.0-beta.1
+CHARS identifier is_alnum PURE PROC (CHAR) BOOL
+CHARS identifier is_alpha PURE PROC (CHAR) BOOL
+CHARS identifier is_blank PURE PROC (CHAR) BOOL
+CHARS identifier is_cntrl PURE PROC (CHAR) BOOL
+CHARS identifier is_digit PURE PROC (CHAR) BOOL
+CHARS identifier is_graph PURE PROC (CHAR) BOOL
+CHARS identifier is_lower PURE PROC (CHAR) BOOL
+CHARS identifier is_print PURE PROC (CHAR) BOOL
+CHARS identifier is_punct PURE PROC (CHAR) BOOL
+CHARS identifier is_space PURE PROC (CHAR) BOOL
+CHARS identifier is_upper PURE PROC (CHAR) BOOL
+CHARS identifier is_xdigit PURE PROC (CHAR) BOOL
+CHARS identifier lower PURE PROC ([] CHAR) [] CHAR
+CHARS identifier to_lower PURE PROC (CHAR) CHAR
+CHARS identifier to_upper PURE PROC (CHAR) CHAR
+CHARS identifier unicode_version [] CHAR
+CHARS identifier upper PURE PROC ([] CHAR) [] CHAR
+CTEXTS identifier bytes_at PROC (STRUCT (BITS address), INT) [] SHORT SHORT SHORT BITS
+CTEXTS identifier c_errno PROC INT
+CTEXTS identifier c_error_text PROC (INT) [] CHAR
+CTEXTS identifier c_string PROC ([] CHAR) REF [] SHORT SHORT SHORT BITS
+CTEXTS identifier clear_c_errno PROC VOID
+CTEXTS identifier text_at PROC (STRUCT (BITS address)) [] CHAR
+CTEXTS identifier text_in PURE PROC ([] SHORT SHORT SHORT BITS) [] CHAR
+ENCODINGS identifier ill_formed_at PURE PROC ([] SHORT SHORT SHORT BITS) INT
+ENCODINGS identifier is_utf8 PURE PROC ([] SHORT SHORT SHORT BITS) BOOL
+ENCODINGS identifier text_of_utf8 PURE PROC ([] SHORT SHORT SHORT BITS) [] CHAR
+ENCODINGS identifier utf8_characters PURE PROC ([] SHORT SHORT SHORT BITS) INT
+ENCODINGS identifier utf8_length PURE PROC ([] CHAR) INT
+ENCODINGS identifier utf8_of PURE PROC ([] CHAR) [] SHORT SHORT SHORT BITS
+PARALLEL identifier int_max PURE PROC (INT, INT) INT
+PARALLEL identifier int_min PURE PROC (INT, INT) INT
+PARALLEL identifier int_plus PURE PROC (INT, INT) INT
+PARALLEL identifier map_int PURE PROC ([] INT, PURE PROC (INT) INT) [] INT
+PARALLEL identifier map_real PURE PROC ([] REAL, PURE PROC (REAL) REAL) [] REAL
+PARALLEL identifier map_real_int PURE PROC ([] REAL, PURE PROC (REAL) INT) [] INT
+PARALLEL identifier parallel_leaf INT
+PARALLEL identifier prefix_sums PURE PROC ([] REAL) [] REAL
+PARALLEL identifier real_max PURE PROC (REAL, REAL) REAL
+PARALLEL identifier real_min PURE PROC (REAL, REAL) REAL
+PARALLEL identifier real_plus PURE PROC (REAL, REAL) REAL
+PARALLEL identifier real_times PURE PROC (REAL, REAL) REAL
+PARALLEL identifier reduce_int PURE PROC ([] INT, PURE PROC (INT, INT) INT, INT) INT
+PARALLEL identifier reduce_real PURE PROC ([] REAL, PURE PROC (REAL, REAL) REAL, REAL) REAL
+PARALLEL identifier scan_real PURE PROC ([] REAL, PURE PROC (REAL, REAL) REAL) [] REAL
+PARALLEL identifier sort_int PURE PROC ([] INT) [] INT
+PARALLEL identifier sort_real PURE PROC ([] REAL) [] REAL
+PARALLEL identifier sum_int PURE PROC ([] INT) INT
+PARALLEL identifier sum_real PURE PROC ([] REAL) REAL
+RANDOM identifier draw PURE PROC (BITS) STRUCT (BITS next, REAL value)
+RANDOM identifier next_seed PURE PROC (BITS) BITS
+RANDOM identifier nth_seed PURE PROC (BITS, INT) BITS
+RANDOM identifier random_row PURE PROC (BITS, INT) [] REAL
+RANDOM identifier seed_of PURE PROC (INT) BITS
+RANDOM identifier value_of PURE PROC (BITS) REAL
+RANDOM mode DRAW STRUCT (BITS next, REAL value)
+RANDOM mode SEED BITS
+ROWS operator * PURE PROC (INT, [] INT) [] INT
+ROWS operator * PURE PROC (REAL, [] REAL) [] REAL
+ROWS operator * PURE PROC ([] INT, INT) [] INT
+ROWS operator * PURE PROC ([] INT, [] INT) [] INT
+ROWS operator * PURE PROC ([] REAL, REAL) [] REAL
+ROWS operator * PURE PROC ([] REAL, [] REAL) [] REAL
+ROWS operator + PURE PROC (INT, [] INT) [] INT
+ROWS operator + PURE PROC (REAL, [] REAL) [] REAL
+ROWS operator + PURE PROC ([] INT, INT) [] INT
+ROWS operator + PURE PROC ([] INT, [] INT) [] INT
+ROWS operator + PURE PROC ([] REAL, REAL) [] REAL
+ROWS operator + PURE PROC ([] REAL, [] REAL) [] REAL
+ROWS operator - PURE PROC (REAL, [] REAL) [] REAL
+ROWS operator - PURE PROC ([] INT) [] INT
+ROWS operator - PURE PROC ([] INT, INT) [] INT
+ROWS operator - PURE PROC ([] INT, [] INT) [] INT
+ROWS operator - PURE PROC ([] REAL) [] REAL
+ROWS operator - PURE PROC ([] REAL, REAL) [] REAL
+ROWS operator - PURE PROC ([] REAL, [] REAL) [] REAL
+ROWS operator / PURE PROC ([] REAL, REAL) [] REAL
+ROWS operator / PURE PROC ([] REAL, [] REAL) [] REAL
+ROWS operator ABS PURE PROC ([] INT) [] INT
+ROWS operator ABS PURE PROC ([] REAL) [] REAL
+ROWS operator ENTIER PURE PROC ([] REAL) [] INT
+ROWS operator ROUND PURE PROC ([] REAL) [] INT
+ROWS operator WIDEN PURE PROC ([] INT) [] REAL
+TEXTS identifier compare PURE PROC ([] CHAR, [] CHAR) INT
+TEXTS identifier count_char PURE PROC ([] CHAR, CHAR) INT
+TEXTS identifier count_text PURE PROC ([] CHAR, [] CHAR) INT
+TEXTS identifier find_char PURE PROC ([] CHAR, CHAR) INT
+TEXTS identifier find_in_set PURE PROC ([] CHAR, [] CHAR) INT
+TEXTS identifier find_last_char PURE PROC ([] CHAR, CHAR) INT
+TEXTS identifier find_last_text PURE PROC ([] CHAR, [] CHAR) INT
+TEXTS identifier find_not_in_set PURE PROC ([] CHAR, [] CHAR) INT
+TEXTS identifier find_text PURE PROC ([] CHAR, [] CHAR) INT
+TEXTS identifier first_difference PURE PROC ([] CHAR, [] CHAR) INT
+TEXTS identifier join PURE PROC ([] [] CHAR, [] CHAR) [] CHAR
+TEXTS identifier lines PURE PROC ([] CHAR) [] [] CHAR
+TEXTS identifier places_of_char PURE PROC ([] CHAR, CHAR) [] INT
+TEXTS identifier places_of_text PURE PROC ([] CHAR, [] CHAR) [] INT
+TEXTS identifier replace_char PURE PROC ([] CHAR, CHAR, CHAR) [] CHAR
+TEXTS identifier replace_text PURE PROC ([] CHAR, [] CHAR, [] CHAR) [] CHAR
+TEXTS identifier split PURE PROC ([] CHAR, CHAR) [] [] CHAR
+TEXTS identifier split_text PURE PROC ([] CHAR, [] CHAR) [] [] CHAR
+TEXTS identifier translate PURE PROC ([] CHAR, [] CHAR, [] CHAR) [] CHAR
+TEXTS identifier words PURE PROC ([] CHAR) [] [] CHAR
+end

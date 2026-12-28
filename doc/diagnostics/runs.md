@@ -82,7 +82,9 @@ routine text yields. There it is probably meant.
 A name means its nearer declaration, and that one hides what is declared under the name further out (RR 7.2.1.a). The
 warning is told where the hidden one was probably meant.
 
-A label hides an identifier so. Alone, its name is a jump (RR 5.4.4.1), and `a` is no integer here:
+#### A label that hides an identifier
+
+Alone, the name of a label is a jump (RR 5.4.4.1), and `a` is no integer here:
 
 ```algol68 warns W-hidden
 BEGIN
@@ -99,6 +101,32 @@ END
 ```
 
 The warning names both places. Give the label or the integer another name; write `GOTO a` where the jump is meant.
+
+#### A name of the library
+
+Inside an access clause the names of the library's modules stand before those that the program declares outside it. Where
+the modes fit, nothing is refused:
+
+```algol68 warns W-hidden
+BEGIN
+  PROC compare = ([] CHAR a, b) INT: 42;
+  print ((whole (compare ("a", "a"), 0), newline));
+  ACCESS TEXTS (print ((whole (compare ("a", "a"), 0), newline)))
+END
+```
+```output
+42
+0
+```
+
+The warning names the library's module and your declaration. It is told at the first use in each access clause, for
+identifiers, modes and operators.
+
+- Declare yours inside the access clause, or give it another name.
+- A module of yours that declares the name: access it inside the clause.
+
+It is silent for a name that the clause does not use, and where a module of yours hides a name of the library or of
+another module of yours. [Your names and the library's](../libraries.md#your-names-and-the-librarys) has the cases.
 
 ### `W-pragmat`
 

@@ -1,0 +1,7 @@
+COMMENT library_hides_shadow - (X283) a file of the program's that has the name of a library module is found first (-I tests/mod/shadow): its module is the program's, so
+  the compiler is silent where it hides a declaration of the program COMMENT
+BEGIN
+  INT minus_one = 3, is_vowel = 4;
+  print ((whole (minus_one + is_vowel, 0), " "));
+  ACCESS CHARS (print ((is_vowel ("a"), newline)))
+END

@@ -1,0 +1,39 @@
+COMMENT library_hides - (X283) a name that a module of the library publicizes hides the program's own of the same name within the access clause (LB 3.6.1; RR
+  7.2.1.a).  Where the modes fit nothing is refused, and a later release of the library may bring the name: so the compiler warns (W-hidden) at
+  the first application in every clause COMMENT
+BEGIN
+  PROC compare = ([] CHAR a, [] CHAR b) INT: 42;
+  MODE Draw = STRUCT (REAL value, BITS next);
+  MODE Round = [1 : 3] INT;
+  OP SEED = (INT n) INT: 7;
+  OP + = ([] REAL a, [] REAL b) INT: 5, + = ([] INT a, [] INT b) INT: 6;
+  [] REAL x = (1.0, 2.0); [] INT j = (1, 2, 3); INT n := 0;
+  PROC show = (INT i) VOID: print ((whole (i, 0), " "));
+
+  # an identifier, at its first application in each of two clauses, and in a clause inside a clause #
+  show (compare ("a", "b")); ACCESS TEXTS (show (compare ("a", "b")); show (compare ("b", "a")));
+  ACCESS TEXTS (PROC p = INT: compare ("a", "a"); show (p); ACCESS TEXTS (show (compare ("a", "b")))); print (newline);
+  # one behind another revelation: the program's is hidden all the same; the declaration of a loop, a parameter #
+  FOR split TO 1 DO ACCESS TEXTS, CHARS (show (UPB split ("a,b", ","))) OD;
+  PROC q = (INT words) VOID: ACCESS CHARS ACCESS TEXTS (show (UPB words ("a b c"))); q (9); print (newline);
+
+  # a mode, whose fields stand the other way round, told once; and an operator that is a mode there #
+  ACCESS RANDOM (Draw d = draw (seed_of (1)), Draw e = d; show ((value OF e < 1.0 | 1 | 0)));
+  show (SEED 1); ACCESS RANDOM (Seed s = 16r5; show (ABS s)); print (newline);
+  # a mode that is an operator there: a cast is a formula #
+  show (UPB Round (1, 2, 3)); ACCESS ROWS (show (UPB ROUND ([] REAL (1.4, 2.6)))); print (newline);
+
+  # an operator for the same operands, each of two declarations; and one for others that the library's can be coerced to: it is hidden where the operand is a row of reals #
+  show (x + x); ACCESS ROWS (show (UPB (x + x)); show (UPB (x + x)); show (UPB (j + j)));
+  (OP ABS = (UNION (BOOL, [] REAL) u) INT: 200; show (ABS x); ACCESS ROWS (show (UPB ABS x))); print (newline);
+
+  # the head of a module text reveals into the module #
+  INT is_alpha = 1;
+  MODULE Inside = ACCESS CHARS DEF PUB PROC loud = VOID: print ((is_alpha ("a"), " ")); SKIP FED;
+  MODULE Timed = ACCESS RANDOM DEF Draw first = draw (seed_of (2)); PUB BOOL inside = value OF first < 1.0; SKIP FED;
+  ACCESS Inside, Timed (loud; print ((inside, " ")));
+  # a label: the name alone was a jump to it #
+  lines: n +:= 1;
+  ACCESS TEXTS (IF n < 3 THEN lines FI);
+  show (n); print (newline)
+END

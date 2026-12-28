@@ -40,6 +40,18 @@ Yielding or trimming it would cost every caller a copy (`doc/ir.md`).
 What a routine declares for its long case is paid at every call. So the way for short rows stands in a routine of its
 own.
 
+### Public names
+
+A name that a module publicizes stays for good, with its mode and its meaning. So what only tunes a routine, or serves
+the module itself, is not `PUB`.
+
+A new name needs a line in `tests/library.frozen`. `make check-library` refuses
+
+- a name that is gone or has another mode, and one that has no line;
+- a name that two modules have, or the standard environment;
+- an operator that would hide a standard one inside the access clause;
+- a priority or a module that a module publicizes: for these there is no rule.
+
 ## Reductions
 
 The sources call the split of a row a *tree*. A node of the tree is a piece of the row, and its two halves are the nodes
@@ -367,6 +379,7 @@ every undeclared name.
 | `make check-simd` | the kernels at every level against the loops, and that a kernel is taken where it should be |
 | `tests/tools/liblink-check.py`, in `make check-install` | which files are the library's |
 | `make check-generated` | that the index is current |
+| `make check-library` | that the names keep their modes, and that no two modules share one |
 
 ### Rows that can tell
 

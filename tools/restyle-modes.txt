@@ -21,6 +21,7 @@ PROGRAM Program
 # src/sema
 MODEENTRY ModeEntry
 MODEMEMO ModeMemo
+HIDDENWORD HiddenWord
 MODETABLE ModeTable
 MODESTORE ModeStore
 IDENTRESULT IdentResult

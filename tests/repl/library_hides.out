@@ -1,0 +1,14 @@
+> > > > > input 5:1:15: warning W-hidden: compare is what the library module TEXTS publicizes here, and hides the PROC ([] CHAR, [] CHAR) INT declared at input 1:1:6; declare yours inside the access clause, or give it another name
+                  -1
+>                  +42
+>                   +3
+> input 8:1:16: warning W-hidden: SEED is what the library module RANDOM publicizes here, and hides the mode declared at input 2:1:6; declare yours inside the access clause, or give it another name
+                  +5
+> input 9:1:21: warning W-hidden: + is what the library module ROWS publicizes here, and hides the operator declared at input 3:1:4; declare yours inside the access clause, or give it another name
+                  +2
+>                   +1
+> > input 12:1:19: warning W-hidden: words is what the library module TEXTS publicizes here, and hides the INT declared at input 11:1:5; declare yours inside the access clause, or give it another name
+                  +3
+>                   +4
+>                   +3
+> 

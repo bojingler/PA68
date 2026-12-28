@@ -27,6 +27,12 @@ DEF
                                  FLEX [1 : 0] INT candidates,         # decl indices, innermost first #
                                  FLEX [1 : 0] INT brought,            # (X266) pairs: an access clause or the head of a module text, a declaration that it reveals #
                                  FLEX [1 : 0] INT hidden_by_label,    # (X280d) pairs: an identifier that is a label, the declaration of its tag further out, of no label, that the label hides #
+                                 COMMENT (X283a) what a module of the library reveals and what of the program's it hides, for W-hidden.  An entry of brought is named by its
+                                   number, negative where the revelation is the head of a module text.  Threes: an identifier that means
+                                   the library's declaration, the nearest one of the program's around the revelation (negative where a module of the
+                                   program's reveals it), the entry.  Pairs, for the formulas that have candidates of both: the place in
+                                   candidates, the entry, or 0 for one of the program's that a module of the program's reveals; ascending COMMENT
+                                 FLEX [1 : 0] INT hidden_by_library, FLEX [1 : 0] INT library_candidates,
                                  FLEX [1 : 0] INT candidate_depths,   # per candidate: the depth of the range it is seen in (a revealed one: the revelation's) #
                                  FLEX [1 : 0] DIAGNOSTIC diagnostics);
 
@@ -62,15 +68,16 @@ DEF
     # (X173e) per position the next lower position of a declaration of the same symbol, 0 for none; per symbol its
       highest position, 0 for none; the capacity of the two rows #
     FLEX [1 : 0] INT below_same; INT stack_cap := 0;
+    FLEX [1 : 0] INT shown_by;   # (X283a) per position: the entry of brought that revealed the declaration, negative at the head of a module text; 0 for one declared there #
     INT nsym = UPB symbols;
     [0 : nsym] INT sym_top; FOR s FROM 0 TO nsym DO sym_top[s] := 0 OD;
     PROC push_decl = (INT d) VOID:   # the declaration d onto the stack, on top of its symbol's chain #
       BEGIN IF sp = stack_cap THEN
-              [1 : 2 * stack_cap + 256] INT bigger, lower; bigger[1 : sp] := stack[1 : sp]; FOR q TO sp DO lower[q] := below_same[q] OD;
-              stack := bigger; below_same := lower; stack_cap := 2 * stack_cap + 256
+              [1 : 2 * stack_cap + 256] INT bigger, lower, shown; bigger[1 : sp] := stack[1 : sp]; FOR q TO sp DO lower[q] := below_same[q]; shown[q] := shown_by[q] OD;
+              stack := bigger; below_same := lower; shown_by := shown; stack_cap := 2 * stack_cap + 256
             FI;
             INT s = sym OF decls[d];
-            stack[sp +:= 1] := d; below_same[sp] := sym_top[s]; sym_top[s] := sp
+            stack[sp +:= 1] := d; below_same[sp] := sym_top[s]; sym_top[s] := sp; shown_by[sp] := 0
       END;
     INT range_cap := 4096; REF [] INT range_mark := HEAP [1 : range_cap] INT; INT depth := 0;  # stack height at the start of each range; grows, never drops #
     PROC push_range = VOID:
@@ -110,6 +117,7 @@ DEF
     INT flag_pub = 1, flag_hidden = 2, flag_session = 3;
     REF [] INT decl_flag := HEAP [1 : 512] INT; INT flag_cap := 512;
     BOOL in_standard := TRUE;   # the unit being walked belongs to the standard environment #
+    REF [] INT decl_owner := HEAP [1 : 512] INT; INT owner_now := 0;   # (X283a) whose a declaration, and the unit being walked, is: 0 the standard environment's, 1 the library's, 2 the program's #
     INT input_series := 0;   # (X280d) the series of the input of a session being walked, 0 elsewhere #
     BOOL in_session := FALSE, sees_session := FALSE;   # it is an input of a session; it sees what the inputs declare (an input, the program behind them) #
     # (hidden: a declaration of the standard environment without PUB; of a session: one of an input, which a module found for a later input does not see) #
@@ -198,8 +206,11 @@ DEF
             FI;
             IF ndecl = UPB decls THEN [1 : 2 * UPB decls + 256] Decl bigger; bigger[1 : ndecl] := decls[1 : ndecl]; decls := bigger FI;
             decls[ndecl +:= 1] := (kind, sym, node, mode, depth);
-            IF ndecl > flag_cap THEN REF [] INT f2 = HEAP [1 : 2 * flag_cap] INT; FOR q TO ndecl - 1 DO f2[q] := decl_flag[q] OD; decl_flag := f2; flag_cap *:= 2 FI;
-            decl_flag[ndecl] := 0;
+            IF ndecl > flag_cap THEN
+              REF [] INT f2 = HEAP [1 : 2 * flag_cap] INT, o2 = HEAP [1 : 2 * flag_cap] INT; FOR q TO ndecl - 1 DO f2[q] := decl_flag[q]; o2[q] := decl_owner[q] OD;
+              decl_flag := f2; decl_owner := o2; flag_cap *:= 2
+            FI;
+            decl_flag[ndecl] := 0; decl_owner[ndecl] := owner_now;
             push_decl (ndecl);
             ndecl
       END;
@@ -208,10 +219,11 @@ DEF
       other inaccessible, and the search for either ends in the range that declares the tag (7.2.1.a).  So there is one
       search, and whoever wants a label asks what was found.  (There were two, of which each passed the other kind by: a
       jump went to a label behind a nearer identifier of its name, and an identifier was read behind a nearer label) COMMENT
-    PROC lookup = (INT sym) INT:
+    PROC lookup = (INT sym) INT: BEGIN INT at = lookup_at (sym); (at = 0 | 0 | stack[at]) END;
+    PROC lookup_at = (INT sym) INT:   # its position on the stack #
       BEGIN INT found := 0, q := sym_top[sym];
             WHILE (q /= 0 | found = 0 | FALSE) DO
-              IF kind OF decls[stack[q]] /= dk_operator THEN (seen (stack[q]) | found := stack[q]) FI;
+              IF kind OF decls[stack[q]] /= dk_operator THEN (seen (stack[q]) | found := q) FI;
               q := below_same[q]
             OD;
             found
@@ -231,6 +243,49 @@ DEF
             IF found > 0 THEN
               IF nby_label + 2 > by_label_cap THEN by_label_cap *:= 2; REF [] INT more = HEAP [1 : by_label_cap] INT; FOR i TO nby_label DO more[i] := by_label[i] OD; by_label := more FI;
               by_label[nby_label + 1] := n; by_label[nby_label + 2] := found; nby_label +:= 2
+            FI
+      END;
+
+    COMMENT (X283a) a name that means what a module of the library publicizes, where the program has a declaration of its own of
+      the same name further out: see IdentResult.  Asked where a unit of the library is there at all.  The nearest
+      declaration of the program's counts, whatever of the library's stands between; what the same revelation reveals
+      is not hidden but refused (E-MOD-3), and what the standard environment declares is not the program's.  Of the
+      declarations of one tag a label counts too: the tag alone would be a jump to it COMMENT
+    BOOL with_library = (BOOL some := FALSE; FOR u FROM LWB all_units TO UPB all_units WHILE NOT some DO some := library OF all_units[u] OD; some);
+    PROC of_library = (INT at) BOOL: (shown_by[at] = 0 | FALSE | decl_owner[stack[at]] = 1);
+    PROC of_program = (INT at) BOOL: (seen (stack[at]) | decl_owner[stack[at]] = 2 | FALSE);
+    INT by_library_cap := 24, nby_library := 0; REF [] INT by_library := HEAP [1 : by_library_cap] INT;
+    PROC note_library = (INT n, at) VOID:   # the identifier n means the declaration at that position #
+      IF of_library (at) THEN
+        INT r := depth, q := below_same[at], found := 0;
+        WHILE (r > 1 | range_mark[r] >= at | FALSE) DO r -:= 1 OD;   # (the revelation's range) #
+        WHILE q > range_mark[r] DO q := below_same[q] OD;
+        WHILE (q /= 0 | found = 0 | FALSE) DO (of_program (q) | found := q); q := below_same[q] OD;
+        IF found > 0 THEN
+          IF nby_library + 3 > by_library_cap THEN by_library_cap *:= 2; REF [] INT more = HEAP [1 : by_library_cap] INT; FOR i TO nby_library DO more[i] := by_library[i] OD; by_library := more FI;
+          by_library[nby_library + 1] := n; by_library[nby_library + 2] := (shown_by[found] = 0 | stack[found] | - stack[found]); by_library[nby_library + 3] := shown_by[at];
+          nby_library +:= 3
+        FI
+      FI;
+    INT library_cand_cap := 16, nlibrary_cand := 0; REF [] INT library_cand := HEAP [1 : library_cand_cap] INT;
+    PROC note_candidates = (INT sym, from) VOID:   # the candidates of a formula, the first at the place from, where the library's and the program's are among them #
+      BEGIN BOOL theirs := FALSE, yours := FALSE; INT q := sym_top[sym];
+            WHILE q /= 0 DO
+              (kind OF decls[stack[q]] = dk_operator | (of_library (q) | theirs := TRUE |: of_program (q) | yours := TRUE));
+              q := below_same[q]
+            OD;
+            IF theirs AND yours THEN
+              INT place := from; q := sym_top[sym];
+              WHILE q /= 0 DO
+                IF (kind OF decls[stack[q]] = dk_operator | seen (stack[q]) | FALSE) THEN
+                  IF INT entry = (of_library (q) | shown_by[q] | 0); entry /= 0 OR shown_by[q] /= 0 THEN
+                    IF nlibrary_cand + 2 > library_cand_cap THEN library_cand_cap *:= 2; REF [] INT more = HEAP [1 : library_cand_cap] INT; FOR i TO nlibrary_cand DO more[i] := library_cand[i] OD; library_cand := more FI;
+                    library_cand[nlibrary_cand + 1] := place; library_cand[nlibrary_cand + 2] := entry; nlibrary_cand +:= 2
+                  FI;
+                  place +:= 1
+                FI;
+                q := below_same[q]
+              OD
             FI
       END;
 
@@ -512,11 +567,12 @@ DEF
             IF (k /= 0 | mod_state[k] = complete | FALSE) THEN
               INT lo = mod_first[k], n = mod_count[k];
               FOR i FROM lo TO lo + n - 1 DO
-                bring (c, revealed[i]);
+                INT before = sp; bring (c, revealed[i]);
                 IF nbrought + 2 > brought_cap THEN
                   REF [] INT wider = HEAP [1 : 2 * brought_cap] INT; FOR q TO nbrought DO wider[q] := brought[q] OD; brought := wider; brought_cap *:= 2
                 FI;
-                brought[nbrought + 1] := access; brought[nbrought + 2] := revealed[i]; nbrought +:= 2
+                brought[nbrought + 1] := access; brought[nbrought + 2] := revealed[i]; nbrought +:= 2;
+                (sp > before | shown_by[sp] := (of_module_text | - nbrought OVER 2 | nbrought OVER 2))
               OD
             FI
           FI;
@@ -536,8 +592,8 @@ DEF
     PROC identify_none = (INT n) VOID: SKIP;
     PROC identify_serial = (INT n) VOID: walk_serial (n, FALSE);
     PROC identify_identifier = (INT n) VOID:
-      BEGIN INT sy = sym OF nodes[n]; INT d = lookup (sy);   # (a label: the identifier is a jump without its GO TO, RR 5.4.4.1.a, b) #
-            (d > 0 | (kind OF decls[d] = dk_label | note_hidden (n, sy, d)));
+      BEGIN INT sy = sym OF nodes[n]; INT at = lookup_at (sy); INT d = (at = 0 | 0 | stack[at]);   # (a label: the identifier is a jump without its GO TO, RR 5.4.4.1.a, b) #
+            (d > 0 | (kind OF decls[d] = dk_label | note_hidden (n, sy, d) |: with_library | note_library (n, at)));
             IF d = 0 THEN error (n, "E-ID-2", "identifier " + symbols[sy] + " is not declared" + library_hint (symbols[sy])) ELSE binding[n] := d FI   # (X165: with the modules that publicize it) #
       END;
     PROC identify_jump = (INT n) VOID:
@@ -567,6 +623,7 @@ DEF
               q := below_same[q]
             OD;
             cand_count[n] := n_cands;
+            IF with_library AND n_cands > 1 THEN note_candidates (sy, cand_first[n]) FI;
             walk_children (n)
       END;
     PROC identify_routine_text = (INT n) VOID:
@@ -684,6 +741,7 @@ DEF
       INT c := first OF nodes[root OF units[u]];
       WHILE (c /= 0 | kind OF nodes[c] = nk_pragmat | FALSE) DO c := next OF nodes[c] OD;
       in_standard := standard_unit[u]; in_session := sees_session := session_unit[u];
+      owner_now := (in_standard | 0 |: library OF units[u] | 1 | 2);
       IF c /= 0 THEN
         IF kind OF nodes[c] = nk_module_def AND (in_standard OR session_unit[u]) THEN   # (an input of a session: COMPILATION) #
           INT access = first OF nodes[c]; INT body = next OF nodes[access];
@@ -703,10 +761,11 @@ DEF
       FI
     OD;
     in_standard := standard_unit[nunits]; in_session := session_unit[nunits]; sees_session := TRUE;
+    owner_now := (in_standard | 0 |: library OF units[nunits] | 1 | 2);
     walk (root OF units[nunits]);
     WHILE open_ranges > 0 DO pop_range; open_ranges -:= 1 OD;
 
-    (decls[1 : ndecl], binding, cand_first, cand_count, cands[1 : ncand], brought[1 : nbrought], by_label[1 : nby_label], cand_depths[1 : ncand], diags[1 : nd])
+    (decls[1 : ndecl], binding, cand_first, cand_count, cands[1 : ncand], brought[1 : nbrought], by_label[1 : nby_label], by_library[1 : nby_library], library_cand[1 : nlibrary_cand], cand_depths[1 : ncand], diags[1 : nd])
   END;
 
   SKIP

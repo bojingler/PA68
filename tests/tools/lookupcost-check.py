@@ -14,7 +14,8 @@ what they copy or clear through the C library, a block for every 64 bytes (the M
 tests/native/blocks.c).  A run gives the same count whatever runs beside it.  What a size costs is its count less that of a
 program of one line (the standard prelude, which every compilation pays); four times the text must cost at most RATIO (6)
 times the smaller one.  A scan of every entry grows with the square of the text (sixteen times), a chain with the
-text (measured 1.8 to 4.9 over the shapes; a table of one chain in the place of many: 6.8 to 14).  (X188) The shape "ranges" is the
+text (measured 1.8 to 4.9 over the shapes; a table of one chain in the place of many: 6.8 to 14).  (X283) One shape has
+many ranges in an access clause, each with a mode that the library has too (W-hidden's lookups).  (X188) The shape "ranges" is the
 pass of the effects too (it reads the routine bounds of the modes module's bound_facts): blocks that declare the same spellings, the first form of
 X188f's rule walked every declaration of a spelling for every lookup.  (X186) One shape is the effects
 pass's (pa68effects): the walk of D80's candidates along a chain of texts, once for every candidate until the review
@@ -154,6 +155,9 @@ def marks_calls(n, pure):    # (X248) every routine calls the one before
     return ("MODULE CHAIN = DEF PUB %sPROC (REAL) REAL p0 = NEST %sC \"floor\";\n" % (p, p)
             + "\n".join("PUB %sPROC p%d = (REAL x) REAL: p%d (x) + 1;" % (p, k, k - 1) for k in range(1, n + 1)) + "\nSKIP FED\n")
 
+def library_words(n):   # (X283) an access clause with many ranges, in each a mode of the program's own that has the name of one of the library's, applied often
+    return ("ACCESS RANDOM BEGIN\n" + "\n".join("(MODE Seed = INT; PROC (%s) VOID p = SKIP; SKIP);" % ", ".join(["Seed"] * 24) for k in range(n)) + "\nSKIP END\n")
+
 TWINS = [("marks_names", marks_names, 12000), ("marks_calls", marks_calls, 6000)]
 
 # (the shape, the smaller of its two sizes and the tool: the identification's walks are diluted by the standard
@@ -161,6 +165,7 @@ TWINS = [("marks_names", marks_names, 12000), ("marks_calls", marks_calls, 6000)
 SHAPES = [("indicants", indicants, SMALL), ("carriers", carriers, SMALL), ("modes", modes, SMALL),
           ("interning", interning, SMALL), ("identifiers", identifiers, 4 * SMALL),
           ("siblings", siblings, SMALL), ("routines", routines, SMALL), ("firsts", firsts, SMALL),
+          ("library_words", library_words, SMALL),
           ("chains", chains, SMALL, "pa68effects"), ("ranges", ranges, RANGES, "pa68effects"),
           ("mode_chain", mode_chain, 2000, "pa68scope"), ("mode_fan_body", lambda n: mode_fan (n, True), 4, "pa68effects"),
           ("mode_fan_text", lambda n: mode_fan (n, False), 4, "pa68scope"),

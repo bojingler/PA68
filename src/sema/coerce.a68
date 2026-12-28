@@ -1052,6 +1052,50 @@ DEF
       no operator inside.  The candidates come innermost first COMMENT
     PROC operators_related = (INT p, INT q, INT nops) BOOL:
       (firmly_related (t, proc_param (p, 1), proc_param (q, 1)) | (nops = 2 | firmly_related (t, proc_param (p, 2), proc_param (q, 2)) | TRUE) | FALSE);
+    COMMENT (X283a) W-hidden of the library's names (hidden_by_library OF IdentResult).  Per entry of brought the first node at which the name is applied, and
+      the declaration of the program's that it hides there; told at the end of the pass, once for each clause and name.
+      Of an operator the program's is hidden where the formula would apply it without the library's: the identification is
+      made a second time, past the library's candidates.  That is not only where the library's applies: one that does not may be
+      firmly related to the program's and hide it, so that the formula has no operator (E-MODE-127) COMMENT
+    [] INT by_library = hidden_by_library OF id, library_candidates = library_candidates OF id;
+    INT nshown = (UPB by_library > 0 OR UPB library_candidates > 0 | UPB brought OF id OVER 2 | 0);
+    [1 : nshown] INT told_at, told_of; [1 : nshown] BOOL told_in_module; FOR q TO nshown DO told_at[q] := told_of[q] := 0; told_in_module[q] := FALSE OD;
+    PROC library_hides = (INT n, yours, entry) VOID:
+      BEGIN INT e = ABS entry;
+            IF (told_at[e] = 0 | TRUE | tok OF nodes[n] < tok OF nodes[told_at[e]]) THEN told_at[e] := n; told_of[e] := yours; told_in_module[e] := entry < 0 FI
+      END;
+    BOOL past_library := FALSE;   # the identification passes the library's candidates by, and says nothing #
+    PROC pair_from = (INT q) INT:   # the first pair whose candidate stands at the place q or behind it, by halving; one more than there are for none #
+      BEGIN INT lo := 1, hi := UPB library_candidates OVER 2 + 1;
+            WHILE lo < hi DO INT mid = (lo + hi) OVER 2; (library_candidates[2 * mid - 1] < q | lo := mid + 1 | hi := mid) OD;
+            lo
+      END;
+    PROC library_candidate = (INT q) BOOL:   # the candidate at the place q is the library's #
+      BEGIN INT k = pair_from (q); (2 * k > UPB library_candidates | FALSE |: library_candidates[2 * k - 1] = q | library_candidates[2 * k] /= 0 | FALSE) END;
+    PROC operator_hidden = (INT n, INT nops, Yield a1, Yield a2) VOID:
+      BEGIN INT lo = pair_from (cand_first[n]), last = cand_first[n] + cand_count[n] - 1;
+            IF (2 * lo > UPB library_candidates | FALSE | library_candidates[2 * lo - 1] <= last) THEN
+              INT found = operator_of[n]; BOOL applies = hidden_applies;
+              past_library := TRUE; VOID (identify_operator (n, nops, a1, a2)); past_library := FALSE;
+              INT yours = operator_of[n];
+              operator_of[n] := found; hidden_applies := applies;
+              # (no name of the library is one of the standard environment's: make check-library) #
+              IF (yours = 0 | FALSE | NOT in_environment (units, env_unit, node OF decls[yours])) THEN
+                # (the library's that is told: the one applied, else the nearest that hides the program's; none that the same
+                  revelation reveals beside the program's: that is E-MOD-3) #
+                INT entry := 0, depth := 0; BOOL revealed := FALSE;
+                FOR q FROM cand_first[n] TO last DO (cands[q] = yours | depth := cand_depths[q]) OD;
+                FOR k FROM lo TO UPB library_candidates OVER 2 WHILE library_candidates[2 * k - 1] <= last DO
+                  INT d = cands[library_candidates[2 * k - 1]], e = library_candidates[2 * k];
+                  IF e = 0 THEN (d = yours | revealed := TRUE)
+                  ELIF cand_depths[library_candidates[2 * k - 1]] <= depth THEN SKIP
+                  ELIF d = found OR (entry = 0 | operators_related (mode_of_decl (d), mode_of_decl (yours), nops) | FALSE) THEN entry := e
+                  FI
+                OD;
+                (entry /= 0 | library_hides (n, (revealed | - yours | yours), entry))
+              FI
+            FI
+      END;
     BOOL hidden_applies := FALSE;   # (for the message: the last identification passed a hidden operator that would have applied) #
     PROC with_position = (Yield a, INT m) BOOL:   # whether the balance a comes to the mode m firmly, its units being qualified by their positions #
       BEGIN by_position := TRUE; BOOL ok = coercible (a, m, firm); by_position := FALSE; ok END;
@@ -1071,7 +1115,8 @@ DEF
               INT seen := 0; by_position := FALSE;
               FOR q FROM cand_first[n] TO cand_first[n] + cand_count[n] - 1 DO
                 INT d = cands[q]; INT seen_at = cand_depths[q];   # (the depth of the range the declaration is seen in: for a revealed one the revelation's) #
-                IF found = 0 OR seen_at = found_depth OR (allowed = 1 AND nops = 2) THEN
+                IF (past_library | library_candidate (q) | FALSE) THEN SKIP
+                ELIF found = 0 OR seen_at = found_depth OR (allowed = 1 AND nops = 2) THEN
                   INT rm = mode_of_decl (d);
                   IF rm /= error_mode AND is_proc (rm) AND proc_params (rm) = nops THEN
                     BOOL hidden := FALSE;
@@ -1099,7 +1144,8 @@ DEF
               OD;
               by_position := TRUE
             OD;
-            IF torn THEN
+            IF past_library THEN SKIP
+            ELIF torn THEN
               error (n, "E-MODE-5", "operator " + symbols[sym OF nodes[n]] + " is ambiguous: one declaration needs the first operand qualified by its position and takes the second as it stands,"
                      + " another the other way round (Foundation 2.13.4.1, 6.3); a cast says which mode an operand has")
             ELIF ambiguous THEN error (n, "E-MODE-114", "operator " + symbols[sym OF nodes[n]] + " is ambiguous for these operands")
@@ -1815,6 +1861,7 @@ DEF
             Yield al = apriori_operand (l); Yield ar = (dyadic | apriori_operand (r) | 0);
             IF is_error (al) OR (dyadic AND is_error (ar)) THEN error_mode
             ELSE INT rm = identify_operator (n, (dyadic | 2 | 1), al, ar);
+                 IF UPB library_candidates > 0 THEN operator_hidden (n, (dyadic | 2 | 1), al, ar) FI;
                  IF rm /= 0 THEN
                    VOID (coerce_to (l, proc_param (rm, 1), firm));
                    IF dyadic THEN VOID (coerce_to (r, proc_param (rm, 2), firm)) FI;
@@ -2332,18 +2379,47 @@ DEF
     COMMENT (X280d) W-hidden: an identifier alone that is a jump, for a nearer label hides what is declared of its tag further out (RR 5.4.4.1.a,
       b, 7.2.1.a).  Whoever writes print (a) with an INT a around mostly wants the value, and nothing in the text says jump
       (the identifier was read past the label until then).  Told where the jump is made; where none may stand it is E-MODE-111 COMMENT
+    PROC what_is_declared = (INT d) STRING:   # the mode of an identifier's declaration, where it can be spelled in a line #
+      BEGIN INT m = mode_of_decl (d);
+            STRING called = (m < 1 | "identifier" |: kind (m) = mk_error | "identifier" | sp ((kind OF decls[d] = dk_variable AND kind (m) = mk_ref | referent (m) | m)));
+            (UPB called > 60 | "identifier" | called)
+      END;
     [] INT by_label = hidden_by_label OF id;
     FOR q BY 2 TO UPB by_label DO
       INT n = by_label[q], d = by_label[q + 1];
       IF is_hip_list (n) THEN
-        INT m = mode_of_decl (d); STRING name = symbols[sym OF nodes[n]];
-        STRING called = (m < 1 | "identifier" |: kind (m) = mk_error | "identifier" | sp ((kind OF decls[d] = dk_variable AND kind (m) = mk_ref | referent (m) | m)));
-        warn (n, "W-hidden", name + " is the label at " + place_called (units, toks, tok OF nodes[node OF decls[binding[n]]], tok OF nodes[n]) + " here, so this is a jump, not the "
-                             + (UPB called > 60 | "identifier" | called)
+        STRING name = symbols[sym OF nodes[n]];
+        warn (n, "W-hidden", name + " is the label at " + place_of (units, toks[tok OF nodes[node OF decls[binding[n]]]], tok OF nodes[node OF decls[binding[n]]], tok OF nodes[n]) + " here, so this is a jump, not the "
+                             + what_is_declared (d)
                              + (in_environment (units, env_unit, node OF decls[d]) | " of the standard environment" | " declared at " + place_called (units, toks, tok OF nodes[node OF decls[d]], tok OF nodes[n]))
                              + "; give one of them another name")
       FI
     OD;
+    COMMENT (X283a) and of the library's names: see library_hides.  In the order of the nodes, which is the text's.  A module of the library is
+      named by its indication: theirs and yours are the tokens of the two declarations; revealed: yours comes by a module of the
+      program's; of a module: the revelation is the head of a module text COMMENT
+    PROC tell_hidden = (INT n, STRING what, INT theirs, yours, BOOL revealed, of_module) VOID:
+      BEGIN INT u = unit_of_token (units, theirs); STRING module := name OF units[u]; INT c := first OF nodes[root OF units[u]];
+            WHILE c /= 0 DO (kind OF nodes[c] = nk_module_def AND sym OF nodes[c] > 0 | module := symbols[sym OF nodes[c]]); c := next OF nodes[c] OD;
+            warn (n, "W-hidden", symbols[sym OF nodes[n]] + " is what the library module " + module + " publicizes here, and hides the " + what + " at " + place_of (units, toks[yours], yours, tok OF nodes[n])
+                                 + (revealed | "; access" | "; declare") + " yours inside the " + (of_module | "module" | "access clause") + ", or give it another name")
+      END;
+    FOR q BY 3 TO UPB by_library DO library_hides (by_library[q], by_library[q + 1], by_library[q + 2]) OD;
+    IF nshown + UPB hidden_words OF t > 0 THEN
+      [1 : nn] INT entry_of; FOR n TO nn DO entry_of[n] := 0 OD;
+      FOR e TO nshown DO (told_at[e] > 0 | entry_of[told_at[e]] := e) OD;
+      FOR w TO UPB hidden_words OF t DO entry_of[node OF (hidden_words OF t)[w]] := - w OD;   # (what the mode pass found) #
+      FOR n TO nn DO
+        IF INT e = entry_of[n]; e < 0 THEN
+          HiddenWord w = (hidden_words OF t)[- e];
+          tell_hidden (n, (a_mode OF w | "mode declared" | "operator declared"), theirs OF w, yours OF w, revealed OF w, of_module OF w)
+        ELIF e > 0 THEN
+          INT theirs = (brought OF id)[2 * e], yours = ABS told_of[e]; INT k = kind OF decls[yours];
+          tell_hidden (n, (k = dk_label | "label" |: k = dk_operator | "operator declared" | what_is_declared (yours) + " declared"),
+                       tok OF nodes[node OF decls[theirs]], tok OF nodes[node OF decls[yours]], told_of[e] < 0, told_in_module[e])
+        FI
+      OD
+    FI;
     # a link pragmat names one library (spec/foreign_interface.md 7) #
     FOR n TO nn DO
       jumps_given (n);

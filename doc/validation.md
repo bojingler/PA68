@@ -119,6 +119,7 @@ it holds.
 |---|---|
 | `check-options` | `doc/options.md` against the tools' own tables, both ways, and how every tool reads a command line |
 | `check-codes` | `doc/diagnostics.md` against the sources and the goldens, both ways |
+| `check-library` | the names that the library's modules publicize, and their modes, against `tests/library.frozen` |
 | `check-docs` | the rules for the documents of `doc/` and `spec/`, and their examples |
 | `check-testlists` | the Foundation's test lists against the tests |
 | `check-skill` | the examples and claims of `skills/pa68` |

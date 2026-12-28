@@ -1377,7 +1377,8 @@ a program accesses no module (`spec/manifest.md` section 5).
 
 ### 10.9 Not implemented otherwise
 
-- selective import (§4.3), imposed interfaces (§5.4), the module map (§6.2): none of them in release 1.0;
+- selective import (§4.3), which release 1.0 is to have;
+- imposed interfaces (§5.4), the module map (§6.2): neither in release 1.0;
 - the diagnostics `E-MOD-4`, `E-MOD-5` and `E-MOD-10`.
 
 `E-MOD-6` and `E-MOD-11` are issued, and so is the Foundation's `E-SYN-54` for a label or a completer in a prelude or a

@@ -1,0 +1,9 @@
+COMMENT HIDINGOWN - (X283) a module of the program's that has names of the library's, for library_hides_module.a68 COMMENT
+MODULE HIDINGOWN =
+DEF
+  PUB PROC compare = ([] CHAR a, [] CHAR b) INT: 77;
+  PUB MODE Seed = INT;
+  PUB OP + = ([] REAL a, [] REAL b) INT: 5;
+  PUB INT minimum = 3;
+  SKIP
+FED

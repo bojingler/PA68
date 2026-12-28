@@ -57,6 +57,21 @@ Where a row says “not in 1.0”, a later release may provide the construct. Th
 
 `doc/differences.md` says what to write meanwhile.
 
+### What is promised of names
+
+From the release 1.0.0-beta.1 on a program that is accepted keeps its meaning.
+
+The promise covers the language. A name that a library module publicizes keeps its mode and its meaning.
+
+A later release may add names to a module, and a program that accesses the whole module may then be refused or identify
+the new name.
+
+- `tests/library.frozen` has the names and their modes (`make check-library`).
+- The modules `CHARTABLES` and `KERNELS`, which serve other modules of the library, are outside the promise.
+- The compiler warns where a name of the library hides one of the program's own (`W-hidden`).
+
+`doc/libraries.md`, “Your names and the library's”, says how a program is written that no addition can change.
+
 ### The engines
 
 “Every engine” means the reference interpreter, the compiled engines (natively and through C) and the interactive
@@ -748,7 +763,7 @@ puts it and the modules invoked with it on the stack.
 | `PUB`, revelations, `PUB MODULE`, `ACCESS PUB` (M §3.2, §3.5, §4.1, §4.2) | yes | `PUB` where nothing can be publicized is `E-MOD-7`; two revealed declarations that are not independent `E-MOD-3` |
 | modules found by their names (M §6; spec/modules.md 10) | chosen | `name.a68` beside the program, in a directory of `-I`, in the installation's library, and in the other directories `doc/options.md` names; none found is `E-MOD-2` |
 | a module indication that two places of the search path declare (M §6.3) | yes | the first file on the search path that declares the module, an interface before a source (M 10.1); so a program's copy stands before the library's; `E-MOD-12` is told for two packets of a program and twice in a range |
-| selective import (M §4.3) | excluded | not in 1.0: `ACCESS M [x]` is a syntax error (`E-SYN-23`); `E-MOD-4` is never issued |
+| selective import (M §4.3) | not provided | `ACCESS M [x]` is a syntax error (`E-SYN-23`); `E-MOD-4` is never issued. Meanwhile a program declares its own names inside the access clause (`doc/libraries.md`) |
 | an access clause naming the standard environment | otherwise | `ACCESS STANDARD` is `E-MOD-18`: its declarations are seen everywhere |
 | a module hidden by a mode, an operator or a priority of a range around the access clause | yes | `E-MOD-19` |
 

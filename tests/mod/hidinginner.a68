@@ -1,0 +1,3 @@
+COMMENT HIDINGINNER - (X283) a module of the program's that accesses the library's TEXTS, for tests/repl/library_hides.in: found for an input, it does not
+  see what the inputs before declare, so nothing of theirs is hidden in it COMMENT
+MODULE HIDINGINNER = ACCESS TEXTS DEF PUB INT inner = compare ("b", "a"); SKIP FED

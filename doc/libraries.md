@@ -31,7 +31,7 @@ green
 | `ENCODINGS` | texts as UTF-8 bytes and back | [Texts and characters](libraries/texts.md) |
 | `CTEXTS` | texts for C functions and from them | [Texts and characters](libraries/texts.md) |
 | `RANDOM` | random numbers from a seed | [below](#random-random-numbers-from-a-seed) |
-| `KERNELS` | searching and counting over a long range, for routines of your own | [Kernels](libraries/kernels.md) |
+| `KERNELS` | searching and counting over a long range, for the other modules and for routines of your own; its names [may change](#what-stays) | [Kernels](libraries/kernels.md) |
 
 `CHARTABLES` belongs to `CHARS` and has nothing for a program.
 
@@ -101,6 +101,65 @@ END
   to the next.
 - A failure in a routine you handed over is placed in your text.
 
+## Your names and the library's
+
+### What stays
+
+A name that a module of the library publicizes keeps the mode and the meaning that these documents give it.
+
+`CHARTABLES` and `KERNELS` serve other modules of the library. Their names may change or go.
+
+### What a later release may add
+
+A later release may add names to a module. A program that accesses the module may then be refused, or one of its names
+may mean the new declaration.
+
+### Whose name it is
+
+| Where your declaration stands | What the name means inside the access clause |
+|---|---|
+| inside the access clause | yours |
+| outside it | the library's |
+| in a module of yours, `ACCESS MINE ACCESS TEXTS (...)` | the library's |
+| in a module of yours, `ACCESS TEXTS ACCESS MINE (...)` | yours |
+| in a module of yours, `ACCESS MINE, TEXTS (...)` | the clause is refused (`E-MOD-3`), also where nobody uses the name |
+
+A file of yours with the name of a library's module is found first, so its module takes the place of the library's.
+
+The two cases that are the library's change a result without an error. The compiler warns of both:
+
+```algol68 warns W-hidden
+BEGIN
+  MODULE Mine = DEF PUB PROC lines = ([] CHAR s) INT: 100; SKIP FED;
+  PROC compare = ([] CHAR a, b) INT: 42;
+  ACCESS TEXTS (print ((whole (compare ("a", "a"), 0), newline)));
+  ACCESS Mine ACCESS TEXTS (print ((whole (UPB lines ("a"), 0), newline)))
+END
+```
+```output
+0
+1
+```
+
+### What to write
+
+Declare your own names inside the access clause, and access your own modules inside the library's. What a later release
+adds then changes nothing:
+
+```algol68 program
+ACCESS TEXTS
+BEGIN
+  MODULE Mine = DEF PUB PROC lines = ([] CHAR s) INT: 100; SKIP FED;
+  PROC compare = ([] CHAR a, b) INT: 42;
+  print ((whole (compare ("a", "a"), 0), newline));
+  ACCESS Mine (print ((whole (lines ("a"), 0), newline)))
+END
+```
+```output
+42
+100
+```
+
 ## `RANDOM`: random numbers from a seed
 
 The Report's `random` changes a state that the whole program shares, so a deterministic body cannot use it.
@@ -159,6 +218,7 @@ No program may rely on such a name or declare one, but for what these documents 
 |---|---|
 | `make check-lib` | runs `tests/lib` on the reference interpreter, natively and through C against the same expected outputs, and compares `CHARS`, `ENCODINGS` and the generators of random numbers with other implementations |
 | `make check-workers` | runs the tests with one worker and with many, and reads from the pool's report that long ranges were searched, cut and made by tasks |
+| `make check-library` | holds the names of the modules and their modes to `tests/library.frozen` |
 | `make check-docs` | runs the examples of these documents |
 
 `tests/lib/flat_rows.a68` gives every routine rows without elements.

@@ -33,8 +33,8 @@ From here to a first release it passes two more stages, each with the conditions
 | Stage | Means | Reached when |
 |---|---|---|
 | Alpha, `0.1.0` (reached 2026-11-27) | the first numbered state: what the tools accept is sound as far as we know, and a build can be named | the soundness corrections under way have landed; `make nightly` is the standing gate; the tools install into a prefix (`make install`) and answer `--version` |
-| Beta 1, `1.0.0-beta.1` | the language is closed and sound: a program that is accepted keeps its meaning from here on | every construct of the Foundation Specification is implemented or excluded by name in a conformance statement; the foreign interface (`NEST C`) and modules with visibility through `ACCESS` alone and interface files are there; the third generator `VEC` is there, with its layer for the libraries of graphics processors (equal to `HEAP` where none is attached) and vector instructions for arithmetic on rows; no soundness defect of the deterministic extensions is known, and an independent review of the front end's rules has confirmed it; the diagnostic codes are frozen; the nightly matrix has been clean for fourteen nights in a row with no disagreement between the engines |
-| Beta 2, `1.0.0-beta.2` | the toolchain stands on its own: someone outside the project installs it, writes programs and reports against a version | the first complete cut of the standard library, with a mathematical library of our own and the double-double operators; the bootstrap needs a C compiler only (a snapshot of stage 1 as C text), no longer GNU Algol 68; one driver with stable options and the users' documentation; the repository is public, with a changelog and the issues open; a published performance baseline gates regressions |
+| Beta 1, `1.0.0-beta.1` | the language is closed and sound: a program that is accepted keeps its meaning from here on. The promise covers the language. A name that a library module publicizes keeps its mode and its meaning. A later release may add names to a module, and a program that accesses the whole module may then be refused or identify the new name | every construct of the Foundation Specification is implemented or excluded by name in a conformance statement; the foreign interface (`NEST C`) and modules with visibility through `ACCESS` alone and interface files are there; the third generator `VEC` is there, with its layer for the libraries of graphics processors (equal to `HEAP` where none is attached) and vector instructions for arithmetic on rows; no soundness defect of the deterministic extensions is known, and an independent review of the front end's rules has confirmed it; the diagnostic codes are frozen, and so are the names that the library's modules publicize, with their modes (`tests/library.frozen`); the nightly matrix has been clean for fourteen nights in a row with no disagreement between the engines |
+| Beta 2, `1.0.0-beta.2` | the toolchain stands on its own: someone outside the project installs it, writes programs and reports against a version | selective import (`ACCESS TEXTS [split]`), which makes a program immune to names that a module gets later, and which lands before the library grows; the first complete cut of the standard library, with a mathematical library of our own and the double-double operators; the bootstrap needs a C compiler only (a snapshot of stage 1 as C text), no longer GNU Algol 68; one driver with stable options and the users' documentation; the repository is public, with a changelog and the issues open; a published performance baseline gates regressions |
 | `1.0.0` | the promise of stability | release candidates without a finding; a second target passes the matrix |
 
 Version numbers follow semantic versioning. Below `1.0.0` the second number rises with everything that changes what a
@@ -219,8 +219,11 @@ One to three lines each, what is open and where its details are. What has been d
 
 ### Modules (`spec/modules.md` section 10 has the list)
 
-- [Beta 2] Selective import (`ACCESS M [x, y]`, `spec/modules.md` 4.3; `E-MOD-4` with it) is not built; an import has no
-  renaming.
+- [Beta 2] Selective import (`ACCESS M [x, y]`, `spec/modules.md` 4.3; `E-MOD-4` with it) is not built. It is a condition of
+  Beta 2 and lands before a module of the library gets a new name (decision D147). An import has no renaming.
+- [later] `W-hidden` says nothing of a priority: no module of the library publicizes one, and `make check-library` refuses it.
+- [later] What the front end does for the access clauses of a program grows with the square of their number (found with X283's
+  shape of `lookupcost-check.py`; seen from some thousand clauses on).
 - The interface writer (`src/backend/interfaces.a68`) reads the tokens of a module text without passing over pragmats:
   `MODULE PR ... PR M = DEF ... FED` compiled with `-c` is refused (`E-MOD-21`, "no module text"); X220e mended the
   link's and the skeleton's scans.
@@ -435,7 +438,8 @@ One to three lines each, what is open and where its details are. What has been d
 
 ### Library (the Standard Library Corpus, decided 2026-11-10)
 
-- [Beta 2] The first complete cut (the table's Beta 2 condition): comparing texts without regard to case and the
+- [Beta 2] The first complete cut (the table's Beta 2 condition), behind selective import:
+  comparing texts without regard to case and the
   mappings that depend on a language, the searches for rows of other modes, sorting rows of other modes than `REAL` and
   `INT` and searching sorted rows, POSIX patterns, encodings beyond UTF-8; a mathematical library of our own, and every
   operator and standard function for the double-double types of the math modules.

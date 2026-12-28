@@ -323,7 +323,7 @@ every routine with what it yields.
 | `ROWS` | elementwise `+ - * /`, `ABS`, `WIDEN`, `ENTIER`, `ROUND` on rows of `REAL` and `INT`, with scalars broadcast |
 | `PARALLEL` | `map_real`, `map_int`, `map_real_int`; `reduce_real`, `reduce_int` (a balanced tree fixed by the number of elements: the same bits on every engine at every number of workers), `sum_real`, `sum_int`, and the operations `real_plus`, `real_max`, `int_plus`, ...; `scan_real`, `prefix_sums`; `sort_real`, `sort_int` (stable) |
 | `RANDOM` | a seeded generator (xorshift64*) whose state is a value; every integer makes a good seed: `seed_of`, `next_seed`, `value_of`, `draw`, `random_row`, `nth_seed` |
-| `KERNELS` | `first_where`, `last_where`, `count_where`, `places_where` over a range of indices with a routine for a piece of it; `leaf_of` |
+| `KERNELS` | `first_where`, `last_where`, `count_where`, `places_where` over a range of indices with a routine for a piece of it; `leaf_of`. It serves the other modules: its names may change in a later release |
 | `TEXTS` | `find_char`, `find_text`, `find_in_set`, `count_char`, `count_text`, `compare`, `first_difference`, their `last` forms; `split`, `split_text`, `lines`, `words`, `join`, `replace_char`, `replace_text`, `translate`, `places_of_char`, `places_of_text` |
 | `CHARS` | `is_alpha`, `is_digit`, `is_space`, ... for every code point of Unicode; `to_upper`, `to_lower`; `upper`, `lower` of a text (the full case mapping) |
 | `ENCODINGS` | UTF-8: `utf8_of`, `utf8_length`, `text_of_utf8` (ill-formed bytes become U+FFFD), `utf8_characters`, `is_utf8`, `ill_formed_at` |
@@ -336,6 +336,41 @@ indication, `RANDOM`'s `Seed`). The hint only says where the declaration is; wri
 ```algol68 refused E-ID-2
 BEGIN print ((is_lower ("a"), newline)) END
 ```
+
+Declare the names of your own inside the access clause, and access modules of your own inside the library's. What the
+library publicizes hides a declaration outside the clause and one of a module accessed around it, without an error where
+the modes fit, and a later release may add names to a module. The compiler warns (`W-hidden`) at the first use in each
+clause, for identifiers, modes and operators:
+
+```algol68 warns W-hidden
+BEGIN
+  MODULE Mine = DEF PUB PROC lines = ([] CHAR s) INT: 100; SKIP FED;
+  PROC compare = ([] CHAR a, b) INT: 42;
+  ACCESS TEXTS (print ((whole (compare ("a", "a"), 0), newline)));
+  ACCESS Mine ACCESS TEXTS (print ((whole (UPB lines ("a"), 0), newline)))
+END
+```
+```output
+0
+1
+```
+
+```algol68 program
+ACCESS TEXTS
+BEGIN
+  MODULE Mine = DEF PUB PROC lines = ([] CHAR s) INT: 100; SKIP FED;
+  PROC compare = ([] CHAR a, b) INT: 42;
+  print ((whole (compare ("a", "a"), 0), newline));
+  ACCESS Mine (print ((whole (lines ("a"), 0), newline)))
+END
+```
+```output
+42
+100
+```
+
+`ACCESS Mine, TEXTS` with one name in both is refused (`E-MOD-3`), also where nobody uses it. The names that are there
+keep their modes and their meaning, but for those of `KERNELS`.
 
 A module of your own that is a library: a number that only tunes a routine (the length from which it makes
 tasks) is not `PUB`, since a public name of a module takes the place of the same name declared outside the access

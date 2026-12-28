@@ -1,0 +1,26 @@
+COMMENT library_hides_nothing - (X283) where nothing of the program's is hidden by a name of the library, or nobody applies the name, the compiler is silent:
+  this program draws no warning COMMENT
+BEGIN
+  PROC compare = ([] CHAR a, [] CHAR b) INT: 42; INT split = 3; MODE Seed = INT; OP + = ([] REAL a, [] REAL b) INT: 5;
+  [] REAL x = (1.0, 2.0);
+  PROC show = (INT i) VOID: print ((whole (i, 0), " "));
+  # declared inside the access clause: the program's hides the library's #
+  ACCESS TEXTS, RANDOM, ROWS
+  BEGIN PROC compare = ([] CHAR a, [] CHAR b) INT: 43; MODE Seed = INT; OP + = ([] REAL a, [] REAL b) INT: 6;
+        Seed s = 1; show (compare ("a", "b") + s); show (x + x)
+  END;
+  # names that nobody applies there, and one that is the program's in a routine called there #
+  PROC own = INT: compare ("a", "b") + split;
+  ACCESS TEXTS, RANDOM, ROWS (show (find_char ("abc", "c")); show (own)); print (newline);
+  # a parameter, a loop's identifier, a selector #
+  ACCESS TEXTS (PROC p = (INT words) INT: words + 1; show (p (1)); FOR lines TO 1 DO show (lines) OD; STRUCT (INT split) y = SKIP; show (UPB lines ("a")));
+  # a module of the program's: inside the library's clause, and over another of the program's #
+  MODULE Mine = DEF PUB PROC compare = ([] CHAR a, [] CHAR b) INT: 44; PUB MODE Seed = INT; PUB OP + = ([] REAL a, [] REAL b) INT: 7; SKIP FED;
+  ACCESS TEXTS, RANDOM, ROWS ACCESS Mine (Seed s = 1; show (compare ("a", "b") + s); show (x + x));
+  ACCESS Mine (Seed s = 2; show (compare ("a", "b") + s); show (x + x)); print (newline);
+  # operators of the program's for other operands, beside the library's of the same symbol; and the standard ones #
+  OP * = ([] CHAR a, [] CHAR b) INT: 8, OP MIN = ([] REAL a, [] REAL b) INT: 9; PRIO MIN = 6;
+  ACCESS ROWS (show ("ab" * "cd"); show (x MIN x); show (2 + 3); show (UPB (x * x))); print (newline);
+  # a mode that an operator of the program's hides already, for operands that are no rows #
+  MODE Round = INT; Round one = 1; (OP ROUND = (BOOL b) INT: 1; ACCESS ROWS (show (UPB ROUND x))); show (one); print (newline)
+END

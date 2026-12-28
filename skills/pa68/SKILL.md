@@ -222,7 +222,8 @@ A diagnostic is one line, `file:line:column: severity CODE: message`; the column
   `E-MOD-n` modules; `E-FFI-n` calls of C. Status 3, and no program is made.
 - `W-word`: a warning, the program is made. `W-scope` (a scope that may be violated at run time; the run checks
   it), `W-conformity` (a conformity clause without `OUT` misses a constituent of its union), `W-separator` (a
-  semicolon before a closing symbol).
+  semicolon before a closing symbol), `W-hidden` (a nearer label, or a name of the library inside an access clause,
+  hides a declaration of yours).
 - `F-class`: a failure at run time, with the path of the task that failed (`in task main/DPAR FOR@prog.a68:38:5[11]`):
   `F-bounds`, `F-scope`, `F-integral-overflow`, `F-real-exception`, `F-division-by-zero`, `F-nil-dereference`,
   `F-undefined-value`, `F-transput`, `F-deadlock`, `F-resource-exhaustion`, `F-implementation`.

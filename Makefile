@@ -57,7 +57,7 @@ SEMA_DEPS    := $(S0)/modes.o $(S0)/compilation.o $(S0)/parser.o $(S0)/skeleton.
 
 vpath %.a68 src/sysio src/lex src/boot src/syntax src/sema src/ir src/engine src/backend src/driver rt/core
 
-.PHONY: all stage0 runtime counted check-vec check-vec-device check-vecfuzz check-cuda-tools check-maps check-level check-baseline check-simd check-operators check-install chartables realconsts version check-version check check-one check-two print-checks check-generated check-dispatch check-limits check-start check-options check-skill check-codes check-docs check-writes check-repl check-sep check-septime check-jit check-jit-corpus check-math check-ffi fuzz-ffi fuzz-vec-device check-beside check-workers check-par fuzz-par check-modgen fuzz-mod check-modlife fuzz-modlife fuzz-publics fuzz-trims check-qualify fuzz-qualify check-mcts check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf check-debug fuzz-debug classification check-purity check-fp check-fp-stage1 check-lib web check-web web-toolchain web-package check-examples check-webpage check-interp-c clean
+.PHONY: all stage0 runtime counted check-vec check-vec-device check-vecfuzz check-cuda-tools check-maps check-level check-baseline check-simd check-operators check-install chartables realconsts version check-version check check-one check-two print-checks check-generated check-dispatch check-limits check-start check-options check-skill check-codes check-library check-docs check-writes check-repl check-sep check-septime check-jit check-jit-corpus check-math check-ffi fuzz-ffi fuzz-vec-device check-beside check-workers check-par fuzz-par check-modgen fuzz-mod check-modlife fuzz-modlife fuzz-publics fuzz-trims check-qualify fuzz-qualify check-mcts check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf check-debug fuzz-debug classification check-purity check-fp check-fp-stage1 check-lib web check-web web-toolchain web-package check-examples check-webpage check-interp-c clean
 all: stage0 runtime
 stage0: $(addprefix $(S0)/,$(PROGRAMS)) $(O)/share/pa68/level | $(O)/share/pa68/prelude $(O)/share/pa68/lib $(O)/share/pa68/gdb/pa68-gdb.py
 # (X134) the build directory has an installation's layout where its tools look for their standard prelude: from
@@ -788,6 +788,9 @@ MOD_TESTS += tests/mod/before_bound_packet.a68
 # (X202, X220f) a jump of a clause of a module's prelude that passes over no declaration: nothing is said (a label of the
 # prelude's own series is refused since D123: E-MOD-6, below)
 MOD_TESTS += tests/mod/skipped_none.a68
+# (X283) W-hidden: a name of the library that hides one that a module of the program's publicizes, and none where the
+# program has a file of the library module's name
+MOD_TESTS += tests/mod/library_hides_module.a68 tests/mod/library_hides_shadow.a68
 # (X201) DPAR FOR loops at the outermost level of modules on the stack (tests/mod/stackbodies.a68, invoked in a loop, and
 # a module declared in a range): a bound in a body that applies the loop's control (it was exported: E-IR-7)
 MOD_TESTS += tests/mod/stack_dpar_for.a68
@@ -1573,7 +1576,7 @@ check-version: stage0 runtime
 # (`make fuzz`), which write beside it, follow that half in its lane.  The halves are to take about the same time: a
 # target is placed by what the halves take (V11: in a validation the first took 12 minutes and the second 6 until
 # check-lib went to the second).
-CHECKS_ONE := check-style check-version check-prelude check-generated check-dispatch check-limits check-start check-level check-baseline check-simd check-options check-skill check-codes check-docs check-testlists check-writes check-ffi check-repl check-shipped check-jit check-mcts check-dwarf check-debug check-purity check-fuzz
+CHECKS_ONE := check-style check-version check-prelude check-generated check-dispatch check-limits check-start check-level check-baseline check-simd check-options check-skill check-codes check-library check-docs check-testlists check-writes check-ffi check-repl check-shipped check-jit check-mcts check-dwarf check-debug check-purity check-fuzz
 CHECKS_TWO := check-vec check-vecfuzz check-cuda-tools check-coexec check-beside check-install check-lex check-boot check-syntax check-modes check-ident check-coerce check-qualify check-operators check-scope check-effects check-ir check-run check-self check-c check-native check-native-run check-maps check-par check-modgen check-modlife check-sep check-gc check-fp check-opt check-lib check-web check-examples check-webpage
 check: $(CHECKS_ONE) $(CHECKS_TWO)
 check-one: $(CHECKS_ONE)
@@ -2021,6 +2024,11 @@ check-skill: stage0 runtime
 # doc/options.md, both ways; first the checker itself on texts with one defect each (tests/tools/codes-check.py)
 check-codes:
 > python3 tests/tools/codes-check.py --self-test --doc doc/diagnostics.md --options doc/options.md --frozen tests/codes.frozen
+# (X283) the names that the modules of the library publicize, with their modes as the compiler finds them, against the
+# frozen list (tests/library.frozen), and that no two modules and no declaration of the standard environment share one;
+# first the check itself on lists, facts and copies of the library with one defect each (tests/tools/library-check.py)
+check-library: stage0
+> python3 tests/tools/library-check.py --self-test --tools $(S0) --standard rt/prelude/standard.a68 --jobs 8
 # the documents of doc/ and spec/: every reference to a document or to a section of one leads somewhere, and the documents that
 # are done keep their rules (tests/tools/docs-check.py; tests/tools/docs-allow.txt lists those still to do); then their
 # examples on the reference interpreter and natively, as the skill's; those of the chapter on calling C on every engine (X271)

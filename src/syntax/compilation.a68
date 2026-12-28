@@ -2148,9 +2148,14 @@ DEF
   # (the units alone: a program given as a value is copied with all its rows by a program of the bootstrap compiler, X99) #
   COMMENT (X280d) where the token at tok stands, for a message told at the token seen from: its line and column, with the unit's name before
     them where it is another unit COMMENT
-  PUB PROC place_called = ([] Unit units, [] TOKEN toks, INT tok, seen_from) STRING:
+  # (X283a) whether the link has refused a word that two modules of one revelation reveal #
+  PUB PROC revealed_twice = ([] DIAGNOSTIC ds) BOOL:
+    BEGIN BOOL found := FALSE; FOR q FROM LWB ds TO UPB ds WHILE NOT found DO found := code OF ds[q] = "E-MOD-3" OD; found END;
+  PUB PROC place_called = ([] Unit units, [] TOKEN toks, INT tok, seen_from) STRING: place_of (units, toks[tok], tok, seen_from);
+  # (X283: given the token alone; at the bootstrap stage a row given is copied at every call) #
+  PUB PROC place_of = ([] Unit units, TOKEN t, INT tok, seen_from) STRING:
     BEGIN INT u = unit_of_token (units, tok);
-          (u = 0 OR u = unit_of_token (units, seen_from) | "" | name OF units[u] + ":") + whole (line OF toks[tok], 0) + ":" + whole (column OF toks[tok], 0)
+          (u = 0 OR u = unit_of_token (units, seen_from) | "" | name OF units[u] + ":") + whole (line OF t, 0) + ":" + whole (column OF t, 0)
     END;
   PUB PROC format_diagnostic = ([] Unit units, DIAGNOSTIC d) STRING:
     BEGIN INT u = unit_of_token (units, tok OF d);

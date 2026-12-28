@@ -1,0 +1,13 @@
+COMMENT fail_library_hides - (X283) where the library's declaration does not fit, the error says what is wrong with the modes, and W-hidden whose the name is.  A name that two
+  modules of one revelation have is refused (E-MOD-3), and that is all that is said of it COMMENT
+BEGIN
+  INT words = 5; OP WIDEN = (INT i) INT: i; MODE Seed = STRUCT (INT x);
+  ACCESS TEXTS (print (words + 1));
+  ACCESS ROWS (print (WIDEN 3));
+  OP ABS = (UNION (INT, [] REAL) u) INT: 100; ACCESS ROWS (print (ABS 3));
+  ACCESS RANDOM (Seed s = SKIP; print (x OF s));
+  MODULE Mine = DEF PUB INT join = 1; PUB MODE Draw = INT; PUB OP ROUND = ([] REAL a) INT: 1; SKIP FED;
+  ACCESS Mine, TEXTS (print (join));
+  ACCESS Mine, RANDOM (Draw d = SKIP; SKIP);
+  ACCESS Mine, ROWS (print (ROUND [] REAL (1.0, 2.0)))
+END

@@ -1,0 +1,2 @@
+COMMENT HIDINGTHROUGH - (X283) a module of the program's that hands the library's ENCODINGS and TEXTS on, for library_hides_module.a68 COMMENT
+MODULE HIDINGTHROUGH = ACCESS PUB ENCODINGS, PUB TEXTS DEF PUB INT through = 1; SKIP FED

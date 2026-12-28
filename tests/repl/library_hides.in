@@ -1,0 +1,14 @@
+PROC compare = ([] CHAR a, [] CHAR b) INT: 42
+MODE Seed = INT
+OP + = ([] REAL a, [] REAL b) INT: 5
+[] REAL x = (1.0, 2.0)
+ACCESS TEXTS (compare ("a", "b"))
+compare ("a", "b")
+ACCESS TEXTS (find_char ("abc", "c"))
+ACCESS RANDOM (Seed s = 16r5; ABS s)
+ACCESS ROWS (UPB (x + x))
+ACCESS HIDINGINNER (inner)
+INT words = 3
+ACCESS TEXTS (UPB words ("a b c"))
+ACCESS TEXTS (INT words = 4; words)
+words

@@ -487,4 +487,4 @@ def main():
     print("codes no program reaches, guards (%d): %s" % (len(f["unreachable"]), " ".join(f["unreachable"])))
     return 1 if bad or untold else 0
 
-sys.exit(main())
+if __name__ == "__main__": sys.exit(main())   # (library-check.py takes the reading of a frozen list from here)
