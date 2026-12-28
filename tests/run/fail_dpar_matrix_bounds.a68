@@ -1,0 +1,8 @@
+COMMENT fail_dpar_matrix_bounds - (X280) the units of a DPAR that builds a matrix have the same bounds, as those of a display (RR
+  3.3.2.b): the second has one element more.  The program says so where the DPAR stands, with the words of the display COMMENT
+BEGIN
+  PURE PROC line = (INT n) [] INT: BEGIN [1 : n] INT r; FOR j TO n DO r[j] := j OD; r END;
+  INT n := 3; print (("before", new_line));
+  [, ] INT m = DPAR (line (n), line (n + 1));
+  print (("not reached ", whole (m[1, 1], 0), new_line))
+END

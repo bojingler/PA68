@@ -1,0 +1,52 @@
+COMMENT dpar_matrix - (X280) a DPAR where a row of two or more dimensions is required yields what the display of its units would
+  (Foundation 5.5; RR 3.3.1.d, 3.3.2.b): each unit a row of one dimension less, all with the same bounds, the first subscript the number of
+  the unit.  Integers, texts, structures that hold rows, three dimensions, a DPAR within a DPAR, flexible rows, rows without
+  elements, and the positions: a source, an actual parameter, a field, a result, a cast, a choice, a future COMMENT
+BEGIN
+  PROC show = ([, ] INT m) VOID:
+    BEGIN print ((whole (1 LWB m, 0), ":", whole (1 UPB m, 0), " ", whole (2 LWB m, 0), ":", whole (2 UPB m, 0)));
+          FOR i FROM 1 LWB m TO 1 UPB m DO print (" |"); FOR j FROM 2 LWB m TO 2 UPB m DO print ((" ", whole (m[i, j], 0))) OD OD;
+          print (new_line)
+    END;
+  PURE PROC line = (INT k, n) [] INT: BEGIN [1 : n] INT r; FOR j TO n DO r[j] := 10 * k + j OD; r END;
+  INT base = 5;
+
+  { a source; the units compute, and their bounds are kept }
+  [, ] INT plain = DPAR ((1, 2, 3), (4, 5, 6)); show (plain);
+  [, ] INT made = DPAR (line (1, 4), line (2, 4), (base, base + 1, base + 2, base + 3)); show (made);
+  [, ] INT from_zero = DPAR (line (3, 2)[@ 0], line (4, 2)[@ 0]); show (from_zero);
+  [1 : 2, 1 : 2] INT v := DPAR ((7, 8), (9, 10)); show (v);
+  v := DPAR (line (6, 2), v[1, ]); show (v);
+  FLEX [1 : 0, 1 : 0] INT f := DPAR ((1, 2, 3), (4, 5, 6), (7, 8, 9)); show (f);
+  f := DPAR (line (1, 1), line (2, 1)); show (f);
+
+  { an actual parameter, a field, a result, a cast, a choice, a future }
+  show (DPAR (line (8, 2), line (9, 2)));
+  MODE Held = STRUCT (INT count, [1 : 2, 1 : 2] INT m, STRING name);
+  Held h := (3, DPAR ((11, 12), (13, 14)), "held"); show (m OF h); print ((name OF h, whole (count OF h, -2), new_line));
+  PROC result = (BOOL straight) [, ] INT: (straight | DPAR (line (1, 2), line (2, 2)) | DPAR (line (2, 2), line (1, 2)));
+  show (result (TRUE)); show (result (FALSE));
+  print ((whole (([, ] INT (DPAR (line (5, 3), line (6, 3))))[2, 3], 0), new_line));
+  FUT [, ] INT later = ASYNC (DPAR (line (1, 2), line (3, 2))); show (AWAIT later);
+
+  { rows without elements: every unit has the same bounds }
+  [, ] INT none = DPAR (line (1, 0), line (2, 0), line (3, 0)); show (none);
+
+  { texts, and structures that hold rows }
+  [, ] STRING words = DPAR (("a", "bcd"), ("", "ef" + "gh")); FOR i TO 2 DO FOR j TO 2 DO print (("<", words[i, j], ">")) OD OD; print (new_line);
+  MODE Holder = STRUCT ([1 : 2] INT r, STRING s);
+  PURE PROC holder = (INT k) Holder: (line (k, 2), whole (k, 0) + "!");
+  [, ] Holder hs = DPAR ((holder (1), holder (2)), (holder (3), holder (4)));
+  FOR i TO 2 DO FOR j TO 2 DO print ((s OF hs[i, j], whole ((r OF hs[i, j])[2], -3), " ")) OD OD; print (new_line);
+
+  { three dimensions: of planes, and of a DPAR within a DPAR }
+  PURE PROC plane = (INT k) [, ] INT: (line (k, 3), line (k + 1, 3));
+  [, , ] INT of_planes = DPAR (plane (1), plane (3)), nested = DPAR (DPAR (line (1, 3), line (2, 3)), DPAR (line (3, 3), line (4, 3)));
+  print ((whole (1 UPB nested, 0), whole (2 UPB nested, -2), whole (3 UPB nested, -2)));
+  BOOL same := TRUE;
+  FOR i TO 2 DO FOR j TO 2 DO FOR k TO 3 DO same := same AND of_planes[i, j, k] = nested[i, j, k] AND nested[i, j, k] = 10 * (2 * i + j - 2) + k OD OD OD;
+  print (((same | " the same" | " OTHERWISE"), new_line));
+
+  { a row of matrices stays a row: its units are the matrices }
+  [] [, ] INT row = DPAR (plane (5), DPAR (line (7, 2), line (8, 2))); show (row[1]); show (row[2])
+END

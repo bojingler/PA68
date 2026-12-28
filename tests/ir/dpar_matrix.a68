@@ -1,0 +1,8 @@
+COMMENT dpar_matrix - (X280) a DPAR where a row of two dimensions is required: the units' rows come out of the join as the elements of
+  a row of rows (dpar), and are composed as those of a display (display), behind the join; where a row of one dimension or a
+  row of rows is required the instruction stays alone COMMENT
+BEGIN
+  PURE PROC line = (INT k) [] INT: (k, k + 1);
+  [, ] INT m = DPAR (line (1), line (2), line (3)); [] [] INT rows = DPAR (line (1), line (2)); [] INT flat = DPAR (1, 2);
+  m[1, 1] + rows[1][1] + flat[1]
+END

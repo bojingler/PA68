@@ -1,0 +1,84 @@
+routine 2027 program at 4:1: 0 parameters, 4 slots, parent 1
+  41583: enter
+  41584: closure PURE PROC (INT) [] INT routine 2028 scope primal
+  41585: st [0:1] %41584
+  41586: ld PURE PROC (INT) [] INT [0:1]
+  41587: spawn routine 2029 (%41586)
+  41588: ld PURE PROC (INT) [] INT [0:1]
+  41589: spawn routine 2030 (%41588)
+  41590: ld PURE PROC (INT) [] INT [0:1]
+  41591: spawn routine 2031 (%41590)
+  41592: dpar [] [] INT (%41587 %41589 %41591)
+  41593: const INT 1
+  41594: slice [] INT %41592 [%1 %41593]
+  41595: const INT 2
+  41596: slice [] INT %41592 [%1 %41595]
+  41597: const INT 3
+  41598: slice [] INT %41592 [%1 %41597]
+  41599: display [,] INT (%41594 %41596 %41598)
+  41600: st [0:2] %41599
+  41601: ld PURE PROC (INT) [] INT [0:1]
+  41602: spawn routine 2032 (%41601)
+  41603: ld PURE PROC (INT) [] INT [0:1]
+  41604: spawn routine 2033 (%41603)
+  41605: dpar [] [] INT (%41602 %41604)
+  41606: st [0:3] %41605
+  41607: spawn routine 2034 ()
+  41608: spawn routine 2035 ()
+  41609: dpar [] INT (%41607 %41608)
+  41610: st [0:4] %41609
+  41611: ld [,] INT [0:2]
+  41612: const INT 1
+  41613: const INT 1
+  41614: slice INT %41611 [%1 %41612 %1 %41613]
+  41615: ld [] [] INT [0:3]
+  41616: const INT 1
+  41617: slice [] INT %41615 [%1 %41616]
+  41618: const INT 1
+  41619: slice INT %41617 [%1 %41618]
+  41620: hole INT int plus (%41614 %41619)
+  41621: ld [] INT [0:4]
+  41622: const INT 1
+  41623: slice INT %41621 [%1 %41622]
+  41624: hole INT int plus (%41620 %41623)
+  41625: void %41624
+  41626: leave
+  41627: ret
+routine 2028 routine line at 5:20: 1 parameters, 1 slots, parent 2027, PURE PROC (INT) [] INT
+  41628: ld INT [0:1]
+  41629: ld INT [0:1]
+  41630: const INT 1
+  41631: hole INT int plus (%41629 %41630)
+  41632: display [] INT (%41628 %41631)
+  41633: ret %41632
+routine 2029 dpar-unit at 6:27: 1 parameters, 1 slots, parent 2027, [] INT
+  41634: const INT 1
+  41635: ld PURE PROC (INT) [] INT [0:1]
+  41636: call [] INT %41635 (%41634)
+  41637: ret %41636
+routine 2030 dpar-unit at 6:37: 1 parameters, 1 slots, parent 2027, [] INT
+  41638: const INT 2
+  41639: ld PURE PROC (INT) [] INT [0:1]
+  41640: call [] INT %41639 (%41638)
+  41641: ret %41640
+routine 2031 dpar-unit at 6:47: 1 parameters, 1 slots, parent 2027, [] INT
+  41642: const INT 3
+  41643: ld PURE PROC (INT) [] INT [0:1]
+  41644: call [] INT %41643 (%41642)
+  41645: ret %41644
+routine 2032 dpar-unit at 6:81: 1 parameters, 1 slots, parent 2027, [] INT
+  41646: const INT 1
+  41647: ld PURE PROC (INT) [] INT [0:1]
+  41648: call [] INT %41647 (%41646)
+  41649: ret %41648
+routine 2033 dpar-unit at 6:91: 1 parameters, 1 slots, parent 2027, [] INT
+  41650: const INT 2
+  41651: ld PURE PROC (INT) [] INT [0:1]
+  41652: call [] INT %41651 (%41650)
+  41653: ret %41652
+routine 2034 dpar-unit at 6:117: 0 parameters, 0 slots, parent 2027, INT
+  41654: const INT 1
+  41655: ret %41654
+routine 2035 dpar-unit at 6:120: 0 parameters, 0 slots, parent 2027, INT
+  41656: const INT 2
+  41657: ret %41656

@@ -1,0 +1,11 @@
+PURE PROC line = (INT k, n) [] INT: BEGIN [1 : n] INT r; FOR j TO n DO r[j] := 10 * k + j OD; r END
+[, ] INT m = DPAR (line (1, 3), line (2, 3))
+1 UPB m * 100 + 2 UPB m
+m[2, 3]
+[, ] INT n = DPAR (line (1, 3), line (2, 4))
+FLEX [1 : 0, 1 : 0] INT f := DPAR (m[2, ], line (7, 3), m[1, ])
+f[2, 1] * 1000 + f[3, 3]
+[, ] INT w = DPAR FOR i TO 2 DO line (i, 2) OD
+f := DPAR (line (3, 1), line (4, 1)); 1 UPB f * 100 + 2 UPB f * 10 + f[2, 1]
+[] [, ] INT planes = DPAR (m, DPAR (line (5, 2), line (6, 2)))
+planes[2][2, 1]

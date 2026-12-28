@@ -1,0 +1,8 @@
+COMMENT fail_dpar_matrix_empty - (X280) a row without elements among the units of a DPAR that builds a matrix has other bounds than its
+  neighbours, also where it is the last COMMENT
+BEGIN
+  PURE PROC line = (INT n) [] INT: BEGIN [1 : n] INT r; FOR j TO n DO r[j] := j OD; r END;
+  print (("before", new_line));
+  FLEX [1 : 0, 1 : 0] INT m; m := DPAR (line (2), line (2), line (0));
+  print (("not reached ", whole (1 UPB m, 0), new_line))
+END

@@ -1,0 +1,1 @@
+fail_dpar_matrix_unit.a68:5:41: error F-division-by-zero: integral division by zero in task main/DPAR@fail_dpar_matrix_unit.a68:7:49[3]

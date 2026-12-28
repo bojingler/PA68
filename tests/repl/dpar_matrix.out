@@ -1,0 +1,7 @@
+> > >                 +203
+>                  +23
+> input 5:1:20: error F-bounds: the rows of a row display differ in their bounds in task main
+> >               +71013
+> input 7:1:19: error E-EFF-7: DPAR FOR yields a row of one dimension, whose elements are the yields of its body, and stands where [,] INT is required (Foundation 5.6): declare a row of rows, or compose the rows in a display (a DPAR of rows builds one)
+> > >                  +61
+> 

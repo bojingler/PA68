@@ -632,9 +632,9 @@ The tests are `tests/run/fail_await_*.a68` and `tests/run/future_skip.a68`.
 
 | Construct | Status | Where a program meets it |
 |---|---|---|
-| `DPAR` (Foundation §5.5): a row or a structure by the mode required, children by index | yes | in a void position `E-EFF-7` |
+| `DPAR` (Foundation §5.5): a row, of any number of dimensions, or a structure by the mode required, children by index | yes | in a void position `E-EFF-7`; units whose rows differ in their bounds are `F-bounds`, as in a display (`tests/run/dpar_matrix.a68`) |
 | the brackets of a `DPAR`: `BEGIN` and `END` as well as the round ones (Foundation §1.6, Amendment 9) | yes | `tests/run/dpar_pack.a68`; one unit is `E-SYN-57` in both |
-| `DPAR FOR` (Foundation §5.6): a row `[1 : n]` | yes | without `TO` `E-SYN-36`, with `WHILE` `E-SYN-37`, a zero step `F-loop-step` |
+| `DPAR FOR` (Foundation §5.6): a row `[1 : n]` | yes | where a row of two or more dimensions is required `E-EFF-7`, without `TO` `E-SYN-36`, with `WHILE` `E-SYN-37`, a zero step `F-loop-step` |
 | `SNAPSHOT`, the capture rules C1 to C6 and the explicit capture list (Foundation §5.3) | yes | `E-CAP-1` to `E-CAP-5`, `E-EFF-1` |
 | the static prohibition list (Foundation §5.3.4) | yes | `E-CAP-1` to `E-CAP-5`, `E-EFF-1` to `E-EFF-8` (`tests/effects/rejected.a68`) |
 | the least failing index decides, later children may be cancelled (Foundation §5.11.2) | yes | the failure names its task path (`main/DPAR@...[1]`) |

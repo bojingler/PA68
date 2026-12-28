@@ -2039,7 +2039,13 @@ DEF
               error (n, "E-EFF-7", "DPAR FOR needs a strong position of a row mode");
               VOID (settle (body, serial (body, strong, 0), strong)); error_mode
             ELSE INT cm = canonical (t, m); INT dims = count OF modes[cm]; INT elem = child (t, cm, 1);
-                 VOID (serial (body, strong, (dims = 1 | elem | intern_row (t, elem, dims - 1, FALSE)))); m
+                 VOID (serial (body, strong, (dims = 1 | elem | intern_row (t, elem, dims - 1, FALSE))));
+                 IF dims = 1 THEN m
+                 ELSE   # (X280a: the position is one of mode [] M and no other; the bodies are coerced as rows, so that nothing more is said of them) #
+                   error (n, "E-EFF-7", "DPAR FOR yields a row of one dimension, whose elements are the yields of its body, and stands where " + sp (m)
+                          + " is required (Foundation 5.6): declare a row of rows, or compose the rows in a display (a DPAR of rows builds one)");
+                   error_mode
+                 FI
             FI
       END;
 

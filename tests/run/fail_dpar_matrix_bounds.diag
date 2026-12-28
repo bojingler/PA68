@@ -1,0 +1,1 @@
+fail_dpar_matrix_bounds.a68:6:22: error F-bounds: the rows of a row display differ in their bounds in task main

@@ -1,0 +1,18 @@
+COMMENT fail_dpar_for_matrix - (X280) a DPAR FOR yields a row of one dimension (Foundation 5.6) and is refused where one of two or more is
+  required, in every position; it was taken, and its row of rows was read as a matrix.  Beside it what stands: a row of rows, of
+  matrices, and a row of one dimension in a union's place COMMENT
+BEGIN
+  PURE PROC line = (INT k) [] INT: (k, k + 1); PURE PROC plane = (INT k) [, ] INT: ((k, k + 1), (k + 2, k + 3));
+  [, ] INT source = DPAR FOR i TO 2 DO line (i) OD;
+  [1 : 2, 1 : 2] INT v; v := DPAR FOR i TO 2 DO (i, 2 * i) OD;
+  FLEX [1 : 0, 1 : 0] INT f := DPAR FOR i TO 2 DO line (i) OD;
+  PROC take = (INT a, [, ] INT m) INT: a + m[1, 1]; print (take (1, DPAR FOR i TO 2 DO line (i) OD));
+  STRUCT (INT count, [1 : 2, 1 : 2] INT m) s := (2, DPAR FOR i TO 2 DO line (i) OD);
+  print (([, ] INT (DPAR FOR i TO 2 DO line (i) OD))[1, 1]);
+  [, ] INT chosen = (v[1, 1] = 1 | v | DPAR FOR i TO 2 DO line (i) OD);
+  [, , ] INT cube = DPAR FOR i TO 2 DO plane (i) OD;
+  [, , ] INT mixed = DPAR (plane (1), DPAR FOR i TO 2 DO line (i) OD);
+
+  [] [] INT rows = DPAR FOR i TO 2 DO line (i) OD; [] [, ] INT planes = DPAR FOR i TO 2 DO plane (i) OD; [] INT flat = DPAR FOR i TO 2 DO i OD;
+  print ((rows[2][2], planes[2][1, 1], flat[2]))
+END

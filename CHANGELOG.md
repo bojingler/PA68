@@ -7,6 +7,9 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-28
 
+- **X280a**: a `DPAR` where a matrix is required builds it: `[, ] INT m = DPAR ((1, 2), (3, 4))` was taken and gave
+  wrong values, other ones on every engine. The rows of the units are composed as those of a display are, with its check
+  of their bounds. `DPAR FOR`, which yields a row of one dimension by the specification, is refused there (`E-EFF-7`).
 - **V11a**: a list of devices (`--vec`, `PA68_VEC`) has no word `any` any more, and the selector `:hmm`, of a list or an amount, is
   refused. Both were accepted and did nothing. `:hmm` is no device's name either: the word is reserved.
 - **X282b**: the tests and the documents for Amendment 9. The compiler did what it says already; every item of the two

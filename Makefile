@@ -951,7 +951,7 @@ check-fp-stage1: stage1 $(FFI_LIBS)
 > python3 tests/tools/constcost-check.py "$(S0)/pa68run --standard $(CURDIR)/rt/prelude/standard.a68" "$(S1)/pa68run --standard $(CURDIR)/rt/prelude/standard.a68"
 check-gc: runtime
 > PA68_GC=stress,poison python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" \
->   --gnu-prelude rt/prelude/ga68compat.a68 --own tests/gc/*.a68 tests/run/frozen_orphans.a68 tests/run/frozen_values.a68 tests/run/frozen_dpar.a68 --jobs 24 --timeout 600
+>   --gnu-prelude rt/prelude/ga68compat.a68 --own tests/gc/*.a68 tests/run/frozen_orphans.a68 tests/run/frozen_values.a68 tests/run/frozen_dpar.a68 tests/run/dpar_matrix.a68 --jobs 24 --timeout 600
 # (X129) the places that values share, with the optimiser too (its values live longer: identities read where they stand)
 > PA68_GC=stress,poison python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68 --opt" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --own tests/gc/places_rows.a68 tests/gc/places_classes.a68 tests/run/places_loops.a68 tests/run/places_fields.a68 tests/run/places_jumps.a68 tests/run/places_own_loop.a68 tests/run/places_jumps_body.a68 --jobs 4 --timeout 600
@@ -1053,6 +1053,8 @@ WORKER_TESTS := tests/run/ext1.a68 tests/run/compl_fp8.a68 tests/run/capture.a68
                 tests/run/fail_split.a68 tests/run/unawaited_failure.a68
 # (X258f) a routine text that is called as a unit of a DPAR takes what the body around holds, on whatever worker
 WORKER_TESTS += tests/run/dpar_called_held.a68
+# (X280) a DPAR that builds a matrix, and the failure that is told of several and before the bounds are compared
+WORKER_TESTS += tests/run/dpar_matrix.a68 tests/run/fail_dpar_matrix_unit.a68 tests/run/fail_dpar_matrix_bounds.a68
 # parallel clauses, generated (tests/tools/par-gen.py): the reference interpreter and the runtime of the compiled engines have
 # the same discipline for the constituents of every nesting level, each written once; what a program prints, its deadlock
 # failure and its status must agree.  make fuzz-par SEED=n COUNT=n for more

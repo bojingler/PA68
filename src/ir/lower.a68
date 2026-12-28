@@ -2471,6 +2471,25 @@ DEF
             result
       END;
 
+    PROC row_dimensions = (INT m) INT: (kind (m) = mk_row | count OF modes[canonical (t, m)] | 0);
+    COMMENT (X280a) a DPAR where a row of several dimensions is required (Foundation 5.5): its units are rows of one dimension
+      less (RR 3.3.1.d), and they come out of the join as a row of such rows.  Each of them is then a constituent of a
+      display of the mode required, as a unit of a plain display is, which composes their elements and asks that their
+      bounds agree (RR 3.3.2.b, Case C) COMMENT
+    PROC matrix_of_units = (INT n, INT m, INT tasks, INT nt) INT:
+      BEGIN INT cm = canonical (t, m);
+            INT unit_mode = intern_row (t, child (t, cm, 1), count OF modes[cm] - 1, FALSE);
+            INT rows = emit (io_dpar, intern_row (t, unit_mode, 1, FALSE), tasks, nt, 0, n);
+            [1 : nt] INT part;
+            FOR q TO nt DO
+              INT at = emit (io_const, int_mode, 0, 0, q, n);
+              INT f = nx + 1; VOID (push_extra (1)); VOID (push_extra (at));   # (one subscript) #
+              part[q] := emit (io_slice, unit_mode, rows, f, 2, n)
+            OD;
+            INT f = nx + 1; FOR q TO nt DO VOID (push_extra (part[q])) OD;
+            emit (io_display, m, f, nt, 0, n)
+      END;
+
     PROC collateral = (INT n) INT:
       BEGIN Node nd = nodes[n]; INT coll = aux OF nd; INT m = mode_of_unit[n];
             IF coll = coll_par THEN
@@ -2497,7 +2516,7 @@ DEF
                 c := next OF nodes[c]
               OD;
               INT f = nx + 1; FOR q TO nt DO VOID (push_extra (tasks[q])) OD;
-              INT v = emit (io_dpar, m, f, nt, 0, n);
+              INT v = (row_dimensions (m) > 1 | matrix_of_units (n, m, f, nt) | emit (io_dpar, m, f, nt, 0, n));
               IF (checks[n] OVER chk_publish) MOD 2 = 1 THEN yield_check (n, v) FI;   # what a unit's own frame holds cannot leave it #
               v
             ELIF m = 0 OR kind (m) = mk_void THEN
