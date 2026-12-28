@@ -1189,3 +1189,26 @@ unsigned char ffitest_g_loose = 2;
 struct ffitest_gtruth ffitest_g_loose_truths = { 4, 7, 0x40 };
 struct ffitest_garound ffitest_g_nested = { { 1, 2 }, 3 };
 int64_t ffitest_g_part_of(void (*f)(struct ffitest_gpad *, int64_t *)) { f(&ffitest_g_nested.p, &ffitest_g_nested.k); return ffitest_g_nested.p.a * 10000 + ffitest_g_nested.p.b * 100 + ffitest_g_nested.k; }
+
+/* (X293) a thread that has a routine of the program's write while the program computes: once, when it is let go, or (every > 0) every so many
+   microseconds until ffitest_write_join.  ffitest_write_wait: a thread that is not the program's lets it go and waits until the call has returned
+   (ten seconds at most); the program's thread, which has to serve the call, goes on after a little, so that a loop is worth cutting */
+static int64_t (*ffitest_write_f)(int64_t); static int64_t ffitest_write_every, ffitest_write_calls; static pthread_t ffitest_write_th, ffitest_write_program;
+static _Atomic int ffitest_write_let, ffitest_write_came, ffitest_write_over;
+static void *ffitest_write_body(void *x) {
+  (void)x; while (!atomic_load(&ffitest_write_let) && !atomic_load(&ffitest_write_over)) usleep(50);
+  do { ffitest_write_f(++ffitest_write_calls); atomic_store(&ffitest_write_came, 1); if (ffitest_write_every) usleep((useconds_t)ffitest_write_every); }
+  while (ffitest_write_every && !atomic_load(&ffitest_write_over));
+  return NULL;
+}
+int64_t ffitest_write_start(int64_t (*f)(int64_t), int64_t every) {
+  ffitest_write_f = f; ffitest_write_every = every; ffitest_write_calls = 0; ffitest_write_program = pthread_self();
+  atomic_store(&ffitest_write_let, every > 0); atomic_store(&ffitest_write_came, 0); atomic_store(&ffitest_write_over, 0);
+  return pthread_create(&ffitest_write_th, NULL, ffitest_write_body, NULL) == 0;
+}
+int64_t ffitest_write_came_after(int64_t us) { atomic_store(&ffitest_write_let, 1); if (!atomic_load(&ffitest_write_came)) usleep((useconds_t)us); return atomic_load(&ffitest_write_came); }
+int64_t ffitest_write_wait(int64_t x) {
+  if (pthread_equal(pthread_self(), ffitest_write_program)) usleep(200); else for (int k = 0; k < 100000 && !ffitest_write_came_after(100); k++) { }
+  return x;
+}
+int64_t ffitest_write_join(void) { atomic_store(&ffitest_write_over, 1); pthread_join(ffitest_write_th, NULL); return ffitest_write_calls; }

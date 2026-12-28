@@ -716,8 +716,24 @@ DEF
             OD;
             stable
       END;
+    { the instructions before which the native code polls, because they may allocate; a loop without any polls at its head }
+    PROC polls_before = (INT i) BOOL:
+      BEGIN Instr in = instrs[i]; INT op = op OF in; INT m = mode OF in;
+            IF op = io_deref OR op = io_snapshot THEN NOT flat (m)
+            ELIF op = io_assign THEN NOT flat (kid_of (cm (m), 1))
+            ELIF op = io_select THEN
+              INT am = mode OF instrs[a OF in];
+              (kd (am) = mk_ref | kd (kid_of (cm (am), 1)) = mk_row | NOT flat (m))
+            ELIF op = io_slice THEN (kd (mode OF instrs[a OF in]) = mk_ref | has_trim (b OF in, c OF in) | FALSE)
+            ELIF op = io_widen THEN kd (m) /= mk_real AND kd (m) /= mk_struct
+            ELIF op = io_hole THEN NOT scalar_sym_n[a OF in]
+            ELSE may_allocate (op)
+            FI
+      END;
+    REF [] BOOL polls_n = HEAP [1 : ni + 1] BOOL; FOR i TO ni DO polls_n[i] := polls_before (i) OD; polls_n[ni + 1] := FALSE;
     { a dereference of a flat structure whose uses are all field selections in its block, with nothing between that
-      could change the referent, is not copied: its fields are read through the name (X4, "indirect" values) }
+      could change the referent, is not copied: its fields are read through the name (X4, "indirect" values).
+      At a poll the routine of a durable callback may run, which writes what it pleases (X293): no poll stands between, and no loop }
     PROC changes_memory = (INT k) BOOL:   { an instruction after which a referent may differ }
       BEGIN INT op = op OF instrs[k];
             op = io_assign OR op = io_call OR op = io_deproc OR op = io_await OR op = io_spawn OR op = io_async OR op = io_dpar OR op = io_dpar_for
@@ -785,7 +801,9 @@ DEF
               FI
             OD;
             FOR k FROM i + 1 TO maxlast - 1 WHILE ok DO ok := NOT changes_memory (k) OD;   { the last user reads its operands before it changes anything }
+            FOR k FROM i + 1 TO maxlast WHILE ok DO ok := NOT polls_n[k] OD;   { and polls before it reads them }
             IF ok THEN ok := closed_span (i, maxlast) FI;   { the span is left and entered only through its ends }
+            FOR k FROM i + 1 TO maxlast WHILE ok DO ok := (op OF instrs[k] = io_label | lab_max_src_n[a OF instrs[k]] < k | TRUE) OD;   { and holds no loop }
             IF ok THEN
               fused_deref_n[i] := TRUE;
               FOR k FROM i + 1 TO last_use_n[i] DO
@@ -1371,6 +1389,7 @@ DEF
     { ---- the text: prologue and epilogue of a routine ---- }
 
     { ---- the prepass rows as values: the pure body below depends on these and the mode facts alone ---- }
+    [] BOOL polls = polls_n;
     [] BOOL scalar_sym = scalar_sym_n, rax_sym = rax_sym_n, bare_sym = bare_sym_n, jump_target = jump_target_n;
     [] INT lab_first_src = lab_min_src;   { (X171c) the first source of every label, for the homes' choice }
     [] INT extra_name = extra_name_n, marks_off = marks_off_n, envs_off = envs_off_n, jb_off = jb_off_n, fused_st = fused_st_n, indirect_base = indirect_base_n, indirect_off = indirect_off_n, lab_max_src = lab_max_src_n, last_use = last_use_n, loop_len = loop_len_n, nuses = nuses_n, slot_off = slot_off_n, spawn_index = spawn_index_n, spawn_group = spawn_group_n, hole_code = hole_code_n, hole_psize = hole_psize_n, hole_group = hole_group_n, hole_variant = hole_variant_n, value_off = value_off_n, frame_size = frame_size_n, temp_off = temp_off_n, values_start = values_start_n, slot_base = slot_base_n, slot_mode = slot_mode_n;
@@ -2480,19 +2499,7 @@ DEF
     PROC width_of_size = (INT size) INT: (size = -1 | 32 |: size = -2 | 16 |: size = -3 | 8 |: size > 0 AND size /= 100 | 128 | 64);
     { the holes whose expansions never allocate: arithmetic, comparisons, conversions and enquiries of the plain modes }
     { whether the expansion of instruction i may allocate on the heap, by the modes it works on (X2): a poll stands only before those }
-    PROC may_allocate_instr = (INT i) BOOL:
-      BEGIN Instr in = instrs[i]; INT op = op OF in; INT m = mode OF in;
-            IF op = io_deref OR op = io_snapshot THEN NOT flat (m)
-            ELIF op = io_assign THEN NOT flat (kid_of (cm (m), 1))
-            ELIF op = io_select THEN
-              INT am = mode OF instrs[a OF in];
-              (kd (am) = mk_ref | kd (kid_of (cm (am), 1)) = mk_row | NOT flat (m))
-            ELIF op = io_slice THEN (kd (mode OF instrs[a OF in]) = mk_ref | has_trim (b OF in, c OF in) | FALSE)
-            ELIF op = io_widen THEN kd (m) /= mk_real AND kd (m) /= mk_struct
-            ELIF op = io_hole THEN NOT scalar_sym[a OF in]
-            ELSE may_allocate (op)
-            FI
-      END;
+    PROC may_allocate_instr = (INT i) BOOL: polls[i];   { decided before the emission (polls_n) }
     PROC allocates_between = (INT lo, INT hi) BOOL:   { some instruction of lo .. hi may allocate (and so polls) }
       BEGIN BOOL found := FALSE; FOR k FROM lo TO hi WHILE NOT found DO found := may_allocate_instr (k) OD; found END;
     PROC int_args_small = (INT k) BOOL:   { the arguments of hole k are integers of at most 8 bytes }
@@ -2612,13 +2619,14 @@ DEF
                 IF flat (rm) OR lent (i, rm) THEN line (("        movq ", val (a), ", %rsi")); move (csize (rm), "+0(%rsi)", at_val (i))
                 ELIF b = 1 THEN
                   { (X82) a row that the lowering lends to a parallel loop: its descriptor, the elements stay where the name has
-                    them (the loop's bodies only subscript it, and its creator waits).  Not while a function that may wait
-                    runs beside the program on a thread of its own (F6b-2; pa_calls_beside in rt/c/pa68par.c): another
-                    constituent may have lent it this row, and it writes when it pleases, so the loop takes a copy as it
-                    did before.  No such function begins while the loop runs: its creator is in the loop, and a body calls none }
+                    them (the loop's bodies only subscript it, and its creator waits).  Not while somebody may write into it
+                    meanwhile (pa_writers in rt/c/pa68par.c): a function that may wait and runs beside the program on a
+                    thread of its own (F6b-2; another constituent may have lent it this row), or a durable callback, whose
+                    routine runs at any poll or wait of the main thread's (X293).  The row is copied then.  None of them begins
+                    while the loop runs: its creator is in the loop, and a body calls none and makes none }
                   STRING copied = const_label, taken = const_label;
                   line (("        movq ", val (a), ", %rsi"));
-                  IF pic THEN lea_runtime ("pa_calls_beside", "%rdi"); line ("        cmpl $0, (%rdi)") ELSE line ("        cmpl $0, pa_calls_beside(%rip)") FI;
+                  IF pic THEN lea_runtime ("pa_writers", "%rdi"); line ("        cmpl $0, (%rdi)") ELSE line ("        cmpl $0, pa_writers(%rip)") FI;
                   line (("        jne ", copied));
                   move (csize (rm), "+0(%rsi)", at_val (i));
                   line (("        jmp ", taken)); line ((copied, ":"));

@@ -1,0 +1,51 @@
+COMMENT A thread of a C library has a routine of the program write into its variables while the program computes (X293): it runs at any
+  poll or wait of the main thread (spec/foreign_interface.md 4.5), and changes no value that the program holds.
+  held: the fields of a structure that an identity has, read before a generator, an operand or a loop and behind it.
+  loop: the row that the bodies of a DPAR FOR read; those on other threads wait until the routine has written.
+  call: the row that a pure routine was given COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT, Pair = STRUCT (INT a, b);
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback" PENDING 0;
+  PROC let_go = (FOREIGN h) VOID: NEST PA68 "release callback";
+  PROC (FOREIGN, INT) INT write_start = NEST C "ffitest_write_start";
+  PURE PROC (INT) INT came_after = NEST PURE C "ffitest_write_came_after";
+  PURE PROC (INT) INT write_wait = NEST PURE C "ffitest_write_wait";
+  PROC INT write_join = NEST BLOCKING C "ffitest_write_join";
+  PROC verdict = (STRING what, BOOL right) VOID: print ((what, (right | ": as it was" | ": CHANGED"), newline));
+
+  Pair v := (1, 1); INT served := 0; INT limit = 400;
+  # each reads a field in a sum, lets the routine write (a generator, a display and a loop poll), and reads the field again: 1 where it changed #
+  PROC by_generator = (REF Pair name, INT one) INT:
+    BEGIN Pair p = name; INT x = a OF p + one; REF INT r = HEAP INT; (x = a OF p + one | (r IS NIL | 1 | 0) | 1) END;
+  PROC by_display = (REF Pair name, INT one) INT:
+    BEGIN Pair p = name; INT x = a OF p + one; [] INT row = (b OF p, a OF p); (row[1] + one = x AND row[2] + one = x | 0 | 1) END;
+  PROC by_loop = (REF Pair name, INT one) INT:
+    BEGIN Pair p = name; INT x = a OF p + one; INT s := 0; FOR j TO 300 DO s := (s * 7 + j) MOD 1009 OD; (x + s = a OF p + one + s | 0 | 1) END;
+  PROC times_changed = (PROC (REF Pair, INT) INT read, INT until) INT:
+    BEGIN INT changed := 0; WHILE served < until DO changed +:= read (v, 1) OD; changed END;
+  FOREIGN h = durable ((INT k) INT: (served +:= 1; v := (served, served); k));
+  INT began = write_start (h, 20);
+  verdict ("an identity and a generator", times_changed (by_generator, limit) = 0);
+  verdict ("an identity and a display", times_changed (by_display, 2 * limit) = 0);
+  verdict ("an identity and a loop", times_changed (by_loop, 3 * limit) = 0);
+  INT calls = write_join; let_go (h);
+
+  INT n = 400; [1 : n] INT row; FOR i TO n DO row[i] := 1 OD; INT times := 0;
+  FOREIGN g = durable ((INT k) INT: (FOR i TO n DO row[i] := 2 OD; times +:= 1; k));
+  INT once = write_start (g, 0);
+  [] INT read = DPAR FOR i TO n DO INT x = row[i]; INT y = write_wait (x); x * 100 + y * 10 + row[i] OD;
+  BOOL same := TRUE; FOR i TO n DO same := same AND read[i] = read[1] OD;
+  verdict ("the row of a loop", same AND (read[1] = 111 OR read[1] = 222));
+  INT joined = write_join; let_go (g);
+  verdict ("one call, and its row behind it", times = 1 AND row[1] = 2 AND row[n] = 2);
+
+  FOR i TO n DO row[i] := 1 OD;
+  PURE PROC reads = ([] INT r) BOOL:   # the turns poll until the routine has written #
+    BEGIN INT first = r[1]; FOR k TO 100000 WHILE came_after (100) = 0 DO SKIP OD; r[1] = first AND r[n] = first END;
+  FOREIGN f = durable ((INT k) INT: (FOR i TO n DO row[i] := 2 OD; times +:= 1; k));
+  INT third = write_start (f, 0);
+  verdict ("the row of a call", reads (row));
+  INT ended = write_join; let_go (f);
+  verdict ("one call more", times = 2)
+END

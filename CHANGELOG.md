@@ -7,6 +7,9 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-28
 
+- **X293**: a routine of the program that a thread of a C library calls runs at a poll of the main thread, and may write any variable.
+  Two places did not reckon with that. The bodies of a `DPAR FOR`, or a pure routine, could read a row that was written meanwhile
+  where they had been given its value; and with `--opt`, natively, an identity of a structure could change. Both hold the value now.
 - **X292**: a compiled session goes on behind an input that forks. The child removed the directory of the session's objects at its
   end, and no later input could be built; a child that reads on has a directory of its own now.
 - **X291**: a line of `check-vec` failed now and then on a busy machine: it named the first of two devices as the one that fails, and

@@ -73,7 +73,7 @@ extern int32_t pa68_sys_flush_end(int32_t *code);   /* (X121) everything written
 extern int pa_x_user_task(void (*body)(void));       /* (X210, D117) body run on the user task's own stack where a main stack is in force (1); 0: the caller runs it */
 extern int pa_x_end_output(int status);            /* (X121, D73) the end of a run: a refused write is its failure F-transput; the status it ends with */
 extern int32_t pa68_out_held;            /* (X76) descriptors that hold finished lines back: written out before a call of a C function */
-extern _Atomic int pa_calls_beside;      /* (X82) functions that may wait and run beside the program on helper threads (rt/c/pa68par.c): no row is lent to a parallel loop meanwhile */
+extern _Atomic int pa_writers;           /* (X82, X293) functions that run beside the program on helper threads, and durable callbacks that live (rt/c/pa68par.c): no row is lent meanwhile */
 extern void pa68_sys_flush_done(void);
 extern int32_t pa68_sys_flush_fd(int32_t fd);   /* (X145) flush: the held lines and fd's unfinished line written out; 0, or -1 and the error */
 extern int64_t pa68_sys_back(int32_t fd, int64_t n);

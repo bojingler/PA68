@@ -117,6 +117,14 @@ that means for a program is in [the manifest](../../spec/manifest.md#values-of-t
 | `%r13`, `%r14` | bases of indirect values |
 | the others | scratch, except for [values with a register of their own](loops.md#real-homes) |
 
+### Indirect values
+
+A dereferenced structure whose fields alone are used need not be copied: each field is read through the name where it is
+wanted. The base of the read is in `%r13` or `%r14`.
+
+Nothing between the dereferencing and the last use may write: no assignation, no call, no loop, and no poll. At a poll the
+routine of a durable callback may run ([Calls from other threads](../cabi/callbacks.md#calls-from-other-threads)).
+
 ### Static frames
 
 The frame of the program, and of a module that is elaborated once, is a symbol in `.bss`.

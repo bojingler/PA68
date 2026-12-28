@@ -2227,10 +2227,11 @@ DEF
           line (("  pa_check_nil(", reg (a), ", ", nd, ", ", q ("dereferencing NIL"), ");"));
           STRING v = "*(" + rtype (i) + " *)" + reg (a) + ".p";
           # (X82) a row that the lowering lends to a parallel loop (b = 1): its descriptor, the elements stay where the name
-            has them.  Not while a function that may wait runs beside the program on a thread of its own (F6b-2,
-            pa_calls_beside): it may write into the row when it pleases, so the loop takes a copy as it did before #
+            has them.  Not while somebody may write into it meanwhile (pa_writers in rt/c/pa68par.c): a function that
+            may wait and runs beside the program on a thread of its own (F6b-2), or a durable callback, whose routine runs
+            at any poll or wait of the main thread's (X293).  The row is copied then #
           def (i, (flat (m) OR lent (i) | v
-                  |: b = 1 | "(pa_calls_beside ? copy_" + w (cm (m)) + "(" + v + ") : " + v + ")"
+                  |: b = 1 | "(pa_writers ? copy_" + w (cm (m)) + "(" + v + ") : " + v + ")"
                   | "copy_" + w (cm (m)) + "(" + v + ")"))
         END;
       PROC op_deproc = (INT i) VOID:

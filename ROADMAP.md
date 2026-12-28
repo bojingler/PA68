@@ -77,6 +77,8 @@ decision D105).
   for a row's readers, so a device that shares memory computes both loops by copies; so it is for a loop inside another
   loop's body, and with `--opt` for the copies of one routine that is handed several others. Two loops over one row are the
   ordinary program.
+- [later] While a durable callback lives, a row is copied for every loop and every call that would read it in place. Only a
+  row that a routine with effects assigns to needs that.
 - [later] A row on the stack is out of every device's reach, though the layer copies what lies on the heap: the elements
   could be packed from the stack as well, since the creator of the loop waits.
 - [later] A loop beyond the longest launch that a device's system allows (`limits.launch_time`) could be cut into launches.

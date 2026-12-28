@@ -54,13 +54,15 @@ A row variable is lent where all of this holds (`cap_lend`):
 - The creator waits for the loop, also where it leaves the loop early.
 - No other task has the name, and the bodies call pure routines only.
 
-### The one exception
+### When somebody may write meanwhile
 
-A C function marked `BLOCKING` runs beside the program, and may have been lent the row by another constituent of a `PAR`
-clause.
+| Who | When | Test |
+|---|---|---|
+| a C function marked `BLOCKING` that another constituent of a `PAR` clause has lent the row | at any time | `tests/run/lend_beside.a68` |
+| the routine of a durable callback that lives | at a poll or a wait of the main thread | `tests/ffi/callbacks_write.a68` |
 
-So the compiled text asks at a lent `deref` whether such a function is out (`pa_calls_beside`), and copies then. None
-can begin while the loop runs. `tests/run/lend_beside.a68` is the case.
+So the compiled text asks at a lent `deref` whether there is one (`pa_writers`), and copies the row then. None of them can
+begin while the loop or the call runs.
 
 ### What is always copied
 

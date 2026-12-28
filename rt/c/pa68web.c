@@ -22,7 +22,7 @@
 #include "pa68rt.h"
 
 /* ---- the pool: one task, the user's ---- */
-_Atomic int pa_calls_beside = 0;   /* no C function runs beside the program here (a lent row is never copied for one) */
+_Atomic int pa_writers = 0;        /* no C function runs beside the program here, and none calls it (a lent row is never copied for one) */
 volatile int32_t pa_watching = 0;  /* no frame is watched: an event routine of the interpreter's own text would link pa_x_event_witness, which is not here */
 void pa_x_pool_init(void) { }
 void pa_x_cancel_poll(void) { }    /* (asked where pa_gc_pending is set, which nothing sets here: no collection, no cancellation) */

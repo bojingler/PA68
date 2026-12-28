@@ -264,6 +264,7 @@ static const char *const pa_ffi_runtime_names[] = {
   "pa_vec_verify_device",
   "pa_vec_write_record",
   "pa_watching",
+  "pa_writers",
   "pa_x_abs_i",
   "pa_x_add",
   "pa_x_append_cstr",

@@ -362,6 +362,7 @@ static void cb_mark(void);
 /* (X215d) trampolines that live (records in use: of calls, durable), durable ones, and the main thread's service of requests of
    callbacks from threads the runtime does not know (below, with the callbacks) */
 static _Atomic int64_t cb_live = 0, cb_durable_live = 0;
+extern _Atomic int pa_calls_beside;   /* (F6b-2) the calls of constituents that are out on helper threads */
 extern _Atomic int64_t pa_cb_requests;
 static void cb_serve_at_wait(void);
 static int cb_wanted_here(void);
@@ -2734,7 +2735,7 @@ static void pool_of_one(void) {   /* every table and count as at the pool's star
   memset((void *)await_of, 0, n * sizeof *await_of); memset((void *)ip_tops, 0, n * sizeof *ip_tops);
   atomic_store(&ip_tops[me], top); atomic_store(&owes[me], owe); owed = owe;
   atomic_store(&nidle, 0); atomic_store(&nlooking, 0); atomic_store(&nsearching, 0); atomic_store(&nsleepers, 0); atomic_store(&nawaiting, 0);
-  atomic_store(&help_busy, 0); free_helpers = NULL; atomic_store(&pa_calls_beside, 0);
+  atomic_store(&help_busy, 0); free_helpers = NULL; atomic_fetch_sub(&pa_writers, atomic_exchange(&pa_calls_beside, 0));
   for (int w = 0; w < (int)n; w++) if (w != me) for (int k = 0; k < 2; k++) {
     pa_queue *q = k ? &fqueues[w] : &queues[w]; q->top = q->bottom = 0; queue_changed(q); atomic_store(&q->running, 0); atomic_store(&q->spec, 0);
   }
@@ -3282,8 +3283,11 @@ uint8_t pa_vec_on = 0;   /* (X172b) a device is attached and ready (rt/c/pa68vec
 _Atomic int32_t pa_vec_away = 0;          /* (X172d) granules of shared memory that lie on a device (the backends count them) */
 void (*pa_vec_home_hook)(void) = NULL;    /* (X172d) the layer's: every granule home (set where a device's shared memory is adopted) */
 void pa_x_vec_home(void) { KEEP_ERRNO; void (*h)(void) = pa_vec_home_hook; if (h) h(); }   /* asked by native code before a C function is called, where pa_vec_away is not 0 */
-_Atomic int pa_calls_beside = 0;   /* calling constituents the main thread will run again (changed under mu): their functions run beside the program.
-                                       Compiled code asks it before it lends a row to a parallel loop (X82: such a function may write into the row) */
+_Atomic int pa_calls_beside = 0;   /* calling constituents the main thread will run again (changed under mu): their functions run beside the program */
+_Atomic int pa_writers = 0;        /* (X293) who may write into a variable while the program computes: the functions of those calls, which were lent it, and the
+                                       durable callbacks that live, whose routines run at any poll or wait of the main thread's.  Compiled code asks it before it
+                                       lends a row to a parallel loop or to a call (X82, X83) */
+static void calls_beside(int d) { pa_calls_beside += d; pa_writers += d; }
 static pthread_cond_t home_cv = PTHREAD_COND_INITIALIZER;   /* a call has come home (under mu): the main thread may wait for it in the idle context */
 static pa_fiber *handoff = NULL;                /* the constituent to hand over as soon as nothing runs on its stack (main thread) */
 static pa_fiber idle_fiber = { .state = FB_WAITING, .path = "main" };   /* the main thread's place while no constituent can run and calls are out: no member of all_fibers */
@@ -3300,7 +3304,7 @@ static void *helper_main(void *arg) {
     pa_fiber_switch(&h->sp, f->sp);   /* into the constituent: pa_x_block_begin returns there, the function is called, pa_x_block_end switches back to here */
     lock();
     h->job = NULL;
-    f->state = FB_RUNNABLE; pa_calls_beside--; pthread_cond_signal(&home_cv);   /* only now: nothing runs on its stack */
+    f->state = FB_RUNNABLE; calls_beside(-1); pthread_cond_signal(&home_cv);   /* only now: nothing runs on its stack */
     if (f->served == 1) { atomic_store(&cb_due, 1); if (main_serves) __atomic_store_n(&pa_gc_pending, 1, __ATOMIC_RELEASE); }   /* (the second review's F2) a served callback's call has come home: the user task's next poll runs it */
     if (h->held) { h->held = 0; continue; }   /* (X215d) home for a callback: this helper waits for it to come back (pa_x_cb_leave) */
     h->next = free_helpers; free_helpers = h;
@@ -3332,7 +3336,7 @@ static void idle_main(void) {   /* entered afresh at every to_idle, left by a sw
   } else if (handoff) {
     pa_fiber *f = handoff; handoff = NULL;
     if (!give(f)) {   /* no thread: the call is made in place, and the others wait for it */
-      lock(); f->state = FB_RUNNABLE; pa_calls_beside--; unlock();
+      lock(); f->state = FB_RUNNABLE; calls_beside(-1); unlock();
       cur_fiber = f; load_context(f); pa_fiber_switch(&scrap, f->sp);
     }
   }
@@ -3363,7 +3367,7 @@ static void to_idle(pa_fiber *start) {   /* the running fiber leaves the main th
 }
 static __attribute__((noinline)) int fiber_goes_out(pa_fiber *me) {
   KEEP_ERRNO;
-  lock(); me->state = FB_CALLING; pa_calls_beside++; unlock();
+  lock(); me->state = FB_CALLING; calls_beside(1); unlock();
   handoff = me;
   to_idle(me->next ? me->next : all_fibers);
   return helper_here() != NULL;
@@ -3833,7 +3837,7 @@ void *pa_x_cb_durable(const pa_proc *routine, void *adapter, int32_t flags, cons
   r->routine = *routine; r->adapter = adapter; memset(r->pending, 0, sizeof r->pending);
   if (pending && size > 0) memcpy(r->pending, pending, (size_t)(size < (int64_t)sizeof r->pending ? size : (int64_t)sizeof r->pending));
   r->wbase = pa_x_event_witness(*routine, 0); r->wstore = pa_x_event_witness(*routine, 1); r->node = node; r->pure = (flags & 4) != 0;
-  __atomic_store_n(&r->state, CB_DURABLE, __ATOMIC_RELEASE); atomic_fetch_add(&cb_durable_live, 1);
+  __atomic_store_n(&r->state, CB_DURABLE, __ATOMIC_RELEASE); atomic_fetch_add(&cb_durable_live, 1); atomic_fetch_add(&pa_writers, 1);
   r->stub = pa_x_stub_take(r, (flags & 1) ? (void *)pa_cb_bridge : adapter);
   if (!r->stub) cb_no_stub();
   return r->stub;
@@ -3844,7 +3848,7 @@ void pa_x_cb_release(uint64_t stub, int64_t node) {
   pa_cb_record *r = pa_x_stub_owned((const void *)(uintptr_t)stub) ? (pa_cb_record *)pa_x_stub_record((void *)(uintptr_t)stub) : NULL;
   if (!r || __atomic_load_n(&r->state, __ATOMIC_ACQUIRE) != CB_DURABLE || r->stub != (void *)(uintptr_t)stub)
     pa_fail("implementation", node, "release callback is given no durable callback that lives (released already, made by no callback, or the trampoline of a call)");
-  atomic_fetch_sub(&cb_durable_live, 1);
+  atomic_fetch_sub(&cb_durable_live, 1); atomic_fetch_sub(&pa_writers, 1);
   pa_x_cb_end((void *)(uintptr_t)stub);
 }
 /* (X215d) requests of callbacks from threads the runtime does not know (spec/foreign_interface.md 4.5, D120): such a thread
@@ -3970,7 +3974,7 @@ static __attribute__((noinline)) void cb_come_home(pa_helper *h) {
 static __attribute__((noinline)) void cb_go_back(pa_helper *h) {   /* on the main thread, in the fiber */
   pa_fiber *me = cur_fiber;
   KEEP_ERRNO;
-  lock(); me->state = FB_CALLING; pa_calls_beside++; unlock();
+  lock(); me->state = FB_CALLING; calls_beside(1); unlock();
   handoff = me; handoff_to = h;
   to_idle(me->next ? me->next : all_fibers);   /* returns on the helper */
 }

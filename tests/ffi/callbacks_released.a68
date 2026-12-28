@@ -1,0 +1,12 @@
+COMMENT A durable callback that is released writes nothing any more: a row is lent to a loop again and not copied (X293).  What the
+  program allocates says so: tests/tools/gc-check.py bounds it (400 copies of the row are 625 megabytes) COMMENT
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback" PENDING 0;
+  PROC let_go = (FOREIGN h) VOID: NEST PA68 "release callback";
+  INT n = 200000; [1 : n] INT row; FOR i TO n DO row[i] := i OD; INT calls := 0;
+  FOREIGN h = durable ((INT k) INT: (calls +:= 1; k)); let_go (h);
+  INT s := 0;
+  FOR k TO 400 DO [] INT got = DPAR FOR i TO 8 DO row[i * k] OD; s +:= got[8] OD;
+  print ((whole (s, 0), " ", whole (calls, 0), newline))
+END
