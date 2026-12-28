@@ -7,6 +7,8 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-28
 
+- **V8h4**: dividing a loop among devices is one side of the choice of its place. The parts are cut by what each device has
+  taken in truth, and every part of a turn teaches its device.
 - **V8h3**: a loop's text is built for a device when the build is paid for by what the loop has lost without it. A program of a
   few short turns no longer spends its time in the driver's compiler.
 - **V8h2b**: before a loop goes to a device, the way home of the rows that the program reads counts as well as their way in; and

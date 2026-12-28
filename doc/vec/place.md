@@ -142,6 +142,38 @@ the host, a refusal and a wait given up are no signs of its life.
 
 A figure is taken off by the task that added it, when it stops waiting for its launch.
 
+### A loop divided
+
+Where two devices or more take a loop by copies, [dividing it](bodies.md#a-loop-divided) is one side more.
+
+The parts are cut by the factors that the devices have with a part. Such a factor begins with the device's own, and what devices
+take beside each other says nothing of one alone.
+
+A factor holds for a launch and its iterations, not for the copies.
+
+#### Its forecast
+
+The shares are worked out with the devices' loads and without them. What the loads add stands before
+the launch, like a load. Behind the turn, what the parts have waited takes its place.
+
+Against a device that reads the rows in place a division counts only where it is shorter than that device without the rows'
+way there. A division copies them at every turn.
+
+#### What a divided turn teaches
+
+- Every device learns from the time of its own part, if no iteration came back. What came back belongs to the loop, and to no
+  device.
+- The division has a factor of its own, for what the parts do not explain. It begins again at 1 when other devices would share the
+  loop, or when the parts' factors have changed the forecast by more than `PA_LEARN_KEEP`.
+
+A try of the division holds the devices that share it: they are not tried by themselves meanwhile.
+
+#### The texts
+
+A device whose text is not built yet has its part only when that build is paid for.
+
+The gain is the one over the best side that needs no build, mostly a single device. One text is built at a time.
+
 ### A text that is not built yet
 
 A driver turns a loop's text into a program once for every device, and that may take longer than many turns of the loop.

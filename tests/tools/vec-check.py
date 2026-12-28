@@ -75,6 +75,9 @@ SURE = {"sim.body_each": "1e-8", "sim.mark_each": "0", "sim.host_each": "1e-6", 
 COMES_BACK = {"sim.body_each": "1e-10", "sim.host_each": "1e-7", "sim.first_each": "1e-7", "sim.host_mark": "2e-7"}
 WAY = dict(SURE, **{"sim.body_each": "1e-10", "sim.host_each": "5e-8", "sim.first_each": "5e-8", "rate.launch_lat": "1e-6", "shared.move_lat": "7e-5"})
 SHARED_OUT = {"rate.device_bw": "1.6e7", "sim.body_each": "1e-6", "sim.mark_each": "0", "sim.host_each": "1e-5", "sim.host_mark": "0", "sim.first_each": "1e-5"}
+IN_PLACE = dict(SHARED_OUT, **{"sim.host_each": "2e-5", "sim.first_each": "2e-5", "shared.move_lat": "5e-4", "rate.copy_in_bw": "2.7e7", "rate.copy_out_bw": "1e18"})
+COUNTED_OPS = {"rate.device_bw": "1e12", "rate.int64": "7.5e7"}
+HOST_BETWEEN = {"sim.host_each": "4.8e-6", "sim.first_each": "4.8e-6", "sim.mark_each": "5e-5"}
 
 DONE = r"offers \d+:.* [1-9]\d* done on a device"
 DIVIDED = r"offers \d+:.* [1-9]\d* divided between a device and the host"   # (X177f)
@@ -256,6 +259,37 @@ def configs_listed():
             ("two devices, and one text", "body_true_time", "", [dict(SURE, **{"rate.build": "1e-3"})] * 2, {}, [r"bodies 300: 27\d done but for marked iterations; 2\d the model chose the host;", r"done on device sim 0: 27\d\n"], 1),
             ("a text that is too dear", "body_true_time", "", [dict(SURE, **{"rate.build": "1"})], {}, [r"bodies 300: 300 the model chose the host;", r"for want of a text 300;"], 0),
             ("a text that is too dear, in place", "body_oclc", ",min_shared=0", [dict(SURE, **{"rate.build": "1"})], {"PA68_VEC_SITES": "off"}, [r"bodies 300: 300 the model chose the host;", r"results made in shared memory 300,"], 0))],
+        # (V8h4) two devices by the modelled clock.  An iteration is foreseen at a microsecond, the host at ten and four workers, the launch at ten: 2.5 ms on the host, 1.01 on one
+        # device, 0.51 on two.  Where that is so in truth the loop is divided every time but one, the host's (the 126th turn: 32 times two milliseconds in turns of half a one);
+        # where the second device takes twenty times as long, two divisions teach that, and the first has the loop alone; marked iterations are the host's in either; dear ones have two divisions lose, then
+        # two turns of the first device, and after two hundred turns each device is asked again.  Where the host is
+        # faster than one device and slower than two, marks make the division lose by its own factor alone: it is tried every fiftieth turn (32 times the 1.8 ms it loses, in turns of 1.2),
+        # and holds both devices as long; a text is
+        # built for one device first, weighed against the host, and for the second when what a division gains over the first has paid for that
+        *[Config("divided: turns by a modelled clock, %s" % name, "body_true_time", [prog], tune="model,clock=sim", says=[dict(SHARED_OUT, **a), dict(SHARED_OUT, **b)], env=dict(QUICK, PA68_WORKERS="4"), paths=("native",), counts={prog: None}, want={"native": w}, log_count={"native": c})
+          for name, prog, a, b, w, c in (
+            ("shared", "body_turns_even", {}, {}, [r"bodies 300: 299 done on a device; 1 the model chose the host;", r"loops divided among devices 299, into 598 parts"], []),
+            ("the second slower than foreseen", "body_turns_even", {}, {"sim.body_each": "2e-5"}, [r"bodies 300: 299 done on a device; 1 the model chose the host;", r"loops divided among devices 2, into 4 parts", r"done on device sim 0: 299\n", r"done on device sim 0: 2\n"], []),
+            ("marked iterations", "body_turns", COUNTED_OPS, COUNTED_OPS, [r"bodies 300: 299 done but for marked iterations; 1 the model chose the host;", r"loops divided among devices 299, into 598 parts"], []),
+            ("dear marks", "body_turns", dict(COUNTED_OPS, **{"sim.mark_each": "1e-4", "sim.host_mark": "1e-5"}), dict(COUNTED_OPS, **{"sim.mark_each": "1e-4", "sim.host_mark": "1e-5"}), [r"bodies 300: 8 done but for marked iterations; 292 the model chose the host;", r"loops divided among devices 2, into 4 parts", r"sides tried again 4[,;]"], []),
+            ("tried again", "body_turns", dict(COUNTED_OPS, **HOST_BETWEEN), dict(COUNTED_OPS, **HOST_BETWEEN), [r"bodies 300: 7 done but for marked iterations; 293 the model chose the host;", r"loops divided among devices 7, into 14 parts", r"sides tried again 5[,;]"], [(r"^pa68 sched: held tag=\d+ side=[24] until=", 10)]),
+            ("the second text later", "body_turns_even", {"rate.build": "1e-2"}, {"rate.build": "1e-2"}, [r"bodies 300: 27\d done on a device; 2\d the model chose the host;", r"loops divided among devices 1[78]\d,"], [(r"^pa68 sched: built ", 2), (r"^pa68 sched: build .* -> now$", 2)]),
+            ("a part without memory", "body_turns_even", {}, {"sim.alloc_fail": "1"}, [r"bodies 300: 299 done on a device; 1 the model chose the host;", r"loops divided among devices 298, into 596 parts", r"done on device sim 0: 299\n", r"done on device sim 0: 298\n"], []))],
+        # rows that the first device reads in place, a millisecond away; by copies they take 0.3.  Divided, the loop would take 1.1 ms with copies at every turn, in place 1.0 and once the way in:
+        # counted with the way, the division would have it at every turn
+        Config("divided: turns by a modelled clock, rows in place", "body_oclc", ["body_turns_even"], tune="model,clock=sim,min_shared=0", says=[dict(IN_PLACE), dict(IN_PLACE, **{"rate.device_bw": "5.3e6", "sim.body_each": "3e-6"})], env=dict(QUICK, PA68_WORKERS="4", PA68_VEC_SITES="off"),
+               paths=("native",), counts={"body_turns_even": None}, want={"native": [r"bodies 300: 299 done on a device; 1 the model chose the host;", r"done on device sim 0: 299\n"]}, never={"native": [r"loops divided among devices"]}),
+        # rows that the first device could read in place at the second turn, but the first turn was the host's and left the result on the heap.  A division has the second; that the first device alone, in
+        # place, is as short once the rows are there says where the third turn's result is made, and the loop stays with it, but
+        # for one more turn of the host's: 32 times a millisecond and a half in turns of one
+        Config("divided: turns by a modelled clock, rows in place from the third turn", "body_oclc", ["body_turns_even"], tune="model,clock=sim,min_shared=0", says=[dict(IN_PLACE, **{"shared.move_lat": "1e-4", "sim.first_each": "5e-6", "sim.host_each": "1e-5", "rate.copy_in_bw": "1.6e7"}),
+               dict(IN_PLACE, **{"rate.device_bw": "1.07e7", "sim.body_each": "1.5e-6", "sim.first_each": "5e-6", "sim.host_each": "1e-5", "rate.copy_in_bw": "8e7"})], env=dict(QUICK, PA68_WORKERS="4", PA68_VEC_SITES="off"),
+               paths=("native",), counts={"body_turns_even": None}, want={"native": [r"bodies 300: 298 done on a device; 2 the model chose the host;", r"loops divided among devices 1, into 2 parts", r"done on device sim 0: 298\n"]}),
+        # by the clock a margin of nothing has every loop divided: what its parts waited is taken off as it was
+        Config("divided: turns by the clock, every loop", "body_true_time", ["body_turns_even", "body_two_tasks", "body_copies_beside", "body_fail_last"], tune="model,margin=1e-9", says=[dict(SHARED_OUT), dict(SHARED_OUT)], env=dict(QUICK, PA68_WORKERS="8"), paths=("native",),
+               counts={p: None for p in ("body_turns_even", "body_two_tasks", "body_copies_beside", "body_fail_last")}, want={"native": [r"loops divided among devices [1-9]"]}, log_want={"native": [r"^pa68 sched: stood "]}),
+        *[Config("divided: turns by the clock, tasks, %s" % (more or "the margin as it is"), "body_two_copies", ["body_two_tasks", "body_copies_beside"], tune="model" + more, env=dict(QUICK, PA68_WORKERS="8"), paths=("native",), counts={"body_two_tasks": None, "body_copies_beside": None},
+                 log_want={"native": [r"^pa68 sched: shares "]}) for more in ("", ",margin=1e-9")],
         # (V8a) the marks: one, none, the last, as many as there is room for and one more, near each other and scattered over the
         # result's granules, the counts of what the device did and the host whatever the grid, the workers and the chunks (QUICK: a
         # first chunk of one iteration, the marked ones in as many chunks as there may be); the host finds what it writes at home
@@ -497,7 +531,7 @@ def configs_listed():
                want={"native": [r"bodies 5: 4 done on a device; 1 beyond the budget;", r"loops divided among devices 4, into 8 parts"]}, log_want={"native": [r"^pa68 sched: divide .* single=-1 .* -> divided$"]}),
         # (two devices would do it sooner than one, and the host sooner than both: it stays there)
         Config("divided: what the host does sooner is not", "body_two+dear", ["body_copies"], tune="model,margin=1e9", env=QUICK, paths=("native",), counts={"body_copies": None}, never={"native": [r"loops divided among devices", BODY_DONE]},
-               log_want={"native": [r"^pa68 sched: divide .* -> whole$"]}),
+               log_want={"native": [r"^pa68 sched: choose .* k=\S*,27:\S+ tried=0 -> dev=-1$"]}),
         # (a device reads the row where it lies in the time that its copies to two would take)
         Config("divided: a row that lies in shared memory is read there", "body_two_even", ["body_two_place"], tune="always", env=QUICK, paths=("native",), counts={"body_two_place": "1: 1 done on a device;"},
                never={"native": [r"loops divided among devices"]}, log_want={"native": [r"^pa68 sched: divide .* -> whole$"]}),
@@ -527,7 +561,7 @@ def configs_listed():
                want={"native": [r"loops divided among devices 5, into 14 parts"]}, log_want={"native": [r"^pa68 sched: divided tag=\d+ least=0 -> again$"]}, self_test="a divided loop's part"),
         # (V8g's floor: what a part of few and long iterations takes)
         Config("divided: few and long iterations are not", "body_two_copies", ["body_two_long"], tune="model", env={"PA68_WORKERS": "8"}, paths=("native",), times=AS_PROGRAMS, counts={"body_two_long": "1: 1 done on a device;"},
-               never={"native": [r"loops divided among devices"]}, log_want={"native": [r"^pa68 sched: divide .* -> whole$"]}),
+               never={"native": [r"loops divided among devices"]}, log_want={"native": [r"^pa68 sched: shares .* parts=-$"]}),
         Config("divided: the first with a bound on a launch's time", "body_two_watch", ["body_copies"], tune="always", env=QUICK, paths=("native",), want={"native": [r"loops divided among devices 2, into 4 parts", r"done on device sim 0: 3\n"]}, counts=TEXT_BODIES,
                log_want={"native": [r"^pa68 sched: divide .* -> whole$"]}),
         *[Config("divided: %s" % w, r, ps, tune=t, env=dict(QUICK, PA68_WORKERS="4"), paths=("native",), limit=100, counts={p: None for p in ps}, want={"native": want}, expect=x)

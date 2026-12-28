@@ -216,6 +216,47 @@ static void others_and_looks(void) {
   s[1].alone = s[2].alone = s[3].alone = 0.1e-3; s[0].alone = 1e-3; s[1].count = 3; s[2].count = 2; s[3].count = 2; t = fresh(256); CHECK(CHOOSE(&t, e, e, n, s, 4, &asked) == 2, "of equal devices the least count, then the first"); free(t.at);
 }
 
+/* ---- a division: two devices that are forecast alike, one of them `slow` times slower in truth, and the two together `worse` than their parts explain; from turn 200 on the first device
+   takes `later` times as long.  Every turn is held to the best of the four sides (the host, either device, the two together with the right shares).  How far the devices' factors may move the forecast
+   before the division's own is forgotten is played for several steps */
+static int64_t signed_by(uint32_t set, double by, double step) {   /* a step other than the header's: the forecast's change is stretched so that a tenth of it is that step */
+  return pa_learn_sign(set, pow(by, log(PA_LEARN_KEEP) / log(1 + step)));
+}
+static double divided_life(double slow, double worse, double later, double step, int turns, double *best, int *had) {
+  pa_learn_table t = fresh(256); const void *e = &loops[12]; int64_t n = 1000000; double whole = 0; *best = 0; *had = 0; const double each = 1.0, host = 4.0;   /* a device alone foreseen at 1, the host at 4 */
+  for (int k = 0; k < turns; k++) {
+    double a = each * (k >= 200 ? later : 1), b = each * slow; int asked, size = pa_learn_size(n);   /* in truth */
+    double ka = pa_learn_known(&t, e, size, PA_LEARN_PART), kb = pa_learn_known(&t, e, size, PA_LEARN_PART + 1); if (!(ka > 0)) ka = pa_learn_start(&t, e, e, size, PA_LEARN_PART); if (!(kb > 0)) kb = pa_learn_start(&t, e, e, size, PA_LEARN_PART + 1);
+    double both = 1 / (1 / ka + 1 / kb), share = both / ka; int64_t sign = signed_by(6, both / 0.5, step); pa_learn_division(&t, e, n, sign);
+    pa_learn_side s[4] = { { 0, 0, host, 0, 0 }, { 2, 0, each, 0, 0 }, { 4, 0, each, 0, 0 }, { PA_LEARN_DIVIDED, 0, both, 0, 0 } }; int c = CHOOSE(&t, e, e, n, s, both < 0.95 * fmin(ka, kb) ? 4 : 3, &asked);
+    double together = fmax(share * a, (1 - share) * b) * worse, took = c == 0 ? host : c == 1 ? a : c == 2 ? b : together;
+    pa_learn_turn(&t, e, e, n, s[c].side, s[c].k, s[c].alone, took, asked);
+    if (c == 3) { ++*had; pa_learn_divided(&t, e, n, sign); pa_learn_part(&t, e, e, n, PA_LEARN_PART, ka, share, share * a * worse); pa_learn_part(&t, e, e, n, PA_LEARN_PART + 1, kb, 1 - share, (1 - share) * b * worse); }
+    whole += took; *best += fmin(host, fmin(fmin(a, b), worse / (1 / a + 1 / b)));
+  }
+  free(t.at); return whole;
+}
+static void divisions(void) {
+  static const struct { double slow, worse, later, over; const char *what; } r[] = { { 1, 1, 1, 0.01, "as foreseen" }, { 2, 1, 1, 0.01, "the second twice as slow" }, { 30, 1, 1, 0.07, "the second thirty times as slow" },
+    { 1, 1.5, 1, 0.09, "together half as long again as their parts" }, { 1, 4, 1, 0.09, "together four times as long" }, { 1, 1, 3, 0.02, "the first three times as slow from turn 200" }, { 2, 1.3, 0.3, 0.09, "the first three times as fast from turn 200" } };
+  static const double steps[] = { 0.02, 0.05, 0.1, 0.2, 0.5 };
+  for (int j = 0; j < (int)(sizeof r / sizeof *r); j++) for (int q = 0; q < 5; q++) {
+    int had; double best, whole = divided_life(r[j].slow, r[j].worse, r[j].later, steps[q], 1000, &best, &had);
+    if (table) printf("a division, %-46s its factor begins again at %2.0f %%: %4d of 1000 turns divided, over the best side %5.1f %%\n", r[j].what, 100 * steps[q], had, 100 * (whole / best - 1));
+    if (steps[q] == 0.1) CHECK(whole <= best * (1 + r[j].over), "%s: 1000 turns take %g for %g", r[j].what, whole, best);
+  }
+  pa_learn_table t = fresh(256); const void *e = &loops[13]; int64_t n = 4096, one = pa_learn_sign(3, 1.0);   /* what makes it forget, and what does not */
+  for (int k = 0; k < 2; k++) TURN(&t, e, e, n, PA_LEARN_DIVIDED, 1, 2);
+  pa_learn_divided(&t, e, n, one); pa_learn_division(&t, e, n, pa_learn_sign(3, 1.09)); CHECK(pa_learn_known(&t, e, pa_learn_size(n), PA_LEARN_DIVIDED) == 2, "a change of nine per cent");
+  pa_learn_division(&t, e, n, pa_learn_sign(3, 0.92)); CHECK(pa_learn_known(&t, e, pa_learn_size(n), PA_LEARN_DIVIDED) == 2, "one the other way"); pa_learn_division(&t, e, n, pa_learn_sign(3, 1.12)); CHECK(pa_learn_known(&t, e, pa_learn_size(n), PA_LEARN_DIVIDED) == 0, "one of twelve");
+  CHECK(pa_learn_start(&t, e, e, pa_learn_size(n), PA_LEARN_DIVIDED) == 1 && pa_learn_start(&t, e, e, 9, PA_LEARN_DIVIDED) == 1, "it begins at 1"); for (int k = 0; k < 2; k++) TURN(&t, e, e, n, PA_LEARN_DIVIDED, 1, 2);
+  CHECK(pa_learn_start(&t, e, e, pa_learn_size(n), 4) == 1, "no device begins with a division's"); for (int k = 0; k < 2; k++) pa_learn_part(&t, e, e, n, PA_LEARN_PART, 1, 1, 5); CHECK(pa_learn_start(&t, e, e, pa_learn_size(n), 4) == 1 && pa_learn_start(&t, e, e, pa_learn_size(n), 2) == 1, "nor with a part's"); CHECK(pa_learn_start(&t, e, e, pa_learn_size(n) + 1, PA_LEARN_PART) == 5, "a part begins with its own nearest size"); pa_learn_divided(&t, e, n, one); pa_learn_division(&t, e, n, pa_learn_sign(5, 1.0)); CHECK(pa_learn_known(&t, e, pa_learn_size(n), PA_LEARN_DIVIDED) == 0, "other devices");
+  free(t.at); t = fresh(256); pa_learn_side s[3] = { { 0, 0, 3e-3, 0, 0 }, { 2, 0, 1e-3, 0, 0 }, { PA_LEARN_DIVIDED, 0, 0.5e-3, 0, 0 } }; int asked = 0, k = 0;   /* a try of it holds its devices */
+  for (int q = 0; q < 2; q++) { TURN(&t, e, e, n, PA_LEARN_DIVIDED, 0.5e-3, 6e-3); TURN(&t, e, e, n, 2, 1e-3, 6e-3); TURN(&t, e, e, n, 0, 3e-3, 3e-3); }
+  int c = 0; for (; k < 400 && !asked; k++) { c = CHOOSE(&t, e, e, n, s, 3, &asked); if (!asked) TURN(&t, e, e, n, 0, 3e-3, 3e-3); }
+  CHECK(asked && c > 0, "one of the two is tried: %d at turn %d", c, k); pa_learn_hold(&t, e, n, s[c].side, s[3 - c].side); int other = 0;
+  for (int q = 0; q < 200; q++) { int a2; CHOOSE(&t, e, e, n, s, 3, &a2); other += a2; TURN(&t, e, e, n, 0, 3e-3, 3e-3); } CHECK(!other, "beside a try that holds it the other was tried %d times", other); free(t.at);
+}
 /* ---- the first iterations of a loop that a device may take: PA68_MEASURE_NS 5000, PA68_CHUNK_NS 20000 ---- */
 typedef double (*cost)(int64_t k);   /* nanoseconds of the k-th iteration */
 static double each5(int64_t k) { (void)k; return 5; }
@@ -291,6 +332,6 @@ static void threads(void) {
 }
 int main(int argc, char **argv) {
   table = argc > 1 && !strcmp(argv[1], "--table");
-  lives(); burdens(); eight(0, 0.33, 3.1, 1.15); eight(1, 0.33, 3.1, 1.15); eight(0, 2.0, 1.0, 1.25); eight(1, 2.0, 1.0, 1.25); builds(); begins(); ways(); several(); far_slower(); one_tries(); others_and_looks(); looks(); threads();
+  lives(); burdens(); eight(0, 0.33, 3.1, 1.15); eight(1, 0.33, 3.1, 1.15); eight(0, 2.0, 1.0, 1.25); eight(1, 2.0, 1.0, 1.25); builds(); begins(); ways(); several(); far_slower(); one_tries(); others_and_looks(); divisions(); looks(); threads();
   printf("learn: %d checks, %d failed\n", checks, failed); return failed != 0;
 }

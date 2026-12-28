@@ -111,8 +111,8 @@ The device that ends first alone comes first. Another joins only if the common e
 
 #### Whether it is divided
 
-The loop is divided only where that end is a twentieth earlier than on the best device alone, and earlier than the
-host's by the [margin](offer.md#the-model).
+By the model a division is [one side of the choice](place.md#a-loop-divided) among the others. Under `offload=always` the loop is
+divided where that end is a twentieth earlier than on the best device alone.
 
 A device that reads the rows in place counts as if they lay there already. So a program that computes with the same rows
 again and again keeps them on that device.

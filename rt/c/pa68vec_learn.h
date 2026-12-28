@@ -34,6 +34,8 @@
 #define PA_LEARN_LEAST 4        /* the loss that is counted at least: a turn's time over this (no side is asked at more than every eighth turn) */
 #define PA_LEARN_PROBES 32
 #define PA_LEARN_HOST 0         /* the sides: device i in place 1 + 2 i, by copies 2 + 2 i */
+#define PA_LEARN_PART 17        /* (V8h4) device i with a part of the loop: 17 + i, so that what devices take beside each other says nothing of one alone */
+#define PA_LEARN_DIVIDED 27     /* the loop divided among devices, by copies */
 #define PA_LEARN_SIDES 29
 #define PA_LEARN_AHEAD 1024     /* a try is taken for lost after so many times the loss that was thought */
 #define PA_LEARN_SEEN 29        /* no sides: the sizes at which anything was measured, what a loop has lost without its text on a device (the size is the device) and whether it is there, and the loop at a size */
@@ -81,13 +83,18 @@ static inline double pa_learn_nearest(const pa_learn_table *t, const void *entry
 /* the least factor of the devices' other sides */
 static inline double pa_learn_others(const pa_learn_table *t, const void *entry, int size, int side) {
   const pa_learnt *p = pa_learn_place(t, entry, 0, PA_LEARN_SEEN, 0); double k = 0;
-  for (uint64_t m = p ? (uint64_t)atomic_load(&p->at) & ~((uint64_t)1 << PA_LEARN_HOST | (uint64_t)1 << side) : 0; m; m &= m - 1) {
+  for (uint64_t m = p ? (uint64_t)atomic_load(&p->at) & (((uint64_t)1 << PA_LEARN_PART) - 1) & ~((uint64_t)1 << PA_LEARN_HOST | (uint64_t)1 << side) : 0; m;   /* (V8h4: of devices alone) */ m &= m - 1) {
     double q = pa_learn_nearest(t, entry, size, __builtin_ctzll(m)); if (q > 0 && (!(k > 0) || q < k)) k = q;
   }
   return k;
 }
 /* the factor of a side that is not measured at a size: its own at the nearest one, else the loop's under its last list, else (a device's) the least of the other devices' sides */
 static inline double pa_learn_start(const pa_learn_table *t, const void *entry, const void *loop, int size, int side) {
+  if (side == PA_LEARN_DIVIDED) return 1;   /* (its forecast is made of its parts' factors: its own has what these do not explain) */
+  if (side >= PA_LEARN_PART && side < PA_LEARN_DIVIDED) {   /* (a part begins with its device's by copies) */
+    const int alone = 2 + 2 * (side - PA_LEARN_PART); double q = pa_learn_nearest(t, entry, size, side); if (q > 0) return q;
+    q = pa_learn_known(t, entry, size, alone); return q > 0 ? q : pa_learn_start(t, entry, loop, size, alone);
+  }
   double k = pa_learn_nearest(t, entry, size, side); if (!(k > 0) && loop != entry) k = pa_learn_nearest(t, loop, size, side);
   if (!(k > 0) && side != PA_LEARN_HOST) { k = pa_learn_others(t, entry, size, side); if (!(k > 0) && loop != entry) k = pa_learn_others(t, loop, size, side); }
   return k > 1 ? k : 1;
@@ -141,6 +148,32 @@ static inline void pa_learn_note(pa_learnt *p, double start, double k) {
 static inline void pa_learn_ended(const pa_learn_table *t, const void *entry, int64_t n, int side) {
   const pa_learnt *l = pa_learn_place(t, entry, pa_learn_size(n), PA_LEARN_LOOP, 0); pa_learnt *p = pa_learn_place(t, entry, pa_learn_size(n), side, 0);
   if (p) atomic_store(&p->at, l ? atomic_load(&l->at) : 0);
+}
+/* (V8h4) The factor of a division: it goes with the devices that shared the loop and with what the parts' factors made of the forecast (`by`: the forecast over the one with every
+   factor 1).  Where other devices would share it now, or those factors have moved it by more than a tenth, it is forgotten and begins again at 1: what it had
+   held was a mistake of the parts' forecasts, which they have corrected since.  A tenth: less than that moves no choice (PA_LEARN_KEEP) */
+static inline int64_t pa_learn_sign(uint32_t set, double by) { float f = (float)by; uint32_t b; memcpy(&b, &f, 4); return (int64_t)((uint64_t)set << 32 | b); }
+static inline void pa_learn_division(const pa_learn_table *t, const void *entry, int64_t n, int64_t sign) {   /* before a choice: whether what was learnt of it holds */
+  pa_learnt *p = pa_learn_place(t, entry, pa_learn_size(n), PA_LEARN_DIVIDED, 0); if (!p || !atomic_load(&p->k)) return;
+  uint64_t was = (uint64_t)atomic_load(&p->next), now = (uint64_t)sign; float a, b; uint32_t x = (uint32_t)was, y = (uint32_t)now; memcpy(&a, &x, 4); memcpy(&b, &y, 4);
+  if (was >> 32 != now >> 32 || !(b < a * PA_LEARN_KEEP && a < b * PA_LEARN_KEEP)) atomic_store(&p->k, 0);
+}
+static inline void pa_learn_divided(const pa_learn_table *t, const void *entry, int64_t n, int64_t sign) {   /* behind its turn */
+  pa_learnt *p = pa_learn_place(t, entry, pa_learn_size(n), PA_LEARN_DIVIDED, 0); if (p) atomic_store(&p->next, sign);
+}
+/* a try of one side holds others too: their accounts are set as far ahead as its own */
+static inline void pa_learn_hold(const pa_learn_table *t, const void *entry, int64_t n, int side, int with) {
+  const pa_learnt *p = pa_learn_place(t, entry, pa_learn_size(n), side, 0); pa_learnt *q = pa_learn_place(t, entry, pa_learn_size(n), with, 1);
+  if (p && q && atomic_load(&q->at) < atomic_load(&p->at)) atomic_store(&q->at, atomic_load(&p->at));
+}
+/* a part of a divided loop on a device: its factor, without the loop's time (the division's turn has that) */
+static inline void pa_learn_part(const pa_learn_table *t, const void *entry, const void *loop, int64_t n, int side, double start, double foreseen, double took) {
+  int size = pa_learn_size(n); if (!(foreseen > 0) || !(took > 0)) return;
+  double k = took / foreseen; if (k < 1e-6) k = 1e-6; if (k > 1e6) k = 1e6;
+  pa_learnt *p = pa_learn_place(t, entry, size, side, 1), *q = loop != entry ? pa_learn_place(t, loop, size, side, 1) : NULL;
+  if (p) pa_learn_note(p, start, k);
+  if (q) atomic_store(&q->k, pa_learn_two(k, k));
+  pa_learn_see(t, entry, size, side); if (q) pa_learn_see(t, loop, size, side);
 }
 /* behind a turn on a side: what the model had foreseen of it alone, and what it took without what stood before it (seconds); start: the factor that
    the choice used (0: worked out here); tried: the turn was a try */

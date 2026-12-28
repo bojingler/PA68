@@ -1,0 +1,11 @@
+COMMENT body_turns_even.a68 (V8h4): the same loop three hundred times, of which a device gives nothing back.  On simulated devices whose records say what everything takes, the
+  number of turns that each side has is exact, a division among devices with them COMMENT
+BEGIN
+  INT n = 1001; VEC [1 : n] INT a; FOR i TO n DO a[i] := i OD;
+  INT s := 0;
+  TO 300 DO
+    [] INT r = DPAR FOR i TO n DO a[i] * 3 + 1 OD;
+    FOR i FROM 1 BY 37 TO n DO s := (s * 31 + r[i]) MOD 1000003 OD
+  OD;
+  print ((whole (s, 0), newline))
+END

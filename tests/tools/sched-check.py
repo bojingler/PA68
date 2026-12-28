@@ -63,8 +63,8 @@ import bisect, math, re, struct, sys
 def f32(x): return struct.unpack("f", struct.pack("f", x))[0]
 class Learnt:
     """for (entry, size, side) the last two factors, and the loop's time at which the side was asked last; for (entry, size) the side that has the loop and its time (ns)"""
-    MARGIN, KEEP, SHARE, LEAST, AHEAD = 1.5, 1.1, 32, 4, 1024
-    def __init__(self): self.two, self.asked, self.held, self.time, self.sizes, self.there, self.lost, self.price = {}, {}, {}, {}, {}, set(), {}, {}
+    MARGIN, KEEP, SHARE, LEAST, AHEAD, PART, DIVIDED = 1.5, 1.1, 32, 4, 1024, 17, 27
+    def __init__(self): self.two, self.asked, self.held, self.time, self.sizes, self.there, self.lost, self.price, self.sign = {}, {}, {}, {}, {}, set(), {}, {}, {}
     @staticmethod
     def size(count): return (count.bit_length() - 1) // 2 if count > 0 else 0
     def known(self, e, z, side): v = self.two.get((e, z, side)); return None if v is None else min(v)
@@ -72,10 +72,12 @@ class Learnt:
         have = [q for q in self.sizes.get((e, side), ())]
         return self.known(e, min(have, key=lambda q: (abs(q - z), q > z)), side) if have else None
     def start(self, e, loop, z, side):
+        if side == self.DIVIDED: return 1.0   # (V8h4: its forecast is made of the parts' factors)
         k = self.nearest(e, z, side)
+        if self.PART <= side < self.DIVIDED: own = 2 + 2 * (side - self.PART); return k if k is not None else self.start(e, loop, z, own) if self.known(e, z, own) is None else self.known(e, z, own)
         if k is None and loop != e: k = self.nearest(loop, z, side)
         for of in (e, loop):
-            if k is None and side != 0: k = min((self.nearest(of, z, o) for g, o in self.sizes if g == of and o not in (0, side)), default=None)
+            if k is None and side != 0: k = min((self.nearest(of, z, o) for g, o in self.sizes if g == of and o not in (0, side) and o < self.PART), default=None)
         return max(k, 1.0) if k is not None else 1.0
     def choose(self, e, loop, count, sides):   # sides: (side, ahead, alone, count), the host first; the side, whether it is a try, every side's factor
         z = self.size(count); all_ = [s[0] for s in sides]; held = self.held.get((e, z)); K = {}; at = {}
@@ -98,6 +100,18 @@ class Learnt:
             if held is not None and (e, z, held) in self.asked: self.asked[(e, z, held)] = now
             self.held[(e, z)] = best
         return best, 0, K
+    # (V8h4) a division's own factor holds for the devices that shared the loop, and while their factors make the forecast as long as then, by a tenth either way
+    def division(self, e, count, sign):
+        at = (e, self.size(count), self.DIVIDED); was = self.sign.get(at)
+        if at in self.two and (was is None or was[0] != sign[0] or not (sign[1] < was[1] * self.KEEP and was[1] < sign[1] * self.KEEP)): del self.two[at]; self.sizes.get((e, self.DIVIDED), set()).discard(self.size(count))
+    def divided(self, e, count, sign): self.sign[(e, self.size(count), self.DIVIDED)] = sign
+    def hold(self, e, count, side):   # a try of the division holds a device's side as long
+        z = self.size(count); mine = self.asked.get((e, z, self.DIVIDED), 0); self.asked[(e, z, side)] = max(self.asked.get((e, z, side), 0), mine)
+    def part(self, e, loop, count, side, start, foreseen, took):   # one device's part: its factor, and no time of the loop's
+        if foreseen > 0 and took > 0:
+            z = self.size(count); had = self.time.get((e, z)), self.asked.get((e, z, side), 0); self.turn(e, loop, count, side, start, foreseen, took, False); self.asked[(e, z, side)] = had[1]
+            if had[0] is None: del self.time[(e, z)]
+            else: self.time[(e, z)] = had[0]
     def ended(self, e, count, side):
         z = self.size(count)
         if (e, z, side) in self.asked: self.asked[(e, z, side)] = self.time.get((e, z), 0)
@@ -393,12 +407,21 @@ class Checker:
             loads[D] = (t, alone)
             if p == 1 and offload == 0: sides.append((1 + 2 * D + (how == "c"), float(max(load, quiet)) * 1e-9 + (t - alone) + (self.moves_dev[(tag, sd)][3] if how == "p" and sd >= 0 else 0.0), alone, count))
             elif p == 1 and (best < 0 or at < least or at == least and count < fewest): best, least, fewest = D, at, count
+        if offload == 0 and first["loops"] == 0 and first["of"] > 1 and L["n"] > 1 and not L.get("undivided") and len([D for D in self.by_copies(L) if not asked >> D & 1]) > 1:   # (V8h4)
+            if not L.pop("shares", None): self.fail("choose tag=%d: whether devices share the loop was not asked" % tag)
+            if L["cut"]: self.division(L, sides, int(f["at"]))
         if offload == 0:
             L["builds"], builds, K = [], L["builds"], {0: None}; side = tried = 0; host = None
             while len(sides) > 1:   # (V8h3) while the device chosen has no program of the text, and the loop has not lost enough to pay for one, the choice is made without it
-                side, tried, K = self.learnt.choose(L["entry"], L["of"], L["count"], sides); D = (side - 1) // 2; start = self.bodyf[D]["build"] if side else 0
+                side, tried, K = self.learnt.choose(L["entry"], L["of"], L["count"], sides); D = (side - 1) // 2; start = self.bodyf[D]["build"] if side and side != Learnt.DIVIDED else 0
+                if side == Learnt.DIVIDED:   # (V8h4: where one of its devices has no text, that one's build is weighed; where more have none, a single device's is the next)
+                    none = [E for E in L["cut"]["parts"] if self.bodyf[E]["build"] > 0 and (L["entry"], E) not in self.learnt.there]
+                    if len(none) > 1:
+                        if tried: self.learnt.ended(L["entry"], L["count"], side)
+                        sides = [s for s in sides if s[0] != side]; side = tried = 0; K = {0: K[0]}; continue
+                    if none: D = none[0]; start = self.bodyf[D]["build"]
                 if not side or not start > 0 or (L["entry"], D) in self.learnt.there: break
-                n = L["ptx"] if self.bodyf[D]["takes"] & 24 == 8 else L["ocl"]; rest = [s for s in sides if s[0] != side]; need = [s for s in rest if s[0] == 0 or not self.bodyf[(s[0] - 1) // 2]["build"] > 0 or (L["entry"], (s[0] - 1) // 2) in self.learnt.there]; a, t = next((s[1], s[2]) for s in sides if s[0] == side)
+                n = L["ptx"] if self.bodyf[D]["takes"] & 24 == 8 else L["ocl"]; rest = [s for s in sides if s[0] != side]; need = [s for s in rest if s[0] == 0 or s[0] != Learnt.DIVIDED and (not self.bodyf[(s[0] - 1) // 2]["build"] > 0 or (L["entry"], (s[0] - 1) // 2) in self.learnt.there)]; a, t = next((s[1], s[2]) for s in sides if s[0] == side)
                 gain = (self.learnt.would(L["entry"], L["of"], L["count"], need) if len(need) > 1 else need[0][1] + K[0] * need[0][2]) - (a + K[side] * t); price = self.learnt.build_price(D, n, start)
                 now = self.learnt.pays_build(L["entry"], D, gain, price); b = builds.pop(0) if builds else None
                 if b is None or b[0] != D or b[1] != n or not close(b[2], price) or abs(b[3] - gain) > 1e-9 * (abs(a + K[side] * t) + abs(gain)) or b[4] != now: self.fail("choose tag=%d: the build for device %d is told as %s, the rules %r bytes, price %r, gain %r, %s" % (tag, D, b, n, price, gain, "now" if now else "later"))
@@ -408,9 +431,10 @@ class Checker:
             if builds: self.fail("choose tag=%d: a build told that no choice asked for: %s" % (tag, builds))
             said = {int(x.split(":")[0]): float(x.split(":")[1]) for x in f["k"].split(",")}
             if len(sides) > 1 and (set(said) != set(K) or any(not close(said[s], K[s]) for s in K)): self.fail("choose tag=%d: the factors %s, the turns before say %s" % (tag, f["k"], K))
-            best = (side - 1) // 2 if side else -1; L.update(side=side, k=K[side] if K[side] is not None else 0.0, tried=tried, told=False, away=away, foreseen=th if side == 0 else loads[best][1])
+            best = 99 if side == Learnt.DIVIDED else (side - 1) // 2 if side else -1; L.update(side=side, k=K[side] if K[side] is not None else 0.0, tried=tried, told=False, away=away, foreseen=th if side == 0 else L["cut"]["alone"] if best == 99 else loads[best][1])
             if best < 0: self.on_host += 1
         if tried != int(f["tried"]): self.fail("choose tag=%d: tried=%s, the rules %d" % (tag, f["tried"], tried))
+        if best == 99: self.chosen_parts(L, tag, f, tried); return
         if best >= 0: t, alone = loads[best]; t = t - alone + L["k"] * alone if offload == 0 else t; ns_t = int(min(t, 1e6) * 1e9 + 0.5) if t > 0 else 0
         if best != int(f["dev"]): self.fail("choose tag=%d: device %s, the rules %d" % (tag, f["dev"], best))
         if L.get("open"): self.fail("choose tag=%d: what became of the loop on device %d was not told (asked)" % (tag, L["dev"]))
@@ -424,7 +448,7 @@ class Checker:
         L["builds"].append((int(f["dev"]), int(f["bytes"]), float(f["price"]), float(f["gain"]), body.endswith("-> now")))
     def built(self, f):
         L = self.loops.get(int(f["tag"])); D = int(f["dev"])
-        if L is None or L["dev"] != D or (L["entry"], D) in self.learnt.there: self.fail("built tag=%s dev=%d: no such choice, or built already" % (f["tag"], D))
+        if L is None or L["dev"] != D and D not in (L.get("parts") or {}) or (L["entry"], D) in self.learnt.there: self.fail("built tag=%s dev=%d: no such choice, or built already" % (f["tag"], D))
         self.learnt.built(L["entry"], D, int(f["bytes"]), self.bodyf[D]["build"], float(f["took"]))
     def turn(self, f):   # (V8h) the end of a loop's turn, whoever had it
         tag, side, told = int(f["tag"]), int(f["side"]), int(f["told"]); L = self.loops.get(tag); foreseen, off, took, loops = (float(f[k]) for k in ("foreseen", "off", "took", "loops"))
@@ -433,7 +457,7 @@ class Checker:
         if side == 0:
             if self.on_host < 1: self.fail("turn tag=%d: the pool had no loop" % tag)
             self.on_host -= 1
-        elif not L["on"]: self.fail("turn tag=%d side=%d: nothing was launched" % (tag, side))
+        elif not L["on"] and not L.get("split_over"): self.fail("turn tag=%d side=%d: nothing was launched" % (tag, side))
         if told and not int(f["ok"]): self.fail("turn tag=%d: a loop that failed or was cancelled teaches something" % tag)
         whole = float(f["whole"])
         if not close(took, max(whole - off, whole / 16)): self.fail("turn tag=%d: %r s are counted, of %r with %r taken off" % (tag, took, whole, off))
@@ -442,10 +466,24 @@ class Checker:
         if not side and not close(off, L["away"]): self.fail("turn tag=%d: %r s taken off, the rows' way home was foreseen as %r" % (tag, off, L["away"]))
         if side and off < -1e-12: self.fail("turn tag=%d: %r s taken off" % (tag, off))
         self.learnt.turn(L["entry"], L["of"], L["count"], side, L["k"], foreseen, took, L["tried"])
+        if side == Learnt.DIVIDED:
+            c = L["cut"]; self.learnt.divided(L["entry"], L["count"], c["sign"])
+            if set(c.get("taught", {})) != set(c["parts"]): self.fail("turn tag=%d: what its parts took was not told" % tag)
+            if max(c["waited"].values()) < 0:   # (by the modelled clock: until the last part has ended, its rows' copy behind those before it)
+                last, copied = 0.0, max(c["homes"], 0.0)
+                for D in c["parts"]: copied += c["copy"][D]; last = max(last, copied + c["launch"][D] + c["back"][D])
+                if not (close(whole, last) if all(c["taught"].values()) else whole >= last * (1 - 1e-9)): self.fail("turn tag=%d: %r s in all, the last part has ended at %r" % (tag, whole, last))
+            else:   # (by the clock: what the parts waited behind other launches, instead of the loads that were foreseen)
+                stood, copied = 0.0, max(c["homes"], 0.0)
+                for D in c["parts"]: copied += c["copy"][D]; stood = max(stood, copied + c["waited"][D] + c["k"][D] * c["foreseen"][D] + c["back"][D])
+                want = max(stood - c["alone"], 0.0)
+                if not close(c["stood"][1], want) or not close(off, sum(c["stood"])): self.fail("turn tag=%d: %r s taken off, %r before the launches and for the waits; the parts' waits make %r" % (tag, off, c["stood"], want))
+            for D in c["parts"] if L["tried"] else (): self.learnt.ended(L["entry"], L["count"], 2 + 2 * D)
     def untold(self, f):   # (V8h) a try that came to nothing
         tag, side = int(f["tag"]), int(f["side"]); L = self.loops.get(tag)
         if L is None or L.get("side") != side or not L["tried"] or L["told"]: self.fail("untold tag=%d side=%d: that was no try" % (tag, side))
         L["told"] = True; self.learnt.ended(L["entry"], L["count"], side)
+        for D in L["cut"]["parts"] if side == Learnt.DIVIDED else (): self.learnt.ended(L["entry"], L["count"], 2 + 2 * D)
     # (V9b) a loop divided among devices: who can take a part, when each could begin, the end that all have together, who joins, the cuts, whether it pays
     def homes_of(self, tag, w):
         homes = 0.0
@@ -516,6 +554,75 @@ class Checker:
             L["parts"] = {D: dict(off=o, n=m, bytes=size(D), room=None, have=False, on=False, next=False, told=None) for D, (o, m) in parts.items()}; L.update(way="c", open=True, dev=order[0], refused_now=False)   # (home: not brought again where the loop is only divided anew)
             for D in parts:
                 t = -1.0 if equal else T - side[D]["fixed"]; self.load(D, tag, int(min(t, 1e6) * 1e9 + 0.5) if t > 0 else 0, at)
+    # (V8h4) by the model: the division as one side of the choice.  Every device's launch and iterations by its factor, its load, the copies of the rows one behind the other, its
+    # result's copy home; who joins and where the cuts lie, as above.  Three times: as it is, without the loads, and without the loads and the factors
+    def cut_of(self, side, can, n, homes):
+        order, fx, copies, s1, s2, T, even, longest = [], [], homes if homes > 0 else 0.0, 0.0, 0.0, math.inf, 0.0, 0.0
+        while True:
+            best, bt = None, math.inf if not order else T * 0.95
+            for D in sorted(can):
+                s = side[D]
+                if D in order or not s["known"]: continue
+                fk = s["fixed"] + copies + s["copy"] + s["lat"]; t = (float(n) + s1 + fk / s["each"]) / (s2 + 1.0 / s["each"]); end = max(t, longest, fk + s["least"])
+                if t > fk and all(t > q for q in fx) and end < bt: best, bt, be = D, end, t
+            if best is None: break
+            s = side[best]; fx.append(s["fixed"] + copies + s["copy"] + s["lat"]); longest = max(longest, fx[-1] + s["least"]); copies += s["copy"]; s1 += fx[-1] / s["each"]; s2 += 1.0 / s["each"]; T = bt; even = be; order.append(best)
+        parts, cut, to = {}, 0, 0.0
+        if len(order) >= 2 and n >= len(order):
+            for q, D in enumerate(order): to += (even - fx[q]) / side[D]["each"]; e = n if q == len(order) - 1 else min(max(int(math.floor(to + 0.5)), cut + 1), n - (len(order) - 1 - q)); parts[D] = (cut, e - cut); cut = e
+        return T, parts
+    def factor(self, L, side): k = self.learnt.known(L["entry"], Learnt.size(L["count"]), side); return self.learnt.start(L["entry"], L["of"], Learnt.size(L["count"]), side) if k is None else k
+    def stands(self, D, at): mine = self.loads.get(D, {}); return float(max(sum(mine.values()), at - self.alive[D] if mine else 0)) * 1e-9
+    def shares(self, f):
+        tag, at = int(f["tag"]), int(f["at"]); L = self.loops.get(tag); first = self.bodyf[min(self.bodyf)]
+        if L is None or first["offload"] != 0 or first["loops"] != 0 or first["of"] < 2 or L.get("undivided") or L.get("done"): self.fail("shares tag=%d: no loop that the model divides now" % tag)
+        w, rows, rec, out, n, ns = (L[k] for k in ("w", "rows", "rec", "out", "n", "ns")); homes = self.homes_of(tag, w); said = {int(c.split(":")[0]): float(c.split(":")[1]) for c in f["of"].split(",")}
+        can = [D for D in self.by_copies(L) if not L["asked"] >> D & 1]; side, plain, K = {}, {}, {}; per = float(out // n)
+        if sorted(said) != sorted(can) or len(can) < 2: self.fail("shares tag=%d: of devices %r, the facts say %r" % (tag, sorted(said), sorted(can)))
+        for D in can:
+            b = self.bodyf[D]; K[D] = k = self.factor(L, Learnt.PART + D)
+            if not close(k, said[D]): self.fail("shares tag=%d: device %d's factor is %r, the turns before say %r" % (tag, D, said[D], k))
+            alone = self.alone_of(D, L); kn = alone >= 0 and b["copy_in"] > 0 and b["copy_out"] > 0 and homes >= 0 and ns > 0; a1 = self.alone_of(D, L, True) if kn else 0.0; copy = float(rows + rec) / b["copy_in"] if kn else 0.0; home = per / b["copy_out"] if kn else 0.0
+            side[D] = dict(known=kn, fixed=self.stands(D, at), copy=copy, lat=b["lat"] * k, alone=a1 * k, each=a1 * k + home, least=ns * 1e-9 * k, home=home)
+            plain[D] = dict(known=kn, fixed=0.0, copy=copy, lat=b["lat"], alone=a1, each=a1 + home, least=ns * 1e-9)
+        while True:
+            T, parts = self.cut_of(side, can, n, homes)
+            over = {D for D in parts if self.own_bytes(D, dict(L, out=parts[D][1] * (out // n)), "c") > self.bodyf[D]["budget"] or self.bodyf[D]["most"] > 0 and side[D]["lat"] + max(float(parts[D][1]) * side[D]["alone"], side[D]["least"]) > self.bodyf[D]["most"]}
+            if not over: break
+            can = [D for D in can if D not in over]
+        told = {} if f["parts"] == "-" else {int(x.split(":")[0]): (int(x.split(":")[1]), int(x.split(":")[2])) for x in f["parts"].split(",")}; alone, base = -1.0, -1.0
+        if parts:
+            for s in side.values(): s["load"] = s["fixed"]; s["fixed"] = 0.0
+            alone, _ = self.cut_of(side, list(parts), n, homes); base, _ = self.cut_of(plain, list(parts), n, homes)
+        if told != parts or list(told) != list(parts) or not close(float(f["end"]), T if parts else -1.0) or not close(float(f["alone"]), alone): self.fail("shares tag=%d: %s until %s s, %s without the loads; the facts make %r, %r, %r" % (tag, f["parts"], f["end"], f["alone"], parts, T, alone))
+        L["asked_division"] = L["shares"] = True; L["cut"] = None
+        if parts: L["cut"] = dict(parts=parts, end=T, alone=alone, sign=(frozenset(parts), f32(alone / base)), k=K, foreseen={D: plain[D]["lat"] + max(float(m) * plain[D]["alone"], plain[D]["least"]) for D, (o, m) in parts.items()}, load={D: side[D]["load"] for D in parts}, copy={D: side[D]["copy"] for D in parts}, back={D: m * side[D]["home"] for D, (o, m) in parts.items()}, homes=homes, waited={})
+    def division(self, L, sides, at):   # the division among the sides, where nothing that reads the rows in place is as short without their way in
+        c = L["cut"]; self.learnt.division(L["entry"], L["count"], c["sign"]); every = c["end"] - c["alone"] + (self.learnt.known(L["entry"], Learnt.size(L["count"]), Learnt.DIVIDED) or 1) * c["alone"]
+        if all(every < self.stands((s - 1) // 2, at) + self.factor(L, s) * a for s, _, a, _ in sides if s % 2 == 1): sides.append((Learnt.DIVIDED, c["end"] - c["alone"], c["alone"], 0.0))
+    def chosen_parts(self, L, tag, f, tried):
+        if int(f["dev"]) != 99 or L.get("open"): self.fail("choose tag=%d: device %s, the rules divide the loop" % (tag, f["dev"]))
+        c = L["cut"]; L["parts"] = {D: dict(off=o, n=m, bytes=self.own_bytes(D, dict(L, out=m * (L["out"] // L["n"])), "c"), room=None, have=False, on=False, next=False, told=None) for D, (o, m) in c["parts"].items()}; L.update(way="c", open=True, dev=next(iter(c["parts"])), refused_now=False, chosen_whole=True)
+        for D in c["parts"]:
+            t = c["end"] - c["load"][D]; self.load(D, tag, int(min(t, 1e6) * 1e9 + 0.5) if t > 0 else 0, int(f["at"]))
+            if tried: self.learnt.hold(L["entry"], L["count"], 2 + 2 * D)
+    def held(self, f):   # a try of the division holds its devices: how long, by the loop's account
+        L = self.loops.get(int(f["tag"])); side = int(f["side"]); until = int(f["until"])
+        if L is None or L.get("side") != Learnt.DIVIDED or not L["tried"]: self.fail("held tag=%s: no try of a division" % f["tag"])
+        want = self.learnt.asked.get((L["entry"], Learnt.size(L["count"]), side), 0)
+        if abs(until - want) > 2 + 1e-6 * want: self.fail("held tag=%s: side %d until %d ns of the loop's time, the rules say %d" % (f["tag"], side, until, want))
+    def part_took(self, f):   # what a part teaches its device, where nothing of the loop came back
+        tag, D = int(f["tag"]), int(f["dev"]); L = self.loops.get(tag); c = L and L.get("cut")
+        if not c or L.get("side") != Learnt.DIVIDED or D not in c["parts"] or D in c.setdefault("taught", {}): self.fail("part-took tag=%d dev=%d: no such part, or told already" % (tag, D))
+        c["taught"][D] = int(f["told"]); c["waited"][D] = float(f["waited"]); back = any(P["told"][1] for P in (L.get("parts_were") or {}).values())
+        if not close(float(f["foreseen"]), c["foreseen"][D]) or back == bool(int(f["told"])): self.fail("part-took tag=%d dev=%d: told=%s, foreseen %s s; the facts say %r, and that %s came back" % (tag, D, f["told"], f["foreseen"], c["foreseen"][D], "some" if back else "nothing"))
+        launch = float(f["launch"]); c.setdefault("launch", {})[D] = launch
+        if not close(float(f["took"]), launch if float(f["waited"]) < 0 else max(launch - c["back"][D], launch / 16)): self.fail("part-took tag=%d dev=%d: %s s are counted of a launch of %s s that copies its result home in %r" % (tag, D, f["took"], f["launch"], c["back"][D]))
+        if int(f["told"]): self.learnt.part(L["entry"], L["of"], L["count"], Learnt.PART + D, c["k"][D], c["foreseen"][D], float(f["took"]))
+    def stood(self, f):   # what stood before the parts, by the clock: the choice and their texts, and the end with their waits over the one without
+        L = self.loops.get(int(f["tag"])); c = L and L.get("cut")
+        if not c or set(c.get("taught", {})) != set(c["parts"]) or "stood" in c or float(f["before"]) < -1e-12: self.fail("stood tag=%s: no division whose parts were told" % f["tag"])
+        c["stood"] = (float(f["before"]), float(f["waits"]))
     def part_line(self, f):   # the end of one part, as the layer saw it
         tag, D, off, n, code = int(f["tag"]), int(f["dev"]), int(f["off"]), int(f["n"]), int(f["code"]); L = self.loops.get(tag); P = L and L.get("parts") and L["parts"].get(D); marks, least = int(f["marks"]), int(f["least"])
         if not P or P["told"] is not None or (off, n) != (P["off"], P["n"]): self.fail("part tag=%d dev=%d: no such part, or told already" % (tag, D))
@@ -525,8 +632,10 @@ class Checker:
         if (P["seen"] > 0) != bool(P["told"][3]) or float(f["took"]) < 0: self.fail("part tag=%d dev=%d: seen=%d took=%s, launched=%s queued=%s" % (tag, D, P["seen"], f["took"], f["launched"], f["queued"]))
     def refuse(self, f):   # a device that is to have a part, and has no text or no memory for it: who says so, and that it can be (what the driver answers is its own word)
         tag, D, why, by = int(f["tag"]), int(f["dev"]), f["why"], f["by"]; L = self.loops.get(tag); P = L and (L.get("parts") or {}).get(D)
-        if L is None or L["asked"] or L.get("split_over") or L.get("parts") and P is None or D not in self.by_copies(L, True): self.fail("refuse tag=%d dev=%d: it was not to have a part" % (tag, D))
-        if (why, by) not in ((("memory", "driver"), ("memory", "host"), ("budget", "plan"), ("budget", "room")) if P else (("text", "driver"), ("memory", "driver"), ("memory", "layer"), ("broken", "driver"), ("busy", "layer"), ("aside", "layer"))): self.fail("refuse tag=%d dev=%d: %s, by the %s" % (tag, D, why, by))
+        if L is None or L["asked"] and not L.get("chosen_whole") or L.get("split_over") or L.get("parts") and P is None or D not in self.by_copies(L, True): self.fail("refuse tag=%d dev=%d: it was not to have a part" % (tag, D))
+        rooms = (("memory", "driver"), ("memory", "host"), ("budget", "plan"), ("budget", "room")); texts = (("text", "driver"), ("memory", "driver"), ("memory", "layer"), ("broken", "driver"), ("busy", "layer"), ("aside", "layer"))
+        if (why, by) not in (rooms if P else texts) + (texts if L.get("chosen_whole") else ()):   # (by the model the parts are decided before their texts are asked for)
+            self.fail("refuse tag=%d dev=%d: %s, by the %s" % (tag, D, why, by))
         if P and (P["have"] or P["on"]): self.fail("refuse tag=%d dev=%d: its part had its memory" % (tag, D))
         if by == "plan" and int(f["k"]) not in self.beyonds or by == "room" and P["room"] is not False: self.fail("refuse tag=%d dev=%d: the budget had room" % (tag, D))
         if why in ("broken", "aside") and D not in self.aside: self.fail("refuse tag=%d dev=%d: %s, and it was not set aside" % (tag, D, why))
@@ -540,11 +649,11 @@ class Checker:
     def unready_rule(self, what, tag, unready, L):
         if unready != sum(1 << D for D in L.get("refused", ())): self.fail("%s tag=%d: unready=%#x, and %r have refused a part of it" % (what, tag, unready, sorted(L.get("refused", ()))))
     def divided(self, f, body):   # and of all: what is settled ends at the least iteration that is marked or belongs to a part not done, where not every part is
-        tag, least, what = int(f["tag"]), int(f["least"]), body.split(" -> ")[1]; L = self.loops.get(tag)
+        tag, least, what = int(f["tag"]), int(f["least"]), body.split(" -> ")[1]; L = self.loops.get(tag); first_ = self.bodyf[min(self.bodyf)]["offload"]
         if L is not None and L.get("parts") and what in ("again", "lost", "end") and not any(P["on"] or P["told"] for P in L["parts"].values()):   # (a part without memory, before anything was queued: divided anew without that device)
             if least: self.fail("divided tag=%d: least=%d -> %s, and nothing was queued" % (tag, least, what))
             if what == "again" and not L.get("refused_now"): self.fail("divided tag=%d: it is to be divided anew, and no part of it was refused" % tag)
-            L["parts"] = None; L["open"] = False; L["done"] = what != "again"; return
+            L["parts"] = None; L["open"] = False; L["done"] = what != "again"; L["undivided"] = first_ == 0; return
         if L is None or not L.get("parts") or any(P["told"] is None for P in L["parts"].values()): self.fail("divided tag=%d: no such division, or a part of it was not told" % tag)
         T = [(P["off"], P["told"]) for P in L["parts"].values()]; lost = any(t[0] == 3 for _, t in T); sent = any(t[3] for _, t in T)
         ends = sorted(P["seen"] for P in L["parts"].values() if P["seen"])
@@ -552,7 +661,7 @@ class Checker:
         want = "lost" if lost else "end" if sent else "next"; open_ = [o for o, t in T if t[0]] + [t[2] for _, t in T if t[1] < 0]
         due = 0 if what != "end" else -1 if not open_ else min(open_ + [t[2] for _, t in T if t[1] > 0])
         if what != want or least != due: self.fail("divided tag=%d: least=%d -> %s, the parts say %d -> %s" % (tag, least, what, due, want))
-        L["parts"] = None; L["open"] = False; L["split_over"] = True; L["home"] = set(); L["on"] = False
+        L["parts_were"] = L["parts"]; L["undivided"] = first_ == 0; L["parts"] = None; L["open"] = False; L["split_over"] = True; L["home"] = set(); L["on"] = False
         if what != "next": L["done"] = True
     @staticmethod
     def piece_of(L, D):   # what device D has of the loop: its part, or the whole
@@ -1780,6 +1889,10 @@ def check_lines(lines):
             elif ev == "loop": c.loop(f)
             elif ev == "choose": c.choose(f, body)
             elif ev == "divide": c.divide(f, body)   # (V9b)
+            elif ev == "shares": c.shares(f)   # (V8h4)
+            elif ev == "part-took": c.part_took(f)
+            elif ev == "stood": c.stood(f)
+            elif ev == "held": c.held(f)
             elif ev == "part": c.part_line(f)
             elif ev == "refuse": c.refuse(f)
             elif ev == "have": c.have(f)
