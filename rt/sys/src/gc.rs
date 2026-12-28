@@ -545,15 +545,19 @@ extern "C" fn fork_prepare() {
     while COLLECTING.load(Ordering::Relaxed) { l = ENDS.wait(l).unwrap(); }
     unsafe { FORK_GUARD = Some(l); }
 }
-extern "C" fn fork_parent() { unsafe { FORK_GUARD = None; } }
+/// (X278) The guard is taken out while the lock is held, and goes behind that.  An assignment of None lets the lock go first and
+/// writes then: another thread that forks had put its own guard there meanwhile, which was lost, and the lock stayed
+/// held for good.
+fn give_fork_guard() { let _held = unsafe { (*ptr::addr_of_mut!(FORK_GUARD)).take() }; }
+extern "C" fn fork_parent() { give_fork_guard(); }
 extern "C" fn fork_child() {
     unsafe {
         if !GC.0.is_null() {
             let me = CACHE.with(|cell| cell.get());
             (*GC.0).caches.retain(|&c| c == me);
         }
-        FORK_GUARD = None;
     }
+    give_fork_guard();
 }
 /// (X229) A collection begins (true) or has ended (false): said under the lock, and the threads that wait behind it to
 /// end are woken.

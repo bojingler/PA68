@@ -5,6 +5,11 @@ sentences, those of the days before a line, older work a line for a work package
 the message of its commit (`git show <hash>`; a subject begins with the slice's name, so `git log --grep='^X34:'`
 finds one), and what stays true is in `doc/` and `spec/`. What comes next is in `ROADMAP.md`.
 
+## 2026-12-28
+
+- **X278**: two threads of a program that fork at the same moment no longer leave the allocator locked for good: each
+  held the lock through one word that both wrote.
+
 ## 2026-12-27
 
 - **X281**: the end of a launch is seen a sixty-fourth of its length late on the average, instead of up to a half: whoever waits
@@ -19,12 +24,12 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   was cleared by the host first, which brought its pages home, and they were moved to the device again to be written over.
   Pages that lie at home go there without their contents, by one call of CUDA's driver that `pa68devices` has proven for
   the device and the driver. A freed block with a mapping of its own is kept for the next of its size.
-- **X279**: three limits of `vecdriver-check.py` on a measurement of the host are for a program that stands still, not for a
+- **X279** `c553ea7`: three limits of `vecdriver-check.py` on a measurement of the host are for a program that stands still, not for a
   busy machine: beside two whole checks the measurement took longer than its 20 seconds, and `check-vec` ended there.
-- **V8i**: the tests of what the model of devices learns from iterations that come back no longer hang on the machine's load.
+- **V8i** `02a5d1f`: the tests of what the model of devices learns from iterations that come back no longer hang on the machine's load.
   One failed beside a busy whole check: the host's first five microseconds of a loop were one fresh page, and a cheap loop looked
   a thousand times as dear.
-- **V9a**: a `DPAR FOR` loop reaches a device with shared memory (CUDA's) also where its rows are short or lie on the
+- **V9a** `c1b7a33`: a `DPAR FOR` loop reaches a device with shared memory (CUDA's) also where its rows are short or lie on the
   heap: by copies, as a device with memory of its own always had them. Before, such a loop stayed on the host whatever
   work it did. And of several devices each loop goes to the one that will have it done first, so that two tasks use two
   devices, and a second device goes on when the first fails. `VEC` storage lies with the device that computes reals
@@ -45,14 +50,14 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 - **X277a**: a session gave out a routine made in a unit of a `DPAR` or the body of a `DPAR FOR` over a value of an earlier
   input, `DPAR (BEGIN PURE PROC h = (REAL x) REAL: x + k; h END, 1)`, where a program fails with `F-scope`: the routine
   uses the value that the body holds. It is `F-scope` there now too, as it was for the body of a future.
-- **X275c**: Amendment 8 of the Foundation, the owner's text, with its list of tests. No mood of a file is a part of the state that is
+- **X275c** `80d8a4c`: Amendment 8 of the Foundation, the owner's text, with its list of tests. No mood of a file is a part of the state that is
   compared behind an event routine: one that has turned the character or the binary mood and nothing else, and yields `TRUE`,
   is the failure `F-event-not-mended` at once, as with the read and the write mood. It was called a second time before.
-- **X275b**: `map_real (a, sqrt)` is taken: the name of a standard routine that a pure routine may call stands for a `PURE PROC`
+- **X275b** `653ef0f`: `map_real (a, sqrt)` is taken: the name of a standard routine that a pure routine may call stands for a `PURE PROC`
   wherever a routine text would, with exactly the routine's own parameters and result (Foundation 6.3, Amendment 8). `sqrt` stays a
   `PROC (REAL) REAL` everywhere else, so nothing that was accepted changes. A second name, `random`, transput and a `sqrt` of the
   program's own stay `E-MODE-3`, whose message now says why. `make check-qualify` holds generated cases to a model of the rule.
-- **X275a**: a routine text is a pure one in every strong position of a `PURE PROC` mode, as the Foundation has it: in
+- **X275a** `dd65c08`: a routine text is a pure one in every strong position of a `PURE PROC` mode, as the Foundation has it: in
   parentheses, in a cast, as a part of a choice, before and behind `EXIT`, as the yield of `ASYNC` and of `DPAR FOR`, as the one
   element of a row, and beside a pure routine in a balanced operand. It was `E-MODE-3` or `E-MODE-127` there. Where a text is
   taken as it stands it stays an ordinary one: no program that was accepted changes. Two operators that need different operands made

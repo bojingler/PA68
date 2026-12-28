@@ -365,6 +365,7 @@ static void part_idle(void) {
 static _Atomic int in_map;
 static void hold_in_map(void) { atomic_store(&in_map, 1); ms_sleep(300); }
 static void *maps_big(void *a) { (void)a; pa68_gc_thread_known(); map_hook = hold_in_map; (void)pa68_gc_alloc_in(libd, (size_t)5 << 20, 1, 0); return NULL; }
+static void *forks_often(void *a) { (void)a; for (int k = 0; k < 200; k++) { pid_t p = fork(); if (p == 0) _exit(0); int st; waitpid(p, &st, 0); } return NULL; }
 static void part_fork(void) {
   static job j; gate g; owned o;
   memset(&j, 0, sizeof j); gate_init(&g); j.size = 80; j.k = 40; j.g = &g;
@@ -399,6 +400,12 @@ static void part_fork(void) {
   code = WIFEXITED(st) ? WEXITSTATUS(st) : 128 + WTERMSIG(st);
   pthread_join(a, NULL);
   CHECK(code == 0, "the child of a fork made while another thread held the allocator's lock: status %d (142: the lock was held in the child)", code);
+  /* forks of several threads at once (X278): each lets go the lock that it took itself, and none is lost */
+  fflush(stdout);
+  pid = fork();
+  if (pid == 0) { alarm(60); pthread_t t[64]; for (int k = 0; k < 64; k++) if (pthread_create(&t[k], NULL, forks_often, NULL)) _exit(1); for (int k = 0; k < 64; k++) pthread_join(t[k], NULL); _exit(0); }
+  waitpid(pid, &st, 0); code = WIFEXITED(st) ? WEXITSTATUS(st) : 128 + WTERMSIG(st);
+  CHECK(code == 0, "threads that fork at once: status %d (142: they stood still)", code);
   printf("threadend_test: fork: the child keeps the forking thread's cache alone (%lld registered before the fork), writes nothing into another's storage, and finds the lock free\n", (long long)c0.reg);
 }
 
