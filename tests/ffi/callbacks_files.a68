@@ -1,0 +1,38 @@
+COMMENT The program and the calls of a thread of the C library each make files of their own meanwhile, write and close them (X299): every
+  text is its writer's own, for a routine of the standard environment is one action to such a call (spec/foreign_interface.md 4.5).
+  Both also set event routines, format, and print to the standard output; then both write into one file, line by line COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback" PENDING 0;
+  PROC let_go = (FOREIGN h) VOID: NEST PA68 "release callback";
+  PROC (FOREIGN, INT) INT write_start = NEST C "ffitest_write_start";
+  PROC INT write_join = NEST BLOCKING C "ffitest_write_join";
+  INT served := 0, wrong := 0; INT limit = 300;
+  PROC written = (CHAR k, INT n) BOOL:
+    BEGIN STRING t; FILE f; associate (f, t); INT ended := 0; on_page_end (f, (REF FILE g) BOOL: (ended +:= 1; FALSE));
+          FOR i TO n DO put (f, k) OD; putf (f, ($ zzd, x, a $, n, k)); close (f);
+          BOOL good := UPB t = n + 5; FOR i TO n DO good := good AND (i <= UPB t | t[i] = k | FALSE) OD;
+          good AND (UPB t = n + 5 | t[n + 3] = REPR (ABS "0" + n) AND t[n + 5] = k | FALSE)
+    END;
+  FOREIGN h = durable ((INT k) INT: (served +:= 1; (written ("b", 5) | SKIP | wrong +:= 1); (k MOD 100 = 0 AND k <= limit | print (("there", newline))); k));
+  INT began = write_start (h, 20);
+  INT rounds := 0; WHILE served < limit DO (written ("a", 7) | SKIP | wrong +:= 1); rounds +:= 1 OD;
+  INT calls = write_join; let_go (h);
+  print (("wrong texts: ", whole (wrong, 0), newline));
+
+  # both write into one file: a call of put is one action, so every line is one writer's (the callbacks' begin with b) #
+  STRING both; FILE shared; associate (shared, both); INT theirs := 0, ours := 0; INT more = 300;
+  FOREIGN g = durable ((INT k) INT: (theirs +:= 1; put (shared, ("bbbbbbbb", whole (theirs, -6), "bbbbbbbb", newline)); k));
+  VOID (write_start (g, 20));
+  WHILE theirs < more DO ours +:= 1; put (shared, ("aaaaaaaa", whole (ours, -6), "aaaaaaaa", newline)) OD;
+  VOID (write_join); let_go (g); close (shared);
+  INT a_lines := 0, b_lines := 0, mixed := 0, at := 1;
+  WHILE at <= UPB both DO
+    INT end := at; WHILE (end <= UPB both | both[end] /= REPR 10 | FALSE) DO end +:= 1 OD;
+    CHAR k = both[at]; BOOL good := end - at = 22;
+    FOR i TO 8 WHILE good DO good := both[at + i - 1] = k AND both[end - i] = k OD;
+    (good AND k = "a" | a_lines +:= 1 |: good AND k = "b" | b_lines +:= 1 | mixed +:= 1); at := end + 1
+  OD;
+  print (("mixed lines: ", whole (mixed, 0), (a_lines = ours AND b_lines = theirs | ", none lost" | ", SOME LOST"), newline))
+END

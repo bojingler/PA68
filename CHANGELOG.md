@@ -7,6 +7,8 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-28
 
+- **X299**: a routine of the standard environment is one action for the calls that a C library's threads make: `print`, `open` or
+  `associate` is never interrupted by one. Two files opened by the program and by such a call could get one place in the table of files.
 - **X296**: a program no longer stands still where it releases a durable callback while a thread's call of it is on its way, and then
   waits for that thread in a call marked `BLOCKING`. Until such a call is over, rows are copied and no deadlock is told.
 - **X283a**: the compiler warns where a name of the library hides one of the program's own (`W-hidden`): a declaration outside the access

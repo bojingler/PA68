@@ -94,6 +94,11 @@ DEF
             found
       END;
     PURE PROC unit_of_routine = (INT r) INT: BEGIN INT nd = node OF routines[r]; (nd >= 1 AND nd <= nn | unit_at (tok OF nodes[nd]) | 0) END;
+    { (X299) a poll by the place of its text: in the standard environment the one that takes no callback of another thread up,
+      for a routine there is one action to them (rt/c/pa68par.c, pa_x_cancel_poll_own) }
+    [] BOOL std_units = environment_units (units, nodes, symbols);
+    PURE PROC std_node = (INT nd) BOOL: BEGIN INT un = (nd >= 1 AND nd <= nn | unit_at (tok OF nodes[nd]) | 0); (un >= 1 AND un <= UPB std_units | std_units[un] | FALSE) END;
+    PURE PROC collect_at = (INT nd) STRING: (std_node (nd) | "        call pa_x_collect_own" | "        call pa_x_collect");
     { (X183) the checks of an operation: those in force where its text stands, the unit its node lies in.  A session gives
       the checks of every unit (unit_checks: bit 1 bounds, bit 2 overflow, bit 4 the real check); an attempt emits the
       routines of its own units, but a bound of a mode declared by an earlier input is lowered where a later input applies
@@ -2340,7 +2345,7 @@ DEF
               calls; a routine that calls nothing is over soon or loops, and loops poll.  The frame is linked here and its
               slots hold the parameters or zero }
             IF makes_calls AND kind OF rt = rk_routine THEN
-              STRING no_gc = const_label; poll_flag; line (("        je ", no_gc)); line ("        call pa_x_collect"); line ((no_gc, ":"))
+              STRING no_gc = const_label; poll_flag; line (("        je ", no_gc)); line (collect_at (node OF rt)); line ((no_gc, ":"))
             FI;
             r_current := r;
             IF debugging AND kind OF rt = rk_dpar_for_body THEN
@@ -2853,7 +2858,7 @@ DEF
             STRING pfx = ".LM" + w (r) + "_" + w (h);
             { (X222) the loop's checks are its steps' own, one set for all of them: where a routine of a module compiled for
               itself under other checks was put in place among them, the loop is not packed }
-            CheckSet loop_checks = checks_at (node OF instrs[h]);
+            CheckSet loop_checks = checks_at (node OF instrs[h]); IF std_node (node OF instrs[h]) THEN why := "a loop of the standard environment" FI;   { (X299: its polls) }
             FOR k FROM h + 1 TO mo - 1 WHILE why = "" DO
               CheckSet s = checks_at (node OF instrs[k]);
               IF bounds OF s /= bounds OF loop_checks OR overflow OF s /= overflow OF loop_checks OR real OF s /= real OF loop_checks THEN why := "steps under other checks" FI
@@ -2899,7 +2904,7 @@ DEF
               { a loop whose body never allocates polls at its head: a collection another worker requests is not held up by it (R0.3) }
               IF lab_max_src[a] > i AND NOT allocates_between (i + 1, lab_max_src[a]) THEN
                 incoming := 0;
-                STRING no_gc = const_label; poll_flag; line (("        je ", no_gc)); line ("        call pa_x_collect"); line ((no_gc, ":"))
+                STRING no_gc = const_label; poll_flag; line (("        je ", no_gc)); line (collect_at (node OF instrs[i])); line ((no_gc, ":"))
               FI
       END;
     PROC op_br = (INT r, INT i) VOID:
@@ -4142,7 +4147,7 @@ DEF
             FI;
             IF may_allocate_instr (i) THEN   { a safepoint: every live value of the routine is in its slot }
               incoming := 0;
-              STRING no_gc = const_label; poll_flag; line (("        je ", no_gc)); line ("        call pa_x_collect"); line ((no_gc, ":"))
+              STRING no_gc = const_label; poll_flag; line (("        je ", no_gc)); line (collect_at (node OF in)); line ((no_gc, ":"))
             FI;
             emit_op (r, i)
       END;

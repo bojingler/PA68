@@ -292,6 +292,11 @@ void pa_x_collect(void) {
   pa_x_poll_room(); collect_with(pa_x_stop_world);
   pa_x_errno_back(kept);
 }   /* (X203b) the room on the stack first: rt/c/pa68par.c */
+extern int pa_x_stop_world_own(void);
+void pa_x_collect_own(void) {   /* (X299) a poll in the text of the standard environment: it takes no callback of another thread up */
+  extern void pa_x_poll_room(void);
+  int kept = pa_x_errno_here(); pa_x_poll_room(); collect_with(pa_x_stop_world_own); pa_x_errno_back(kept);
+}
 extern int pa_x_stop_world_quiet(void);   /* (X177f, F5: rt/c/pa68par.c) */
 void pa_x_collect_quiet(void) { collect_with(pa_x_stop_world_quiet); }   /* the layer's: no cancellation point */
 extern __thread int pa_device_thread;   /* (V7b: rt/c/pa68par.c) */

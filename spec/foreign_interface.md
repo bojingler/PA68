@@ -848,6 +848,13 @@ It runs at the main thread's next poll or wait, while the calling thread waits f
 So the memory-model obligations of Foundation §4.4.4 hold by construction: the callback's accesses interleave with the
 program's at a poll, between inseparable actions.
 
+#### A routine of the standard environment
+
+`print` or `open`, as any routine there, is one inseparable action to such a callback, except where it
+
+- calls a routine of the program's: an event routine, or a routine in a transput list or in a format;
+- waits for input.
+
 #### The call meanwhile is marked `BLOCKING`
 
 A foreign call during which other threads call back waits for an external event and is marked `BLOCKING` (§5.3). The

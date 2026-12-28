@@ -124,6 +124,13 @@ The work of a request is the adapter's inner part, `pa_cbiN`: the same call, wit
 
 It does not answer while it runs a task for a join or an `AWAIT`, nor between two inputs of a session.
 
+#### In the standard environment
+
+Nor does it at the polls in the text of the standard environment and of the runtime core (`pa_x_collect_own`,
+`pa_x_cancel_poll_own`). The table of files and the books are between two states at many of them.
+
+So `print` is one action for a callback, except where it calls a routine of the program's or waits.
+
 ### How it is told
 
 A request raises `pa_gc_pending` where the main thread can serve it. A poll that cannot lets the flag down, and it is

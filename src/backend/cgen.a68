@@ -399,6 +399,11 @@ DEF
       IF r > lowered_n THEN TRUE ELSE INT un = unit_of_r (r); (ext_unit (un) | FALSE |: linking | un = UPB units OR un = 0 | TRUE) FI;
     [] BOOL std_units = environment_units (units, nodes, symbols);
     PURE PROC std_r = (INT r) BOOL: (INT un = unit_of_r (r); un >= 1 AND un <= UPB std_units | std_units[un] | FALSE);
+    # (X299) a poll by the place of its text: in the standard environment and in the runtime core the one that takes no callback of another thread up #
+    PURE PROC poll_at = (INT nd) STRING:
+      BEGIN INT un = (nd >= 1 AND nd <= nn | unit_at (tok OF nodes[nd]) | 0);
+            (runtime_unit OR (un >= 1 AND un <= UPB std_units | std_units[un] | FALSE) | "  if (pa_gc_pending) pa_x_cancel_poll_own();" | "  if (pa_gc_pending) pa_x_cancel_poll();")
+      END;
     PROC body_node_of = (INT un) INT:
       BEGIN INT body := 0; INT c := (un >= 1 AND un <= UPB units | first OF nodes[root OF units[un]] | 0);
             WHILE c /= 0 DO IF kind OF nodes[c] = nk_module_def THEN INT head = first OF nodes[c]; body := (head = 0 | 0 | next OF nodes[head]) FI; c := next OF nodes[c] OD;
@@ -2080,7 +2085,7 @@ DEF
         recursion without a loop had none #
       BOOL makes_calls := FALSE;
       FOR i FROM first OF rt TO first OF rt + count OF rt - 1 DO IF op OF instrs[i] = io_call OR op OF instrs[i] = io_deproc THEN makes_calls := TRUE FI OD;
-      IF makes_calls AND k = rk_routine THEN line ("  if (pa_gc_pending) pa_x_cancel_poll();") FI;
+      IF makes_calls AND k = rk_routine THEN line (poll_at (node OF rt)) FI;
       COMMENT (X67, X68) every declaration of a register begins with `held (i)`: volatile for a register that the routine
         has in hand across a jump into it (`held_reg`, found by the prepass); tests/tools/held-check.py works the
         same out from the C text COMMENT
@@ -2749,7 +2754,7 @@ DEF
             line (("  if (fp->d > ", w (b), ") { int32_t k = ", w (b + 1), "; while (k <= fp->d && !fp->marks[k]) k++; if (k <= fp->d) { pa_ds_top = fp->marks[k];", own_noted, " } fp->d = ", w (b), "; }"))
           ELSE line (("  if (fp->d > ", w (b), ") { pa_ds_top = fp->marks[", w (b + 1), "]; fp->d = ", w (b), ";", own_noted, " }"))
           FI;
-          IF (a >= 0 AND a <= UPB loop_head | loop_head[a] | FALSE) THEN line ("  if (pa_gc_pending) pa_x_cancel_poll();") FI
+          IF (a >= 0 AND a <= UPB loop_head | loop_head[a] | FALSE) THEN line (poll_at (node OF in)) FI
         END;
       PROC op_br = (INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;

@@ -450,6 +450,7 @@ extern void pa_x_resume_world(void);                          /* the collection 
 extern void pa_x_pool_collect(void (*scan)(const char *from, const char *to));   /* (X158) the collector's roots in the pool: every worker's frames (scan: from a frame down to another, not included),
                                                                   data stack and task records, the queues; the futures nothing can reach are dropped or stopped */
 extern void pa_x_pool_collects(void);                          /* (X158) the program collects (native code, the session, the pool's test): the pool may ask for collections */
+extern void pa_x_cancel_poll_own(void);                       /* (X299) the same in the standard environment's own texts: no callback is taken up */
 extern void pa_x_cancel_poll(void);                           /* a cancelled child (its group's outcome fixed before its index) stops here (R0.4) */
 extern void pa_x_pool_init(void);                             /* reads PA68_WORKERS; the main thread is worker 0 */
 

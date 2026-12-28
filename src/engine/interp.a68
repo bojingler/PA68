@@ -840,9 +840,18 @@ DEF
       ESAC;
 
     # ---- scheduling ---- #
+    REF [] INT env_from = HEAP [1 : UPB units + 1] INT, env_to = HEAP [1 : UPB units + 1] INT; INT n_env := 0;   # the nodes of the units of the standard environment #
+    BEGIN [] BOOL env = environment_units (units, nodes, symbols);
+          FOR u TO UPB units DO IF env[u] THEN n_env +:= 1; env_from[n_env] := node_base OF units[u]; env_to[n_env] := node_base OF units[u] + node_count OF units[u] FI OD
+    END;
     # run a task until it is not running: done, failed, blocked or jumped out #
     PROC traced = (REF Task task) VOID:   # the line of the trace for the instruction step executes next #
       BEGIN INT pc = pc OF (stack OF task)[depth OF task]; err (whole (pc, 0) + " " + op_name[op OF instrs[pc]] + newline_char) END;
+    PROC in_the_environment = (REF Task task) BOOL:   # (X299) the instruction that comes next is of the standard environment's text: no callback of another thread is taken up there #
+      BEGIN INT nd = node OF instrs[pc OF (stack OF task)[depth OF task]]; BOOL there := FALSE;
+            FOR k TO n_env DO (nd > env_from[k] AND nd <= env_to[k] | there := TRUE) OD;
+            there
+      END;
     PROC run = (REF Task task) VOID:
       BEGIN state OF task := ts_running;
             BOOL user = (parent OF task IS REF Task (NIL)) AND NOT constituent OF task;   # (X215d) the user task serves callbacks of other threads #
@@ -850,7 +859,7 @@ DEF
             WHILE state OF task = ts_running DO
               IF trace THEN traced (task) FI; step (task);
               IF user THEN
-                IF (steps +:= 1) >= 4096 THEN steps := 0; IF state OF task = ts_running THEN serve_now (task) FI FI;
+                IF (steps +:= 1) >= 4096 THEN IF state OF task /= ts_running THEN steps := 0 ELIF NOT in_the_environment (task) THEN steps := 0; serve_now (task) FI FI;
                 IF state OF task = ts_calling THEN   # (X215d) its call is out on a thread of its own: the callbacks are served until it returns #
                   WHILE NOT call_returned (task) DO foreign_wait; serve_now (task) OD;
                   IF state OF task = ts_calling THEN state OF task := ts_running FI   # (the instruction is taken again: it takes the result) #

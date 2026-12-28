@@ -673,6 +673,8 @@ static void look(void) {
   ack();
 }
 static void cancellation_point(void) { look(); if (stops(pa_cur_task)) { abandon_open(); pa_longjmp(pa_task_jb, 2); } }   /* never in the user task: it is no child */
+void pa_x_cancel_poll_own(void) { KEEP_ERRNO; pa_x_poll_room(); cancellation_point(); }   /* (X299) in the texts of the standard environment and of the runtime core: no callback of another thread is taken up there.  Their tables and
+   books are between two states at many a poll; so a routine of theirs is one action for the callbacks, but where it calls a routine of the program's or waits (Companion F 4.5) */
 void pa_x_cancel_poll(void) { KEEP_ERRNO; pa_x_poll_room(); cb_serve_at_wait(); cancellation_point(); }   /* the C backend's poll at loop heads (no collection there); (X203b) the room first */
 /* a call of a C function that may wait (NEST BLOCKING C, spec/foreign_interface.md 5.3; F6b): only the user task makes
    one (its routine is an unqualified PROC, which no deterministic body may call), on the main thread.  For the call
@@ -732,6 +734,7 @@ static int alone_again(void) {
   pa68_gc_alone(); world_many = 0;
   return 1;
 }
+int pa_x_stop_world_own(void) { cancellation_point(); return stop_world(); }   /* (X299) likewise natively (pa_x_collect_own) */
 int pa_x_stop_world(void) { cb_serve_at_wait(); cancellation_point(); return stop_world(); }   /* (X215d) a poll of the user task serves requests of callbacks */
 int pa_x_stop_world_quiet(void) { return stop_world(); }   /* (X177f, F5) the same, no cancellation point (the layer's collections) */
 static int stop_world(void) {

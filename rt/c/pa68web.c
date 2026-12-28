@@ -25,6 +25,7 @@
 _Atomic int pa_writers = 0;        /* no C function runs beside the program here, and none calls it (a lent row is never copied for one) */
 volatile int32_t pa_watching = 0;  /* no frame is watched: an event routine of the interpreter's own text would link pa_x_event_witness, which is not here */
 void pa_x_pool_init(void) { }
+void pa_x_cancel_poll_own(void) { }
 void pa_x_cancel_poll(void) { }    /* (asked where pa_gc_pending is set, which nothing sets here: no collection, no cancellation) */
 void pa_x_block_begin(void) { }    /* a wait of the runtime's own (a read of the standard input): nobody waits beside it */
 void pa_x_block_end(void) { }
