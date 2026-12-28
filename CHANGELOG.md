@@ -7,6 +7,9 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-28
 
+- **X282a**: Amendment 9 of the Foundation, the owner's text: the clause after `ASYNC` is any enclosed clause and the whole of
+  it the body, the brackets of `DPAR` may be `BEGIN` and `END`, a unit that is rowed is in a strong position of the
+  elements' mode, and the operator of a formula is found in three steps where a position may qualify an operand.
 - **X273b**: a `DPAR FOR` of a few long iterations runs them side by side from the beginning. The first one ran alone until
   now, because the loop's creator measures it before it cuts the rest: two iterations of 0.8 s took 1.7 s on sixteen
   processors, and take 0.9 s. The same holds for a long iteration in the middle of a loop. A loop

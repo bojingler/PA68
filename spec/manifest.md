@@ -2,7 +2,7 @@
 
 **Manifest version:** 0.1 (draft).
 
-**Status:** companion to the Foundation Specification, Release 1.3.1 with its Amendments 1 to 8 (Foundation §0.2).
+**Status:** companion to the Foundation Specification, Release 1.3.1 with its Amendments 1 to 9 (Foundation §0.2).
 
 This document records every choice that the Revised Report leaves to the implementation and that the Foundation requires
 PA/68 to fix. The choices stand in sections 1 to 11.

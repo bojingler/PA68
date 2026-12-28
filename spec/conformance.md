@@ -6,7 +6,7 @@
 
 This statement says, construct by construct, what the implementation does of
 
-- the Foundation Specification (Release 1.3.1 with its Amendments 1 to 8);
+- the Foundation Specification (Release 1.3.1 with its Amendments 1 to 9);
 - the Revised Report it builds on;
 - Companion M (`spec/modules.md`);
 - Companion F (`spec/foreign_interface.md`).
