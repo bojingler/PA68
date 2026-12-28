@@ -7,6 +7,8 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-28
 
+- **X291**: a line of `check-vec` failed now and then on a busy machine: it named the first of two devices as the one that fails, and
+  which of them has the first kernel is a matter of who comes first. It asks now that one fails and the other has the loops.
 - **X290**: a line of `check-ffi` failed once in some forty runs since X273: it counts the threads that use the collector's storage,
   and did not count the one that hands out the rest of a loop.
 - **X280g**: messages and titles that were not true for every place they speak of. `E-MODE-149` no longer says where alone

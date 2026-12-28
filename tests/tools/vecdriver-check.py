@@ -61,6 +61,9 @@ ALL = ["ops", "noreal", "fail_overflow", "fail_division", "fail_sum", "fail_late
 LOST = (71, r"error F-resource-exhaustion: the device that held these values was lost")
 # (V7d) the bodies of DPAR FOR loops by their PTX: the programs whose every loop a device does, those it gives back by the flag
 B = "../bodies/"
+# (X291) of two equal devices one fails and is set aside, and the other has loops.  Which of them fails is the machine's affair: the stand-in's K-th kernel is the K-th launched on either,
+# and a task that chose the second device may launch before the one that chose the first
+ONE_FAILS = r"device cuda ([01]) [^\n]*: set aside: a computation failed on it\n(?:.*\n)*pa68 vec:   done on device cuda (?!\1)[01]: [1-9]"
 BODIES_BUDGET = ["body_marks_beside", "body_copies_beside"]   # (V9a)
 BODIES_DONE = [B + p for p in vec_check.BODIES_OK + ["body_over_min", "body_short_wrap", "body_round32", "body_rows2d", "body_rows3d", "body_rows_empty"]]
 BODIES_MARKS = [B + p for p in vec_check.MARKS]   # (V8a)
@@ -290,8 +293,8 @@ def configs_listed(lib):
         Config("two devices of one driver, one task", [B + "body_copies"] + BODIES_DONE, fake="two_devices", env=dict(vec_check.QUICK, XDG_CACHE_HOME="@FACTS:even@"),
                want={"any": [r"done on device cuda 0: [1-9]"]}, never={"any": [r"counts once", r"set aside: ", r"done on device cuda 1: "]}, paths=("native",), device=False, sched=True, counts=vec_check.TEXT_BODIES),
         Config("two devices of one driver, the library", ["ops", "tree", "rewrite"], fake="two_devices", env={"PA68_WORKERS": "4"}, want={"any": [r"offers \d+: [1-9]\d* done on a device"]}, never={"any": [r"set aside: "]}, device=False),
-        Config("two devices of one driver as on Windows, the system ends a kernel of the first", [B + "body_two_tasks"], fake="windows,two_devices,slow:1", env=dict(vec_check.QUICK, PA68_WORKERS="16", XDG_CACHE_HOME="@FACTS:even@"),
-               want={"any": [r"set aside: a computation failed on it", r"[1-9]\d* a device failed;", r"done on device cuda 1: [1-9]"]}, paths=("native",), device=False, sched=True),
+        Config("two devices of one driver as on Windows, the system ends a kernel of one", [B + "body_two_tasks"], fake="windows,two_devices,slow:1", env=dict(vec_check.QUICK, PA68_WORKERS="16", XDG_CACHE_HOME="@FACTS:even@"),
+               want={"any": [ONE_FAILS, r"bodies 20: [1-9]\d* done on a device; [1-9]\d* a device failed;\n"]}, paths=("native",), device=False, sched=True),   # (X291: and every loop but the failed ones, behind the failure too)
         # (V9a) shared memory, and rows too short for it: by copies; on the one side and the other of a device's own launch
         Config("bodies by their text, rows below min_shared", BODIES_DONE + [B + p for p in vec_check.COPIES], tune="always,min_shared=100000000", env=vec_check.QUICK, want={"any": [BODY_DONE, BODY_BUILT]},
                never={"any": QUIET}, paths=("native",), sched=True, log_want={"any": [r"^pa68 sched: on tag=\d+ dev=0 copies=1 "]}, log_never={"any": [r"^pa68 sched: on tag=\d+ dev=0 copies=0 "]}),
