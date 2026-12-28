@@ -1,0 +1,5 @@
+fail_reserved_operators.a68:4:6: error E-SYN-53: ASYNC is a reserved word of the extensions: a program that declares it is read in the Report profile (--report)
+fail_reserved_operators.a68:4:33: error E-SYN-53: DPAR is a reserved word of the extensions: a program that declares it is read in the Report profile (--report)
+fail_reserved_operators.a68:4:59: error E-SYN-53: PURE is a reserved word of the extensions: a program that declares it is read in the Report profile (--report)
+fail_reserved_operators.a68:5:11: error E-MODE-126: AWAIT of INT, which is not a future
+fail_reserved_operators.a68:5:20: error E-CAP-2: SNAPSHOT of INT, which is not a name

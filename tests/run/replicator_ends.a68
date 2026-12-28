@@ -1,0 +1,6 @@
+COMMENT replicator_ends - (X280) the largest integer as a replicator, of a collection whose repetitions the list ends, and zeros before a
+  replicator: 27 digits that say 3 COMMENT
+BEGIN
+  printf (($ 9223372036854775807 (d ",") $, 7, 8, 9)); print (new_line);
+  printf (($ 000000000000000000000000003d $, 45)); print (new_line)
+END

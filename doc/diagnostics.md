@@ -300,7 +300,7 @@ index beside the library's modules.
 | `E-MODE-136` | **a row without bounds in an actual declarer** (RR 4.6.1.j, 4.2.1.b): [what to write](diagnostics/syntax.md#e-mode-136) | modes | `tests/run/fail_declarer_bounds.a68` |
 | `E-MODE-137` | **bounds or `FLEX` in a formal declarer that is not behind `FUT`, or bounds in a virtual declarer** (RR 4.6.1.b, g, k, l): [where they may stand](diagnostics/syntax.md#e-mode-137) | modes | `tests/run/fail_declarer_bounds.a68` |
 | `E-MODE-138` | **an incestuous union**: a constituent is a name or a parameterless routine of another, or of a union of the others (RR 4.7.1.f) | modes | `tests/run/fail_union_related.a68` |
-| `E-MODE-139` | **a denotation that its mode cannot hold**: an integer or a real beyond its size, a bits denotation with more bits than its width | coercion | `tests/run/fail_denotations.a68` |
+| `E-MODE-139` | **a denotation that its mode cannot hold**: an integer or a real beyond its size, a bits denotation with more bits than its width, a replicator of a format beyond the integers | coercion | `tests/run/fail_denotations.a68` |
 | `E-MODE-140` | **a digit of a bits denotation beyond its radix** | coercion | `tests/run/fail_denotations.a68` |
 | `E-MODE-141` | **a declaration of a standard mode indication, such as `STRING` or `COMPL`** (`MODE STRING = ...`; RR 4.2.1.b) | modes | `tests/run/fail_not_produced.a68` |
 | `E-MODE-142` | **a brief choice clause whose `\|:` continues it as a clause of another kind** (RR 3.4.1) | coercion | `tests/run/fail_brief_choice.a68` |
@@ -310,6 +310,7 @@ index beside the library's modules.
 | `E-MODE-146` | **the mode of an identifier declared without a declarer depends on itself**: its unit needs the mode that the declaration would give (`PROC f = g; PROC g = f`) | coercion | `tests/run/fail_mode_cycle.a68` |
 | `E-MODE-147` | **the source of a declaration without a declarer that is no routine, or no routine text where one is needed** (RR 4.4.1.b, d, f; 4.5.1.c): [cases](diagnostics/syntax.md#e-mode-147) | coercion | `tests/run/fail_proc_source.a68` |
 | `E-MODE-148` | **a value, or values that stand together, too large for an engine to lay out** (spec/manifest.md section 10): [which](diagnostics/syntax.md#e-mode-148) | lowering, native emitter | `tests/run/fail_large_values.a68` |
+| `E-MODE-149` | **`VOID`, or an indication for it, where a mode is required** (RR 1.2.1.A, R): [where it may stand](diagnostics/syntax.md#e-mode-149) | modes | `tests/run/fail_void_mode.a68` |
 
 ## The deterministic extensions (`E-CAP`, `E-EFF`, `E-PURE`)
 

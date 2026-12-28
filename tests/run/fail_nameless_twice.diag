@@ -1,0 +1,10 @@
+fail_nameless_twice.a68:4:16: error E-SYN-21: module indication expected
+fail_nameless_twice.a68:4:48: error E-SYN-21: module indication expected
+fail_nameless_twice.a68:5:33: error E-SYN-18: identifier expected in declaration
+fail_nameless_twice.a68:5:47: error E-SYN-18: identifier expected in declaration
+fail_nameless_twice.a68:6:33: error E-SYN-18: identifier expected in declaration
+fail_nameless_twice.a68:6:60: error E-SYN-18: identifier expected in declaration
+fail_nameless_twice.a68:7:36: error E-SYN-21: module indication expected
+fail_nameless_twice.a68:7:68: error E-SYN-21: module indication expected
+fail_nameless_twice.a68:9:32: error E-SYN-53: AWAIT is a reserved word of the extensions: a program that declares it is read in the Report profile (--report)
+fail_nameless_twice.a68:9:63: error E-SYN-53: AWAIT is a reserved word of the extensions: a program that declares it is read in the Report profile (--report)

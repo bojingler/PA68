@@ -1,0 +1,9 @@
+COMMENT void_indication - (X280) an indication for VOID where VOID may stand (RR 4.6.1.p, q, s; 5.4.1.1.b; 5.5.1.1.a; 3.4.1.j): the yield
+  of a routine, a cast, a constituent of a union and its specification COMMENT
+BEGIN
+  MODE Nothing = VOID, Again = Nothing, Maybe = UNION (Nothing, INT);
+  INT i := 1;
+  PROC Nothing p = Nothing: i +:= 1; PROC q = (INT k) Again: i +:= k; p; q (2); Nothing (i +:= 10);
+  PROC show = (Maybe m) Again: CASE m IN (Nothing): print (("nothing", new_line)), (INT k): print ((whole (k, 0), new_line)) ESAC;
+  show (i); show (EMPTY); Maybe v := i; v := EMPTY; show (v)
+END

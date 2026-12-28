@@ -1370,7 +1370,7 @@ DEF
       IF canon OF modes[m] = m THEN INT k = kind OF modes[m]; IF k = mk_struct OR k = mk_union THEN line (("typedef struct s", w (m), " s", w (m), ";")) FI FI
     OD;
     [1 : nm] INT defined; FOR m TO nm DO defined[m] := 0 OD;
-    REF [] STRING symr = HEAP [1 : UPB symbols] STRING := symbols;   # a name for the speller of modes: a value is copied whole at every call (X79) #
+    REF [] STRING symr = HEAP [LWB symbols : UPB symbols] STRING := symbols;   # a name for the speller of modes: a value is copied whole at every call (X79) #
     PROC define_type = (INT m0) VOID:   { (a structure is defined as the deflexed one, which ctype names: X128) }
       BEGIN INT m = (kd (m0) = mk_struct | cm (deflexed_mode (m0)) | cm (m0));
             IF m > 0 THEN

@@ -1,0 +1,12 @@
+COMMENT fail_replicator_large - (X280) a replicator in a format text is an integral denotation (RR 10.3.4.1.1.h, 8.1.1), and one beyond the
+  integers is E-MODE-139 as anywhere: 18446744073709551619 was read as 3 and 9223372036854775808 as a negative number.  Before
+  a frame, a literal, an alignment, a collection, inside a dynamic replicator and a radix's frame; two in one text, and in the alternatives of a choice, where it is told once; and
+  beside them the largest integer and a small one with zeros before it, which stand COMMENT
+BEGIN
+  printf (($ 18446744073709551619d $, 7));
+  printf (($ d, 9223372036854775808 "x", 2d, 99999999999999999999x d, 0009223372036854775808 (2a) $, 7));
+  printf (($ 99 999 999 999 999 999 999 z d $, 7)); printf (($ n (printf ($ 9999999999999999999k $); 2) d $, 7));
+  printf (($ 16r 9999999999999999999d $, 16rff));
+  INT k = 3; printf (((k = 3 | $ 99999999999999999999d $ | $ d $), 7)); FORMAT f = (k = 4 | $ d $ |: k = 5 | $ 2d $ | $ 88888888888888888888d $);
+  printf (($ 9223372036854775807 (d), 00000000000000000000000000002d $, 7, 16))
+END

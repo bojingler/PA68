@@ -1099,11 +1099,13 @@ DEF
             OD;
             r
       END;
+    PROC largest_int = (INT size) STRING:
+      (size <= -3 | "127" |: size = -2 | "32767" |: size = -1 | "2147483647" |: size = 0 | "9223372036854775807" | "170141183460469231731687303715884105727");
+    PROC int_beyond = (STRING d, STRING most) BOOL:   # d: significant digits #
+      (UPB d /= UPB most | UPB d > UPB most | digits_compare (d, most, UPB most) > 0);
     PROC check_int_den = (INT n, INT m) VOID:
-      BEGIN STRING s = den_text (n); STRING d = significant (s, LWB s, UPB s); INT size = aux OF nodes[n];
-            STRING most = (size <= -3 | "127" |: size = -2 | "32767" |: size = -1 | "2147483647" |: size = 0 | "9223372036854775807"
-                           | "170141183460469231731687303715884105727");
-            IF (UPB d /= UPB most | UPB d > UPB most | digits_compare (d, most, UPB most) > 0) THEN
+      BEGIN STRING s = den_text (n); STRING d = significant (s, LWB s, UPB s); STRING most = largest_int (aux OF nodes[n]);
+            IF int_beyond (d, most) THEN
               error (n, "E-MODE-139", "the denotation is too large for " + sp (m) + ": the largest is " + most)
             FI
       END;
@@ -1549,6 +1551,14 @@ DEF
                   pattern is a meek FORMAT clause (RR 10.3.4.1.1.h, 10.3.4.9.1.a, 10.3.4.10.1.b) COMMENT
                 INT m = (aux OF nodes[c] = 3 | format_mode | int_mode);
                 INT u := first OF nodes[c]; WHILE u /= 0 DO VOID (unit (u, meek, m)); u := next OF nodes[u] OD
+              ELIF aux OF nodes[c] = tk_fmt_digits THEN   # (X280b) #
+                COMMENT a replicator is a fixed point numeral (RR 10.3.4.1.1.h), whose intrinsic value is an integer (8.1.1.2) and is held
+                  as an INT (10.3.4.1.2.c): one beyond the integers was read wrapped by the compiled engines.  A radix, the other
+                  numeral of a format, is 2, 4, 8 or 16 by the parser's word COMMENT
+                STRING s = den_text (c); STRING d = significant (s, LWB s, UPB s);
+                IF int_beyond (d, largest_int (0)) THEN
+                  error (c, "E-MODE-139", "the replicator is too large: the largest integer is " + largest_int (0) + " (RR 10.3.4.1.1.h, 8.1.1)")
+                FI
               FI;
               c := next OF nodes[c]
             OD

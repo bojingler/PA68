@@ -1039,6 +1039,32 @@ DEF
       FI
     OD;
     FOR m TO nm DO FOR c FROM first OF modes[m] TO first OF modes[m] + nkids (m) - 1 DO kids[c] := resolve (t, kids[c]) OD OD;
+    COMMENT (X280b) VOID is no mode: MOID produces it, and MODE does not (RR 1.2.1.A, R).  It stands where the syntax has MOID: the
+      yield of a routine (4.6.1.p), a cast (5.5.1.1.a), a constituent of a union (4.6.1.s to u), a specification without
+      an identifier (3.4.1.k), and the declarer of a mode declaration (4.2.1.b).  What a name refers to, a field, the
+      elements of a row, a parameter, a variable, an identity, a generator and a specification with an identifier are of
+      a MODE (4.6.1.c, e, h, r; 4.4.1.a, e; 5.2.3.1; 3.4.1.j).  Such a VOID was taken, spelled or through an indication,
+      and what became of the program was another thing on every engine.  FUT VOID is E-EFF-8, below.  Not said behind an
+      error of the parser, as the bounds above COMMENT
+    INT told_void := 0;   # (the declarer of joined definitions is told once) #
+    PROC mode_due = (INT d, BOOL parameter) VOID:   # d: a declarer where a mode is required #
+      IF (d < 1 OR d = told_void | FALSE |: mode_of_node[d] < 1 | FALSE | kind OF modes[resolve (t, mode_of_node[d])] = mk_void) THEN
+        told_void := d;
+        error (d, "E-MODE-149", (kind OF nodes[d] = nk_d_indicant | "the indication " + symbols[sym OF nodes[d]] + " is VOID and stands" | "VOID stands")
+                                + " where a mode is required: VOID is no mode, and is written for the yield of a routine, in a cast and in a union alone (RR 1.2.1.A, R; 4.6.1)"
+                                + (parameter | "; a routine without parameters is written without them, as PROC INT" | ""))
+      FI;
+    PROC last_of = (INT n) INT: BEGIN INT c := first OF nodes[n]; WHILE (c = 0 | FALSE | next OF nodes[c] /= 0) DO c := next OF nodes[c] OD; c END;
+    FOR q TO (tree_whole | nn | 0) DO
+      INT k = kind OF nodes[q]; INT c = first OF nodes[q];
+      IF k = nk_d_ref OR k = nk_d_field OR k = nk_generator THEN mode_due (c, FALSE)
+      ELIF k = nk_param THEN mode_due (c, TRUE)
+      ELIF k = nk_conf_alt THEN (sym OF nodes[q] > 0 | mode_due (c, FALSE))
+      ELIF k = nk_variable_decl OR k = nk_identity_decl THEN mode_due ((c = 0 | 0 | next OF nodes[c]), FALSE)
+      ELIF k = nk_d_row THEN mode_due (last_of (q), FALSE)
+      ELIF k = nk_d_proc THEN INT p := c; FOR i TO aux OF nodes[q] DO mode_due (p, TRUE); p := next OF nodes[p] OD
+      FI
+    OD;
     COMMENT (X264) the constituents of a union are a set (RR 4.6.1): one that comes through several unions is taken once, and
       every union is flattened once.  Eighteen modes, each the union of all before it, had 2 ** 17 constituents.  A union
       that is being flattened is left as a constituent, and stays one for whoever holds it: it lies on a cycle of

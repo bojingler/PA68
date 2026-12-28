@@ -230,7 +230,7 @@ DEF
               INT bigger = (eras_cap = 0 | 4 | 2 * eras_cap); REF [] Era more = HEAP [1 : bigger] Era;
               FOR k TO neras DO more[k] := eras[k] OD; eras := more; eras_cap := bigger
             FI;
-            eras[neras +:= 1] := (t, HEAP [1 : UPB symbols] STRING := symbols, HEAP [1 : 0] INT, 0); neras
+            eras[neras +:= 1] := (t, HEAP [LWB symbols : UPB symbols] STRING := symbols, HEAP [1 : 0] INT, 0); neras
       END;
     COMMENT the mode of a united value in this run's table: its own number where this run made it, else the mode of this
       table that is the mode of the run's table that made it (the two compared as RR 7.3 compares modes: alike).  0 where

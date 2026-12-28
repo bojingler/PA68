@@ -293,7 +293,7 @@ DEF
                         INT x := first OF nodes[g];
                         WHILE x /= 0 AND NOT reached DO
                           IF x = d THEN reached := TRUE
-                          ELIF kind OF nodes[x] = nk_module_def AND sym OF nodes[x] = sym OF nodes[d] THEN found := TRUE
+                          ELIF kind OF nodes[x] = nk_module_def AND sym OF nodes[x] = sym OF nodes[d] AND sym OF nodes[d] > 0 THEN found := TRUE
                           FI;
                           x := next OF nodes[x]
                         OD
@@ -430,7 +430,7 @@ DEF
               IF stack[q] = d THEN have := TRUE
               ELIF NOT said THEN
                 Decl od = decls[stack[q]];
-                IF sym OF od = sym OF nd THEN
+                IF sym OF od = sym OF nd AND sym OF nd > 0 THEN   # (X280b: of two that the parser found no word for nothing is known) #
                   IF kind OF nd /= dk_operator AND kind OF od /= dk_operator THEN
                     error (at, "E-MOD-3", symbols[sym OF nd] + " is revealed by two modules of one revelation"); said := TRUE
                   ELIF (kind OF nd = dk_operator AND kind OF od = dk_operator | operators_related (mode OF od, mode OF nd) | FALSE) THEN
@@ -512,7 +512,9 @@ DEF
       # visible operator declarations with this symbol, innermost first #
       BEGIN INT sy = sym OF nodes[n]; cand_first[n] := ncand + 1; INT n_cands := 0;
             INT at := depth;   # the depth of the range the stack position q lies in #
-            INT q := sym_top[sy];   # (X173e) the declarations of sy, innermost first #
+            # (X173e) the declarations of sy, innermost first; (X280b) none of a word without a symbol: AWAIT and SNAPSHOT are no operators
+              a program declares, and a reserved word declared as one (E-SYN-53) has no symbol either #
+            INT q := (sy = 0 | 0 | sym_top[sy]);
             WHILE q /= 0 DO
               WHILE (at > 1 | range_mark[at] >= q | FALSE) DO at -:= 1 OD;
               Decl d = decls[stack[q]];

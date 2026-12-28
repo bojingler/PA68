@@ -1087,7 +1087,7 @@ DEF
     { ---- mode descriptors (rt/c/pa68desc.h) in .rodata: one per canonical mode ---- }
     { a name for the speller of modes: the row as a value is copied whole, strings and all, at every call under the bootstrap
       compiler (X79: 167 MB for the 686 modes of a small program) }
-    REF [] STRING symr = HEAP [1 : UPB symbols] STRING := symbols;
+    REF [] STRING symr = HEAP [LWB symbols : UPB symbols] STRING := symbols;
     { (X78) the routines the program needs (needed_routines in IR).  Another gets no body: its name stands before two
       instructions that report the failure `implementation` at the routine's place, since a routine value is made of every
       declared routine where its declaration is elaborated.  In a session every routine is needed (and under --runtime,

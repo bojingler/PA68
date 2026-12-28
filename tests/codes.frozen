@@ -249,5 +249,6 @@ E-MOD-23         told      -   linked units whose records disagree on the manife
 E-RT-2           told      -   a C function that ends the process by a signal
 E-MODE-148       told      -   a value, or values that stand together, too large for an engine to lay out
 E-SYN-100        told      -   units separated by commas where a series is due
+E-MODE-149       told      -   `VOID`, or an indication for it, where a mode is required
 change E-MODE-5 told
 end

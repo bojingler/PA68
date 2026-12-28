@@ -15,7 +15,7 @@ BEGIN
           [] STRING symbols = symbols OF p; [] Node nodes = nodes OF p; [] TOKEN toks = tokens OF p;
           [] Decl decls = decls OF r; [] INT binding = binding_of_node OF r;
           INT user_base = node_base OF (units OF p)[np + 1];
-          REF [] STRING symr = HEAP [1 : UPB symbols] STRING := symbols;   # a name for the speller: a value would be copied at every identifier #
+          REF [] STRING symr = HEAP [LWB symbols : UPB symbols] STRING := symbols;   # a name for the speller: a value would be copied at every identifier #
           INT bound := 0;
           PROC pos = (INT node) STRING: BEGIN TOKEN tt = toks[tok OF nodes[node]]; whole (line OF tt, 0) + ":" + whole (column OF tt, 0) END;
           PROC operator_text = (INT node) STRING:   # (X108) an operator by its symbol; AWAIT and SNAPSHOT are reserved words and have none #

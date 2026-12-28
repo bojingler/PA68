@@ -1,0 +1,6 @@
+COMMENT fail_reserved_operators - (X280) two operators that are reserved words of the extensions (E-SYN-53) have no symbol behind the
+  parser, and a formula of AWAIT, SNAPSHOT or another word beside them ended the front end with a subscript out of range COMMENT
+BEGIN
+  OP ASYNC = (INT a) INT: a; OP DPAR = (INT a) INT: a; OP PURE = (INT a, b) INT: a;
+  print ((AWAIT 1, SNAPSHOT 2))
+END

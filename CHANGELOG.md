@@ -7,6 +7,11 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-28
 
+- **X280b**: `VOID` where a mode is required is refused (`E-MODE-149`): a variable, a field, an element or a parameter
+  of `VOID`, also through an indication for it. A replicator beyond the integers is refused (`E-MODE-139`); it was cut
+  to its low bits, `$ 18446744073709551619d $` read as `$ 3d $`. And the front end no longer aborts where a pass
+  compared two things without a word: two operators declared under reserved words beside an `AWAIT`, two modules or two
+  publicized declarations whose names are missing. What has no word has a spelling for the messages now.
 - **X280a**: a `DPAR` where a matrix is required builds it: `[, ] INT m = DPAR ((1, 2), (3, 4))` was taken and gave
   wrong values, other ones on every engine. The rows of the units are composed as those of a display are, with its check
   of their bounds. `DPAR FOR`, which yields a row of one dimension by the specification, is refused there (`E-EFF-7`).

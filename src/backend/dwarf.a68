@@ -676,7 +676,7 @@ DEF
                              PROC ([] STRING) VOID line) VOID:
   BEGIN
     [] Unit units = units OF p; [] Node nodes = nodes OF p; [] TOKEN toks = tokens OF p; [] Routine routines = routines OF u;
-    REF [] STRING symbols = HEAP [1 : UPB symbols OF p] STRING := symbols OF p;
+    REF [] STRING symbols = HEAP [LWB symbols OF p : UPB symbols OF p] STRING := symbols OF p;
     INT nr = UPB routines, nn = UPB nodes, nu = UPB units, nm = nm OF t, lowered = lowered OF u;
     PROC w = (INT i) STRING: whole (i, 0);
     PROC name_line = (STRING s) VOID: line (("        .string ", REPR 34, quoted (s), REPR 34));

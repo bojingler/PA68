@@ -63,7 +63,7 @@ DEF
           # (names for the dumper, made once: a value parameter is copied whole at every call of a program of the bootstrap compiler) #
           REF [] Instr instr_name = HEAP [1 : UPB instrs OF u] Instr := instrs OF u;
           REF [] INT extra_name = HEAP [1 : UPB extra OF u] INT := extra OF u;
-          REF [] STRING symr = HEAP [1 : UPB symbols OF p] STRING := symbols OF p;
+          REF [] STRING symr = HEAP [LWB symbols OF p : UPB symbols OF p] STRING := symbols OF p;
           INT user_base = (nu >= 1 | node_base OF units[nu] | 0);
           [] BOOL show = shown_routines (instr_name, routines, lowered, user_base, all);
 

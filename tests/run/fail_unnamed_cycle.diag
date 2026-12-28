@@ -8,6 +8,4 @@ fail_unnamed_cycle.a68:6:1: error E-SYN-10: expected ) but found eof
 fail_unnamed_cycle.a68:4:23: error E-ID-2: identifier q is not declared
 fail_unnamed_cycle.a68:5:19: error E-ID-2: identifier r is not declared
 fail_unnamed_cycle.a68:5:45: error E-ID-2: identifier r is not declared
-fail_unnamed_cycle.a68:4:4: error E-MODE-146: the mode of a declaration depends on itself: declared without a declarer, its unit needs the mode it would give (write the declarer)
-fail_unnamed_cycle.a68:5:66: error E-MODE-126: AWAIT of INT, which is not a future
 fail_unnamed_cycle.a68:5:66: error E-MODE-126: AWAIT of INT, which is not a future

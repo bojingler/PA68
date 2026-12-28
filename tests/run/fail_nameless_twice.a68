@@ -1,0 +1,10 @@
+COMMENT fail_nameless_twice - (X280) what stands without its word is no second declaration of another that does: the parser says what is missing, and no
+  pass behind it compares the two.  The front end ended there with a subscript out of range COMMENT
+BEGIN
+  BEGIN MODULE = DEF PUB INT k = 1 FED; MODULE = DEF PUB INT k = 2 FED; SKIP END;
+  BEGIN MODULE AA = DEF PUB INT := 2; PUB INT := 3 FED; ACCESS AA (SKIP) END;
+  BEGIN MODULE BB = DEF PUB INT := 2 FED, CC = DEF PUB INT := 3 FED; ACCESS BB, CC (SKIP) END;
+  BEGIN MODULE DD = DEF PUB MODULE = DEF INT k = 1 FED; PUB MODULE = DEF INT k = 1 FED; SKIP FED; ACCESS DD (SKIP) END;
+  { a word of the language that is declared as an operator has no symbol either }
+  BEGIN MODULE EE = DEF PUB OP AWAIT = (INT a) INT: a; PUB OP AWAIT = (INT a) INT: a + 1 FED; ACCESS EE (SKIP) END
+END

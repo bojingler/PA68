@@ -1469,7 +1469,11 @@ DEF
       linked_files := kept_files; linked_modules := kept_names
     FI;
     [1 : n] Unit units;
-    [] STRING symbols = symbol_table;   # the final table: symbol indices are stable, so every unit may use it #
+    COMMENT the final table: symbol indices are stable, so every unit may use it.  (X280b) What the parser found no word for has the
+      symbol 0, and that one is in the table too, for the messages of the passes behind the parser.  Six times one of them
+      had ended the front end there, with a subscript out of range COMMENT
+    [] STRING symbols =   # (a value: the units are read in parallel) #
+      BEGIN INT n = UPB symbol_table; [0 : n] STRING s; s[0] := "(no word)"; FOR q TO n DO s[q] := symbol_table[q] OD; s END;
     COMMENT skeleton and parse are pure and the units are independent once lexed: they go in parallel.  A unit's parse knows the
       bold words (mode indications, operators, priorities) it may apply of other units (Companion M 3.2, 3.5, 4.2):
       what the modules of its revelations reveal, in the range each revelation opens; of the standard environment what

@@ -1,0 +1,22 @@
+COMMENT fail_void_mode - (X280) VOID is no mode (RR 1.2.1.A, R: MOID is MODE or 'void') and is refused where the Report asks for a declarer of
+  one: a variable, a constant, a name, the elements of a row, the fields of a structure, the parameters of a routine and of its plan, the
+  operands of an operator, a generator, the identifier of a specification; written as VOID or as an indication for it, by any
+  number of steps.  The last lines have the places where it stands: the yield of a routine, a cast, a union, a specification
+  without an identifier COMMENT
+BEGIN
+  MODE Nothing = VOID, Again = Nothing;
+  Nothing first; INT i := 1; Again second = SKIP; REF Nothing third = NIL;
+  [1 : 3] Nothing row; REF [] Nothing names = NIL; FLEX [1 : 0] Again flexed;
+  STRUCT (INT a, VOID b, INT c) middle; STRUCT (Nothing a, b, INT c) heads; MODE Tail = STRUCT (INT a, Again b);
+  PROC with = (INT a, Nothing b) INT: 1; PROC (VOID) INT plan = SKIP; PROC (INT, Again, INT) VOID inner = SKIP; PROC taking = (PROC (Nothing) INT p) INT: 1;
+  OP HASH = (Again a) INT: 1; OP (INT, VOID) INT HASH = SKIP;
+  HEAP VOID; REF Nothing (NIL); VOID (LOC Again);
+  UNION (INT, VOID) u := EMPTY;
+  CASE u IN (INT k): SKIP, (Nothing n): SKIP ESAC; CASE u IN (VOID n): SKIP, (INT): SKIP ESAC;
+  UNION (REF VOID, INT) u_of_names;
+
+  PROC Nothing p = Nothing: i +:= 1; PROC q = (INT k) Again: i +:= k; p; q (2); Nothing (i +:= 1); VOID (3);
+  UNION (Nothing, INT) v := EMPTY; v := 3; CASE v IN (Nothing): SKIP, (INT k): i := k ESAC; CASE v IN (VOID): SKIP OUT SKIP ESAC;
+  OP TWICE = (REF INT k) Again: k *:= 2; TWICE i;
+  print (i)
+END

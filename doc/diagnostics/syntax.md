@@ -378,6 +378,25 @@ Write the mode out: `PROC (INT) INT f := twice`.
 - So is a variable that holds a routine: `PROC w = v`, where `v` is a procedure variable.
 - It is not told behind an error of the parser or of the mode pass.
 
+### `E-MODE-149`
+
+`VOID` is no mode (RR 1.2.1.R). It is written for
+
+- the yield of a routine or an operator: `PROC VOID`, `(INT n) VOID: ...`;
+- a cast: `VOID (...)`;
+- a constituent of a union, and its specification without an identifier: `(VOID): ...`.
+
+An indication declared for it, as in `MODE NOTHING = VOID`, may stand in the same places.
+
+```algol68 refused E-MODE-149
+BEGIN
+  PROC (VOID) INT next = INT: 3;
+  print ((whole (next, 0), newline))
+END
+```
+
+A routine without parameters is written without them: `PROC INT next`.
+
 ### `E-MODE-148`
 
 The limit is 2^31 - 16 bytes. [The manifest](../../spec/manifest.md#values-of-two-gibibytes) says what is counted and

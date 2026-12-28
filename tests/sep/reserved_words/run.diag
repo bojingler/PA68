@@ -18,4 +18,5 @@ status 3
 -- its interface with words reserved since, applied
 older.a68:3:12: error E-SYN-53: VEC is a reserved word of the extensions: a program that declares it is read in the Report profile (--report)
 older.a68:4:10: error E-SYN-53: AWAIT is a reserved word of the extensions: a program that declares it is read in the Report profile (--report)
+applied.a68:1:35: error E-MODE-126: AWAIT of INT, which is not a future
 status 3
