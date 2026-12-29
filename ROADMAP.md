@@ -2,7 +2,7 @@
 
 *ALGOL 68 is dead. And we have killed it, with our compilers that were never finished.*
 
-What comes next, and by what the releases are reached (last update 2026-12-26). What has landed is in
+What comes next, and by what the releases are reached (last update 2026-12-28). What has landed is in
 `CHANGELOG.md`, the long account of each change in its commit message. The normative basis is the Foundation
 Specification in `spec/`; the implementation documents are in `doc/`; the checks that gate every commit are in
 `doc/validation.md`. Every open item begins with the release it belongs to.
@@ -99,8 +99,9 @@ decision D105).
 - [0.6.0] The verification of a device tries every operation that a loop's body can have, by loops that the compiler
   wrote. Now it tries of these the square roots, the roundings, and a product and a sum of `SHORT REAL` (`spec/vec.md`,
   "What nobody has tried"); a product and a sum of `REAL` rounded at once are found by nothing.
-- [0.6.0] V8: the precision of every mode on devices: `**` and the correctly rounded functions, FP8 and FP4. (The host
-  computes the iterations a device marks, and those alone.)
+- [0.6.0] V8: the precision of every mode on devices: `**` and the correctly rounded functions. (The host computes the
+  iterations a device marks, and those alone.)
+- [Beta 1] FP8 and FP4 on devices. Until then the host computes the loops that use them.
 - [Beta 2] One shared memory over several devices of a library, with read copies, moves and eviction across devices (the
   scheduler's part, D90): it needs a machine with several cards of which the host may touch managed memory while a kernel
   runs.  Then sums and maps divided among devices, and rows larger than one budget.
