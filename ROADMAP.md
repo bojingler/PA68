@@ -362,7 +362,8 @@ One to three lines each, what is open and where its details are. What has been d
   the pool's walks at many workers, the heap's memory, the collector's domains, a start, the library's vector kernels,
   a routine not known at the call, the text routines.
 - [later] `ARG` of a `LONG COMPL` and `**` of two long reals work with 400 bits for every operand: milliseconds a call, and
-  through C storage that nothing gives back.
+  through C storage that nothing gives back. So do `long exp` beyond 709 in amount, `long ln` and `long log` of what no `REAL`
+  holds.
 
 ### Bootstrap stage
 

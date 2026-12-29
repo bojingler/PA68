@@ -7,6 +7,10 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-28
 
+- **X309**: three more faults of the elementary functions, each for few operands, in every release since 0.1.0. `long exp` of the 1024 values next to -2^-65 and `long cos` of the 512
+  next to 2^-32, either sign, were 1 where the value before 1 is right. `1 - 2^-53`, the `REAL` next below 1, to a power between 4.6e18 and 6.7e18 in amount was 0 or an overflow
+  where an ordinary number is right. -1 to a power beyond 4.6e18, which is 1, was 0 or an overflow, for a `SHORT REAL` too. `long ln`, `long log` and `long arctan` of very large
+  arguments are fast now.
 - **X306**: elementary functions that were wrong for ordinary operands are correctly rounded now. By one unit in the last
   place: `arccos` of a `REAL` for 12 in 100 operands, `arcsin` above 1/2 in amount for 9 in 100, `arctan` and `tan` of about
   1e-8 for 18 in 100. By far more: `long ln` and `long log` close to 1, up to 1020 units; `long sin`, `long cos` and

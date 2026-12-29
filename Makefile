@@ -755,7 +755,8 @@ check-fp: runtime $(S0)/pa68run
 > python3 tests/tools/middles-check.py --engine "native=$(S0)/pa68nrun --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" --again 200 --seconds 5
 > python3 tests/tools/middles-check.py --engine "C=$(S0)/pa68crun --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68"
 > python3 tests/tools/middles-check.py --engine "interpreter=$(S0)/pa68run --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" --formats 24,53
-# (X306) how far the functions' own values lie from the true ones before they are rounded, against what the rounding test trusts, path by path; check-math has it at length
+# (X306) how far the functions' own values lie from the true ones before they are rounded, against what the rounding test trusts, path by path; (X309) the rounding tests
+# themselves on made pairs of words, and every shortcut at the head of a function at its border; check-math has it at length
 > python3 tests/tools/mathbound-check.py --engine $(S0)/pa68nrun --count 50 --slow 2
 # the extension libraries (doc/libraries.md) and the modules found by their names (X22, spec/modules.md 6): the library
 # tests name no library file; tests/mod has modules beside a program, in a directory of -I and of PA68_LIB, a Markdown

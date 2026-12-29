@@ -140,6 +140,16 @@ Two things are easily taken for exact and are not:
 - `1 + x` and, for an `x` below 1/2, `1 - x`; they stand as two words;
 - a value whose low word falls below the least real.
 
+#### The tests and the shortcuts
+
+The rounding test itself is tried on pairs of words made around the middles of each format, around its powers of two on
+either side, and at the ends of its range.
+
+Below a power of two the neighbours are half as far apart as above it, and the test has half the margin there.
+
+A function has shortcuts at its head: `x` itself for a tiny `x`, 1, an overflow or a zero by the signs alone. Each is tried at
+its very border, with the values on either side.
+
 ### What no approximation can round
 
 A value in the middle between two neighbouring reals goes to the even one. An approximation, however close, falls to one
@@ -166,8 +176,10 @@ The two smallest sizes take the binary64 result. For them that is the same, as t
 
 ### The x87 format
 
-- The argument is split exactly into two binary64 words. The fast path serves the high word, and the function's
-  derivative corrects for the low one.
+- The argument is split exactly into two binary64 words. How the low one comes in is each function's own: `exp` multiplies
+  by its exponential, `sin`, `cos` and `tan` turn the reduced argument by it.
+- The logarithms add `ln (1 + lo / hi)`. `arccos`, and `arcsin` beyond 1/2, take both words into `1 - x` and `1 + x`.
+  `arctan`, and `arcsin` up to 1/2, correct by the derivative.
 - The rounding test is taken against the format's own boundaries.
 - A very small result always takes the slow path, because the low word cannot carry its bits.
 
@@ -381,7 +393,7 @@ The programs are `tests/fp/binary64.a68`, `binary32.a68`, `extended.a68` and `co
 | Check | What it holds |
 |---|---|
 | `make check-math` | the functions against MPFR (`tests/tools/math-check.py`, `tests/math/oracle.c`): random, special and boundary arguments, signed zeros, both paths, three formats |
-| `tests/tools/mathbound-check.py`, in `make check-fp`, at length in `make check-math` | every path's value before it is rounded, against the bound the rounding test uses; the results with it |
+| `tests/tools/mathbound-check.py`, in `make check-fp`, at length in `make check-math` | every path's value before it is rounded, against the bound the rounding test uses; the results with it; the rounding tests themselves; every shortcut at its border |
 | `tests/fp/worst_real.a68`, `worst_long.a68`, in `make check-fp` | operands next to the functions' zeros, the ends of their ranges and branches, and multiples of pi / 2, with the bits of their right results |
 | `tests/math/multiples.c`, in `make check-math` | `sin`, `cos` and `tan` next to every multiple of pi / 2 as far as the fast path goes |
 | `tests/tools/middles-check.py`, in `make check-fp` | powers and arctangents made to lie in a middle or beside it, worked out in integers; every argument of a `SHORT REAL` that rounding twice would get wrong; what an exact power costs |

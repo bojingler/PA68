@@ -207,7 +207,7 @@ DEF
     BEGIN TREAL l = lo OF a; Dd f = dd_add (dd_of (one), dd_add (dd_of (l), dd_of (l * l * half + l * l * l / treal_of_int (6))));
           dd_mul (exp_dd (hi OF a), f) END;
   COMMENT ln: within 2^-97.  The series ends before z^41 / 41, which is 2^-98.2 of z at the largest z, 1/5 for x = 3/2, and far less elsewhere;
-    the quotient adds 16 u^2, the first sums 3 u^2 each, the later ones next to nothing.  e ln 2 and the table's value cancel to 2/5 of the larger at most
+    the quotient adds 16 u^2, the nineteen sums 3 u^2 each at most, also those of a small term: 2^-97.8 in all.  e ln 2 and the table's value cancel to 2/5 of the larger at most
     (x = 3/4); nearer to 1, where they would cancel further, they are not used.  log: 7 u^2 more COMMENT
   PROC ln1p_series = (Dd u) Dd:   # ln (1 + u) = 2 artanh (u / (2 + u)) #
     BEGIN Dd z = dd_div (u, dd_add (dd_of (two), u)); Dd z2 = dd_mul (z, z);
@@ -223,9 +223,9 @@ DEF
          Dd u = dd_div (dd_of (m - c), dd_of (c));
          dd_add (dd_add (dd_mul_d (ln2, treal_of_int (e)), ln_table[j + 1]), ln1p_series (u))
     FI;
-  COMMENT sin, cos: within 2^-99.  The series leave out 2^-108 and less; their first two or three sums count, 3 u^2 each (cos is 0.7 at least); the
-    reduction misses r by 2^-136 (nn times what pi / 2 has behind its four parts), which is 2^-100 of an r of 2^-36, and smaller ones are the slow
-    path's.  tan: the quotient of two such, within 2^-97.9 COMMENT
+  COMMENT sin, cos: within 2^-99.  The series leave out 2^-107.2 and less; their thirteen sums add 3 u^2 each at most, 2^-100.7, of cos, which is 0.7 at least,
+    2^-100.2.  The reduction misses r by the rounding of nn times the last part of pi / 2, 2^-137, and by nn times what pi / 2 has behind its four parts, 2^-139.9:
+    2^-100.8 of an r of 2^-36, and smaller ones are the slow path's.  Together 2^-99.8.  tan: the quotient of two such, within 2^-97.9 COMMENT
   PUB PROC sin_series = (Dd r) Dd:   # |r| <= pi / 4 + a little, to the 27th power #
     BEGIN Dd r2 = dd_mul (r, r); Dd term := r, sum := r;
           FOR k TO 13 DO term := dd_neg (dd_mul (dd_mul (term, r2), inv_pair[2 * k])); sum := dd_add (sum, term) OD;
@@ -247,9 +247,10 @@ DEF
           FI
     END;
   TREAL two60 = two_pow (60);
-  COMMENT arctan: within 2^-99.  t is a quotient of a sum and a difference, 25 u^2 of it, and at most 1/16 of the sum that follows, or all of it for j = 0;
-    the series leaves out t^29 / 29, 2^-117; pi / 2 - 1 / x has 1 / x rounded, 2^-53 of 2^-60 and less.  arcsin, arccos: within 2^-98: 1 - x and 1 + x exact, a quotient
-    and a root more, whose error the arctangent does not enlarge, and pi / 2 less at most half of it COMMENT
+  COMMENT arctan: within 2^-99.  t is a quotient of a sum and a difference, 25 u^2 of it, and in amount at most what comes out: all of it for j = 0, as much for
+    j = 1 at y = 1/16, a third and less for the others; fourteen sums at 3 u^2 each; the series leaves out t^29 / 29, 2^-117: 2^-99.8 in all.  pi / 2 - 1 / x has 1 / x rounded, 2^-53 of 2^-60 and less.
+    arcsin, arccos: within 2^-97.5: 1 - x and 1 + x exact, a quotient and a root more, whose error the arctangent does not enlarge.  Just above 1/2 the arcsine is
+    pi / 2 less two thirds of it: twice the arctangent's error, 2^-97.8 COMMENT
   PROC atan_dd = (TREAL x) Dd:   # finite #
     IF ABS x > two60 THEN Dd v = dd_sub (pio2, dd_of (one / ABS x)); (x < zero | dd_neg (v) | v)   # pi / 2 - 1 / x: the next term is below 2^-180 #
     ELSE TREAL a = ABS x; BOOL big = a > one; Dd y = (big | dd_div (dd_of (one), dd_of (a)) | dd_of (a));   # y in [0, 1] #
@@ -667,7 +668,8 @@ DEF
     ELIF x < zero AND NOT is_integer (y) THEN status := 2; zero
     ELSE status := 0; BOOL negate = x < zero AND is_odd_integer (y); TREAL a = ABS x;
          TREAL r;
-         IF ABS y > two_pow (62) THEN   # |y ln x| >= 2^9 for every x other than 1: overflow or underflow by the signs alone #
+         IF a = one THEN (negate | -one | one)   # the base -1 #
+         ELIF ABS y >= two_pow (63) THEN   # |y ln a| >= 2^10 for every other a, which is 2^-53 away from 1 at least; the range ends at 745: overflow or underflow by the signs alone #
            IF (a > one) = (y > zero) THEN status := 1; (negate | -one | one) ELSE status := 4; (negate | -zero | zero) FI
          ELSE
          Dd l = dd_mul_d (ln_dd (a), y);   # y ln |x| #

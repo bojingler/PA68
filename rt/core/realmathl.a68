@@ -41,12 +41,12 @@ DEF
   # ---- the rounding test for the x87 format: the double-double v = hi + lo with a relative error below fast_bound ---- #
   PROC decided_80 = (Dd v, REF LONG REAL result) BOOL:
     BEGIN LONG REAL a = LENG hi OF v, b = LENG lo OF v; LONG REAL c = a + b;   # the x87 rounding of hi + lo #
-          LONG REAL bb = c - a; LONG REAL err = (a - (c - bb)) + (b - bb);   # exactly c - (hi + lo) #
+          LONG REAL bb = c - a; LONG REAL err = (a - (c - bb)) + (b - bb);   # exactly (hi + lo) - c: how far the value lies above c #
           IF c = lzero OR c /= c OR ABS c > lhuge THEN FALSE
           ELSE INT e; lfrexp (ABS c, e);
                IF e < -960 THEN FALSE   # a subnormal result, or one below binary64's precise range (lo cannot carry the bits): the slow path rounds it #
                ELSE LONG REAL ulp_half = lldexp (lone, e - 64);
-                    LONG REAL margin = (lis_power_of_two (c) AND (err > lzero) = (c > lzero) | ulp_half * lhalf | ulp_half);   # below a power of two the ulp is smaller #
+                    LONG REAL margin = (lis_power_of_two (c) AND (err < lzero) = (c > lzero) | ulp_half * lhalf | ulp_half);   # a value below a power of two in amount: the ulp is smaller there #
                     LONG REAL bound = LENG (fast_bound * ABS hi OF v);
                     IF ABS err + bound < margin THEN result := c; TRUE ELSE FALSE FI
                FI
@@ -81,10 +81,11 @@ DEF
     FI;
   PROC rounded = (Fx v, REF INT status) LONG REAL: round_fx_80 (v, status);
 
-  COMMENT ---- the fast paths on a two-word argument: the function of the high word, the low word by the derivative (the second order
-         term is below 2^-106 relative and within the bound) ---- COMMENT
-  PROC ln_dd2 = (Dd x) Dd:   # hi > 0: ln hi + ln (1 + q), q at most 2^-53.  Its square counts beside 1, where the logarithm itself is small; its cube nowhere #
-    BEGIN Dd q = dd_div (dd_of (lo OF x), dd_of (hi OF x)); dd_add (ln_dd (hi OF x), dd_sub (q, dd_of (0.5 * hi OF q * hi OF q))) END;
+  COMMENT ---- the fast paths on a two-word argument, hi + lo with |lo| <= 2^-53 |hi|: each says how the low word comes in ---- COMMENT
+  LONG REAL lfar = lldexp (lone, 900), lnear = lldexp (lone, -900), lto = lldexp (lone, 600), lfro = lldexp (lone, -600);
+  PROC ln_dd2 = (LONG REAL x) Dd:   # x > 0 in binary64's normal range: ln hi + ln (1 + q), q at most 2^-53.  Its square counts beside 1, where the logarithm itself is small; its cube nowhere #
+    BEGIN Dd w = dd_of_lreal ((x > lfar | x * lfro |: x < lnear | x * lto | x));   # q from words that a product can split, and whose low one keeps its bits #
+          Dd q = dd_div (dd_of (lo OF w), dd_of (hi OF w)); dd_add (ln_dd (SHORTEN x), dd_sub (q, dd_of (0.5 * hi OF q * hi OF q))) END;
   MODE SinCos = STRUCT (Dd s, c, BOOL ok);
   PROC sincos_dd2 = (Dd x) SinCos:   # |hi| below the Cody-Waite limit #
     BEGIN Reduced rd = reduce_trig (hi OF x);
@@ -107,6 +108,7 @@ DEF
          ELIF decided_80 (exp_dd2 (dd_of_lreal (x)), r) THEN r
          ELSE rounded (exp_fx (fx_of_lreal (x)), status) FI
     FI;
+  LONG REAL lln_least = lldexp (lone, -1022);   # the fast path of the logarithms: from the least normal real to the largest #
   PUB PROC lln = (LONG REAL x, REF INT status) LONG REAL:
     IF lis_nan (x) THEN status := 2; x
     ELIF x < lzero THEN status := 2; lzero
@@ -114,8 +116,8 @@ DEF
     ELIF lis_inf (x) THEN status := 1; lone
     ELIF x = lone THEN status := 0; lzero
     ELSE status := 0; LONG REAL r;
-         IF x > lldexp (lone, -960) AND x < LENG 1.7976931348623157e308 THEN   # (the low word of a smaller x may lie below the least real, and lose bits) #
-           (decided_80 (ln_dd2 (dd_of_lreal (x)), r) | r | rounded (ln_fx (fx_of_lreal (x)), status))
+         IF x >= lln_least AND x < LENG 1.7976931348623157e308 THEN
+           (decided_80 (ln_dd2 (x), r) | r | rounded (ln_fx (fx_of_lreal (x)), status))
          ELSE rounded (ln_fx (fx_of_lreal (x)), status) FI
     FI;
   PUB PROC llog = (LONG REAL x, REF INT status) LONG REAL:
@@ -125,8 +127,8 @@ DEF
     ELIF lis_inf (x) THEN status := 1; lone
     ELIF x = lone THEN status := 0; lzero
     ELSE status := 0; LONG REAL r;
-         IF x > lldexp (lone, -960) AND x < LENG 1.7976931348623157e308 THEN   # (the low word of a smaller x may lie below the least real, and lose bits) #
-           (decided_80 (dd_mul (ln_dd2 (dd_of_lreal (x)), inv_ln10), r) | r | rounded (fx_div (ln_fx (fx_of_lreal (x)), ln10_fx), status))
+         IF x >= lln_least AND x < LENG 1.7976931348623157e308 THEN
+           (decided_80 (dd_mul (ln_dd2 (x), inv_ln10), r) | r | rounded (fx_div (ln_fx (fx_of_lreal (x)), ln10_fx), status))
          ELSE rounded (fx_div (ln_fx (fx_of_lreal (x)), ln10_fx), status) FI
     FI;
   PUB PROC lsin = (LONG REAL x, REF INT status) LONG REAL:
@@ -174,7 +176,8 @@ DEF
          IF lis_inf (x) THEN LONG REAL v = lconstant (pio2_fx, status); (x < lzero | -v | v)
          ELIF x = lzero OR tiny (x) THEN x
          ELSE LONG REAL r; Dd xd = dd_of_lreal (ABS x); REAL h = hi OF xd;   # h > 0: tiny arguments left above #
-              Dd v = IF h > 1.0e300 THEN dd_sub (dd_scale_pio2, dd_of (one / h))   # arctan a = pi/2 - 1/a + O (a^-3) #
+              # else the arctangent of h, and the low word by its derivative: the second order is 2^-106 of it and less #
+              Dd v = IF h > two_pow (64) THEN dd_sub (dd_scale_pio2, dd_of (one / h))   # arctan a = pi / 2 - 1 / a: h for a and the quotient rounded are 2^-117 each and less, 1 / (3 a^3) is 2^-193 #
                      ELSE dd_add (atan_of_dd (dd_of (h)), dd_div (dd_of (lo OF xd), dd_add (dd_of (one), dd_mul (dd_of (h), dd_of (h))))) FI;
               (decided_80 ((x < lzero | dd_neg (v) | v), r) | r | rounded (atan_fx (fx_of_lreal (x)), status))
          FI
@@ -191,7 +194,7 @@ DEF
               LONG REAL r; Dd a = dd_of_lreal (ABS x);
               Dd v = dd_sub (dd_scale_pio2, dd_scale (atan_of_dd (dd_sqrt (dd_div (dd_sub (dd_of (one), a), dd_add (dd_of (one), a)))), two));
               (decided_80 ((x < lzero | dd_neg (v) | v), r) | r | rounded (asin_fx (fx_of_lreal (x)), status))
-         ELSE LONG REAL r; Dd xd = dd_of_lreal (x); REAL h = hi OF xd;
+         ELSE LONG REAL r; Dd xd = dd_of_lreal (x); REAL h = hi OF xd;   # the arcsine of h, and the low word by its derivative #
               Dd base = atan_of_dd (dd_div (dd_of (h), dd_sqrt (dd_sub (dd_of (one), dd_mul (dd_of (h), dd_of (h))))));
               Dd v = dd_add (base, dd_div (dd_of (lo OF xd), dd_sqrt (dd_sub (dd_of (one), dd_mul (dd_of (h), dd_of (h))))));
               (decided_80 (v, r) | r | rounded (asin_fx (fx_of_lreal (x)), status))
