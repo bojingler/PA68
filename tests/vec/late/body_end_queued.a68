@@ -1,13 +1,25 @@
 COMMENT body_end_queued.a68 (V7b, the review of V7b: F5): two futures nobody awaits launch loops on one device
   (tests/vec/records/body_late_lag.rec): the first launch never ends (sim.late), the second is queued behind it and
   would begin 60 s after the device's thread took it. The program ends meanwhile: the end ends the first and runs
-  nothing queued behind it (tests/tools/vec-check.py) COMMENT
+  nothing queued behind it (tests/tools/vec-check.py).  Until both are launched the program reads the scheduler's log; without one it goes on at once COMMENT
 BEGIN
   INT n = 4096;
   [] REAL a = HEAP [1 : n] REAL := (LOC [1 : n] REAL x; FOR i TO n DO x[i] := REAL (i) OD; x);
   PURE PROC slow = (INT k) [] REAL: DPAR FOR i TO n DO a[i] * 2.0 + REAL (k) OD;
   FUT [] REAL f1 = ASYNC (slow (1)), f2 = ASYNC (slow (2));
-  REAL t := 0.0;
-  FOR r TO 300000000 DO t +:= 1.0 OD;
+  PURE PROC (INT32) INT32 pause = NEST PURE C "usleep";
+  # how many loops the scheduler's log says were launched #
+  PROC launched = (STRING name) INT:
+    BEGIN
+      INT log = fopen (name, file_o_rdonly); INT count := 0; STRING word = "body k=";
+      IF log >= 0 THEN
+        STRING text = fgets (log, SHORTEN SHORTEN fsize (log)); fclose (log);
+        FOR i TO UPB text - UPB word DO IF text[i] = "b" THEN IF text[i : i + UPB word - 1] = word THEN count +:= 1 FI FI OD
+      FI;
+      count
+    END;
+  STRING log = getenv ("PA68_VEC_LOG");
+  IF log /= "" THEN TO 4000 WHILE launched (log) < 2 DO pause (SHORT 5000) OD; pause (SHORT 100000) FI;
+  REAL t := 0.0; FOR i TO n DO t +:= a[i] OD;
   print ((fixed (t, 0, 1), newline))
 END

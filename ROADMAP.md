@@ -121,8 +121,7 @@ decision D105).
   redone would pay only under `--check=no-real`, where a program goes on behind such an element.
 - [Beta 2] Bodies beyond V7: pieces of a body whose working set exceeds the budget (it reads every captured row whole),
   co-execution of a body, `COMPL` and structures as value modes.
-- [Beta 2] Texts of bodies on devices: equal texts of several loops are built once each; a build through OpenCL still waits
-  for a launch that another thread queues between the look for an idle device and the build (CUDA's load does not).
+- [Beta 2] Texts of bodies on devices: equal texts of several loops are built once each.
 - [Beta 2] OpenCL's fine-grained shared memory (SVM) as a domain: no device here offers it, and POCL has no checksummed
   item in `contrib/download_prerequisites` and conda-forge's packages do not load as fetched: our own POCL is a slice.
 - [Beta 2] CUDA's `where` and `advise`, and with the advice the facts a host's fault costs (`shared.host_fault_*`) and

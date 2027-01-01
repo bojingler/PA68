@@ -1,0 +1,9 @@
+COMMENT loop_behind_many - sums whose launches the driver refuses behind a kernel that never ends, as many as a device may have of what was given up, then a loop, which waits for
+  a place there as a sum does COMMENT
+ACCESS ROWS, PARALLEL
+BEGIN
+  INT n = 4000; REF [] REAL a = VEC [1 : n] REAL; FOR i TO n DO a[i] := i OD;
+  REAL t := 0.0; TO 1024 DO t +:= sum_real (a) OD;
+  [] REAL b = DPAR FOR i TO n DO a[i] * 2.0 OD; FOR i TO n DO t +:= b[i] OD;
+  print ((fixed (t, 0, 0), newline))
+END

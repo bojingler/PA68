@@ -1,0 +1,8 @@
+COMMENT divided_long - a sum divided between a device, which has a hundredth of it, and the host, whose part takes longer than launch_limit: nobody looks at the launch
+  meanwhile, and it has ended long before COMMENT
+ACCESS PARALLEL
+BEGIN
+  INT n = 30000000; REF [] REAL x = VEC [1 : n] REAL; FOR i TO n DO x[i] := i MOD 4 OD;
+  REAL t = sum_real (x);
+  print ((fixed (t, 0, 0), newline))
+END

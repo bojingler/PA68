@@ -442,8 +442,8 @@ returns. So the backends begin it only where nothing runs.
 The wait has a limit: the time that the host would take for the loop, and at most `launch_limit`. It ends at once where
 the device is set aside.
 
-Where texts find a device busy for `launch_limit` seconds, and no launch was seen to begin or to end there meanwhile, it
-runs something that [nobody waits for](offer.md#a-launch-that-does-not-begin). It is set aside.
+Where one such wait has lasted `launch_limit`, and the device stood still all the while, it runs something that
+[nobody waits for](offer.md#a-launch-that-does-not-begin). It is set aside.
 
 The limit is for waiting. The time that the driver's compiler takes counts neither against it nor in the model.
 

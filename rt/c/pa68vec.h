@@ -210,6 +210,7 @@ typedef struct pa_vec_launch {
                                        from the launch's first, rising (malloc's: the layer's from the wait on); nmarks -1:
                                        more than there was room for, and everything from `failed` on is the host's */
   int state;                        /* (the device's) 0 queued, 1 running, 2 ended: read with __atomic_load_n */
+  long number;                      /* the layer's: the launches asked of the device are numbered (seen_to_end) */
   int left;                         /* (V9a) the backend's: the call was refused behind a kernel of the launch that the driver had taken,
                                        which may run still (the layer keeps everything as behind a late launch).  OpenCL's need not say it: a copy
                                        is queued before each of its launches, a loop's record at least */
@@ -389,7 +390,7 @@ typedef struct pa_vec_backend {
   /* (V8a) optional, the two together: a move of shared memory home behind a launch of the caller's that has ended, and the wait for
      it: beside what else the device has to do, not behind it (a prefetch and a wait for everything made a loop with one marked
      iteration wait for every launch that other tasks queued meanwhile).  *mark, NULL at the caller's first, names all its moves
-     so far; `moved` waits for them at most limit seconds and ends the mark, whatever it yields.  PA_VEC_ALL_MOVES where the
+     so far; `moved` waits for them at most limit seconds and ends the mark, but where it yields LATE: the mark stands then, and limit 0 ends it without a wait.  PA_VEC_ALL_MOVES where the
      backend could make no mark: the caller waits for the device.  A backend that has `where` runs such a move before any launch
      queued behind it: the scheduler takes it to have run when that launch has ended (`settled`), and believes the answers then.  Such moves run in
      the order in which they were asked for */
@@ -402,6 +403,9 @@ typedef struct pa_vec_backend {
      the backend's, and where ask is 1 by what it answers now, without waiting for anything the device does.  For a library that tells of a loss only where it is called: the layer looks where a computation ends (ended_as) and where the program
      does (pa_x_vec_lost_at_end) */
   int (*gone)(pa_vec_device *d, int ask);
+  /* a number that rises with whatever the device has come past that a launch may stand behind: the beginning and the end of a launch, a copy to it, a move.  homes: in the queue of the
+     moves home (move_home) alone.  It asks the library, and is for whoever has waited a while.  None: only the waiters' own launches are seen */
+  long (*steps)(pa_vec_device *d, int homes);
 } pa_vec_backend;
 #define PA_VEC_ALL_MOVES ((void *)(intptr_t)-1)
 /* (V7d) a wait that ends at a time: a condition on the monotonic clock, which nobody sets, and a wait on it until `at`, seconds of

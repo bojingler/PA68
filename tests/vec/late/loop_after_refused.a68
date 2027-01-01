@@ -1,0 +1,10 @@
+COMMENT loop_after_refused - as offer_after_refused.a68, but a loop is what is offered when the device is set aside COMMENT
+ACCESS ROWS
+BEGIN
+  PURE PROC (INT32) INT32 c_usleep = NEST PURE C "usleep";
+  INT n = 4000; REF [] REAL x = VEC [1 : n] REAL, y = VEC [1 : n] REAL; REAL t := 0.0;
+  FOR i TO n DO x[i] := i; y[i] := 2 * i OD;
+  FOR k TO 2 DO [] REAL s = x + y; t +:= s[n]; c_usleep (SHORT 900000) OD;
+  [] REAL r = DPAR FOR i TO n DO i * 0.5 OD;
+  print ((fixed (t + r[n], 0, 0), newline))
+END

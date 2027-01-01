@@ -120,6 +120,16 @@ little less. The budget counts what the driver has given, kept or in use.
 - Where the budget has no room, blocks go back to the driver if nothing runs. Otherwise any larger free block serves.
 - Where none does, memory is refused, and the next device or the host does the work.
 
+## How far a device has come
+
+Whoever has waited for a while asks the backend whether the device [goes on](offer.md#a-launch-that-does-not-begin): its
+entry `steps` yields a number that rises with what the device has come past.
+
+Both drivers' backends count the events of launches, copies and moves (`rt/c/pa68vec_steps.h`), whichever task queued
+them. The events are looked at only when somebody asks, so a launch pays for two places in a table.
+
+The moves home are counted once more by themselves: launches may go on beside a queue of moves that stands still.
+
 ## The OpenCL backend
 
 ### Attaching
@@ -177,8 +187,10 @@ threads.
 
 ### The text of a body
 
-NVIDIA's `clBuildProgram` waits for every kernel of the context. The backend looks first until nothing runs. A launch that
-another thread queues between the look and the build is still waited for.
+NVIDIA's `clBuildProgram` waits for every kernel of the context. So the backend builds where nothing runs, and holds the
+lock of the queue over the look and the build.
+
+What other tasks queue meanwhile stands behind the build. Between two looks the lock is free.
 
 ### What the driver answers
 

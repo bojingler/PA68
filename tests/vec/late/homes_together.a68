@@ -1,0 +1,8 @@
+COMMENT homes_together - five tasks with a sum each, whose results go home at the same time, one behind the other COMMENT
+ACCESS ROWS
+BEGIN
+  INT n = 40000;
+  PURE PROC sum = (INT v) REAL: (REF [] REAL x = VEC [1 : n] REAL, y = VEC [1 : n] REAL; FOR i TO n DO x[i] := i; y[i] := v * i OD; [] REAL s = x + y; s[n]);
+  STRUCT (REAL a, REAL b, REAL c, REAL d, REAL e) r = DPAR (sum (1), sum (2), sum (3), sum (4), sum (5));
+  print ((fixed (a OF r + b OF r + c OF r + d OF r + e OF r, 0, 0), newline))
+END

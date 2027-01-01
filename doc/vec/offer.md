@@ -242,8 +242,18 @@ It counts from when the device begins the launch, not the work queued before it.
 Whoever waits for a launch bounds it. Something else may stand before it that nobody waits for: a kernel that the driver
 had taken when it refused the rest of its launch, or a copy.
 
-So the device has `launch_limit` to come to a launch, counted from when one was last seen to begin or to end there.
-Then it is set aside.
+So the device has `launch_limit` to go on: a launch begins or ends there, or a copy to it or a move has ended. Much
+work, each piece of it shorter than the limit, is waited for.
+
+A device that stands still for so long is set aside.
+
+A call of the driver's that never returns has no limit: the program stands with it.
+
+#### Moves home that do not end
+
+A result that the host wants goes home by a move, and the host waits for it by the same rule.
+
+Where such moves stand still, the device is set aside. No other move home is waited for there, so the limit is paid once.
 
 ### Work that was given up
 
@@ -253,8 +263,17 @@ are kept until the device has ended them, or until the program ends.
 So it is where the driver refuses a call behind a kernel it had taken, and where another task's call finds the device
 lost: what was queued before may still run.
 
-Of more than a thousand such launches at once the further ones are kept until the program ends. No task waits for a
-device without a limit.
+#### When it is given back
+
+What the device has ended is given back when a computation is offered, and behind every collection. A device that stands
+still meanwhile for `launch_limit` is set aside there.
+
+A device that has a thousand such launches takes no other until it has ended some. So what they hold has a bound.
+
+Meanwhile the processor computes. With `offload=always` whoever offers a computation waits for the device instead,
+`launch_limit` at most.
+
+#### What it is
 
 What the layer alone keeps for such work is no value of the program's any more. A device that is lost with it ends
 nothing.

@@ -1,0 +1,12 @@
+COMMENT text_beside_kernel - two tasks on one device: a loop, whose text OpenCL's driver builds, and sums of two rows, whose first kernel is queued while the
+  text is made and never ends.  The driver's build waits for every kernel of its context: the look that found the device idle and the build are one step COMMENT
+ACCESS ROWS
+BEGIN
+  PURE PROC (INT32) INT32 c_usleep = NEST PURE C "usleep";
+  INT n = 3000;
+  PURE PROC loop = REAL: (HEAP [1 : n] REAL z; FOR i TO n DO z[i] := i * 0.5 OD; [] REAL r = DPAR FOR i TO n DO z[i] * 2.0 + i OD; r[n]);
+  PURE PROC sums = REAL: (REF [] REAL x = VEC [1 : n] REAL, y = VEC [1 : n] REAL; REAL t := 0.0; FOR i TO n DO x[i] := i; y[i] := 2 * i OD;
+    c_usleep (SHORT 200000); FOR k TO 5 DO [] REAL s = x + y; t +:= s[n] OD; t);
+  FUT REAL a = ASYNC (loop), b = ASYNC (sums);
+  print ((fixed (AWAIT a, 0, 0), " ", fixed (AWAIT b, 0, 0), newline))
+END

@@ -33,6 +33,9 @@
      flush:K          (V9a) the K-th clFlush refuses (CL_OUT_OF_HOST_MEMORY): nothing of the queue is submitted by it
      flushes:N        (V9a) N of them in a row, from flush's K on
      slow:US          (V9a) every kernel takes US microseconds more
+     slow_copy:US     with late_transfers: every copy to the device takes US microseconds more
+     read_each:K      every K-th read queued behind a kernel is refused (the launch with it; its kernel runs)
+     slow_source:MS   the making of a program of a body's text (clCreateProgramWithSource) takes MS milliseconds more: other threads' commands come between it and the build
      slow_fill:US     (V9a) the write of a head of marks (a fill of sixteen bytes) takes US microseconds more
      late_transfers   (V9a) a write or a read that does not block only stands in its queue, and touches the program's memory when it runs, as the specification lets a
                       driver do
@@ -112,7 +115,7 @@ static long most_items;   /* (V8a) */
 static long at_wrong = -1;   /* (V11) the K-th kernel gives another value for the middle one of its results: its last bit */
 static long most_queries = -1, n_queries;   /* (X281) */
 static long behind, n_events, newest_told;   /* the word; the events made; the newest of them that was told as ended */
-static long most_made = -1, n_made, most_held = -1, held, at_read = -1, n_read, at_fill = -1, n_fill, at_write = -1, n_write, at_flush = -1, n_flush, flushes = 1, no_pinned, slow_us, slow_fill, late_transfers;   /* (V9a) */
+static long most_made = -1, n_made, most_held = -1, held, at_read = -1, n_read, at_fill = -1, n_fill, at_write = -1, n_write, at_flush = -1, n_flush, flushes = 1, no_pinned, slow_us, slow_fill, slow_copy, slow_source, read_each, late_transfers;   /* (V9a) */
 static long n_alloc, n_kernel;
 static void read_env(void) {
   if (ready) return;
@@ -129,7 +132,7 @@ static void read_env(void) {
     else if (!strcmp(w, "wrong")) at_wrong = k; else if (!strcmp(w, "broken")) at_broken = k; else if (!strcmp(w, "late")) at_late = k;
     else if (!strcmp(w, "body_build_fail")) body_build_fail = 1; else if (!strcmp(w, "slow_build")) slow_build_ms = k;
     else if (!strcmp(w, "body_build_nomem")) body_build_nomem = 1; else if (!strcmp(w, "grid")) most_items = k; else if (!strcmp(w, "held")) most_held = k; else if (!strcmp(w, "made")) most_made = k; else if (!strcmp(w, "queries")) most_queries = k; else if (!strcmp(w, "read")) at_read = k;
-    else if (!strcmp(w, "fill")) at_fill = k; else if (!strcmp(w, "write")) at_write = k; else if (!strcmp(w, "flush")) at_flush = k; else if (!strcmp(w, "flushes")) flushes = k; else if (!strcmp(w, "slow")) slow_us = k; else if (!strcmp(w, "slow_fill")) slow_fill = k; else if (!strcmp(w, "late_transfers")) late_transfers = 1;
+    else if (!strcmp(w, "fill")) at_fill = k; else if (!strcmp(w, "write")) at_write = k; else if (!strcmp(w, "flush")) at_flush = k; else if (!strcmp(w, "flushes")) flushes = k; else if (!strcmp(w, "slow")) slow_us = k; else if (!strcmp(w, "slow_fill")) slow_fill = k; else if (!strcmp(w, "slow_copy")) slow_copy = k; else if (!strcmp(w, "slow_source")) slow_source = k; else if (!strcmp(w, "read_each")) read_each = k; else if (!strcmp(w, "late_transfers")) late_transfers = 1;
   }
 }
 static int hit(long at, long count) { return at == 0 || (at > 0 && at == count); }
@@ -195,6 +198,7 @@ static void *serve(void *x) {
     c->ev->status = 1; UNLOCK;
     if (c->kind == C_KERNEL && slow_us > 0) usleep((useconds_t)slow_us);
     if (c->kind == C_FILL && c->plen == 16 && slow_fill > 0) usleep((useconds_t)slow_fill);
+    if (c->kind == C_WRITE && slow_copy > 0) usleep((useconds_t)slow_copy);
     if (c->st == 0) switch (c->kind) {
       case C_FILL: for (size_t i = 0; i < c->n; i += c->plen) memcpy(c->m[0]->p + c->off + i, c->pat, c->plen); break;
       case C_KERNEL: execute(c->k); if (c->wrong) spoil(c->k); break;
@@ -348,7 +352,7 @@ void *clCreateProgramWithSource(void *c, cl_uint n, const char **texts, const si
     size_t len = lens && lens[i] ? lens[i] : strlen(texts[i]);
     char *t = strndup(texts[i], len);
     if (strstr(t, "#pragma OPENCL FP_CONTRACT OFF")) p->contract = 0;
-    if (strstr(t, "pa_vecbody")) { p->text = t; p->len = len; t = NULL; }   /* (V7c) a body's text: compiled at the build */
+    if (strstr(t, "pa_vecbody")) { p->text = t; p->len = len; t = NULL; read_env(); if (slow_source > 0) usleep((useconds_t)(slow_source * 1000)); }   /* (V7c) a body's text: compiled at the build */
     free(t);
   }
   if (err) *err = CL_SUCCESS;
@@ -437,6 +441,7 @@ cl_int clEnqueueReadBuffer(void *qu, void *b, cl_uint blocking, size_t off, size
   queue *q = qu; mem *m = b;
   LOCK; if (!is_live(m)) violation("clEnqueueReadBuffer", 1, m);
   read_env(); if (hit(at_read, ++n_read)) { UNLOCK; return -5; }
+  if (read_each > 0 && n_read % read_each == 0) { UNLOCK; return -5; }
   if (off + n > m->bytes) violation("clEnqueueReadBuffer beyond its buffer", 3, m);
   if ((late_transfers || pinned_host(dst, n)) && !blocking) {   /* (queued) */
     cmd *c = enqueue(q, C_READ, 0, nw, wl, ev); names_buffer(c, q, m, "a read"); c->off = off; c->n = n; c->dst = dst; UNLOCK; return CL_SUCCESS;

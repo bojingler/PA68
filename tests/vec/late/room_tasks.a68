@@ -1,0 +1,21 @@
+COMMENT room_tasks - four tasks with 400 sums each, whose launches the driver refuses behind a kernel that never ends: each in turn finds as many of them given up as a
+  device may have, and waits there; a fifth task makes rows meanwhile, so that collections go on beside the waits COMMENT
+ACCESS ROWS
+BEGIN
+  PURE PROC (INT32) INT32 pause = NEST PURE C "usleep";
+  INT n = 1000;
+  PURE PROC sums = (INT v) REAL:
+    BEGIN
+      REF [] REAL x = VEC [1 : n] REAL, y = VEC [1 : n] REAL; FOR i TO n DO x[i] := i; y[i] := v * i OD;
+      REAL t := 0.0; FOR k TO 400 DO [] REAL s = x + y; t +:= s[k] OD;
+      t
+    END;
+  PURE PROC rows = REAL:
+    BEGIN
+      REAL t := 0.0;
+      FOR k TO 200 DO REF [] REAL r = HEAP [1 : 100000] REAL; r[k] := k; pause (SHORT 5000); t +:= r[k] OD;
+      t
+    END;
+  STRUCT (REAL a, REAL b, REAL c, REAL d, REAL e) r = DPAR (sums (1), sums (2), sums (3), sums (4), rows);
+  print ((fixed (a OF r + b OF r + c OF r + d OF r + e OF r, 0, 0), newline))
+END

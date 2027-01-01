@@ -169,7 +169,7 @@ def close(x, y):   # (X177f) two doubles of the same arithmetic in C and here, p
     return x == y or abs(x - y) <= 1e-9 * max(abs(x), abs(y))
 
 def fields(line):
-    return dict(m.groups() for m in re.finditer(r"(\w+)=(\S+)", line))
+    return dict(m.groups() for m in re.finditer(r"(\w+)=(\S*)", line))   # (a value may be empty: the granules of a row without elements)
 
 class Checker:
     def __init__(self):
@@ -283,7 +283,7 @@ class Checker:
     def way_of(self, D, w, apart):
         b = self.bodyf[D]; sd = b["sched"]; texted = b["takes"] & 24 != 0
         if apart: return "-"
-        if sd < 0: return "c" if texted else "p" if b["unified"] else "-"
+        if sd < 0: return "c" if texted and b["buffers"] else "p" if b["unified"] else "-"   # (one with shared memory alone that got none has no way)
         return "p" if all(self.in_domain(sd, r[0]) for r in w if r[1]) else "c" if texted and b["buffers"] else "-"
     # (the runs on two cards: a loop of 100 000 steps an iteration was foreseen as one step.)  A loop's iterations on a device: the profile's one pass at the
     # device's rates, scaled by what an iteration took on the host over the same pass at the host's rates (nominal ones where these are not known)

@@ -103,9 +103,8 @@ static char host_from[400];                           /* (X176c) where the host'
 static int regular_file(const char *p) { struct stat st; return stat(p, &st) == 0 && S_ISREG(st.st_mode); }   /* (X176c, C6) */
 #define VEC_SLOTS 1024
 static void *held_refs[VEC_SLOTS][4];
-#define VEC_PENDING 1024
-static void *pending_refs[VEC_PENDING][3];   /* (review of X172d, F2) the blocks of launches an offer stopped waiting for (below) */
-static void *kept_for_good;                  /* (X298) the same behind a full table: a chain of blocks of the collector, each with the next one and three blocks */
+typedef struct kept_launch kept_launch;
+static kept_launch *kept_on[VEC_DEVICES];    /* the launches that somebody stopped waiting for (below), a chain of the collector's blocks a device, the oldest first: a root */
 
 /* the adoption */
 static pthread_mutex_t adopt_mu = PTHREAD_MUTEX_INITIALIZER;
@@ -594,7 +593,7 @@ static void adopt(int collecting) {   /* collecting: a native program (the C pat
       pa_vec_home_hook = bring_home;
     }
     placing = best_placing(); body_rates_read();
-    if (collecting) { pa68_gc_root_range(held_refs, sizeof held_refs); pa68_gc_keep_range(pending_refs, sizeof pending_refs); pa68_gc_keep_range(&kept_for_good, sizeof kept_for_good); }   /* (X172d) what the layer holds during a computation and behind one: (V9a) the second is no value of the program's */
+    if (collecting) { pa68_gc_root_range(held_refs, sizeof held_refs); pa68_gc_keep_range(kept_on, sizeof kept_on); }   /* (X172d) what the layer holds during a computation and behind one: (V9a) the second is no value of the program's */
     /* (X177c) the scheduler: the devices with a shared domain, their facts read once, the table's mode, the log */
     for (int i = 0; i < ndevices; i++) if (tune_min_shared >= 0) devices[i].min_shared = tune_min_shared;
     { const pa_vec_backend *be[VEC_DEVICES]; for (int i = 0; i < ndevices; i++) be[i] = backend_of[i];
@@ -784,17 +783,27 @@ static _Atomic int nslots; static __thread int my_slot = -1;
 static pthread_mutex_t aside_mu = PTHREAD_MUTEX_INITIALIZER;
 static int64_t outcome(int o) { atomic_fetch_add(&outcomes[o], 1); return 0; }
 /* (review of X172d, F1, F2) what an offer that stopped waiting leaves with its device: the launch's record (the device reads
-   and writes it), the device's buffers, and the program's blocks the launch reads and writes (the operands, the result:
-   in a root, so that no collection frees a block the device will still write).  Taken back when the device has ended the
+   and writes it), the device's buffers, and the program's blocks the launch reads and writes (the operands, the result: named by the entry,
+   which a root reaches, so that no collection frees a block the device will still write).  Taken back when the device has ended the
    launch (its queue up to it, or everything queued where no launch was queued), or at the device's detach.  A result
-   that a collection freed meanwhile is counted: it must never be */
+   that a collection freed meanwhile is counted: it must never be.
+   An entry is a block of the collector's, so there are as many as there must be; but who wants a launch on a device that has VEC_KEPT of them waits until it has
+   ended some (room_on), and one that ends none of them for launch_limit is set aside (reap): what a program holds for its devices has a bound */
+#define VEC_KEPT 1024
 typedef struct { pa_vec_launch *l; int dev, launched; void *ba, *bb, *br; int body; } pending_launch;   /* (V7b) body: a body's launch, whose
                                                                         roots are its result row and the list of the blocks of its captured rows */
-static pending_launch pending[VEC_PENDING];
-static pthread_mutex_t pending_mu = PTHREAD_MUTEX_INITIALIZER; static _Atomic int npending; static _Atomic long kept_late, given_back, freed_early, rows_freed_early;
-static void give_back(int k) {   /* (under pending_mu) */
-  pending_launch *e = &pending[k]; const pa_vec_backend *be = backend_of[e->dev]; pa_vec_device *d = &devices[e->dev];
-  if (pending_refs[k][0] && !pa68_gc_in_use(pending_refs[k][0])) atomic_fetch_add(&freed_early, 1);
+struct kept_launch { kept_launch *next; void *ref[3]; pending_launch e; double since; long number; int running; };   /* number: the launches asked of the device so far */
+static kept_launch *kept_last[VEC_DEVICES]; static _Atomic int nkept[VEC_DEVICES];
+static pthread_mutex_t pending_mu = PTHREAD_MUTEX_INITIALIZER; static _Atomic int npending; static _Atomic long kept_late, kept_most, given_back, freed_early, rows_freed_early;
+static int kept_full(int i) { return atomic_load(&nkept[i]) >= VEC_KEPT; }
+/* the launches asked of a device are numbered, and whatever one had queued before the next was asked for stands before it.  So where a launch has ended, everything
+   has that was given up before it was asked for: a device that always has something to do is never seen idle */
+static _Atomic long asked_no[VEC_DEVICES], ended_no[VEC_DEVICES];
+static void seen_to_end(int i, const pa_vec_launch *l) { long was = atomic_load(&ended_no[i]); while (l->number > was && !atomic_compare_exchange_weak(&ended_no[i], &was, l->number)) {} }
+static int device_stuck(int i, int homes, double since);
+static void give_back(const kept_launch *n) {   /* (under pending_mu) */
+  const pending_launch *e = &n->e; const pa_vec_backend *be = backend_of[e->dev]; pa_vec_device *d = &devices[e->dev];
+  if (n->ref[0] && !pa68_gc_in_use(n->ref[0])) atomic_fetch_add(&freed_early, 1);
   if (e->body && e->l && e->l->body) {   /* (V7b) a body's launch: its result and the rows it read, by what it holds (not by the roots, whose
                                                loss would hide itself) */
     const pa_vec_body_run *b = e->l->body;
@@ -802,36 +811,42 @@ static void give_back(int k) {   /* (under pending_mu) */
     for (int f = 0; f < b->dev->nfields && f < PA_VECBODY_FIELDS; f++) if (b->bytes[f] > 0 && !pa68_gc_in_use(b->lo[f])) { atomic_fetch_add(&rows_freed_early, 1); break; }
   }
   be->dev_free(d, e->ba); be->dev_free(d, e->bb); be->dev_free(d, e->br); if (e->l) free(e->l->marks); free(e->l);
-  memset(e, 0, sizeof *e); pending_refs[k][0] = pending_refs[k][1] = pending_refs[k][2] = NULL; atomic_fetch_sub(&npending, 1); atomic_fetch_add(&given_back, 1);
+  atomic_fetch_sub(&nkept[e->dev], 1); atomic_fetch_sub(&npending, 1); atomic_fetch_add(&given_back, 1);
 }
-static void reap(void) {   /* what the devices have ended is given back: at every offer and behind every collection */
+/* what the devices have ended is given back: at every offer, behind every collection, and where a text waited in vain.  The oldest first: a device's queue runs in order,
+   so behind some entries that it has not ended there is hardly one that it has.  Who gave a launch up has gone on, so its limit is applied here */
+static void reap(void) {
   if (atomic_load(&npending) == 0) return;
   pthread_mutex_lock(&pending_mu);
-  for (int k = 0; k < VEC_PENDING; k++) {
-    pending_launch *e = &pending[k];
-    if (!e->l && !e->ba && !e->bb && !e->br) continue;
-    int w = backend_of[e->dev]->wait(&devices[e->dev], 1e-9, e->launched ? e->l : NULL);
-    if (w == PA_VEC_LOST) {   /* (finding 4) a device lost after it was set aside as late: D89's rule, behind the next collection */
-      set_aside(e->dev, "it was lost during a computation (D89)");
-      atomic_store(&loss_owed[e->dev], 1); pa68_gc_want();
+  for (int i = 0; i < ndevices; i++) {
+    pa_vec_device *d = &devices[i]; const pa_vec_backend *be = backend_of[i]; kept_launch *before = NULL, *n = kept_on[i], *next; double since = -1; int all = -1;
+    for (int left = 0; n && left < 8; n = next) {
+      next = n->next; int w;
+      if (n->e.launched) w = be->wait(d, 1e-9, n->e.l);
+      else { if (all < 0) all = be->wait(d, 1e-9, NULL); w = all == PA_VEC_LATE && n->number < atomic_load(&ended_no[i]) ? PA_VEC_OK : all; }
+      if (w == PA_VEC_LOST) {   /* (finding 4) a device lost after it was set aside as late: D89's rule, behind the next collection */
+        set_aside(i, "it was lost during a computation (D89)");
+        atomic_store(&loss_owed[i], 1); pa68_gc_want();
+      }
+      if (w == PA_VEC_LATE) { if (since < 0) since = n->since; left++; before = n; continue; }
+      if (w == PA_VEC_OK && n->e.launched) seen_to_end(i, n->e.l);
+      give_back(n);
+      if (before) before->next = next; else kept_on[i] = next;
+      if (kept_last[i] == n) kept_last[i] = before;
     }
-    if (w != PA_VEC_LATE) give_back(k);
+    if (since >= 0 && !d->set_aside && device_stuck(i, 0, since)) {
+      char why[160]; snprintf(why, sizeof why, "what a refused launch had queued did not end within %g s, and nothing else went on there (launch_limit)", launch_limit); set_aside(i, why);
+    }
   }
   pthread_mutex_unlock(&pending_mu);
 }
-/* (X298) Where the table is full, for good: the device's record and buffers are never freed, and the blocks hang on the chain.  Nobody waits for a device without a limit */
 static void keep_pending(pending_launch e, void *res, void *a, void *b) {
-  void **c = NULL;
+  kept_launch *n = (kept_launch *)pa68_gc_alloc(sizeof *n, 2, 0);   /* (scanned as words; the allocator never collects, and its failure is the heap's) */
+  *n = (kept_launch){ .ref = { res, a, b }, .e = e, .since = now_s(), .number = atomic_load(&asked_no[e.dev]) };
   pthread_mutex_lock(&pending_mu);
-  int k = 0; while (k < VEC_PENDING && (pending[k].l || pending[k].ba || pending[k].bb || pending[k].br)) k++;
-  if (k < VEC_PENDING) {
-    pending[k] = e; pending_refs[k][0] = res; pending_refs[k][1] = a; pending_refs[k][2] = b;
-    atomic_fetch_add(&npending, 1);
-  } else {
-    pthread_mutex_unlock(&pending_mu); c = (void **)pa68_gc_alloc(4 * sizeof *c, 2, 0); pthread_mutex_lock(&pending_mu);   /* (scanned as words; the allocator never collects, and its failure is the heap's) */
-    c[0] = kept_for_good; c[1] = res; c[2] = a; c[3] = b; kept_for_good = c;
-  }
-  atomic_fetch_add(&kept_late, 1);
+  if (kept_last[e.dev]) kept_last[e.dev]->next = n; else kept_on[e.dev] = n;
+  kept_last[e.dev] = n; atomic_fetch_add(&nkept[e.dev], 1); atomic_fetch_add(&kept_late, 1);
+  const long now = atomic_fetch_add(&npending, 1) + 1; if (now > atomic_load(&kept_most)) atomic_store(&kept_most, now);
   pthread_mutex_unlock(&pending_mu);
 }
 static int body_runner(int i);
@@ -852,40 +867,69 @@ static void set_aside(int i, const char *why) {
   pthread_mutex_unlock(&aside_mu);
 }
 /* (X298) Who bounds what a driver has taken.  A launch is bounded by its own waiter, from when the device begins it.  What else stands in a device's queue has nobody: the kernel of a
-   launch that was refused behind it, copies and moves whose task has gone on.  So who waits for a launch that has not begun bounds that as well: the device has launch_limit to come to
-   it, from when a launch was last seen to begin or to end there: one at work is set aside for by its own waiter no later.  A beginning is seen at the end of a look of LOOK seconds */
+   launch that was refused behind it, copies and moves whose task has gone on.  So who waits for a launch that has not begun bounds that as well: the device has launch_limit to go
+   on, from when it was last seen to (device_stuck, the one place that asks).  A step is a launch that begins or ends, whoever made it, a copy to the device, or a move.  So work of which each piece keeps within the
+   limit does not add up to more than it.  A launch at work is set aside for by its own waiter no later.  A beginning is seen at the end of a look of LOOK seconds */
 #define LOOK 0.05
 typedef struct { int dev; double since, began; } launch_watch;   /* since: when the wait began; began: when the launch was seen to, -1 not */
 enum { WAIT_ON, WAIT_LATE, WAIT_BEHIND, WAIT_STUCK };            /* go on; it did not end in time; the device was set aside for another's; the device does not come to it */
-static _Atomic int64_t stirred_at[VEC_DEVICES];                  /* nanoseconds: when one was last seen to begin or to end */
-static _Atomic int64_t busy_since[VEC_DEVICES];                  /* nanoseconds: from when on each text that waited for an idle device found it busy */
-static void watch_stir(int i) { atomic_store(&stirred_at[i], (int64_t)(now_s() * 1e9)); }
 static launch_watch watch_from(int i) { return (launch_watch){ i, now_s(), -1.0 }; }
-/* nothing was seen to begin or to end on device i for launch_limit seconds, nor since `since' */
-static int device_stuck(int i, double since) {
-  const double last = (double)atomic_load(&stirred_at[i]) * 1e-9;
+/* a device's queue as it was last asked: how many steps it had come (the backend's `steps`), and when more were seen than before.  homes: in the queue of the moves home alone */
+static struct { _Atomic long steps; _Atomic int64_t asked, went; } queue_seen[VEC_DEVICES][2];
+static void look_at(int i, int homes) {   /* (not more often than twice a look: the library is asked) */
+  const pa_vec_backend *be = backend_of[i]; const int64_t now = (int64_t)(now_s() * 1e9);
+  if (!be->steps || now - atomic_load(&queue_seen[i][homes].asked) < (int64_t)(LOOK * 0.5e9)) return;
+  atomic_store(&queue_seen[i][homes].asked, now);
+  const long n = be->steps(&devices[i], homes); long was = atomic_load(&queue_seen[i][homes].steps);
+  while (n > was) if (atomic_compare_exchange_weak(&queue_seen[i][homes].steps, &was, n)) { atomic_store(&queue_seen[i][homes].went, now); break; }
+}
+/* the queue has not come a step further for launch_limit seconds, nor since `since' */
+static int device_stuck(int i, int homes, double since) {
+  look_at(i, homes); const double last = (double)atomic_load(&queue_seen[i][homes].went) * 1e-9;
   return now_s() - (last > since ? last : since) > launch_limit + 2 * LOOK;
 }
 static int watch_look(launch_watch *s, const pa_vec_launch *l) {   /* the library has answered that it has not ended */
-  if (s->began < 0 && __atomic_load_n(&l->state, __ATOMIC_ACQUIRE) >= 1) { s->began = now_s(); watch_stir(s->dev); }
+  if (s->began < 0 && __atomic_load_n(&l->state, __ATOMIC_ACQUIRE) >= 1) s->began = now_s();
   if (s->began >= 0) return now_s() - s->began > launch_limit ? WAIT_LATE : WAIT_ON;
   if (__atomic_load_n(&devices[s->dev].set_aside, __ATOMIC_ACQUIRE)) return WAIT_BEHIND;
-  return device_stuck(s->dev, s->since) ? WAIT_STUCK : WAIT_ON;
+  return device_stuck(s->dev, 0, s->since) ? WAIT_STUCK : WAIT_ON;
+}
+/* room for what a launch may leave with device i, where VEC_KEPT of them lie.  By the model nobody waits: the host does the work, and has the device again as soon as it has ended them.
+   (To wait as long as the host would take was tried: a loop's time comes from its first iterations, and one that met a page fault made the wait as long as launch_limit.)  Where the
+   program is to compute on the device (offload=always) it waits until there is room, launch_limit at most: refused at once, a program that runs ahead of the device's copies had
+   everything refused from then on, though the device went on.  Where nothing goes on there reap sets the device aside.  Who stands here holds no lock, has nothing on a device of what it came for, and holds its rows by its slot or its frame: a collection goes on beside
+   it, and nobody waits for it but who waits for its task, as at a launch's end */
+enum { ROOM, ROOM_ASIDE, ROOM_NONE };
+static _Atomic long room_waits; static _Atomic int64_t room_ns, room_longest;
+static int room_on(int i) {
+  if (!kept_full(i)) return ROOM;
+  if (offload == 0) return ROOM_NONE;
+  const double since = now_s(); int r = ROOM;
+  atomic_fetch_add(&waiting, 1);
+  while (r == ROOM && kept_full(i)) {
+    double left = since + launch_limit + 10 * LOOK - now_s();
+    if (__atomic_load_n(&devices[i].set_aside, __ATOMIC_ACQUIRE)) r = ROOM_ASIDE;
+    else if (!(left > 0)) r = ROOM_NONE;
+    else { pa_x_wait_begin(); (void)backend_of[i]->wait(&devices[i], left < LOOK ? left : LOOK, NULL); pa_x_wait_end(); reap(); }
+  }
+  atomic_fetch_sub(&waiting, 1);
+  const int64_t ns = (int64_t)((now_s() - since) * 1e9); int64_t most = atomic_load(&room_longest); atomic_fetch_add(&room_waits, 1); atomic_fetch_add(&room_ns, ns);
+  while (ns > most && !atomic_compare_exchange_weak(&room_longest, &most, ns)) {}
+  return r;
 }
 /* why a device is set aside: `what' of so many elements or iterations did not end, or the device did not come to it */
 static void set_aside_late(int i, const char *what, int64_t n, const char *of, int how) {
   char why[200];
-  if (how == WAIT_STUCK) snprintf(why, sizeof why, "%s of %lld %s did not begin within %g s, and nothing else was seen to begin or to end there (launch_limit)", what, (long long)n, of, launch_limit);
+  if (how == WAIT_STUCK) snprintf(why, sizeof why, "%s of %lld %s did not begin within %g s, and nothing else went on there (launch_limit)", what, (long long)n, of, launch_limit);
   else snprintf(why, sizeof why, "%s of %lld %s did not end within %g s of its beginning (launch_limit)", what, (long long)n, of, launch_limit);
   set_aside(i, why);
 }
-/* a text waited in vain for an idle device from `begun' on.  Where the device was busy whenever such a text looked, for launch_limit seconds in all, and no launch was seen to begin
-   or to end there meanwhile, something runs that nobody waits for */
-static void set_aside_busy(int i, double begun) {
-  if (backend_of[i]->wait(&devices[i], 1e-9, NULL) != PA_VEC_LATE) return;   /* (idle by now; or another task builds the same text) */
-  int64_t since = atomic_load(&busy_since[i]); const int64_t stirred = atomic_load(&stirred_at[i]);
-  if (since <= stirred) { since = (int64_t)(begun * 1e9); if (since <= stirred) since = stirred + 1; atomic_store(&busy_since[i], since); }
-  if (now_s() - (double)since * 1e-9 < launch_limit) return;
+/* a text waited in vain for an idle device, from `begun' on.  What was given up there has its limit in reap, from when it was.  Anything else that nobody waits for is seen only by a
+   wait of launch_limit in which the device did not go on: shorter waits say nothing together, for the device may have been idle between them */
+static void text_in_vain(int i, double begun) {
+  reap();
+  if (__atomic_load_n(&devices[i].set_aside, __ATOMIC_ACQUIRE) || now_s() - begun < launch_limit || backend_of[i]->wait(&devices[i], 1e-9, NULL) != PA_VEC_LATE) return;   /* (idle by now; or another task builds the same text) */
+  look_at(i, 0); if ((double)atomic_load(&queue_seen[i][0].went) * 1e-9 > begun) return;
   char why[160]; snprintf(why, sizeof why, "something queued there did not end within %g s, and nobody waits for it (launch_limit)", launch_limit); set_aside(i, why);
 }
 /* (none of the library's operations, and no node of a sum's tree, has a product and a sum together: whether a device rounds the two at once is asked for loops alone, body_exact) */
@@ -1156,13 +1200,24 @@ typedef struct { pa_vec_launch *l; void *ba, *bb, *br; long comp; int planned, l
    end (the launch, copies queued before a refusal) keeps its record, buffers and blocks until it has, as the whole's path
    keeps them (keep_pending); the rest piece_free frees */
 /* the moves home that a computation queued for itself on device i have run (r: what the scheduler said of them, mark: theirs, which only this
-   device knows, NULL none); not what other tasks have queued.  PA_SCHED_LOST where the device was lost, (V9a) MOVES_LATE where they did not end
-   within launch_limit, else 0 */
+   device knows, NULL none); not what other tasks have queued.  PA_SCHED_LOST where the device was lost, (V9a) MOVES_LATE where they did not end, else 0.  Where nothing goes on in the
+   queue of such moves for launch_limit the device is set aside, and nobody waits for one there again: the limit is paid once.  Where the backend could make no mark, the whole device is
+   waited for, launch_limit at most: it may always have something to do */
 #define MOVES_LATE 4
+static _Atomic int homes_stand[VEC_DEVICES];
 static int own_moves_end(int i, void *mark, int r) {
   pa_vec_device *d = &devices[i]; const pa_vec_backend *be = backend_of[i];
   if (mark) {
-    pa_x_wait_begin(); int w = mark == PA_VEC_ALL_MOVES ? be->wait(d, launch_limit, NULL) : be->moved(d, launch_limit, mark); pa_x_wait_end();
+    const int all = mark == PA_VEC_ALL_MOVES; const double since = now_s(); int w = PA_VEC_LATE, stand = 0;
+    pa_x_wait_begin(); look_at(i, !all);
+    while (!atomic_load(&homes_stand[i]) && (w = all ? be->wait(d, LOOK, NULL) : be->moved(d, LOOK, mark)) == PA_VEC_LATE)
+      if ((stand = device_stuck(i, !all, since)) || (all && now_s() - since > launch_limit)) break;
+    if (w == PA_VEC_LATE && !all) (void)be->moved(d, 0, mark);
+    pa_x_wait_end();
+    if (stand) {
+      atomic_store(&homes_stand[i], 1);
+      char why[160]; snprintf(why, sizeof why, "moves home did not end within %g s, and nothing else went on there (launch_limit)", launch_limit); set_aside(i, why);
+    }
     if (w == PA_VEC_LOST) r = PA_SCHED_LOST; else if (w == PA_VEC_LATE && r != PA_SCHED_LOST) return MOVES_LATE;
     else if (w == PA_VEC_OK) pa_sched_moves_home(d);
   }
@@ -1182,6 +1237,7 @@ static unsigned home_for_host(const pa_sched_range *w, int nw, long *comp) {
 /* a launch: *queued where the device has something of it to run, taken or (V9a) refused behind a kernel that the driver had taken: what that reads and
    writes is kept as a late launch's (the result of a refused one was a new row's storage when its kernel ran) */
 static int launch_on(const pa_vec_backend *be, pa_vec_device *d, pa_vec_launch *l, int *queued) {
+  l->number = atomic_fetch_add(&asked_no[d - devices], 1) + 1;
   int code = be->launch(d, l); if (code == PA_VEC_OK || l->left) *queued = 1; return code;
 }
 /* (V9a, the second look) a sum's value for the program: v, which the layer has read (it, or the nodes it was combined of) where device i wrote them, in its
@@ -1212,7 +1268,8 @@ static int piece_wait(int best, piece_run *p, int64_t len, const char *res, cons
     atomic_fetch_add(&waiting, 1); pa_x_wait_begin();
     launch_watch watch = watch_from(best); int gave = WAIT_ON;
     while (gave == WAIT_ON && (w = be->wait(d, LOOK, p->l)) == PA_VEC_LATE) gave = watch_look(&watch, p->l);
-    watch_stir(best); p->late = gave == WAIT_BEHIND ? WAIT_ON : gave;
+    if (w == PA_VEC_OK) seen_to_end(best, p->l);
+    p->late = gave == WAIT_BEHIND ? WAIT_ON : gave;
     (void)launch_took(best, 0.0);
     pa_x_wait_end(); atomic_fetch_sub(&waiting, 1);
     if (w != PA_VEC_LATE) my_offer.ended = 1;   /* (V9a) */
@@ -1720,10 +1777,11 @@ static int64_t offer_on(int slot, int kind, int op, int skeleton, int checks, co
   trigger2();
   if (offload == 2) return outcome(O_NEVER);
   size_t bytes = (size_t)n * 8, rbytes = skeleton == PA_VEC_TREE_SUM ? 8 : bytes;
-  int best = -1, why = O_INEXACT, best_ra = 0, best_rb = 0, best_rr = 0, best_cut = 0; double tb = -1;
+  int best = -1, why = O_ASIDE, best_ra = 0, best_rb = 0, best_rr = 0, best_cut = 0; double tb = -1;   /* (O_ASIDE: every device was set aside since the program last looked) */
   for (int i = 0; i < ndevices; i++) {
     pa_vec_device *d = &devices[i];
     if (d->set_aside) continue;
+    if (why == O_ASIDE) why = O_INEXACT;
     if (!exact_for(d, kind, op)) continue;
     int ra = reach(i, a), rb = b ? reach(i, b) : 1, rr = shared_domain[i] ? 1 : d->unified ? 1 : (d->kinds & PA_VEC_M0) ? 2 : 0;
     if (!ra || !rb || !rr) { if (why < O_UNREACHABLE) why = O_UNREACHABLE; continue; }
@@ -1744,6 +1802,7 @@ static int64_t offer_on(int slot, int kind, int op, int skeleton, int checks, co
     if (best < 0 || (t >= 0 && (tb < 0 || t < tb))) { best = i; tb = t; best_ra = ra; best_rb = rb; best_rr = rr; best_cut = cut; }
   }
   if (best < 0) return outcome(why);
+  int room = room_on(best); if (room != ROOM) return outcome(room == ROOM_ASIDE ? O_ASIDE : O_REFUSED);
   offer_load(best, tb);   /* (V9a) taken off where the offer ends (offer_counted) */
   /* (X177f) a computation the scheduler plans whole on the device may be divided with the host */
   int divisible = split_mode != 1 && !best_cut && !plan_driver && best_ra == 1 && best_rb == 1 && best_rr == 1 && (shared_domain[best] || devices[best].unified);
@@ -1781,7 +1840,7 @@ static int64_t offer_on(int slot, int kind, int op, int skeleton, int checks, co
   long comp = 0; int planned = 0; int64_t own = 0;
   pa_sched_range sw[3] = { { a, bytes, 0 }, { b, b ? bytes : 0, 0 }, { res, rbytes, 1 } };
   /* (review of X172d, F1, F2) the record on the heap; (V9e) before the plan: one that took the result's pages to the device without their contents has
-     queued something, and what follows it must find a place in the table of kept launches */
+     queued something */
   pa_vec_launch *l = calloc(1, sizeof *l);
   if (!l) { held_refs[slot][0] = NULL; return outcome(O_REFUSED); }
   if (shared_domain[best] && !plan_driver && best_rr == 1 && pa68_gc_domain_of(res) == shared_domain[best]) {
@@ -1816,7 +1875,7 @@ static int64_t offer_on(int slot, int kind, int op, int skeleton, int checks, co
     atomic_fetch_add(&waiting, 1); pa_x_wait_begin();
     launch_watch watch = watch_from(best);
     while (gave == WAIT_ON && (w = be->wait(d, LOOK, l)) == PA_VEC_LATE) gave = watch_look(&watch, l);
-    watch_stir(best);
+    if (w == PA_VEC_OK) seen_to_end(best, l);
     (void)launch_took(best, 0.0);
     pa_x_wait_end(); atomic_fetch_sub(&waiting, 1);
     if (w != PA_VEC_LATE) my_offer.ended = 1;   /* (V9a) */
@@ -2160,7 +2219,7 @@ pa_row1 pa_x_vec_new_row_d(int64_t n, const void *desc, size_t es, const pa_vecb
 typedef struct { pa_vec_launch l; pa_vec_body_run b; char record[]; } body_launch;   /* one block: the record, what it runs, a copy of the argument record */
 /* (the review of V7b, F2) a launch the layer gives up keeps what it reads and writes until the device has ended it: its block
    (the record and the copy of the argument record) in the table of pending launches, the result row it writes and the
-   blocks of the captured rows it reads in a root (pending_refs: the row, and a block of the collector that lists the
+   blocks of the captured rows it reads with the entry (ref: the row, and a block of the collector that lists the
    captured rows' blocks), given back when reap sees the launch ended */
 static void keep_body(int i, body_launch *bl, char *result, const pa_vecbody *dev, const char *const *lo, const int64_t *bytes,
                      void *ba, void *bb, void *br, int launched) {   /* (V7c) and the launch's buffers on memory of its own */
@@ -2334,6 +2393,8 @@ static int part_ready(body_job *j, const body_part *p) {
      PTX text reads the argument record in a buffer of its own in shared memory too (own_record; the sim lays its view of the record out itself) */
   int texted = (body_runner(i) & (PA_VECBODY_OPENCLC | PA_VECBODY_PTX)) != 0, own_record = p->way == WAY_COPIES || body_runner(i) == PA_VECBODY_PTX;
   if (own_record && !be->copy_at) return part_refused(j, p, B_REFUSED, "layer");
+  int room = room_on(i);   /* (no part of a divided loop is launched before all are ready) */
+  if (room != ROOM) return part_refused(j, p, room == ROOM_ASIDE ? B_ASIDE : B_REFUSED, "layer");
   double patience = launch_limit;   /* (V7d) how long a text's load may wait for an idle device: by the model no longer than the host takes */
   if (offload == 0 && j->th < patience) patience = j->th > 0.005 ? j->th : 0.005;
   /* (V7c) the program of the body's text made ready at the first launch the model chose (never for a loop the model gives the
@@ -2341,7 +2402,7 @@ static int part_ready(body_job *j, const body_part *p) {
      alone, the rows and the result are the creator's frame's).  A text the driver does not take and memory refused are two
      outcomes (F5) */
   if (texted && be->body_prepare) {
-    const double begun = now_s(); double t0 = begun; atomic_fetch_add(&building, 1); pa_x_wait_begin(); int pr = be->body_prepare(d, j->dev, patience); pa_x_wait_end(); atomic_fetch_sub(&building, 1); t0 = now_s() - t0; j->off += t0;
+    look_at(i, 0); const double begun = now_s(); double t0 = begun; atomic_fetch_add(&building, 1); pa_x_wait_begin(); int pr = be->body_prepare(d, j->dev, patience); pa_x_wait_end(); atomic_fetch_sub(&building, 1); t0 = now_s() - t0; j->off += t0;
     if (offload == 0 && (pr == PA_VEC_OK || pr == PA_VEC_NOT_TAKEN)) {   /* (V8h3: the program is there; what it took is the device's price from now on) */
       pthread_mutex_lock(&load_mu);
       if (!pa_learn_ready(&learnt, j->dev, i)) {   /* (asked under the lock: other tasks may have waited for the same build) */
@@ -2354,7 +2415,7 @@ static int part_ready(body_job *j, const body_part *p) {
     }
     if (pr == PA_VEC_NOT_TAKEN) return part_refused(j, p, B_TEXT, "driver");
     if (pr == PA_VEC_REFUSED) return part_refused(j, p, B_REFUSED, "driver");
-    if (pr == PA_VEC_LATE) { set_aside_busy(i, begun); return part_refused(j, p, __atomic_load_n(&d->set_aside, __ATOMIC_ACQUIRE) ? B_ASIDE : B_BUSY, "layer"); }   /* (V7d) nothing was queued */
+    if (pr == PA_VEC_LATE) { text_in_vain(i, begun); return part_refused(j, p, __atomic_load_n(&d->set_aside, __ATOMIC_ACQUIRE) ? B_ASIDE : B_BUSY, "layer"); }   /* (V7d) nothing was queued */
     if (pr == PA_VEC_LOST) return PART_LOST;   /* (V7d; F3: the whole loop on the host) */
     if (pr != PA_VEC_OK) { set_aside(i, "the build of a body's text failed on it"); return part_refused(j, p, B_BROKEN, "driver"); }
   }
@@ -2453,7 +2514,7 @@ static void part_over(const body_job *j, body_part *p, char *kept) {
 }
 static void part_late(const body_part *p) {
   if (p->launched) { set_aside_late(p->i, "the body of a loop", p->n, "iterations", p->gave); return; }
-  char why[160]; snprintf(why, sizeof why, "what a refused launch had queued did not end within %g s, and nothing else was seen to begin or to end there (launch_limit)", launch_limit); set_aside(p->i, why);
+  char why[160]; snprintf(why, sizeof why, "what a refused launch had queued did not end within %g s, and nothing else went on there (launch_limit)", launch_limit); set_aside(p->i, why);
 }
 /* the part's end as the device answered it, seen now: p->code, p->over whether nothing of it runs or waits there any more; the iterations it would not give */
 static void part_seen(body_part *p, int w, int order) {
@@ -2464,17 +2525,17 @@ static void part_seen(body_part *p, int w, int order) {
 /* the next of the open parts that has ended, or is given up: its place, and *w what its device answered; the creator is parked until then.  A device alone is waited for as
    its library does it, in short steps.  Several are looked at in turn, each with its own limit from when it was seen to begin: none waits for the part before it.
    (V7c) What was queued before a refusal is waited for as well: the copies read the program's rows */
-typedef struct { launch_watch part[VEC_DEVICES]; double from; } part_watch;
+typedef struct { launch_watch part[VEC_DEVICES]; double from; int seen; } part_watch;   /* seen: a first short look was made: what has begun meanwhile is a step of then, not of now */
 static int part_next(body_part *p, int np, unsigned open, part_watch *s, int *w) {
   int got = -1, alone = !(open & (open - 1));
   atomic_fetch_add(&waiting, 1); pa_x_wait_begin();
   while (got < 0) {
     for (int q = 0; q < np && got < 0; q++) if (open >> q & 1) {
       body_part *x = &p[q]; pa_vec_device *d = &devices[x->i]; pa_vec_launch *l = x->launched ? &x->bl->l : NULL; double left = launch_limit - (now_s() - s->from);
-      *w = backend_of[x->i]->wait(d, !alone ? 1e-9 : l || left < LOOK ? LOOK : left, l);
+      *w = backend_of[x->i]->wait(d, !alone ? 1e-9 : l || left < LOOK || !s->seen ? LOOK : left, l); if (alone && !l && !s->seen) { s->seen = 1; look_at(x->i, 0); }
       if (*w == PA_VEC_LATE) {
         const double waited = now_s() - s->from;   /* (X298: what was queued before a refusal: the device is set aside where it does not come to its end, else left to those who wait there) */
-        x->gave = l ? watch_look(&s->part[q], l) : waited < launch_limit ? WAIT_ON : device_stuck(x->i, s->from) ? WAIT_STUCK : waited < launch_limit + 4 * LOOK ? WAIT_ON : WAIT_LATE;
+        x->gave = l ? watch_look(&s->part[q], l) : waited < launch_limit ? WAIT_ON : device_stuck(x->i, 0, s->from) ? WAIT_STUCK : waited < launch_limit + 10 * LOOK ? WAIT_ON : WAIT_LATE;
         if (x->gave == WAIT_ON) continue;
       }
       got = q;
@@ -2505,7 +2566,7 @@ static void parts_wait(const body_job *j, body_part *p, int np) {
   }
   while (open) {
     int q = part_next(p, np, open, &s, &w);
-    if (p[q].launched) watch_stir(p[q].i);
+    if (p[q].launched && w == PA_VEC_OK) seen_to_end(p[q].i, &p[q].bl->l);
     open &= ~(1u << q); part_seen(&p[q], w, ++order); if (np > 1) part_ended(j, &p[q]);
   }
 }
@@ -2533,7 +2594,7 @@ static int body_on(body_job *j, body_part *p) {
   if (!p->over) {
     part_unload(j, p);   /* (V9a: the device has nothing more of it that anyone waits for) */
     /* (the review of V7b, F2) a launch the device has not been seen to end: it keeps its block, the result row and the
-       captured rows' blocks until it has (keep_body; where the table is full, the creator waits for it), and the program
+       captured rows' blocks until it has (keep_body), and the program
        gets a row of the host's with the first chunk's elements, into which the host computes the rest; a launch on a
        lost device gets one without them (the first chunk's granules may have lain there): the whole loop again, below */
     again = p->way != WAY_COPIES && done > 0;   /* (V9a) */
@@ -2954,6 +3015,7 @@ static int vec_body(void *args, const pa_vecbody *dev, int64_t done, double ns_e
   if (offload == 2) return body_outcome(B_NEVER);
   if (dev->nfields > PA_VECBODY_FIELDS) return body_outcome(B_FIELDS);
   int any = 0, takes = 0; unsigned fits = 0;
+  if (!usable()) return body_outcome(B_ASIDE);   /* (every device was set aside since the program last looked) */
   for (int k = 0; k < ndevices; k++)
     if (!devices[k].set_aside && body_fits(k, dev, 1)) { any = 1; if (body_fits(k, dev, 2)) { takes = 1; if (body_fits(k, dev, 0)) fits |= 1u << k; } }
   if (!fits) return body_outcome(!any ? B_NO_RUNNER : !takes ? B_NO_TEXT : B_INEXACT);
@@ -3120,13 +3182,17 @@ static void report(void) {
              atomic_load(&cut_pieces), atomic_load(&cut_beside)); say(b);
   }
   if (atomic_load(&kept_late)) {
-    pthread_mutex_lock(&pending_mu);   /* (X298) */
-    long hang = 0; void **c = kept_for_good; while (c && pa68_gc_in_use(c) && pa68_gc_in_use(c[1])) hang++, c = c[0];
-    if (hang != atomic_load(&kept_late) - atomic_load(&given_back) - atomic_load(&npending)) atomic_fetch_add(&freed_early, 1);   /* (what is on no chain, or gone from it) */
+    pthread_mutex_lock(&pending_mu);
+    long hang = 0;
+    for (int i = 0; i < ndevices; i++) for (const kept_launch *n = kept_on[i]; n && pa68_gc_in_use(n) && (!n->ref[0] || pa68_gc_in_use(n->ref[0])); n = n->next) hang++;
+    if (hang != atomic_load(&kept_late) - atomic_load(&given_back)) atomic_fetch_add(&freed_early, 1);   /* (what is on no chain, or gone from it) */
     pthread_mutex_unlock(&pending_mu);
-    snprintf(b, sizeof b, "pa68 vec: launches kept with their storage after the offer stopped waiting: %ld, given back: %ld%s%s", atomic_load(&kept_late),
-             atomic_load(&given_back), atomic_load(&freed_early) ? "; A RESULT FREED BEFORE ITS DEVICE ENDED IT" : "",
+    snprintf(b, sizeof b, "pa68 vec: launches kept with their storage after the offer stopped waiting: %ld, given back: %ld, at most %ld at a time%s%s", atomic_load(&kept_late),
+             atomic_load(&given_back), atomic_load(&kept_most), atomic_load(&freed_early) ? "; A RESULT FREED BEFORE ITS DEVICE ENDED IT" : "",
              atomic_load(&rows_freed_early) ? "; A ROW A BODY READ FREED BEFORE ITS DEVICE ENDED IT" : ""); say(b);
+    if (atomic_load(&room_waits)) {
+      snprintf(b, sizeof b, "pa68 vec: waits for a place among them: %ld, %.1f ms in all, the longest %.1f ms", atomic_load(&room_waits), (double)atomic_load(&room_ns) * 1e-6, (double)atomic_load(&room_longest) * 1e-6); say(b);
+    }
   }
   if (atomic_load(&adopted)) pa_sched_report(say);   /* (the scheduler's work, counted: the cost checks; under plan=driver too, where it is nothing) */
   if (atomic_load(&waited_collections) || atomic_load(&over_budget)) {
@@ -3186,18 +3252,14 @@ static void at_end_work(void) {
   /* (V7b, the review's F5) the end of the run waits for no launch nobody waits for: a launch a device has not ended now
      (a body's given up, or one of a future nobody awaits) keeps what was kept for it, and the sim's detach does not wait
      for a thread that runs a body (the process ends with it) */
-  static uint8_t running[VEC_PENDING];
   pthread_mutex_lock(&pending_mu);
-  for (int k = 0; k < VEC_PENDING; k++)
-    running[k] = (pending[k].l || pending[k].ba || pending[k].bb || pending[k].br)
-                 && backend_of[pending[k].dev]->wait(&devices[pending[k].dev], 1e-9, pending[k].launched ? pending[k].l : NULL) == PA_VEC_LATE;
+  for (int i = 0; i < ndevices; i++) for (kept_launch *n = kept_on[i]; n; n = n->next) n->running = backend_of[i]->wait(&devices[i], 1e-9, n->e.launched ? n->e.l : NULL) == PA_VEC_LATE;
   pthread_mutex_unlock(&pending_mu);
   /* (V9a) a driver's device stays: a task that nobody awaits may have chosen one that had run nothing yet, and released here it was gone under its copies (a
      crash at the end of a program that had failed) */
   for (int i = 0; i < ndevices; i++) if (backend_of[i]->detach && !backend_of[i]->stays) backend_of[i]->detach(&devices[i]);
   pthread_mutex_lock(&pending_mu);   /* (what was kept for a launch the device had ended goes) */
-  for (int k = 0; k < VEC_PENDING; k++)
-    if ((pending[k].l || pending[k].ba || pending[k].bb || pending[k].br) && !running[k]) { free(pending[k].l); memset(&pending[k], 0, sizeof pending[k]); }
+  for (int i = 0; i < ndevices; i++) for (kept_launch *n = kept_on[i]; n; n = n->next) if (!n->running) { free(n->e.l); n->e.l = NULL; n->running = 1; }
   pthread_mutex_unlock(&pending_mu);
 }
 /* (X196) The layer's end is the exit's last handler that writes the scheduler's log (registered by pa_vec_start, the

@@ -515,7 +515,20 @@ def inside_jobs(b):
             if left == [1, 1]: return   # (both inputs ended in the middle of one)
             seen.append(repr(left))
         fail("inside: session, %s: not both inputs ended in a second computation: %s" % (how, "; ".join(seen)))
-    return jobs + [kept] + [lambda x=x: session(*x) for x in (("a device", sim("body")), ("by copies", sim("body_oclc_copies")))]
+    # and there a call of the driver has told that a kernel ended the context: a row that the routine wanted.  The device is set aside by the next computation, and nothing holds the session up
+    facts = os.path.join(b.scratch, "facts_session"); os.mkdir(facts); right(b, "verify/kinds", "cuda, the facts of a session", "cuda", {"XDG_CACHE_HOME": facts, "PA68_VEC_CACHE": None}, least=5)
+    def session_ended():
+        src = open(os.path.join(PROGRAMS["verify"], "session_ended.in")).read(); seen = []
+        for turn in range(8):
+            p, d = b.run([os.path.join(b.s0, "pa68i"), "--native", "--standard", os.path.abspath("rt/prelude/standard.a68"), "--vec=sim:/dev/null", "-L", b.scratch], "cuda,verify",
+                         {"PA68_VEC_VERBOSE": "2", "PA68_VEC_LOG": "log", "PA68_FAKE_DRIVER": "managed:2", "XDG_CACHE_HOME": facts, "PA68_VEC_CACHE": None}, src, 120, memory="256M")
+            lines = open(os.path.join(d, "log"), errors="replace").read().split("\n"); at = lambda what: next((k for k, l in enumerate(lines) if l.startswith("pa68 sched: " + what)), None); left, aside = at("left "), at("aside ")
+            if p.returncode != 0 or (p.stdout + p.stderr).count("0 loops wrong") != 2 or "error F-division-by-zero" not in p.stdout + p.stderr or "not here" in p.stdout: fail("inside: session, its context ended: status %s, %r, %s" % (p.returncode, p.stdout[-300:], p.stderr[-300:])); return
+            if aside is None or "set aside: a computation failed on it" not in p.stderr: fail("inside: session, its context ended: nothing told of it: %s" % p.stderr[-300:]); return
+            if left is not None and left < aside and deepest(lines[:left])[1]: return   # (the input ended in the middle of a second computation, and the device was set aside behind it)
+            seen.append(repr((left, aside)))
+        fail("inside: session, its context ended: never in the middle of a second computation: %s" % "; ".join(seen))
+    return jobs + [kept, session_ended] + [lambda x=x: session(*x) for x in (("a device", sim("body")), ("by copies", sim("body_oclc_copies")))]
 
 # ---- a fork in the middle ----
 ALONE, NOROW = "the child of a fork needs a thread of the process that made it", "this row lies in a device's memory, which the child of a fork does not have"

@@ -1,0 +1,30 @@
+COMMENT text_twice - one loop, asked for twice, more than launch_limit apart.  At the first time a sum's result is on its way home, at the second a sum's operand on its way
+  to the device, so that the device is not idle and the loop's text is not built; in between it has nothing to do.  Two such looks say nothing together.  That the sum has come so far the
+  program reads in the scheduler's log; without one it goes on at once COMMENT
+ACCESS ROWS
+BEGIN
+  PURE PROC (INT32) INT32 pause = NEST PURE C "usleep";
+  INT n = 40000, m = 400000; HEAP [1 : m] REAL z; REAL t := 0.0; FOR i TO m DO z[i] := i * 0.5 OD;
+  # whether the scheduler's log has a line with this word #
+  PROC told = (STRING name, word) BOOL:
+    BEGIN
+      INT log = fopen (name, file_o_rdonly); BOOL found := FALSE;
+      IF log >= 0 THEN
+        STRING text = fgets (log, SHORTEN SHORTEN fsize (log)); fclose (log);
+        FOR i TO UPB text - UPB word WHILE NOT found DO IF text[i] = word[1] THEN found := text[i : i + UPB word - 1] = word FI OD
+      FI;
+      found
+    END;
+  PROC await = (STRING word) VOID:
+    BEGIN
+      STRING log = getenv ("PA68_VEC_LOG");
+      IF log /= "" THEN TO 4000 WHILE NOT told (log, word) DO pause (SHORT 5000) OD; pause (SHORT 50000) FI
+    END;
+  PROC look = REAL: ([] REAL r = DPAR FOR i TO m DO z[i] * 2.0 + i OD; r[m]);
+  PURE PROC home = REAL: (REF [] REAL x = VEC [1 : n] REAL, y = VEC [1 : n] REAL; FOR i TO n DO x[i] := i; y[i] := 2 * i OD; [] REAL s = x + y; s[n]);
+  PURE PROC there = REAL: ([1 : n] REAL x; REF [] REAL y = VEC [1 : n] REAL; FOR i TO n DO x[i] := i; y[i] := 2 * i OD; [] REAL s = x + y; s[n]);
+  FUT REAL a = ASYNC (home); await ("done k=1 "); t +:= look; t +:= AWAIT a;
+  pause (SHORT 2500000);
+  FUT REAL b = ASYNC (there); await ("own dev=0 "); t +:= look; t +:= AWAIT b;
+  print ((fixed (t, 0, 0), newline))
+END

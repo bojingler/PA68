@@ -11,6 +11,7 @@ For whoever changes the layer of devices. [Validation](../validation.md) has the
 | `tests/native/devthread_test.c` | a loop's body on the thread of the simulated device |
 | `tests/native/hand_lists_test.c` | the texts of loops that are handed routines, asked for by eight threads at once and beyond every bound: one text for a list, the bounds met exactly, every refusal counted |
 | `tests/native/learn_test.c` | what a loop learns from its turns (`rt/c/pa68vec_learn.h`): the sum of all is held to the better side's, over tables of true times; and the bounds of its first iterations (`rt/c/pa68par_look.h`) |
+| `tests/native/devsteps_test.c` | [how far a device has come](backends.md#how-far-a-device-has-come): the table of events against a model, and what each driver's backend counts through its stand-in, whoever waits |
 | `tests/native/vecmarks_test.c` | what the layer takes from a launch's marks, over more iterations than a program of the tests has |
 | `tests/native/vec_log_test.c` | that the log has whole lines and its last one |
 | `tests/native/nap_test.c` | [the naps of whoever waits](backends.md#waiting-for-a-launch), and the thread's timer slack behind them |

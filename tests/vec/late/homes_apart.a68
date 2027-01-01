@@ -1,0 +1,17 @@
+COMMENT homes_apart - eight large results stay on a device whose moves home never end.  A small one goes home for the program, which finds that out.  Each of the
+  large ones has to come home before a loop on another device can have it, and nobody waits for one there again COMMENT
+ACCESS ROWS
+BEGIN
+  INT n = 40000, m = 10000; REAL t := 0.0;
+  REF [] REAL x = VEC [1 : n] REAL, y = VEC [1 : n] REAL, p = VEC [1 : m] REAL, q = VEC [1 : m] REAL;
+  FOR i TO n DO x[i] := i; y[i] := 2 * i OD; FOR i TO m DO p[i] := i; q[i] := 3 * i OD;
+  [] REAL a = x + y; [] REAL b = a * 2.0; [] REAL c = b * 2.0; [] REAL d = c * 2.0;
+  [] REAL e = d * 2.0; [] REAL f = e * 2.0; [] REAL g = f * 2.0; [] REAL h = g * 2.0;
+  PROC add = ([] REAL u) VOID: t +:= u[UPB u];
+  add (p + q);
+  add (DPAR FOR i TO n DO a[i] * 3.0 OD); add (DPAR FOR i TO n DO b[i] * 3.0 OD);
+  add (DPAR FOR i TO n DO c[i] * 3.0 OD); add (DPAR FOR i TO n DO d[i] * 3.0 OD);
+  add (DPAR FOR i TO n DO e[i] * 3.0 OD); add (DPAR FOR i TO n DO f[i] * 3.0 OD);
+  add (DPAR FOR i TO n DO g[i] * 3.0 OD); add (DPAR FOR i TO n DO h[i] * 3.0 OD);
+  print ((fixed (t, 0, 0), newline))
+END

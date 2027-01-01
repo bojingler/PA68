@@ -411,8 +411,10 @@ def configs_listed():
                want={"native": [BODY_FLAG, r"results made in shared memory 0,"]}),
         Config("bodies by their text, by copies, buffers beyond the budget", "body_oclc", ["body_copies"], tune="always", env=dict(QUICK, PA68_VEC_MEMORY="400K"), paths=("native",),
                want={"native": [r"bodies 5: 1 done on a device; 4 beyond the budget;"]}, counts={"body_copies": "5: 1 done on a device; 4 beyond the budget;"}),
-        Config("bodies by their text, by copies, rows that come home too late", "body_slowmove", ["body_copies"], tune="always,launch_limit=0.01", env=QUICK, paths=("native",),
-               want={"native": [r"[1-9]\d* a device did not end in time;"]}, never={"native": [r"set aside: "]}, counts={"body_copies": None}),
+        # (a move home of a second: longer than the limit and the two looks that a device may stand still.  The fourth loop's row is the first that has to come home; the device is set
+        # aside then, and the fifth loop is not offered)
+        Config("bodies by their text, by copies, rows that come home too late", "body_slowmove", ["body_copies"], tune="always,launch_limit=0.1", says=[{"shared.move_lat": "1e-6", "shared.move_out_bw": "3.2e5"}], env=QUICK, paths=("native",),
+               want={"native": [r"set aside: moves home did not end within 0.1 s, and nothing else went on there"]}, counts={"body_copies": "4: 3 done on a device; 1 a device did not end in time;"}),
         # (a row on a data stack is not copied: nothing would keep it for a launch that is given up)
         *[Config("bodies by their text, by copies, a local row%s" % w, r, ["body_local"], tune="always,min_shared=0", env=QUICK, paths=("native",),
                  want={"native": [r"bodies \d+:.* [1-9]\d* a row no device reaches"]}, never={"native": [BODY_DONE]}, counts={"body_local": "8: 8 a row no device reaches;"}) for w, r in (("", "body_oclc"), (", memory of its own", "body_oclc_copies"), (", two devices", "body_two"))],
@@ -604,7 +606,9 @@ def configs_listed():
                log_want={"native": [r"^pa68 sched: divide .* -> whole$"]}),
         *[Config("divided: %s" % w, r, ps, tune=t, env=dict(QUICK, PA68_WORKERS="4"), paths=("native",), limit=100, counts={p: None for p in ps}, want={"native": want}, expect=x)
           for w, r, ps, t, want, x in (("the first refuses a buffer", "body_two_refuse+dear", ["body_copies", "body_two_tasks", "body_handed_env"], "always", [r"bodies \d+: \d+ done on a device;\n", r"loops divided among devices [1-9]"], None),
-                                       ("the first fails", "body_two_fail+dear", ["body_copies", "body_two_tasks"], "always", [r"set aside: a computation failed on it", r"[1-9]\d* a device failed;", r"loops divided among devices [1-9]"], None),
+                                       ("the first fails", "body_two_fail+dear", ["body_copies"], "always", [r"set aside: a computation failed on it", r"[1-9]\d* a device failed;", r"loops divided among devices [1-9]"], None),
+                                       # (with four tasks the launch that fails may be a whole loop's: nothing of it is queued, so that loop is done on the other device, and no loop is told as failed)
+                                       ("the first fails, four tasks", "body_two_fail+dear", ["body_two_tasks"], "always", [r"set aside: a computation failed on it", r"bodies 20: ", r"done on device sim 1: [1-9]", r"loops divided among devices [1-9]"], None),
                                        ("the first is lost", "body_two_lost+dear", ["body_two_tasks", "body_handed_tasks"], "always", [r"[1-9]\d* a device was lost;", r"loops divided among devices [1-9]"], None),
                                        ("a part never ends", "body_two_hang", ["body_two_tasks", "body_handed_tasks"], "always,loops=divided,launch_limit=0.3", [r"set aside: .*launch_limit", r"loops divided among devices [1-9]"], None))],
         # (the review of V8e, 1) two devices: what lies on the first goes home for an operation that the second was asked, and is waited for where
@@ -1032,6 +1036,13 @@ def configs_listed():
         # with moves that take their time (sched_slowmove.rec) a host that did not wait would fault
         Config("sched: results behind slow moves", "sched_slowmove", ["results"], env={"PA68_VEC_MEMORY": "4M"}, paths=("native",), want={"any": [r"host faults 0 "]}),
         Config("sched: returns behind slow moves", "sched_slowmove", ["returns"], env={"PA68_VEC_MEMORY": "4M"}, paths=("native",), want={"any": [r"host faults 2 "]}),
+        # a launch behind its own moves, each of which takes less than launch_limit, and all of them more
+        Config("sched: a launch behind its own moves, each in its time", "sched_slowmove", ["launch_behind_moves"], tune="always,min_shared=0,launch_limit=0.6", says=[{"shared.move_lat": "0.5"}],
+               env={"PA68_VEC_MEMORY": "4M"}, paths=("native",), want={"any": [r"offers 2: 2 done on a device;"]}, never={"any": [r"set aside"]}),
+        # the judge reads a block without a byte, and knows a device that has shared memory alone and got none
+        Config("sched: rows without elements", "sched", ["row_of_none"], tune="always,min_shared=0", paths=("native",), log_want={"any": [r"^pa68 sched: unit .* bytes=0 .* map=$"]}),
+        Config("bodies: a device with shared memory alone that got none beside one by copies", "body_two", ["body_map"], tune="model,margin=1e-9", says=[{"memory.kinds": "M2"}, {}], env=dict(QUICK, PA68_VEC_MEMORY="0"),
+               paths=("native",), log_want={"any": [r"^pa68 sched: choose "]}),
         # (V8e) and what a computation cut into pieces kept on the device goes home at its end (a host that did not wait meets twelve granules
         # there; what streamed home behind the last piece nobody waits for: at most five)
         Config("pieces: a row returned at the end, slow moves", "sched_slowmove", ["pieces_return"], env={"PA68_VEC_MEMORY": "900K"}, paths=("native",),

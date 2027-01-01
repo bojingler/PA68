@@ -1,0 +1,7 @@
+COMMENT row_of_none - VEC rows with a hundred elements and with none, in turns: a block without a byte has a place in the scheduler's log, and no granule COMMENT
+ACCESS ROWS
+BEGIN
+  PROC work = (INT n) REAL: (REF [] REAL x = VEC [1 : n] REAL; FOR i TO n DO x[i] := i OD; [] REAL s = x * 2.0; (n > 0 | s[n] | 1.0));
+  REAL t := 0.0; FOR k TO 3 DO t +:= work (100); t +:= work (0) OD;
+  print ((fixed (t, 0, 0), newline))
+END

@@ -72,6 +72,10 @@
      taking_ecc:K     (V9a) as slow_ecc, and the kernel, which runs still, has taken what it reads and writes to the device again before the loss
      record:K         (V9a) the K-th cuEventRecord is refused (CUDA_ERROR_OUT_OF_MEMORY); what was queued before it stays queued
      slow_copy:US     (V9a) every copy to the device takes US microseconds more
+     managed:K        the K-th cuMemAllocManaged is the call that says that a kernel has ended the context, and every later call says so too
+     move_takes:MS    every move of shared memory to the device (a prefetch, a renewing) takes MS milliseconds more
+     copied:K         the K-th event recorded in a stream right behind a copy to the device is refused (CUDA_ERROR_OUT_OF_MEMORY); the copy stays queued
+     home_takes:MS    every move of it home, the same; home_first: on one device alone, the first that makes such a move
    (V9a) A kernel that names a block into which another stream still has a copy to make is "STRICT: ..." too: its stream did not wait for that copy.
    (V9a, the second look) A lost device (ecc, slow_ecc, untold_ecc, ended_ecc, taking_ecc, home, move_lost, slow_move_lost, body_build_lost) takes with it what it held alone: a granule that it took,
    of which it made no read copy and which the host has not mapped since, holds a pattern from then on, in both views.  What a card does with such
@@ -155,7 +159,7 @@ static long most_queries = -1, n_queries;   /* (X281) */
 static int body_build_fail, body_build_nomem, body_load_nomem, body_build_lost; static long slow_build_ms, at_slow_run = -1;   /* (V7d) */
 static long at_home = -1, n_home, at_move_lost = -1, n_moves_home, most_blocks, lie;   /* (V8a) */
 static uintptr_t marks_at[64]; static unsigned n_marks_at;   /* (V8a) the marks' blocks of the last launches of bodies: marks:K */
-static long most_made = -1, n_made, most_held = -1, held_of[2], at_end = -1, n_end, at_record = -1, n_record, at_untold = -1, at_taking = -1, at_ended = -1, slow_copy_us, slow_alloc_ms; static int slow_move, allocating;   /* (V9a) */
+static long most_made = -1, n_made, most_held = -1, held_of[2], at_end = -1, n_end, at_record = -1, n_record, at_untold = -1, at_taking = -1, at_ended = -1, slow_copy_us, slow_alloc_ms, move_takes, home_takes, at_managed = -1, n_managed, at_copied = -1, n_copied; static int home_first, home_dev = -1, slow_move, allocating;   /* (V9a) */
 static long at_renew = -1, n_renew, at_launch_nomem = -1; static int renew_late, renew_wide;   /* (V9e) */
 static long n_alloc, n_alloc_dev, n_launch, n_kernel, n_advise;
 static __thread int here;        /* (V9a) the device whose context this thread works in (a stream's thread: the stream's) */
@@ -184,7 +188,7 @@ static void read_env(void) {
     else if (!strcmp(w, "alloc_first")) alloc_first = k; else if (!strcmp(w, "launch_first")) launch_first = k;
     else if (!strcmp(w, "advise")) at_advise = k; else if (!strcmp(w, "home")) at_home = k; else if (!strcmp(w, "move_lost")) at_move_lost = k; else if (!strcmp(w, "slow_move_lost")) { at_move_lost = k; slow_move = 1; }
     else if (!strcmp(w, "grid")) most_blocks = k;
-    else if (!strcmp(w, "marks")) lie = k; else if (!strcmp(w, "held")) most_held = k; else if (!strcmp(w, "made")) most_made = k; else if (!strcmp(w, "queries")) most_queries = k; else if (!strcmp(w, "end")) at_end = k; else if (!strcmp(w, "record")) at_record = k; else if (!strcmp(w, "slow_copy")) slow_copy_us = k; else if (!strcmp(w, "slow_alloc")) slow_alloc_ms = k; else if (!strcmp(w, "renew_late")) renew_late = 1; else if (!strcmp(w, "renew_wide")) renew_wide = 1; else if (!strcmp(w, "renew")) at_renew = k; else if (!strcmp(w, "launch_nomem")) at_launch_nomem = k; else if (!strcmp(w, "coherent")) coherent = 1;
+    else if (!strcmp(w, "marks")) lie = k; else if (!strcmp(w, "held")) most_held = k; else if (!strcmp(w, "made")) most_made = k; else if (!strcmp(w, "queries")) most_queries = k; else if (!strcmp(w, "end")) at_end = k; else if (!strcmp(w, "record")) at_record = k; else if (!strcmp(w, "slow_copy")) slow_copy_us = k; else if (!strcmp(w, "slow_alloc")) slow_alloc_ms = k; else if (!strcmp(w, "managed")) at_managed = k; else if (!strcmp(w, "copied")) at_copied = k; else if (!strcmp(w, "move_takes")) move_takes = k; else if (!strcmp(w, "home_takes")) home_takes = k; else if (!strcmp(w, "home_first")) home_first = 1; else if (!strcmp(w, "renew_late")) renew_late = 1; else if (!strcmp(w, "renew_wide")) renew_wide = 1; else if (!strcmp(w, "renew")) at_renew = k; else if (!strcmp(w, "launch_nomem")) at_launch_nomem = k; else if (!strcmp(w, "coherent")) coherent = 1;
   }
 }
 static int hit(long at, long count) { return at == 0 || (at > 0 && at == count); }
@@ -297,7 +301,7 @@ static void mine(int dev, const char *what) { if (dev != here) strict_text(what)
 #define NEEDS_CONTEXT if (own_process(__func__), !current()) return INVALID_CONTEXT
 
 /* ---- streams, run by threads of their own ---- */
-typedef struct event { long gen, done_gen; CUresult err; int dev, tells; } event;   /* tells: (V9a) who hears of its end is told of the loss at the next call */
+typedef struct event { long gen, done_gen; CUresult err; int dev, tells, gone; } event;   /* gone: given back; tells: (V9a) who hears of its end is told of the loss at the next call */
 enum { OP_KERNEL, OP_RECORD, OP_COPY, OP_WAIT, OP_PREFETCH };
 typedef struct function function;
 typedef struct op {
@@ -307,7 +311,7 @@ typedef struct op {
   event *e; long gen;                                  /* an event recorded, or waited for (its generation) */
   void *dst; void *src; size_t n;                      /* a copy (src owned by the op where staged) */
 } op;
-typedef struct stream { op *head, *tail, *now; int busy, stuck, gone, dev, kernel;   /* kernel: the last command queued was one */
+typedef struct stream { op *head, *tail, *now; int busy, stuck, gone, dev, kernel, copy;   /* kernel, copy: the last command queued was one */
                         pthread_cond_t cv; pthread_t th; } stream;
 enum { FATE_RUN, FATE_STUCK, FATE_STICKY, FATE_ECC, FATE_SLOW_ECC, FATE_SLOW, FATE_UNTOLD_ECC, FATE_TAKING_ECC, FATE_ENDED_ECC };
 static int tell_of[2];   /* (V9a) the next event recorded is the one behind which the loss is told */
@@ -375,6 +379,8 @@ static void *run_stream(void *x) {
       if (!sticky) { UNLOCK; if (slow_copy_us > 0) usleep((useconds_t)slow_copy_us); memcpy(o->dst, o->src, o->n); LOCK; }
       free(o->src);
     } else if (o->kind == OP_PREFETCH) {   /* (X176e) */
+      const long takes = o->fate == 1 || o->fate == 3 ? move_takes : home_first && s->dev != (home_dev < 0 ? (home_dev = s->dev) : home_dev) ? 0 : home_takes;
+      if (takes > 0) { UNLOCK; struct timespec ts = { takes / 1000, takes % 1000 * 1000000L }; nanosleep(&ts, NULL); LOCK; }
       if (o->fate == 2) { lose(); if (slow_move) { UNLOCK; usleep(1500000); LOCK; } sticky = ECC; }
       if (gone_of[here]) sticky = ECC;
       if (!sticky && o->fate == 3) {   /* (V9e) whole granules, without their contents */
@@ -395,7 +401,7 @@ static void *run_stream(void *x) {
   return NULL;
 }
 static void enqueue(stream *s, op *o) {   /* (under LOCK) */
-  o->next = NULL; if (s->tail) s->tail->next = o; else s->head = o; s->tail = o;
+  o->next = NULL; if (s->tail) s->tail->next = o; else s->head = o; s->tail = o; s->copy = o->kind == OP_COPY;
   pthread_cond_signal(&s->cv);
 }
 
@@ -538,23 +544,25 @@ CUresult cuStreamCreate(void **sp, unsigned f) { CALL
 CUresult cuStreamQuery(void *sp) { CALL stream *s = sp; LOCK; CUresult r = sticky_of[s->dev] ? sticky_of[s->dev] : stream_busy(s) ? NOT_READY : OK; UNLOCK; call_ = r != NOT_READY; return said(r); }
 CUresult cuStreamSynchronize(void *sp) { CALL stream *s = sp; LOCK; while (stream_busy(s)) pthread_cond_wait(&idle_cv, &mu); if (pending_of[s->dev]) { sticky_of[s->dev] = pending_of[s->dev]; pending_of[s->dev] = 0; } CUresult r = sticky_of[s->dev]; UNLOCK; return said(r); }
 CUresult cuStreamDestroy_v2(void *sp) { CALL stream *s = sp; LOCK; s->gone = 1; pthread_cond_signal(&s->cv); UNLOCK; return said(OK); }   /* (at once: it goes when it has run) */
+static void there(const event *e) { if (e->gone) strict_text("an event is used that was given back"); }
 CUresult cuStreamWaitEvent(void *sp, void *ep, unsigned f) { CALL
-  (void)f; stream *s = sp; event *e = ep; LOCK;
+  (void)f; stream *s = sp; event *e = ep; there(e); LOCK;
   if (e->done_gen < e->gen) { op *o = calloc(1, sizeof *o); o->kind = OP_WAIT; o->e = e; o->gen = e->gen; enqueue(s, o); }
   CUresult r = sticky; UNLOCK; return said(r);
 }
 CUresult cuEventCreate(void **e, unsigned f) { CALL (void)f; NEEDS_CONTEXT; *e = calloc(1, sizeof(event)); ((event *)*e)->dev = here; return said(sticky); }
 CUresult cuEventRecord(void *ep, void *sp) { CALL
-  event *e = ep; stream *s = sp; if (e->dev != s->dev) strict_text("cuEventRecord: an event of one context recorded in a stream of the other"); LOCK;
+  event *e = ep; stream *s = sp; there(e); if (e->dev != s->dev) strict_text("cuEventRecord: an event of one context recorded in a stream of the other"); LOCK;
+  if (s->copy && hit(at_copied, ++n_copied)) { s->copy = 0; UNLOCK; return said(OOM); }
   int behind = s->kernel; s->kernel = 0; if ((behind && hit(at_end, ++n_end)) || hit(at_record, ++n_record)) { UNLOCK; return said(OOM); }
   op *o = calloc(1, sizeof *o); o->kind = OP_RECORD; o->e = e; o->gen = ++e->gen; enqueue(s, o);
   CUresult r = sticky; UNLOCK; return said(r);
 }
 CUresult cuEventQuery(void *ep) { CALL
-  event *e = ep; LOCK; if (++n_queries > most_queries && most_queries >= 0) strict_text("cuEventQuery was asked more often than `queries' allows");
+  event *e = ep; there(e); LOCK; if (++n_queries > most_queries && most_queries >= 0) strict_text("cuEventQuery was asked more often than `queries' allows");
   if (e->tells && e->done_gen >= e->gen) { e->tells = 0; sticky_of[e->dev] = ECC; UNLOCK; return said(OK); }
   CUresult r = e->err ? e->err : sticky_of[e->dev] ? sticky_of[e->dev] : e->done_gen >= e->gen ? OK : NOT_READY; UNLOCK; call_ = r != NOT_READY; return said(r); }
-CUresult cuEventDestroy_v2(void *e) { CALL (void)e; return said(OK); }   /* (a stream may still record it: it is kept) */
+CUresult cuEventDestroy_v2(void *e) { CALL there(e); ((event *)e)->gone = 1; return said(OK); }   /* (a stream may still record it: it is kept) */
 
 /* ---- (V7d) a body computed from its text ---- */
 static px_text *body_of(const function *f) { return f->m->body; }
@@ -620,7 +628,10 @@ CUresult cuMemAlloc_v2(CUdeviceptr *p, size_t bytes) { CALL
   if (slow_alloc_ms > 0) { struct timespec ts = { slow_alloc_ms / 1000, (slow_alloc_ms % 1000) * 1000000L }; nanosleep(&ts, NULL); }
   CUresult r = take(p, bytes, 256, K_DEV); LOCK; allocating--; UNLOCK; return said(r);
 }
-CUresult cuMemAllocManaged(CUdeviceptr *p, size_t bytes, unsigned f) { CALL (void)f; return said(take(p, bytes, (size_t)2 << 20, K_MANAGED)); }
+CUresult cuMemAllocManaged(CUdeviceptr *p, size_t bytes, unsigned f) { CALL (void)f;
+  LOCK; read_env(); if (hit(at_managed, ++n_managed)) sticky = LAUNCH_FAILED;
+  CUresult r = sticky; UNLOCK; if (r) return said(r);
+  return said(take(p, bytes, (size_t)2 << 20, K_MANAGED)); }
 static CUresult give(void *p, int kinds) {   /* (measured: a free waits until no stream runs anything) */
   NEEDS_CONTEXT;
   LOCK; wait_all_idle(); int known = unreg(p, kinds), shared = known && managed_free(p); UNLOCK;

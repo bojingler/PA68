@@ -30,9 +30,12 @@ static void note_given(const body_job *j, int i, int64_t off, int64_t n) {
   }
   g->part[g->np++] = (given_part){ i, off, n };
 }
-void pa_x_vec_second_end(void *given) {
-  loop_given *g = given, **at = &loop_notes; while (*at != g) at = &(*at)->next;   /* (mostly the first: a loop in a callback may end behind the one that it began in) */
+static void note_off(loop_given *g) {
+  loop_given **at = &loop_notes; while (*at != g) at = &(*at)->next;   /* (mostly the first: a loop in a callback may end behind the one that it began in) */
   *at = g->next; free(g->lay); free(g);
+}
+void pa_x_vec_second_end(void *given) {
+  note_off(given);
   if (!forked) (void)told_and_unmet();   /* (a context that a kernel ended while the loop was looked at again: the device is set aside; a loss was met by what the look was answered) */
 }
 /* between which iterations devices gave what the note says */
@@ -47,8 +50,8 @@ void pa_x_vec_second_runs(void *given, int by) {   /* 1 the pool is to compute i
   if (by > 0 && !plan_driver) g->lay = pa_sched_lies(g->w, g->nw);
   pthread_mutex_lock(&load_mu); int64_t now = clock_ns(); host_tick(now); second_counts(g, by, now); pthread_mutex_unlock(&load_mu);
 }
-static void notes_left(int64_t now) {   /* (under load_mu, behind host_tick) an input of a session has ended in the middle of the main thread's loops.  (The row of a second computation stays: workers may still write into it) */
-  while (loop_notes) { if (loop_notes->runs) second_counts(loop_notes, -1, now); pa_x_vec_second_end(loop_notes); }
+static void notes_left(int64_t now) {   /* (under load_mu, behind host_tick: no device is asked, for one that failed is set aside under that lock.  The next computation asks) an input of a session has ended in the middle of the main thread's loops.  (The row of a second computation stays: workers may still write into it) */
+  while (loop_notes) { if (loop_notes->runs) second_counts(loop_notes, -1, now); note_off(loop_notes); }
 }
 typedef struct {
   const loop_given *g; const given_part *p; const char *there, *host; int64_t es, to; int copies;   /* the program's row and the host's second one, by the first iteration; to: the last compared */

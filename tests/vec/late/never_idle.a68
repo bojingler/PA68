@@ -1,0 +1,10 @@
+COMMENT never_idle - four tasks with eighty sums each: the device always has something to do.  Where the driver refuses some of the launches behind their kernels, what those had is given back
+  all the same, when a launch asked for later has ended COMMENT
+ACCESS ROWS
+BEGIN
+  INT n = 3000;
+  PURE PROC sums = (INT v) REAL: (REF [] REAL x = VEC [1 : n] REAL, y = VEC [1 : n] REAL; REAL t := 0.0; FOR i TO n DO x[i] := i; y[i] := v * i OD;
+    FOR k TO 80 DO [] REAL s = x + y; t +:= s[n] OD; t);
+  [] REAL r = DPAR FOR v TO 4 DO sums (v) OD;
+  print ((fixed (r[1], 0, 0), " ", fixed (r[2], 0, 0), " ", fixed (r[3], 0, 0), " ", fixed (r[4], 0, 0), newline))
+END

@@ -1,0 +1,5 @@
+COMMENT an input that ends while the pool computes its loop a second time for the word verify, on a device whose context a kernel has ended: a row that the callback asks for finds that out, and then the callback's routine fails.  The input's loops are given up, and the next input computes COMMENT
+PR link "pa68calls" PR
+INT n = 2000, m = 4000000; VEC [1 : m] REAL v; FOR i TO m DO v[i] := i OD; PROC loops = (INT turns, long) INT: BEGIN INT wrong := 0; TO turns DO [] REAL r = DPAR FOR i TO n DO REAL s := i; TO (i = n | long | 4) DO s := s * 0.5 + 1.0 OD; s OD; (r[1] /= 1.9375 OR ABS (r[n] - 2.0) > 1.0e+3 | wrong +:= 1) OD; wrong END; print ((whole (loops (1, 4), 0), " loops wrong", newline))
+ACCESS ROWS BEGIN PROC durable = (PROC (INT) INT h) FOREIGN: NEST PA68 "callback" PENDING -1; PROC (FOREIGN, INT, INT, INT) INT calls_begin = NEST C "calls_begin"; INT k := 0; VOID (calls_begin (durable ((INT x) INT: (REF [] REAL w = VEC [1 : 100000] REAL; w[1] := x; k := 1 OVER k; [] REAL u = w * 2.0; ENTIER u[1])), 1, 1, 0)); VOID (loops (8, 4000000)); print (("not here", newline)) END
+print ((whole (loops (3, 4), 0), " loops wrong", newline))

@@ -1,0 +1,15 @@
+COMMENT fail_room - a task fails while the other waits for a place on a device that ends nothing: that one leaves the wait at its limit, and the program ends with the failure COMMENT
+ACCESS ROWS
+BEGIN
+  PURE PROC (INT32) INT32 pause = NEST PURE C "usleep";
+  INT n = 1000;
+  PURE PROC fails = INT: (pause (SHORT 1000000); INT zero = n - 1000; n OVER zero);
+  PURE PROC sums = REAL:
+    BEGIN
+      REF [] REAL x = VEC [1 : n] REAL, y = VEC [1 : n] REAL; FOR i TO n DO x[i] := i; y[i] := i OD;
+      REAL t := 0.0; FOR k TO 1100 DO [] REAL s = x + y; t +:= s[(k - 1) MOD n + 1] OD;
+      t
+    END;
+  STRUCT (INT a, REAL b) r = DPAR (fails, sums);
+  print ((fixed (b OF r, 0, 0), newline))
+END

@@ -1,0 +1,1 @@
+fail_room.a68:6:73: error F-division-by-zero: integral division by zero in task main/DPAR@fail_room.a68:13:36[1]

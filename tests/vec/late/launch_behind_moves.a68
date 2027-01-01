@@ -1,0 +1,11 @@
+COMMENT launch_behind_moves - sums of two rows that lie at home each time: a launch begins behind two moves, or two copies, to the device, each of which takes less than
+  launch_limit COMMENT
+ACCESS ROWS
+BEGIN
+  INT n = 40000; REF [] REAL x = VEC [1 : n] REAL, y = VEC [1 : n] REAL; REAL t := 0.0;
+  FOR k TO 2 DO
+    FOR i TO n DO x[i] := i; y[i] := k * i OD;
+    [] REAL s = x + y; t +:= s[n]
+  OD;
+  print ((fixed (t, 0, 0), newline))
+END

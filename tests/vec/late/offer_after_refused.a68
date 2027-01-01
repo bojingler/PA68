@@ -1,0 +1,10 @@
+COMMENT offer_after_refused - sums whose launches the driver refuses behind their kernels, the first of which never ends; more than launch_limit lies between two of them.  So
+  nobody waits, and the device is set aside where a sum is offered COMMENT
+ACCESS ROWS
+BEGIN
+  PURE PROC (INT32) INT32 c_usleep = NEST PURE C "usleep";
+  INT n = 4000; REF [] REAL x = VEC [1 : n] REAL, y = VEC [1 : n] REAL; REAL t := 0.0;
+  FOR i TO n DO x[i] := i; y[i] := 2 * i OD;
+  FOR k TO 4 DO [] REAL s = x + y; t +:= s[n]; c_usleep (SHORT 900000) OD;
+  print ((fixed (t, 0, 0), newline))
+END

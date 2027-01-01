@@ -1,0 +1,9 @@
+COMMENT offers_divided - eleven hundred sums of two rows, each divided between the device and the host, whose driver refuses every launch behind its kernel, and the first never ends:
+  the host does them whole, and of what the device's parts had no more is kept than a device may have COMMENT
+ACCESS ROWS
+BEGIN
+  INT n = 20000; REF [] REAL x = VEC [1 : n] REAL, y = VEC [1 : n] REAL;
+  FOR i TO n DO x[i] := i; y[i] := 2 * i OD;
+  REAL t := 0.0; FOR k TO 1100 DO [] REAL s = x + y; t +:= s[k] + s[n] OD;
+  print ((fixed (t, 0, 0), newline))
+END

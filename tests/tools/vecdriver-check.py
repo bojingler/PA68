@@ -215,8 +215,8 @@ def configs_listed(lib):
         # (V9a: the operands came home for the computation that the host did itself, beside the late launch: the moves were seen to end, and nothing of the program's is lost)
         Config("lost behind a late launch", ["lost_late"], tune="always,launch_limit=0.5,min_shared=0", fake="slow_ecc:1", expect={("lost_late", "native"): LOST_END_RIGHT}, want={"any": [r"set aside: a computation of \d+ elements did not end"]}, device=False),
         # (V9a, the second look) a copy that the driver took stands in its stream also where the event behind it was refused: its block serves nothing else before
-        *[Config("a call refused behind a copy, its event, record:%d" % k, ["../late/refused_scratch"], fake="slow_copy:3000,record:%d" % k, tune="always,min_shared=100000", env=dict(vec_check.QUICK, PA68_WORKERS="1", PA68_VEC_MEMORY="4M"),
-                 want={"any": [r"bodies 8: 8 done on a device;"]}, never={"any": [r"set aside: ", r"memory refused"]}, paths=("native",), device=False) for k in (1, 3, 10, 30)],
+        *[Config("a call refused behind a copy, its event, copied:%d" % k, ["../late/refused_scratch"], fake="slow_copy:3000,copied:%d" % k, tune="always,min_shared=100000", env=dict(vec_check.QUICK, PA68_WORKERS="1", PA68_VEC_MEMORY="4M"),
+                 want={"any": [r"bodies 8: 8 done on a device;"]}, never={"any": [r"set aside: ", r"memory refused"]}, paths=("native",), device=False) for k in (1, 2, 5, 9)],
         *[Config("a call of a launch by copies refused behind what it had queued, %s:%d" % (w, k), ["../late/refused_early"], fake="slow_copy:300,%s:%d" % (w, k), lst="cuda:copies", limit=60,
                  env=dict(vec_check.QUICK, PA68_WORKERS="1", PA68_VEC_MEMORY="420K"), want={"any": [r"bodies 18: 1[5-8] done on a device;"]}, never={"any": [r"set aside: "]}, paths=("native",), device=False)
           for w, ks in (("record", (2, 4, 5, 9)), ("end", (1, 8))) for k in ks],
@@ -268,7 +268,7 @@ def configs_listed(lib):
                  paths=("native",), device=False, sched=True, limit=600)
           for w, l, f, m in ((", copies", "cuda:copies", "", "0"), (", two devices", "cuda:copies", "two_devices,", "0"), (", beside shared memory", None, "two_devices,", "100000000"), (", in shared memory", None, "two_devices,", "0"))],
         Config("lost, the program's rows on the host", ["lost_host"], tune="always,min_shared=1M", fake="ecc:1", want={"any": [r"1 a device was lost;"]}, device=False),
-        Config("launches refused, then done", ["leak_launch"], fake="launch_first:4096", want={"any": [DONE]}, device=False, paths=("native",)),
+        Config("launches refused, then done", ["leak_launch"], fake="launch_first:4096", want={"any": [r"offers 5000: 904 done on a device; 4096 memory refused;"]}, device=False, paths=("native",)),
         Config("the device's memory full, then free", ["leak_alloc"], fake="alloc_first:4096", want={"any": [DONE]}, device=False, paths=("native",)),
         Config("copies behind a launch that never ends, many offers", ["many_offers"], lst="cuda:copies", tune="always,launch_limit=0.5", fake="late:3",
                env={"PA68_WORKERS": "4"}, want={"any": [r"set aside: a computation of \d+ elements did not end"]}, device=False),
@@ -306,6 +306,53 @@ def configs_listed(lib):
                want={"any": [r"offers 1: 1 memory refused;", r"set aside: something queued there did not end within 0.5 s"]}, paths=("native",), device=False, sched=True),
         Config("pieces behind one refused behind its kernel, which never ends", ["../sched/pieces_map"], fake="late:3,end:3", env={"PA68_VEC_MEMORY": "600K"}, tune="always,launch_limit=0.5,min_shared=0", limit=30, paths=("native",),
                want={"any": [r"1 memory refused; 1 a device did not end in time;", r"set aside: a piece of \d+ elements of a computation did not begin within 0.5 s"]}, device=False, sched=True),
+        # what the driver has taken goes on, each piece of it in less than launch_limit: the moves of a launch, one behind the other
+        Config("a launch behind its own moves, each in its time", ["../late/launch_behind_moves"], fake="move_takes:700", tune="always,min_shared=0,launch_limit=1", limit=60, paths=("native",),
+               want={"any": [r"offers 2: 2 done on a device;"]}, never={"any": [r"set aside"]}, device=False, sched=True),
+        # moves home that never end: launch_limit is waited for once, and the device set aside
+        Config("moves home that never end", ["../late/homes_many"], fake="home_takes:100000000", tune="always,min_shared=0,launch_limit=0.5,split=never", limit=30, paths=("native",),
+               want={"any": [r"set aside: moves home did not end within 0.5 s, and nothing else went on there"]}, device=False, sched=True),
+        # (a second device is there for the work: what it needs of the first comes through the host's memory, and is not waited for there again.  Both have the same rates, so that the rows are made on the first)
+        Config("moves home that never end, on one of two devices", ["../late/homes_apart"], fake="two_devices,home_first,home_takes:100000000", tune="always,min_shared=0,launch_limit=2,split=never,return=200000", limit=12, env=dict(vec_check.QUICK, PA68_WORKERS="4", XDG_CACHE_HOME="@FACTS:even@"), paths=("native",),
+               want={"any": [r"set aside: moves home did not end within 2 s", r"offers 9: 9 done on a device;", r"bodies 8: 8 a device did not end in time;"]}, device=False, sched=True),
+        Config("moves home, each in its time", ["../late/homes_many"], fake="home_takes:70", tune="always,min_shared=0,launch_limit=0.5,split=never", limit=60, paths=("native",),
+               want={"any": [r"offers 40: 40 done on a device;"]}, never={"any": [r"set aside"]}, device=False, sched=True),
+        Config("five moves home together, each in its time", ["../late/homes_together"], fake="home_takes:500", tune="always,min_shared=0,launch_limit=1.2,split=never", limit=60, env={"PA68_WORKERS": "8"}, paths=("native",),
+               want={"any": [r"offers 5: 5 done on a device;"]}, never={"any": [r"set aside"]}, device=False, sched=True),
+        # two looks for a loop's text more than launch_limit apart, the device not idle at either and idle in between: they say nothing together.  (A text waits for the
+        # device as long as the host would take for the loop: measured by many of its iterations, for one alone may have met anything.  The model needs every
+        # rate of the device: prepared ones)
+        Config("two looks for a text, an idle device between them", ["../late/text_twice"], fake="home_takes:1500,slow_copy:1500000", tune="model,margin=1e-9,min_shared=0,launch_limit=3,split=never", limit=60,
+               env={"PA68_WORKERS": "4", "PA68_MEASURE_NS": "50000", "PA68_CHUNK_NS": "200000", "XDG_CACHE_HOME": "@FACTS:known@"}, paths=("native",),
+               want={"any": [r"offers 2: 2 done on a device;", r"bodies 2: 2 a text not loaded on a busy device;"]}, never={"any": [r"set aside"]}, device=False, sched=True),
+        # what was given up on a device that does not go on is found where the next computation is offered; and a device that ends nothing takes no launch without end
+        Config("operations refused behind a kernel that never ends, each launch_limit later", ["../late/offer_after_refused"], fake="late:1,end", tune="always,launch_limit=0.5,min_shared=0", limit=30, paths=("native",),
+               want={"any": [r"offers 3: 2 memory refused; 1 its device was set aside while it waited;", r"set aside: what a refused launch had queued did not end within 0.5 s, and nothing else went on there"]}, device=False, sched=True),
+        Config("a loop offered behind operations refused behind a kernel that never ends", ["../late/loop_after_refused"], fake="late:1,end", tune="always,launch_limit=0.5,min_shared=0", limit=30, env=dict(vec_check.QUICK, PA68_WORKERS="4"), paths=("native",),
+               want={"any": [r"offers 2: 2 memory refused;", r"bodies 1: 1 its device was set aside while it waited;"]}, device=False, sched=True),
+        Config("operations refused behind a kernel that never ends, beside moves home", ["../late/rows_refused"], fake="late:1,end", tune="always,launch_limit=0.5,min_shared=0", limit=60, paths=("native",),
+               want={"any": [r"set aside: what a refused launch had queued did not end within 0.5 s"]}, device=False, sched=True),
+        Config("more operations refused behind a kernel that never ends than a device may have", ["../late/offers_refused"], fake="late:1,end", tune="always,launch_limit=5,min_shared=0", limit=60, paths=("native",),
+               want={"any": [r"offers 1025: 1024 memory refused; 1 its device was set aside while it waited;", r"offer stopped waiting: 1024, given back: 0, at most 1024 at a time", r"waits for a place among them: 1,"]}, never={"any": [r"FREED BEFORE"]}, device=False, sched=True),
+        Config("the same, each divided with the host", ["../late/offers_divided"], fake="late:1,end", tune="always,launch_limit=5,min_shared=0,split=0.5", limit=60, paths=("native",),
+               want={"any": [r"offers 1025: 1024 memory refused; 1 its device was set aside while it waited;", r"offer stopped waiting: 1024, given back: 0, at most 1024 at a time", r"waits for a place among them: 1,"]}, never={"any": [r"FREED BEFORE"]}, device=False, sched=True),
+        # where the model chooses nobody waits for a place: the same kernel, and a limit that no run reaches
+        Config("the same by the model, where nobody waits", ["../late/offers_refused"], fake="late:1,end", tune="model,margin=1e-9,launch_limit=1000,min_shared=0", limit=30, env={"XDG_CACHE_HOME": "@FACTS:known@"}, paths=("native",),
+               want={"any": [r"offers 1100: 1100 memory refused;", r"offer stopped waiting: 1024, given back: 0, at most 1024 at a time"]}, never={"any": [r"FREED BEFORE", r"set aside", r"waits for a place"]}, device=False, sched=True),
+        *[Config("four tasks wait for a place, and collections go on%s" % w, ["../late/room_tasks"], fake="late:1,end", tune="always,launch_limit=3,min_shared=0", limit=60, env=dict({"PA68_WORKERS": "8"}, **e), paths=("native",),
+                 want={"any": [r"at most 102[4-7] at a time", r"waits for a place among them: [1-4],", r"collections while an offer waited: [1-9]"]}, never={"any": [r"FREED BEFORE"]}, device=False) for w, e in (("", {}), (", stress", {"PA68_GC": "stress"}))],
+        Config("a task fails while another waits for a place", ["../late/fail_room"], fake="late:1,end", tune="always,launch_limit=3,min_shared=0", limit=30, env={"PA68_WORKERS": "4"}, paths=("native",),
+               want={"any": [r"waits for a place among them: 1,"]}, device=False),
+        # a program that runs ahead of the device's copies: it waits where the device has so many of them, and the device computes again once its driver refuses no more
+        Config("more launches refused than a device may have, faster than it copies, then done", ["leak_launch"], fake="launch_first:4096,slow_copy:400", want={"any": [r"offers 5000: 904 done on a device; 4096 memory refused;", r"offer stopped waiting: 4096, given back: 4096, at most [0-9]+ at a time"]}, never={"any": [r"set aside"]}, device=False, paths=("native",)),
+        Config("a loop behind as many refused launches as a device may have", ["../late/loop_behind_many"], fake="late:1,end", tune="always,launch_limit=5,min_shared=0", limit=60, env=dict(vec_check.QUICK, PA68_WORKERS="4"), paths=("native",),
+               want={"any": [r"offers 1024: 1024 memory refused;", r"bodies 1: 1 its device was set aside while it waited;", r"at most 1024 at a time", r"waits for a place among them: 1,"]}, never={"any": [r"FREED BEFORE"]}, device=False, sched=True),
+        # (moves to the device that never end, and no launch behind them: the driver refused it.  Nobody waits, and nothing was given up; the text of a loop finds it)
+        Config("a loop's text behind moves that never end", ["../late/offer_then_text"], fake="move_takes:100000000,launch_nomem:1", tune="always,launch_limit=0.5,min_shared=0", limit=30, env=dict(vec_check.QUICK, PA68_WORKERS="4"), paths=("native",),
+               want={"any": [r"offers 1: 1 memory refused;", r"set aside: something queued there did not end within 0.5 s"]}, device=False, sched=True),
+        # the host's part of a divided sum takes longer than launch_limit: nobody looks at the device's meanwhile
+        Config("a sum divided, the host's part longer than launch_limit", ["../late/divided_long"], tune="always,min_shared=0,launch_limit=0.02,split=0.01", limit=60, env={"PA68_WORKERS": "1"}, paths=("native",),
+               want={"any": [r"offers 1: 1 divided"]}, never={"any": [r"set aside"]}, device=False),
         # (and the time that a launch's own copy takes is not counted against the one behind it, which has none: the first begins behind a copy of two seconds and takes three, and the second waits
         # for four and a half)
         Config("operations behind a slow copy, each in its time", ["../late/shared_behind_copies"], fake="slow_copy:2000000,slow:1", tune="always,min_shared=0,launch_limit=3.7", env={"PA68_WORKERS": "4"}, limit=60, paths=("native",),
@@ -580,8 +627,8 @@ def configs_listed(lib):
         # (and nothing of that where the device is busy for longer, with launches that end each in its time)
         Config("operations one behind the other, and loops' texts beside them", ["../late/text_beside_offers"], fake="slow:300000", tune="always,launch_limit=0.5", limit=60, env=dict(vec_check.QUICK, PA68_WORKERS="8"),
                want={"any": [r"offers 13: 13 done on a device;", r"bodies 2: .*(a text not loaded on a busy device|done on a device);"]}, never={"any": [r"set aside: "]}, paths=("native",), device=False),
-        *[Config("more launches refused behind a kernel that never ends than the layer has places for%s" % (", stress" if e else ""), ["../late/offers_refused"], fake="late:1,read", tune="always,launch_limit=0.5", limit=60, env=e,
-                 want={"any": [r"offers 1100: 1100 memory refused;", r"offer stopped waiting: 1100, given back: 0"]}, never={"any": [r"FREED BEFORE"]}, paths=("native",), device=False) for e in ({}, {"PA68_GC": "stress"})],
+        *[Config("more launches refused behind a kernel that never ends than a device may have%s" % (", stress" if e else ""), ["../late/offers_refused"], fake="late:1,read", tune="always,launch_limit=5", limit=60, env=e,
+                 want={"any": [r"offers 1025: 1024 memory refused; 1 its device was set aside while it waited;", r"offer stopped waiting: 1024, given back: 0, at most 1024 at a time"]}, never={"any": [r"FREED BEFORE"]}, paths=("native",), device=False) for e in ({}, {"PA68_GC": "stress"})],
         # (V9a, the second look) whatever a refused launch had queued runs when the queue is flushed next, and its blocks serve no other launch before; the refusal at
         # each step of a launch: a copy, the fills, the kernel, the reads, the flush.  (A read refused behind the kernel made the program wait launch_limit for an
         # event that nobody had flushed: here it would not end within the run's time)
@@ -613,6 +660,17 @@ def configs_listed(lib):
           for f in ("behind:1", "behind:40", "behind:40,no_pinned", "behind:3,late_transfers")],
         # (longer than one look of the layer's lasts: nothing is late, for the launch has begun, and the next look goes on)
         Config("earlier commands seen ended much later", ["one_tree"], fake="behind:600", tune="always", env=vec_check.QUICK, want={"any": [r"[1-9]\d* done on a device"]}, never={"any": [r"set aside: ", r"a device failed"]}, device=False),
+        # NVIDIA's build of a text waits for every kernel of its context: none is queued between the look that found the device idle and the build
+        Config("a loop's text built beside sums whose kernel never ends", ["../late/text_beside_kernel"], fake="slow_source:600,late:1", tune="always,launch_limit=1", limit=30, env=dict(vec_check.QUICK, PA68_WORKERS="4"), paths=("native",),
+               want={"any": [r"set aside: "]}, device=False),
+        Config("a launch behind its own copies, each in its time", ["../late/launch_behind_moves"], fake="late_transfers,slow_copy:700000", tune="always,launch_limit=1", limit=60, paths=("native",),
+               want={"any": [r"offers 2: 2 done on a device;"]}, never={"any": [r"set aside"]}, device=False),
+        # a third of the launches refused behind their kernels, on a device that is never idle: what they had is given back behind the launches that end
+        Config("launches refused on a device that is never idle", ["../late/never_idle"], fake="slow:3000,read_each:3", tune="always", limit=60, env=dict(vec_check.QUICK, PA68_WORKERS="4"), paths=("native",),
+               want={"any": [r"offers 320: \d+ done on a device; 1\d\d memory refused;", r"at most \d at a time"]}, never={"any": [r"set aside", r"FREED BEFORE"]}, device=False),
+        # (and one at a time: each has gone when the next is kept)
+        Config("every second launch refused, one behind the other", ["../late/never_idle"], fake="read_each:4", tune="always", limit=60, env={"PA68_WORKERS": "1"}, paths=("native",),
+               want={"any": [r"offers 320: 160 done on a device; 160 memory refused;", r"stopped waiting: 160, given back: 1(?:59|60), at most [12] at a time"]}, never={"any": [r"set aside", r"FREED BEFORE"]}, device=False),
         Config("events seen ended late", ["reap_late"], fake="lazy,first_kernel:1", want={"any": [r"launches kept with their storage after the offer stopped waiting: 1, given back: 1\b"]}, device=False),
         # (the rerun of the review of X176a, F1) a buffer released while a command of the context is not seen ended, and a
         # transfer of the program's memory on a queue whose kernel is not (the double's lazy events: NVIDIA's release and such
@@ -801,6 +859,12 @@ def main():
     if lib in ("both", "cuda") and a.fake: facts_variant("even", [], rates=[(k, v) for k, v in
                                                         (("launch_lat", "1e-5"), ("copy_in_bw", "1e10"), ("copy_out_bw", "1e10"), ("device_bw", "1e11"), ("binary64", "1e11"), ("binary32", "1e11"), ("int64", "1e11"), ("conversion", "1e11"))],
                                                          moves=[(r"^shared\.move_%s = .*$" % k, "shared.move_%s = %s [measured]" % (k, v)) for k, v in (("lat", "1e-7"), ("in_bw", "1e12"), ("out_bw", "1e12"))])
+    # every figure that the model needs of a device with shared memory: a measurement beside other programs may leave some out (a launch's latency that holds a slice of another program's
+    # time leaves no time for the kernels, and a fault's comes out below zero), and then no device is chosen for a rate not known
+    if lib == "cuda" and a.fake: facts_variant("known", [], rates=[(k, v) for k, v in
+                                                        (("launch_lat", "1e-5"), ("copy_in_bw", "1e10"), ("copy_out_bw", "1e10"), ("device_bw", "1e11"), ("binary64", "1e11"), ("binary32", "1e11"), ("int64", "1e11"), ("conversion", "1e11"))],
+                                               moves=[(r"^shared\.(?:move|fault)_\w+ = .*\n", ""), (r"\A([\s\S]*?)\n*\Z", r"\1\n" + "".join("shared.%s = %s [measured]\n" % f for f in
+                                                      (("move_lat", "1e-5"), ("move_in_bw", "1e10"), ("move_out_bw", "1e10"), ("fault_lat", "1e-5"), ("fault_in_bw", "1e10"), ("fault_out_bw", "1e10"))))])
     if lib == "cuda" and a.fake:   # (V9a) the driver's release where libcuda's file names none: from the management library beside it (as under WSL), else the file stands for it
         wsl = os.path.join(scratch, "wsl"); os.makedirs(wsl); shutil.copy(os.path.join(fakes[0], "libcuda.so.1"), os.path.join(wsl, "libcuda.so.1.1")); os.symlink("libcuda.so.1.1", os.path.join(wsl, "libcuda.so.1"))
         q = run_limited([devices, "cuda"], 120, env=dict(base, LD_LIBRARY_PATH=wsl))

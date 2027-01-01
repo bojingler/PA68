@@ -5,6 +5,14 @@ sentences, those of the days before a line, older work a line for a work package
 the message of its commit (`git show <hash>`; a subject begins with the slice's name, so `git log --grep='^X34:'`
 finds one), and what stays true is in `doc/` and `spec/`. What comes next is in `ROADMAP.md`.
 
+## 2027-01-01
+
+- **X298b**, found by the review of X298: a loop whose text OpenCL's driver builds no longer waits for good for a kernel that another
+  task queued just before. A device goes on with every launch, copy and move, so that many short ones never look like a device that
+  stands still; moves home that never end cost the limit once, not at every computation. What refused launches hold has a bound, and is
+  given back also on a device that is never idle. With `verify`, a session no longer stands still where an input ends in the middle of
+  a loop that is computed again, on a device whose driver has told that a kernel ended its context.
+
 ## 2026-12-28
 
 - **X309**: three more faults of the elementary functions, each for few operands, in every release since 0.1.0. `long exp` of the 1024 values next to -2^-65 and `long cos` of the 512
@@ -28,7 +36,7 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   written whole, so that a forked child's and its parent's lines no longer mix.
 - **X298**: a program no longer stands still behind a computation that the driver refused when its kernel was queued already, and
   whose kernel then never ends. Nobody waited for that kernel, and so nobody bounded it; the device is set aside now, and the
-  processor goes on. No task waits any more for a device without a limit.
+  processor goes on. No task waits any more for a device without a limit, but inside a call of the driver's that never returns.
 - **V10**: the documents of `VEC` read as a whole and against the code. New is `doc/vec/report.md`: every word that a program's
   report has for what became of an operation, of a loop or of a row, with what a user can do about it; `make check-codes`
   holds it to the runtime. Stale sentences are corrected, among them who attaches devices at all, and which of several computes an

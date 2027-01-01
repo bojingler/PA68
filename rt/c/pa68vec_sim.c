@@ -116,6 +116,7 @@ typedef struct {
   long lost_at_look;            /* (V11) at the k-th copy of its shared memory where it lies */
   long wrong, wrong_times, wrong_seen; int wrong_at, wrong_given;   /* (V11) sim.wrong: the launches from the wrong-th on, wrong_times of them, give a wrong value at their first (0),
                                     middle (1) or last (2) element, or at all (3): one bit; or (sim.wrong_how = given) a value where they would give none.  Its thread's */
+  long passed;                  /* how far its one queue has come: launches begun, jobs ended (under mu); home_ran is that of the moves home */
   _Atomic long looks;           /* (V11) copies made of its shared memory where it lay */
   double lag;                   /* (V7b) sim.lag: a body's launch begins so long after the thread took it */
   char hold[64];                /* (V10) sim.hold: it begins when this file is there; "" none */
@@ -894,7 +895,7 @@ static void *sim_thread(void *arg) {
     if (!s->head && s->stop) break;
     sim_job *j = s->head; s->head = j->next; if (!s->head) s->tail = NULL; s->busy = 1;
     { struct timespec m; clock_gettime(CLOCK_MONOTONIC, &m); s->job_mark = (double)m.tv_sec + (double)m.tv_nsec * 1e-9; }
-    if (j->kind == 4 || j->kind == 5) __atomic_store_n(&j->l->state, 1, __ATOMIC_RELEASE);   /* (X172d) running */
+    if (j->kind == 4 || j->kind == 5) { s->passed++; __atomic_store_n(&j->l->state, 1, __ATOMIC_RELEASE); }   /* (X172d) running */
     if (j->kind == 5) {   /* (X172d) sim.late: it ends with the device's thread, having done nothing; (the review of X177b+c, F4) a loss
                              asked for ends it unended: its wait sees the loss */
       s->late_held = 1;   /* (X195: the report does not wait behind it; set under the lock the job was taken under) */
@@ -915,7 +916,7 @@ static void *sim_thread(void *arg) {
     if (body) { s->body_running = 1; pthread_cond_broadcast(&s->idle); }   /* (the report does not wait behind it) */
     pthread_mutex_unlock(&s->mu);
     run_job(s, j);
-    pthread_mutex_lock(&s->mu); s->busy = 0; s->body_running = 0;
+    pthread_mutex_lock(&s->mu); s->busy = 0; s->body_running = 0; s->passed++;
     if (j->kind == 4) __atomic_store_n(&j->l->state, 2, __ATOMIC_RELEASE);   /* (ended: its result and its copy-out are there) */
     free(j);
     pthread_cond_broadcast(&s->idle);   /* (X172d: every job's end, so that a wait for one launch sees it) */
@@ -971,6 +972,7 @@ static struct timespec sim_until(double limit) {
   until.tv_sec = (time_t)end; until.tv_nsec = (long)((end - (double)(time_t)end) * 1e9); return until;
 }
 static int sim_moved(pa_vec_device *d, double limit, void *mark) {
+  if (limit <= 0) return PA_VEC_LATE;   /* (the mark is a number: nothing to give back) */
   sim_dev *s = sim_of(d); int late = 0; struct timespec until = sim_until(limit); long own = (long)(intptr_t)mark;
   pthread_mutex_lock(&s->mu);
   while (s->home_ran < own && !late && !atomic_load(&s->lost)) late = pthread_cond_timedwait(&s->idle, &s->mu, &until) != 0 && s->home_ran < own;
@@ -1262,6 +1264,9 @@ static int sim_verify(pa_vec_device *d, pa_vec_record *found, double limit) {
   return PA_VEC_OK;
 }
 
+static long sim_steps(pa_vec_device *d, int homes) {
+  sim_dev *s = sim_of(d); pthread_mutex_lock(&s->mu); const long n = homes ? s->home_ran : s->passed + s->home_ran; pthread_mutex_unlock(&s->mu); return n;
+}
 /* (V11) optional entry `look`: what lies there now, by the device's view, which is there wherever the granules lie; nothing moves and nobody waits */
 static int sim_look(pa_vec_device *d, void *dst, const void *src, size_t n) {
   sim_dev *s = sim_of(d), *o; sim_arena *r = arena_at(src, &o);
@@ -1275,5 +1280,5 @@ const pa_vec_backend pa_vec_sim_backend = {
   "sim", sim_attach, sim_verify, sim_shared_map, sim_shared_unmap, sim_fill, sim_discard, sim_dev_alloc, sim_dev_free,
   sim_copy, sim_prefetch, sim_wait, sim_fault, sim_detach, sim_report, sim_home, sim_launch, sim_resident, sim_lost,
   .where = sim_where, .advise = sim_advise, .copy_at = sim_copy_at, .body_prepare = sim_body_prepare, .move_home = sim_move_home, .moved = sim_moved,
-  .renew = sim_renew, .look = sim_look,
+  .renew = sim_renew, .look = sim_look, .steps = sim_steps,
 };

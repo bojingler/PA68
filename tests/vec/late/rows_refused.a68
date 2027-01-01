@@ -1,0 +1,13 @@
+COMMENT rows_refused - three hundred sums, each of a row made anew, whose launches the driver refuses behind their kernels, the first of which never ends.  The processor does the work,
+  and the rows go on coming home for it: that is no sign of life of the device's launches COMMENT
+ACCESS ROWS
+BEGIN
+  PROC (INT32) INT32 c_usleep = NEST C "usleep";
+  INT n = 4000; REF [] REAL y = VEC [1 : n] REAL; [1 : n] REAL z; FOR i TO n DO y[i] := i MOD 7; z[i] := y[i] OD;
+  FOR k TO 300 DO
+    REF [] REAL v = VEC [1 : n] REAL; FOR i TO n DO v[i] := z[i] OD;
+    [] REAL s = v + y; FOR i TO n DO z[i] := s[i] OD;
+    c_usleep (SHORT 5000)
+  OD;
+  print ((fixed (z[n] + z[1], 0, 0), newline))
+END

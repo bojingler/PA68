@@ -404,7 +404,7 @@ Name a file, or a pipe that somebody reads: the program waits while nobody takes
 | `attach=wait`, `attach=async` | before the program starts, or beside it (the default) |
 | `offload=model`, `always`, `never` | when a computation is given to a device: where it is expected to be faster (the default), wherever it can be, or not |
 | `margin=X` | how many times faster the device must be, 1.5 unless set |
-| `launch_limit=SECONDS` | how long one computation may take on a device, 10 unless set |
+| `launch_limit=SECONDS` | how long one computation may take on a device, and how long the device may [stand still](vec/offer.md#a-launch-that-does-not-begin) before it; 10 unless set |
 | `probe_limit=SECONDS` | how long a verification may take, 20 unless set |
 | `min_shared=BYTES` | the smallest block that lies in shared memory |
 | `return=BYTES` | results below this size come back behind the computation, 1M unless set |

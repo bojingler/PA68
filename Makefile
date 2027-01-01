@@ -278,7 +278,7 @@ $(RT)/pa68ffi.o: rt/c/pa68ffi.c rt/c/pa68ffinames.h $(RT)/flags | $(RT)
 # level into a function of a higher one, never the other way round (rt/c/pa68simd.c)
 $(RT)/pa68simd.o: rt/c/pa68simd.c $(RT)/flags | $(RT)
 > $(CC) $(PA68_RT_CFLAGS) -O2 -march=x86-64 -mtune=generic -c $< -o $@
-$(RT)/libpa68rt.a: $(RT)/rtcore.c rt/c/pa68desc.c rt/c/pa68entry.c rt/c/pa68native.c rt/c/pa68par.c rt/c/pa68par_look.h rt/c/pa68vec_learn.h rt/c/pa68jit.c rt/c/pa68vec.c rt/c/pa68vec_hand.c rt/c/pa68vec_sim.c rt/c/pa68vec_sched.c rt/c/pa68vecrec.c rt/c/pa68vec_opencl.c rt/c/pa68vec_cuda.c rt/c/pa68vec_kernels.c rt/c/pa68vecverify.c rt/c/pa68rt.h rt/c/pa68tasks.h rt/c/pa68desc.h rt/c/pa68vec.h rt/c/pa68veclist.h rt/c/pa68vec_told.h rt/c/pa68vec_look.h rt/c/pa68vec_look_loops.h rt/c/pa68vec_pool.h rt/c/pa68vec_fork.h rt/c/pa68vec_oclc.h $(RT)/pa68ffi.o $(RT)/pa68platform.o $(RT)/pa68simd.o $(RT)/flags
+$(RT)/libpa68rt.a: $(RT)/rtcore.c rt/c/pa68desc.c rt/c/pa68entry.c rt/c/pa68native.c rt/c/pa68par.c rt/c/pa68par_look.h rt/c/pa68vec_learn.h rt/c/pa68jit.c rt/c/pa68vec.c rt/c/pa68vec_hand.c rt/c/pa68vec_sim.c rt/c/pa68vec_sched.c rt/c/pa68vecrec.c rt/c/pa68vec_opencl.c rt/c/pa68vec_cuda.c rt/c/pa68vec_kernels.c rt/c/pa68vecverify.c rt/c/pa68rt.h rt/c/pa68tasks.h rt/c/pa68desc.h rt/c/pa68vec.h rt/c/pa68veclist.h rt/c/pa68vec_told.h rt/c/pa68vec_look.h rt/c/pa68vec_look_loops.h rt/c/pa68vec_pool.h rt/c/pa68vec_steps.h rt/c/pa68vec_fork.h rt/c/pa68vec_oclc.h $(RT)/pa68ffi.o $(RT)/pa68platform.o $(RT)/pa68simd.o $(RT)/flags
 > $(CC) $(PA68_RT_CFLAGS) -c $< -o $(RT)/rtcore.o
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68desc.c -o $(RT)/pa68desc.o
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68entry.c -o $(RT)/pa68entry.o
@@ -2203,6 +2203,13 @@ check-vec: runtime $(S0)/pa68run $(S0)/pa68i $(S0)/pa68ir $(RT)/hand_texts $(RT)
 # (V8a) the marks of a body's launch as the layer takes them, over launches of more than 2^32 iterations and heads no launch writes
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c tests/native/vecmarks_test.c -o $(RT)/vecmarks_test
 > $(RT)/vecmarks_test
+# how far a device has come with what was queued on it: the table of its events against a model
+# (and what each backend counts, through its double: a copy, a move, a launch, one refused behind its kernel, one that nobody waits for)
+> $(CC) $(PA68_RT_CFLAGS) -I rt/c tests/native/devsteps_test.c $(RT)/pa68vec_cuda.o $(RT)/pa68vec_opencl.o $(RT)/pa68vec_kernels.o $(RT)/pa68vecverify.o \
+>   $(RT)/pa68vec_sim.o $(RT)/pa68vecrec.o $(RT)/pa68simd.o $(RT)/pa68platform.o $(RT)/libpa68sys.a -lpthread -ldl -lm -o $(RT)/devsteps_test
+> $(RT)/devsteps_test
+> LD_LIBRARY_PATH=$(RT)/fake/cuda PA68_VEC_CACHE=off PA68_FAKE_DRIVER=end:2,home_takes:300 $(RT)/devsteps_test cuda
+> LD_LIBRARY_PATH=$(RT)/fake/opencl PA68_VEC_CACHE=off PA68_FAKE_DRIVER=read:2 $(RT)/devsteps_test opencl
 # (V8h) what the choice of a place learns from whole turns of a loop, played over tables of true times without a clock
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c tests/native/learn_test.c -o $(RT)/learn_test -lm -lpthread
 > $(RT)/learn_test
