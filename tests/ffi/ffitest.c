@@ -1256,6 +1256,8 @@ int64_t ffitest_beside_nap(int64_t us) { ffitest_beside_rest(us); return us; }
 int64_t ffitest_beside_set(int64_t k, int64_t v) { atomic_store(&ffitest_flag[k], v); return v; }
 int64_t ffitest_beside_get(int64_t k) { return atomic_load(&ffitest_flag[k]); }
 int64_t ffitest_beside_until(int64_t k, int64_t ms) { for (int64_t i = 0; i < 10 * ms && atomic_load(&ffitest_flag[k]) == 0; i++) ffitest_beside_rest(100); return atomic_load(&ffitest_flag[k]) != 0; }
+int64_t ffitest_beside_early_at(int64_t (*f)(int64_t), int64_t x, int64_t k) { int64_t s = ffitest_beside_start(f, 1, 0, x); ffitest_beside_until(k, 60000); return s; }   /* (as ffitest_beside_early: it returns when flag k is set) */
+int64_t ffitest_beside_write_behind(int64_t *p, int64_t k, int64_t us) { ffitest_beside_until(k, 60000); ffitest_beside_rest(us); *p = 99; atomic_store(&ffitest_flag[7], 1); return us; }   /* (writes when flag k has been set, a while behind it) */
 int64_t ffitest_beside_until_elsewhere(int64_t k, int64_t ms) { if (syscall(SYS_gettid) == getpid()) { ffitest_beside_rest(50000); return 1; } return ffitest_beside_until(k, ms); }   /* (on the program's own thread, which has to serve, it waits for nothing) */
 static void *ffitest_beside_forks_body(void *p) {
   ffitest_beside *s = p; int st = -1; pid_t c = fork();

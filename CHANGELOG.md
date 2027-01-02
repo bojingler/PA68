@@ -7,6 +7,7 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2027-01-02
 
+- **X297h** (tests alone): a test of a jump past two calls that are out told two things by clocks, and hung on the load; flags tell them now.
 - **X297g**: the reference engine follows the same rule behind a jump to `fin`. A callback that the jump left lost what it had written through
   a name of C's, and the engine used that storage later, when it was the thread's again. An event routine, a format or a durable callback that a
   packet's module had kept in its prelude was `F-scope` there when the program came to it.

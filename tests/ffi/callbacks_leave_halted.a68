@@ -16,12 +16,12 @@ BEGIN
   PROC (INT, INT) INT set = NEST C "ffitest_beside_set", rest_set = NEST BLOCKING C "ffitest_beside_rest_set";
   PROC (REF INT, INT) INT write_late = NEST BLOCKING C "ffitest_beside_write_late";
   PROC (INT) INT rest = NEST BLOCKING C "ffitest_beside_nap";
-  PROC (INT) INT get = NEST C "ffitest_beside_get";
+  PROC (INT) INT get = NEST C "ffitest_beside_get"; PROC (INT, INT) INT until = NEST BLOCKING C "ffitest_beside_until";
   PROC put_line = (STRING s) VOID: print ((s, newline));
   SEMA go = LEVEL 0; INT ran := 0;
   BEGIN PAR (VOID (here_then ((INT k) INT: (DOWN go; k), 1, 3, 4, 200)),
-             BEGIN VOID (rest (20000)); GOTO out END,
-             BEGIN VOID (rest (40000)); ran := 1; put_line ("a constituent runs that was left") END)
+             BEGIN VOID (rest (20000)); VOID (set (1, 1)); GOTO out END,
+             BEGIN VOID (until (1, 60000)); ran := 1; put_line ("a constituent runs that was left") END)
     EXIT
     out: put_line ("the function had gone on: " + whole (get (3), 0) + ", ran: " + whole (ran, 0))
   END;
@@ -59,15 +59,15 @@ BEGIN
     EXIT
     out: put_line ("it had written before the jump was done: " + whole (get (7), 0) + ", its thread had " + whole (join, 0))
   END;
-  VOID (set (7, 0)); VOID (set (3, 0));
-  BEGIN PROC (PROC (INT) INT, INT, INT) INT early = NEST BLOCKING C "ffitest_beside_early"; INT mine := 0;
+  VOID (set (7, 0)); VOID (set (3, 0)); VOID (set (1, 0)); VOID (set (12, 0));   { (1: the inner jump begins; 12: the outer one) }
+  BEGIN PROC (PROC (INT) INT, INT, INT) INT early = NEST BLOCKING C "ffitest_beside_early_at"; PROC (REF INT, INT, INT) INT write_behind = NEST BLOCKING C "ffitest_beside_write_behind"; INT mine := 0;
         PROC began = VOID: WHILE get (3) = 0 DO VOID (rest (1000)) OD;
-        PAR (BEGIN PAR (VOID (early ((INT k) INT: BEGIN VOID (set (3, 1)); VOID (write_late (mine, 200000)); put_line ("not here"); k END, 1, 30000)),
-                        BEGIN began; GOTO in END)
+        PAR (BEGIN PAR (VOID (early ((INT k) INT: BEGIN VOID (set (3, 1)); VOID (write_behind (mine, 12, 50000)); put_line ("not here"); k END, 1, 1)),
+                        BEGIN began; VOID (set (1, 1)); GOTO in END)
                EXIT
                in: put_line ("not here")
              END,
-             BEGIN began; VOID (rest (60000)); GOTO out END)
+             BEGIN VOID (until (1, 60000)); VOID (set (12, 1)); GOTO out END)
     EXIT
     out: put_line ("and before the outer jump: " + whole (get (7), 0))
   END;

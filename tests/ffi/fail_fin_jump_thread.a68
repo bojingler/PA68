@@ -1,0 +1,16 @@
+COMMENT Behind a jump to fin a thread of a C library calls a routine of the postlude, which jumps to a label of the postlude's clause (spec/foreign_interface.md
+  4.5): the callback is the thread's, and the failure says so, as before the jump (callbacks_served_jump).  Every engine COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT; PROC durable = (Handler h) FOREIGN: NEST PA68 "callback";
+  MODULE Ends =
+    DEF PROC (INT, INT) INT until = NEST BLOCKING C "ffitest_beside_until"; PROC (FOREIGN, INT, INT) INT start = NEST C "ffitest_beside_start_tells"; SKIP
+    POSTLUDE
+      BEGIN
+        print (("the postlude", newline)); VOID (start (durable ((INT k) INT: k + 1), 6, 1)); VOID (until (1, 60000));
+        VOID (start (durable ((INT k) INT: (k = 8 | GOTO out | k)), 8, 2)); VOID (until (2, 60000)); print (("not here", newline)) EXIT
+        out: print (("nor here", newline))
+      END
+    FED;
+  ACCESS Ends (GOTO fin)
+END
