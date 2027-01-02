@@ -221,9 +221,9 @@ def library_jobs(b):
     return [lambda j=(how, l, path, w): one(*j) for how, l in lists(b) for path in ("native", "c") for w in ("1", "4")]
 def loops_done(err): return sum(int(k) for l in err.split("\n") if re.match(r"pa68 vec: bodies \d", l) for k in re.findall(r"(\d+) done ", l))   # (by the parent's report: whole, or but for marked iterations)
 def callback_jobs(b):
-    went = []
+    went = []; b.facts_kept()   # (a run's time is the fork's: the verification of a stand-in compiles its loops)
     def one(how, l, us, w, tune, rest="20000", kind="1"):
-        where = "callback: %s, loops of kind %s, after %s us, a rest of %s, %s workers, %s" % (how, kind, us, rest, w, tune); p = b.run("callback", "native", l, "%s %s %s\n" % (us, rest, kind), dict({"PA68_WORKERS": w, "PA68_VEC_VERBOSE": "1"}, **({"PA68_CHUNK_NS": "1"} if kind == "2" else {})), tune + ",fork_held=yes", limit=20)
+        where = "callback: %s, loops of kind %s, after %s us, a rest of %s, %s workers, %s" % (how, kind, us, rest, w, tune); p = b.run("callback", "native", l, "%s %s %s\n" % (us, rest, kind), dict(b.kept, PA68_WORKERS=w, PA68_VEC_VERBOSE="1", **({"PA68_CHUNK_NS": "1"} if kind == "2" else {})), tune + ",fork_held=yes", limit=20)
         if p is None: return
         end = "the parent: 0 loops wrong, the child has ended with %d, called"; lone, lost = ALONE in p.stderr, NOROW in p.stderr
         if p.returncode != 0 or not (p.stdout.split("\n") == ["the child: 0 loops wrong", end % 0, ""] or p.stdout == end % (70 * 256) + "\n" and lone or p.stdout == end % (71 * 256) + "\n" and lost): fail("%s: status %s, %r, %s" % (where, p.returncode, p.stdout, p.stderr[-300:]))

@@ -7,6 +7,7 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2027-01-02
 
+- **V11d** (tests alone): the check of forks within callbacks verified its stand-in of a device anew in each of its runs, and ran out of time on a loaded machine; it does so once.
 - **X315**: `pa68i` and `pa68devices` asked for the newest C library of the system that a build is made on (glibc 2.43), for a square root of
   binary32. They run with glibc 2.39 again, as 0.5.0 does, and `make check-install` refuses whatever asks for a newer one.
 - **X297h** (tests alone): a test of a jump past two calls that are out told two things by clocks, and hung on the load; flags tell them now.
