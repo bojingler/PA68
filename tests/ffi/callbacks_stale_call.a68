@@ -1,0 +1,15 @@
+COMMENT C calls through the handle of a released trampoline after 1100 others have been made and released (spec/foreign_interface.md 4.4): the
+  diagnostic of an ended trampoline, and no other routine runs.  Every engine COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback";
+  PROC undurable = (FOREIGN f) VOID: NEST PA68 "release callback";
+  PROC (FOREIGN) VOID keep = NEST C "ffitest_keep";
+  PROC (INT) INT call_kept = NEST C "ffitest_call_kept";
+  FOREIGN first = durable ((INT k) INT: (print (("the first ran", newline)); k)); keep (first); undurable (first);
+  TO 1100 DO FOREIGN h = durable ((INT k) INT: (print (("another ran", newline)); -k)); undurable (h) OD;
+  FOREIGN last = durable ((INT k) INT: (print (("the last ran", newline)); 2 * k));
+  print (("before", newline));
+  print ((whole (call_kept (5), 0), newline))
+END

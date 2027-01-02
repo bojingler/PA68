@@ -1,0 +1,6 @@
+fail_callback_gnu.a68:4:53: error E-SYN-26: symbol name expected in hole
+fail_callback_gnu.a68:4:53: error E-SYN-20: unexpected int after a unit
+fail_callback_gnu.a68:5:45: error E-SYN-26: symbol name expected in hole
+fail_callback_gnu.a68:5:45: error E-SYN-20: unexpected int after a unit
+fail_callback_gnu.a68:4:46: error E-FFI-7: a formal hole names the language C or PA68, not PA
+fail_callback_gnu.a68:5:38: error E-FFI-7: a formal hole names the language C or PA68, not PA

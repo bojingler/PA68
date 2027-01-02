@@ -1,0 +1,5 @@
+fail_callback_pure.a68:7:46: error E-CAP-1: free identifier durable is an unqualified routine
+fail_callback_pure.a68:7:54: error E-EFF-4: call of a routine of mode PROC (PURE PROC (INT) INT) STRUCT (BITS address), not PURE PROC, inside a pure routine text
+fail_callback_pure.a68:7:72: error E-CAP-1: free identifier undurable is an unqualified routine
+fail_callback_pure.a68:7:82: error E-EFF-4: call of a routine of mode PROC (STRUCT (BITS address)) VOID, not PURE PROC, inside a pure routine text
+fail_callback_pure.a68:8:37: error E-EFF-4: the intrinsic release callback inside a pure routine text: a durable callback is no deterministic routine

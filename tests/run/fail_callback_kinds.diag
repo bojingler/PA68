@@ -1,0 +1,3 @@
+fail_callback_kinds.a68:4:50: error E-FFI-2: parameter 2 of the C routine has the mode PROC (PROC (INT) INT) INT, which has no C type here (a routine C calls takes values with a C type or names of them and yields VOID or such a value)
+fail_callback_kinds.a68:5:44: error E-FFI-2: parameter 2 of the C routine has the mode PROC (INT) PROC INT, which has no C type here (a routine C calls takes values with a C type or names of them and yields VOID or such a value)
+fail_callback_kinds.a68:6:42: error E-FFI-2: parameter 2 of the C routine has the mode PROC (INT) [] INT, which has no C type here (a routine C calls takes values with a C type or names of them and yields VOID or such a value)

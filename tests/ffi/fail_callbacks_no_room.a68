@@ -1,0 +1,14 @@
+COMMENT Durable trampolines without end, where the system gives no more storage for them: four megabytes are left of the address space.  The
+  program ends with F-resource-exhaustion, status 71 (spec/foreign_interface.md 4.4).  The compiled engines: the reference engine's own values
+  take the storage first COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback";
+  PROC undurable = (FOREIGN f) VOID: NEST PA68 "release callback";
+  PROC (INT) INT room = NEST C "ffitest_beside_room";
+  PROC same = (INT k) INT: k;
+  undurable (durable (same)); print (("a limit is set: ", whole (room (4096), 0), newline));
+  TO 1000000 DO undurable (durable (same)) OD;
+  print (("not here", newline))
+END

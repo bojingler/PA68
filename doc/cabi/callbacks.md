@@ -194,8 +194,9 @@ still call.
 
 ### When its trampoline is released meanwhile
 
-The call holds the trampoline until it is over, and the program reckons with it so long (`cb_calls`): a halted program is no
-deadlock, and no [row is lent](../ir/captures.md#when-somebody-may-write-meanwhile).
+The call holds the trampoline until it is over (`cb_calls`), and no
+[row is lent](../ir/captures.md#when-somebody-may-write-meanwhile) so long. Until it is served, a halted program is no
+deadlock.
 
 A thread that has read the stub and not yet its record cannot be seen. So once a durable trampoline has been made
 (`cb_durable_made`), a helper makes the user task's calls marked `BLOCKING` for good.

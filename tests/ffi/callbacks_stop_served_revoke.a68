@@ -1,0 +1,14 @@
+COMMENT A stop in a callback that a thread of the C function calls ends the program (spec/foreign_interface.md 4.5), and where the program
+  revokes (PR stop: revoke PR), the postludes are elaborated.  Every engine COMMENT
+PR link "pa68ffitest" PR
+PR stop: revoke PR
+BEGIN
+  MODULE Ends = DEF INT held = 7 POSTLUDE print (("the postlude", newline)) FED;
+  ACCESS Ends
+  BEGIN
+    PROC (PROC (INT) INT, INT, INT) INT on_threads = NEST BLOCKING C "ffitest_on_threads";
+    print (("before", newline));
+    VOID (on_threads ((INT k) INT: (k = 1030 | GOTO stop | k), 2, 40));
+    print (("behind", newline))
+  END
+END

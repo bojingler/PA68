@@ -1,0 +1,7 @@
+COMMENT The two intrinsics are written in the PA/68 dialect (spec/foreign_interface.md 4.4): under --gnu a bold word has no digits, and PA68
+  is no language of a hole: E-SYN-26 COMMENT
+BEGIN
+  PROC durable = (PROC (INT) INT h) FOREIGN: NEST PA68 "callback";
+  PROC undurable = (FOREIGN h) VOID: NEST PA68 "release callback";
+  SKIP
+END

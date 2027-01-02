@@ -1,0 +1,14 @@
+COMMENT A stop in a callback that a thread of the C function calls, while a book on the stand back channel is open: the book is written
+  where the program ends (spec/foreign_interface.md 4.5, 5.6).  Every engine COMMENT
+PR link "pa68ffitest" PR
+ACCESS CTEXTS
+BEGIN
+  PROC (PROC (INT) INT, INT, INT) INT on_threads = NEST BLOCKING C "ffitest_on_threads";
+  PROC (REF BITS8) FOREIGN c_getenv = NEST C "getenv";
+  STRING name = c_text_at (c_getenv (c_string ("TMPDIR")[1])) + "/pa68-served-book.txt";
+  FILE book;
+  IF establish (book, name, stand_back_channel, 1, 10, 40) /= 0 THEN print (("no book", newline)) FI;
+  put (book, ("the book, written at the stop", newline)); print (("before", newline));
+  VOID (on_threads ((INT k) INT: (k = 1030 | GOTO stop | k), 2, 40));
+  print (("behind", newline))
+END

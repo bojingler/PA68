@@ -1,0 +1,21 @@
+PR link "pa68ffitest" PR
+COMMENT An input that stops in a callback ends as any input that stops (doc/repl.md): in a callback of its own call, in one that a thread
+  of its call asks for, and in a durable one while the input computes.  What it stored stays, and the next input runs.  The thread whose
+  callback stopped gets the pending value, 100; what it asks later is served by the inputs behind COMMENT
+MODE Handler = PROC (INT) INT
+PROC (PROC (INT) INT, INT) INT same = NEST C "ffitest_same_thread"
+PROC (PROC (INT) INT, INT, INT) INT on_threads = NEST BLOCKING C "ffitest_on_threads"
+PROC durable = (Handler h) FOREIGN: NEST PA68 "callback" PENDING 100
+PROC (FOREIGN, INT, INT, INT) INT start = NEST C "ffitest_beside_start"
+PROC INT join = NEST BLOCKING C "ffitest_beside_join"
+INT n := 0
+BEGIN n := 1; print ((whole (same ((INT k) INT: (k = 2 | GOTO stop | k), 4), 0), newline)); n := 9 END
+n
+BEGIN n := 2; print ((whole (on_threads ((INT k) INT: (k = 1030 | GOTO stop | k), 2, 40), 0), newline)); n := 9 END
+n
+FOREIGN h = durable ((INT k) INT: (k = 3 | GOTO stop | k))
+BEGIN n := 3; VOID (start (h, 5, 1000, 1)); DO SKIP OD; n := 9 END
+n
+join
+BEGIN n := 4; VOID (on_threads ((INT k) INT: (k = 1030 | GOTO fin | k), 2, 40)); n := 9 END
+n

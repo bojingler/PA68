@@ -817,6 +817,9 @@ A jump, a failure or a stop that would leave the callback waits until the foreig
 
 Meanwhile the callback yields its **pending value** to C.
 
+A jump to a label of a clause that another constituent elaborates fails with `F-scope` at the jump. A durable callback can
+meet that: its routine may stand in one constituent's clause and be called in another's call.
+
 A compiler may warn about a jump out of a routine that is given to C. It never refuses one.
 
 #### The pending part
@@ -850,7 +853,7 @@ returns: the program waits.
 
 A pending part that does not fit is `E-FFI-16`:
 
-- on a hole that is no C function given routines;
+- on a hole that is neither a C function given routines nor the intrinsic `callback`;
 - more units than routine parameters;
 - a unit that needs an environ;
 - for a routine that yields `VOID` or a structure.
@@ -892,10 +895,14 @@ constituent. The constituent comes back to the main thread for the callback and 
 |---|---|
 | a failure | is a program failure (Foundation §8.8: nothing awaits that task) |
 | a jump out of it | is `F-scope` (the routine's environ is another task's) |
-| a jump to `fin`, a stop | is the program's, which ends as it does from any other place |
+| a stop, a jump to `fin` | is the program's: its books and its postludes follow as from any other place |
+
+In a session a stop or a jump to `fin` there ends the input, and the thread gets the pending value.
 
 While a durable trampoline lives, or a call holds one that is released, a program whose tasks are all blocked waits for a
 callback without a deadlock report (Foundation §4.3: an external event can unblock it).
+
+A call counts as made when it has reached the runtime. One that a thread is about to make is not seen.
 
 #### A call holds its trampoline
 
@@ -1065,15 +1072,19 @@ Three outcomes of a callback have a way out that leads through the frames of the
 
 Each of them waits until the foreign call returns.
 
-No C function is left in the middle: it may hold locks, buffers, threads that hold storage it was lent.
+The function of that call is not left in the middle: it may hold locks, buffers, threads that hold storage it was lent.
+For the calls that other constituents are in, §5.4 has the rule.
 
 A jump to `fin` and a stop that revokes or writes the books wait likewise. The postludes and the books run behind the
 call's return, never while the C function is in the middle.
 
 #### Meanwhile, and when the call has returned
 
-While an outcome waits, the callback yields its pending value to C (§4.4). So does every callback that C calls while the
-outcome waits, without running any PA/68 code.
+While an outcome waits, the callback yields its pending value to C (§4.4). So do the callbacks of that call, without
+running any PA/68 code. The callbacks of a call are
+
+- every one that the function itself calls, through whatever trampoline;
+- every one that another thread asks of a trampoline made for this call.
 
 The jump goes on (where it may wait at the next call out), or the failure or the stop takes its course.
 
@@ -1083,12 +1094,12 @@ Where several outcomes would wait, the first one does and the others are discard
 
 #### Whichever thread calls
 
-While an outcome waits, any thread that calls a trampoline made for this call gets the pending value.
+So any thread that calls a trampoline made for this call gets the pending value.
 
 A callback of the call that is under way for another thread is left: it runs no further, and its thread gets the pending
 value.
 
-A durable trampoline is served as before.
+A durable trampoline that another thread calls is served as before. One that the function itself calls is not.
 
 ---
 
@@ -1400,7 +1411,7 @@ END
 | `E-FFI-13` | a vector kernel of the runtime applied in a unit that is no module of the installation's library (below) |
 | `E-FFI-14` | a routine parameter of a hole marked `PURE` that is no pure routine (`PURE PROC`): a pure C function calls back on the task that calls it (§4.4) |
 | `E-FFI-15` | an intrinsic `callback` or `release callback` of another shape than that of §6 (below) |
-| `E-FFI-16` | a pending part that does not fit: on a hole that is no C function given routines, more units than routine parameters, a unit that needs an environ, a routine that yields `VOID` or a structure (§4.4) |
+| `E-FFI-16` | a pending part that does not fit: its hole is neither a C function given routines nor `callback`, more units than routine parameters, a unit that needs an environ, a routine that yields `VOID` or a structure (§4.4) |
 | `E-FFI-17` | the symbol of a hole onto C is `main`, or of a form the compilers give a program's own routines, frames and tables (§7.7; `doc/diagnostics/modules.md` lists the forms) |
 | `E-SYN-51` | a hole mark given twice (`NEST BLOCKING BLOCKING C`): a formal hole has one mark (§2.1) |
 
@@ -1430,11 +1441,19 @@ callbacks.
 The tests for a routine given to a call shall include
 
 - a routine that the function calls once and one that it calls many times, whose results the function uses;
-- parameters and results of every class of the platform's convention;
+- parameters and results of every class of the platform's convention.
+
+#### What C and a routine give each other
+
+The tests for it shall include
+
 - a name that C gives, read and written by the routine;
 - such a name kept beyond the callback, which fails with `F-scope`, whether it names C's storage or storage the call was
   lent;
 - two names of one storage, which are one name;
+- the null pointer, which is the nil name, and an object's name, which is one with that C gives;
+- a structure that a routine yields, whose padding C reads as zeros;
+- a name that C gave, handed on to a C function: bytes behind it that are no value stay;
 - a truth value that C passes as another byte than 0 or 1, by itself and as a field of a structure.
 
 #### A trampoline called in the wrong place
@@ -1455,9 +1474,24 @@ The tests for durable trampolines shall include
 - one released while a call of it is on its way, which runs the routine it called;
 - a release of a handle released already, of one made by no `callback` and of the trampoline of a call, each
   `F-implementation`;
-- a handle released already whose release, after more than 1024 other trampolines have ended, still names no other;
 - one that a task calls: with a pure routine, which runs, and with another, which fails with `F-implementation` at that
   call.
+
+#### What a durable trampoline keeps
+
+The tests for it shall include
+
+- a handle released already whose release, after more than 1024 other trampolines have ended, still names no other;
+- a call through such a handle, which ends the process with the diagnostic;
+- a routine whose environment only its trampoline holds, called after collections;
+- durable trampolines made without end, which end with `F-resource-exhaustion` where the system gives no more storage.
+
+#### A call on its way at the release
+
+The tests for a call that is on its way when its trampoline is released shall include
+
+- a `DOWN` that this call ends, and a row that it writes while the program reads it;
+- such a call as the last event that could raise a semaphore, behind which the deadlock is reported.
 
 #### Outcomes held until the foreign call returns
 
@@ -1466,8 +1500,15 @@ outcome takes effect. The tests for the outcomes held until the foreign call ret
 
 - a jump, a failure and a stop out of a callback of the user task;
 - a failure out of a callback of a task of a deterministic body;
-- a jump, a failure and a stop of a constituent of a parallel clause inside the callback;
 - a jump to `fin` and a stop that revokes, whose postludes run behind the call's return.
+
+#### Outcomes of constituents
+
+The tests for the outcomes held until the foreign call returns shall also include
+
+- a jump, a failure and a stop of a constituent of a parallel clause inside the callback;
+- a jump and a failure out of a callback of a constituent's own call, which wait for the return of that call;
+- a constituent that was halted inside a callback, whose jump behind the return of the call is an ordinary one.
 
 #### What else meets a held outcome
 
@@ -1475,8 +1516,17 @@ The tests for the outcomes held until the foreign call returns shall also includ
 
 - a stop that writes the books, which are written behind the call's return;
 - the callbacks that C calls while the outcome waits, which run no PA/68 code;
+- a durable trampoline that the function calls meanwhile, which yields its pending value;
+- a jump to a label of a clause that another constituent elaborates, which fails with `F-scope`;
 - a jump that leads through two foreign calls and waits at each;
 - two constituents that would both leave the callback: the outcome is the first one's, and nothing of the other's shows.
+
+#### Calls of other constituents
+
+The tests for an outcome while another constituent is inside a foreign call shall include
+
+- a failure and a stop, which end the program with the function in its call;
+- a jump, which is done when the function has returned.
 
 #### The pending value
 
@@ -1503,6 +1553,7 @@ The tests for callbacks on threads of foreign code shall include
 
 The tests for them shall also include
 
+- a stop in such a callback, one that revokes and one that writes the books, and a jump to `fin`: each ends the program;
 - callbacks under way when one jumps to `fin`, and what their threads ask for later: each yields its pending value, and a
   postlude waits for the threads.
 
@@ -1549,6 +1600,8 @@ The tests for callbacks in a session shall include
 
 - an input that fails while threads of foreign code call back, which answers them with the pending value;
 - a request that comes between two inputs, which a later input's poll or wait serves;
+- an input that stops in a callback, of its own call and of a thread of foreign code: the input ends there, the thread gets
+  the pending value, and the next input runs;
 - an input that fails while a constituent is halted inside a callback, whose function returns before the failure is
   told;
 - a constituent of a clause in a callback that fails or stops, which ends the input, and the session goes on.
@@ -1559,9 +1612,18 @@ The tests for the routines and intrinsics that a program declares for callbacks 
 
 - `callback` and `release callback` declared for several signatures and used;
 - each of the two in another shape, an operation declaration among them, rejected with `E-FFI-15`;
-- another intrinsic in a program, rejected with `E-FFI-8`;
+- each of the two under `--gnu`, rejected with `E-SYN-26`;
+- each of the two inside a pure routine text, rejected with `E-EFF-4`;
+- another intrinsic in a program, rejected with `E-FFI-8`.
+
+#### Routines that C cannot call
+
+The tests for them shall include
+
 - a routine that takes a row and one that yields a name, given to a C function, rejected with `E-FFI-2`;
-- a routine that is not pure, given to a hole marked `PURE`, rejected with `E-FFI-14`.
+- a routine that takes a routine, one that yields a routine and one that yields a row, given to a C function, rejected
+  with `E-FFI-2`;
+- a parameter of a hole marked `PURE` whose mode is `PROC`, not `PURE PROC`, rejected with `E-FFI-14`.
 
 ---
 

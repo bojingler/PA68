@@ -1,0 +1,8 @@
+COMMENT Routines that C cannot call (spec/foreign_interface.md 3.1): one that takes a routine, one that yields a routine and one that yields a
+  row, each E-FFI-2 at the hole they are given to COMMENT
+BEGIN
+  PROC (INT, PROC (PROC (INT) INT) INT) INT c1 = NEST C "f1";
+  PROC (INT, PROC (INT) PROC INT) INT c2 = NEST C "f2";
+  PROC (INT, PROC (INT) [] INT) INT c3 = NEST C "f3";
+  SKIP
+END

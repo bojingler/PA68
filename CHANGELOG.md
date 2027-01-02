@@ -7,6 +7,9 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2027-01-02
 
+- **X297e**: the rules on callbacks that no test held have one: a stop in a callback of a C library's thread, also in a session, a call
+  through a handle released long ago, the end of the storage for trampolines, the modes C cannot call, and the two intrinsics under `--gnu` and
+  in pure texts. Companion F says which callbacks yield the pending value while an outcome waits.
 - **X297d**: the reference engine serves callbacks from threads of a C library while a constituent of a parallel clause computes, ends the
   program at a `stop` or a jump to `fin` in one, on whatever thread it is called, and waits with a jump until the function has returned that
   it leaves. It stood still at the first, went on behind the second, and did not wait where a callback came meanwhile. Threads that call

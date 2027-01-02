@@ -1,0 +1,10 @@
+COMMENT The two intrinsics act on what a program shares with C: neither is applied in a pure routine text, and neither is the unit of one
+  (spec/foreign_interface.md 6.1): E-CAP-1 and E-EFF-4 COMMENT
+BEGIN
+  MODE Handler = PURE PROC (INT) INT;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback";
+  PROC undurable = (FOREIGN h) VOID: NEST PA68 "release callback";
+  PURE PROC both = (INT k) INT: (FOREIGN h = durable ((INT x) INT: x); undurable (h); k);
+  PURE PROC own = (FOREIGN h) VOID: NEST PA68 "release callback";
+  print ((whole (both (1), 0), newline))
+END

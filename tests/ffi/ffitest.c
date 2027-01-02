@@ -1317,3 +1317,13 @@ int64_t ffitest_beside_start_saw(int64_t (*f)(int64_t), int64_t x, int64_t k, in
   ffitest_saw.f = f; ffitest_saw.x = x; ffitest_saw.k = k; ffitest_saw.w = w; ffitest_besides[ffitest_nbeside] = (ffitest_beside){ f, 0, 0, 0, 0 };
   return pthread_create(&ffitest_beside_th[ffitest_nbeside], NULL, ffitest_beside_saw_body, NULL) == 0 ? ffitest_nbeside++ : -1;
 }
+/* (X297e) a limit on the address space, so many KiB above what is in use */
+#include <sys/resource.h>
+int64_t ffitest_beside_room(int64_t kib) {
+  unsigned long pages = 0; FILE *p = fopen("/proc/self/statm", "r"); struct rlimit r;
+  if (!p) return -1;
+  if (fscanf(p, "%lu", &pages) != 1) pages = 0;
+  fclose(p); if (pages == 0 || getrlimit(RLIMIT_AS, &r) != 0) return -1;
+  r.rlim_cur = (rlim_t)pages * (rlim_t)sysconf(_SC_PAGESIZE) + (rlim_t)kib * 1024; return setrlimit(RLIMIT_AS, &r);
+}
+void ffitest_beside_two_kept(int64_t (*f)(int64_t), int64_t x, int64_t *yielded) { (void)f(x); *yielded = ffitest_call_kept(x + 1); }   /* the same with the pointer that ffitest_keep has; what it yields stays with the caller */

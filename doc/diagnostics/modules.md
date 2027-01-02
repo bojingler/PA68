@@ -115,7 +115,8 @@ a routine text with one parameter.
 
 ### `E-FFI-16`
 
-A pending part has at most one unit for each routine parameter of a C function. Refused are
+A pending part has at most one unit for each routine parameter of a C function, or one for that of the intrinsic
+`callback`. Refused are
 
 - a pending part on any other hole, and more units than routine parameters;
 - a unit that needs an environ;

@@ -1,0 +1,20 @@
+COMMENT While a jump out of a callback waits for the call's return, the function calls a durable trampoline on the same thread: that yields its
+  pending value, 77, and its routine does not run (spec/foreign_interface.md 5.6).  Without a jump it runs.  Every engine COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback" PENDING 77;
+  PROC undurable = (FOREIGN f) VOID: NEST PA68 "release callback";
+  PROC (Handler, FOREIGN, INT) INT two = NEST C "ffitest_beside_two";
+  PROC (Handler, INT, REF INT) VOID kept = NEST C "ffitest_beside_two_kept"; PROC (FOREIGN) VOID keep = NEST C "ffitest_keep";
+  INT ran := 0, yielded := 0;
+  FOREIGN g = durable ((INT k) INT: (ran +:= 1; k)); keep (g);
+  INT r = two ((INT k) INT: k, g, 5);
+  print (("without a jump: ", whole (r, 0), ", the durable one ran ", whole (ran, 0), " time", newline));
+  BEGIN
+    kept ((INT k) INT: (GOTO out; k), 5, yielded); print (("not here", newline))
+    EXIT
+    out: print (("with a jump: ", whole (yielded, 0), ", the durable one ran ", whole (ran, 0), " time", newline))
+  END;
+  undurable (g)
+END
