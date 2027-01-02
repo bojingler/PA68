@@ -21,6 +21,9 @@ MODULE = """MODULE APARTLY = DEF
   PUB PURE PROC negative = (INT a) INT: - a;
   PUB PURE PROC low = (INT a) SHORT INT: SHORTEN a;
   PUB PURE PROC wide = (INT a) LONG INT: LENG a * LENG a * LENG a;
+  PUB PURE PROC cube = (INT a) INT: a ** 3;
+  PUB PURE PROC power = (INT a, INT k) LONG INT: LENG a ** k;
+  PUB PURE PROC turned = (REAL a) REAL: a ** (- 1);
   PUB PURE PROC inverse = (REAL a) REAL: 1.0 / a;
   PUB PURE PROC tenfold = (REAL a) REAL: a * 10.0;
   PUB PURE PROC bit = (INT a) BOOL: a ELEM 16r8000000000000001;
@@ -37,6 +40,10 @@ LOOPS = [
     ("an integer shortened by the module", "3 000 000 000", "i", "SHORT INT", "low (x[i])", "module"),
     ("a product of 128 bits of the module's", "max int", "i", "LONG INT", "wide (x[i])", "module"),
     ("a quotient of the module's", "0.0", "i", "REAL", "inverse (y[i])", "module"),
+    ("a denoted power of the module's", "3 000 000", "i", "INT", "cube (x[i])", "module"),
+    ("a power of 128 bits of the module's", "3 000 000", "i", "LONG INT", "power (x[i], i MOD 5 + 5)", "module"),
+    ("0 to a negative power by the module", "0.0", "i", "REAL", "turned (y[i])", "module"),
+    ("a power of the program's beside the module's", "3 000 000", "i", "INT", "small (x[i]) + x[i] ** 3", "program"),
     ("a real product of the module's", "max real", "i", "REAL", "tenfold (y[i])", "module"),
     ("a bit outside the width by the module", "70", "i MOD 64 + 1", "INT", "ABS bit (x[i])", "module"),
     ("a product of the program's beside the module's", "4 000 000 000", "i", "INT", "small (x[i]) + x[i] * x[i]", "program"),

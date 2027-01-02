@@ -273,6 +273,24 @@ leaves the integers is not checked. The host computes it then, and lets it pass.
 That costs work, never a value. A loop that leaves the integers on purpose in most iterations, as random numbers do, gains
 nothing from a device. Compile both with the same checks, or keep such a loop in the module.
 
+### Powers with an integral exponent
+
+The host multiplies by the base as often as the exponent says, and divides 1 by the product of a real where the exponent is
+below 0. A text does the same, one product after the other.
+
+#### The exponent
+
+- An exponent of at most 8, written as a denotation with or without signs, gives its products in the body. Any other
+  is a loop, in a function in front of it. So is every power of a `LONG INT`.
+- A power of integers with an exponent below 0 fails on the host, so a text marks it.
+- Under the overflow check the loop ends at the first product that is no integer.
+
+#### The format
+
+- A real's power is computed in binary64 and rounded once, also that of a short real. So such a body needs binary64.
+- `x`, its square and its reciprocal are the exception: rounded once from the short real, they are computed in
+  binary32.
+
 ### Integers and bits of 128 bits
 
 A text keeps one as two words of 64 bits: in OpenCL C a structure `pa_wide`, in PTX two registers. So these modes ask for

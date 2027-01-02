@@ -104,11 +104,11 @@ class Text:
             m = re.fullmatch(r"\.func \(\.param \.align 8 \.b8 r\[(\d+)\]\) (pa_\w+)\((.*)\)", lines[k])
             e = lines.index("}", k) if "}" in lines[k:] else -1
             if not m or e < 0 or lines[k + 1] != "{" or int(m.group(1)) % 8: self.bad("no function: %r" % lines[k]); return
-            given = m.group(3).split(", ")
-            if given != [".param .b64 p%d" % (q + 1) for q in range(len(given))]: self.bad("a function's parameters: %r" % lines[k]); return
+            given = re.findall(r"^\.param \.(b64|f64) p|, \.param \.(b64|f64) p", m.group(3)); given = [a or b for a, b in given]   # (V8c: a word or a real)
+            if m.group(3) != ", ".join(".param .%s p%d" % (ty, q + 1) for q, ty in enumerate(given)): self.bad("a function's parameters: %r" % lines[k]); return
             f = Text.__new__(Text); f.probs = self.probs; f.reg = {}; f.ins = []; f.labels = {}; f.functions = dict(self.functions); f.lines_of(lines[k + 2:e])
             if m.group(2) in self.functions: self.bad("the function %s twice" % m.group(2))
-            self.functions[m.group(2)] = (len(given), int(m.group(1)) // 8, f); k = e + 1
+            self.functions[m.group(2)] = (given, int(m.group(1)) // 8, f); k = e + 1
         if lines[k:k + 2] != [SIGNATURE, "{"]: self.bad("no kernel behind the head"); return
         if lines[-1] != "}" or "}" in lines[k:-1]: self.bad("not one kernel"); return
         self.lines_of(lines[k + 2:-1])
@@ -117,10 +117,11 @@ class Text:
         m = re.fullmatch(r"    \.param \.align 8 \.b8 (\w+)\[(\d+)\];", block[0]) if len(block) > 2 else None
         c = re.fullmatch(r"    call \((\w+)\), (\w+), \((.*)\);", block[1]) if m else None
         if not c or c.group(1) != m.group(1) or c.group(2) not in self.functions: self.bad("no call: %r" % block[:3]); return
-        given, words, _ = self.functions[c.group(2)]; args = c.group(3).split(", ")
-        got = [re.fullmatch(r"    ld\.param\.b64 (%\w+), \[" + m.group(1) + r"\+(\d+)\];", l) for l in block[2:]]
-        if len(args) != given or int(m.group(2)) != 8 * words or None in got or [int(g.group(2)) for g in got] != [8 * q for q in range(words)]: self.bad("a call of other words than the function has: %r" % block); return
-        self.ins.append((None, "call", [c.group(2), args, [g.group(1) for g in got]], block[1].strip()))
+        given, words, f = self.functions[c.group(2)]; args = c.group(3).split(", ")
+        got = [re.fullmatch(r"    ld\.param\.(b64|f64) (%\w+), \[" + m.group(1) + r"\+(\d+)\];", l) for l in block[2:]]
+        kinds = {i[2][0]: i[1][9:] for i in f.ins if i[1].startswith("st.param.")}   # (of each word of the result, as the function writes it)
+        if len(args) != len(given) or int(m.group(2)) != 8 * words or None in got or [int(g.group(3)) for g in got] != [8 * q for q in range(words)] or any(kinds.get("[r+%s]" % g.group(3)) != g.group(1) for g in got): self.bad("a call of other words than the function has: %r" % block); return
+        self.ins.append((None, "call", [c.group(2), args, [g.group(2) for g in got], given, [g.group(1) for g in got]], block[1].strip()))
     def lines_of(self, lines):
         block = None
         for l in lines:
@@ -175,14 +176,13 @@ def forms(t, function=None):
         if op == "label": continue
         if op == "call":
             called.add(a[0])
-            for x in a[1]: operand(x, B64, line)
-            for x in a[2]: operand(x, B64, line)
+            for x, w in zip(a[1] + a[2], a[3] + a[4]): operand(x, w, line)
             continue
-        if function and op in ("ld.param.b64", "st.param.b64"):
+        if function and op in ("ld.param.b64", "st.param.b64", "ld.param.f64", "st.param.f64"):
             place = re.fullmatch(r"\[p(\d+)\]" if op[0] == "l" else r"\[r\+(\d+)\]", a[1 if op[0] == "l" else 0]) if len(a) == 2 else None
             q = int(place.group(1)) if place else -1
-            if g is not None or not (1 <= q <= function[0] if op[0] == "l" else 0 <= q < 8 * function[1] and q % 8 == 0): bad("no parameter and no word of the function's: %r" % line)
-            else: operand(a[0 if op[0] == "l" else 1], B64, line)
+            if g is not None or not (1 <= q <= len(function[0]) and function[0][q - 1] == op[9:] if op[0] == "l" else 0 <= q < 8 * function[1] and q % 8 == 0): bad("no parameter and no word of the function's: %r" % line)
+            else: operand(a[0 if op[0] == "l" else 1], op[9:], line)
             continue
         if function and (".global." in op or op.startswith("ld.") or op.startswith("st.") or op == "mov.u32" or op.startswith("atom.") or op.startswith("red.")): bad("a function reaches beyond its registers: %r" % line); continue
         if g is not None:
@@ -211,7 +211,7 @@ def forms(t, function=None):
             operand(a[0], to, line)
             for x, w in zip(a[1:], sources): operand(x, w, line)
         else: bad("no form of a body's text%s: %r" % (" (a real operation without .rn, or one that fuses, flushes or approximates)" if re.search(r"\.(f32|f64)$", op) else "", line))
-    if function and (not t.ins or t.ins[-1][1] != "ret" or sorted(i[2][0] for i in t.ins if i[1] == "st.param.b64") != sorted("[r+%d]" % (8 * q) for q in range(function[1]))): bad("a function that does not end with its words written once each")
+    if function and (not t.ins or t.ins[-1][1] != "ret" or sorted(i[2][0] for i in t.ins if i[1].startswith("st.param.")) != sorted("[r+%d]" % (8 * q) for q in range(function[1]))): bad("a function that does not end with its words written once each")
     return called
 
 def problems(text, captures, result, slices):
@@ -331,8 +331,14 @@ def problems(text, captures, result, slices):
                 if (("eq", words("or.b64", yl, yh), ("n", 0)), False) not in facts: bad("a divisor not tested against 0: %r" % line)
                 least = ("eq", words("or.b64", words("xor.b64", xh, ("n", LEAST)), xl), ("n", 0)); minus = ("eq", words("and.b64", yl, yh), ("n", -1))
                 if a[0] == "pa_wover" and overflow_on and not any((("and",) + p, False) in facts for p in ((least, minus), (minus, least))): bad("the least integer by -1 is not kept from the division: %r" % line)
-            elif a[0] not in ("pa_wmul", "pa_wshl"): bad("a body calls %s: %r" % (a[0], line))
-            for x in a[2]: env[x] = opaque(); judged.pop(x, None)
+            elif a[0] in ("pa_wipow", "pa_wpow"):   # (V8c) a power of integers: behind the test that its exponent is not below 0; to its first product that leaves them where that is checked
+                n, stop = value(a[1][-2]), value(a[1][-1])
+                if (("lt", n, ("n", 0)), False) not in facts: bad("an exponent not tested against 0: %r" % line)
+                if stop != ("n", -1 if overflow_on else 0): bad("a power that goes on otherwise than the overflow check says: %r" % line)
+            elif a[0] not in ("pa_wmul", "pa_wshl", "pa_wrpow"): bad("a body calls %s: %r" % (a[0], line))
+            for x, w in zip(a[2], a[4]):
+                env[x] = opaque(); judged.pop(x, None)
+                if w == F64: judged[x] = line   # (V8c: a real result as any)
             continue
         if op.startswith("ld.param."): env[a[0]] = ("mem", a[0][1:]); continue
         if op.startswith("ld.global."):
@@ -466,6 +472,48 @@ L7:
   st.global.f64 [%l9], %v2;
 """ + "".join(("%s\n" if l.endswith(":") else "  %s\n") % l for l in ENDS) + "}\n"
 GOOD_CAPTURES = [(8, 40, "binary64", 8, 1), (48, 8, "integer", 8, 0)]
+# (V8c) the first product by a function: what it computes is not this reader's
+POWER = GOOD.replace(SIGNATURE, """.func (.param .align 8 .b8 r[8]) pa_wrpow(.param .f64 p1, .param .b64 p2)
+{
+  .reg .f64 %a, %q;
+  .reg .b64 %n;
+  ld.param.f64 %a, [p1];
+  ld.param.b64 %n, [p2];
+  mul.rn.f64 %q, %a, %a;
+  st.param.f64 [r+0], %q;
+  ret;
+}
+""" + SIGNATURE, 1).replace("  mul.rn.f64 %v2, %v1, 0d4000000000000000;\n", """  {
+    .param .align 8 .b8 pa_r[8];
+    call (pa_r), pa_wrpow, (%v1, %c2);
+    ld.param.f64 %v2, [pa_r+0];
+  }
+""", 1)
+POWER_WRONG = [("a function's real yielded as a word", "st.param.f64 [r+0], %q", "st.param.b64 [r+0], %n"), ("a real given for a word", "(%v1, %c2)", "(%v1, %v1)"), ("a word given for a real", "(%v1, %c2)", "(%c2, %c2)"),
+               ("a call's real not tested", "  @%p4 bra PA_FLAG;\n", ""), ("a call's real taken as a word", "ld.param.f64 %v2, [pa_r+0]", "ld.param.b64 %l11, [pa_r+0]"), ("a function's product without its rounding", "mul.rn.f64 %q", "mul.f64 %q"),
+               ("a parameter loaded as another type", "ld.param.f64 %a, [p1]", "ld.param.b64 %n, [p1]"), ("a function that fuses", "mul.rn.f64 %q, %a, %a", "fma.rn.f64 %q, %a, %a, %a")]
+# and a quotient's place taken by a power of integers
+WHOLE_POWER = GOOD.replace(SIGNATURE, """.func (.param .align 8 .b8 r[16]) pa_wipow(.param .b64 p1, .param .b64 p2, .param .b64 p3)
+{
+  .reg .b64 %a, %n, %stop;
+  ld.param.b64 %a, [p1];
+  ld.param.b64 %n, [p2];
+  ld.param.b64 %stop, [p3];
+  st.param.b64 [r+0], %a;
+  st.param.b64 [r+8], %n;
+  ret;
+}
+""" + SIGNATURE, 1).replace("  div.s64 %l5, %k, %l4;\n", """  setp.lt.s64 %p4, %c2, 0;
+  @%p4 bra PA_FLAG;
+  {
+    .param .align 8 .b8 pa_r[16];
+    call (pa_r), pa_wipow, (%k, %c2, 0);
+    ld.param.b64 %l5, [pa_r+0];
+    ld.param.b64 %l10, [pa_r+8];
+  }
+""", 1)
+WHOLE_WRONG = [("an exponent not tested", "  setp.lt.s64 %p4, %c2, 0;\n  @%p4 bra PA_FLAG;\n", ""), ("another number tested", "setp.lt.s64 %p4, %c2, 0", "setp.lt.s64 %p4, %k, 0"),
+               ("a power that stops where nothing is checked", "(%k, %c2, 0)", "(%k, %c2, -1)")]
 # (V8b) a body of 128-bit integers: a[i] OVER c + a[i], by a function that divides (what it computes is not this reader's)
 WIDE = """// PA/68: the self-test's body of 128 bits; checks: overflow on, real on, bounds always
 // result: 16 bytes an element
@@ -590,6 +638,9 @@ def self_test():
     if p: print("ptxbody: self-test: the good text is refused: %s" % p); return 1
     p = problems(WIDE, WIDE_CAPTURES, ("integer", 16), 1)
     if p: print("ptxbody: self-test: the good text of 128 bits is refused: %s" % p); return 1
+    for name, good in (("with a power of a real", POWER), ("with a power of integers", WHOLE_POWER)):
+        p = problems(good, GOOD_CAPTURES, ("binary64", 8), 1)
+        if p: print("ptxbody: self-test: the good text %s is refused: %s" % (name, p)); return 1
     wrong = [("the rounding dropped", "mul.rn.f64 %v2", "mul.f64 %v2"), ("a flush", "mul.rn.f64 %v2, %v1, 0d4000000000000000", "mul.rn.ftz.f64 %v2, %v1, 0d4000000000000000"),
              ("a fused operation", "mul.rn.f64 %v2, %v1, 0d4000000000000000", "fma.rn.f64 %v2, %v1, 0d4000000000000000, %v1"),
              ("an approximation", "mul.rn.f64 %v2, %v1, 0d4000000000000000", "rcp.approx.ftz.f64 %v2, %v1"),
@@ -621,7 +672,11 @@ def self_test():
     for name, old, new in WIDE_WRONG:
         if WIDE.count(old) != 1: print("ptxbody: self-test: %s: planted at %d places" % (name, WIDE.count(old))); missed += 1; continue
         if not problems(WIDE.replace(old, new), WIDE_CAPTURES, ("integer", 16), 1): print("ptxbody: self-test: not found: %s" % name); missed += 1
-    n = len(wrong) + len(WIDE_WRONG); print("ptxbody: self-test: %d of %d wrong texts found" % (n - missed, n))
+    for good, cases in ((POWER, POWER_WRONG), (WHOLE_POWER, WHOLE_WRONG)):   # (V8c)
+        for name, old, new in cases:
+            if good.count(old) != 1: print("ptxbody: self-test: %s: planted at %d places" % (name, good.count(old))); missed += 1; continue
+            if not problems(good.replace(old, new), GOOD_CAPTURES, ("binary64", 8), 1): print("ptxbody: self-test: not found: %s" % name); missed += 1
+    n = len(wrong) + len(WIDE_WRONG) + len(POWER_WRONG) + len(WHOLE_WRONG); print("ptxbody: self-test: %d of %d wrong texts found" % (n - missed, n))
     return 1 if missed else 0
 
 def texts_of(out):

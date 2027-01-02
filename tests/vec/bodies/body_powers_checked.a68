@@ -1,0 +1,21 @@
+COMMENT body_powers_checked.a68: powers under every check, on operands for which none fails: a device computes every iteration, those at
+  the last exponent before a failure among them COMMENT
+BEGIN
+  PR check bounds, overflow, real PR
+  INT n = 4000;
+  PROC (REF INT, REF REAL, INT) VOID bits_of_reals = NEST C "memcpy"; PROC (REF SHORT INT, REF SHORT REAL, INT) VOID bits_of_short_reals = NEST C "memcpy";
+  PROC tell = (STRING what, [] INT e) VOID:   { a hash in which any one wrong bit shows, and the first elements }
+    BEGIN INT h := 0; FOR q TO UPB e DO h := (h * 31 + e[q] MOD 1000000007) MOD 1000000007 OD;
+          print ((what, " ", whole (UPB e, 0), " ", whole (h, 0), ":")); FOR q TO 6 DO print ((" ", whole (e[q], 0))) OD; print (newline)
+    END;
+  PROC tell_real = (STRING what, [] REAL r) VOID: BEGIN INT n = UPB r; [1 : n] REAL y := r; [1 : n] INT e; bits_of_reals (e[1], y[1], 8 * n); tell (what, e) END;
+  PROC tell_short = (STRING what, [] SHORT REAL r) VOID:
+    BEGIN INT n = UPB r; [1 : n] SHORT REAL y := r; [1 : n] SHORT INT b; [1 : n] INT e; bits_of_short_reals (b[1], y[1], 4 * n); FOR q TO n DO e[q] := LENG b[q] OD; tell (what, e) END;
+  VEC [1 : n] REAL a; FOR i TO n DO a[i] := 0.5 + i / 2500 OD; VEC [1 : n] INT k; FOR i TO n DO k[i] := i MOD 19 - 9 OD;
+  tell ("INT", DPAR FOR i TO n DO 3 ** (i MOD 40) + (- 2) ** (i MOD 64) OVER 4 + k[i] ** 8 + k[i] ** (i MOD 20) OVER 2 OD);
+  tell ("SHORT INT", BEGIN [] SHORT INT r = DPAR FOR i TO n DO SHORT 5 ** (i MOD 14) + SHORTEN k[i] ** 3 OD; [1 : n] INT s; FOR i TO n DO s[i] := LENG r[i] OD; s END);
+  tell ("LONG INT", BEGIN [] LONG INT r = DPAR FOR i TO n DO LONG 3 ** (i MOD 80) + (- LONG 2) ** (i MOD 128) OVER LONG 4 + (LENG k[i]) ** 7 OD;
+                          [1 : 2 * n] INT s; FOR i TO n DO LONG BITS b = BIN r[i]; s[2 * i - 1] := ABS SHORTEN b; s[2 * i] := ABS SHORTEN (b SHR 64) OD; s END);
+  tell_real ("REAL", DPAR FOR i TO n DO a[i] ** (i MOD 101 - 50) + a[i] ** 2 - a[i] ** (- 1) + a[i] ** 5 + a[i] ** (- 7) OD);
+  tell_short ("SHORT REAL", DPAR FOR i TO n DO SHORTEN a[i] ** (i MOD 101 - 50) + SHORTEN a[i] ** 2 - SHORTEN a[i] ** (- 1) + SHORTEN a[i] ** 5 + SHORTEN a[i] ** (- 7) OD)
+END

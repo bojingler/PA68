@@ -126,6 +126,28 @@ DEF
   PUB PROC verdict_bits = (Verdict v) INT:
     (eligible OF v | db_eligible + (ODD (needs OF v OVER dn_binary64) | db_binary64 | 0) + (ODD (needs OF v OVER dn_binary32) | db_binary32 | 0) | 0);
 
+  COMMENT (V8c) a power with an integral exponent: the host's products, one after the other, of a real of either size in binary64 (pa_ipow, pa_rpow in
+    rt/c/pa68rt.h).  An exponent that is denoted, with or without a sign, and not beyond power_most either way is written as its products; any other is a loop of
+    its own.  denoted_exponent: the exponent that instruction v yields, power_loop where it is no such number COMMENT
+  PUB INT power_most = 8, power_loop = 99;
+  PUB PROC denoted_exponent = (INT v, lo, hi, PROC (INT) Instr at, PROC (INT) INT ext, PROC (INT) STRING word) INT:
+    IF v < lo OR v > hi THEN power_loop
+    ELSE Instr x = at (v);
+         STRING sign = (op OF x = io_hole | (c OF x = 1 | strip_sizes (word (a OF x)) | "") | "");   # (INT yields "int neg" and "int id" for the two signs) #
+         IF sign = "int neg" OR sign = "int id" THEN
+           INT k = denoted_exponent (ext (b OF x), lo, hi, at, ext, word); (k = power_loop OR sign = "int id" | k | -k)
+         ELIF op OF x /= io_const THEN power_loop
+         ELIF a OF x = 0 THEN (c OF x >= - power_most AND c OF x <= power_most | c OF x | power_loop)
+         ELSE STRING s = word (a OF x); INT k := 0;
+              FOR q FROM LWB s TO UPB s WHILE k <= power_most DO (s[q] /= " " | k := 10 * k + ABS s[q] - ABS "0") OD;
+              (k <= power_most | k | power_loop)
+         FI
+    FI;
+  # the operations of such a power; and whether a SHORT REAL's is computed in binary32: the value itself, its reciprocal and its square (exact in
+    binary64) are rounded once either way #
+  PUB PROC power_products = (INT k) INT: (k = power_loop | 1 | INT n = ABS k; (n > 2 | n - 1 | 1) + (k < -1 | 1 | 0));
+  PUB PROC power_short = (INT k) BOOL: k >= -1 AND k <= 2;
+
   COMMENT body_verdicts: the verdict of every routine (by its number; a routine that is no DPAR FOR body is dr_not_body),
     made in one walk of each body, and with `functions` of each routine used as a value.  One call a compilation: the rows given are copied at the call by the bootstrap
     compiler.  checks_of: the checks of a node's unit (bits 1 bounds, 2 overflow, 4 real).
@@ -145,7 +167,7 @@ DEF
     [] STRING device_holes = (
       "int plus", "int minus", "int times", "int over", "int mod", "int div", "int eq", "int ne", "int lt", "int le", "int gt",
       "int ge", "int neg", "int id", "int abs", "int sign", "int odd", "int plusab", "int minusab", "int timesab", "int overab",
-      "int modab", "int leng", "int shorten", "int bin",
+      "int modab", "int leng", "int shorten", "int bin", "int pow", "real pow",
       "real plus", "real minus", "real times", "real div", "real eq", "real ne", "real lt", "real le", "real gt", "real ge",
       "real neg", "real id", "real abs", "real sign", "real entier", "real round", "real floor", "real plusab", "real minusab",
       "real timesab", "real divab", "real leng", "real shorten",
@@ -633,6 +655,9 @@ DEF
                 BOOL wide = in_binary64 (name, (assigning (name) | kind (1) | any_kind (mode OF in)), kind (1), kind (2));
                 (wide | needs64 := TRUE); (name = "sqrt" | (wide | root64 := TRUE | root32 := TRUE))
           END;
+        BOOL turns := FALSE;   # (V8c) a power by a loop #
+        PROC exponent = (INT i) INT:
+          denoted_exponent (extra[b OF instrs[i] + 1], lo, hi, (INT v) Instr: instrs[v], (INT q) INT: extra[q], (INT s) STRING: (s >= 1 AND s <= UPB symbols | symbols[s] | ""));
         COMMENT an operation with a value of 128 bits costs the host some operations of its words, and a device more; and so does
           every integral quotient, also one by a constant: the numbers of integral operations beyond the one that is counted for
           every hole.  The unit is that of the rate they are divided by (rate.int64): the mean of a sum and a product of 64 bits.
@@ -646,6 +671,7 @@ DEF
                   STRING w = last_word (name);
                   IF quotient (w) THEN ints +:= 30; emulated +:= 869
                   ELIF w = "times" OR w = "timesab" THEN ints +:= 4; emulated +:= 30
+                  ELIF w = "pow" THEN INT n = power_products (exponent (i)); ints +:= 4 * n; emulated +:= 30 * n
                   ELSE ints +:= 1; emulated +:= 1
                   FI
                 ELIF quotient (last_word (name)) THEN ints +:= 9; emulated +:= 23
@@ -671,6 +697,13 @@ DEF
             IF c OF in = 0 THEN SKIP   # a constant #
             ELIF comparing (name) THEN branches +:= 1
             ELIF converting (name) THEN conversions +:= 1
+            ELIF last_word (name) = "pow" THEN
+              INT k = exponent (i);
+              IF name = "int pow" THEN ints +:= power_products (k)
+              ELIF (power_short (k) | any_kind (mode OF in) = dk_binary32 | FALSE) THEN f32 +:= power_products (k)
+              ELSE f64 +:= power_products (k); needs64 := TRUE
+              FI;
+              IF k = power_loop THEN ints +:= 1; branches +:= 1; turns := TRUE FI
             ELIF computing_reals (name) THEN real_class (i)
             ELSE ints +:= 1
             FI;
@@ -713,7 +746,7 @@ DEF
           END;
         (fn | put_sig (mode OF rt)); FOR i FROM lo TO hi DO (calls_captured (i) | put_sig (mode OF instrs[a OF instrs[i]])) OD;
         INT res_kind = value_kind (res_mode);
-        BodyProfile prof = (read_bytes, written_bytes, f64, f32, ints, conversions, branches, emulated, back > 1);
+        BodyProfile prof = (read_bytes, written_bytes, f64, f32, ints, conversions, branches, emulated, back > 1 OR turns);
         Verdict v = (r, reason = dr_eligible, reason, at,
                      (needs64 | dn_binary64 | 0) + (needs32 | dn_binary32 | 0) + (root64 | dn_root64 | 0) + (root32 | dn_root32 | 0), (operates | (bounds | 1 | 0) + (overflow | 2 | 0) + (real | 4 | 0) | checks_of (node OF rt)), res_kind,
                      (res_kind /= dk_none | c_size_of (t, res_mode) | 0), caps, prof, fn, outer, reads, sigs, sites);

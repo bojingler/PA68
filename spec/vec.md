@@ -666,8 +666,8 @@ A value of `PA68_VEC` that the tools would refuse attaches nothing, and the repo
 #### Of work on devices
 
 - `LONG REAL` work on devices, until a software format is provided.
-- Work on devices with complex numbers of any size, with the two smallest real modes, with `**`, or with an elementary
-  function other than `sqrt`: a loop that has one stays on the host.
+- Work on devices with complex numbers of any size, with the two smallest real modes, with `**` whose
+  exponent is a real, or with an elementary function other than `sqrt`: a loop that has one stays on the host.
 - One shared memory over several devices.
 - §5.1 (c), and bodies of loops in programs compiled through C.
 

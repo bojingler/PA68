@@ -7,6 +7,9 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2027-01-02
 
+- **V8c1**: loops with `**` and an integral exponent run on devices: integers of every size, `REAL` and `SHORT REAL`. A device multiplies as
+  the host does, product by product, so every bit is the host's; what fails there is computed again by the host. `x ** 2` and
+  `x ** (- 1)` of a `SHORT REAL` need no binary64.
 - **X310**: with `--opt`, a loop that has a routine of a module compiled apart put in place could go on with a wrong value on a device where
   the processor fails: the module had been compiled with the overflow or the real check, the program without. The text for a device has the
   checks of all its operations now. A program and its modules compiled under the same checks never had the fault, nor a program without `--opt`.

@@ -34,7 +34,7 @@ For whoever changes the layer of devices. [Validation](../validation.md) has the
 | `tests/tools/apart-check.py` | bodies that have operations of a module compiled apart beside the program's own, each with other checks: a device's run ends as the host's |
 | `tests/native/hand_texts.c` | puts texts of loops and routines together for `devtext-check.py` and `ptxbody-check.py`, and compares the longer record with what was captured, value by value |
 | `tests/tools/vecreport-check.py` | that [the words of the report](report.md) are explained; it is in `make check-codes` |
-| `tests/tools/devwide-check.py` | the texts' functions of bits and of 128-bit values, by themselves, against the processor's: the ends of the words, made dividends, every distance of a shift; every instruction of the PTX is run |
+| `tests/tools/devwide-check.py` | the texts' functions of bits, of 128-bit values and of powers, by themselves, against the processor's: the ends of the words, made dividends, every distance of a shift, exponents on both sides of 0. Every instruction of the PTX runs |
 | `tests/tools/bodyfail-check.py` | the operations of a body that fail on the host for some operand: the device marks that iteration and no other, and the failure is the host's |
 | `tests/tools/sched-check.py` | [every decision of the scheduler](scheduler.md#the-judge-of-the-log), made again from the log |
 | `tests/tools/schedscale-check.py`, `schedcost-check.py` | the scheduler's own work, and what it gains on the simulated clock |

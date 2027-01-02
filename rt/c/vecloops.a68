@@ -50,7 +50,7 @@ BEGIN
   OD;
   # LOOP integers: a8=I8a b8=I8b a4=I4a b4=I4b a2=I2a b2=I2b a1=I1a b1=I1b #
   [] INT r = DPAR FOR i TO n DO
-      CASE i MOD 81 + 1 IN
+      CASE i MOD 85 + 1 IN
         (a8[i] + b8[i]),
         (a8[i] - b8[i]),
         (a8[i] * b8[i]),
@@ -131,13 +131,17 @@ BEGIN
         (a1[i] > b1[i] | 1 | 2),
         (a1[i] >= b1[i] | 1 | 2),
         LENG LENG LENG (a1[i] < b1[i] | a1[i] | b1[i]),
-        LENG LENG LENG (SHORTEN (LENG a1[i] * LENG b1[i]))
+        LENG LENG LENG (SHORTEN (LENG a1[i] * LENG b1[i])),
+        (a8[i] ** (i OVER 85 MOD 70)),
+        LENG (a4[i] ** (i OVER 85 MOD 70)),
+        LENG LENG (a2[i] ** (i OVER 85 MOD 70)),
+        LENG LENG LENG (a1[i] ** (i OVER 85 MOD 70))
       ESAC
     OD;
   told ("integers", r);
   # LOOP checked integers (under checks): a8=I8a b8=I8b a4=I4a b4=I4b a2=I2a b2=I2b a1=I1a b1=I1b #
   [] INT c = DPAR FOR i TO n DO
-      CASE i MOD 24 + 1 IN
+      CASE i MOD 28 + 1 IN
         (a8[i] + b8[i]),
         (a8[i] - b8[i]),
         (a8[i] * b8[i]),
@@ -161,7 +165,11 @@ BEGIN
         LENG LENG LENG (a1[i] * b1[i]),
         LENG LENG LENG (a1[i] OVER b1[i]),
         LENG LENG LENG (- a1[i]),
-        LENG LENG LENG (ABS a1[i])
+        LENG LENG LENG (ABS a1[i]),
+        (a8[i] ** (i OVER 28 MOD 8)),
+        LENG (a4[i] ** (i OVER 28 MOD 8)),
+        LENG LENG (a2[i] ** (i OVER 28 MOD 8)),
+        LENG LENG LENG (a1[i] ** (i OVER 28 MOD 8))
       ESAC
     OD;
   told ("checked integers", c);
@@ -298,7 +306,7 @@ BEGIN
   VEC [1 : n] LONG BITS p; VEC [1 : n] LONG BITS q; VEC [1 : n] INT d; FOR i TO n DO p[i] := BIN a[i]; q[i] := BIN b[i]; d[i] := 2 * distance (i) - i MOD 2 OD;
   # LOOP wide integers: a=I16a b=I16b #
   [] LONG INT r = DPAR FOR i TO n DO
-      CASE i MOD 23 + 1 IN
+      CASE i MOD 24 + 1 IN
         a[i] + b[i],
         a[i] - b[i],
         a[i] * b[i],
@@ -321,19 +329,21 @@ BEGIN
         a[i] OVER LONG 10,
         BEGIN LONG INT t := LONG 0; FOR j TO i MOD 7 DO t +:= t * LONG 3 + a[i] OD; t END,
         (ODD i | long_max_int | long_min_int + LENG i),
-        LENG (long_int_width + long_bits_width + i)
+        LENG (long_int_width + long_bits_width + i),
+        a[i] ** (i OVER 24 MOD 130)
       ESAC
     OD;
   told ("wide integers", BEGIN [1 : n] INT t; FOR i TO n DO t[i] := SHORTEN r[i] + 3 * SHORTEN (r[i] OVER word) OD; t END);
   # LOOP checked wide integers (under checks): a=I16a b=I16b #
   [] LONG INT u = DPAR FOR i TO n DO
-      CASE i MOD 6 + 1 IN
+      CASE i MOD 7 + 1 IN
         a[i] + b[i],
         a[i] - b[i],
         a[i] * b[i],
         a[i] OVER b[i],
         - a[i],
-        ABS a[i]
+        ABS a[i],
+        a[i] ** (i OVER 7 MOD 8)
       ESAC
     OD;
   told ("checked wide integers", BEGIN [1 : n] INT t; FOR i TO n DO t[i] := SHORTEN u[i] + 3 * SHORTEN (u[i] OVER word) OD; t END);
@@ -381,7 +391,7 @@ BEGIN
     x[i] := factor (i, 0); y[i] := factor (i * 7 + 1, 0); z[i] := (i MOD 3 + 1 | - (x[i] * y[i]), x[i] * y[i], factor (i * 3, 0)) OD;
   # LOOP reals: a=D8a b=D8b c=I8c x=D8x y=D8y z=D8z #
   [] REAL r = DPAR FOR i TO n DO
-      CASE i MOD 46 + 1 IN
+      CASE i MOD 49 + 1 IN
         a[i] + b[i],
         a[i] - b[i],
         a[i] * b[i],
@@ -427,19 +437,23 @@ BEGIN
         max_real - i,
         small_real * i,
         min_real * i,
-        (ODD i | infinity | minus_infinity)
+        (ODD i | infinity | minus_infinity),
+        a[i] ** (i OVER 49 MOD 41 - 20),
+        x[i] ** (i OVER 49 * 37 MOD 3000 - 1500),
+        b[i] ** (i OVER 49 MOD 5 - 2)
       ESAC
     OD;
   told ("reals", BEGIN [1 : n] INT t; FOR i TO n DO t[i] := bits_of_real (r[i]) OD; t END);
   # LOOP checked reals (under checks): a=D8a b=D8b #
   [] REAL u = DPAR FOR i TO n DO
-      CASE i MOD 6 + 1 IN
+      CASE i MOD 7 + 1 IN
         a[i] + b[i],
         a[i] - b[i],
         a[i] * b[i],
         a[i] / b[i],
         sqrt (a[i]),
-        a[i] * b[i] + a[i]
+        a[i] * b[i] + a[i],
+        a[i] ** (i OVER 7 MOD 41 - 20)
       ESAC
     OD;
   told ("checked reals", BEGIN [1 : n] INT t; FOR i TO n DO t[i] := bits_of_real (u[i]) OD; t END);
@@ -494,7 +508,7 @@ BEGIN
     x[i] := SHORTEN factor (i, 1); y[i] := SHORTEN factor (i * 7 + 1, 1); z[i] := (i MOD 3 + 1 | - (x[i] * y[i]), x[i] * y[i], SHORTEN factor (i * 3, 1)) OD;
   # LOOP short reals: a=F4a b=F4b x=F4x y=F4y z=F4z #
   [] SHORT REAL r = DPAR FOR i TO n DO
-      CASE i MOD 33 + 1 IN
+      CASE i MOD 36 + 1 IN
         a[i] + b[i],
         a[i] - b[i],
         a[i] * b[i],
@@ -527,19 +541,23 @@ BEGIN
         x[i] / y[i] / z[i],
         (x[i] - y[i]) * (x[i] + y[i]),
         (ODD i | short_max_real | short_small_real),
-        short_pi
+        short_pi,
+        a[i] ** (i OVER 36 MOD 41 - 20),
+        x[i] ** (i OVER 36 * 37 MOD 600 - 300),
+        b[i] ** (i OVER 36 MOD 5 - 2)
       ESAC
     OD;
   told ("short reals", BEGIN [1 : n] INT t; FOR i TO n DO t[i] := bits_of_short (r[i]) OD; t END);
   # LOOP checked short reals (under checks): a=F4a b=F4b #
   [] SHORT REAL v = DPAR FOR i TO n DO
-      CASE i MOD 6 + 1 IN
+      CASE i MOD 7 + 1 IN
         a[i] + b[i],
         a[i] - b[i],
         a[i] * b[i],
         a[i] / b[i],
         short_sqrt (a[i]),
-        a[i] * b[i] + a[i]
+        a[i] * b[i] + a[i],
+        a[i] ** (i OVER 7 MOD 41 - 20)
       ESAC
     OD;
   told ("checked short reals", BEGIN [1 : n] INT t; FOR i TO n DO t[i] := bits_of_short (v[i]) OD; t END);

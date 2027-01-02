@@ -99,8 +99,8 @@ decision D105).
 - [later] A device without binary64 that OpenCL shows is set aside when it is attached. It could keep the loops of integers.
 - [later] A program that is shorter than a device's verification leaves no facts, and the next one begins again. The
   verification could go on behind the program's end, as the processor's measurement does.
-- [0.6.0] V8: the precision of every mode on devices: `**` and the correctly rounded functions. (The host computes the
-  iterations a device marks, and those alone.)
+- [0.6.0] V8: the precision of every mode on devices: the correctly rounded functions, and `**` of two reals. (The host
+  computes the iterations a device marks, and those alone.)
 - [Beta 1] FP8 and FP4 on devices. Until then the host computes the loops that use them.
 - [Beta 2] One shared memory over several devices of a library, with read copies, moves and eviction across devices (the
   scheduler's part, D90): it needs a machine with several cards of which the host may touch managed memory while a kernel
@@ -469,6 +469,8 @@ One to three lines each, what is open and where its details are. What has been d
   nowhere.
 - [Beta 2] `tests/tools/repl-check.py` given one `.in` file, and `golden-check.py` given one `.a68` file, where each
   wants a directory, run nothing and end with 0.
+- [later] `vec-check.py`'s sweep of `place_loss`, a program of eight futures, wants two runs to end alike. Now and then one
+  has given its dead rows back before the device is lost, and ends with the right value: each run is to be judged alone.
 - [later] GCC copies a union through its `long double` member: reported as GCC's bug 129780. The second form of such a
   value (`doc/cabi.md`, "A long real inside a union") stays while a supported compiler has the defect.
 - [later] The IR listing (`--ir-listing`, D109) is not offered by a session (`pa68i`), which compiles every input with

@@ -53,9 +53,11 @@ What another object, or a later input of a session, may read of the program coun
 - arithmetic and comparisons of integers, reals, truth values, characters and bits;
 - conversions between integers and reals and between their sizes, `ABS`, `BIN` and `REPR`;
 - shifts of bits, their places by `ELEM`, and `SET`, `CLEAR` and `TEST` of the GNU prelude;
+- `**` with an integral exponent, of integers and reals;
 - `sqrt` and the constants of the environment.
 
-Left out are `**`, the functions from `exp` to `arctan`, `bits pack`, strings, transput and complex numbers.
+Left out are `**` with a real exponent, the functions from `exp` to `arctan`, `bits pack`, strings, transput and complex
+numbers.
 
 ### Storage
 
@@ -103,7 +105,11 @@ more bodies are eligible with `--opt`.
 - what it reads further out: the links to follow, the slot, the kind;
 - the calls it makes, each with the capture that holds the routine.
 
-The profile is a mix of operations, not a cost. The layer of devices scales it.
+#### The profile
+
+It is a mix of operations, not a cost. The layer of devices scales it.
+
+A power whose exponent is a small denotation counts its products. With any other exponent it counts as a loop of the body.
 
 ### Where to see it
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""devwide-check.py --pa68ir "PA68IR [FLAGS]" [--keep DIR] [--self-test]: the functions of bits and of 128-bit values that stand in
+"""devwide-check.py --pa68ir "PA68IR [FLAGS]" [--keep DIR] [--self-test]: the functions of bits, of 128-bit values and (V8c) of powers that stand in
 front of a body's texts for a device (V8b; src/backend/openclc.a68, src/backend/nvptx.a68), by themselves and without a device.
 
 A program whose bodies apply every one of them is compiled to its texts, with the overflow and the bounds check and without.
@@ -7,7 +7,8 @@ The functions are taken out of the texts: OpenCL C's are compiled as C behind th
 PTX's are run by the interpreter of the CUDA double (tests/native/ptxrun.h).  Both are held to the processor's 128-bit
 integers, by the rules of the host's helpers (rt/c/pa68rt.h): every pair of 256 values made of the ends of words, dividends made
 of a quotient, a divisor and a rest at either end, and operands of every length at random; shifts by every distance from
--200 to 200 and by the ends of the integers; the values, and whether the function gives the iteration up.  Every
+-200 to 200 and by the ends of the integers; powers of the same values with exponents from 0 to 140, below 0 and beyond, and of reals
+with exponents from -70 to 70, against the host's own loops; the values, and whether the function gives the iteration up.  Every
 instruction of the PTX functions must have been run, and every branch of them taken and passed over.
 
 --self-test: a list of changes, each of one place of a function, must be told."""
@@ -20,7 +21,8 @@ HERE = os.path.dirname(os.path.abspath(__file__)); TREE = os.path.dirname(os.pat
 BODY = """a[i] * b[i] + a[i] OVER b[i] - a[i] MOD b[i] + ABS a[i] - (- b[i]) + (a[i] < b[i] | a[i] | b[i]) + LENG (SHORTEN a[i])
       + ABS ((BIN a[i] SHL i) XOR (BIN b[i] SHR i)) + (i ELEM BIN a[i] | LONG 1 | LONG 0)
       + LENG ABS ((BIN i SHL (i - 5)) XOR (BIN i SHR (i - 5))) + (i ELEM BIN i | LONG 1 | LONG 0)
-      + (BIN i TEST i | LONG 1 | LONG 0) + ABS (BIN a[i] SET i) + ABS (BIN a[i] CLEAR i) + (BIN a[i] TEST i | LONG 1 | LONG 0)"""
+      + (BIN i TEST i | LONG 1 | LONG 0) + ABS (BIN a[i] SET i) + ABS (BIN a[i] CLEAR i) + (BIN a[i] TEST i | LONG 1 | LONG 0)
+      + a[i] ** (i + 1) + LENG (i ** (i + 1)) + LENG ENTIER ((i / 7) ** (i + 1))"""
 PROGRAM = """PR check %s PR
 BEGIN INT n = 8; [1 : n] LONG INT a, b; FOR i TO n DO a[i] := LENG i; b[i] := LENG i OD;
   [] LONG INT r = DPAR FOR i TO n DO %s OD;
@@ -46,8 +48,10 @@ void P(distance)(int op, i128 a, long n, i128 *r, int *bad) {
     case 4: *r = pa_wtest(x, pa_wbit(n)); break;
     case 5: *r = (i128)(unsigned __int128)pa_shl((ulong)a, n); break; case 6: case 7: case 8: case 9: { int w = 8 << (op - 6); *r = pa_elem(n, (ulong)w, w == 64 ? (ulong)a : (ulong)a & ((1UL << w) - 1), bad); break; }
     case 10: case 11: case 12: case 13: *r = (i128)(unsigned __int128)pa_bit(n, 8 << (op - 10)); break;
+    case 14: *r = N(pa_wpow(x, n, bad)); break; case 15: *r = pa_ipow((long)a, n, bad); break;
   }
 }
+double P(real)(double a, long n) { return pa_rpow(a, n); }
 """
 MAIN = r"""
 #define PX_COUNT
@@ -103,6 +107,32 @@ static void distance(i128 a, long n) {
     else if (((u128)out[1] << 64 | out[0]) != (u128)want) TELL("PTX: %016lx%016lx SHL %ld: %016lx%016lx; %016lx%016lx wanted", HI(a), n, out[1], out[0], HI(want));
   }
 }
+double c_real(double, long), u_real(double, long);
+/* (V8c) a power as the host makes it (rt/c/pa68rt.h): product by product; left: it leaves the integers at one of them, which ends it where that is checked */
+static void power(i128 a, long n) {
+  for (int w = 128; w >= 64; w /= 2) {
+    i128 x = w == 128 ? a : (int64_t)a, p = 1; int left = 0, bad; i128 got;
+    for (long k = 0; k < n; k++) { if (w == 128) left |= __builtin_mul_overflow(p, x, &p); else { int64_t q; left |= __builtin_mul_overflow((int64_t)p, (int64_t)x, &q); p = q; } }
+    c_distance(w == 128 ? 14 : 15, a, n, &got, &bad); checks++;
+    if (bad != (left || n < 0) || (!bad && got != p)) TELL("OpenCL C, checked: %016lx%016lx ** %ld of %d bits: %016lx%016lx, given up %d; %016lx%016lx, %d wanted", HI(a), n, w, HI(got), bad, HI(p), left);
+    u_distance(w == 128 ? 14 : 15, a, n, &got, &bad); checks++;
+    if (bad != (n < 0) || (n >= 0 && got != p)) TELL("OpenCL C, unchecked: %016lx%016lx ** %ld of %d bits: %016lx%016lx; %016lx%016lx wanted", HI(a), n, w, HI(got), HI(p));
+    if (n < 0) continue;
+    for (int stop = 0; stop < 2; stop++) {
+      uint64_t in[4] = { (uint64_t)a, w == 128 ? (uint64_t)((u128)a >> 64) : (uint64_t)n, w == 128 ? (uint64_t)n : (uint64_t)-stop, (uint64_t)-stop }, out[PX_WORDS]; checks++;
+      if (!px_function(&t, w == 128 ? "pa_wpow" : "pa_wipow", in, out)) { TELL("PTX: a power: %s", t.why); continue; }
+      got = w == 128 ? (i128)(((u128)out[1] << 64) | out[0]) : (i128)(int64_t)out[0];
+      if ((out[w == 128 ? 2 : 1] != 0) != left || (!(left && stop) && got != p)) TELL("PTX: %016lx%016lx ** %ld of %d bits: %016lx%016lx, leaves %d; %016lx%016lx, %d wanted", HI(a), n, w, HI(got), out[w == 128 ? 2 : 1] != 0, HI(p), left);
+    }
+  }
+}
+static void real_power(double a, long n) {
+  double q = 1.0; long m = n < 0 ? (long)(0 - (uint64_t)n) : n; for (long k = 0; k < m; k++) q *= a;
+  if (n < 0) q = 1.0 / q;
+  double got[3] = { c_real(a, n), u_real(a, n), 0 }; uint64_t in[2] = { px_ud(a), (uint64_t)n }, out[PX_WORDS]; checks += 3;
+  if (!px_function(&t, "pa_wrpow", in, out)) TELL("PTX: a power of a real: %s", t.why); else got[2] = px_d(out[0]);
+  for (int k = 0; k < 3; k++) if (px_ud(got[k]) != px_ud(q)) TELL("%s: %a ** %ld: %a; %a wanted", k == 2 ? "PTX" : "OpenCL C", a, n, got[k], q);
+}
 static uint64_t seed = 88172645463325252ull;
 static uint64_t rnd(void) { seed ^= seed << 13; seed ^= seed >> 7; seed ^= seed << 17; return seed * 0x2545F4914F6CDD1Dull; }
 static i128 any(void) { u128 v = ((u128)rnd() << 64) | rnd(); v >>= rnd() % 128; if (rnd() & 1) v = 0 - v; return (i128)v; }
@@ -125,11 +155,17 @@ int main(int argc, char **argv) {
     for (long n = -200; n <= 200; n++) distance(a, n);
     for (size_t k = 0; k < sizeof far / sizeof *far; k++) distance(a, far[k]);
   }
+  for (int p = 0; p < 256; p++) { i128 a = (i128)((u128)e[p / 16] << 64 | e[p % 16]); for (long n = -2; n <= 140; n += n < 12 ? 1 : 13) power(a, n); }
+  for (int v = -12; v <= 12; v++) for (long n = 0; n <= 140; n++) power(v, n);
+  power(3, INT64_MIN); power(1, 100000); power(-1, 99999);
+  static const double r[] = { 0.0, -0.0, 1.0, -1.0, 0.5, -1.5, 3.0, 0.1, 1e155, -1e155, 1e-155, 5e-324, 1.7976931348623157e308, INFINITY, -INFINITY, 1.0000001 };
+  for (size_t k = 0; k < sizeof r / sizeof *r; k++) { for (long n = -70; n <= 70; n++) real_power(r[k], n); real_power(r[k], 3000); real_power(r[k], -3000); real_power(r[k], INT64_MIN); }
+  for (long k = 0; k < many; k++) { uint64_t v = rnd(); real_power(ldexp(1.0 + (double)(v >> 12) * 0x1p-52, (int)(rnd() % 61) - 30) * (v & 1 ? 1 : -1), (long)(rnd() % 81) - 40); }
   for (int k = 0; k < t.nfn; k++) for (int i = 0; i < t.fn[k].nins; i++) {
     const px_ins *x = &t.fn[k].ins[i]; checks++;
     if (!x->ran || (x->guard && !x->passed)) TELL("PTX: %s: line %d was %s", t.fn[k].name, x->line, x->ran ? "never passed over" : "never run");
   }
-  if (t.nfn != 5) TELL("PTX: %d functions, 5 wanted", t.nfn);
+  if (t.nfn != 8) TELL("PTX: %d functions, 8 wanted", t.nfn);
   printf("devwide: %ld checks, %ld failed\n", checks, told); return told != 0;
 }
 """
@@ -144,7 +180,12 @@ WRONG = [("the carry of a sum", "cl", "(lo < a.lo ? 1UL : 0UL)", "0UL"), ("the b
          ("the carry of the magnitudes", "ptx", "  setp.lt.u64 %p, %high, %top;", "  setp.gt.u64 %p, %high, %top;"), ("the cross product beyond a word", "ptx", "  mul.hi.u64 %t, %c, %d;", "  mul.lo.s64 %t, %c, %d;"),
          ("the borrow of a step", "ptx", "  selp.b64 %t, 1, 0, %s;", "  mov.b64 %t, 0;"), ("the zeros of a divisor", "ptx", "  sub.s64 %n, %m, %k;", "  sub.s64 %n, %m, %k;\n  add.s64 %n, %n, 1;"),
          ("the least distance", "ptx", "  min.u64 %m, %m, 128;", "  min.u64 %m, %m, 64;"), ("the sign of the quotient", "ptx", "  xor.b64 %u, %ah, %bh;", "  or.b64 %u, %ah, %bh;"),
-         ("the rest of a dividend below 0", "ptx", "  setp.lt.s64 %q, %ah, 0;", "  setp.gt.s64 %q, %ah, 0;"), ("the digits taken for every divisor of a word", "ptx", "%yl, 4294967295;\n  or.pred", "%yl, 8589934591;\n  or.pred")]
+         ("the rest of a dividend below 0", "ptx", "  setp.lt.s64 %q, %ah, 0;", "  setp.gt.s64 %q, %ah, 0;"), ("the digits taken for every divisor of a word", "ptx", "%yl, 4294967295;\n  or.pred", "%yl, 8589934591;\n  or.pred"),
+         # (V8c) the powers
+         ("an exponent below 0 of an integer", "cl", "long p = 1L; if (b < 0L) *bad = 1;", "long p = 1L;"), ("the reciprocal of a real's power", "cl", "b < 0L ? 1.0 / q : q", "b < -1L ? 1.0 / q : q"),
+         ("the first turn of a power", "ptx", "  setp.le.s64 %p, %n, 0;", "  setp.lt.s64 %p, %n, 0;"), ("a power's upper half", "ptx", "  xor.b64 %t, %t, %h;", "  and.b64 %t, %t, %h;"),
+         ("a power that never stops for a failure", "ptx", "  and.b64 %t, %bad, %stop;", "  mov.b64 %t, 0;"), ("the last product alone judged", "ptx", "  or.b64 %bad, %bad, %t;", "  mov.b64 %bad, %t;"),
+         ("a real's quotient", "ptx", "  @!%s bra DONE;", "  bra DONE;")]
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--pa68ir", required=True); ap.add_argument("--keep"); ap.add_argument("--self-test", action="store_true"); ap.add_argument("--many", type=int, default=30000)
@@ -165,7 +206,7 @@ def main():
         head = re.search(r"static const char pa_oclc_head\[\] =\n(.*?);\n/\* the runner", open(os.path.join(TREE, "rt/c/pa68vec_oclc.h")).read(), re.S).group(1)
         head = "".join(eval(m) for m in re.findall(r'^  ("(?:[^"\\]|\\.)*")', head, re.M))
         def functions(cl):   # from the first function to the body
-            return cl[cl.index("static ulong pa_shl("):cl.index("static int pa_body(")]
+            at = cl.index("static long pa_mul("); return cl[at:cl.index("\n", at) + 1] + cl[cl.index("static long pa_ipow("):cl.index("static int pa_body(")]
         def judged(where, checked, unchecked, ptx, many):
             os.makedirs(where, exist_ok=True)
             for n, cl, pre in (("c", checked, "c_"), ("u", unchecked, "u_")): open(os.path.join(where, n + ".c"), "w").write(head + functions(cl) + "#define P(n) " + pre + "##n\n" + CL)

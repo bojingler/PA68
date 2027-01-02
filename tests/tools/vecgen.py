@@ -116,12 +116,14 @@ FAILURES = ([("overflow " + o + " " + t, "overflow", t) for t in INTS for o in (
                ("bounds one", "bounds", "r64"), ("bounds below", "bounds", "i64"), ("bounds first of two", "bounds", "r64"), ("bounds second of two", "bounds", "i64"), ("bounds far", "bounds", "i64"),
                ("bounds dimension", "bounds", "i64"), ("bounds dimension far", "bounds", "i64"),
                ("repr negative", None, "char"), ("repr surrogate", None, "char"), ("repr beyond", None, "char"),
+               ("overflow power i64", "overflow", "i64"), ("overflow power i16", "overflow", "i16"), ("overflow power i128", "overflow", "i128"), ("negative power i64", None, "i64"), ("negative power i128", None, "i128"),
+               ("real power", "real", "r64"), ("real zero power", "real", "r64"), ("real short power", "real", "r32"),
                ("real plus", "real", "r64"), ("real times", "real", "r64"), ("real short times", "real", "r32"), ("real divide by zero", "real", "r64"), ("real zero by zero", "real", "r64"),
                ("real short divide", "real", "r32"), ("real root", "real", "r64"), ("real leng", "real", "r32"), ("real shorten", "real", "r32"), ("real int divide", "real", "r64"), ("real divab", "real", "r64"),
                ("assert", None, "bool"), ("assert of the control", None, "bool")])
 # the bodies no device runs: (name, the reason the compiler gives; kept: eligible, and a launch finds no text for what it calls; eligible: a value
 # of a frame further out that goes with the launch)
-REFUSED = [("power", "an operation of the standard environment no device does"),
+REFUSED = [("real power", "an operation of the standard environment no device does"),
            ("exponential", "an operation of the standard environment no device does"), ("text of a number", "a united value"),
            ("structure", "a captured value of a mode no device holds"), ("long real", "a value of a mode no device holds"),
            ("complex", "a widening no device makes"), ("union", "a united value"), ("names compared", "a comparison of names"),
@@ -186,9 +188,9 @@ def certain(count):
             (30, ["result " + t for t in MODES] + ["place " + p for p in PLACES] + ["kind " + k for k in KINDS] + ["range " + r for r in RANGES]
                  + ["range failing", "another value", "another row", "loops beside each other", "choice", "case", "elif", "while", "inner loop", "assigning statement", "repr", "a body that calls a routine", "handed top", "handed block", "handed repeat", "rows in VEC storage alone", "rows plainly read"]),
             (40, ["source " + x for x in ("vec", "heap", "loc", "yield", "trim", "column", "field")] + ["library", "completer", "jump over", "jump back"]),
-            (100, ["%s %s" % (o, t) for t in ints for o in ("plus", "minus", "times", "mod", "neg", "assigning", "from max", "leng", "shorten")]
+            (100, ["%s %s" % (o, t) for t in ints for o in ("plus", "minus", "times", "mod", "neg", "assigning", "from max", "leng", "shorten", "power")]
                   + ["%s %s" % (o, t) for t in ("i64", "i32") for o in ("entier", "round")] + ["%s i64" % o for o in ("sign", "abs char", "abs bool", "bounds", "id", "enquiry")]
-                  + ["%s %s" % (o, t) for t in reals for o in ("plus", "minus", "times", "divide", "neg", "abs", "root", "constant", "widened", "ints divided", "leng or shorten", "id", "times and plus", "mixed", "assigning")]
+                  + ["%s %s" % (o, t) for t in reals for o in ("plus", "minus", "times", "divide", "neg", "abs", "root", "constant", "widened", "ints divided", "leng or shorten", "id", "times and plus", "mixed", "assigning", "power")]
                   + ["%s %s" % (o, t) for t in BITS for o in ("AND", "OR", "XOR", "NOT", "SHL", "SHR", "BIN", "elem")] + ["and", "or", "not", "andth", "odd", "included", "truths", "bits", "chars", "name held", "name chosen"]
                   + ["two routines handed", "a routine handed that reads a row", "two iterations fail", "many captures", "a dozen captures", "a record beyond a kilobyte", "a flag beside none", "reals without a check", "source flex", "source module", "chained"] + ["fails at the %s iteration" % p for p in POSITIONS]),
             (180, ["%s %s" % (o, t) for t in ints for o in ("abs", "abs bits", "over")] + ["%s %s" % (o, t) for t in BITS for o in ("leng", "shorten")]),
@@ -444,7 +446,7 @@ class Gen:
 
     def integer(self, t, d):
         r = self.r; w = WIDTH[t]; p = prefix(t); D = decl(t); e = lambda ty=t, k=1: self.expr(ty, d - k)
-        o = r.choice(["plus", "minus", "times", "plus", "minus", "times", "over", "mod", "neg", "abs", "assigning", "assigning", "abs bits", "from max", "leng", "shorten"]
+        o = r.choice(["plus", "minus", "times", "plus", "minus", "times", "over", "mod", "neg", "abs", "assigning", "assigning", "abs bits", "from max", "leng", "shorten", "power"]
                      + (["sign", "entier", "round", "abs char", "abs bool", "bounds", "sign", "id", "enquiry"] if w == 64 else ["entier", "round"] if w == 32 else []))
         if w >= 32 and r.random() < 0.3 and self.edge("r%d" % w): o = r.choice(["entier", "round"])   # (the halves, the odd numbers without a half)
         if w == 64 and self.asks and self.rows and r.random() < 0.15: o = "bounds"
@@ -482,6 +484,16 @@ class Gen:
             if not self.wraps and al < 0: a = self.fit(a, t, 0, high(t) // 2); al, ah = a.lo, a.hi
             if self.gnu and w > 8 and r.random() < 0.4 and (self.wraps or al >= 0): return self.settled("(%smin_int + %s)" % (named(t), a.par()), t, low(t) + al, low(t) + ah)
             return self.settled("(%smax_int - %s)" % (named(t), a.par()), t, high(t) - ah, high(t) - al)
+        if o == "power":   # (V8c) the exponent denoted, or computed
+            n = r.choice([0, 1, 2, 2, 3, 3, 4, 5, 7, 8, 9]); a = e(); m = 0
+            if not self.wraps:
+                for b in range(w - 2, -1, -1):   # (the largest whose power is one of the mode's)
+                    if (m + (1 << b)) ** max(n, 1) <= high(t): m += 1 << b
+                a = self.fit(a, t, -m, m)
+            k = str(n)
+            if r.random() < 0.4: k = self.fit(self.expr("i64", d - 1), "i64", 0, n).par()
+            al, ah = self.span(a, t); m = max(1, abs(al), abs(ah)) ** n
+            return self.settled("(%s %s %s)" % (a.par(), r.choice(["**", "**", "^"]), k), t, -m, m) or a
         if o == "leng":
             if w == 8: return self.leaf(t)
             a = e("i%d" % (w // 2)); return Value("(LENG %s)" % a.par(), *self.span(a, "i%d" % (w // 2)))
@@ -523,7 +535,7 @@ class Gen:
 
     def real(self, t, d):
         r = self.r; w = WIDTH[t]; p = prefix(t); D = decl(t); I = "i%d" % w; top = LARGEST[t]; e = lambda ty=t, k=1: self.expr(ty, d - k)
-        o = r.choice(["plus", "minus", "times", "times and plus", "divide", "neg", "abs", "root", "mixed", "mixed", "mixed", "assigning", "assigning", "ints divided", "constant", "widened", "leng or shorten", "id"])
+        o = r.choice(["plus", "minus", "times", "times and plus", "divide", "neg", "abs", "root", "mixed", "mixed", "mixed", "assigning", "assigning", "ints divided", "constant", "widened", "leng or shorten", "id", "power"])
         self.did(o + " " + t); z = self.fresh("z")
         def told(s, lo, hi): return Value(s, lo, hi) if lo is not None and -top <= lo and hi <= top else None
         def spans(q, a, b):
@@ -554,6 +566,14 @@ class Gen:
             s = "(%s / (ABS %s + %s))" % (a.par(), b.par(), one)
             if r.random() < 0.3 and o == "divide": s = "(%s %s := %s; %s /:= (ABS %s + %s); %s)" % (D, z, a.text, z, b.par(), one, z); self.did("divab " + t)
             return told(s, -m, m) or self.leaf(t)
+        if o == "power":   # (V8c) as an integer's; below 0 of what is not 0
+            n = r.choice([0, 1, 2, 2, 3, 3, 5, 8, 9, 13]); a = e(); below = r.random() < 0.35; k = str(n)
+            if r.random() < 0.4: k = self.fit(self.expr("i64", d - 1), "i64", 0, n).par()
+            if a.lo is None or self.free_special and self.reals_flow and r.random() < 0.3: return Value("(%s ** %s)" % (a.par(), k if not below else "(- %s)" % k)) if self.free_special and self.reals_flow else self.leaf(t)
+            if below: return Value("((ABS %s + %s1.5) ** (- %s))" % (a.par(), p, k), 0, 1)
+            m = max(1.0, abs(float(a.lo)), abs(float(a.hi)))
+            if n * math.log10(m) > 290 if w == 64 else n * math.log10(m) > 35: return a
+            return told("(%s ** %s)" % (a.par(), k), -(m ** n), m ** n) or a
         if o in ("neg", "abs", "id"):
             a = e(); s = "(%s%s)" % ({"neg": "- ", "abs": "ABS ", "id": "+ "}[o], a.par())
             if a.lo is None: return Value(s)
@@ -808,6 +828,11 @@ class Gen:
         if name.startswith("overflow plus"): return ["%s %s = %s + %s3;" % (D, z, pick(t, most, seven), p)]
         if name.startswith("overflow minus"): return ["%s %s = %s - %s3;" % (D, z, pick(t, least, seven), p)]
         if name.startswith("overflow times"): return ["%s %s = %s * %s;" % (D, z, pick(t, most, seven), r.choice(["%s2" % p, "(- %s3)" % p]))]
+        if "power" in name and name[:4] != "real":   # (V8c: by the base, or by the exponent)
+            x = r.choice(["", "loop"])
+            if w[0] == "negative": return ["%s %s = %s ** %s;" % (D, z, seven, pick("i64", number(r.choice([-1, -2, -FAR])), "2"))]
+            if r.random() < 0.5: return ["%s %s = %s ** %s;" % (D, z, pick(t, most, seven), "2" if not x else "(i MOD 1 + 2)")]
+            return ["%s %s = %s3 ** %s;" % (D, z, p, pick("i64", "81", "2"))]
         if name.startswith("overflow overab"): return ["%s %s := %s; %s OVERAB %s;" % (D, z, least, z, pick(t, "(- %s1)" % p, seven))]
         if name.startswith("overflow over"): return ["%s %s = %s OVER %s;" % (D, z, least, pick(t, "(- %s1)" % p, seven))]
         if name.startswith("overflow neg"): return ["%s %s = - %s;" % (D, z, pick(t, least, seven))]
@@ -833,6 +858,9 @@ class Gen:
         if name.startswith("repr"): return ["CHAR %s = REPR %s;" % (z, pick("i64", {"negative": "- 1", "surrogate": "55296", "beyond": "1114112"}[w[1]], "65"))]
         if name == "assert": return ["ASSERT (%s < 9);" % pick("i64", "9", "8")]
         if name == "assert of the control": return ["ASSERT (i /= %s);" % number(i)]
+        if name == "real power": return ["REAL %s = %s ** %s;" % (z, pick("r64", "1.0e200", "1.0"), r.choice(["2", "5", "(i MOD 1 + 3)"]))]
+        if name == "real zero power": return ["REAL %s = %s ** %s;" % (z, pick("r64", "0.0", "2.0"), r.choice(["(- 1)", "(- 4)", "(i MOD 1 - 2)"]))]
+        if name == "real short power": return ["SHORT REAL %s = %s ** %s;" % (z, pick("r32", "SHORT 1.0e20", "SHORT 1.0"), r.choice(["2", "3", "(i MOD 1 + 2)"]))]
         if name == "real plus": return ["REAL %s = %s + 1.0e308;" % (z, pick("r64", "1.7e308", "1.0"))]
         if name == "real times": return ["REAL %s = %s * 1.0e200;" % (z, pick("r64", "1.0e200", "1.0"))]
         if name == "real short times": return ["SHORT REAL %s = %s * SHORT 1.0e20;" % (z, pick("r32", "SHORT 1.0e20", "SHORT 1.0"))]
@@ -857,7 +885,7 @@ class Gen:
         r = self.r; x = self.fit(self.leaf("i64"), "i64", -1000, 1000).par()
         rows = [q for q in self.rows if len(q.dims) == 1 and q.t == "r64" and q.lo is not None and q.dims[0][1] >= q.dims[0][0] and max(abs(q.lo), abs(q.hi)) < 1.0e5]
         y = "%s[%s]" % (rows[0].name, self.subscript(*rows[0].dims[0], 0)) if rows else "(%s / 7.0)" % x
-        s = {"power": ("i64", ["%s ** 2" % x]), "exponential": ("r64", ["exp (%s MOD 5 / 8.0)" % x]), "text of a number": ("i64", ["ELEMS whole (%s, 0)" % x]),
+        s = {"real power": ("r64", ["ABS %s ** 0.5" % y]), "exponential": ("r64", ["exp (%s MOD 5 / 8.0)" % x]), "text of a number": ("i64", ["ELEMS whole (%s, 0)" % x]),
              "structure": ("r64", ["re OF pair_of * %s" % y]), "long real": ("r64", ["SHORTEN (LENG %s * LENG 2.0)" % y]),
              "complex": ("r64", ["COMPL z = %s;" % y, "re OF z"]), "union": ("i64", ["UNION (INT, REAL) u = %s;" % x, "(u | (INT k): k | 0)"]),
              "names compared": ("i64", ["INT s := %s;" % x, "REF INT n = s;", "(n IS s | s | 0)"]), "local row": ("r64", ["[1 : 2] REAL t;", "t[1] := %s;" % y, "t[1]"]),
@@ -1180,11 +1208,11 @@ class Gen:
         whole = lambda: b.choice([2, 3, 7, 1000, 10 ** b.randint(4, 18), 2 ** b.randint(10, 62)]); real = lambda: "1.0e%s%d" % (b.choice(["", "-"]), b.choice([1, 3, 10, 100, 200, 300]))
         def ints(d, leaves, reals_of):
             if d == 0: return b.choice(leaves)
-            x = ints(d - 1, leaves, reals_of); o = b.choice(["%s * %d", "%s * %s", "%s * %s", "%s + %d", "%s - %d", "- %s", "ABS %s", "%s MOD %d", "%s OVER %d", "LENG SHORTEN %s", "%s + %s", "%s + ROUND %s"])
+            x = ints(d - 1, leaves, reals_of); o = b.choice(["%s * %d", "%s * %s", "%s * %s", "%s + %d", "%s - %d", "- %s", "ABS %s", "%s MOD %d", "%s OVER %d", "LENG SHORTEN %s", "%s + %s", "%s + ROUND %s", "%s ** 2", "%s ** 3"])
             return "(" + (o % (x, reals_of(1)) if "ROUND" in o else o % (x, whole()) if "%d" in o else o % ((x, ints(d - 1, leaves, reals_of)) if o.count("%s") == 2 else x)) + ")"
         def reals(d, leaves, ints_of):
             if d == 0: return b.choice(leaves)
-            x = reals(d - 1, leaves, ints_of); o = b.choice(["%s * {r}", "%s * %s", "%s / %s", "%s + {r}", "%s - %s", "- %s", "sqrt (ABS %s)", "LENG SHORTEN %s", "%s + {i}"]).format(r=real(), i=ints_of(1))
+            x = reals(d - 1, leaves, ints_of); o = b.choice(["%s * {r}", "%s * %s", "%s / %s", "%s + {r}", "%s - %s", "- %s", "sqrt (ABS %s)", "LENG SHORTEN %s", "%s + {i}", "%s ** 2", "%s ** (- 1)"]).format(r=real(), i=ints_of(1))
             return "(" + o % ((x, reals(d - 1, leaves, ints_of)) if o.count("%s") == 2 else x) + ")"
         far = ints(2, ["a"], lambda d: "y"); off = reals(2, ["y"], lambda d: "a"); n = b.choice([40, 60, 300]); at, ar, r = self.fresh("a"), self.fresh("a"), self.fresh("r"); k = 2 * self.loops + 1; self.used.add("i64")
         here = ["far (%s[i], %s[i])" % (at, ar)] + ["%s[i]" % at, "i"] * b.choice([0, 1]); there = ["off (%s[i], %s[i])" % (at, ar)] + ["%s[i]" % ar] * b.choice([0, 1])

@@ -1,0 +1,28 @@
+COMMENT body_powers_marks.a68: a NaN, quiet or signalling, to a power other than 0 is that NaN, quieted: a device marks these iterations,
+  a few in each loop, and the host computes them.  The other operands are ordinary.  The results are told by their bits COMMENT
+BEGIN
+  PR check none PR
+  INT n = 6000;
+  PROC (REF INT, REF REAL, INT) VOID bits_of_reals = NEST C "memcpy"; PROC (REF SHORT INT, REF SHORT REAL, INT) VOID bits_of_short_reals = NEST C "memcpy";
+  PROC tell = (STRING what, [] INT e) VOID:   { a hash in which any one wrong bit shows, and the first elements }
+    BEGIN INT h := 0; FOR q TO UPB e DO h := (h * 31 + e[q] MOD 1000000007) MOD 1000000007 OD;
+          print ((what, " ", whole (UPB e, 0), " ", whole (h, 0), ":")); FOR q TO 6 DO print ((" ", whole (e[q], 0))) OD; print (newline)
+    END;
+  PROC tell_real = (STRING what, [] REAL r) VOID: BEGIN INT n = UPB r; [1 : n] REAL y := r; [1 : n] INT e; bits_of_reals (e[1], y[1], 8 * n); tell (what, e) END;
+  PROC tell_short = (STRING what, [] SHORT REAL r) VOID:
+    BEGIN INT n = UPB r; [1 : n] SHORT REAL y := r; [1 : n] SHORT INT b; [1 : n] INT e; bits_of_short_reals (b[1], y[1], 4 * n); FOR q TO n DO e[q] := LENG b[q] OD; tell (what, e) END;
+  BEGIN   { REAL }
+    PROC (REF REAL, REF INT, INT) VOID made = NEST C "memcpy"; [] INT kinds = (9221120237041090560, - 2251799813685247, 9218868437227405313, - 3377699720527872); VEC [1 : n] REAL a; VEC [1 : n] INT e;
+    FOR i TO n DO a[i] := i / 8.0; e[i] := i MOD 5 - 7;
+      IF i MOD 501 = 0 THEN INT b := kinds[i OVER 501 MOD 4 + 1]; made (a[i], b, 8) FI OD;
+    [] REAL r = DPAR FOR i TO n DO CASE i MOD 7 + 1 IN a[i] ** 1, a[i] ** 2, a[i] ** (- 1), a[i] ** 3, a[i] ** (- 4), a[i] ** 9, a[i] ** e[i] ESAC OD;
+    tell_real ("REAL", r)
+  END;
+  BEGIN   { SHORT REAL }
+    PROC (REF SHORT REAL, REF SHORT INT, INT) VOID made = NEST C "memcpy"; [] INT kinds = (2143289344, - 4194303, 2139095041, - 6291456); VEC [1 : n] SHORT REAL a; VEC [1 : n] INT e;
+    FOR i TO n DO a[i] := SHORTEN (i / 8.0); e[i] := i MOD 5 - 7;
+      IF i MOD 501 = 0 THEN SHORT INT b := SHORTEN kinds[i OVER 501 MOD 4 + 1]; made (a[i], b, 4) FI OD;
+    [] SHORT REAL r = DPAR FOR i TO n DO CASE i MOD 7 + 1 IN a[i] ** 1, a[i] ** 2, a[i] ** (- 1), a[i] ** 3, a[i] ** (- 4), a[i] ** 9, a[i] ** e[i] ESAC OD;
+    tell_short ("SHORT REAL", r)
+  END
+END

@@ -137,7 +137,7 @@ DEF
       # (V8b) the groups of functions the body applies: the shift, the place and the bit of a word; of 128 bits the type with
         what is common, the product, the shift with the place and the bit, the quotient #
       BOOL need_shift := FALSE, need_place := FALSE, need_bit := FALSE, need_wide := FALSE, need_product := FALSE, need_wide_shift := FALSE,
-           need_quotient := FALSE;
+           need_quotient := FALSE, need_power := FALSE, need_real_power := FALSE, need_wide_power := FALSE;   # (V8c: the powers by a loop) #
       PROC inside = (INT i) BOOL: i >= lo AND i <= hi;
       PROC refuse = VOID: (ok | refused_at := cur; ok := FALSE);
       COMMENT (V8g) a text in parts, which the layer puts together at a launch (rt/c/pa68vec.c, composed): the text of a routine that a
@@ -400,8 +400,9 @@ DEF
               PROC both = (STRING op) STRING: "pa_w(" + a1 + ".hi " + op + " " + a2 + ".hi, " + a1 + ".lo " + op + " " + a2 + ".lo)";
               PROC truth = (STRING e) VOID: def (i, "(uchar)(" + e + ")");
               PROC int_op = (STRING w) STRING:   # an operation on two integers, "" none #
-                BEGIN (w = "times" | need_product := TRUE |: w = "over" OR w = "mod" | need_quotient := TRUE);
-                      (w = "plus" | "pa_wadd(" |: w = "minus" | "pa_wsub(" |: w = "times" | "pa_wmul(" |: w = "over" | "pa_wover(" |: w = "mod" | "pa_wmod(" | "")
+                BEGIN (w = "times" | need_product := TRUE |: w = "over" OR w = "mod" | need_quotient := TRUE |: w = "pow" | need_product := need_wide_power := TRUE);
+                      (w = "plus" | "pa_wadd(" |: w = "minus" | "pa_wsub(" |: w = "times" | "pa_wmul(" |: w = "over" | "pa_wover(" |: w = "mod" | "pa_wmod("
+                       |: w = "pow" | "pa_wpow(" | "")
                 END;
               need_wide := TRUE;
               IF assigns THEN
@@ -486,6 +487,8 @@ DEF
               PROC real_op = (STRING w, STRING x, STRING y, BOOL in_float) STRING:   # a real operation, "" none #
                 (w = "plus" | "(" + x + " + " + y + ")" |: w = "minus" | "(" + x + " - " + y + ")" |: w = "times" | "(" + x + " * " + y + ")"
                  |: w = "div" | "(" + x + " / " + y + ")" | "");   # (a quotient by zero is an infinity or a NaN, which pa_rd and pa_rf judge) #
+              PROC exponent = INT:   # (V8c) of a power: a small one that is denoted, else power_loop #
+                denoted_exponent (arg (2), lo, hi, (INT v) Instr: instrs[v], (INT q) INT: extra[q], (INT s) STRING: (s >= 1 AND s <= UPB symbols | symbols[s] | ""));
               PROC done = (STRING e) VOID: (e = "" | refuse | (def (i, e); checked));
               IF na = 0 THEN
                 STRING value = constant_of (name, psize, m, dbl); (value = "" | refuse | def (i, value))
@@ -524,7 +527,19 @@ DEF
                 ELIF last = "leng" THEN def (i, "(" + ty + ")" + a1)
                 ELIF last = "shorten" THEN done (fit ("(long)" + a1))
                 ELIF last = "bin" THEN def (i, "(" + ty + ")" + a1)
+                ELIF last = "pow" THEN   # (V8c; a negative exponent fails) #
+                  INT k = exponent;
+                  IF k = power_loop OR k < 0 THEN need_power := TRUE; done (fit ("pa_ipow((long)" + a1 + ", " + a2 + ", &pa_bad)"))
+                  ELSE STRING p := (k = 0 | "1L" | "(long)" + a1); FOR q FROM 2 TO k DO p := "pa_mul(" + p + ", (long)" + a1 + ", &pa_bad)" OD; done (fit (p))
+                  FI
                 ELSE refuse
+                FI
+              ELIF name = "real pow" THEN   # (V8c) #
+                INT k = exponent; BOOL short = is_float (m) AND power_short (k);
+                STRING x = (short | a1 | as_d (1)), one = (short | "1.0f" | "1.0");
+                IF k = power_loop THEN need_real_power := TRUE; done (real_result ("pa_rpow(" + x + ", " + a2 + ")", FALSE))
+                ELSE STRING p := (k = 0 | one | x); FOR q FROM 2 TO ABS k DO p := "(" + p + " * " + x + ")" OD;
+                     done (real_result ((k < 0 | "(" + one + " / " + p + ")" | p), short))
                 FI
               ELIF lead = "real" OR mixed THEN
                 STRING x = (in_float | a1 | as_d (1)), y = (na >= 2 | (in_float | a2 | as_d (2)) | "");
@@ -624,6 +639,15 @@ DEF
           emit ("static long pa_entier(double x, int *bad) { double f = floor(x); if (!(f >= -0x1p63 && f < 0x1p63)) { *bad = 1; return 0; } return (long)f; }");
           emit ("static long pa_round(double x, int *bad) { double f = trunc(x + copysign(0x1.fffffffffffffp-2, x)); if (!(f >= -0x1p63 && f < 0x1p63)) { *bad = 1; return 0; } return (long)f; }")
         FI;
+        # (V8c) the powers by a loop (rt/c/pa68rt.h: pa_ipow, pa_rpow): a product that leaves the integers ends one, as on the host it ends the program #
+        IF need_power THEN
+          group ("power");
+          emit ("static long pa_ipow(long a, long b, int *bad) { long p = 1L; if (b < 0L) *bad = 1; for (; b > 0L && !*bad; b--) p = pa_mul(p, a, bad); return p; }")
+        FI;
+        IF need_real_power THEN
+          group ("realpower");
+          emit ("static double pa_rpow(double a, long b) { double q = 1.0; for (long n = b < 0L ? as_long(0UL - (ulong)b) : b; n > 0L; n--) q *= a; return b < 0L ? 1.0 / q : q; }")
+        FI;
         COMMENT (V8b) the functions of bits and of 128-bit values, each group where the body applies one of it (an unused one would
           be compiled by every driver for nothing); the host's (rt/c/pa68rt.h: pa_shl, pa_elem, pa_bit, pa_wadd and the others) COMMENT
         IF need_shift THEN
@@ -670,6 +694,10 @@ DEF
           FI;
           emit ("  return pa_w(hi, lo);");
           emit ("}")
+        FI;
+        IF need_wide_power THEN
+          group ("widepower");
+          emit ("static pa_wide pa_wpow(pa_wide a, long b, int *bad) { pa_wide p = pa_w(0UL, 1UL); if (b < 0L) *bad = 1; for (; b > 0L && !*bad; b--) p = pa_wmul(p, a, bad); return p; }")
         FI;
         IF need_wide_shift THEN group ("wideshift");   # (a distance of 64 is two shifts, as none may reach the width) #
           emit ("static pa_wide pa_wshl(pa_wide b, long n) {");

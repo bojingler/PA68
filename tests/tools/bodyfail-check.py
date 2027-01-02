@@ -27,6 +27,8 @@ CHECKED, UNCHECKED = "bounds, overflow, real", "bounds"
 
 FAILS, WRAPS, DONE = 1, 2, 3   # the host fails; it runs to its end and the device gives the loop back; the device does it: it computes the same
 
+def lit64(v): return str(v) if v >= 0 else "(- %d)" % -v if v > -2 ** 63 else "(- 9223372036854775807 - 1)"
+
 def cases():
     """(name, the row's mode, the harmless operand, the other one, the result's mode, the unit, the checks, what the host and the device do)"""
     cs = []
@@ -65,6 +67,21 @@ def cases():
                                   ("two words, an integer", 1 << 63, (1 << 64) - 1), ("two words, 2^127", 1 << 63, 1 << 64)):
                 over = far * by > top; case("%s times, %s" % (m, name), m, lit(1), lit(far), m, "a[i] * " + lit(by), does=FAILS if over else DONE)
                 case("%s times, %s, below 0" % (m, name), m, lit(1), lit(-far), m, "a[i] * " + lit(by), does=FAILS if far * by > top + 1 else DONE)
+        # (V8c) powers: a denoted exponent and a computed one, the last that is an integer and the first that is none, the least integer as a power, an exponent below 0
+        cube = 1 << (w - 1) // 3 + 1   # (halved down to the least whose third power is no integer)
+        for b in range(w, -1, -1):
+            if cube - (1 << b) > 0 and (cube - (1 << b)) ** 3 > top: cube -= 1 << b
+        last = 1
+        while 3 ** (last + 1) <= top: last += 1
+        for name, base, far, unit, does in (("** 2", 1, root, "a[i] ** 2", FAILS), ("** 2, below", 1, -root, "a[i] ** 2", FAILS), ("** 3", 1, cube, "a[i] ** 3", FAILS), ("** 3, below", 1, -cube - 1, "a[i] ** 3", FAILS), ("** 3, the last", 1, cube - 1, "a[i] ** 3", DONE),
+                                            ("** by a loop", 1, cube, "a[i] ** (i MOD 1 + 3)", FAILS), ("** by a loop, the last", 1, cube - 1, "a[i] ** (i MOD 1 + 3)", DONE), ("** 1, the least", 1, -top - 1, "a[i] ** 1", DONE), ("** 0, the least", 1, -top - 1, "a[i] ** 0", DONE)):
+            case(m + " " + name, m, lit(base), lit(far), m, unit, does=does)
+            if does == FAILS: case(m + " " + name + ", unchecked", m, lit(base), lit(far), m, unit, UNCHECKED, DONE)
+        for name, far, by, does in (("the last exponent", last, 3, DONE), ("an exponent too far", last + 1, 3, FAILS), ("an exponent far beyond", 10 ** 15, 3, FAILS), ("the least integer", w - 1, -2, DONE), ("2 to the width less 1", w - 1, 2, FAILS), ("an exponent below 0", -1, 3, FAILS),
+                                    ("the least exponent", -2 ** 63, 1, FAILS)):
+            far = lit64(far); case("%s ** by %s" % (m, name), "INT", "1", far, m, "(%s) ** a[i]" % lit(by), does=does)
+            if name in ("an exponent too far", "2 to the width less 1"): case("%s ** by %s, unchecked" % (m, name), "INT", "1", far, m, "(%s) ** a[i]" % lit(by), UNCHECKED, DONE)
+            if name == "an exponent below 0": case("%s ** by %s, unchecked" % (m, name), "INT", "1", far, m, "(%s) ** a[i]" % lit(by), UNCHECKED)
         bits = s + "16r%x" % ((1 << w) // 3)
         for name, far in (("0", "0"), ("beyond", str(w + 1)), ("below", "(- %d)" % w), ("far", "max_int"), ("far below", "(- max_int)"), ("2^32 + 1", "4294967297"))[:6 if w >= 64 else 2]:
             case("a place of %sBITS, %s" % (s, name), "INT", "7", far, "BOOL", "a[i] ELEM " + bits); case("a place of %sBITS, %s, unchecked" % (s, name), "INT", "7", far, "BOOL", "a[i] ELEM " + bits, "overflow, no-bounds", DONE)
@@ -76,6 +93,13 @@ def cases():
                                 ("+:=", s + big, "BEGIN %s v := a[i]; v +:= a[i]; v END" % m), ("-:=", s + big, "BEGIN %s v := - a[i]; v -:= a[i]; v END" % m),
                                 ("*:=", s + big, "BEGIN %s v := a[i]; v *:= a[i]; v END" % m), ("/:=", z, "BEGIN %s v := a[i]; v /:= a[i]; v END" % m)):
             case(m + " " + name, m, one, far, m, unit)
+        # (V8c) powers: a value beyond the reals fails, a product beyond them whose reciprocal is asked for is none; a power that is 0 has no reciprocal
+        for name, near, far, unit, does in (("** 2", one, s + big, "a[i] ** 2", FAILS), ("** 3", one, s + big, "a[i] ** 3", FAILS), ("** -1 of 0", one, z, "a[i] ** (- 1)", FAILS), ("** -2 of 0", one, z, "a[i] ** (- 2)", FAILS),
+                                            ("** -3, a product that is 0", one, "1.0e-200" if not s else "SHORT 1.0e-45", "a[i] ** (- %d)" % (3 if not s else 8), FAILS), ("** -2 of the largest", one, s + big, "a[i] ** (- %d)" % (2 if not s else 5), DONE),
+                                            ("** 0 of 0", one, z, "a[i] ** 0", DONE), ("** 1 of the largest", one, s + big, "a[i] ** 1", DONE), ("** by a loop", one, s + big, "a[i] ** (i MOD 1 + 2)", FAILS), ("** by a loop, -2 of 0", one, z, "a[i] ** (i MOD 1 - 2)", FAILS),
+                                            ("** by a loop, -9 of the largest", one, s + big, "a[i] ** (i MOD 1 - 9)", DONE)):
+            case(m + " " + name, m, near, far, m, unit, does=does)
+            if does == FAILS: case(m + " " + name + ", unchecked", m, near, far, m, unit, "bounds, no-real", DONE)
         for op in ("ENTIER", "ROUND"):
             for side, far in (("above", s + over), ("below", "- " + s + under)):
                 case("%s %s, %s" % (m, op, side), m, one, far, s + "INT", op + " a[i]")

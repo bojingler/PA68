@@ -14,6 +14,7 @@ integers
   int odd: 8 4 2 1
   int over: 8 4 2 1
   int plus: 8 4 2 1
+  int pow: 8 4 2 1
   int shorten: 8 4 2
   int sign: 8 4 2 1
   int times: 8 4 2 1
@@ -25,6 +26,7 @@ checked integers (under checks)
   int neg: 8 4 2 1
   int over: 8 4 2 1
   int plus: 8 4 2 1
+  int pow: 8 4 2 1
   int times: 8 4 2 1
 assigning integers (by hand)
   int leng: 4 2 1
@@ -69,8 +71,9 @@ wide integers
   int ne: 16
   int neg: 16
   int odd: 16 8
-  int over: 16
+  int over: 16 8
   int plus: 16 8
+  int pow: 16
   int shorten: 16
   int sign: 16
   int times: 16
@@ -79,8 +82,9 @@ checked wide integers (under checks)
   int minus: 16
   int mod: 8
   int neg: 16
-  int over: 16
+  int over: 16 8
   int plus: 16 8
+  int pow: 16
   int times: 16
 assigning wide integers (by hand)
   int minus: 16
@@ -111,13 +115,16 @@ wide bits
   int plus: 8
 reals
   int div: 8
+  int minus: 8
   int mod: 8
   int odd: 8
+  int over: 8
   int plus: 8
   int real div: 8
   int real minus: 8
   int real plus: 8
   int real times: 8
+  int times: 8
   real abs: 8
   real div: 8
   real gt: 8
@@ -130,14 +137,18 @@ reals
   real minus: 8
   real neg: 8
   real plus: 8
+  real pow: 8
   real times: 8
   sqrt: 8
 checked reals (under checks)
+  int minus: 8
   int mod: 8
+  int over: 8
   int plus: 8
   real div: 8
   real minus: 8
   real plus: 8
+  real pow: 8
   real times: 8
   sqrt: 8
 assigning reals (by hand)
@@ -178,9 +189,12 @@ reals compared
   real round: 8
   real sign: 8
 short reals
+  int minus: 8
   int mod: 8
   int odd: 8
+  int over: 8
   int plus: 8
+  int times: 8
   real abs: 4
   real div: 4
   real gt: 4
@@ -189,14 +203,18 @@ short reals
   real minus: 4
   real neg: 4
   real plus: 4
+  real pow: 4
   real times: 4
   sqrt: 4
 checked short reals (under checks)
+  int minus: 8
   int mod: 8
+  int over: 8
   int plus: 8
   real div: 4
   real minus: 4
   real plus: 4
+  real pow: 4
   real times: 4
   sqrt: 4
 assigning short reals (by hand)

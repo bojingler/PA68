@@ -549,7 +549,7 @@ library's whole-row operations and the bodies of pure `DPAR FOR` loops run there
 Of several devices one holds `VEC` storage. An operation of the library or a loop goes to the one that is expected to be
 done first, and a long loop may be divided among them (`doc/vec/bodies.md`, "A loop divided").
 
-What no device computes yet, complex numbers and `**` among it, is in V §10.
+What no device computes yet, complex numbers and `**` with a real exponent among it, is in V §10.
 
 #### The words of a list of devices (V §6.1)
 

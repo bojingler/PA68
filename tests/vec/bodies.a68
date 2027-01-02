@@ -79,7 +79,7 @@ BEGIN
   [] REAL o2 = DPAR FOR i TO n DO COMPL z = a[i]; re OF z OD;   # V7: no, a widening no device makes #
   [] INT o3 = DPAR FOR i TO n DO UNION (INT, REAL) u = i; (u | (INT j): j | 0) OD;   # V7: no, a united value #
   [] REAL o4 = DPAR FOR i TO n DO REAL s := a[i]; REF REAL rs = s; (rs IS s | 1.0 | 2.0) OD;   # V7: no, a comparison of names #
-  [] INT o5 = DPAR FOR i TO n DO i ** 2 OD;   # V7: no, an operation of the standard environment no device does #
+  [] INT o5 = DPAR FOR i TO n DO i ** 2 OD;   # V7: eligible #
   [] REAL o7 = DPAR FOR i TO n DO a[i : i][1] OD;   # V7: no, a slice that is no subscript of a captured row #
   [] REAL o8 = DPAR FOR i TO n DO [1 : 2] REAL t; t[1] := a[i]; t[1] OD;   # V7: no, a name made in the body that is no variable of a plain value #
   [] REAL o9 = DPAR FOR i TO n DO REF REAL h = HEAP REAL := a[i]; h OD;   # V7: no, storage made on the host #

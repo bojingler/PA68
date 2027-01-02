@@ -6,7 +6,7 @@
    without .rn, a .ftz, a load from another space) is a text it refuses, with the line.  The types of an instruction's
    operands are the types of its registers, exactly (a driver's compiler takes any register of the size).
 
-   (V8b) In front of the kernel may stand functions, each of parameters of 64 bits and a result of so many words of 64 bits, as
+   (V8b) In front of the kernel may stand functions, each of parameters of 64 bits (words or, V8c, reals) and a result of so many such, as
    the emitter writes them for 128-bit values.  One is called by the five kinds of lines of a block of its own: the array of
    the result, the call, a load of each word.  A function touches no memory; every word of its result is written before it
    returns.  px_function runs one of a text by itself (tests/tools/devwide-check.py).
@@ -85,7 +85,7 @@ typedef struct { char name[24]; int type; } px_reg;
 typedef struct { int at, dims, width; } px_row;
 #define PX_WORDS 8   /* the words of a function's result, at most */
 typedef struct px_text {
-  struct px_text *fn; int nfn; char name[24]; int given, got;               /* (V8b) the functions before the kernel; of a function its name, parameters and words of result */
+  struct px_text *fn; int nfn; char name[24]; int given, got; uint8_t arg[4], res[PX_WORDS];   /* (V8b) the functions before the kernel; of a function its name, parameters and words of result, and (V8c) their types: PX_L, PX_D */
   px_ins *ins; int nins; px_reg *reg; int nreg, nnamed; uint64_t *fixed;   /* registers, behind them the immediate operands */
   px_row *row; int nrows; int result_bytes; int loop;                       /* loop: the instruction at PA_NEXT */
   uint8_t *head;                                                            /* a register written before the loop */
@@ -147,13 +147,13 @@ static const char *const px_params[PX_PARAMS] = { "[p_rec]", "[p_rows]", "[p_res
 static const char *const px_specials[4] = { "%ctaid.x", "%ntid.x", "%tid.x", "%nctaid.x" };
 /* (V8b) the lines of a call: a block that holds the array of the result, the call, and loads of its words.  1 the line is one of them
    (taken), 0 it is none, -1 it breaks the form.  in: the instruction it makes, op 0 none; *state: 0 outside, 1 behind the
-   brace, 2 behind the array, 3 behind the call */
+   brace, 2 behind the array, 3 behind the call of the first function, 4 of the second and so on */
 static int px_call_line(px_text *t, const px_text *all, const char *p, size_t n, px_ins *in, int *state, int *words) {
   char b[160]; int k = 0;
   if (n >= sizeof b) return 0;
   memcpy(b, p, n); b[n] = 0;
   if (!strcmp(b, "  {")) { if (*state) return -1; *state = 1; return 1; }
-  if (!strcmp(b, "  }")) { if (*state != 3) return -1; *state = 0; return 1; }
+  if (!strcmp(b, "  }")) { if (*state < 3) return -1; *state = 0; return 1; }
   if (!*state) return 0;
   if (*state == 1) { if (sscanf(b, "    .param .align 8 .b8 pa_r[%d];%n", words, &k) != 1 && sscanf(b, "    .param .align 8 .b8 q[%d];%n", words, &k) != 1) return -1;
                      *state = 2; return k == (int)n && *words % 8 == 0 ? 1 : -1; }
@@ -166,12 +166,13 @@ static int px_call_line(px_text *t, const px_text *all, const char *p, size_t n,
     if (strcmp(s, ");")) return -1;
     in->special = -1; for (int i = 0; i < all->nfn; i++) if (!strcmp(all->fn[i].name, f)) in->special = (short)i;
     if (in->special < 0 || all->fn[in->special].given != na || 8 * all->fn[in->special].got != *words || na > 4) return -1;
-    for (int i = 0; i < na; i++) if (!(in->r[i + 1] = px_operand(t, a[i], strlen(a[i]), PX_L))) return -1;
-    in->op = PX_CALL; *state = 3; return 1;
+    for (int i = 0; i < na; i++) if (!(in->r[i + 1] = px_operand(t, a[i], strlen(a[i]), all->fn[in->special].arg[i]))) return -1;
+    in->op = PX_CALL; *state = 3 + in->special; return 1;
   }
-  char to[24], from[8]; int at;
-  if (sscanf(b, "    ld.param.b64 %23[^,], [%7[a-z_]+%d];%n", to, from, &at, &k) != 3 || k != (int)n || at < 0 || at % 8 || at >= *words) return -1;
-  in->op = PX_GOT; in->offset = at / 8; in->r[0] = *to == '%' ? px_operand(t, to, strlen(to), PX_L) : 0;
+  char to[24], from[8], ty; int at;
+  if (sscanf(b, "    ld.param.%c64 %23[^,], [%7[a-z_]+%d];%n", &ty, to, from, &at, &k) != 4 || k != (int)n || at < 0 || at % 8 || at >= *words) return -1;
+  int is = ty == 'b' ? PX_L : ty == 'f' ? PX_D : -1, was = all->fn[*state - 3].res[at / 8]; if (is < 0 || (was && was != is)) return -1;   /* (a word that no store writes has no type: the run tells it) */
+  in->op = PX_GOT; in->offset = at / 8; in->r[0] = *to == '%' ? px_operand(t, to, strlen(to), ty == 'f' ? PX_D : PX_L) : 0;
   return in->r[0] ? 1 : -1;
 }
 /* the text read: 1, or 0 with the reason; all: the text whose function t is (t itself where it is the whole text) */
@@ -203,7 +204,12 @@ static int px_read_part(px_text *t, px_text *all, const char *text, int line) {
       else if (n > 6 && !memcmp(l, ".func ", 6)) {   /* (V8b) a function: read as a text of its own, to its closing brace */
         px_text f; memset(&f, 0, sizeof f); int bytes = 0, k = 0; const char *e = strstr(l, "\n}\n"), *q;
         if (!e || sscanf(l, ".func (.param .align 8 .b8 r[%d]) %23[a-z_0-9](%n", &bytes, f.name, &k) != 2 || !k || bytes % 8 || bytes < 8 || bytes > 8 * PX_WORDS) { ok = px_bad(t, line, "a function's head", l, n); break; }
-        for (q = l + k; ; f.given++) { char want[40]; int wn = snprintf(want, sizeof want, "%s.param .b64 p%d", f.given ? ", " : "", f.given + 1); if (strncmp(q, want, (size_t)wn)) break; q += wn; }
+        for (q = l + k; f.given < 4; f.given++) {
+          int real = 0, wn = 0; char want[40];
+          for (; real < 2; real++) { wn = snprintf(want, sizeof want, "%s.param .%s p%d", f.given ? ", " : "", real ? "f64" : "b64", f.given + 1); if (!strncmp(q, want, (size_t)wn)) break; }
+          if (real == 2) break;
+          f.arg[f.given] = real ? PX_D : PX_L; q += wn;
+        }
         if (*q != ')' || q + 1 != l + n || f.given < 1) { ok = px_bad(t, line, "a function's parameters", l, n); break; }
         for (int i = 0; i < t->nfn; i++) if (!strcmp(t->fn[i].name, f.name)) ok = px_bad(t, line, "a function twice", l, n);
         size_t len = (size_t)(e + 3 - s); char *part = malloc(len + 1); if (!part) abort();
@@ -271,13 +277,14 @@ static int px_read_part(px_text *t, px_text *all, const char *text, int line) {
       in.op = PX_BRA; if (k != 1 || w[0].n >= sizeof want[0].name) { ok = px_bad(t, line, "a branch", l, n); break; }
       want = realloc(want, (size_t)(nwant + 1) * sizeof *want); if (!want) abort();
       memset(&want[nwant], 0, sizeof want[0]); memcpy(want[nwant].name, w[0].p, w[0].n); want[nwant++].ins = t->nins;
-    } else if (function && on == 12 && !memcmp(p, "ld.param.b64", 12)) {   /* (V8b) [pN] */
+    } else if (function && on == 12 && (!memcmp(p, "ld.param.b64", 12) || !memcmp(p, "ld.param.f64", 12))) {   /* (V8b) [pN] */
       in.op = PX_ARG; in.special = k == 2 && w[1].n == 4 && w[1].p[0] == '[' && w[1].p[1] == 'p' && w[1].p[3] == ']' ? (short)(w[1].p[2] - '1') : -1;
-      in.r[0] = k == 2 && *w[0].p == '%' ? px_operand(t, w[0].p, w[0].n, PX_L) : 0; if (!in.r[0] || in.special < 0 || in.special >= t->given) ok = px_bad(t, line, "a parameter's load", l, n);
-    } else if (function && on == 12 && !memcmp(p, "st.param.b64", 12)) {   /* [r+N] */
-      int at = -1, e = 0; char b[24] = ""; if (k == 2 && w[0].n < sizeof b) memcpy(b, w[0].p, w[0].n);
+      int ty = p[9] == 'f' ? PX_D : PX_L;
+      in.r[0] = k == 2 && *w[0].p == '%' ? px_operand(t, w[0].p, w[0].n, ty) : 0; if (!in.r[0] || in.special < 0 || in.special >= t->given || t->arg[in.special] != ty) ok = px_bad(t, line, "a parameter's load", l, n);
+    } else if (function && on == 12 && (!memcmp(p, "st.param.b64", 12) || !memcmp(p, "st.param.f64", 12))) {   /* [r+N] */
+      int at = -1, e = 0, ty = p[9] == 'f' ? PX_D : PX_L; char b[24] = ""; if (k == 2 && w[0].n < sizeof b) memcpy(b, w[0].p, w[0].n);
       if (sscanf(b, "[r+%d]%n", &at, &e) != 1 || e != (int)w[0].n || at < 0 || at % 8 || at / 8 >= t->got) { ok = px_bad(t, line, "a word of the result", l, n); break; }
-      in.op = PX_YIELD; in.offset = at / 8; in.r[1] = px_operand(t, w[1].p, w[1].n, PX_L); if (!in.r[1]) ok = px_bad(t, line, "a word of the result", l, n);
+      in.op = PX_YIELD; in.offset = at / 8; in.r[1] = px_operand(t, w[1].p, w[1].n, ty); if (!in.r[1] || (t->res[at / 8] && t->res[at / 8] != ty)) ok = px_bad(t, line, "a word of the result", l, n); t->res[at / 8] = (uint8_t)ty;
     } else if (function && (on == 7 && !memcmp(p, "mov.u32", 7))) { ok = px_bad(t, line, "a special register in a function", l, n);
     } else if (function && (strstr(p, ".global.") && strstr(p, ".global.") < p + on)) { ok = px_bad(t, line, "an access of memory in a function", l, n);
     } else if (on == 7 && !memcmp(p, "mov.u32", 7)) {

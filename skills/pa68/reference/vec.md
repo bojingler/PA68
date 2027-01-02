@@ -88,7 +88,7 @@ BEGIN
     (x > 100.0 | sqrt (x) | x * x + 1.0)
   OD;
   [] REAL p = DPAR FOR i TO n DO
-    a[i] ** 2
+    SHORTEN (LENG a[i] * LENG a[i])
   OD;
   print ((fixed (r[500], 0, 4), " ", fixed (p[4], 0, 2), newline))
 END
@@ -104,7 +104,7 @@ END
 
 ```output
 6:5: eligible
-10:5: not eligible: an operation of the standard environment no device does
+10:5: not eligible: a value of a mode no device holds
 ```
 
 What a body may contain:
@@ -112,7 +112,8 @@ What a body may contain:
 - Constants and variables of plain modes: `INT`, `REAL`, `BITS`, `BOOL`, `CHAR`, integers and bits of any size, and
   `SHORT REAL`. `LONG REAL` and the shorter reals are no such modes.
 - Arithmetic, comparisons, `ABS`, `SIGN`, `ENTIER`, `ROUND`, `LENG`, `SHORTEN`, `BIN`, `REPR`, `AND`, `OR`, `NOT`, `SHL`,
-  `SHR`, `ELEM` of bits, `sqrt`, choice clauses, inner loops, assignations to the body's own variables.
+  `SHR`, `ELEM` of bits, `sqrt`, `**` with an integral exponent, choice clauses, inner loops, assignations to the body's own
+  variables.
 - Rows of plain values from outside, by subscripts (`a[i]`, `m[i, j]`).
 - Calls of `PURE PROC`s that take and yield plain values: declared around the loop, or handed to the routine that has it.
   Such a routine contains what a body may, reads constants and rows around it, and may call others (four deep, eight
@@ -141,7 +142,7 @@ What keeps it on the processor:
 
 - `f OF s[i]` for a row `s` of structures from outside. Take the row of the field outside the loop, `REF [] REAL x =
   f OF s`, and write `x[i]`.
-- `**`, `exp`, `ln` and the other functions, strings, complex numbers,
+- `**` with a real exponent, `exp`, `ln` and the other functions, strings, complex numbers,
   structures and unions as values, a row or a generator inside the body, a C function, another `DPAR FOR`.
 - A variable that some path reads before it is written, without `--opt`: give each its value where it is declared. What is assigned
   through a choice of two names (`(b | s | t) := 1`) counts as not written.

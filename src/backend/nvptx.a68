@@ -196,6 +196,29 @@ DEF
           op ("setp.eq.s64 %p, %high, " + least_integer); op ("setp.ne.s64 %q, %low, 0"); op ("and.pred %p, %p, %q"); op ("selp.b64 %t, 1, 0, %p"); op ("or.b64 %bad, %bad, %t");
           finish (("%l", "%h", "%bad"))
         FI;
+        # (V8c) the powers by a loop: %stop has all bits where a product that leaves the integers ends one (the overflow check: the host fails there), else none #
+        PROC turned = (PROC VOID product) VOID:   # %n times the product, whose last word says whether it left the integers #
+          BEGIN emit ("TURN:"); op ("setp.le.s64 %p, %n, 0"); op ("@%p bra DONE"); product; op ("or.b64 %bad, %bad, %t"); op ("sub.s64 %n, %n, 1");
+                op ("and.b64 %t, %bad, %stop"); op ("setp.eq.s64 %p, %t, 0"); op ("@%p bra TURN"); emit ("DONE:")
+          END;
+        IF called[6] THEN
+          begin ("pa_wipow", 3, 2, "%a, %n, %stop, %x, %h, %t, %bad", "%p"); given (("%a", "%n", "%stop")); op ("mov.b64 %x, 1"); op ("mov.b64 %bad, 0");
+          turned (VOID: (op ("mul.hi.s64 %h, %x, %a"); op ("mul.lo.s64 %x, %x, %a"); op ("shr.s64 %t, %x, 63"); op ("xor.b64 %t, %t, %h")));
+          finish (("%x", "%bad"))
+        FI;
+        IF called[8] THEN
+          begin ("pa_wpow", 4, 3, "%l, %h, %n, %stop, %xl, %xh, %t, %bad", "%p"); given (("%l", "%h", "%n", "%stop")); op ("mov.b64 %xl, 1"); op ("mov.b64 %xh, 0"); op ("mov.b64 %bad, 0");
+          turned (VOID: (emit ("  {"); op ("  .param .align 8 .b8 q[24]"); op ("  call (q), pa_wmul, (%xl, %xh, %l, %h)"); op ("  ld.param.b64 %xl, [q+0]"); op ("  ld.param.b64 %xh, [q+8]");
+                         op ("  ld.param.b64 %t, [q+16]"); emit ("  }")));
+          finish (("%xl", "%xh", "%bad"))
+        FI;
+        IF called[7] THEN
+          emit ((".func (.param .align 8 .b8 r[", "8", "]) ", "pa_wrpow", "(.param .f64 p1, .param .b64 p2)")); emit ("{");
+          op (".reg .f64 %a, %q"); op (".reg .b64 %n, %m"); op (".reg .pred %p, %s"); op ("ld.param.f64 %a, [p1]"); op ("ld.param.b64 %n, [p2]");
+          op ("setp.lt.s64 %s, %n, 0"); op ("neg.s64 %m, %n"); op ("selp.b64 %m, %m, %n, %s"); op ("mov.f64 %q, 0d3FF0000000000000");
+          emit ("TURN:"); op ("setp.le.s64 %p, %m, 0"); op ("@%p bra TURNED"); op ("mul.rn.f64 %q, %q, %a"); op ("sub.s64 %m, %m, 1"); op ("bra TURN");
+          emit ("TURNED:"); op ("@!%s bra DONE"); op ("div.rn.f64 %q, 0d3FF0000000000000, %q"); emit ("DONE:"); op ("st.param.f64 [r+0], %q"); op ("ret"); emit ("}")
+        FI;
         IF called[4] OR called[5] THEN
           begin ("pa_wdivide", 4, 4, "%xl, %xh, %yl, %yh, %ql, %qh, %t, %u, %k, %m, %n, %dl, %dh", "%p, %q, %s"); op (".reg .b32 %a, %b, %c"); given (("%xl", "%xh", "%yl", "%yh"));
           op ("or.b64 %t, %xh, %yh"); op ("setp.ne.s64 %p, %t, 0"); op ("@%p bra DIGITS");
@@ -284,8 +307,8 @@ DEF
         ELSE ins ((guard, mov (class), to, ", ", from))
         FI;
       # (V8b) the functions of 128-bit values that the body calls: the shift, the product, the quotient of magnitudes, OVER, MOD #
-      INT fn_shift = 1, fn_product = 2, fn_divide = 3, fn_over = 4, fn_mod = 5;
-      [1 : 5] BOOL called := (FALSE, FALSE, FALSE, FALSE, FALSE);
+      INT fn_shift = 1, fn_product = 2, fn_divide = 3, fn_over = 4, fn_mod = 5, fn_power = 6, fn_real_power = 7, fn_wide_power = 8;   # (V8c: the powers by a loop) #
+      [1 : 8] BOOL called := (FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE);
       PROC val = (INT i) STRING: "%v" + px_w (i) + own;
       PROC slot = (INT s) STRING: "%s" + px_w (s) + own;
       PROC variable = (INT i) STRING: "%x" + px_w (i) + own;
@@ -692,6 +715,19 @@ DEF
               (ODD checks | flag_where (compare ("ge.u64", at, px_w (width)))); at
         END;
 
+      # a function called: what it is given, the registers of the words of its result (real: the first is a real) #
+      PROC function = (INT fn, STRING name, [] STRING given, [] STRING got, BOOL real) VOID:
+        BEGIN called[fn] := TRUE;
+              append (code, code_n, code_cap, ("  {", nl)); ins ("  .param .align 8 .b8 pa_r[" + px_w (8 * UPB got) + "]");
+              append (code, code_n, code_cap, ("    call (pa_r), ", name, ", ("));
+              FOR q TO UPB given DO append (code, code_n, code_cap, ((q > 1 | ", " | ""), given[q])) OD;
+              append (code, code_n, code_cap, (")", ends));
+              FOR q TO UPB got DO ins (((real AND q = 1 | "  ld.param.f64 " | "  ld.param.b64 "), got[q], ", [pa_r+", px_w (8 * (q - 1)), "]")) OD;
+              append (code, code_n, code_cap, ("  }", nl))
+        END;
+      PROC exponent = (INT i) INT:   # (V8c) of a power: a small one that is denoted, else power_loop #
+        denoted_exponent (extra[b OF instrs[i] + 1], lo, hi, (INT v) Instr: instrs[v], (INT q) INT: extra[q], (INT s) STRING: (s >= 1 AND s <= UPB symbols | symbols[s] | ""));
+
       COMMENT the holes with an operand or a result of 128 bits.  a1 and a2 are the operands' registers (the low words), assigns:
         an assigning operator, whose variable is `own` COMMENT
       PROC wide_hole = (INT i, STRING lead, STRING last, STRING a1, STRING a2, INT m, INT m1, BOOL assigns, STRING own) VOID:
@@ -709,15 +745,7 @@ DEF
                       ins (("sub.s64 ", part, ", ", xh, ", ", high (y))); ins (("sub.s64 ", high (to), ", ", part, ", ", c));
                       (checked AND ov | flag_where (both_signs (xh, high (y), xh, high (to))))
                 END;
-              PROC call = (INT fn, STRING name, [] STRING given, [] STRING got) VOID:   # a function called: the words given, the words of its result #
-                BEGIN called[fn] := TRUE;
-                      append (code, code_n, code_cap, ("  {", nl)); ins ("  .param .align 8 .b8 pa_r[" + px_w (8 * UPB got) + "]");
-                      append (code, code_n, code_cap, ("    call (pa_r), ", name, ", ("));
-                      FOR q TO UPB given DO append (code, code_n, code_cap, ((q > 1 | ", " | ""), given[q])) OD;
-                      append (code, code_n, code_cap, (")", ends));
-                      FOR q TO UPB got DO ins (("  ld.param.b64 ", got[q], ", [pa_r+", px_w (8 * (q - 1)), "]")) OD;
-                      append (code, code_n, code_cap, ("  }", nl))
-                END;
+              PROC call = (INT fn, STRING name, [] STRING given, [] STRING got) VOID: function (fn, name, given, got, FALSE);
               PROC less = (STRING x, STRING y) STRING:   # x < y, two integers #
                 BEGIN STRING above = compare ("lt.s64", high (x), high (y)), same = compare ("eq.s64", high (x), high (y)), low = compare ("lt.u64", x, y);
                       any_of (above, all_of (same, low))
@@ -740,6 +768,9 @@ DEF
                   (ov | flag_where (compare ("ne.s64", leaves, "0"))); TRUE
                 ELIF w = "over" THEN quotient (fn_over, "pa_wover", x, y, to); TRUE
                 ELIF w = "mod" THEN quotient (fn_mod, "pa_wmod", x, y, to); TRUE
+                ELIF w = "pow" THEN   # (V8c) #
+                  flag_where (compare ("lt.s64", y, "0")); called[fn_product] := TRUE; STRING leaves = fresh (rc_word);
+                  call (fn_wide_power, "pa_wpow", (x, high (x), y, (ov | "-1" | "0")), (to, high (to), leaves)); (ov | flag_where (compare ("ne.s64", leaves, "0"))); TRUE
                 ELSE FALSE
                 FI;
               PROC by_words = (STRING operation, STRING x, STRING y) VOID:   # a logical operation, word by word #
@@ -896,6 +927,15 @@ DEF
                 copied (i, a1)
               ELIF lead = "int" AND NOT mixed THEN
                 IF last = "div" THEN real_op ("div.rn.", as_double (1), as_double (2), FALSE, is_single (m), def (i))
+                ELIF last = "pow" THEN   # (V8c; a negative exponent fails) #
+                  INT k = exponent (i);
+                  IF k = 0 THEN copied (i, "1")
+                  ELIF k = power_loop OR k < 0 THEN
+                    flag_where (compare ("lt.s64", a2, "0")); STRING z = fresh (rc_word), leaves = fresh (rc_word);
+                    function (fn_power, "pa_wipow", (a1, a2, (ov | "-1" | "0")), (z, leaves), FALSE); (ov | flag_where (compare ("ne.s64", leaves, "0"))); fitted (m, z, def (i))
+                  ELSE
+                    STRING z := a1; FOR q FROM 2 TO k DO STRING to = fresh (rc_word); VOID (int_op ("times", z, a1, to)); z := to OD; fitted (m, z, def (i))
+                  FI
                 ELIF na = 2 THEN STRING z = fresh (rc_word); (int_op (last, a1, a2, z) | fitted (m, z, def (i)) | refuse)
                 ELIF last = "neg" OR last = "abs" THEN
                   STRING less = fresh (rc_word), z = fresh (rc_word);
@@ -909,6 +949,24 @@ DEF
                 ELIF last = "leng" OR last = "shorten" THEN fitted (m, a1, def (i))
                 ELIF last = "bin" THEN narrowed (m, a1, def (i))
                 ELSE refuse
+                FI
+              ELIF name = "real pow" THEN   # (V8c) a product on the way may be an infinity (its reciprocal is a real), and what is no number stays none #
+                INT k = exponent (i), n = ABS k; BOOL to_single = is_single (m); BOOL short = to_single AND power_short (k);
+                STRING x = (short | a1 | as_double (1)), one = (short | "0f3F800000" | "0d3FF0000000000000");
+                IF k = 0 THEN copied (i, (to_single | "0f3F800000" | one))
+                ELIF k = 1 THEN real_op ("mov.", a1, "", to_single, to_single, def (i))
+                ELIF k = power_loop THEN
+                  STRING z = (to_single | fresh (rc_double) | def (i)); function (fn_real_power, "pa_wrpow", (x, a2), z, TRUE);
+                  IF to_single THEN STRING to = def (i); ins (("cvt.rn.f32.f64 ", to, ", ", z)); judged (to, TRUE) ELSE judged (z, FALSE) FI
+                ELSE
+                  STRING z := x;
+                  FOR q FROM 2 TO n DO
+                    IF q = n AND k > 0 THEN real_op ("mul.rn.", z, x, short, to_single, def (i))
+                    ELSE STRING to = fresh ((short | rc_single | rc_double)), none = fresh (rc_pred); ins (("mul.rn.", real_type (short), " ", to, ", ", z, ", ", x));
+                         ins (("testp.notanumber.", real_type (short), " ", none, ", ", to)); flag_where (none); z := to
+                    FI
+                  OD;
+                  IF k < 0 THEN real_op ("div.rn.", one, z, short, to_single, def (i)) FI
                 FI
               ELIF lead = "real" OR mixed THEN
                 BOOL single = is_single (am (1)); STRING ty = real_type (single);

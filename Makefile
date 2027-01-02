@@ -2131,10 +2131,10 @@ check-vec: runtime $(S0)/pa68run $(S0)/pa68i $(S0)/pa68ir $(RT)/hand_texts $(RT)
 # tests/vec/bodies.a68 and to devtext-check.py's own predicate, without the optimiser and with it; the predicate alone over
 # every body of the tests with such loops or access clauses (the library's bodies with them)
 > python3 tests/tools/devtext-check.py --self-test --jobs $(CHECK_JOBS) --hand $(RT)/hand_texts --pa68ir "$(S0)/pa68ir --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" \
->   $$(grep -l -E 'DPAR FOR|ACCESS' tests/vec/*.a68 tests/run/*.a68 tests/lib/*.a68 tests/gc/*.a68) tests/vec/bodies/body_forms.a68 tests/vec/bodies/body_forms_checked.a68 tests/vec/bodies/body_forms_wide.a68 tests/vec/bodies/body_forms_wide_checked.a68 tests/vec/bodies/body_names.a68 tests/vec/bodies/body_blank.a68 tests/vec/bodies/body_afresh.a68 tests/vec/bodies/body_detour.a68 tests/vec/bodies/body_handed*.a68
+>   $$(grep -l -E 'DPAR FOR|ACCESS' tests/vec/*.a68 tests/run/*.a68 tests/lib/*.a68 tests/gc/*.a68) tests/vec/bodies/body_forms.a68 tests/vec/bodies/body_forms_checked.a68 tests/vec/bodies/body_forms_wide.a68 tests/vec/bodies/body_forms_wide_checked.a68 tests/vec/bodies/body_powers.a68 tests/vec/bodies/body_powers_checked.a68 tests/vec/bodies/body_powers_marks.a68 tests/vec/bodies/body_names.a68 tests/vec/bodies/body_blank.a68 tests/vec/bodies/body_afresh.a68 tests/vec/bodies/body_detour.a68 tests/vec/bodies/body_handed*.a68
 # (V8b) and the profile that a loop's entry carries in the native text, by which the model chooses, is the dump's
 > python3 tests/tools/devtext-check.py --entries "$(S0)/pa68c --native --vec=sim:/dev/null --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" \
->   --pa68ir "$(S0)/pa68ir --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" tests/vec/bodies/body_wide_model.a68 tests/vec/bodies/body_forms.a68 tests/vec/bodies/body_marks_unseen.a68
+>   --pa68ir "$(S0)/pa68ir --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" tests/vec/bodies/body_wide_model.a68 tests/vec/bodies/body_forms.a68 tests/vec/bodies/body_marks_unseen.a68 tests/vec/bodies/body_powers_checked.a68
 # (V8b) the functions of bits and of 128-bit values in the texts, by themselves: OpenCL C's compiled as C, PTX's by the double's
 # interpreter, held to the processor's 128-bit integers over the ends of the words, made dividends, every distance of a shift
 > python3 tests/tools/devwide-check.py --self-test --pa68ir "$(S0)/pa68ir --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68"
@@ -2514,7 +2514,7 @@ check-fuzz: runtime $(S0)/pa68run
 VECFUZZ_NEEDS = runtime $(S0)/pa68run $(S0)/pa68ir $(RT)/fake/opencl/libOpenCL.so.1 $(RT)/fake/cuda/libcuda.so.1
 check-vecfuzz: $(VECFUZZ_NEEDS)
 > python3 tests/tools/vecfuzz-check.py --build $(O) --targets
-> python3 tests/tools/vecfuzz-check.py --build $(O) --seed 1905231 --count 30 --every-check --also "sim's host entry collecting" --quiet --out $(O)/fuzz-vec --jobs 8
+> python3 tests/tools/vecfuzz-check.py --build $(O) --seed 2373584 --count 30 --every-check --also "sim's host entry collecting" --quiet --out $(O)/fuzz-vec --jobs 8
 SEED ?= 7
 COUNT ?= 200
 PROFILE ?= report

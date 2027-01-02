@@ -1,0 +1,224 @@
+COMMENT body_powers.a68: powers with an integral exponent in the bodies of DPAR FOR loops: of integers of every size, of REAL and SHORT REAL,
+  with every denoted exponent that a device's text has as its products (0 to 8, of a real also below 0), and with exponents
+  that are computed, captured, or far from 0; and in a routine that the loop is handed.  Nothing is checked: integers wrap,
+  a real may be an infinity.  The results are told by their bits COMMENT
+BEGIN
+  PR check none PR
+  INT n = 5000;
+  PROC (REF INT, REF REAL, INT) VOID bits_of_reals = NEST C "memcpy"; PROC (REF SHORT INT, REF SHORT REAL, INT) VOID bits_of_short_reals = NEST C "memcpy";
+  PROC tell = (STRING what, [] INT e) VOID:   { a hash in which any one wrong bit shows, and the first elements }
+    BEGIN INT h := 0; FOR q TO UPB e DO h := (h * 31 + e[q] MOD 1000000007) MOD 1000000007 OD;
+          print ((what, " ", whole (UPB e, 0), " ", whole (h, 0), ":")); FOR q TO 6 DO print ((" ", whole (e[q], 0))) OD; print (newline)
+    END;
+  PROC tell_real = (STRING what, [] REAL r) VOID: BEGIN INT n = UPB r; [1 : n] REAL y := r; [1 : n] INT e; bits_of_reals (e[1], y[1], 8 * n); tell (what, e) END;
+  PROC tell_short = (STRING what, [] SHORT REAL r) VOID:
+    BEGIN INT n = UPB r; [1 : n] SHORT REAL y := r; [1 : n] SHORT INT b; [1 : n] INT e; bits_of_short_reals (b[1], y[1], 4 * n); FOR q TO n DO e[q] := LENG b[q] OD; tell (what, e) END;
+  BEGIN   { INT }
+    [] INT ends = (0, 1, - 1, 2, - 2, 3, - 3, 7, - 10, 11, 9223372036854775807, - 9223372036854775807 - 1, 9223372036854775806, 5, 6, 13, - 7);
+    VEC [1 : n] INT a; VEC [1 : n] INT e; FOR i TO n DO a[i] := ends[i MOD 17 + 1]; e[i] := i OVER 17 MOD 140 OD;
+    [] INT r = DPAR FOR i TO n DO
+      CASE i MOD 15 + 1 IN
+        a[i] ** 0,
+        a[i] ** 1,
+        a[i] ** 2,
+        a[i] ** 3,
+        a[i] ** 4,
+        a[i] ** 5,
+        a[i] ** 6,
+        a[i] ** 7,
+        a[i] ** 8,
+        a[i] ** e[i],
+        a[i] ^ e[i],
+        a[i] UP (e[i] MOD 7),
+        (a[i] ** 2) ** 3,
+        a[i] ** (e[i] MOD 3) + a[i] ** 4,
+        a[i] ** (- (+ (- 6)))
+      ESAC OD;
+    tell ("INT", BEGIN [1 : n] INT s; FOR i TO n DO s[i] := r[i] OD; s END)
+  END;
+  BEGIN   { SHORT INT }
+    [] SHORT INT ends = (SHORT 0, SHORT 1, - SHORT 1, SHORT 2, - SHORT 2, SHORT 3, - SHORT 3, SHORT 7, - SHORT 10, SHORT 11, SHORT 2147483647, - SHORT 2147483647 - SHORT 1, SHORT 2147483646, SHORT 5, SHORT 6, SHORT 13, - SHORT 7);
+    VEC [1 : n] SHORT INT a; VEC [1 : n] INT e; FOR i TO n DO a[i] := ends[i MOD 17 + 1]; e[i] := i OVER 17 MOD 140 OD;
+    [] SHORT INT r = DPAR FOR i TO n DO
+      CASE i MOD 15 + 1 IN
+        a[i] ** 0,
+        a[i] ** 1,
+        a[i] ** 2,
+        a[i] ** 3,
+        a[i] ** 4,
+        a[i] ** 5,
+        a[i] ** 6,
+        a[i] ** 7,
+        a[i] ** 8,
+        a[i] ** e[i],
+        a[i] ^ e[i],
+        a[i] UP (e[i] MOD 7),
+        (a[i] ** 2) ** 3,
+        a[i] ** (e[i] MOD 3) + a[i] ** 4,
+        a[i] ** (- (+ (- 6)))
+      ESAC OD;
+    tell ("SHORT INT", BEGIN [1 : n] INT s; FOR i TO n DO s[i] := LENG r[i] OD; s END)
+  END;
+  BEGIN   { SHORT SHORT INT }
+    [] SHORT SHORT INT ends = (SHORT SHORT 0, SHORT SHORT 1, - SHORT SHORT 1, SHORT SHORT 2, - SHORT SHORT 2, SHORT SHORT 3, - SHORT SHORT 3, SHORT SHORT 7, - SHORT SHORT 10, SHORT SHORT 11, SHORT SHORT 32767, - SHORT SHORT 32767 - SHORT SHORT 1, SHORT SHORT 32766, SHORT SHORT 5, SHORT SHORT 6, SHORT SHORT 13, - SHORT SHORT 7);
+    VEC [1 : n] SHORT SHORT INT a; VEC [1 : n] INT e; FOR i TO n DO a[i] := ends[i MOD 17 + 1]; e[i] := i OVER 17 MOD 140 OD;
+    [] SHORT SHORT INT r = DPAR FOR i TO n DO
+      CASE i MOD 15 + 1 IN
+        a[i] ** 0,
+        a[i] ** 1,
+        a[i] ** 2,
+        a[i] ** 3,
+        a[i] ** 4,
+        a[i] ** 5,
+        a[i] ** 6,
+        a[i] ** 7,
+        a[i] ** 8,
+        a[i] ** e[i],
+        a[i] ^ e[i],
+        a[i] UP (e[i] MOD 7),
+        (a[i] ** 2) ** 3,
+        a[i] ** (e[i] MOD 3) + a[i] ** 4,
+        a[i] ** (- (+ (- 6)))
+      ESAC OD;
+    tell ("SHORT SHORT INT", BEGIN [1 : n] INT s; FOR i TO n DO s[i] := LENG LENG r[i] OD; s END)
+  END;
+  BEGIN   { SHORT SHORT SHORT INT }
+    [] SHORT SHORT SHORT INT ends = (SHORT SHORT SHORT 0, SHORT SHORT SHORT 1, - SHORT SHORT SHORT 1, SHORT SHORT SHORT 2, - SHORT SHORT SHORT 2, SHORT SHORT SHORT 3, - SHORT SHORT SHORT 3, SHORT SHORT SHORT 7, - SHORT SHORT SHORT 10, SHORT SHORT SHORT 11, SHORT SHORT SHORT 127, - SHORT SHORT SHORT 127 - SHORT SHORT SHORT 1, SHORT SHORT SHORT 126, SHORT SHORT SHORT 5, SHORT SHORT SHORT 6, SHORT SHORT SHORT 13, - SHORT SHORT SHORT 7);
+    VEC [1 : n] SHORT SHORT SHORT INT a; VEC [1 : n] INT e; FOR i TO n DO a[i] := ends[i MOD 17 + 1]; e[i] := i OVER 17 MOD 140 OD;
+    [] SHORT SHORT SHORT INT r = DPAR FOR i TO n DO
+      CASE i MOD 15 + 1 IN
+        a[i] ** 0,
+        a[i] ** 1,
+        a[i] ** 2,
+        a[i] ** 3,
+        a[i] ** 4,
+        a[i] ** 5,
+        a[i] ** 6,
+        a[i] ** 7,
+        a[i] ** 8,
+        a[i] ** e[i],
+        a[i] ^ e[i],
+        a[i] UP (e[i] MOD 7),
+        (a[i] ** 2) ** 3,
+        a[i] ** (e[i] MOD 3) + a[i] ** 4,
+        a[i] ** (- (+ (- 6)))
+      ESAC OD;
+    tell ("SHORT SHORT SHORT INT", BEGIN [1 : n] INT s; FOR i TO n DO s[i] := LENG LENG LENG r[i] OD; s END)
+  END;
+  BEGIN   { LONG INT }
+    [] LONG INT ends = (LONG 0, LONG 1, - LONG 1, LONG 2, - LONG 2, LONG 3, - LONG 3, LONG 7, - LONG 10, LONG 11, LONG 170141183460469231731687303715884105727, - LONG 170141183460469231731687303715884105727 - LONG 1, LONG 170141183460469231731687303715884105726, LONG 5, LONG 6, LONG 13, - LONG 7);
+    VEC [1 : n] LONG INT a; VEC [1 : n] INT e; FOR i TO n DO a[i] := ends[i MOD 17 + 1]; e[i] := i OVER 17 MOD 140 OD;
+    [] LONG INT r = DPAR FOR i TO n DO
+      CASE i MOD 15 + 1 IN
+        a[i] ** 0,
+        a[i] ** 1,
+        a[i] ** 2,
+        a[i] ** 3,
+        a[i] ** 4,
+        a[i] ** 5,
+        a[i] ** 6,
+        a[i] ** 7,
+        a[i] ** 8,
+        a[i] ** e[i],
+        a[i] ^ e[i],
+        a[i] UP (e[i] MOD 7),
+        (a[i] ** 2) ** 3,
+        a[i] ** (e[i] MOD 3) + a[i] ** 4,
+        a[i] ** (- (+ (- 6)))
+      ESAC OD;
+    tell ("LONG INT", BEGIN [1 : 2 * n] INT s; FOR i TO n DO LONG BITS b = BIN r[i]; s[2 * i - 1] := ABS SHORTEN b; s[2 * i] := ABS SHORTEN (b SHR 64) OD; s END)
+  END;
+  BEGIN   { REAL }
+    [] REAL some = (0.0, - 0.0, 1.0, - 1.0, 0.5, - 1.5, 3.0, 1.0000001, 0.1, - 0.1, 1.0e155, - 1.0e-155, 5.0e-324, 1.7e308, 94906267.0, (1.0e300 * 1.0e300), - max_real, 0.99);
+    [] INT far = (1100, - 1100, 0, 1, - 1, 60, - 60);
+    VEC [1 : n] REAL a; VEC [1 : n] INT e;
+    FOR i TO n DO INT q = i OVER 18; a[i] := some[i MOD 18 + 1]; e[i] := (q MOD 3 = 0 | far[q MOD 7 + 1] | q MOD 41 - 20) OD;
+    [] REAL r = DPAR FOR i TO n DO
+      CASE i MOD 22 + 1 IN
+        a[i] ** (- 8),
+        a[i] ** (- 7),
+        a[i] ** (- 6),
+        a[i] ** (- 5),
+        a[i] ** (- 4),
+        a[i] ** (- 3),
+        a[i] ** (- 2),
+        a[i] ** (- 1),
+        a[i] ** 0,
+        a[i] ** 1,
+        a[i] ** 2,
+        a[i] ** 3,
+        a[i] ** 4,
+        a[i] ** 5,
+        a[i] ** 6,
+        a[i] ** 7,
+        a[i] ** 8,
+        a[i] ** 12,
+        a[i] ** e[i],
+        a[i] ^ e[i],
+        a[i] UP (e[i] MOD 5 - 2),
+        (a[i] ** 2) ** (- 1) + a[i] ** 3
+      ESAC OD;
+    tell_real ("REAL", r);
+    INT up = 9, down = - 3;   { an exponent that every iteration has from around the loop }
+    [] REAL s = DPAR FOR i TO n DO (ODD i | a[i] ** up | a[i] ** down) OD;
+    tell_real ("REAL, captured", s)
+  END;
+  BEGIN   { SHORT REAL }
+    [] SHORT REAL some = (SHORT 0.0, - SHORT 0.0, SHORT 1.0, - SHORT 1.0, SHORT 0.5, - SHORT 1.5, SHORT 3.0, SHORT 1.0000001, SHORT 0.1, - SHORT 0.1, SHORT 1.0e19, - SHORT 1.0e-19, SHORT 1.5e-45, SHORT 3.4e38, SHORT 4097.0, (SHORT 1.0e30 * SHORT 1.0e30), - short_max_real, SHORT 0.99);
+    [] INT far = (1100, - 1100, 0, 1, - 1, 60, - 60);
+    VEC [1 : n] SHORT REAL a; VEC [1 : n] INT e;
+    FOR i TO n DO INT q = i OVER 18; a[i] := some[i MOD 18 + 1]; e[i] := (q MOD 3 = 0 | far[q MOD 7 + 1] | q MOD 41 - 20) OD;
+    [] SHORT REAL r = DPAR FOR i TO n DO
+      CASE i MOD 22 + 1 IN
+        a[i] ** (- 8),
+        a[i] ** (- 7),
+        a[i] ** (- 6),
+        a[i] ** (- 5),
+        a[i] ** (- 4),
+        a[i] ** (- 3),
+        a[i] ** (- 2),
+        a[i] ** (- 1),
+        a[i] ** 0,
+        a[i] ** 1,
+        a[i] ** 2,
+        a[i] ** 3,
+        a[i] ** 4,
+        a[i] ** 5,
+        a[i] ** 6,
+        a[i] ** 7,
+        a[i] ** 8,
+        a[i] ** 12,
+        a[i] ** e[i],
+        a[i] ^ e[i],
+        a[i] UP (e[i] MOD 5 - 2),
+        (a[i] ** 2) ** (- 1) + a[i] ** 3
+      ESAC OD;
+    tell_short ("SHORT REAL", r);
+    INT up = 9, down = - 3;   { an exponent that every iteration has from around the loop }
+    [] SHORT REAL s = DPAR FOR i TO n DO (ODD i | a[i] ** up | a[i] ** down) OD;
+    tell_short ("SHORT REAL, captured", s)
+  END;
+  BEGIN   { REAL: a NaN to the power 0 is 1, a signalling one too }
+    PROC (REF REAL, REF INT, INT) VOID made = NEST C "memcpy"; [] INT kinds = (9221120237041090560, - 2251799813685247, 9218868437227405313, - 3377699720527872, 4612811918334230528); [1 : n] INT b; FOR i TO n DO b[i] := kinds[i MOD 5 + 1] OD;
+    VEC [1 : n] REAL a; made (a[1], b[1], 8 * n);
+    VEC [1 : n] INT e; FOR i TO n DO e[i] := i MOD 5 * 0 OD; INT nought = n OVER 9999;
+    [] REAL r = DPAR FOR i TO n DO CASE i MOD 4 + 1 IN a[i] ** 0, a[i] ** (- 0), a[i] ** e[i], a[i] ** nought ESAC OD;
+    tell_real ("REAL, a NaN to the power 0", r)
+  END;
+  BEGIN   { SHORT REAL: a NaN to the power 0 is 1, a signalling one too }
+    PROC (REF SHORT REAL, REF SHORT INT, INT) VOID made = NEST C "memcpy"; [] INT kinds = (2143289344, - 4194303, 2139095041, - 6291456, 1075838976); [1 : n] SHORT INT b; FOR i TO n DO b[i] := SHORTEN kinds[i MOD 5 + 1] OD;
+    VEC [1 : n] SHORT REAL a; made (a[1], b[1], 4 * n);
+    VEC [1 : n] INT e; FOR i TO n DO e[i] := i MOD 5 * 0 OD; INT nought = n OVER 9999;
+    [] SHORT REAL r = DPAR FOR i TO n DO CASE i MOD 4 + 1 IN a[i] ** 0, a[i] ** (- 0), a[i] ** e[i], a[i] ** nought ESAC OD;
+    tell_short ("SHORT REAL, a NaN to the power 0", r)
+  END;
+  BEGIN   { powers in a routine that a loop is handed, beside those of the loop }
+    VEC [1 : n] REAL a; FOR i TO n DO a[i] := i / 7.0 - 100.0 OD; VEC [1 : n] INT k; FOR i TO n DO k[i] := i MOD 1000 - 500 OD;
+    INT m = n MOD 7 + 5;
+    PROC mapped = (PURE PROC (REAL) REAL f) [] REAL: DPAR FOR i TO n DO f (a[i]) + a[i] ** (i MOD 9 - 4) OD;
+    PROC counted = (PURE PROC (INT, INT) INT f) [] INT: DPAR FOR i TO n DO f (k[i], i MOD 6) - k[i] ** (i MOD 5) OD;
+    PROC widely = (PURE PROC (INT, INT) LONG INT f) [] INT: DPAR FOR i TO n DO ABS SHORTEN (BIN (f (k[i], i MOD 9) + (LENG k[i]) ** (i MOD 4)) SHR 3) OD;
+    tell_real ("a cube", mapped ((REAL x) REAL: x ** 3)); tell_real ("a power", mapped ((REAL x) REAL: x ** m));
+    tell ("a power of integers", counted ((INT x, y) INT: x ** y + x ** 2)); tell ("of 128 bits", widely ((INT x, y) LONG INT: (LENG x) ** y))
+  END
+END

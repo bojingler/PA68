@@ -86,7 +86,7 @@ ELEMENT = r"offers \d+:.* [1-9]\d* an element the device would not give"   # (X1
 ALL = ["ops", "noreal", "fail_overflow", "fail_division", "fail_sum", "fail_late", "model", "notvec", "rewrite", "par", "home_offer", "tree"]
 # (V7b) the bodies of DPAR FOR loops (tests/vec/bodies): taken by a device that runs them (sim.bodies = host), given back by the flag
 BODIES_OK = ["body_map", "body_rows", "body_short", "body_int", "body_nest", "body_short_mixed"]
-MARKS = ["body_marks", "body_marks_lie", "body_marks_fail", "body_marks_dear", "body_marks_beside", "body_marks_lost", "body_marks_home", "body_marks_slow"]   # (V8a)
+MARKS = ["body_marks", "body_marks_lie", "body_marks_fail", "body_marks_dear", "body_marks_beside", "body_marks_lost", "body_marks_home", "body_marks_slow", "body_powers_marks"]   # (V8a)
 COPIES = ["body_copies", "body_copies_beside", "body_two_tasks"]   # (V9a)
 BODIES_FLAG = ["body_fail_last", "body_fail_mid", "body_fail_on", "body_nan", "body_overflow"]
 # (V7c, the review of V7c: F3) what becomes of every loop of a program run by its text: the report's line "bodies N: ...", whole.
@@ -110,6 +110,8 @@ TEXT_BODIES = dict({p: "1: 1 done on a device;" for p in ["body_map", "body_shor
                    # (V8b) the operations of 128 bits, the shifts and places of bits of every size (a trim is asked for its bounds)
                    body_forms_wide="12: 12 done on a device;", body_forms_wide_checked="1: 1 done on a device;",
                    body_wide_mixed="5: 5 done on a device;",
+                   # (V8c) powers with an integral exponent: denoted, computed, in a routine the loop is handed; and under every check
+                   body_powers="15: 15 done on a device;", body_powers_checked="5: 5 done on a device;", body_powers_marks="2: 2 done but for marked iterations;",
                    body_names="7: 7 done on a device;", body_cancel=None,
                    body_blank="6: 6 done on a device;",   # (X259d) values nobody gave: the zero pattern, a blank for a character
                    # (X259b) without the optimiser and with it: a variable declared without a value has its pattern stored by the
@@ -167,7 +169,7 @@ TWO_AND_MORE = r"done on device sim 0: ([2-9]|[1-3]\d)\n"   # (X273) by a device
                                                                    # where the task whose launch failed loses its processor before it sets the device aside: 14 of 96 at a load of 400
 HANDED_LATE = {"body_handed_tasks": Some(96, 8, "a device did not end in time", "its device was set aside while it waited"), "body_handed_env": "19: 18 done on a device; 1 a device did not end in time;"}
 def line_of_bodies(entry, opt): return entry[bool(opt)] if isinstance(entry, tuple) else entry   # (a pair: without the optimiser, with it)
-FORMS = ["body_forms", "body_forms_checked", "body_forms_wide", "body_forms_wide_checked", "body_wide_mixed", "body_names", "body_blank", "body_afresh"]
+FORMS = ["body_forms", "body_forms_checked", "body_forms_wide", "body_forms_wide_checked", "body_wide_mixed", "body_names", "body_blank", "body_afresh", "body_powers", "body_powers_checked"]
 def configs():   # ((V7c, the review's F3) the configurations of the text forms count every loop of their programs)
     cs = configs_listed()
     for c in cs:

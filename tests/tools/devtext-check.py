@@ -55,7 +55,7 @@ REFUSED = {"nil": 20, "identity": 20, "heap": 11, "display": 11, "rowed": 11, "s
            "async": 24, "await": 24, "par": 24, "foreign": 25, "foreign-object": 25, "lend-row": 25, "c-clean": 25}
 # the holes (2.4), by their names without sizes
 HOLES = set("""int plus|int minus|int times|int over|int mod|int div|int eq|int ne|int lt|int le|int gt|int ge|int neg|int id|int abs|int sign|int odd
-int plusab|int minusab|int timesab|int overab|int modab|int leng|int shorten|int bin
+int plusab|int minusab|int timesab|int overab|int modab|int leng|int shorten|int bin|int pow|real pow
 real plus|real minus|real times|real div|real eq|real ne|real lt|real le|real gt|real ge|real neg|real id|real abs|real sign|real entier|real round
 real floor|real plusab|real minusab|real timesab|real divab|real leng|real shorten
 int real plus|int real minus|int real times|int real div|int real eq|int real ne|int real lt|int real le|int real gt|int real ge
@@ -367,6 +367,13 @@ def judge(routines, instrs, r, check_bits):
     wide = lambda m: (value(m) or referent(m) or ("", 0))[0] in ("integer", "bits") and (value(m) or referent(m))[1] == 16
     label_at = {I(i)["label"]: i for i in body if I(i)["op"] == "label"}
     backward = lambda i, l: l in label_at and label_at[l] < i
+    turns = False
+    def exponent(v):   # (V8c) of a power: a number of at most 8 that is written there, with a sign or without; None another
+        y = I(v)
+        if v not in inside or y["op"] not in ("const", "hole"): return None
+        if y["op"] == "const": m = re.match(r"^INT (-?\d+)(?: |$)", y["text"]); return int(m.group(1)) if m and abs(int(m.group(1))) <= 8 else None
+        k = exponent(y["ops"][0]) if y["name"] in ("int neg", "int id") else None; return k if k is None or y["name"] == "int id" else -k
+    def products(k): n = abs(k or 0); return 1 if k is None else max(n - 1, 1) + (k < -1)   # (its multiplications and the division of a negative one)
     for i in body:
         x = I(i); o = x["op"]
         why = op_reason(i) or mode_reason(i) or use_reason(i) or (28 if i in bad_reads else 0)
@@ -383,13 +390,19 @@ def judge(routines, instrs, r, check_bits):
             n = x["name"]; w = last_word(n)
             if w in ("eq", "ne", "lt", "le", "gt", "ge"): prof[6] += 1
             elif w in ("leng", "shorten", "entier", "round", "floor", "repr"): prof[5] += 1
+            elif w == "pow":
+                k = exponent(x["ops"][1])
+                if n == "int pow": prof[4] += products(k)
+                elif value(x["mode"])[0] == "binary32" and k in (-1, 0, 1, 2): prof[3] += products(k)
+                else: prof[2] += products(k); b64 = True
+                if k is None: prof[4] += 1; prof[6] += 1; turns = True
             elif n.split(" ")[0] == "real" or n in ("sqrt", "int div") or n.startswith("int real"):
                 short = kind_of(x["mode"]) == "binary32" or any(v in inside and kind_of(I(v)["mode"]) == "binary32" for v in x["ops"])
                 prof[3 if short else 2] += 1
             else: prof[4] += 1
             # (V8b) 128 bits, and every quotient: more operations of words, and those a device alone needs
             quotient = w in ("over", "mod", "overab", "modab")
-            if wide(x["mode"]) or any(v in inside and wide(I(v)["mode"]) for v in x["ops"]): more_of = (30, 869) if quotient else (4, 30) if w in ("times", "timesab") else (1, 1)
+            if wide(x["mode"]) or any(v in inside and wide(I(v)["mode"]) for v in x["ops"]): more_of = (30, 869) if quotient else (4, 30) if w in ("times", "timesab") else tuple(z * products(exponent(x["ops"][1])) for z in (4, 30)) if w == "pow" else (1, 1)
             else: more_of = (9, 23) if quotient else (0, 0)
             prof[4] += more_of[0]; emulated += more_of[1]
         if o == "br" and backward(i, x["label"]): back += 1
@@ -418,7 +431,7 @@ def judge(routines, instrs, r, check_bits):
     callees = [I(i).get("callee") if I(i)["op"] == "call" else I(i)["ops"][0] for i in body if I(i)["op"] in ("call", "deproc")]
     out["call_modes"] = [I(v)["mode"] for v in callees if routine_load(v)]
     out.update(reason=reason, at=at, needs=None, captures=captures, outer=outer, calls=calls, result=(res[1][0], res[1][1]) if res else ("none", 0),
-               profile=None if "unsized" in prof else prof[:7] + [emulated, back > 1])
+               profile=None if "unsized" in prof else prof[:7] + [emulated, back > 1 or turns])
     return out
 
 def render(v):
@@ -456,7 +469,7 @@ def parse_bodies(text, texts=None, ptx=None):
 COMMENT_BOUNDS = "/* (a subscript: its bounds) */"
 FORBIDDEN = ("fma(", "mad(", "native_", "half_", "mad24(", "mul24(", "mad_sat(", "-cl-fast-relaxed-math", "-cl-unsafe-math", "-cl-mad-enable")
 # (V8b) the functions of a body's head that stand there only where it applies one of a group: the first of each, then the others
-GROUPS = [("ulong pa_shl",), ("uchar pa_elem",), ("ulong pa_bit",), ("pa_wide pa_w", "pa_wide", "pa_wof", "pa_wless", "pa_wadd", "pa_wsub", "pa_wneg", "pa_wabs", "pa_wfit"),
+GROUPS = [("long pa_ipow",), ("double pa_rpow",), ("pa_wide pa_wpow",), ("ulong pa_shl",), ("uchar pa_elem",), ("ulong pa_bit",), ("pa_wide pa_w", "pa_wide", "pa_wof", "pa_wless", "pa_wadd", "pa_wsub", "pa_wneg", "pa_wabs", "pa_wfit"),
           ("pa_wide pa_wmul",), ("pa_wide pa_wshl", "pa_welem", "pa_wbit", "pa_wset", "pa_wclear", "pa_wtest"), ("pa_wide pa_wdivide", "pa_wover", "pa_wmod")]
 # (V8a) how an iteration given up is marked, and the kernel around the body, word for word: they are the same in every text
 NOTE = "#define PA_NOTE(m, q) (*((__global ulong *)((m) + 4) + (q)))\n"
@@ -499,6 +512,7 @@ def text_problems(text, subscripts):
         names, ways = [f.split(" ")[-1] for f in group], [""] + sorted(set(re.findall(r"\b(?:pa_\w+?)(_c\d+)\(", text)))
         there = {w for w in ways if "static %s%s(" % (group[0], w) in head}; used = {w for w in ways if any(re.search(r"\b%s%s\(" % (n, w), body) for n in names)}
         typed = "pa_wide" in names and re.search(r"\bpa_wide\b", body) is not None
+        if names[0] == "pa_wmul": used |= {w for w in ways if "static pa_wide pa_wpow%s(" % w in head}   # (V8c: a power's products)
         for w in sorted(used - there): probs.append("the function %s%s is applied and not there" % (names[0], w))
         if there - used and not typed: probs.append("the function %s%s is there and not applied" % (names[0], sorted(there - used)[0]))
         if typed and not there: probs.append("the function %s is applied and not there" % names[0])
