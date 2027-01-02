@@ -1371,3 +1371,32 @@ typedef struct { int64_t (*g)(int64_t); int64_t x, k; } ffitest_beside_twice;
 static void *ffitest_beside_then_body(void *p) { ffitest_beside_twice *s = p; int64_t r = s->g(s->x); atomic_store(&ffitest_flag[s->k + 1], 100 + r); return NULL; }
 int64_t ffitest_beside_then(int64_t (*f)(int64_t), int64_t (*g)(int64_t), int64_t x, int64_t k, int64_t v, int64_t t) { int64_t r = f(x); atomic_store(&ffitest_flag[k], 100 + r); ffitest_beside_until(v, 60000);
   ffitest_beside_twice s = { g, x, k }; pthread_t h; if (t) { pthread_create(&h, NULL, ffitest_beside_then_body, &s); pthread_join(h, NULL); } else ffitest_beside_then_body(&s); return r; }
+/* (X316) functions whose return is seen from outside: home_keeps keeps f, sets flag 5, waits for flag k and returns; home_first calls f (1) before.  home_seen, on another thread, waits until the thread that
+   one of them was called on has come to rest behind the return (ten looks at it asleep, a millisecond apart, or it is gone): the task that made the call may go on then, and has not where the program's thread is in home_seen */
+static _Atomic int ffitest_home_thread = 0;
+static int64_t ffitest_home_back(int64_t r) { atomic_store(&ffitest_home_thread, (int)syscall(SYS_gettid)); return r; }
+int64_t ffitest_home_keeps(int64_t (*f)(int64_t), int64_t k) { ffitest_keep(f); atomic_store(&ffitest_flag[5], 1); ffitest_beside_until(k, 60000); return ffitest_home_back(k); }
+int64_t ffitest_home_first(int64_t (*f)(int64_t), int64_t k) { (void)f(1); return ffitest_home_keeps(f, k); }
+static int ffitest_home_rests(int t) {
+  char name[64], s[512], *e; snprintf(name, sizeof name, "/proc/self/task/%d/stat", t); FILE *f = fopen(name, "r"); if (!f) return 1;
+  size_t n = fread(s, 1, sizeof s - 1, f); fclose(f); s[n] = 0; e = strrchr(s, ')'); return !e || e[2] == 'S';
+}
+int64_t ffitest_home_seen(int64_t ms) {
+  int rests = 0; for (int64_t i = 0; i < ms && rests < 10; i++) { int t = atomic_load(&ffitest_home_thread); rests = t && ffitest_home_rests(t) ? rests + 1 : 0; ffitest_beside_rest(1000); }
+  atomic_store(&ffitest_home_thread, 0); return rests == 10;
+}
+/* f kept and called at once: flag 5 before, and home_seen sees its thread at rest while the task has come back for the routine and not begun it; and f kept, flag 5, and called when flag k has been set */
+int64_t ffitest_home_calls(int64_t (*f)(int64_t)) { ffitest_keep(f); atomic_store(&ffitest_flag[5], 1); return f(ffitest_home_back(1)); }
+int64_t ffitest_home_waits(int64_t (*f)(int64_t), int64_t k) { ffitest_keep(f); atomic_store(&ffitest_flag[5], 1); ffitest_beside_until(k, 60000); return f(1); }
+/* f kept and called; a thread that goes its way and calls f (1) when flag 8 has been set; home_rest waits until that one has come to rest, its call waiting; home_returns returns when flag k has been set (home_seen) */
+static _Atomic int ffitest_home_other = 0;
+static void *ffitest_home_asks(void *f) { ffitest_beside_until(8, 60000); atomic_store(&ffitest_home_other, (int)syscall(SYS_gettid)); (void)((int64_t (*)(int64_t))f)(1); return NULL; }
+int64_t ffitest_home_second(int64_t (*f)(int64_t)) { pthread_t t; pthread_create(&t, NULL, ffitest_home_asks, (void *)f); pthread_detach(t); return 1; }
+int64_t ffitest_home_rest(int64_t ms) { int rests = 0; for (int64_t i = 0; i < ms && rests < 10; i++) { int t = atomic_load(&ffitest_home_other); rests = t && ffitest_home_rests(t) ? rests + 1 : 0; ffitest_beside_rest(1000); } return rests == 10; }
+int64_t ffitest_home_nested(int64_t (*f)(int64_t)) { ffitest_keep(f); return f(1); }
+int64_t ffitest_home_returns(int64_t k) { ffitest_beside_until(k, 60000); return ffitest_home_back(k); }
+/* the pointer that was kept, for who calls it as a durable one; and a thread that calls f (x) when flag w has been set, and goes its way: flag k is then 100 and what came */
+void *ffitest_home_kept(void) { return (void *)ffitest_kept; }
+int64_t ffitest_home_start(int64_t (*f)(int64_t), int64_t x, int64_t w, int64_t k) { pthread_detach(ffitest_beside_telling(f, x, w, k)); return x; }
+/* f (x) on a thread that goes its way; returns when flag k has been set */
+int64_t ffitest_home_threads(int64_t (*f)(int64_t), int64_t x, int64_t k) { atomic_store(&ffitest_flag[0], 1); pthread_detach(ffitest_beside_telling(f, x, 0, 6)); ffitest_beside_until(k, 60000); return ffitest_home_back(k); }

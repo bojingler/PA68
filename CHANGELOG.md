@@ -7,8 +7,11 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2027-01-02
 
+- **X316**: the routine that a C function had kept still ran, in a later input of a compiled session, over the variables of one that had
+  failed, where the function had returned and its task had not gone on yet. Its call ends then whoever is left, and whoever calls meanwhile
+  gets the diagnostic of an ended call, on every engine.
 - **V11d** (tests alone): the check of forks within callbacks verified its stand-in of a device anew in each of its runs, and ran out of time on a loaded machine; it does so once.
-- **X315**: `pa68i` and `pa68devices` asked for the newest C library of the system that a build is made on (glibc 2.43), for a square root of
+- **X315** `7e0c563`: `pa68i` and `pa68devices` asked for the newest C library of the system that a build is made on (glibc 2.43), for a square root of
   binary32. They run with glibc 2.39 again, as 0.5.0 does, and `make check-install` refuses whatever asks for a newer one.
 - **X297h** (tests alone): a test of a jump past two calls that are out told two things by clocks, and hung on the load; flags tell them now.
 - **X297g** `e16f18b`: the reference engine follows the same rule behind a jump to `fin`. A callback that the jump left lost what it had written through

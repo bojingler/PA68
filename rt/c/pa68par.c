@@ -3559,7 +3559,25 @@ static int fiber_call_home(void) {   /* at the end of such a call: a helper leav
    begun meanwhile; its functions return; it gives its groups up; it is done.
    Whoever leaves waits for these as a constituent waits, in the idle context (leave): so callbacks are served, on which such a
    function may wait, and the constituents that are not left go on.  A program that fails, stops or ends waits for nothing,
-   but it ends where it stands (left_in_the_middle): its frames stay until the process is gone. */
+   but it ends where it stands (left_in_the_middle): its frames stay until the process is gone.
+   (X316) Every state that a fiber can be in when it is left, and who ends the trampolines of the calls it has made.  Its text
+   ends them behind a call's return, but the text of a fiber that is left goes on behind no call but one:
+   - not begun, a constituent's or a callback's: it has made none;
+   - suspended in its text, by a poll, a DOWN or a clause: there is none of a call in this text, for a trampoline is made right
+     before its call, behind every argument; of calls further out it is inside a callback (below);
+   - at work, the running fiber that leaves others: an outcome inside a callback waits for the call's return, behind which
+     the text ends the trampolines first;
+   - its function is out (also in place, for want of a thread), or calls a callback that has not begun, or waits for one that runs
+     apart (ask_here): cut; the function returns, an outcome waits there, and the text ends them (pa_x_cb_resume);
+   - inside a callback: cut; those of a call that this callback's text has made end where it runs again (resumed_asks), those of the
+     call around behind that one's return;
+   - its group is not joined: cut, and as the state is in which the group was begun (cut_end);
+   - its function has returned, and it has not run again: it is not cut, for nothing holds it, and never runs: left_calls_end;
+   - the same, and an outcome was waiting for that return: the same;
+   - it waits itself for others that it leaves: its own are ended already;
+   - in the child of a fork, where its function is the parent's: as the state before the last but one.
+   The record of a durable trampoline that a callback holds goes with its boundary (pa_x_cb_leave), that of a request with the
+   asking thread (pa_x_cb_ask), and groups with cut_end: a fiber that is not cut has neither a boundary nor a group. */
 static int comes_out(const pa_fiber *f) { return f->state == FB_CALLING || f->home || f->cb_bound || f->open; }
 static void leave_fiber(pa_fiber *f, pa_fiber *by) {
   if (f->state == FB_DONE) return;
@@ -3582,13 +3600,13 @@ static void leave_waits(void) {   /* the running fiber waits for those it leaves
   if (!waits_for_left(me)) return;
   FB_SET (me, FB_LEAVING); me->leaves = 1; schedule(); me->leaves = 0; FB_SET (me, FB_RUNNABLE);
 }
-static void calls_left(pa_fiber *by);
+static void calls_left(pa_fiber *by); static int calls_live(void);
 static void leave(pa_fiber *target) {   /* a jump of the running fiber to a frame of target's */
   for (pa_fiber *f = all_fibers; f; f = f->next) if (f != cur_fiber && descends_from_fiber(f, target)) {
     if (f->state == FB_GONE) left_alone();   /* (its function is the parent's of this process, and never returns here) */
     leave_fiber(f, cur_fiber);
   }
-  if (cb_ever) calls_left(cur_fiber);
+  if (cb_ever || calls_live()) calls_left(cur_fiber);
   leave_waits();
 }
 static int left_in_the_middle(void) { for (const pa_fiber *f = all_fibers; f; f = f->next) if (f != cur_fiber && f->state != FB_DONE && comes_out(f)) return 1; return 0; }
@@ -4014,6 +4032,7 @@ static pa_helper *helper_here(void);
 extern int64_t pa_x_ffi_wrong_task(int64_t unused) __attribute__((noreturn));   /* (rt/c/pa68ffi.c: the reference engine says it too) */
 static __attribute__((noreturn)) void cb_wrong_task(void) { pa_x_ffi_wrong_task(0); }
 static int32_t cb_enter_here(pa_cb_record *rec, pa_cb_bound *b);
+static int has_returned(const pa_cb_record *r); extern void pa_x_stub_expired(void) __attribute__((noreturn));   /* (X316) below: the call that a trampoline was made for is over */
 static int text_lives(const pa_cb_record *r); static int environ_lives(const pa_cb_record *r); static int left_by_fin(const pa_fiber *f);   /* (X297) whose text C calls, below */
 static __attribute__((noinline)) void cb_come_home(pa_helper *h);
 int32_t pa_x_cb_enter(pa_cb_record *rec, pa_cb_bound *b) {
@@ -4030,8 +4049,10 @@ int32_t pa_x_cb_enter(pa_cb_record *rec, pa_cb_bound *b) {
 }
 static __attribute__((noinline)) int32_t cb_enter_here(pa_cb_record *rec, pa_cb_bound *b) {   /* (on the thread that runs the callback: read afresh behind a switch) */
   if (__atomic_load_n(&rec->state, __ATOMIC_ACQUIRE) == CB_CALL   /* (F4: the helper's fiber has come home here; a thread the runtime does not know is served apart) */
-      && (rec->owner_task != (void *)pa_cur_task || rec->owner_worker != (on_main_thread ? -1 : pa_worker) || rec->owner_fiber != (on_main_thread ? (void *)cur_fiber : NULL)))
+      && (rec->owner_task != (void *)pa_cur_task || rec->owner_worker != (on_main_thread ? -1 : pa_worker) || rec->owner_fiber != (on_main_thread ? (void *)cur_fiber : NULL))) {
+    if (on_main_thread && has_returned(rec)) pa_x_stub_expired();
     cb_wrong_task();
+  }
   if (revoking && on_main_thread && pa_cur_task == NULL) {   /* (X297: whose text C calls) */
     if (!text_lives(rec)) return 1;
     if (left_by_fin(cur_fiber)) { cur_fiber->asks = b; return 2; }
@@ -4125,7 +4146,7 @@ static void cb_fiber_run(pa_frame *link) {
   void *req = (void *)link;
   const pa_cb_record *rec = cur_fiber->rec;
   cur_fiber->begun = 1;
-  if (rec && (revoking ? asked_in_vain(rec) : __atomic_load_n(&rec->state, __ATOMIC_ACQUIRE) == CB_CALL && stands_on_ended(cur_fiber, NULL) != NULL)) { cur_fiber->left = 1; cut_end(); }   /* (X297: whose text C calls, and what a callback stands on) */
+  if (rec && (revoking ? asked_in_vain(rec) : __atomic_load_n(&rec->state, __ATOMIC_ACQUIRE) == CB_CALL && !has_returned(rec) && stands_on_ended(cur_fiber, NULL) != NULL)) { cur_fiber->left = 1; cut_end(); }   /* (X297: whose text C calls, and what a callback stands on) */
   if (cur_fiber->asker) cb_run_asked(req); else pa_x_cb_request_run(req);
   cb_answer(cur_fiber, 0);
 }
@@ -4192,7 +4213,20 @@ static int tree_ends(const pa_fiber *s) {   /* the fibers of a callback that was
   }
   return 1;
 }
+/* (X316) the trampolines of the calls of those that are left and have nothing to come out of ("what is waited for" has the list).
+   Behind the look at the callbacks that other threads have asked of them (calls_left), which are left with the call */
+static int calls_live(void) { return atomic_load(&cb_live) > atomic_load(&cb_durable_live); }   /* a trampoline that was made for a call lives */
+static void left_calls_end(void) {
+  for (cb_chunk *c = atomic_load(&cb_chunks); c; c = c->next)
+    for (int k = 0; k < CB_CHUNK; k++) {
+      pa_cb_record *r = &c->recs[k]; const pa_fiber *f = all_fibers;
+      if (__atomic_load_n(&r->state, __ATOMIC_ACQUIRE) != CB_CALL || !r->owner_fiber) continue;
+      while (f && f != r->owner_fiber) f = f->next;
+      if (f && f->left && !f->cut) pa_x_cb_end(r->stub);
+    }
+}
 static void answer_left(void) {
+  if (calls_live()) left_calls_end();
   for (int more = 1; more; ) {
     more = 0;
     for (pa_fiber *s = all_fibers; s && !more; s = s->next) if (s->served == 1 && (s->left || (ender && s == ender->top) || (revoking && s == revoker->top))) {
@@ -4287,6 +4321,17 @@ static int left_by_fin(const pa_fiber *f) { return revoking && f->left && !f->le
 static int call_left(const pa_cb_record *rec);
 static int asked_in_vain(const pa_cb_record *rec) { return (revoking && rec && !text_lives(rec)) || call_left(rec); }
 extern void pa_x_stub_expired(void) __attribute__((noreturn));
+/* (X316) whether the function of the call that a trampoline was made for has returned: the trampoline has ended, or the task that made the
+   call has not run again yet, and ends it then (or has been left: "what is waited for").  Nobody can tell the one from the other, so
+   every question is the same: a call through it, by whom ever, and a callback through it that would go on, are the diagnostic.
+   Of a fiber that does not run a trampoline at its innermost boundary is one of a call that it was suspended in, with the
+   function out, or behind */
+static int has_returned(const pa_cb_record *r) {
+  int32_t st = __atomic_load_n(&r->state, __ATOMIC_ACQUIRE);
+  if (st != CB_CALL || !r->owner_fiber) return st == CB_ENDED;
+  const pa_fiber *f = all_fibers; while (f && f != r->owner_fiber) f = f->next;
+  return f && f->state != FB_CALLING && f->state != FB_GONE && !f->home && !f->asked && r->wbase == (int64_t)(intptr_t)f->cb_bound;
+}
 static const pa_cb_record *stands_on_ended(const pa_fiber *f, const pa_cb_bound *b) {   /* the trampoline whose routine's environ, or whose call, has ended below that text; NULL where all lives */
   if (!cb_ever) return NULL;
   const pa_cb_record *last = NULL;
@@ -4300,7 +4345,7 @@ static const pa_cb_record *stands_on_ended(const pa_fiber *f, const pa_cb_bound 
     }
     last = r;
     int32_t st = __atomic_load_n(&r->state, __ATOMIC_ACQUIRE);
-    if (st == CB_ENDED) return r;
+    if (has_returned(r)) return r;
     if (st != CB_CALL) return environ_lives(r) ? NULL : r;
     if (!b) {   /* asked for by another thread: the call is another fiber's */
       if (!r->owner_fiber) return NULL;   /* (a task's: what it stands on are values) */
@@ -4315,7 +4360,7 @@ static void calls_end(void);
 static __attribute__((noinline)) void text_goes_on(const pa_fiber *f, const pa_cb_bound *b) {   /* (apart: every end of a callback asks whether there is anything to ask) */
   const pa_cb_record *r = stands_on_ended(f, b);
   if (!r) return;
-  if (__atomic_load_n(&r->state, __ATOMIC_ACQUIRE) == CB_ENDED) pa_x_stub_expired();
+  if (has_returned(r)) pa_x_stub_expired();
   if (f == cur_fiber) calls_end();
   pa_fail("scope", r->node, "a durable callback goes on after the environ of its routine has ended");
 }
@@ -4368,7 +4413,7 @@ int32_t pa_x_cb_ask(pa_cb_record *rec, void (*run)(void *), void *arg) {
 extern void pa_x_stub_expired(void) __attribute__((noreturn));
 int64_t pa_x_cb_served(pa_cb_record *rec) {   /* (rec may have ended while the call waited in the queue: it is held, pa_x_cb_ask) */
   int32_t st = __atomic_load_n(&rec->state, __ATOMIC_ACQUIRE);
-  if (st == CB_ENDED) pa_x_stub_expired();   /* (F3) a call's trampoline whose call has returned meanwhile: the diagnostic of an ended one */
+  if (has_returned(rec)) pa_x_stub_expired();   /* (F3) a call's trampoline whose call has returned meanwhile: the diagnostic of an ended one */
   if ((st == CB_DURABLE || st == CB_RELEASED) && !environ_lives(rec))
     pa_fail("scope", rec->node, "a durable callback is called after the environ of its routine has ended");
   return cur_fiber->served_age = ++pa_env_counter;

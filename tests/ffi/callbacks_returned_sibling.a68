@@ -1,0 +1,10 @@
+COMMENT A constituent's function that keeps its routine has returned, and the constituent has not gone on yet, when its sibling calls through the kept pointer
+  (spec/foreign_interface.md 4.4): the diagnostic is that of a call that has returned, not of another task's.  Every engine COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC (Handler, INT) INT keeps = NEST BLOCKING C "ffitest_home_keeps"; PROC (INT) INT seen = NEST C "ffitest_home_seen", kept = NEST C "ffitest_call_kept";
+  PROC (INT, INT) INT set = NEST C "ffitest_beside_set", until = NEST C "ffitest_beside_until";
+  PROC returned = VOID: BEGIN VOID (until (5, 60000)); VOID (set (4, 1)); IF seen (60000) = 0 THEN print (("it was not seen", newline)) FI END;   { (it returns, and its task has not gone on) }
+  PAR (VOID (keeps ((INT j) INT: BEGIN print (("not here", newline)); j END, 4)), BEGIN returned; print (("it has returned", newline)); VOID (kept (3)); print (("nor here", newline)) END)
+END

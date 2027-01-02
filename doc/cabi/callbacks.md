@@ -112,7 +112,8 @@ So one question is asked wherever text of a callback begins or goes on: does wha
 
 Text whose environ has ended fails with `F-scope`. A callback that would begin yields its pending value.
 
-Where the call has returned that a trampoline was made for, it is the diagnostic of an ended trampoline.
+Where the call has returned that a trampoline was made for, it is the diagnostic of an ended trampoline. That holds from
+the function's return on, also while the fiber that made the call has not run again (`has_returned`).
 
 ### `release callback`
 

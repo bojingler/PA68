@@ -1813,10 +1813,21 @@ DEF
     PROC left_by_fin = (INT k) BOOL: (revoking | NOT text_lives (k) | FALSE);
     # whether an outcome waits for the return of a call, or a jump has left the call: its callbacks yield their pending values.  A jump to fin that leaves its task gives that up: behind it the text alone decides #
     PROC outcome_waits = (REF PendingCall p) BOOL: (held OF p = 0 | FALSE | runs_now (task OF p));
+    COMMENT (X316) whether the function of the call that trampoline k was made for has returned: the trampoline has ended, or the task that made the
+      call has not taken it home yet (cb_wbase: at which depth it was made, for a callback of a call that is out may have made another).  Who calls through it meanwhile meets the diagnostic all the same (has_returned in rt/c/pa68par.c) COMMENT
+    PROC has_returned = (INT k) BOOL:
+      IF (cb_durable[k] OR k > UPB cb_owner | TRUE | NOT cb_live[k]) THEN NOT cb_durable[k] AND NOT cb_live[k]
+      ELSE REF Task owner = cb_owner[k]; BOOL over := FALSE;
+           FOR q TO npending WHILE NOT over DO
+             REF PendingCall p = pendings[q];
+             over := (task OF p ISNT owner | FALSE |: int_of (cb_wbase[k]) = LENG depth OF p | foreign_done (handle OF p) | FALSE)
+           OD;
+           over
+      FI;
     PROC served_in = (TINT id, TINT block) TINT:
       IF serving_task IS REF Task (NIL) THEN tint_of (LENG 1)
       ELIF INT k = SHORTEN long_of_tint (id); (k < 1 OR k > ncbs | TRUE | NOT cb_live[k] AND NOT cb_kept[k]) THEN tint_of (LENG 1)
-      ELIF NOT cb_live[k] AND NOT cb_durable[k] AND foreign_served_call = 0 THEN foreign_stub_expired; tint_of (LENG 1)   # (F3) a call's trampoline whose call has returned #
+      ELIF (foreign_served_call = 0 | has_returned (k) | FALSE) THEN foreign_stub_expired; tint_of (LENG 1)   # (F3) a call's trampoline whose call has returned #
       ELIF INT call = foreign_served_call; call > 0 THEN started_callback (call, k, block)
       ELIF INT cm = canonical_of (cb_mode_now (k)); INT np = arity (t, cm) - 1; INT rm = child (t, cm, np + 1); TINT h = cb_handle[k];
            TINT res_at = foreign_offset (block, foreign_cb_offset (h, 0));
@@ -1960,7 +1971,7 @@ DEF
     PROC callback_in = (TINT id, TINT block) TINT:
       IF ncb_calls = 0 THEN tint_of (LENG 1)
       ELSE INT k = SHORTEN long_of_tint (id); REF CbCall top = cb_calls[ncb_calls]; REF Task task = task OF top;
-           IF (k <= UPB cb_owner | NOT cb_durable[k] AND (cb_owner[k] ISNT task) | FALSE) THEN foreign_wrong_task FI;   # (the first review's F4) a routine of another task's call (a durable one may be called by any) #
+           IF (k <= UPB cb_owner | NOT cb_durable[k] AND (cb_owner[k] ISNT task) | FALSE) THEN (has_returned (k) | foreign_stub_expired | foreign_wrong_task) FI;   # (the first review's F4) a routine of another task's call (a durable one may be called by any) #
            INT cm = canonical_of (cb_mode_now (k)); INT np = arity (t, cm) - 1; INT rm = child (t, cm, np + 1); TINT h = cb_handle[k];
            TINT res_at = foreign_offset (block, foreign_cb_offset (h, 0));
            PROC pending = TINT: pending_answer (k, rm, res_at);

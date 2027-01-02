@@ -246,6 +246,19 @@ A fiber that is left runs no PA/68 code any more. But it cannot be ended where i
 Such a fiber is *cut*. It runs again and comes out by itself: its callbacks yield their pending values, its functions
 return, it gives its groups up. The fibers of its own clause come out before it.
 
+#### Who ends the trampolines of its calls
+
+The text of a fiber ends the trampolines of a call behind the call's return. The text of a fiber that is left goes on
+behind no call, or only as far as that.
+
+| Where the fiber stands | Who ends them |
+|---|---|
+| it is cut | its text behind the return, or the fiber as it comes out (`calls_end`) |
+| its function has returned, and it has not run again | who leaves it (`left_calls_end`) |
+| anywhere else in its text | there are none: a trampoline is made right before its call |
+
+The list of every state is beside the rule, in `rt/c/pa68par.c` ("what is waited for").
+
 #### Who waits for that
 
 | What leaves | Which fibers | Waits |

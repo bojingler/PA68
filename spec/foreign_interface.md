@@ -789,6 +789,8 @@ call ends the process with a diagnostic and status 70.
 
 So does a call after the call's return. The routine is never run elsewhere.
 
+A call has returned when its function has, also where the task that made the call has not gone on yet, or has been left.
+
 A thread the runtime does not know is served by the main thread (§4.5).
 
 #### Cancellation
@@ -1513,6 +1515,7 @@ The tests for it shall include
 The tests for the trampoline of a call shall include
 
 - one that C calls after its call has returned, which ends the process with the diagnostic;
+- the same where the task that made the call has not gone on yet, or has been left before it did;
 - one that C calls from another constituent, from another task's call or on a worker, which ends the process with the
   same diagnostic.
 

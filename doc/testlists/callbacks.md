@@ -31,6 +31,7 @@ program's outcome comes after it.
 | Id | Item | Tests | Run by | §10.7 |
 |---|---|---|---|---|
 | B7 | "one that C calls after its call has returned, which ends the process with the diagnostic" | `tests/ffi/callbacks_kept.a68`, `tests/ffi/callbacks_quarantine.a68`, `tests/ffi/callbacks_left_kept.a68`, `tests/ffi/callbacks_left_kept_inside.a68`, `tests/ffi/sessions/callbacks_kept_after.in`, `tests/ffi/sessions/callbacks_stand_inputs.in` | `check-ffi` | ref aot jit opt |
+| B95 | "the same where the task that made the call has not gone on yet, or has been left before it did": also where the callback was under way | `tests/ffi/callbacks_returned_jump.a68`, `tests/ffi/callbacks_returned_outcome.a68`, `tests/ffi/callbacks_returned_served.a68`, `tests/ffi/callbacks_returned_fin.a68`, `tests/ffi/callbacks_returned_inside.a68`, `tests/ffi/callbacks_returned_sibling.a68`, `tests/ffi/callbacks_returned_thread.a68`, `tests/ffi/callbacks_returned_goes_on.a68`, `tests/ffi/callbacks_returned_under_way.a68`, `tests/ffi/callbacks_out_home.a68`, `tests/ffi/callbacks_out_asked.a68`, `tests/ffi/callbacks_out_nested.a68`, `tests/ffi/sessions/callbacks_returned_left.in` | `check-ffi` | ref aot jit opt workers |
 | B8 | "one that C calls from another constituent, from another task's call or on a worker, which ends the process with the same diagnostic" | `tests/ffi/callbacks_other_fiber.a68`, `tests/ffi/callbacks_other_task.a68`, `tests/ffi/callbacks_other_worker.a68` | `check-ffi` | ref aot jit opt workers |
 
 ## Durable trampolines

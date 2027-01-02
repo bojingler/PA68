@@ -1,0 +1,12 @@
+COMMENT A constituent's function has called its routine, and the constituent has come back for it and not begun it yet, when its sibling calls through the same pointer: the
+  function is out, and the diagnostic is that of another task's call, not of one that has returned (callbacks_returned_sibling).  The
+  compiled engines: the reference engine's functions call on threads of their own COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC (Handler, INT) INT keeps = NEST BLOCKING C "ffitest_home_keeps"; PROC (INT) INT seen = NEST C "ffitest_home_seen", kept = NEST C "ffitest_call_kept";
+  PROC (INT, INT) INT set = NEST C "ffitest_beside_set", until = NEST C "ffitest_beside_until";
+  PROC returned = VOID: BEGIN VOID (until (5, 60000)); VOID (set (4, 1)); IF seen (60000) = 0 THEN print (("it was not seen", newline)) FI END;   { (it returns, and its task has not gone on) }
+  PROC (Handler) INT calls = NEST BLOCKING C "ffitest_home_calls";
+  PAR (VOID (calls ((INT j) INT: BEGIN print (("not here", newline)); j END)), BEGIN VOID (until (5, 60000)); IF seen (60000) = 0 THEN print (("it was not seen", newline)) FI; print (("it has called", newline)); VOID (kept (3)); print (("nor here", newline)) END)
+END

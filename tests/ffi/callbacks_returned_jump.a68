@@ -1,0 +1,18 @@
+COMMENT A constituent's function that keeps its routine has returned, and the constituent has not gone on yet, when its sibling jumps out of the clause
+  (spec/foreign_interface.md 4.4): with the constituent goes the trampoline of its call.  A later call through the kept pointer is the
+  diagnostic, and the routine does not run over a row that is gone.  Every engine COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC (Handler, INT) INT keeps = NEST BLOCKING C "ffitest_home_keeps"; PROC (INT) INT seen = NEST C "ffitest_home_seen", kept = NEST C "ffitest_call_kept";
+  PROC (INT, INT) INT set = NEST C "ffitest_beside_set", until = NEST C "ffitest_beside_until";
+  PROC returned = VOID: BEGIN VOID (until (5, 60000)); VOID (set (4, 1)); IF seen (60000) = 0 THEN print (("it was not seen", newline)) FI END;   { (it returns, and its task has not gone on) }
+  PROC leaves = VOID:
+    BEGIN [1 : 100] INT mine; FOR i TO 100 DO mine[i] := 1 OD;
+      PAR (VOID (keeps ((INT j) INT: BEGIN print (("not here", newline)); mine[j] := 9; j END, 4)), BEGIN returned; GOTO out END);
+      print (("nor here", newline)) EXIT
+      out: SKIP
+    END;
+  leaves; print (("behind the clause", newline));
+  VOID (kept (3)); print (("nor here", newline))
+END

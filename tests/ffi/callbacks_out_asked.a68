@@ -1,0 +1,16 @@
+COMMENT Behind a jump to fin a function of a constituent that was left calls a routine of a module that is not revoked yet, which is halted (spec/foreign_interface.md 4.5).
+  The postlude calls through the same pointer: the function is out, and the diagnostic is that of another task's call.  The compiled engines: the
+  reference engine cannot halt there COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC (Handler, INT) INT keeps = NEST BLOCKING C "ffitest_home_keeps"; PROC (INT) INT seen = NEST C "ffitest_home_seen", kept = NEST C "ffitest_call_kept";
+  PROC (INT, INT) INT set = NEST C "ffitest_beside_set", until = NEST C "ffitest_beside_until";
+  PROC returned = VOID: BEGIN VOID (until (5, 60000)); VOID (set (4, 1)); IF seen (60000) = 0 THEN print (("it was not seen", newline)) FI END;   { (it returns, and its task has not gone on) }
+  MODULE Ends =
+    DEF SEMA go = LEVEL 0; PROC (INT, INT) INT set = NEST C "ffitest_beside_set"; PROC (INT) INT get = NEST C "ffitest_beside_get", nap = NEST BLOCKING C "ffitest_beside_nap", kept = NEST C "ffitest_call_kept";
+        PUB PROC own = (INT j) INT: BEGIN print (("it is called", newline)); VOID (set (7, 1)); DOWN go; j END; SKIP
+    POSTLUDE VOID (set (4, 1)); WHILE get (7) = 0 DO VOID (nap (1000)) OD; VOID (kept (3)); print (("not here", newline)) FED;
+  PROC (Handler, INT) INT waits = NEST BLOCKING C "ffitest_home_waits";
+  ACCESS Ends PAR (VOID (waits (own, 4)), BEGIN VOID (until (5, 60000)); GOTO fin END)
+END

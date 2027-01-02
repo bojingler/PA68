@@ -1,0 +1,15 @@
+COMMENT A function is out, and a callback of it has called another, which has returned while the program's thread serves the callback of a third thread.  That one calls
+  through the pointer of the first: it is of a call that is out, and the diagnostic is that of another task's call (spec/foreign_interface.md
+  4.4).  Every engine COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC (Handler, INT) INT keeps = NEST BLOCKING C "ffitest_home_keeps"; PROC (INT) INT seen = NEST C "ffitest_home_seen", kept = NEST C "ffitest_call_kept";
+  PROC (INT, INT) INT set = NEST C "ffitest_beside_set", until = NEST C "ffitest_beside_until";
+  PROC returned = VOID: BEGIN VOID (until (5, 60000)); VOID (set (4, 1)); IF seen (60000) = 0 THEN print (("it was not seen", newline)) FI END;   { (it returns, and its task has not gone on) }
+  PROC (Handler) INT nested = NEST BLOCKING C "ffitest_home_nested"; PROC (INT) INT returns = NEST BLOCKING C "ffitest_home_returns", rest = NEST C "ffitest_home_rest";
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback"; PROC (FOREIGN) INT second = NEST C "ffitest_home_second";
+  VOID (second (durable ((INT k) INT: BEGIN VOID (set (4, 1)); print (("the inner one has returned: ", whole (seen (60000), 0), newline)); VOID (kept (3)); print (("not here", newline)); k END)));
+  VOID (nested ((INT k) INT: BEGIN VOID (set (8, 1)); VOID (rest (60000)); VOID (returns (4)); print (("nor here", newline)); k END));   { (the thread's call waits when the inner function begins) }
+  print (("nor here", newline))
+END

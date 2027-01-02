@@ -1,0 +1,13 @@
+COMMENT As callbacks_returned_jump, where the sibling jumps to fin, and the routine is one of a module that is not revoked yet: it would run there (spec/foreign_interface.md
+  4.5), but the call that it was given to has returned.  Every engine COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  MODULE Ends =
+    DEF PROC (INT) INT kept = NEST C "ffitest_call_kept"; PUB PROC own = (INT j) INT: BEGIN print (("not here", newline)); j END; SKIP
+    POSTLUDE VOID (kept (3)); print (("nor here", newline)) FED;
+  PROC (Handler, INT) INT keeps = NEST BLOCKING C "ffitest_home_keeps"; PROC (INT) INT seen = NEST C "ffitest_home_seen";
+  PROC (INT, INT) INT set = NEST C "ffitest_beside_set", until = NEST C "ffitest_beside_until";
+  PROC returned = VOID: BEGIN VOID (until (5, 60000)); VOID (set (4, 1)); IF seen (60000) = 0 THEN print (("it was not seen", newline)) FI END;   { (it returns, and its task has not gone on) }
+  ACCESS Ends PAR (VOID (keeps (own, 4)), BEGIN returned; GOTO fin END)
+END

@@ -1,0 +1,11 @@
+COMMENT As callbacks_returned_sibling, where the call was made inside a callback of another function: that one is out, and the call in question has returned.  The compiled
+  engines: the reference engine makes such a call in place COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC (Handler, INT) INT keeps = NEST BLOCKING C "ffitest_home_keeps"; PROC (INT) INT seen = NEST C "ffitest_home_seen", kept = NEST C "ffitest_call_kept";
+  PROC (INT, INT) INT set = NEST C "ffitest_beside_set", until = NEST C "ffitest_beside_until";
+  PROC returned = VOID: BEGIN VOID (until (5, 60000)); VOID (set (4, 1)); IF seen (60000) = 0 THEN print (("it was not seen", newline)) FI END;   { (it returns, and its task has not gone on) }
+  PROC (Handler, INT, INT, INT) INT here = NEST C "ffitest_beside_here";
+  PAR (VOID (here ((INT k) INT: (VOID (keeps ((INT j) INT: BEGIN print (("not here", newline)); j END, 4)); k), 1, 0, 3)), BEGIN returned; print (("it has returned", newline)); VOID (kept (3)); print (("nor here", newline)) END)
+END

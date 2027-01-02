@@ -1,0 +1,13 @@
+PR link "pa68ffitest" PR
+COMMENT An input fails when a function that keeps the pointer it was given has returned, and the input has not gone on behind it.  A later input calls through that
+  pointer: the trampoline has ended with the call, and the routine does not run over the row of an input that is gone (spec/foreign_interface.md 4.4) COMMENT
+MODE Handler = PROC (INT) INT
+PROC durable = (Handler h) FOREIGN: NEST PA68 "callback"
+PROC (FOREIGN, INT, INT, INT) INT start = NEST C "ffitest_home_start"
+PROC (Handler, INT) INT keeps = NEST BLOCKING C "ffitest_home_keeps"
+PROC (INT) INT kept = NEST C "ffitest_call_kept", seen = NEST C "ffitest_home_seen"
+PROC (INT, INT) INT set = NEST C "ffitest_beside_set"
+BEGIN [1 : 100] INT mine; FOR i TO 100 DO mine[i] := 1 OD; VOID (start (durable ((INT k) INT: (VOID (set (4, 1)); print (("returned: ", whole (seen (60000), 0), newline)); k OVER (k - k))), 1, 5, 6)); VOID (keeps ((INT j) INT: BEGIN print (("not here", newline)); mine[j] := 9; j END, 4)); print (("not here", newline)) END
+print (("the next input", newline))
+kept (3)
+print (("not here", newline))

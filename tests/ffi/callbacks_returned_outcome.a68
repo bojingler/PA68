@@ -1,0 +1,20 @@
+COMMENT As callbacks_returned_jump, where an earlier callback of the call has jumped out: that jump waited for the return of the function, which has come, and the sibling's jump is
+  done first.  Neither the constituent nor its jump goes on, and its trampoline ends all the same.  Every engine COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC (Handler, INT) INT keeps = NEST BLOCKING C "ffitest_home_keeps"; PROC (INT) INT seen = NEST C "ffitest_home_seen", kept = NEST C "ffitest_call_kept";
+  PROC (INT, INT) INT set = NEST C "ffitest_beside_set", until = NEST C "ffitest_beside_until";
+  PROC returned = VOID: BEGIN VOID (until (5, 60000)); VOID (set (4, 1)); IF seen (60000) = 0 THEN print (("it was not seen", newline)) FI END;   { (it returns, and its task has not gone on) }
+  PROC (INT) INT get = NEST C "ffitest_beside_get", nap = NEST BLOCKING C "ffitest_beside_nap"; PROC begun = VOID: WHILE get (5) = 0 DO VOID (nap (1000)) OD;
+  PROC (Handler, INT) INT first = NEST BLOCKING C "ffitest_home_first";
+  PROC leaves = VOID:
+    BEGIN [1 : 100] INT mine; FOR i TO 100 DO mine[i] := 1 OD;
+      PAR (VOID (first ((INT j) INT: BEGIN IF j = 1 THEN GOTO away FI; print (("not here", newline)); mine[j] := 9; j END, 4)), BEGIN begun; returned; GOTO out END);
+      print (("nor here", newline)) EXIT
+      away: print (("nor here", newline)) EXIT
+      out: SKIP
+    END;
+  leaves; print (("behind the clause", newline));
+  VOID (kept (3)); print (("nor here", newline))
+END
