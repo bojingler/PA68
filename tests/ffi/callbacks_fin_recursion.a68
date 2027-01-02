@@ -1,0 +1,16 @@
+COMMENT Modules of one text are invoked in ranges of a recursion, each with another one around it (spec/foreign_interface.md 4.5).  Behind a jump to fin every postlude
+  calls the durable routine that each level has made, which needs a variable of that level's range.  It runs while a module of its text waits that stands in that range or in
+  one further in.  Every engine COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT; PROC durable = (Handler h) FOREIGN: NEST PA68 "callback"; PROC (FOREIGN, INT, INT, INT) INT here = NEST C "ffitest_beside_here";
+  [1 : 2] FOREIGN kept;
+  PROC says = (STRING which, INT level) VOID: print ((which, whole (level, 0), ": ", whole (here (kept[1], 1, 0, 9), 0), " ", whole (here (kept[2], 1, 0, 9), 0), newline));
+  PROC deeper = (INT level) VOID:
+    BEGIN INT mine := 10 * level;
+          MODULE Between = DEF SKIP POSTLUDE says ("between ", level) FED,
+            Turn = DEF kept[level] := durable ((INT k) INT: mine + k); SKIP POSTLUDE says ("turn ", level) FED;
+          ACCESS Between ACCESS Turn (level = 2 | GOTO fin | deeper (level + 1))
+    END;
+  deeper (1)
+END

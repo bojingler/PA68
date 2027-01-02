@@ -1,0 +1,6 @@
+COMMENT the one packet that makes trampolines COMMENT
+PR link "sepcb" PR
+MODULE SEPCALLS =
+DEF PUB MODE Handler = PROC (INT) INT; PROC made = (Handler h) FOREIGN: NEST PA68 "callback";
+    PUB PROC durable = (Handler h) FOREIGN: BEGIN FOREIGN f = made (h); f END; PUB PROC (FOREIGN, INT) INT call = NEST C "sepcb_call"; SKIP
+FED

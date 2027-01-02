@@ -1,0 +1,27 @@
+the postlude of Inner
+nothing: 1 2 3
+Inner: 11 12 13
+Outer: 101 102 103
+the program: 1001 1002 1003
+all: 1111 1112 1113
+values of its own: 51 52 53
+Plain, over its own: 6 7
+Plain, over the program: 1001 1002
+Plain, a range of its routine: 0 0
+Outer, a range of its routine: 0 0
+the program: 0 0
+the program, over nothing: 0 0
+the standard environment: 3.00
+the postlude of Outer
+nothing: 2 4 6
+Outer: 101 102 103
+the program: 1001 1002 1003
+Inner, over nothing: 0 0
+Inner, over Outer: 0 0
+Plain, over its own: 6 7
+Plain, over the program: 1001 1002
+Plain, a range of its routine: 0 0
+Outer, a range of its routine: 0 0
+the program: 0 0
+the program, over nothing: 0 0
+the standard environment: 3.00

@@ -1,0 +1,3 @@
+COMMENT (X297) an event routine over a block of a module's prelude: the block has ended when the program makes the file call it, F-scope (D74) COMMENT
+ACCESS Evkeeper
+BEGIN put (g, "ghijkl"); print (("not here", new_line)) END

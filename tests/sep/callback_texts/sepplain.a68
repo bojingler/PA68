@@ -1,0 +1,5 @@
+COMMENT A packet that knows nothing of trampolines, whose object has to tell its routines' text all the same: the program makes one of them COMMENT
+MODULE SEPPLAIN =
+DEF INT calls := 0; PUB PROC plain = (INT k) INT: (calls +:= 1; 1000 * calls + k); SKIP
+POSTLUDE print (("the other packet: ", whole (calls, 0), " calls", newline))
+FED

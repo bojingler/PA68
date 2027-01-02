@@ -1609,6 +1609,28 @@ The tests for them shall also include
 - callbacks under way when one jumps to `fin`, and what their threads ask for later: each yields its pending value, and a
   postlude waits for the threads.
 
+#### What C calls behind a jump to `fin`
+
+The tests for it shall include
+
+- functions of the program, of a constituent and of a callback that are out at the jump, and that a postlude waits for:
+  what they call in the program's text yields its pending value;
+- a durable routine of a module that is not revoked yet, which runs, whoever calls it, and which halts, fails or jumps to
+  `fin`;
+- such a routine, called by a function at which an outcome waited, or that an ordinary jump had left, which runs too, and
+  whose jump out of itself fails with `F-scope`;
+- a name that C gave a callback that the jump leaves: what was written is there, and nobody writes there later.
+
+#### What such a routine needs
+
+The tests for it shall include
+
+- one that needs a variable of the program around its module, or of the module that holds its own, which runs; one over a
+  range of a routine that the program had called, which yields its pending value;
+- one over a range that had ended before the jump, which fails with `F-scope`;
+- one of a module that has been revoked, and one of the program that needs a variable of the module alone: each yields
+  its pending value.
+
 #### Such callbacks beside parallel clauses
 
 The tests for them shall also include
@@ -1657,6 +1679,17 @@ The tests for callbacks in a session shall include
 - an input that fails while a constituent is halted inside a callback, whose function returns before the failure is
   told;
 - a constituent of a clause in a callback that fails or stops, which ends the input, and the session goes on.
+
+#### Callbacks over the end of an input
+
+The tests for them shall include
+
+- a durable callback over a local of one that is halted, called in a later input and gone on with in another;
+- a callback whose function returns between two inputs, and that fails, stops, would go on over an environ that
+  has ended, or comes to the end of its stack there: the session goes on;
+- one that fails there while others are under way, which are left;
+- a routine of an input, one of a module that waits and one of a module that has been revoked, called by a postlude at the
+  end of the session.
 
 #### Declarations
 
@@ -2673,6 +2706,9 @@ The reference engine runs a callback as a nested run of the calling task.
 
 At a callback's entry and exit it exchanges the storage lent to the calls that are out with C. So the routine reads a
 row that qsort sorts as qsort has it.
+
+A callback that a jump to `fin` leaves has no exit. The exchange is made at the jump, before the thread is answered, and
+the names that C gave the callback are looked at no more.
 
 #### Durable trampolines
 

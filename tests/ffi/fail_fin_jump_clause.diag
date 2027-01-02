@@ -1,0 +1,1 @@
+fail_fin_jump_clause.a68:13:58: error F-scope: a jump to a label of a clause that another constituent of a parallel clause elaborates; the routine at fail_fin_jump_clause.a68:13:49 in task main/PAR@fail_fin_jump_clause.a68:20:10[1]/PAR@fail_fin_jump_clause.a68:13:49[1]

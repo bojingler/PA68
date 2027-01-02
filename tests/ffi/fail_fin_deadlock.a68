@@ -1,0 +1,8 @@
+COMMENT A postlude halts at a DOWN that nothing lifts, while the function of a constituent that the jump to fin has left is out.  When that has returned nothing can come
+  any more: the deadlock is told, once, and names the postlude alone (spec/foreign_interface.md 12.6).  Every engine COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PROC (INT) INT nap = NEST BLOCKING C "ffitest_beside_nap"; SEMA never = LEVEL 0, nor = LEVEL 0;
+  MODULE Halts = DEF SKIP POSTLUDE print (("the postlude", newline)); DOWN nor; print (("not here", newline)) FED;
+  ACCESS Halts PAR (VOID (nap (50000)), DOWN never, BEGIN VOID (nap (1000)); GOTO fin END)
+END

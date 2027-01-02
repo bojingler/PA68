@@ -1,0 +1,20 @@
+COMMENT Ten threads have called when the program looks, and it jumps to fin while most of them have not begun: it has its turn between them (spec/foreign_interface.md
+  4.5).  The durable routine of a module that is not revoked yet runs for each, before the jump or behind it.  Those of the program that have
+  not begun yield the pending value.  Every engine COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT; PROC durable = (Handler h) FOREIGN: NEST PA68 "callback";
+  PROC (INT) INT get = NEST C "ffitest_beside_get"; PROC (INT, INT) INT until = NEST BLOCKING C "ffitest_beside_until"; PROC (FOREIGN, INT, INT) INT start = NEST C "ffitest_beside_start_tells";
+  MODULE Ends =
+    DEF INT calls := 0; PUB INT behind := 0; PUB BOOL revoked := FALSE; PUB FOREIGN own = durable ((INT k) INT: (calls +:= 1; 10 * k)); SKIP
+    POSTLUDE revoked := TRUE; print (("the postlude", newline)); FOR k TO 10 DO VOID (until (k, 60000)) OD;
+      FOR k BY 2 TO 9 DO print ((whole (get (k), 0), " ")) OD; print ((whole (calls, 0), " calls; of the program behind the jump: ", whole (behind, 0), newline))
+    FED;
+  ACCESS Ends
+  BEGIN
+    FOREIGN mine = durable ((INT k) INT: BEGIN IF revoked THEN behind +:= 1 FI; k END);
+    INT a = start (own, 1, 1), b = start (mine, 2, 2), c = start (own, 3, 3), d = start (mine, 4, 4), e = start (own, 5, 5), f = start (mine, 6, 6),
+        g = start (own, 7, 7), h = start (mine, 8, 8), i = start (own, 9, 9), j = start (mine, 10, 10);   { (nothing is allocated between them: the program looks behind all ten) }
+    GOTO fin
+  END
+END

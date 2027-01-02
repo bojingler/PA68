@@ -1,0 +1,16 @@
+COMMENT Behind a jump to fin a function of a constituent that was left calls the routine of a module that is not revoked yet, and that routine fails
+  (spec/foreign_interface.md 4.5, 5.6): nobody goes on behind that function, and the failure is the program's.  Every engine COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODULE Ends =
+    DEF PUB MODE Handler = PROC (INT) INT; PROC durable = (Handler h) FOREIGN: NEST PA68 "callback";
+        PROC (INT, INT) INT set = NEST C "ffitest_beside_set", until = NEST BLOCKING C "ffitest_beside_until";
+        PUB FOREIGN fails = durable ((INT k) INT: k OVER (k - 5)); SKIP
+    POSTLUDE print (("the postlude", newline)); VOID (set (1, 1)); VOID (until (2, 60000)); VOID (until (3, 60000)); print (("not here", newline))
+    FED;
+  ACCESS Ends
+  BEGIN
+    PROC (FOREIGN, INT, INT, INT) INT tells = NEST BLOCKING C "ffitest_beside_tells";
+    PAR (BEGIN VOID (tells (fails, 5, 1, 2)); print (("nor here", newline)) END, GOTO fin)
+  END
+END

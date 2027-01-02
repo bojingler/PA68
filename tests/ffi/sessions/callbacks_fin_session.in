@@ -1,0 +1,6 @@
+COMMENT The end of the standard input revokes the modules that the session has elaborated (doc/repl.md).  The postlude has a thread call two durable routines: one
+  of its module, and one of an input behind it, over a variable of another input.  Both run, for what a session has declared stays to its end
+  (spec/foreign_interface.md 4.5) COMMENT
+ACCESS Finpacket (print (("before: ", whole (seen, 0), newline)))
+INT mine := 40
+ACCESS Finpacket (program := durable ((INT k) INT: (mine +:= k; seen := mine; k)))

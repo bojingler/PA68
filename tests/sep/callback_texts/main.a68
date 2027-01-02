@@ -1,0 +1,10 @@
+COMMENT (the program makes none either, and has a module of its own) COMMENT
+ACCESS SEPCALLS, SEPPLAIN, SEPWAITS
+BEGIN
+  MODULE Mine =
+    DEF INT calls := 0; PUB FOREIGN mine = durable ((INT k) INT: (calls +:= 1; 100 * calls + k)); PUB REF FOREIGN program = HEAP FOREIGN; SKIP
+    POSTLUDE print (("of the module in the program: ", whole (call (mine, 4), 0), newline)); print (("of the program: ", whole (call (program, 5), 0), newline))
+    FED;
+  given := durable (own); other := durable (plain);
+  ACCESS Mine BEGIN program := durable ((INT k) INT: k); GOTO fin END
+END

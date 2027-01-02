@@ -1,0 +1,17 @@
+COMMENT The module is declared in the range of a loop's turn, and a durable callback of the first turn is over a variable of that range, which has ended in
+  the ordinary way.  Behind a jump to fin in the second turn, where a module of the same text waits, C calls it: F-scope, as anywhere (spec/foreign_interface.md
+  4.4, 4.5).  The second turn's own runs.  Every engine COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT; PROC durable = (Handler h) FOREIGN: NEST PA68 "callback"; PROC (FOREIGN, INT, INT, INT) INT here = NEST C "ffitest_beside_here";
+  [1 : 2] FOREIGN kept;
+  FOR turn TO 2 DO
+    INT mine := 10 * turn;
+    MODULE Turn =
+      DEF kept[turn] := durable ((INT k) INT: mine + k); SKIP
+      POSTLUDE print (("the second turn: ", whole (here (kept[2], 1, 0, 9), 0), newline)); print (("not here: ", whole (here (kept[1], 1, 0, 9), 0), newline))
+      FED;
+    ACCESS Turn (turn = 2 | GOTO fin | GOTO next);
+    next: SKIP
+  OD
+END

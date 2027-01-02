@@ -1,0 +1,42 @@
+COMMENT Behind a jump to fin a routine in the text of a module that is not revoked yet runs also where it needs what stands around the module (spec/foreign_interface.md
+  4.5): a variable of the program, or one of the module that holds this one.  The modules are declared in the program's range, one in the other.
+  Each routine is called by a thread and in place through a durable trampoline, and in place through a call's.  When the inner module has been
+  revoked its routines yield the pending value, those of the outer one run.  So do those of a module without a postlude, but not one over a range of a
+  routine that the program had called, which has ended with it.  A routine of the standard environment runs, one of the program never.  Every engine COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT, Curve = PROC (REAL) REAL;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback"; PROC durable_real = (Curve h) FOREIGN: NEST PA68 "callback";
+  PROC (FOREIGN, INT, INT) INT on_thread = NEST BLOCKING C "ffitest_beside_on_thread"; PROC (FOREIGN, INT, INT, INT) INT here = NEST C "ffitest_beside_here";
+  PROC (Handler, INT, INT, INT) INT call = NEST C "ffitest_beside_here"; PROC (FOREIGN, REAL) REAL real_here = NEST C "ffitest_beside_real";
+  INT around := 1000; [1 : 9] FOREIGN kept;
+  PROC ask = (STRING what, FOREIGN f) VOID: print ((what, ": ", whole (on_thread (f, 1, 0), 0), " ", whole (here (f, 2, 0, 9), 0), newline));
+  PROC both = (STRING what, FOREIGN f, Handler h) VOID: print ((what, ": ", whole (on_thread (f, 1, 0), 0), " ", whole (here (f, 2, 0, 9), 0), " ", whole (call (h, 3, 0, 9), 0), newline));
+  PROC others = VOID:
+    BEGIN ask ("Plain, over its own", kept[1]); ask ("Plain, over the program", kept[2]); ask ("Plain, a range of its routine", kept[3]); ask ("Outer, a range of its routine", kept[4]);
+          ask ("the program", kept[5]); ask ("the program, over nothing", kept[6]); print (("the standard environment: ", fixed (real_here (kept[7], 9.0), 0, 2), newline))
+    END;
+  MODULE Plain =
+    DEF INT plain := 5; kept[1] := durable ((INT k) INT: plain + k); kept[2] := durable ((INT k) INT: around + k);
+        PUB PROC with = (PROC VOID body) VOID: BEGIN INT mine := 7; kept[3] := durable ((INT k) INT: mine + k); body END; SKIP
+    FED,
+    Outer =
+    DEF INT outer := 100; PROC nothing = (INT k) INT: 2 * k, of_outer = (INT k) INT: outer + k, of_program = (INT k) INT: around + k;
+        FOREIGN f_nothing = durable (nothing), f_outer = durable (of_outer), f_program = durable (of_program);
+        PUB PROC within = (PROC VOID body) VOID: BEGIN INT mine := 8; kept[4] := durable ((INT k) INT: mine + k); body END;
+        PUB MODULE Inner =
+          DEF INT inner := 10; PROC nothing = (INT k) INT: k, of_inner = (INT k) INT: inner + k, over_outer = (INT k) INT: outer + k, of_program = (INT k) INT: around + k,
+                of_all = (INT k) INT: around + outer + inner + k;
+              INT fifty = 50; PURE PROC frozen = (INT k) INT: fifty + k; FOREIGN f_frozen = durable (frozen);
+              FOREIGN f_nothing = durable (nothing), f_inner = durable (of_inner), f_outer = durable (over_outer), f_program = durable (of_program), f_all = durable (of_all);
+              kept[8] := f_nothing; kept[9] := f_outer; SKIP
+          POSTLUDE print (("the postlude of Inner", newline)); both ("nothing", f_nothing, nothing); both ("Inner", f_inner, of_inner); both ("Outer", f_outer, over_outer);
+            both ("the program", f_program, of_program); both ("all", f_all, of_all); both ("values of its own", f_frozen, frozen); others
+          FED;
+        SKIP
+    POSTLUDE print (("the postlude of Outer", newline)); both ("nothing", f_nothing, nothing); both ("Outer", f_outer, of_outer); both ("the program", f_program, of_program);
+      ask ("Inner, over nothing", kept[8]); ask ("Inner, over Outer", kept[9]); others
+    FED;
+  kept[5] := durable ((INT k) INT: around + k); kept[6] := durable ((INT k) INT: k); kept[7] := durable_real (sqrt);
+  ACCESS Plain (with (VOID: ACCESS Outer (within (VOID: ACCESS Inner (GOTO fin)))))
+END

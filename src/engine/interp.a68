@@ -332,6 +332,7 @@ DEF
       constituents of parallel clauses only the revoking one and those made since run (can_run, deadlock) COMMENT
     BOOL revoking := FALSE; INT revoke_age := 0, revoke_count := 0; REF Task revoker := NIL;
     REF [] REF Frame revoke_kept := HEAP [1 : 4] REF Frame;
+    REF [] INT revoke_texts := HEAP [1 : 4] INT, revoke_ages := HEAP [1 : 4] INT;   # (X297) the frames' ages, and the nodes of these postludes, by which a routine's text finds its module (text_lives) #
     PROC revoke_spares = (REF Frame f, INT age) BOOL:   # an environ of that frame and age lives on through a revocation #
       IF NOT revoking OR age > revoke_age THEN TRUE
       ELSE BOOL kept := FALSE; FOR k TO revoke_count WHILE NOT kept DO kept := revoke_kept[k] IS f OD; kept
@@ -1025,8 +1026,9 @@ DEF
             INT cur := base + 1;
             WHILE state OF root = ts_running AND nfibers > base DO
               left_home (base); INT n = nfibers - base; INT found := 0;
+              # a function that is out may end the halt: asked before the look for one that can run, for it may return between the two #
+              BOOL out := FALSE; FOR k FROM base + 1 TO nfibers DO INT s = state OF fibers[k]; IF s = ts_cancelled OR (s = ts_calling | NOT call_returned (fibers[k]) | FALSE) THEN out := TRUE FI OD;
               FOR k FROM 0 TO n - 1 WHILE found = 0 DO INT q = base + 1 + (cur - base - 1 + k) MOD n; IF can_run (fibers[q]) THEN found := q FI OD;
-              BOOL out := FALSE; FOR k FROM base + 1 TO nfibers DO INT s = state OF fibers[k]; IF s = ts_calling OR s = ts_cancelled THEN out := TRUE FI OD;
               IF found = 0 AND out THEN foreign_wait; serve_now (root)   # (F6b-2) no constituent can run and calls are out: until a function has returned; (X215d) or a callback comes #
               ELIF found = 0 AND path OF root = "callback" THEN stands_in_callback (root, base); end_below (root, base)
               ELIF found = 0 AND (ndurable > 0 OR foreign_requests) THEN foreign_wait_request; serve_now (root)   # (X215d, D120) a durable trampoline lives: a callback may UP a semaphore #
@@ -1706,7 +1708,7 @@ DEF
     PROC witness_lives = (REF Task task, REF Act act, INT k) BOOL:
       BEGIN Value r := EMPTY; BOOL set := FALSE; REF [] Value args = HEAP [1 : 3] Value;
             args[1] := cb_routine[k]; args[2] := cb_wbase[k]; args[3] := cb_wstore[k];
-            hole_event_base (task, act, 0, args, 0, 0, 0, 0, 3, FALSE, args[1], args[2], r, set);
+            hole_event_base (task, act, 0, args, 0, 0, 0, 0, ((revoking | text_lives (k) | FALSE) | 5 | 3), FALSE, args[1], args[2], r, set);   # (X297: 5 the witness alone: what a revocation spares of it has been asked) #
             CASE r IN (BOOL alive): alive OUT TRUE ESAC
       END;
     # (X215c) release callback: the FOREIGN value names a durable trampoline that lives, which ends #
@@ -1725,32 +1727,92 @@ DEF
     REF Task serving_task := NIL;
     # (X271) every task that serves such requests now, the outermost first: a request may be served inside a served callback #
     REF [] REF Task servings := HEAP [1 : 8] REF Task; INT nservings := 0;
-    COMMENT (X297) the callbacks that are served now, the outermost first: what each yields, and where C takes it.  A jump to fin in
-      one leaves them all, and those around it wait below it on the C stack: their threads get the pending values where the
-      revocation begins (leave_served), so that a postlude may wait for these threads.  What a thread asks behind that of a
-      routine of the program yields the pending value too, a durable one's included (left_by_fin) COMMENT
-    MODE Asking = STRUCT (INT callback, result, TINT at);
+    COMMENT (X297) the callbacks that are served now, the outermost first: what each yields, where C takes it, and the names that C gave
+      it (names: as note_cell has them).  A jump to fin in one leaves them all, and those around it wait below it on the C stack:
+      their threads get the pending values where the revocation begins (leave_served), so that a postlude may wait for these
+      threads.  What they have written through the names of C's is exchanged first, as at the end of any callback, and nothing
+      of that storage is read or written later: it is the thread's again.  What is asked behind that: left_by_fin COMMENT
+    MODE Asking = STRUCT (INT callback, result, TINT at, INT names, BOOL left);
     REF [] Asking askings := HEAP [1 : 8] Asking; INT nasking := 0;
     PROC now_asking = (INT k, INT rm, TINT res_at) VOID:
       BEGIN IF nasking = UPB askings THEN REF [] Asking bigger = HEAP [1 : 2 * nasking] Asking; FOR q TO nasking DO bigger[q] := askings[q] OD; askings := bigger FI;
-            askings[nasking +:= 1] := (k, rm, res_at)
+            askings[nasking +:= 1] := (k, rm, res_at, 0, FALSE)
+      END;
+    PROC names_gone = (INT cbid) VOID:   # the storage of the names that C gave that callback is no longer there: nobody has it after it, a call that is out neither (forget_away) #
+      BEGIN INT kept := 0, pairs := 0;
+            FOR k TO naway DO
+              IF away_call[k] /= cbid THEN
+                kept +:= 1; away_cell[kept] := away_cell[k]; away_at[kept] := away_at[k]; away_seen[kept] := away_seen[k]; away_kind[kept] := away_kind[k];
+                away_size[kept] := away_size[k]; away_bytes[kept] := away_bytes[k]; away_call[kept] := away_call[k]; away_back[kept] := away_back[k]
+              FI
+            OD;
+            naway := kept;
+            FOR k TO nshares DO IF share_user[k] /= cbid AND share_owner[k] /= cbid THEN pairs +:= 1; share_user[pairs] := share_user[k]; share_owner[pairs] := share_owner[k] FI OD;
+            nshares := pairs
       END;
     PROC leave_served = VOID:
       IF nasking > 0 THEN
-        all_done_out;
-        FOR q TO nasking DO Asking a = askings[q]; VOID (pending_answer (callback OF a, result OF a, at OF a)) OD;
+        all_done_out; objects_to_c;
+        FOR q TO nasking DO
+          Asking a = askings[q];
+          IF NOT left OF a THEN VOID (pending_answer (callback OF a, result OF a, at OF a)); (names OF a /= 0 | names_gone (names OF a)); left OF askings[q] := TRUE FI
+        OD;
         foreign_leave_served
       FI;
     # (the second review's F8) the witness is asked in the task that made the trampoline, not in the serving one (a request served inside
       a served callback); a task of an earlier run of a session, or none, leaves the serving task #
     PROC maker_of = (INT k) REF Task:
       (k <= UPB cb_owner | (cb_owner[k] IS REF Task (NIL) | serving_task | (depth OF cb_owner[k] > 0 | cb_owner[k] | serving_task)) | serving_task);
-    PROC left_by_fin = (INT k) BOOL:
-      IF NOT revoking THEN FALSE
-      ELIF cb_durable[k] THEN REF Task maker = maker_of (k); NOT witness_lives (maker, (stack OF maker)[depth OF maker], k)
-      ELIF k > UPB cb_owner THEN FALSE
-      ELSE REF Task owner = cb_owner[k]; (owner IS REF Task (NIL) | FALSE | NOT runs_now (owner))
-      FI;
+    COMMENT (X297) whose text C calls: behind a jump to fin the text that a routine stands in decides whether a callback that begins runs it, and
+      nothing else, neither who asks nor what the routine needs (rt/c/pa68par.c has the rule and its reasons: text_lives there).
+      A routine in the text of a module that is not revoked yet runs, where its environ has not ended with the program (what is
+      around the module has not), and one of the standard environment; any other yields its pending value.  Asked wherever a callback begins: served_in, started_callback, callback_in COMMENT
+    REF [] INT whose_text := NIL;
+    PROC text_of = (INT k) INT:   # the prelude of the module whose text the routine stands in, as module_texts has it #
+      CASE cb_routine[k] IN
+        (REF Closure cl):
+          BEGIN IF whose_text IS REF [] INT (NIL) THEN whose_text := HEAP [1 : UPB nodes] INT := module_texts (units, nodes, environment_units (units, nodes, symbols)) FI;
+                INT nd = node OF routines[routine OF cl]; (nd >= 1 AND nd <= UPB whose_text | whose_text[nd] | 0)
+          END
+      OUT 0
+      ESAC;
+    # (read in place: a row given to a routine is copied at every call at stage 0) #
+    PROC postlude_of = (INT prelude) INT: (INT p = next OF nodes[prelude]; p = 0 | 0 |: kind OF nodes[p] = nk_omitted | 0 | p);
+    PROC over_module = (INT x, INT prelude) BOOL:   # the routine stands over the frame of that module or what is around it, not over a range of a routine in it #
+      BEGIN INT up = parent OF routines[x]; INT m := 0;
+            FOR y TO UPB routines WHILE m = 0 DO IF node OF routines[y] = prelude THEN m := (kind OF routines[y] = rk_module OR kind OF routines[y] = rk_routine | y | 0) FI OD;
+            WHILE (m = 0 | FALSE | m /= up) DO m := parent OF routines[m] OD;
+            m /= 0
+      END;
+    PROC text_since = (INT k) INT: (cb_durable[k] | SHORTEN int_of (cb_wstore[k]) | CASE cb_routine[k] IN (REF Closure cl): scope OF cl OUT 0 ESAC);   # the age of the environ that the routine needs #
+    PROC around_waits = (INT k) BOOL:   # that environ is the routine's module or around it, and the module waits #
+      BEGIN INT in = text_of (k);
+            IF (in <= 0 | FALSE | CASE cb_routine[k] IN (REF Closure cl): over_module (routine OF cl, in) OUT FALSE ESAC) THEN
+              INT post = postlude_of (in), since = text_since (k); BOOL waits := FALSE;
+              FOR q TO revoke_count WHILE NOT waits DO waits := (post = 0 OR revoke_texts[q] = post) AND since <= revoke_ages[q] OD;
+              waits
+            ELSE FALSE
+            FI
+      END;
+    PROC text_lives = (INT k) BOOL:
+      CASE cb_routine[k] IN
+        (REF Closure cl):
+          BEGIN INT in = text_of (k); BOOL kept := in < 0;
+                IF in > 0 THEN INT post = postlude_of (in); kept := post = 0; FOR q TO revoke_count WHILE NOT kept DO kept := revoke_texts[q] = post OD FI;
+                INT since = text_since (k);
+                IF NOT kept THEN FALSE
+                ELIF since = 0 OR (env OF cl IS REF Frame (NIL)) THEN TRUE
+                ELIF revoke_spares (env OF cl, since) THEN TRUE
+                ELIF modules_own (env OF cl, since) THEN TRUE   # (a module's that is elaborated once: its storage is there to the program's end) #
+                ELIF INT r = routine OF env OF cl; (r < 1 OR r > UPB routines | FALSE | kind OF routines[r] = rk_capture) THEN TRUE   # (a frozen environment: values) #
+                ELSE around_waits (k)
+                FI
+          END
+      OUT TRUE
+      ESAC;
+    PROC left_by_fin = (INT k) BOOL: (revoking | NOT text_lives (k) | FALSE);
+    # whether an outcome waits for the return of a call, or a jump has left the call: its callbacks yield their pending values.  A jump to fin that leaves its task gives that up: behind it the text alone decides #
+    PROC outcome_waits = (REF PendingCall p) BOOL: (held OF p = 0 | FALSE | runs_now (task OF p));
     PROC served_in = (TINT id, TINT block) TINT:
       IF serving_task IS REF Task (NIL) THEN tint_of (LENG 1)
       ELIF INT k = SHORTEN long_of_tint (id); (k < 1 OR k > ncbs | TRUE | NOT cb_live[k] AND NOT cb_kept[k]) THEN tint_of (LENG 1)
@@ -1761,8 +1823,8 @@ DEF
            state OF serving_task /= ts_running AND state OF serving_task /= ts_calling THEN
         pending_answer (k, rm, res_at)   # (the program has failed meanwhile: the rest yield their pending values, F4) #
       ELIF left_by_fin (k) THEN pending_answer (k, rm, res_at)
-      ELIF (cb_durable[k] OR k > UPB cb_owner | FALSE |: INT p = pending_of (cb_owner[k]); p > 0
-            | INT h = held OF pendings[p]; h = 4 OR h /= 0 AND int_of (cb_wbase[k]) = LENG depth OF pendings[p] | FALSE) THEN
+      ELIF (cb_durable[k] OR k > UPB cb_owner | FALSE |: INT p = pending_of (cb_owner[k]); (p > 0 | outcome_waits (pendings[p]) | FALSE)
+            | held OF pendings[p] = 4 OR int_of (cb_wbase[k]) = LENG depth OF pendings[p] | FALSE) THEN
         pending_answer (k, rm, res_at)   # (X297) a call's trampoline whose task has been left, or waits with an outcome for the call's return (spec 5.6) #
       ELSE
         CASE cb_routine[k] IN
@@ -1780,7 +1842,7 @@ DEF
                     IF i <= UPB slots OF frame THEN (slots OF frame)[i] := v FI
                   OD;
                   TINT answer := tint_of (LENG 1);
-                  REF Task maker = maker_of (k); now_asking (k, rm, res_at);
+                  REF Task maker = maker_of (k); now_asking (k, rm, res_at); names OF askings[nasking] := cbid;
                   IF (cb_durable[k] | NOT witness_lives (maker, (stack OF maker)[depth OF maker], k) | FALSE) THEN
                     fail (task, "scope", cb_node[k], "a durable callback is called after the environ of its routine has ended")
                   ELSE
@@ -1806,23 +1868,32 @@ DEF
     COMMENT (X215d) a callback that a call that is out made on its own thread (a function marked BLOCKING): it runs in the task
       that made the call (which waits for the call), as a nested run as callback_in has it; a jump out of it and a failure in
       it wait in the call's record for its return (D120), and every later callback of the call yields its pending value COMMENT
+    BOOL names_noted := TRUE;   # (X297) the names that C gives the routine that started_callback runs are noted with its asking (callback_in) #
     PROC started_callback = (INT call, INT k, TINT block) TINT:
       BEGIN INT q := 0; FOR i TO npending WHILE q = 0 DO IF handle OF pendings[i] = call THEN q := i FI OD;
             INT cm = canonical_of (cb_mode_now (k)); INT np = arity (t, cm) - 1; INT rm = child (t, cm, np + 1); TINT h = cb_handle[k];
             TINT res_at = foreign_offset (block, foreign_cb_offset (h, 0));
             PROC pending = TINT: pending_answer (k, rm, res_at);
             IF q = 0 THEN pending
-            ELIF REF PendingCall p = pendings[q]; held OF p /= 0 OR finished THEN pending
+            ELIF REF PendingCall p = pendings[q]; (outcome_waits (p) | TRUE | finished) THEN pending
+            ELIF left_by_fin (k) THEN pending
             ELSE REF Task task = task OF p; INT floor = depth OF task;
                  IF ncb_calls = UPB cb_calls THEN REF [] CbCall bigger = HEAP [1 : 2 * UPB cb_calls] CbCall; FOR i TO ncb_calls DO bigger[i] := cb_calls[i] OD; cb_calls := bigger FI;
                  cb_calls[ncb_calls +:= 1] := (task, floor, 0, NIL, 0, 0, EMPTY);
-                 state OF task := ts_running; now_asking (k, rm, res_at);
+                 held OF p := 0;   # (an outcome that waited here has been given up: outcome_waits) #
+                 state OF task := ts_running; now_asking (k, rm, res_at); names_noted := FALSE;
                  TINT answer = callback_in (tint_of (LENG k), block);   # (on the record just made: its task, its floor) #
-                 nasking -:= 1;
                  CbCall out = cb_calls[ncb_calls]; ncb_calls -:= 1;
                  IF held OF out = 1 THEN held OF p := 1; frame OF p := frame OF out; label OF p := label OF out; up OF p := up OF out FI;
                  IF held OF out = 3 THEN held OF p := 3; action OF p := action OF out FI;   # (the first review's F9: fin behind the return) #
                  IF state OF task = ts_failed THEN held OF p := 2; failure OF p := failure OF task FI;
+                 IF NOT runs_now (task) THEN   # (X297) the routine of a module, which a function calls that the jump to fin has left: nobody goes on behind that function, and the outcome is the program's at once #
+                   INT h = held OF p; held OF p := 0;   # (and the call keeps none: a postlude may have the same function ask again) #
+                   IF h = 2 THEN failure OF serving_task := failure OF task; state OF serving_task := ts_failed
+                   ELIF h = 3 THEN CASE action OF p IN (REF Closure ac): settled (new_task (routine OF ac, NIL, HEAP [1 : 0] Value, NIL, "callback"), action OF p) OUT SKIP ESAC
+                   FI
+                 FI;
+                 nasking -:= 1;   # (behind that: a jump to fin there leaves this callback too, and its function goes on first) #
                  IF finished THEN   # (X297) a stop there is the program's: nothing goes on behind the call, in the task that made it or in the one that serves #
                    state OF task := state OF serving_task := ts_done; depth OF task := depth OF serving_task := 0
                  ELSE state OF task := ts_calling; depth OF task := floor
@@ -1894,6 +1965,7 @@ DEF
            TINT res_at = foreign_offset (block, foreign_cb_offset (h, 0));
            PROC pending = TINT: pending_answer (k, rm, res_at);
            IF held OF top /= 0 OR state OF task /= ts_running OR finished THEN pending
+           ELIF (revoking | user_side (task) AND left_by_fin (k) | FALSE) THEN pending   # (X297: whose text C calls) #
            ELIF base OF task + depth OF task >= call_depth THEN exhausted (task); pending
            ELIF (cb_durable[k] | NOT witness_lives (task, (stack OF task)[depth OF task], k) | FALSE) THEN   # (X215c, D74's rule) #
              fail (task, "scope", cb_node[k], "a durable callback is called after the environ of its routine has ended"); pending
@@ -1901,7 +1973,7 @@ DEF
              fail (task, "implementation", cb_node[k], "a durable callback whose routine is not pure is called back inside a task"); pending
            ELSE
              objects_from_c;   # what C has done to the storage lent to the calls that are out #
-             INT cbid = names_id;
+             INT cbid = names_id; IF NOT names_noted THEN names_noted := TRUE; names OF askings[nasking] := cbid FI;
              CASE cb_routine[k] IN
                (REF Closure cl):
                  BEGIN INT r = routine OF cl; REF Frame frame = frame_for (r, env OF cl);
@@ -4088,17 +4160,20 @@ DEF
             OD;
             found
       END;
+    # (X297) whether an environ is that of a module in static storage, not a range of its prelude: it lives on behind the activation that elaborated the prelude #
+    PROC modules_own = (REF Frame f, INT age) BOOL:
+      (INT r = routine OF f; r < 1 OR r > UPB routines | FALSE |: kind OF routines[r] = rk_module | (module_frame[r] IS f) AND env OF f = age | FALSE);
     PROC hole_event_base = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       CASE a1 IN
         (REF Closure cl):
           IF variant = 4 THEN   # (the review of X213) same routine: the same text over the same frame (a primal copy has another scope) #
             r := CASE a2 IN (REF Closure other): (REF Frame e1 = env OF cl, e2 = env OF other; routine OF cl = routine OF other AND (e1 IS e2)) OUT FALSE ESAC
-          ELIF variant = 3 THEN   # event alive, for the routine the file keeps (its scope is primal there): the witness decides #
+          ELIF variant = 3 OR variant = 5 THEN   # event alive, for the routine the file keeps (its scope is primal there): the witness decides (5: and no revocation) #
             LONG INT base = int_of (a2), storage = int_of (args[3]);
             IF base = LENG 0 AND storage = LENG 0 THEN r := TRUE
             ELIF env OF cl IS REF Frame (NIL) THEN r := FALSE
-            ELIF REF Act a = event_act (task, env OF cl); a IS REF Act (NIL) THEN r := FALSE   # no activation has the frame: ended #
-            ELIF NOT revoke_spares (env OF cl, SHORTEN storage) THEN r := FALSE   # (X242) the particular program is revoked: its environs have ended #
+            ELIF REF Act a = event_act (task, env OF cl); a IS REF Act (NIL) THEN r := (modules_own (env OF cl, SHORTEN storage) | (variant = 5 | TRUE | revoke_spares (env OF cl, SHORTEN storage)) | FALSE)   # no activation has the frame: ended #
+            ELIF (variant = 5 | FALSE | NOT revoke_spares (env OF cl, SHORTEN storage)) THEN r := FALSE   # (X242) the particular program is revoked: its environs have ended #
             ELSE BOOL alive := storage = base;   # (an activation found by its frame has the frame's age: a frame is never another's) #
                  FOR k TO nenvs OF a WHILE NOT alive DO alive := LENG (envs OF a)[k] = storage OD;
                  r := alive
@@ -4111,7 +4186,7 @@ DEF
                FOR k TO nenvs OF a DO INT e = (envs OF a)[k]; IF e <= scope OF cl AND e > storage THEN storage := e FI OD;
                r := (base = 0 AND storage = 0 | LENG 0 |: variant = 1 | LENG base | LENG storage)
           FI
-      OUT r := (variant = 3 | Value (TRUE) |: variant = 4 | Value (FALSE) | Value (LENG 0))
+      OUT r := (variant = 3 OR variant = 5 | Value (TRUE) |: variant = 4 | Value (FALSE) | Value (LENG 0))
       ESAC;
     PROC hole_text_to_real = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN
@@ -4151,11 +4226,13 @@ DEF
               INT k = SHORTEN int_of (a1); IF k >= 0 AND k < revoke_count THEN revoke_count := k FI
             ELIF INT k = SHORTEN int_of (a2); k >= 1 THEN
               IF k > UPB revoke_kept THEN
-                REF [] REF Frame more = HEAP [1 : 2 * k + 4] REF Frame;
-                FOR q TO UPB revoke_kept DO more[q] := revoke_kept[q] OD;
-                revoke_kept := more
+                REF [] REF Frame more = HEAP [1 : 2 * k + 4] REF Frame; REF [] INT texts = HEAP [1 : 2 * k + 4] INT, ages = HEAP [1 : 2 * k + 4] INT;
+                FOR q TO UPB revoke_kept DO more[q] := revoke_kept[q]; texts[q] := revoke_texts[q]; ages[q] := revoke_ages[q] OD;
+                revoke_kept := more; revoke_texts := texts; revoke_ages := ages
               FI;
-              revoke_kept[k] := CASE a1 IN (REF Closure cl): env OF cl OUT NIL ESAC; revoke_count := k
+              revoke_kept[k] := CASE a1 IN (REF Closure cl): env OF cl OUT NIL ESAC; revoke_count := k;
+              revoke_texts[k] := CASE a1 IN (REF Closure cl): node OF routines[routine OF cl] OUT 0 ESAC;
+              revoke_ages[k] := CASE a1 IN (REF Closure cl): (env OF cl IS REF Frame (NIL) | 0 | env OF env OF cl) OUT 0 ESAC
             FI
       END;
     PROC inside_by_clause = (REF Task task) BOOL:   # a task around this constituent is inside a callback #

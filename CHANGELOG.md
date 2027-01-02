@@ -7,6 +7,9 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2027-01-02
 
+- **X297g**: the reference engine follows the same rule behind a jump to `fin`. A callback that the jump left lost what it had written through
+  a name of C's, and the engine used that storage later, when it was the thread's again. An event routine, a format or a durable callback that a
+  packet's module had kept in its prelude was `F-scope` there when the program came to it.
 - **X297f**: in a compiled session a callback that came to a failure, a stop or an ended environ between two inputs ended the session, and
   one that an input had left halted failed when it went on. Behind a jump to `fin` the text decides now that a routine stands in which C
   calls: the program's yield the pending value, also to functions of constituents, for which a postlude could wait for ever; those of a

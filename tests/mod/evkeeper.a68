@@ -1,0 +1,7 @@
+COMMENT The module of events_prelude.a68 and fail_events_prelude_block.a68: its prelude gives two files their event routines, one over a variable of
+  the module's own, and one over a variable of a block in the prelude COMMENT
+MODULE Evkeeper =
+  DEF PUB INT ends := 0; PUB [1 : 3] [1 : 4] CHAR page, other; PUB FILE f, g; associate (f, page); associate (g, other);
+      PROC ended = (REF FILE h) BOOL: (ends +:= 1; new_line (h); TRUE); on_line_end (f, ended);
+      BEGIN INT inner := 0; on_line_end (g, (REF FILE h) BOOL: (inner +:= 1; new_line (h); TRUE)); put (g, "abcdef"); print (("in the block: ", whole (inner, 0), new_line)) END; SKIP
+  FED

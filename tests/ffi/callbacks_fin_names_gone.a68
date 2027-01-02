@@ -1,0 +1,20 @@
+COMMENT Two callbacks have written into names that C gave them when a third one jumps to fin: one that a thread asked for, and one that a function calls which
+  the first is in (spec/foreign_interface.md 4.1, 4.5).  Each storage is given back to the system when the routine has answered, and nobody looks at it
+  again, whatever the postlude calls.  Every engine COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODULE Ends =
+    DEF PROC (INT) INT get = NEST C "ffitest_beside_get"; PROC (INT, INT) INT until = NEST BLOCKING C "ffitest_beside_until"; SKIP
+    POSTLUDE print (("the postlude", newline)); FOR k FROM 8 BY 2 TO 10 DO VOID (until (k, 60000)) OD; TO 200 DO VOID (get (1)) OD;
+      FOR k FROM 8 BY 2 TO 10 DO print (("the answer ", whole (get (k) - 100, 0), ", the place ", whole (get (k + 1), 0), newline)) OD
+    FED;
+  ACCESS Ends
+  BEGIN
+    MODE Handler = PROC (INT) INT, Named = PROC (REF INT, INT) INT;
+    PROC durable = (Handler h) FOREIGN: NEST PA68 "callback"; PROC durable_named = (Named h) FOREIGN: NEST PA68 "callback";
+    PROC (FOREIGN, INT, INT, INT) INT start = NEST C "ffitest_beside_start"; PROC (FOREIGN, INT, INT) INT page = NEST C "ffitest_beside_page", page_here = NEST BLOCKING C "ffitest_beside_page";
+    FOREIGN jumps = durable ((INT k) INT: BEGIN GOTO fin; k END);
+    FOREIGN inner = durable_named ((REF INT p, INT k) INT: BEGIN VOID (start (jumps, 1, 50000, 2)); p := 43; DO SKIP OD; k END);
+    VOID (page (durable_named ((REF INT p, INT k) INT: BEGIN p := 42; VOID (page_here (inner, 10, 0)); print (("not here", newline)); k END), 8, 1)); DO SKIP OD
+  END
+END

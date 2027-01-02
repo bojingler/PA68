@@ -1,0 +1,19 @@
+COMMENT Behind a jump to fin a function of a constituent that was left calls the routine of a module that is not revoked yet, and that routine jumps to fin
+  itself (spec/foreign_interface.md 4.5): the postlude that is elaborated ends there, and the next one goes on.  The function gets the pending value, which
+  is 7 there.  Every engine COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODULE Outer = DEF PROC (INT) INT get = NEST C "ffitest_beside_get"; PROC (INT, INT) INT until = NEST BLOCKING C "ffitest_beside_until"; SKIP
+      POSTLUDE print (("the postlude of Outer", newline)); VOID (until (2, 60000)); print (("2: ", whole (get (2), 0), newline)) FED,
+    Inner =
+    DEF PUB MODE Handler = PROC (INT) INT; PROC durable = (Handler h) FOREIGN: NEST PA68 "callback" PENDING 7;
+        PROC (INT, INT) INT set = NEST C "ffitest_beside_set", until = NEST BLOCKING C "ffitest_beside_until";
+        PUB FOREIGN jumps = durable ((INT k) INT: BEGIN print (("to fin", newline)); GOTO fin; k END); SKIP
+    POSTLUDE print (("the postlude of Inner", newline)); VOID (set (1, 1)); VOID (until (2, 60000)); VOID (until (3, 60000)); print (("not here", newline))
+    FED;
+  ACCESS Outer, Inner
+  BEGIN
+    PROC (FOREIGN, INT, INT, INT) INT tells = NEST BLOCKING C "ffitest_beside_tells";
+    PAR (BEGIN VOID (tells (jumps, 5, 1, 2)); print (("nor here", newline)) END, GOTO fin)
+  END
+END

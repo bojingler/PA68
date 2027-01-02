@@ -1,0 +1,3 @@
+COMMENT As callbacks_fin_session.in: at the end of the session a postlude has a thread call a routine of a module that has been revoked already.  What it stands on
+  is there to the end of the session, and it runs (spec/foreign_interface.md 4.5) COMMENT
+ACCESS Finlater (print ((whole (later, 0), newline)))

@@ -121,6 +121,23 @@ program's outcome comes after it.
 | B74 | "a stop in such a callback, one that revokes and one that writes the books, and a jump to `fin`: each ends the program" | `tests/ffi/callbacks_stop_served.a68`, `tests/ffi/callbacks_stop_served_call.a68`, `tests/ffi/callbacks_stop_served_revoke.a68`, `tests/ffi/callbacks_stop_served_book.a68`, `tests/ffi/callbacks_fin_served.a68` | `check-ffi` | ref aot jit opt workers |
 | B80 | "callbacks under way when one jumps to `fin`, and what their threads ask for later: each yields its pending value, and a postlude waits for the threads" | `tests/ffi/callbacks_leave_fin.a68`, `tests/ffi/callbacks_fin_inner.a68`, `tests/ffi/callbacks_fin_clause.a68`, `tests/ffi/callbacks_fin_later.a68`, `tests/ffi/callbacks_fin_waits.a68`, `tests/ffi/callbacks_fin_file.a68` | `check-ffi` | ref aot jit opt workers |
 
+## What C calls behind a jump to `fin`
+
+| Id | Item | Tests | Run by | §10.7 |
+|---|---|---|---|---|
+| B84 | "functions of the program, of a constituent and of a callback that are out at the jump, and that a postlude waits for: what they call in the program's text yields its pending value" | `tests/ffi/callbacks_fin_calls.a68`, `tests/ffi/callbacks_fin_user_call.a68`, `tests/ffi/callbacks_fin_callback_call.a68` | `check-ffi` | ref aot jit opt workers |
+| B85 | "a durable routine of a module that is not revoked yet, which runs, whoever calls it, and which halts, fails or jumps to `fin`" | `tests/ffi/callbacks_fin_module.a68`, `tests/ffi/callbacks_fin_module_halts.a68`, `tests/ffi/callbacks_fin_module_again.a68`, `tests/ffi/callbacks_fin_second.a68`, `tests/ffi/fail_fin_deadlock.a68`, `tests/ffi/callbacks_fin_asked.a68`, `tests/ffi/callbacks_fin_polls.a68`, `tests/ffi/callbacks_fin_polls_clause.a68`, `tests/ffi/callbacks_fin_inside.a68`, `tests/ffi/fail_fin_module.a68` | `check-ffi` | ref aot jit opt workers |
+| B94 | "such a routine, called by a function at which an outcome waited, or that an ordinary jump had left, which runs too, and whose jump out of itself fails with `F-scope`" | `tests/ffi/callbacks_fin_held.a68`, `tests/ffi/fail_fin_jump.a68`, `tests/ffi/fail_fin_jump_clause.a68` | `check-ffi` | ref aot jit opt workers |
+| B86 | "a name that C gave a callback that the jump leaves: what was written is there, and nobody writes there later" | `tests/ffi/callbacks_fin_names.a68`, `tests/ffi/callbacks_fin_names_gone.a68` | `check-ffi` | ref aot jit opt workers |
+
+## What such a routine needs
+
+| Id | Item | Tests | Run by | §10.7 |
+|---|---|---|---|---|
+| B91 | "one that needs a variable of the program around its module, or of the module that holds its own, which runs; one over a range of a routine that the program had called, which yields its pending value" | `tests/ffi/callbacks_fin_around.a68`, `tests/ffi/callbacks_fin_recursion.a68`, `tests/ffi/callbacks_fin_once.a68` | `check-ffi` | ref aot jit opt workers |
+| B92 | "one over a range that had ended before the jump, which fails with `F-scope`" | `tests/ffi/fail_fin_around.a68` | `check-ffi` | ref aot jit opt workers |
+| B89 | "one of a module that has been revoked, and one of the program that needs a variable of the module alone: each yields its pending value" | `tests/ffi/callbacks_fin_module.a68`, `tests/ffi/callbacks_fin_packet.a68`, `tests/ffi/callbacks_fin_structure.a68`, `tests/ffi/fail_fin_durable.a68` | `check-ffi` | ref aot jit opt workers |
+
 ## Such callbacks beside parallel clauses
 
 | Id | Item | Tests | Run by | §10.7 |
@@ -163,6 +180,15 @@ program's outcome comes after it.
 | B75 | "an input that stops in a callback, of its own call and of a thread of foreign code: the input ends there, the thread gets the pending value, and the next input runs" | `tests/ffi/sessions/callbacks_stop_inputs.in` | `check-ffi` | jit |
 | B41 | "an input that fails while a constituent is halted inside a callback, whose function returns before the failure is told" | `tests/ffi/sessions/callbacks_left_inside.in` | `check-ffi` | jit |
 | B82 | "a constituent of a clause in a callback that fails or stops, which ends the input, and the session goes on" | `tests/ffi/sessions/callbacks_clause_fails.in`, `tests/ffi/sessions/callbacks_stop_blocking.in` | `check-ffi` | jit |
+
+## Callbacks over the end of an input
+
+| Id | Item | Tests | Run by | §10.7 |
+|---|---|---|---|---|
+| B88 | "a durable callback over a local of one that is halted, called in a later input and gone on with in another" | `tests/ffi/sessions/callbacks_watch_inputs.in` | `check-ffi` | jit |
+| B87 | "a callback whose function returns between two inputs, and that fails, stops, would go on over an environ that has ended, or comes to the end of its stack there: the session goes on" | `tests/ffi/sessions/callbacks_outcome_between.in` | `check-ffi` | jit |
+| B90 | "one that fails there while others are under way, which are left" | `tests/ffi/sessions/callbacks_outcome_others.in` | `check-ffi` | jit |
+| B93 | "a routine of an input, one of a module that waits and one of a module that has been revoked, called by a postlude at the end of the session" | `tests/ffi/sessions/callbacks_fin_session.in`, `tests/ffi/sessions/callbacks_fin_session_revoked.in`, `tests/ffi/sessions/callbacks_fin_session_fin.in` | `check-ffi` | jit |
 
 ## Declarations
 

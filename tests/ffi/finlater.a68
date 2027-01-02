@@ -1,0 +1,6 @@
+COMMENT The second module of tests/ffi/sessions/callbacks_fin_session_revoked.in: it is revoked before Finpacket, and has given that one a routine of its own COMMENT
+MODULE Finlater =
+  ACCESS Finpacket
+  DEF INT count := 0; program := durable ((INT k) INT: (count +:= 1; seen := count; 7 * k)); PUB INT later = 3; SKIP
+  POSTLUDE print (("the later postlude", newline))
+  FED

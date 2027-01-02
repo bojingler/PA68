@@ -1,0 +1,16 @@
+COMMENT A function of a constituent that a jump to fin has left calls a routine of the inner module, which jumps to fin itself.  Behind that the outer module has the same
+  function call a routine of its own, twice: it runs (spec/foreign_interface.md 4.5: who calls it does not count).  Every engine COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT; PROC durable = (Handler h) FOREIGN: NEST PA68 "callback";
+  PROC (INT) INT stands = NEST BLOCKING C "ffitest_beside_stands", standing = NEST BLOCKING C "ffitest_beside_standing"; PROC (FOREIGN, INT, INT) INT asks = NEST BLOCKING C "ffitest_beside_asks";
+  MODULE Outer =
+    DEF FOREIGN own = durable ((INT k) INT: 10 * k); SKIP
+    POSTLUDE print (("the outer postlude: ", whole (asks (own, 1, 1), 0))); print ((" ", whole (asks (own, 1, 2), 0), newline))
+    FED,
+  Inner =
+    DEF FOREIGN ends = durable ((INT k) INT: BEGIN GOTO fin; k END); SKIP
+    POSTLUDE print (("the inner postlude", newline)); VOID (asks (ends, 1, 1)); print (("not here", newline))
+    FED;
+  ACCESS Outer ACCESS Inner PAR (VOID (stands (1)), BEGIN VOID (standing (1)); GOTO fin END)
+END

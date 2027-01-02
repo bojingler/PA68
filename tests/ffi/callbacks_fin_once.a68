@@ -1,0 +1,8 @@
+COMMENT Behind a jump to fin a module without a postlude that is elaborated once is there to the program's end: its routines run, also where it was invoked behind the module
+  that waits.  One that is declared in a range goes with the clause that invokes it, and its routine yields the pending value when the module that waits
+  is older (spec/foreign_interface.md 4.5).  Every engine COMMENT
+BEGIN
+  MODULE Ranged = ACCESS Finholds DEF INT own := 7; PUB PROC ranged = (INT k) INT: own + k; SKIP FED;
+  ACCESS Finholds ACCESS Finplain
+  BEGIN given[2] := durable (adds); ACCESS Ranged BEGIN given[3] := durable (ranged); GOTO fin END END
+END

@@ -1,0 +1,5 @@
+COMMENT A module without a postlude, invoked behind Finholds: its routines need its variable, and one is made a trampoline in its prelude (tests/ffi/callbacks_fin_once.a68) COMMENT
+MODULE Finplain =
+  ACCESS Finholds
+  DEF INT own := 5; given[1] := durable ((INT k) INT: own + 10 * k); PUB PROC adds = (INT k) INT: own + k; SKIP
+  FED

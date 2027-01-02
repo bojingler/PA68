@@ -1,0 +1,30 @@
+COMMENT Behind a jump to fin the text decides that the routine of a callback stands in (spec/foreign_interface.md 4.5).  The durable routines of a module that is not
+  revoked yet run, whoever calls them: a function of a constituent that the jump has left, a thread, the postlude's own function; also those of a
+  module without a postlude that was invoked before it.  Those of the program yield the pending value, also one that needs nothing of the
+  program, and whoever calls them; so do those of the module that has been revoked.  Every engine COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODULE Calls =
+    DEF PUB MODE Handler = PROC (INT) INT; PUB PROC durable = (Handler h) FOREIGN: NEST PA68 "callback";
+        PUB PROC (INT, INT) INT set = NEST C "ffitest_beside_set"; PUB PROC (INT) INT get = NEST C "ffitest_beside_get"; PUB PROC (INT, INT) INT until = NEST BLOCKING C "ffitest_beside_until";
+        PUB PROC (FOREIGN, INT, INT, INT) INT tells = NEST BLOCKING C "ffitest_beside_tells"; PUB PROC (FOREIGN, INT, INT) INT on_thread = NEST BLOCKING C "ffitest_beside_on_thread";
+        PUB PROC told = (STRING what, INT k) VOID: BEGIN VOID (until (k, 60000)); print ((what, ": ", whole (get (k), 0), newline)) END; SKIP
+    FED,
+    Plain = ACCESS Calls DEF INT calls := 0; PUB FOREIGN plain = durable ((INT k) INT: (calls +:= 1; 1000 * calls + k)); SKIP FED,
+    First = ACCESS Calls DEF INT calls := 0; PUB FOREIGN first = durable ((INT k) INT: (calls +:= 1; 100 * calls + k)); PUB REF FOREIGN program = HEAP FOREIGN; SKIP
+      POSTLUDE print (("the postlude of First", newline)); VOID (set (2, 1)); told ("its own, by the constituent", 5); told ("that of Second", 6); told ("that of Plain", 7);
+        print (("its own, by a thread and here: ", whole (on_thread (first, 1, 0), 0), " ", whole (tells (first, 2, 2, 8), 0), newline));
+        print (("those of the program, by a thread and here: ", whole (on_thread (program, 1, 0), 0), " ", whole (tells (program, 2, 2, 8), 0), newline))
+      FED,
+    Second = ACCESS Calls DEF INT calls := 0; PUB FOREIGN second = durable ((INT k) INT: (calls +:= 1; 10 * calls + k)); SKIP
+      POSTLUDE print (("the postlude of Second", newline)); VOID (set (1, 1)); told ("its own, by the constituent", 3); told ("that of First", 4);
+        print (("its own, by a thread and here: ", whole (on_thread (second, 1, 0), 0), " ", whole (tells (second, 2, 1, 8), 0), newline))
+      FED;
+  ACCESS Calls, Plain, First, Second
+  BEGIN
+    program := durable ((INT k) INT: k);
+    PAR (BEGIN VOID (tells (second, 5, 1, 3)); print (("not here", newline)) END, BEGIN VOID (tells (first, 5, 1, 4)); print (("not here", newline)) END,
+         BEGIN VOID (tells (first, 6, 2, 5)); print (("not here", newline)) END, BEGIN VOID (tells (second, 6, 2, 6)); print (("not here", newline)) END,
+         BEGIN VOID (tells (plain, 6, 2, 7)); print (("not here", newline)) END, GOTO fin)
+  END
+END

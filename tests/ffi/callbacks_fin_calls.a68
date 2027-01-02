@@ -1,0 +1,23 @@
+COMMENT Functions of constituents are out when another constituent jumps to fin (spec/foreign_interface.md 4.5, 5.6).  They call their routines behind it, and one is the
+  loop of a library that calls its routine all the time.  The routines yield the pending value, no text of the program runs, and the functions
+  return: the postlude waits for what they do.  Every engine COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODULE Ends =
+    DEF PROC (INT, INT) INT set = NEST C "ffitest_beside_set"; PROC (INT) INT get = NEST C "ffitest_beside_get"; PROC (INT, INT) INT until = NEST BLOCKING C "ffitest_beside_until";
+        PUB BOOL over := FALSE; SKIP
+    POSTLUDE over := TRUE; print (("the postlude", newline)); VOID (set (1, 1));
+      FOR k FROM 2 TO 4 DO VOID (until (k, 60000)); print ((whole (k, 0), ": ", whole (get (k), 0), newline)) OD
+    FED;
+  ACCESS Ends
+  BEGIN
+    MODE Handler = PROC (INT) INT;
+    PROC (Handler, INT, INT, INT) INT tells = NEST BLOCKING C "ffitest_beside_tells"; PROC (Handler, INT, INT) INT loop = NEST BLOCKING C "ffitest_beside_loop";
+    PROC (INT) INT nap = NEST BLOCKING C "ffitest_beside_nap"; INT events := 0;
+    PROC mine = (INT k) INT: BEGIN (over | print (("not here", newline))); events +:= 1; k END;
+    PAR (BEGIN VOID (tells (mine, 5, 1, 2)); print (("nor here", newline)) END,
+         BEGIN VOID (loop (mine, 1, 3)); print (("nor here", newline)) END,
+         BEGIN VOID (tells ((INT k) INT: k, 5, 1, 4)); print (("nor here", newline)) END,
+         BEGIN WHILE events < 3 DO VOID (nap (1000)) OD; GOTO fin END)
+  END
+END

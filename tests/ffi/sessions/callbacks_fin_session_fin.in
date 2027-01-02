@@ -1,0 +1,7 @@
+COMMENT At the end of the session a postlude jumps to fin (tests/repl/finpost.a68).  The modules behind it are revoked as behind any jump to fin: the durable routine of the
+  one that waits runs, and so does that of an input, which is a module without a postlude (spec/foreign_interface.md 4.5).  The input that declares it was
+  compiled when the session knew of no trampoline COMMENT
+INT mine := 40
+PROC adds = (INT k) INT: mine +:= k
+ACCESS Finpacket (program := durable (adds))
+ACCESS FINPOST (whole (finv, 0))

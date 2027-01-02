@@ -1,0 +1,7 @@
+COMMENT Behind a jump to fin the text decides that the routine of a callback stands in (spec/foreign_interface.md 4.5), and the object of that text tells it: here one
+  that makes no trampoline itself COMMENT
+MODULE SEPWAITS =
+ACCESS SEPCALLS
+DEF INT calls := 0; PUB PROC own = (INT k) INT: (calls +:= 1; 10 * calls + k); PUB REF FOREIGN given = HEAP FOREIGN, other = HEAP FOREIGN; SKIP
+POSTLUDE print (("of the packet: ", whole (call (given, 3), 0), newline)); print (("of the packet that waits behind it: ", whole (call (other, 6), 0), newline))
+FED

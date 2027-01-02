@@ -1,0 +1,22 @@
+COMMENT A function of a constituent that a jump to fin has left calls a routine of the postlude, and a constituent of a clause in that routine jumps to a
+  label of the postlude's clause (spec/foreign_interface.md 4.5): it fails as where the routine itself jumps (fail_fin_jump).  The
+  compiled engines: the reference engine cannot leave a C function while a callback inside it waits COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT; PROC durable = (Handler h) FOREIGN: NEST PA68 "callback";
+  MODULE Ends =
+    DEF PROC (FOREIGN, INT, INT) INT asks = NEST BLOCKING C "ffitest_beside_asks"; SKIP
+    POSTLUDE
+      BEGIN
+        PROC inside = (INT k) INT: BEGIN PROC away = VOID: GOTO behind; away; 0 EXIT behind: k + 1 END;   { (a jump that stays in the routine is none of these) }
+        print (("the postlude", newline)); print ((whole (asks (durable (inside), 1, 6), 0), newline));
+        VOID (asks (durable ((INT k) INT: (PAR ((k = 8 | GOTO out), SKIP); k)), 1, 8)); print (("not here", newline)) EXIT
+        out: print (("nor here", newline))
+      END
+    FED;
+  ACCESS Ends
+  BEGIN
+    PROC (INT) INT stands = NEST BLOCKING C "ffitest_beside_stands", standing = NEST BLOCKING C "ffitest_beside_standing";
+    PAR (VOID (stands (1)), BEGIN VOID (standing (1)); GOTO fin END)
+  END
+END

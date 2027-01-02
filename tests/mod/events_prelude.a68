@@ -1,0 +1,4 @@
+COMMENT (X297) a packet's module gives a file its event routine in its prelude: the environ of that routine is the module's, which lives while the program
+  runs, so the file calls it in the program too (D74).  The reference engine told F-scope, for the prelude had ended COMMENT
+ACCESS Evkeeper
+BEGIN put (f, "abcdefgh"); put (f, "ij"); print (("line ends: ", whole (ends, 0), new_line)) END

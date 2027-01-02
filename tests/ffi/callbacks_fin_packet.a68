@@ -1,0 +1,6 @@
+COMMENT Behind a jump to fin a routine of the program yields the pending value also where all that it needs is a variable of a module that is not revoked yet
+  (spec/foreign_interface.md 4.5): the text decides that it stands in.  The module is a packet of its own.  Every engine COMMENT
+BEGIN
+  ACCESS Finpacket
+  BEGIN program := durable ((INT k) INT: (seen +:= 1; k)); print (("before: ", whole (seen, 0), newline)); GOTO fin END
+END

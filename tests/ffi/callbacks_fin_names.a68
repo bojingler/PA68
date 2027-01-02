@@ -1,0 +1,19 @@
+COMMENT A callback that a thread asked for has written into a name that C gave it when another one jumps to fin (spec/foreign_interface.md 4.1, 4.5).  Its thread
+  is answered with the pending value, sees what was written, and uses that place for something else: nobody writes there any more, whatever the
+  postlude calls.  Every engine COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODULE Ends =
+    DEF PROC (INT, INT) INT set = NEST C "ffitest_beside_set"; PROC (INT) INT get = NEST C "ffitest_beside_get"; PROC (INT, INT) INT until = NEST BLOCKING C "ffitest_beside_until"; SKIP
+    POSTLUDE print (("the postlude", newline)); VOID (until (8, 60000)); print (("the answer ", whole (get (8) - 100, 0), ", the place ", whole (get (9), 0), newline));
+      TO 200 DO VOID (get (1)) OD; VOID (set (10, 1)); VOID (until (11, 60000)); print (("words written later: ", whole (get (11) - 1, 0), newline))
+    FED;
+  ACCESS Ends
+  BEGIN
+    MODE Handler = PROC (INT) INT, Named = PROC (REF INT, INT) INT;
+    PROC durable = (Handler h) FOREIGN: NEST PA68 "callback"; PROC durable_named = (Named h) FOREIGN: NEST PA68 "callback";
+    PROC (FOREIGN, INT, INT, INT) INT start = NEST C "ffitest_beside_start"; PROC (FOREIGN, INT) INT names = NEST C "ffitest_beside_names";
+    FOREIGN jumps = durable ((INT k) INT: BEGIN GOTO fin; k END);
+    VOID (names (durable_named ((REF INT p, INT k) INT: BEGIN VOID (start (jumps, 1, 50000, 2)); p := 42; DO SKIP OD; k END), 0)); DO SKIP OD
+  END
+END

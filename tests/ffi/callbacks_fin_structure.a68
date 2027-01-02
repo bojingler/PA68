@@ -1,0 +1,13 @@
+COMMENT Behind a jump to fin a routine that yields a structure: the one of the module that is not revoked yet runs, asked for by a thread and in place, and that
+  of the program yields zeros in every field (spec/foreign_interface.md 4.5).  Every engine COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODULE Ends =
+    DEF PUB MODE Four = STRUCT (INT a, b, c, d); PUB MODE Handler = PROC (INT) Four; PUB PROC durable = (Handler h) FOREIGN: NEST PA68 "callback";
+        PROC (FOREIGN, INT, INT) INT sum_of = NEST BLOCKING C "ffitest_beside_four_of"; PUB REF FOREIGN program = HEAP FOREIGN;
+        FOREIGN own = durable ((INT k) Four: (k, 2 * k, 3 * k, 4 * k)); SKIP
+    POSTLUDE print (("its own: ", whole (sum_of (own, 1, 1), 0), " ", whole (sum_of (own, 2, 0), 0), newline));
+      print (("that of the program: ", whole (sum_of (program, 1, 1), 0), " ", whole (sum_of (program, 2, 0), 0), newline))
+    FED;
+  ACCESS Ends BEGIN program := durable ((INT k) Four: (k, k, k, k)); GOTO fin END
+END

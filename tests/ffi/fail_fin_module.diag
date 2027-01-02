@@ -1,0 +1,1 @@
+fail_fin_module.a68:8:53: error F-division-by-zero: integral division by zero in task main/PAR@fail_fin_module.a68:14:10[1]

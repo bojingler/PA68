@@ -434,6 +434,9 @@ One to three lines each, what is open and where its details are. What has been d
   nor hold a jump to `fin` from a constituent inside a callback: `F-implementation` there (the compiled engines suspend
   the fiber); its reads are no waits for callbacks of other threads, and while such a callback is in a call marked
   `BLOCKING` the program stands.
+- [later] Behind a jump to `fin` an event routine or a format of a module's text is `F-scope` where it needs what stands around the
+  module, or the frame of a module on the stack that has no postlude, also while the module waits; a callback runs there
+  (Companions M 10.5 and F 4.5).
 - [Beta 2] A generation in the `FOREIGN` value's own form (beside the address C calls, which C does not see) would let
   the stub of a released durable trampoline be given out again; until then each keeps its stub for the life of the
   process (sixteen bytes; X215c).

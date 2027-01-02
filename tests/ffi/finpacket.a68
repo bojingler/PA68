@@ -1,0 +1,9 @@
+PR link "pa68ffitest" PR
+COMMENT The module of tests/ffi/callbacks_fin_packet.a68, a packet of its own: a program that accesses it once has it in static storage, and a routine over
+  its variable alone needs nothing of the program COMMENT
+MODULE Finpacket =
+  DEF PUB MODE Handler = PROC (INT) INT; PUB PROC durable = (Handler h) FOREIGN: NEST PA68 "callback"; PROC (FOREIGN, INT, INT) INT on_thread = NEST BLOCKING C "ffitest_beside_on_thread";
+      PUB INT seen := 0; INT calls := 0; PUB FOREIGN own = durable ((INT k) INT: (calls +:= 1; 10 * calls + k)); PUB REF FOREIGN program = HEAP FOREIGN; SKIP
+  POSTLUDE print (("the postlude", newline)); print (("its own: ", whole (on_thread (own, 1, 0), 0), newline));
+    print (("that of the program: ", whole (on_thread (program, 1, 0), 0), ", seen ", whole (seen, 0), newline))
+  FED
