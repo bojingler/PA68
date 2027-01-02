@@ -1,0 +1,32 @@
+COMMENT The program forks in a callback that another thread asked for.  The child has not that thread; the callback ends there all the same, nobody
+  is answered, and the child goes on: it makes calls marked BLOCKING, is called back by a thread of its own, and is told a deadlock of its
+  own (18432 as wait has it).  Before that a fork while calls of other threads wait to be served: they are the parent's, and the child serves none.
+  Every engine, with workers and without COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback";
+  PROC undurable = (FOREIGN f) VOID: NEST PA68 "release callback";
+  PROC (FOREIGN, INT, INT, INT) INT start = NEST C "ffitest_beside_start";
+  PROC INT join = NEST BLOCKING C "ffitest_beside_join";
+  PROC (Handler, INT, INT) INT on_thread = NEST BLOCKING C "ffitest_beside_on_thread";
+  PROC INT32 c_fork = NEST C "fork"; PROC (REF INT32) INT32 c_wait = NEST C "wait";
+  PROC put_line = (STRING s) VOID: print ((s, newline));
+  INT came := 0, count := 0; BOOL child := FALSE; INT32 st := SHORT 0;
+  PROC (INT) INT nap = NEST C "ffitest_beside_nap"; INT asked := 0;
+  FOREIGN r = durable ((INT k) INT: (asked +:= 1; k));
+  VOID (start (r, 1, 0, 1)); VOID (start (r, 1, 0, 2)); VOID (start (r, 1, 0, 3)); VOID (nap (50000));
+  IF INT32 p = c_fork; INT before = asked; p = SHORT 0 THEN
+    FOR i TO 50000 DO SKIP OD; put_line ("served by the child: " + whole (asked - before, 0)); stop
+  FI;
+  VOID (c_wait (st)); put_line ("by the parent: " + whole (join, 0)); undurable (r);
+  FOREIGN h = durable ((INT k) INT: BEGIN INT32 p = c_fork; IF p = SHORT 0 THEN child := TRUE ELSE VOID (c_wait (st)) FI; came := k; 2 * k END);
+  VOID (start (h, 1, 0, 7));
+  WHILE came = 0 DO SKIP OD;
+  IF child THEN
+    PAR (VOID (on_thread ((INT k) INT: (count +:= 1; k), 3, 100)), SKIP);
+    put_line ("the child: " + whole (count, 0)); undurable (h);
+    SEMA never = LEVEL 0; DOWN never; put_line ("not here")
+  ELSE put_line ("it ended with " + whole (st, 0)); put_line ("the parent: " + whole (join, 0)); undurable (h)
+  FI
+END

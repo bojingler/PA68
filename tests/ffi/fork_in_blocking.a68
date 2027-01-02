@@ -1,0 +1,12 @@
+COMMENT fork itself in a call marked BLOCKING of a constituent: the child has the thread alone that made the call, not the program's.  Where
+  the function returns to the program there, the child ends with status 70 (17920 as wait has it).  Then a thread of the C library's forks, and
+  the child calls a routine of the program: it has no program's thread to run it, and ends likewise.  Every engine COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PROC INT32 b_fork = NEST BLOCKING C "fork"; PROC (REF INT32) INT32 c_wait = NEST C "wait";
+  PROC put_line = (STRING s) VOID: print ((s, newline));
+  INT32 st := SHORT 0;
+  PAR (BEGIN INT32 p = b_fork; IF p = SHORT 0 THEN put_line ("not here") ELSE VOID (c_wait (st)); put_line ("it ended with " + whole (st, 0)) FI END, SKIP);
+  PROC (PROC (INT) INT) INT thread_forks = NEST BLOCKING C "ffitest_beside_thread_forks";
+  put_line ("so did the child of the thread: " + whole (thread_forks ((INT k) INT: (put_line ("not here"); k)), 0))
+END

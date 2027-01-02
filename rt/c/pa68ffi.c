@@ -713,11 +713,22 @@ struct started {
   const struct place *place; char *path;   /* (X267) the call's, for a fault in it */
   int64_t ints, high; double reals; long double long_result;
   int done, dropped, err;                  /* (err: errno before the call, and behind it) */
+  int gone;                                /* (X297) this is the child of a fork: the thread that makes the call is the parent's */
 };
 static pthread_mutex_t started_mu = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t started_cv = PTHREAD_COND_INITIALIZER;
 static struct started *started_calls;   /* under started_mu */
 static int64_t started_ids;
+static int main_gone = 0;                /* (X297) the child of a fork that another thread than the interpreter's made */
+static void fork_watch(void);            /* (X297) below, with the requests: what a child of a fork has not */
+/* (X297) as the compiled runtime ends such a child (left_alone in rt/c/pa68par.c) */
+extern void pa68_sys_exit_now(int32_t code, const uint8_t *message, size_t length) __attribute__((weak, noreturn));
+static __attribute__((noreturn)) void needs_the_parent(void) {
+  static const char text[] = "pa68: error F-implementation: the child of a fork needs a thread of the process that made it\n";
+  if (pa68_sys_exit_now) pa68_sys_exit_now(70, (const uint8_t *)text, sizeof text - 1);
+  if (write(2, text, sizeof text - 1) < 0) { }
+  _exit(70);
+}
 static void forget_started(struct started *s) {   /* under started_mu: out of the list, its storage and itself given back */
   struct started **q = &started_calls;
   while (*q && *q != s) q = &(*q)->next;
@@ -774,6 +785,7 @@ static void *started_main(void *arg) {
     default: s->ints = pa_x_ffi_call_long_real(s->function); break;
   }
   s->high = call.high; s->long_result = call.long_result; s->err = ffi_errno;
+  if (main_gone) needs_the_parent();
   pthread_mutex_lock(&started_mu);
   s->done = 1;
   if (s->dropped) forget_started(s);
@@ -784,6 +796,7 @@ static void *started_main(void *arg) {
 int64_t pa_x_ffi_start(int64_t function, int64_t form, int64_t kind, int64_t address, int64_t class1, int64_t class2) {
   struct started *s = calloc(1, sizeof *s);
   if (!s) return 0;
+  fork_watch();
   s->function = function; s->form = form; s->kind = kind; s->address = address; s->class1 = class1; s->class2 = class2;
   s->image = call; s->err = ffi_errno; s->place = ffi_next; s->path = strdup(ffi_task);
   pthread_attr_t attr; pthread_attr_init(&attr); pthread_attr_setstacksize(&attr, STARTED_STACK); pthread_attr_setguardsize(&attr, STARTED_GUARD);
@@ -807,9 +820,10 @@ int64_t pa_x_ffi_done(int64_t id) {
 int64_t pa_x_ffi_wait(int64_t id) {
   pthread_mutex_lock(&started_mu);
   for (;;) {
-    int out = 0, back = 0;
-    for (struct started *s = started_calls; s; s = s->next) if (!s->dropped && (id == 0 || s->id == id)) { out++; if (s->done) back++; }
+    int out = 0, back = 0, gone = 0;
+    for (struct started *s = started_calls; s; s = s->next) if (!s->dropped && (id == 0 || s->id == id)) { out++; if (s->done) back++; else gone += s->gone; }
     if (out == 0 || back > 0 || atomic_load(&pa_ffi_requests) > 0) break;   /* (X215d: a request of a callback wakes it too) */
+    if (gone == out) { pthread_mutex_unlock(&started_mu); needs_the_parent(); }
     pthread_cond_wait(&started_cv, &started_mu);
   }
   pthread_mutex_unlock(&started_mu);
@@ -1719,10 +1733,24 @@ _Atomic int64_t pa_cb_requests = 0, pa_ffi_requests = 0;
 static req_queue rq_compiled = { PTHREAD_MUTEX_INITIALIZER, NULL, NULL, &pa_cb_requests, NULL };
 static req_queue rq_interp = { PTHREAD_MUTEX_INITIALIZER, NULL, NULL, &pa_ffi_requests, NULL };
 void pa_x_cb_request_hook(void (*wake)(void)) { rq_compiled.wake = wake; }
+/* (X297) the child of a fork has the thread alone that made it.  The threads whose requests wait are the parent's, and those that make
+   the reference engine's calls that are out: the queues are empty, such a call never returns (pa_x_ffi_wait), and the locks,
+   which one of them may have held, are free */
+static void fork_child(void) {
+  req_queue *qs[] = { &rq_compiled, &rq_interp };
+  for (int k = 0; k < 2; k++) { pthread_mutex_init(&qs[k]->mu, NULL); qs[k]->head = qs[k]->tail = NULL; atomic_store(qs[k]->count, 0); }
+  pthread_mutex_init(&started_mu, NULL); pthread_cond_init(&started_cv, NULL);
+  for (struct started *s = started_calls; s; s = s->next) if (!s->done) s->gone = 1;
+  main_gone = !ffi_calls || ffi_in_started != 0;
+}
+static pthread_once_t fork_once = PTHREAD_ONCE_INIT;
+static void fork_watched(void) { pthread_atfork(NULL, NULL, fork_child); }
+static void fork_watch(void) { pthread_once(&fork_once, fork_watched); }
 static int64_t req_now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (int64_t)t.tv_sec * 1000000000 + t.tv_nsec; }
 /* on the calling thread: the request goes to the main thread, and comes back when it has run (a little spinning first: a
    main thread that is at a poll answers within microseconds, and a condition variable costs a few) */
 static int req_post(req_queue *q, void (*run)(void *), void *arg) {
+  fork_watch(); if (q == &rq_interp && main_gone) needs_the_parent();
   pa_cb_request r; r.run = run; r.arg = arg; r.done = 0; r.unrun = 0; r.err = errno; r.next = NULL;
   pthread_mutex_init(&r.mu, NULL); pthread_cond_init(&r.cv, NULL);
   pthread_mutex_lock(&q->mu);

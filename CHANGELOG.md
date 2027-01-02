@@ -7,6 +7,8 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2027-01-02
 
+- **X297c**: the child of a fork stood still in a call marked `BLOCKING` where its parent had made such calls beside each other, and
+  where it needed one that was out in the parent. It makes its own threads now, or ends with status 70.
 - **X297b**: a callback of a C library that was under way while the environ of its routine ended fails with `F-scope` where its text would
   go on, and neither a constituent of it nor a routine that it gave to a call begins. They went on over a frame that was gone, or wrote
   into the row of the next block. Where a C function had returned before a callback of its call had ended, the callback is the diagnostic

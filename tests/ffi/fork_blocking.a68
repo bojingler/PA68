@@ -1,0 +1,22 @@
+COMMENT The child of a fork makes calls marked BLOCKING of its own, alone and beside each other, after its parent has made such calls beside
+  each other: the threads that made these are the parent's, and the child begins its own.  Then the same with a callback on such a
+  thread, and with a thread of the library's own that calls the child back.  Every engine, with workers and without COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PROC INT32 c_fork = NEST C "fork"; PROC (REF INT32) INT32 c_wait = NEST C "wait";
+  PROC (INT) INT rest = NEST BLOCKING C "ffitest_beside_nap";
+  PROC (PROC (INT) INT, INT, INT, INT) INT here = NEST BLOCKING C "ffitest_beside_here";
+  PROC (PROC (INT) INT, INT, INT) INT on_thread = NEST BLOCKING C "ffitest_beside_on_thread";
+  PROC put_line = (STRING s) VOID: print ((s, newline));
+  INT got := 0;
+  PROC beside = VOID:
+    BEGIN PAR (VOID (rest (1000)), VOID (rest (2000)));
+          PAR (got := here ((INT k) INT: 2 * k, 21, 100, 9), VOID (rest (1000)));
+          PAR (got +:= on_thread ((INT k) INT: k, 3, 100), VOID (rest (1000)))
+    END;
+  beside; put_line ("the parent: " + whole (got, 0));
+  INT32 st := SHORT 0; INT32 p = c_fork;
+  IF p = SHORT 0 THEN VOID (rest (1000)); beside; put_line ("the child: " + whole (got, 0))
+  ELSE VOID (c_wait (st)); put_line ("it ended with " + whole (st, 0))
+  FI
+END

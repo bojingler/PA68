@@ -1,0 +1,12 @@
+PR link "pa68ffitest" PR
+COMMENT A callback of a thread is served while the program waits for the units of a loop, which other workers have begun; it forks, and fails in the child.  The
+  child's input ends there and gives the loop up, whose units nobody runs in that process; the child reads on (doc/cabi/pool.md).  Both have the line behind.
+  (The reference engine looks at no request during that loop: nothing forks) COMMENT
+MODE Handler = PROC (INT) INT
+PROC durable = (Handler h) FOREIGN: NEST PA68 "callback"
+PROC (FOREIGN, INT, INT, INT) INT start = NEST C "ffitest_beside_start"
+PURE PROC (INT, INT) INT slow = NEST PURE C "ffitest_beside_unit"
+PROC INT32 c_fork = NEST C "fork"
+PROC (REF INT32) INT32 c_wait = NEST C "wait"
+BEGIN INT32 how := SHORT 0; VOID (start (durable ((INT k) INT: ((c_fork = SHORT 0 | VOID (1 OVER (k - 1))); k)), 1, 5000, 1)); [] INT q = DPAR FOR i TO 8 DO slow (300000, 1) OD; VOID (c_wait (how)); print (("the child has ended with ", whole (how, 0), newline)) END
+print (("the child reads on", newline))

@@ -1,0 +1,28 @@
+COMMENT The child of a fork has the thread alone that made it.  Here a constituent of the program that forks is in a call marked BLOCKING on
+  another thread: in the child that function never returns, so what needs it ends the child with status 70 (17920 as wait has it),
+  and does not wait for good.  First the child goes to the end of the clause; second it halts at a DOWN that only the missing
+  constituent raises; third it jumps out of the clause.  Fourth the program forks in a callback on the thread of such a call: the child cannot
+  go back to the function.  Every engine, with workers and without COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PROC INT32 c_fork = NEST C "fork"; PROC (REF INT32) INT32 c_wait = NEST C "wait";
+  PROC (INT) INT rest = NEST BLOCKING C "ffitest_beside_nap";
+  PROC (PROC (INT) INT, INT, INT, INT) INT here = NEST BLOCKING C "ffitest_beside_here";
+  PROC (INT) INT get = NEST C "ffitest_beside_get";
+  PROC put_line = (STRING s) VOID: print ((s, newline));
+  PROC fork = (INT which, PROC VOID behind) VOID:
+    BEGIN INT32 st := SHORT 0; INT32 p = c_fork;
+          IF p = SHORT 0 THEN put_line ("child " + whole (which, 0)); behind
+          ELSE VOID (c_wait (st)); put_line ("it ended with " + whole (st, 0))
+          FI
+    END;
+  SEMA go = LEVEL 0;
+  PAR (BEGIN VOID (rest (50000)); UP go END, fork (1, VOID: SKIP)); DOWN go;
+  PAR (BEGIN VOID (rest (50000)); UP go END, fork (2, VOID: BEGIN DOWN go; put_line ("not here") END)); DOWN go;
+  BEGIN PAR (BEGIN VOID (rest (50000)); UP go END, fork (3, VOID: GOTO out))
+    EXIT
+    out: put_line ("not here")
+  END;
+  PAR (VOID (here ((INT k) INT: BEGIN fork (4, VOID: SKIP); k END, 1, 100, 9)), SKIP);
+  put_line ("the parent goes on: " + whole (get (9), 0))
+END

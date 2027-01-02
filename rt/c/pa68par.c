@@ -486,6 +486,7 @@ static void park_end(void) {
   active++;
 }
 static void park(pthread_cond_t *cv) { park_begin(); pthread_cond_wait(cv, &mu); park_end(); }
+static int no_main = 0;    /* (X297) this process is the child of a fork that a helper made, or a thread of a library's: the main thread is in the parent */
 static int is_child = 0;   /* (X273) this process is the child of a fork that another process's workers were beside (fork_child): one thread of the pool is here */
 static __attribute__((noinline, noreturn)) void left_alone(void) {
   static const char text[] = "pa68: error F-implementation: the child of a fork needs a thread of the process that made it\n";
@@ -1832,9 +1833,11 @@ static void *worker_main(void *arg);
 static void start_watcher_if_wanted(void);   /* (X158, below) */
 static sigset_t workers_mask; static int mask_given = 0;   /* (X273) the signals the workers hold back, where the taker has made them */
 static void fork_before(void); static void fork_behind(void); static void fork_child(void);
+static pthread_once_t forks_once = PTHREAD_ONCE_INIT;
+static void forks_hook(void) { pthread_atfork(fork_before, fork_behind, fork_child); }   /* (behind the allocator's: pa_init makes the collector first) */
+static void forks_watched(void) { pthread_once(&forks_once, forks_hook); }   /* (X297) before the process has another thread that the program may wait for: a worker or the taker, a helper (give), one of a library's that calls a trampoline (cb_records_made) */
 static void many_threads(void) {   /* (X273) by the main thread, while it is alone: from here on its allocations lock and its collections stop the world */
-  static int hooked = 0;
-  if (!hooked) { hooked = 1; pthread_atfork(fork_before, fork_behind, fork_child); }   /* (behind the allocator's: pa_init makes the collector first) */
+  forks_watched();
   if (!world_many) { pa68_gc_multi(); world_many = 1; }
 }
 static void start_threads(void) {   /* under mu, once: by the main thread, or by the one that looks at the loops (X273), no collection being under way */
@@ -2499,6 +2502,7 @@ static void abandon_above(pa_group *keep) {   /* (X215) the groups begun since k
     if (!g->fixed && atomic_load(&g->done) < (g->joins ? atomic_load(&g->ntasks) : g->spawned)) doom(g, 0);   /* every unit spawned and still under way */
     unlock();
     atomic_fetch_add(&g->done, missing); atomic_fetch_sub(&g->refs, missing);
+    if (is_child) g->again = 1;   /* (X297) in the child of a fork the units that other threads had begun do not come, and write nowhere in this process: no need of them, as a loop has that is computed again */
     free_failure(join(g));
   }
   ack();   /* (the joins above count this worker as running while they drop the units: an outcome fixed during the last drop left it
@@ -2786,20 +2790,21 @@ static void pool_of_one(void) {   /* every table and count as at the pool's star
   memset((void *)await_of, 0, n * sizeof *await_of); memset((void *)ip_tops, 0, n * sizeof *ip_tops);
   atomic_store(&ip_tops[me], top); atomic_store(&owes[me], owe); owed = owe;
   atomic_store(&nidle, 0); atomic_store(&nlooking, 0); atomic_store(&nsearching, 0); atomic_store(&nsleepers, 0); atomic_store(&nawaiting, 0);
-  atomic_store(&help_busy, 0); free_helpers = NULL; atomic_store(&pa_calls_beside, 0);
-  atomic_store(&cb_calls, 0); atomic_store(&pa_writers, (int)atomic_load(&cb_durable_live));   /* (the threads of the calls are the parent's) */
+  atomic_store(&help_busy, 0);
   for (int w = 0; w < (int)n; w++) if (w != me) for (int k = 0; k < 2; k++) {
     pa_queue *q = k ? &fqueues[w] : &queues[w]; q->top = q->bottom = 0; queue_changed(q); atomic_store(&q->running, 0); atomic_store(&q->spec, 0);
   }
   nworkers = 1; is_child = 1;
 }
+static void calls_gone(void);   /* (X297) with the fibers */
 static void fork_child(void) {
-  if (!runs_text()) { fork_behind(); return; }
+  if (!runs_text()) { no_main = !pa_device_thread; fork_behind(); return; }
   for (int k = 0; k < offers_open; k++) { pa_offer *o = &offers[(int64_t)pa_worker * OFFERS + k]; if (o->a && atomic_load(&o->hand) == HAND_TAKEN) o->t->group->lost = 1; }
   active = !(on_main_thread && parked_for_call); atomic_store(&collecting, 0); pthread_cond_init(&gc_cv, NULL);
   fork_behind();
   PA_OFFER_AT(AT_CHILD);
   if (atomic_load(&threads_started)) pool_of_one(); else if (atomic_load(&loops_watched) > 0) atomic_store(&loops_watched, 0);
+  calls_gone();
 }
 #ifdef OFFER_TEST   /* tests/native/offer_test.c.  tables: a bit for each table and count of a pool of n workers that is not as at its start, but for what is this thread's own; dirty: every
    one of them made so, in a child before pool_of_one */
@@ -3000,8 +3005,8 @@ void pa_x_await(pa_fut *f, int64_t node) {
    run the program fails with class deadlock, naming the halted DOWNs (4.3).  A jump out of a constituent
    (pa_x_jump) terminates the fibers the jump leaves and resumes the fiber owning the target frame. */
 #include <sys/mman.h>
-enum { FB_RUNNABLE = 0, FB_BLOCKED = 1, FB_WAITING = 2, FB_DONE = 3, FB_CALLING = 4, FB_LEAVING = 5 };   /* (F6b-2) FB_CALLING: inside a call of a C function that may wait, on a helper thread.  (X297) FB_LEAVING: it waits for
-   those that it leaves (leave) */
+enum { FB_RUNNABLE = 0, FB_BLOCKED = 1, FB_WAITING = 2, FB_DONE = 3, FB_CALLING = 4, FB_LEAVING = 5, FB_GONE = 6 };   /* (F6b-2) FB_CALLING: inside a call of a C function that may wait, on a helper thread.  (X297) FB_LEAVING: it waits for
+   those that it leaves (leave); FB_GONE: in the child of a fork, inside such a call: the thread is the parent's */
 typedef struct pa_par pa_par;
 typedef struct pa_fiber {
   void *sp;                              /* the saved stack pointer; the callee-saved registers lie above it */
@@ -3027,7 +3032,8 @@ typedef struct pa_fiber {
   int left, cut;                         /* a jump or an end has left it: it runs no PA/68 code any more; cut: it has still to come out of what it is in (1; 2: it gives its groups up) */
   struct pa_fiber *leaver;               /* who waits for that */
   int leaves;                            /* it waits so itself, for those it leaves: its text does not go on when it runs again (resumed) */
-  pa_cb_record *rec;                     /* of a top: the trampoline that was called */
+  pa_cb_record *rec;                     /* of a top: the trampoline that was called, whose witness is asked again where the callback goes on */
+  int process;                           /* which process made it: a fork's child has its parent's fibers, whose threads it has not */
   int64_t turn;                          /* a number that grows: when it was made, or ran last */
   int64_t born;                          /* (X242) its place in the order of creation (the root 0): a revocation lets only those made after it run */
   int64_t origin;                        /* (X241c) its origin of the transput, as saved when suspended */
@@ -3038,6 +3044,7 @@ struct pa_par { int64_t n, done, node; pa_fiber *parent; pa_fiber **children; };
 /* a constituent's stack: fiber_mapping (X210), lazily committed, its guard at its bottom */
 #define FIBER_DS ((size_t)256 << 20)
 static pa_fiber root_fiber = { .state = FB_RUNNABLE, .path = "main", .top = &root_fiber };
+static int process_now = 0;              /* (X297) one more in every child of a fork */
 static pa_fiber *cur_fiber = &root_fiber, *all_fibers = &root_fiber;
 /* (X242) the revocation by a jump to fin or a stop that revokes (pa68_fin of rt/prelude/modules.a68 tells it by the holes
    revoked and revoking).  The jump has terminated the elaboration of the whole particular program (fin is a label of the
@@ -3332,7 +3339,7 @@ static int holds_cut(const pa_fiber *f) {   /* whether a constituent of a clause
 }
 static int may_run(const pa_fiber *f) {
   int st = f->state;
-  if (st == FB_CALLING || st == FB_DONE) return 0;
+  if (st == FB_CALLING || st == FB_DONE || st == FB_GONE) return 0;
   if (f->left) return f->cut && !holds_cut(f);
   if (st != FB_RUNNABLE && !(st == FB_LEAVING && !waits_for_left(f))) return 0;
   return runs_now(f) && (!f->top->interrupted || f->top->interrupted == f);
@@ -3355,6 +3362,7 @@ static pa_fiber *program_next(void) {   /* the user task, or the constituent of 
   return NULL;
 }
 static void deadlock(void) {   /* no fiber can run: the halted DOWNs, in creation order (4.3) */
+  for (pa_fiber *f = all_fibers; f; f = f->next) if (f->state == FB_GONE) left_alone();   /* (X297) in the child of a fork: they wait for a function that is the parent's */
   /* (X242, D1 of X238) the user task itself halted at a DOWN outside every clause (a callback that ran meanwhile released the
      last durable callback): its DOWN in task main, as the reference engines report it and as pa_x_sema_wait does where no
      callback can come.  The root halts only outside every clause: inside one it waits for the clause */
@@ -3376,7 +3384,7 @@ static void deadlock(void) {   /* no fiber can run: the halted DOWNs, in creatio
    tests/tools/waits-check.py reads it from the text).  What the lists of fibers hold is the main thread's alone: a
    helper writes a state and a counter under mu and nothing else, so a collection, which stops the main thread and not
    the helpers, reads lists that stand still.  The frames of a calling fiber are roots as a halted fiber's are. */
-typedef struct pa_helper { pthread_cond_t cv; pa_fiber *job; void *sp; struct pa_helper *next; int held; } pa_helper;   /* (X215d) held: its fiber is home for a callback and comes back to it */
+typedef struct pa_helper { pthread_cond_t cv; pa_fiber *job; void *sp; struct pa_helper *next; int held, process; } pa_helper;   /* (X215d) held: its fiber is home for a callback and comes back to it; (X297) process: as a fiber's */
 static __thread pa_helper *my_helper = NULL;    /* in a helper thread: its record */
 static pa_helper *free_helpers = NULL;          /* helpers with no call (under mu) */
 uint8_t pa_vec_on = 0;   /* (X172b) a device is attached and ready (rt/c/pa68vec.h): here, in an object every program links on
@@ -3418,7 +3426,8 @@ static int give(pa_fiber *f) {   /* in the idle context: nothing runs on f's sta
   if (h) { free_helpers = h->next; h->job = f; pthread_cond_signal(&h->cv); unlock(); return 1; }
   unlock();
   h = (pa_helper *)calloc(1, sizeof *h); if (!h) return 0;
-  pthread_cond_init(&h->cv, NULL); h->job = f;
+  forks_watched();
+  pthread_cond_init(&h->cv, NULL); h->job = f; h->process = process_now;
   pthread_attr_t attr; pthread_attr_init(&attr); pthread_attr_setstacksize(&attr, (size_t)1 << 20);
   pthread_t th; int rc = pthread_create(&th, &attr, helper_main, h); pthread_attr_destroy(&attr);
   if (rc != 0) { pthread_cond_destroy(&h->cv); free(h); return 0; }
@@ -3488,6 +3497,7 @@ static int fiber_call_out(void) {   /* on the main thread, at the begin of a cal
   return fiber_goes_out(me);
 }
 static __attribute__((noinline)) void fiber_comes_home(pa_helper *h) {
+  if (no_main) left_alone();
   KEEP_ERRNO;   /* (the function's, from the helper to the main thread) */
   pa_fiber_switch(&h->job->sp, h->sp);
 }
@@ -3517,7 +3527,7 @@ static void leave_fiber(pa_fiber *f, pa_fiber *by) {
   if (f->state == FB_DONE) return;
   f->left = 1; f->leaver = by;
   if (f->state == FB_LEAVING || f->cb_pend) for (pa_fiber *g = all_fibers; g; g = g->next) if (g->leaver == f) g->leaver = by;   /* (whom it waited for with its own jump, or its outcome, waits for whoever leaves it) */
-  if (!f->cut && comes_out(f)) f->cut = 1;
+  if (!f->cut && f->state != FB_GONE && comes_out(f)) f->cut = 1;
 }
 /* an input's end: the fiber it is told in, and whether its failure waits to be told (what the functions write that are
    inside a callback comes before it; a function that is merely out may take its time) */
@@ -3536,7 +3546,10 @@ static void leave_waits(void) {   /* the running fiber waits for those it leaves
 }
 static void calls_left(pa_fiber *by);
 static void leave(pa_fiber *target) {   /* a jump of the running fiber to a frame of target's */
-  for (pa_fiber *f = all_fibers; f; f = f->next) if (f != cur_fiber && descends_from_fiber(f, target)) leave_fiber(f, cur_fiber);
+  for (pa_fiber *f = all_fibers; f; f = f->next) if (f != cur_fiber && descends_from_fiber(f, target)) {
+    if (f->state == FB_GONE) left_alone();   /* (its function is the parent's of this process, and never returns here) */
+    leave_fiber(f, cur_fiber);
+  }
   calls_left(cur_fiber); leave_waits();
 }
 static int left_in_the_middle(void) { for (const pa_fiber *f = all_fibers; f; f = f->next) if (f != cur_fiber && f->state != FB_DONE && comes_out(f)) return 1; return 0; }
@@ -3631,7 +3644,7 @@ void pa_fiber_main(pa_fiber *f) {   /* a constituent's life: the routine, then t
 }
 static pa_fiber *new_fiber(pa_par *c, int index, void (*routine)(pa_frame *), pa_frame *link) {
   pa_fiber *f = (pa_fiber *)calloc(1, sizeof *f);
-  f->clause = c; f->index = index; f->routine = routine; f->link = link; f->state = FB_RUNNABLE; f->born = ++fibers_born;
+  f->clause = c; f->index = index; f->routine = routine; f->link = link; f->state = FB_RUNNABLE; f->born = ++fibers_born; f->process = process_now;
   f->top = c ? cur_fiber->top : f; f->turn = ++turns;   /* (X297: a served callback begins a tree of its own) */
   f->stack_size = fiber_mapping; f->stack = (char *)map_region(fiber_mapping); mprotect(f->stack, STACK_GUARD, PROT_NONE);   /* (a guard below it: the end of the stack is a fault, not the memory mapped next) */
   f->ds_base = (char *)map_region(FIBER_DS); f->ds_top = f->ds_base; f->ds_limit = f->ds_base + FIBER_DS;
@@ -3672,6 +3685,13 @@ void pa_x_sema_signal(pa_int *cell) {
 static pa_fiber *owner_of(const void *frame) {
   for (pa_fiber *f = all_fibers; f; f = f->next) if (f->stack && (const char *)frame >= f->stack && (const char *)frame < f->stack + f->stack_size) return f;
   return &root_fiber;
+}
+/* (X297) in the child of a fork, with or without workers: no helper and no thread of a library's is here.  A constituent whose
+   function is out never comes home (FB_GONE: deadlock and leave say so), one that is home for a callback cannot go back
+   (pa_x_cb_leave), requests are the parent's (rt/c/pa68ffi.c drops the queue), and nobody waits for a callback (cb_answer) */
+static void calls_gone(void) {
+  process_now++; free_helpers = NULL; atomic_store(&pa_calls_beside, 0); atomic_store(&cb_calls, 0); atomic_store(&pa_writers, (int)atomic_load(&cb_durable_live));
+  for (pa_fiber *f = all_fibers; f; f = f->next) if (f->state == FB_CALLING) f->state = FB_GONE;
 }
 static int descends_from_fiber(const pa_fiber *f, const pa_fiber *anc) {   /* f is a constituent below anc */
   for (const pa_par *c = f->clause; c; c = c->parent->clause) if (c->parent == anc) return 1;
@@ -3850,6 +3870,7 @@ static __attribute__((noinline)) void cb_records_made(void) {   /* (X267: errno 
   KEEP_ERRNO;
   cb_chunk *c = (cb_chunk *)calloc(1, sizeof *c);
   if (!c) pa68_sys_exit(71);
+  forks_watched();
   for (int k = CB_CHUNK - 1; k >= 0; k--) { c->recs[k].next = cb_free_list; cb_free_list = &c->recs[k]; }
   pthread_mutex_lock(&cb_mu); c->next = atomic_load(&cb_chunks); atomic_store(&cb_chunks, c); pthread_mutex_unlock(&cb_mu);
 }
@@ -3939,7 +3960,8 @@ int32_t pa_x_cb_enter(pa_cb_record *rec, pa_cb_bound *b) {
   b->c_call = pa_c_call; pa_c_call = 0;   /* (X267) no C function runs in the thread while the routine does */
   if (!on_main_thread && pa_worker == 0 && !pa_device_thread) {
     pa_helper *h = helper_here();
-    if (!h) { atomic_fetch_add(&pa_writers, 1); atomic_fetch_add(&cb_calls, 1); __atomic_fetch_add(&rec->holds, 1, __ATOMIC_ACQ_REL); return 2; }   /* (X215d) a thread the runtime does not know: the main thread runs the call (the adapter's inner part; pa_x_cb_ask, the record held) */
+    if (!h) { if (no_main) left_alone(); atomic_fetch_add(&pa_writers, 1); atomic_fetch_add(&cb_calls, 1); __atomic_fetch_add(&rec->holds, 1, __ATOMIC_ACQ_REL); return 2; }   /* (X215d) a thread the runtime does not know: the main thread runs the call (the adapter's inner part; pa_x_cb_ask, the record held) */
+    if (no_main) left_alone();
     b->helper = h; cb_come_home(h);   /* (X215d) the helper of a constituent's call marked BLOCKING: the fiber comes home, and this returns on the main thread */
     cur_fiber->home = NULL; cut_mark();
   }
@@ -4025,6 +4047,7 @@ static void cb_answered(void *req, int unrun) {
 }
 static void cb_answer(pa_fiber *f, int unrun) {   /* the callback that f has run is over (its thread takes what it yielded), or it runs no further (the pending value) */
   f->served = 2; served_alive--;
+  if (f->process != process_now) return;   /* (in the child of a fork nobody waits for it) */
   cb_answered(f->link, unrun);
 }
 static void cut_end(void) __attribute__((noreturn));
@@ -4216,7 +4239,7 @@ void pa_x_cb_leave(pa_cb_bound *b) {
   if (pa68_out_held) pa68_sys_flush_done();   /* (X76) C goes on: what the program wrote comes before what it writes */
   if (pa_vec_away) pa_x_vec_home();           /* (X172d) and what lies on a device comes home */
   if (b->unparked) { lock(); park_begin(); unlock(); parked_for_call = 1; }
-  if (b->helper) { cb_go_back((pa_helper *)b->helper); c_goes_on(b->c_call); return; }   /* (X215d) back to the helper the fiber came from: this returns there, and C goes on */
+  if (b->helper) { if (((pa_helper *)b->helper)->process != process_now) left_alone(); cb_go_back((pa_helper *)b->helper); c_goes_on(b->c_call); return; }   /* (X215d) back to the helper the fiber came from: this returns there, and C goes on */
   pa_c_call = b->c_call;
 }
 /* (X215d) a callback on the helper of a constituent's call marked BLOCKING (F6b-2): the fiber comes home as pa_x_block_end has

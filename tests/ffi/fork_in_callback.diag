@@ -1,0 +1,1 @@
+fork_in_callback.a68:29:27: error F-deadlock: the user task is halted at DOWN in task main

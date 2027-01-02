@@ -55,6 +55,19 @@ A child that a worker makes ends so behind the task it was made in. It makes no 
 
 Where no worker had been started, the child starts its own.
 
+##### Calls marked `BLOCKING` in the child
+
+It has no helper of its parent's, and makes its own. A constituent whose function was out when the program forked never
+comes home: a child that needs it, or whose jump would wait for it, ends with status 70.
+
+A callback that was served goes on, and nobody waits for its answer. Requests are the parent's.
+
+A loop or a `DPAR` that the child gives up waits for none of the units that other threads had begun: they come to no end
+there, and write nothing.
+
+The child that a helper makes, or a thread of a library, has no main thread. It ends with status 70 where the function
+returns to the program or calls it.
+
 ##### Its devices
 
 It has none, and no row that lay in a device's memory: [A program that forks](../vec.md#a-program-that-forks).
