@@ -523,6 +523,15 @@ def configs_listed(lib):
         Config("a body's text the driver does not take", [B + "body_map", B + "body_grow"], fake="body_build_fail",
                want={"any": [r"bodies \d+:.* [12] a text the driver did not take;", r"refused 1", r"the fake driver refuses a body's text"]}, never={"any": [r"set aside: "]},
                paths=("native",), device=False),
+        Config("a driver that does not take the verification's texts, the library's operations", ["ops"], fake="body_build_fail", facts=False, want={"any": [DONE, r"no loop is given to it"]}, paths=("native",), device=False),
+        Config("a driver that does not take the verification's texts of loops", [B + "body_map"], fake="body_build_fail", facts=False, env=vec_check.QUICK,
+               want={"any": [lib + r" 0: no loop is given to it: its driver does not take the text of the loop `[a-z 0-9]+': the driver .*the fake driver refuses a body's text"]},
+               never={"any": [r"a text the driver did not take", r"set aside: ", r"bodies \d+: .*done on a device"]}, paths=("native",), device=False),
+        # (its quotients of REAL are wrong, so it has no binary64: the texts that need it are not asked of the driver, which would not take them, and the loops of integers are its own still)
+        Config("a device without binary64 whose driver takes no text with it", [B + "body_int"], fake="arith,body_build_fail64", facts=False, env=vec_check.QUICK,
+               want={"any": [r"bodies (\d+): \1 done on a device;"]}, never={"any": [r"no loop is given to it", r"a text the driver did not take", r"set aside: "]}, paths=("native",), device=False),
+        Config("a driver that takes no text with binary64, which the device has", [B + "body_int"], fake="body_build_fail64", facts=False, env=vec_check.QUICK,
+               want={"any": [r"no loop is given to it: its driver does not take the text of the loop `[a-z ]*reals"]}, never={"any": [r"set aside: ", r"bodies \d+: .*done on a device"]}, paths=("native",), device=False),
         Config("a device lost at a body's build", [B + "body_lost"], fake="body_build_lost", want={"any": [r"bodies 1: 1 a device was lost;"]}, paths=("native",), device=False),
         Config("a long build of a text beside collections and a second launch of it", [B + "body_build_beside"], fake="slow_build:1500", tune="always,min_shared=0",
                env={"PA68_GC": "stress", "PA68_WORKERS": "4"}, want={"any": [r"bodies 2: 2 done on a device;", r"collections beside the build of a text [1-9]"]},
@@ -720,6 +729,15 @@ def configs_listed(lib):
         Config("a body's text the driver does not take", ["../bodies/body_map"], fake="body_build_fail",
                want={"any": [r"bodies \d+:.* 1 a text the driver did not take;", r"refused 1: the driver did not build it \(-11\)"]}, never={"any": [r"set aside: "]},
                paths=("native",), device=False),
+        Config("a driver that does not take the verification's texts, the library's operations", ["ops"], fake="body_build_fail", facts=False, want={"any": [DONE, r"no loop is given to it"]}, paths=("native",), device=False),
+        Config("a driver that does not take the verification's texts of loops", ["../bodies/body_map"], fake="body_build_fail", facts=False, env=vec_check.QUICK,
+               want={"any": [lib + r" 0: no loop is given to it: its driver does not take the text of the loop `[a-z 0-9]+': the driver .*the fake driver refuses a body's text"]},
+               never={"any": [r"a text the driver did not take", r"set aside: ", r"bodies \d+: .*done on a device"]}, paths=("native",), device=False),
+        # (its quotients of REAL are wrong, so it has no binary64: the texts that need it are not asked of the driver, which would not take them, and the loops of integers are its own still)
+        Config("a device without binary64 whose driver takes no text with it", ["../bodies/body_int"], fake="arith,body_build_fail64", facts=False, env=vec_check.QUICK,
+               want={"any": [r"bodies (\d+): \1 done on a device;"]}, never={"any": [r"no loop is given to it", r"a text the driver did not take", r"set aside: "]}, paths=("native",), device=False),
+        Config("a driver that takes no text with binary64, which the device has", ["../bodies/body_int"], fake="body_build_fail64", facts=False, env=vec_check.QUICK,
+               want={"any": [r"no loop is given to it: its driver does not take the text of the loop `[a-z ]*reals"]}, never={"any": [r"set aside: ", r"bodies \d+: .*done on a device"]}, paths=("native",), device=False),
         # (480 loops one behind the other: what a launch used serves the next)
         Config("a launch's memory serves the next", [B + "body_buffers"], fake="made:8", tune="always", env=dict(vec_check.QUICK, PA68_WORKERS="1", PA68_VEC_MEMORY="1M"), want={"any": [r"bodies 480: 480 done on a device;"]}, never={"any": [r"set aside: "]},
                paths=("native",), device=False),
@@ -790,16 +808,19 @@ def main():
     if a.fake and device_name not in ("a fake OpenCL device", "a fake CUDA device"): fail(f"the device is {device_name!r}, not the double's")
     # the verification op by op: passes; under `arith` it finds binary64 = none
     vlib = "cuda" if lib == "both" else lib
-    v = run_limited([devices, "--verify", vlib], 900, env=base)
+    # (side by side: each tries every loop of the verification by both texts)
+    injected = [None] + (["arith"] + ["roots:%d" % k for k in (1, 2, 4, 8)] if a.fake else [])
+    with ThreadPoolExecutor(max_workers=min(6, a.jobs)) as pool: verdicts = dict(zip(injected, pool.map(lambda w: run_limited([devices, "--verify", vlib], 900, env=dict(base, PA68_FAKE_DRIVER=w) if w else base), injected)))
+    v = verdicts[None]
     if v.returncode != 0 or "the verification passed: binary64 native" not in v.stdout or re.search(r": [1-9]\d* of \d+ (lengths )?.*differ", v.stdout):
         fail(f"pa68devices --verify {vlib}: status {v.returncode}: {v.stdout[-600:]!r}")
     for key in ("binary64 = native", "binary32.div = correct", "binary32.contract = no", "binary32.denormals = yes", "memory.kinds = M0", "binary64.sqrt = correct", "binary32.sqrt = correct", "binary32.round = nearest"):
         if f"{key} [verified]" not in v.stdout: fail(f"pa68devices --verify {vlib}: no {key} [verified]")
     if a.fake:
-        v = run_limited([devices, "--verify", vlib], 900, env=dict(base, PA68_FAKE_DRIVER="arith"))
+        v = verdicts["arith"]
         if v.returncode == 0 or "binary64 = none [verified]" not in v.stdout: fail(f"pa68devices --verify {vlib} under arith: status {v.returncode}: {v.stdout[-400:]!r}")
         for k, words in ((1, ("approximate", "correct", "nearest")), (2, ("correct", "approximate", "nearest")), (4, ("correct", "correct", "other")), (8, ("correct", "correct", "nearest"))):   # (a root a unit in the last place off, a value cut off to binary32: its verification finds it, and nothing else)
-            v = run_limited([devices, "--verify", vlib], 900, env=dict(base, PA68_FAKE_DRIVER=f"roots:{k}"))
+            v = verdicts[f"roots:{k}"]
             if v.returncode == 0 or not all(f"{key} = {w} [verified]" in v.stdout for key, w in zip(("binary64.sqrt", "binary32.sqrt", "binary32.round", "binary64", "binary32.div"), words + ("native", "correct"))):
                 fail(f"pa68devices --verify {vlib} under roots:{k}: status {v.returncode}: {v.stdout[-600:]!r}")
         for one in (["opencl", "cuda"] if lib == "both" else [lib]):   # (more devices than a program looks at: the tool says so too)

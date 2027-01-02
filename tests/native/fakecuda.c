@@ -33,6 +33,7 @@
      (`mul.f32`, `add.f32`, ...) has its binary32 a * b + c fused; `div.approx` or `div.full` divides by a reciprocal.
 
    PA68_FAKE_DRIVER=WORD[:K],... injects (K: the K-th call, 1 the first; no K: every call):
+     form:FORM[/HOW]  the device does one form of an instruction wrongly in the texts of loops (tests/native/ptxrun.h, px_wrong_word)
      no_device        cuInit finds no device (CUDA_ERROR_NO_DEVICE)
      two_devices      (V9a) two equal devices of the driver, each with a context of its own: its errors, its streams and what waits for
                       them.  A stream, a kernel, an event or device memory of one used under the other's context is STRICT
@@ -42,6 +43,7 @@
      no_managed       the device announces no managed memory; cuMemAllocManaged answers CUDA_ERROR_NOT_SUPPORTED
      ptx_fail         the module is not taken (CUDA_ERROR_INVALID_PTX)
      body_build_fail  (V7d) the compiler does not take a body's text (CUDA_ERROR_INVALID_PTX, with a line in the error log)
+     body_build_fail64  so for a text that has a form of binary64
      body_build_nomem (V7d) the compiler answers a body's text with CUDA_ERROR_OUT_OF_MEMORY
      body_load_nomem  (V7d) the load of what the compiler made of a body's text answers CUDA_ERROR_OUT_OF_MEMORY
      body_build_lost  (V7d) that load answers CUDA_ERROR_ECC_UNCORRECTABLE, and every later call of the context too
@@ -156,7 +158,7 @@ static long at_wrong = -1, at_home_ended = -1;   /* (V11) */
 static long told_devices, lost_after = -1, failed_after = -1, lost_device = -1, n_calls;
 static int no_device, no_managed, ptx_fail, arith, two_devices, windows, coherent;
 static long most_queries = -1, n_queries;   /* (X281) */
-static int body_build_fail, body_build_nomem, body_load_nomem, body_build_lost; static long slow_build_ms, at_slow_run = -1;   /* (V7d) */
+static int body_build_fail, body_build_fail64, body_build_nomem, body_load_nomem, body_build_lost; static long slow_build_ms, at_slow_run = -1;   /* (V7d) */
 static long at_home = -1, n_home, at_move_lost = -1, n_moves_home, most_blocks, lie;   /* (V8a) */
 static uintptr_t marks_at[64]; static unsigned n_marks_at;   /* (V8a) the marks' blocks of the last launches of bodies: marks:K */
 static long most_made = -1, n_made, most_held = -1, held_of[2], at_end = -1, n_end, at_record = -1, n_record, at_untold = -1, at_taking = -1, at_ended = -1, slow_copy_us, slow_alloc_ms, move_takes, home_takes, at_managed = -1, n_managed, at_copied = -1, n_copied; static int home_first, home_dev = -1, slow_move, allocating;   /* (V9a) */
@@ -175,12 +177,13 @@ static void read_env(void) {
     size_t n = strcspn(e, ","); if (n >= sizeof w) n = sizeof w - 1;
     memcpy(w, e, n); w[n] = 0; e += n; if (*e == ',') e++;
     char *c = strchr(w, ':'); long k = 0; if (c) { *c = 0; k = atol(c + 1); }
-    if (!strcmp(w, "no_device")) no_device = 1; else if (!strcmp(w, "two_devices")) two_devices = 1; else if (!strcmp(w, "windows")) windows = 1; else if (!strcmp(w, "no_managed")) no_managed = 1; else if (!strcmp(w, "ptx_fail")) ptx_fail = 1;
+    if (!strcmp(w, "form")) { if (!px_wrong_word(c + 1)) { fprintf(stderr, "the fake driver knows no form `%s'\n", c + 1); abort(); } }
+    else if (!strcmp(w, "no_device")) no_device = 1; else if (!strcmp(w, "two_devices")) two_devices = 1; else if (!strcmp(w, "windows")) windows = 1; else if (!strcmp(w, "no_managed")) no_managed = 1; else if (!strcmp(w, "ptx_fail")) ptx_fail = 1;
     else if (!strcmp(w, "arith")) arith = 1; else if (!strcmp(w, "wrong")) at_wrong = k; else if (!strcmp(w, "home_ended")) at_home_ended = k;
     else if (!strcmp(w, "roots")) px_roots = (int)k; else if (!strcmp(w, "devices")) told_devices = k;
     else if (!strcmp(w, "failed_after")) failed_after = k; else if (!strcmp(w, "lost_word")) ECC = (CUresult)k; else if (!strcmp(w, "failed_word")) LAUNCH_FAILED = (CUresult)k;
     else if (!strcmp(w, "lost_after")) lost_after = k; else if (!strcmp(w, "lost_device")) lost_device = k;
-    else if (!strcmp(w, "body_build_fail")) body_build_fail = 1; else if (!strcmp(w, "body_build_nomem")) body_build_nomem = 1;
+    else if (!strcmp(w, "body_build_fail")) body_build_fail = 1; else if (!strcmp(w, "body_build_fail64")) body_build_fail64 = 1; else if (!strcmp(w, "body_build_nomem")) body_build_nomem = 1;
     else if (!strcmp(w, "body_load_nomem")) body_load_nomem = 1; else if (!strcmp(w, "slow")) at_slow_run = k;
     else if (!strcmp(w, "body_build_lost")) body_build_lost = 1; else if (!strcmp(w, "slow_build")) slow_build_ms = k;
     else if (!strcmp(w, "alloc")) at_alloc = k; else if (!strcmp(w, "alloc_from")) alloc_from = k; else if (!strcmp(w, "launch")) at_launch = k; else if (!strcmp(w, "sticky")) at_sticky = k;
@@ -483,7 +486,7 @@ CUresult cuLinkAddData_v2(void *st, int type, void *data, size_t size, const cha
   (void)name; (void)n; (void)opts; (void)vals; linker *k = st; const char *t = data;
   if (type != 1 || !size || t[size - 1] != 0 || strlen(t) + 1 != size) strict_text("cuLinkAddData: a PTX text (type 1) with its size, the null character included");
   if (slow_build_ms > 0) { struct timespec ts = { slow_build_ms / 1000, (slow_build_ms % 1000) * 1000000L }; nanosleep(&ts, NULL); }
-  if (body_build_fail) {
+  if (body_build_fail || (body_build_fail64 && strstr(t, ".rn.f64"))) {
     if (k->log && k->cap) snprintf(k->log, k->cap, "the fake driver refuses a body's text\n(PA68_FAKE_DRIVER=body_build_fail)");
     return said(INVALID_PTX);
   }

@@ -249,6 +249,13 @@ tool that only answers `--help` or `--version`.
 They are attached while the program already runs. Until then `VEC` storage is ordinary heap storage.
 `PA68_VEC_TUNE=attach=wait` attaches them before the program starts.
 
+#### The first use of a device
+
+It takes some seconds, in which the device is verified and the processor does the work. A program that is over sooner
+leaves no facts, and the next one begins again.
+
+`pa68devices --measure ITEM --uuid UUID` verifies a device beforehand. So does one run with `attach=wait`.
+
 ### One device in two libraries
 
 It counts once. Where both ways to it work, CUDA's is used.
@@ -328,7 +335,7 @@ program has it, is set aside.
 | Command | What it does |
 |---|---|
 | `pa68devices LIST` | lists the devices, their records, and the facts kept; without LIST those of `PA68_VEC` |
-| `pa68devices --verify ITEM` | compares the library's operations, and [some of those that only loops use](vec/backends.md#what-it-tries), with the processor on long rows, and says what differs |
+| `pa68devices --verify ITEM` | compares the library's operations, and [every operation of a loop](vec/backends.md#the-loops-that-it-runs), with the processor on many values, and says what differs, with the first operands |
 | `pa68devices --measure host` | measures the processor, and says where it was too busy for the record to be kept |
 | `pa68devices --measure ITEM --uuid UUID` | verifies and measures one device, and keeps its facts; `--limit SECONDS` ends it there |
 | `pa68devices --set UUID KEY=VALUE` | writes a value into the facts as given |
@@ -336,7 +343,7 @@ program has it, is set aside.
 
 ### Status
 
-- `--verify` ends with 0 where every device passed, has binary64, and nothing differed.
+- `--verify` ends with 0 where every device passed, has binary64, takes the texts of loops, and nothing differed.
 - `--measure` ends with 1 where the verification fails.
 - A wrong command line ends with 2.
 

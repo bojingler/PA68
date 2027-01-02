@@ -355,6 +355,32 @@ static inline double px_d(uint64_t v) { double x; memcpy(&x, &v, 8); return x; }
 static inline float px_f(uint64_t v) { uint32_t w = (uint32_t)v; float x; memcpy(&x, &w, 4); return x; }
 static inline uint64_t px_ud(double x) { uint64_t v; memcpy(&v, &x, 8); return v; }
 static inline uint64_t px_uf(float x) { uint32_t w; memcpy(&w, &x, 4); return w; }
+/* A device that does one thing wrongly in the texts of loops (PA68_FAKE_DRIVER=form:FORM[/HOW], fakecuda.c; tests/tools/wrongdev-check.py):
+     FORM         the form of an instruction, a load or a store among them: another result once in eight times (the last bit, a truth value inverted)
+     FORM/tiny    its real operands below the normal range count as zeros of their signs
+     FORM/real    a quotient or a remainder of integers goes by way of binary64 where the first operand lies beyond 2 ** 53
+     FORM/modulo  the distance of a shift counts modulo 64
+     fused.f64, fused.f32   a product and the sum or difference it goes into are rounded once */
+enum { PX_ODD = 1, PX_TINY, PX_REAL, PX_MODULO, PX_FUSED };
+static int px_wrong, px_wrong_mem, px_wrong_how;   /* the form (0: none), the kind of a load or a store, what is wrong with it */
+static int px_wrong_word(const char *w) {   /* 1, or 0 where there is no such form */
+  char b[64]; snprintf(b, sizeof b, "%s", w); char *s = strchr(b, '/'); if (s) *s++ = 0;
+  px_wrong = 0; px_wrong_how = !s ? PX_ODD : !strcmp(s, "tiny") ? PX_TINY : !strcmp(s, "real") ? PX_REAL : !strcmp(s, "modulo") ? PX_MODULO : 0;
+  if (!strcmp(b, "fused.f64")) { px_wrong = PX_MUL_D; px_wrong_how = PX_FUSED; } else if (!strcmp(b, "fused.f32")) { px_wrong = PX_MUL_F; px_wrong_how = PX_FUSED; }
+  else if (!strcmp(b, "atom.global.add.u32")) px_wrong = PX_ATOM; else if (!strcmp(b, "red.global.min.u32")) px_wrong = PX_RED;
+  else if (!strncmp(b, "ld.global.", 10) || !strncmp(b, "st.global.", 10)) {
+    for (int i = 1; i < (int)(sizeof px_mem / sizeof *px_mem); i++) if (!strcmp(px_mem[i].name, b + 10)) { px_wrong = b[0] == 'l' ? PX_LOAD : PX_STORE; px_wrong_mem = i; }
+  } else for (int i = 1; i < (int)(sizeof px_forms / sizeof *px_forms); i++) if (px_forms[i].name[0] && !strcmp(px_forms[i].name, b)) px_wrong = i;
+  return px_wrong != 0 && px_wrong_how != 0;
+}
+static uint64_t px_other(uint64_t v, int type) {   /* the result, once in eight times another (by chance and not by the operands: those of a selection are often two constants) */
+  static uint64_t h = 0x9e3779b97f4a7c15ull; h ^= h << 13; h ^= h >> 7; h ^= h << 17;
+  if (h >> 61) return v;
+  return type == PX_P ? !v : (type == PX_D && !isfinite(px_d(v))) || (type == PX_F && !isfinite(px_f(v))) ? v : v ^ 1;
+}
+static uint64_t px_tiny(uint64_t v, int type) {
+  return type == PX_F && !(v & 0x7f800000u) ? v & 0x80000000u : type == PX_D && !(v & 0x7ff0000000000000ull) ? v & 1ull << 63 : v;
+}
 /* what a launch gives every thread, and where the thread stands in the grid */
 typedef struct { const uint64_t *args; unsigned blocks, threads, block, thread; const px_range *read; int nread; const px_range *written; int nwritten; px_range head; uint64_t *yield; } px_env;
 /* one thread through the kernel, or (V8b) one call of a function: r, def, was the registers, whether each is written, and what was
@@ -364,6 +390,7 @@ static int px_frame(px_text *t, px_text *all, uint64_t *r, uint8_t *def, uint8_t
   const px_range *read = v_->read, *written = v_->written; int nread = v_->nread, nwritten = v_->nwritten, ok = 1; px_range head = v_->head;
   uint64_t got[PX_WORDS] = { 0 }; int ngot = 0; unsigned yielded = 0;
   int j = px_find(t, "%j", 2);
+  double *factors = px_wrong_how == PX_FUSED ? calloc((size_t)t->nreg * 2 + 1, sizeof *factors) : NULL; uint8_t *product = factors ? calloc((size_t)t->nreg + 1, 1) : NULL;   /* (fused: which registers hold a product, and of what) */
 #define BREAKS(...) do { int k_ = snprintf(all->why, sizeof all->why, "line %d: ", x->line); snprintf(all->why + k_, sizeof all->why - (size_t)k_, __VA_ARGS__); ok = 0; goto out; } while (0)
 #define A r[x->r[1]]
 #define B r[x->r[2]]
@@ -387,6 +414,9 @@ static int px_frame(px_text *t, px_text *all, uint64_t *r, uint8_t *def, uint8_t
       if (x->op == PX_BRA) { at = x->target - 1; continue; }
       if (x->op == PX_RET) { if (yielded != (1u << t->got) - 1) BREAKS("%s returns before every word of its result is written", t->name); break; }
       for (int i = x->op == PX_STORE ? 0 : 1; i < 5; i++) if (x->r[i] && !def[x->r[i]]) BREAKS("%s read before it is written", t->reg[x->r[i]].name);
+      const int odd = px_wrong && x->op == px_wrong && (!px_wrong_mem || x->mem == px_wrong_mem) ? px_wrong_how : 0;
+      const uint64_t a0 = x->r[1] ? A : 0, b0 = x->r[2] ? B : 0;
+      if (odd == PX_TINY) { if (x->r[1]) A = px_tiny(A, t->reg[x->r[1]].type); if (x->r[2]) B = px_tiny(B, t->reg[x->r[2]].type); }
       switch (x->op) {
         case PX_SPECIAL: TO = x->special == 0 ? block : x->special == 1 ? threads : x->special == 2 ? thread : blocks; break;
         case PX_PARAM: case PX_ARG: TO = args[x->special]; break;
@@ -412,14 +442,14 @@ static int px_frame(px_text *t, px_text *all, uint64_t *r, uint8_t *def, uint8_t
             case PXM_U16: { uint16_t v; memcpy(&v, q, 2); TO = v; break; } case PXM_S16: { int16_t v; memcpy(&v, q, 2); TO = (uint64_t)(int64_t)v; break; }
             case PXM_U32: case PXM_F32: { uint32_t v; memcpy(&v, q, 4); TO = v; break; } case PXM_S32: { int32_t v; memcpy(&v, q, 4); TO = (uint64_t)(int64_t)v; break; }
             default: { uint64_t v; memcpy(&v, q, 8); TO = v; }
-          } else { uint64_t v = r[x->r[0]]; memcpy(q, &v, n); continue; }   /* (the low bytes) */
+          } else { uint64_t v = r[x->r[0]]; if (odd == PX_ODD) v = px_other(v, t->reg[x->r[0]].type); memcpy(q, &v, n); continue; }   /* (the low bytes) */
           break;
         }
         case PX_ATOM: case PX_RED: {
           uintptr_t p = (uintptr_t)(A + (uint64_t)x->offset); uint32_t v, y = (uint32_t)B;
           if (p % 4 || p < head.p || p - head.p > head.n - 4) BREAKS("an atomic operation at %#lx, outside the head of the marks", (unsigned long)p);
           char *q = (char *)(p + (uintptr_t)head.view); memcpy(&v, q, 4);
-          uint32_t z = x->op == PX_ATOM ? v + y : y < v ? y : v; memcpy(q, &z, 4);
+          uint32_t z = x->op == PX_ATOM ? v + y : y < v ? y : v; if (odd == PX_ODD && x->op == PX_RED) z = (uint32_t)px_other(z, PX_W); memcpy(q, &z, 4);
           if (x->op == PX_RED) continue;
           TO = v; break;
         }
@@ -481,10 +511,29 @@ static int px_frame(px_text *t, px_text *all, uint64_t *r, uint8_t *def, uint8_t
         case PX_NAN_D: TO = isnan(DA) != 0; break; case PX_NAN_F: TO = isnan(FA) != 0; break;
         default: BREAKS("an instruction the interpreter does not run");
       }
+      if (odd) {
+        if (odd == PX_ODD) TO = px_other(TO, t->reg[x->r[0]].type);
+        if (odd == PX_TINY) { if (x->r[1] && x->r[1] != x->r[0]) A = a0; if (x->r[2] && x->r[2] != x->r[0]) B = b0; }
+        if (odd == PX_REAL && ((int64_t)a0 > 1ll << 53 || (int64_t)a0 < -(1ll << 53)) && (int64_t)b0 != -1) {
+          int64_t q = (int64_t)((double)(int64_t)a0 / (double)(int64_t)b0); TO = (uint64_t)(x->op == PX_DIV_S || x->op == PX_DIV_U ? q : (int64_t)(a0 - (uint64_t)q * b0));
+        }
+        if (odd == PX_MODULO) { int d = (int)((x->r[2] ? b0 : (uint64_t)x->offset) & 63); TO = x->op == PX_SHL_L ? a0 << d : x->op == PX_SHR_U ? a0 >> d : (uint64_t)((int64_t)a0 >> d); }
+      }
+      if (factors) {
+        const int one = px_wrong == PX_MUL_F, sum = x->op == (one ? PX_ADD_F : PX_ADD_D), less = x->op == (one ? PX_SUB_F : PX_SUB_D), f1 = x->r[1], f2 = x->r[2];
+#define FUSED(p, q, s) (one ? px_uf(fmaf((float)(p), (float)(q), (float)(s))) : px_ud(fma((p), (q), (s))))
+#define REAL(v) (one ? (double)px_f(v) : px_d(v))
+        if ((sum || less) && product[f1]) TO = FUSED(factors[2 * f1], factors[2 * f1 + 1], less ? -REAL(b0) : REAL(b0));
+        else if ((sum || less) && product[f2]) TO = FUSED(less ? -factors[2 * f2] : factors[2 * f2], factors[2 * f2 + 1], REAL(a0));
+        product[x->r[0]] = 0; if (x->op == px_wrong) { product[x->r[0]] = 1; factors[2 * x->r[0]] = REAL(a0); factors[2 * x->r[0] + 1] = REAL(b0); }
+#undef FUSED
+#undef REAL
+      }
       def[x->r[0]] = 1;
     }
   }
 out:
+  free(factors); free(product);
 #undef BREAKS
 #undef A
 #undef B

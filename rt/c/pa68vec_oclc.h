@@ -106,8 +106,16 @@ static int pa_oclc_write_text(int fd, const char *t, size_t n, int check) {
   }
   return pa_oclc_write_all(fd, t + from, n - from);
 }
+static pa_oclc_runner pa_oclc_load(const char *obj, char *why, size_t whycap) {
+  void *h = dlopen(obj, RTLD_NOW | RTLD_LOCAL);
+  if (!h) { snprintf(why, whycap, "the object could not be loaded: %s", dlerror()); return NULL; }
+  pa_oclc_runner r = (pa_oclc_runner)dlsym(h, "pa_oclc_run");
+  if (!r) snprintf(why, whycap, "the object has no runner");
+  return r;
+}
+/* keep: NULL, or the name under which the object stays (a rename: in the same file system as dir) */
 static pa_oclc_runner pa_oclc_build(const char *dir, unsigned long key, const char *text, size_t len, const char *const *extra,
-                                    double limit_s, char *why, size_t whycap) {
+                                    double limit_s, char *why, size_t whycap, const char *keep) {
   char src[512], obj[512], err[512];
   snprintf(src, sizeof src, "%s/body%016lx.c", dir, key); snprintf(obj, sizeof obj, "%s/body%016lx.so", dir, key); snprintf(err, sizeof err, "%s/body%016lx.err", dir, key);
   why[0] = 0;
@@ -145,11 +153,9 @@ static pa_oclc_runner pa_oclc_build(const char *dir, unsigned long key, const ch
     snprintf(why, whycap, "%s: %s", done ? "the C compiler refused the text" : "the C compiler did not end in time", line);
     unlink(src); unlink(err); unlink(obj); return NULL;
   }
-  void *h = dlopen(obj, RTLD_NOW | RTLD_LOCAL);
-  unlink(src); unlink(err); unlink(obj);
-  if (!h) { snprintf(why, whycap, "the object could not be loaded: %s", dlerror()); return NULL; }
-  pa_oclc_runner r = (pa_oclc_runner)dlsym(h, "pa_oclc_run");
-  if (!r) snprintf(why, whycap, "the object has no runner");
+  if (keep && rename(obj, keep) == 0) snprintf(obj, sizeof obj, "%s", keep); else keep = NULL;
+  pa_oclc_runner r = pa_oclc_load(obj, why, whycap);
+  unlink(src); unlink(err); if (!keep) unlink(obj);
   return r;
 }
 static unsigned long pa_oclc_key(const char *text, size_t len) { unsigned long h = 1469598103934665603ul; for (size_t i = 0; i < len; i++) { h ^= (unsigned char)text[i]; h *= 1099511628211ul; } return h; }

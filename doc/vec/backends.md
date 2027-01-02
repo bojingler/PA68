@@ -13,6 +13,7 @@ A backend is a table of entries that the layer calls: attach, allocate, copy, la
 | CUDA | `rt/c/pa68vec_cuda.c` |
 | the kernels of both, as text | `rt/c/pa68vec_kernels.c` |
 | the verification | `rt/c/pa68vecverify.c` |
+| the loops that it runs | `rt/c/vecloops.a68`, `rt/c/vecloops.awk` |
 | [the simulated device](simulated.md) | `rt/c/pa68vec_sim.c` |
 
 ### Rules for all of them
@@ -86,15 +87,56 @@ verified as the layer will use them.
 - short reals: a quotient, a product below the normal range, a product followed by a sum, and what is rounded to them
   from reals and from integers;
 - the square roots of both sizes, near the middles between two values among others;
+- every operation of a loop's body, by loops;
 - for CUDA, managed memory.
 
-#### What it does not try
+### The loops that it runs
 
-The text of a loop's body has operations that no kernel of the library has. Of these it tries the square roots, the
-roundings to a short real, and a short product and sum.
+The text of a loop's body has operations that no kernel of the library has. `rt/c/vecloops.a68` is a program of such
+loops, which hold every operation that a body may have, in every size.
 
-The others are taken to be exact where the device has their format and passed the verification: integral operations,
-comparisons and conversions among them.
+Some hold several operations that a driver's compiler may take for one: a product and a sum, the lesser and the greater
+of two values, a quotient by a constant, a rotation.
+
+#### Whose texts they are
+
+The build has the compiler write both texts of each loop, as it does for a program, and puts them into `pa68devices`. No
+other program holds them, and nothing of them is in the repository.
+
+At the first use of a device each loop is tried by one text, four small ones by that under the checks of overflow and of
+reals. `--verify` tries every loop by both, with more operands.
+
+#### What is right
+
+The same OpenCL C texts, compiled by the build's C compiler as `rt/c/pa68vec_oclc.h` reads them, compute on the host what
+a device has to give. The iterations it may not give are compared too.
+
+#### The operands
+
+Each row has a class, which the source names: values of every kind, and those at which the operations of that row go
+wrong.
+
+So a shift has distances beyond the width, and a product and a sum leave the last bits of the product.
+
+#### How long they take
+
+The driver compiles the texts at the first use of a device, several at a time. That is the greater part of what the loops
+add to the verification.
+
+### What a wrong result means
+
+| What is wrong | What the record says | What stays |
+|---|---|---|
+| an operation of integers, bits, truth values or characters, or a mark | `state.verification = failed: ...` | nothing: the device is not used |
+| one of `REAL` | `binary64 = none` | what needs no `REAL` |
+| one of `SHORT REAL` | `binary32.round = other` | what needs no `SHORT REAL` |
+| a square root | `binary64.sqrt` or `binary32.sqrt = approximate` | loops without that root |
+| the driver takes none of the texts, or not all | `code.ptx = none`, `code.opencl_c = none` | the library's operations |
+
+A text that needs a format the device has not is not asked of the driver. Beside `none` a line `refused = ...` has the
+text that the driver did not take, and what it said.
+
+`pa68devices --verify` names the loop, the operation, the operands of the first difference, and both results bit by bit.
 
 ### What it measures
 
@@ -103,7 +145,8 @@ both ways.
 
 ### The version
 
-A backend's version names a hash of its kernels. Facts that were verified with other kernels are not taken.
+A backend's version names a hash of its kernels, of the verification and of the texts of its loops. Facts that were
+verified otherwise are not taken: a compiler that writes other texts has every device verified anew.
 
 ## The pool
 
@@ -191,6 +234,9 @@ NVIDIA's `clBuildProgram` waits for every kernel of the context. So the backend 
 lock of the queue over the look and the build.
 
 What other tasks queue meanwhile stands behind the build. Between two looks the lock is free.
+
+The verification builds its texts side by side, before anything is queued. It is alone on the device (`alone`), and its
+builds hold no lock.
 
 ### What the driver answers
 
@@ -449,6 +495,18 @@ be tried.
 
 `failed_after:N` ends the context there, as a kernel that fails does, and takes nothing. `lost_word:K` and
 `failed_word:K` choose the error that tells of it.
+
+#### One wrong operation
+
+`form:FORM` has the CUDA stand-in do one form of a PTX instruction wrongly in the texts of loops, once in eight times.
+Other words round a product and a sum once, or take small values for zeros (`tests/native/ptxrun.h`).
+
+For OpenCL's stand-in `tests/tools/wrongcc.py` changes the texts before the C compiler sees them.
+
+#### Texts that are kept
+
+OpenCL's stand-in keeps what it has compiled for `pa68devices` in a directory beside it, as drivers do. The name of an
+object there is a hash of the text and of everything it was compiled with.
 
 #### Several devices
 

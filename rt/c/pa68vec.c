@@ -145,6 +145,7 @@ static int same_versions(const pa_vec_record *f, const pa_vec_device *d) {
 static void take_facts(pa_vec_device *d, const pa_vec_record *f) {   /* what was verified, measured or given goes over what was asked */
   for (int k = 0; k < pa_vec_nkeys; k++) if (f->state[k] >= PA_VF_VERIFIED) { strcpy(d->rec.value[k], f->value[k]); d->rec.state[k] = f->state[k]; }
   for (int i = 0; i < f->ngiven; i++) pa_vec_give(&d->rec, f->given_key[i], f->given_value[i]);
+  strcpy(d->rec.refused, f->refused);
 }
 /* what counts of the capabilities and of the sizes of memory, once a device: found, less what a person took away.  The report names every value
    given that takes away, or would add, which it does not, and says of each whether it was carried over from a file that was refused */
@@ -273,6 +274,15 @@ static void refuse_facts(pa_vec_device *d, const char *path, const char *why, in
   for (int i = before; i < d->rec.ngiven; i++) d->carried |= (uint32_t)1 << i;
   snprintf(d->facts, sizeof d->facts, "%s refused (%s%s); ", path, why, whole > 0 || !readable ? "" : d->carried ? "; what else was given there by hand is lost" : "; what was given there by hand is lost");
 }
+/* (X301) a driver that did not take a text of the verification's has no loop of a program (runner_of): the record says `none', and beside it which text and what the driver said */
+static const char *const code_keys[2] = { "code.ptx", "code.opencl_c" };
+static int no_code(const pa_vec_device *d, const char *key) { return strcmp(pa_vec_get_text(&d->rec, key, ""), "none") == 0; }
+static void told_code(const pa_vec_device *d) {
+  for (int i = 0; i < 2; i++) if (no_code(d, code_keys[i])) {
+    char who[60]; snprintf(who, sizeof who, "%s %d", d->library, d->ordinal);
+    note("%s: no loop is given to it: its driver does not take the text of %s", who, d->rec.refused[0] ? d->rec.refused : "a loop that the verification runs");
+  }
+}
 static void find_facts(pa_vec_device *d) {
   char path[600]; int have_path = facts_path(d, path, sizeof path);
   if (have_path && !cache_off() && access(path, F_OK) == 0 && !regular_file(path)) refuse_facts(d, path, "no regular file", 0);
@@ -280,7 +290,7 @@ static void find_facts(pa_vec_device *d) {
     pa_vec_record f[1]; int n = pa_vec_read_records(path, f, 1, NULL, 0, NULL), whole = n == 1 && pa_vec_has(&f[0], pa_vec_key_index("state.measured_with"));
     if (whole && same_versions(&f[0], d)) {
       pa_vec_record none; memset(&none, 0, sizeof none); said_of = d; (void)pa_vec_read_given(path, NULL, &none, said);   /* (what is passed over is told; the reader before has taken the others) */
-      take_facts(d, &f[0]); snprintf(d->facts, sizeof d->facts, "from %s", path); return;
+      take_facts(d, &f[0]); told_code(d); snprintf(d->facts, sizeof d->facts, "from %s", path); return;
     }
     refuse_facts(d, path, whole ? "another version" : n == 1 ? "it is cut off" : "no record of this format", 1);
   }
@@ -290,7 +300,7 @@ static void find_facts(pa_vec_device *d) {
   pa_vec_record got; char why[200];
   int r = measure(d, tool, &got, why, sizeof why);
   if (r <= 0) { d->set_aside = 1; snprintf(d->why, sizeof d->why, "%s", why); snprintf(d->facts + l, sizeof d->facts - l, "none: %s", why); return; }
-  take_facts(d, &got);
+  take_facts(d, &got); told_code(d);
   if (cache_off()) snprintf(d->facts + l, sizeof d->facts - l, "verified now, not kept (PA68_VEC_CACHE=off)");
   else if (have_path) snprintf(d->facts + l, sizeof d->facts - l, "verified now, kept in %s", path);
   else snprintf(d->facts + l, sizeof d->facts - l, "verified now, not kept (neither XDG_CACHE_HOME nor HOME)");
@@ -1994,7 +2004,8 @@ static int runner_of(int i) {
     const char *b = pa_vec_get_text(&devices[i].rec, "sim.bodies", "none");
     return !strcmp(b, "host") ? PA_VECBODY_ELIGIBLE : !strcmp(b, "openclc") || !strcmp(b, "strict") ? PA_VECBODY_OPENCLC : 0;
   }
-  return !strcmp(devices[i].library, "opencl") ? PA_VECBODY_OPENCLC : !strcmp(devices[i].library, "cuda") ? PA_VECBODY_PTX : 0;
+  int ocl = !strcmp(devices[i].library, "opencl");
+  return !ocl && strcmp(devices[i].library, "cuda") ? 0 : no_code(&devices[i], code_keys[ocl]) ? 0 : ocl ? PA_VECBODY_OPENCLC : PA_VECBODY_PTX;
 }
 static int device_runner[VEC_DEVICES];   /* (V8h: read once, by body_runners_read, before anything asks: a loop's choice asks for it many times) */
 static void body_runners_read(void) { for (int i = 0; i < ndevices; i++) device_runner[i] = runner_of(i); }

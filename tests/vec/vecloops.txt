@@ -1,0 +1,311 @@
+integers
+  int abs: 8 4 2 1
+  int eq: 8 4 2 1
+  int ge: 8 4 2 1
+  int gt: 8 4 2 1
+  int id: 8 4 2 1
+  int le: 8 4 2 1
+  int leng: 4 2 1
+  int lt: 8 4 2 1
+  int minus: 8 4 2 1
+  int mod: 8 4 2 1
+  int ne: 8 4 2 1
+  int neg: 8 4 2 1
+  int odd: 8 4 2 1
+  int over: 8 4 2 1
+  int plus: 8 4 2 1
+  int shorten: 8 4 2
+  int sign: 8 4 2 1
+  int times: 8 4 2 1
+checked integers (under checks)
+  int abs: 8 4 2 1
+  int leng: 4 2 1
+  int minus: 8 4 2 1
+  int mod: 8
+  int neg: 8 4 2 1
+  int over: 8 4 2 1
+  int plus: 8 4 2 1
+  int times: 8 4 2 1
+assigning integers (by hand)
+  int leng: 4 2 1
+  int minus: 8 4 2 1
+  int mod: 8 4 2 1
+  int over: 8 4 2 1
+  int plus: 8 4 2 1
+  int times: 8 4 2 1
+bits
+  bits abs: 8 4 2 1
+  bits and: 8 4 2 1
+  bits clear: 8 4 2 1
+  bits elem: 8 4 2 1
+  bits eq: 8 4 2 1
+  bits ge: 8 4 2 1
+  bits le: 8 4 2 1
+  bits leng: 4 2 1
+  bits ne: 8 4 2 1
+  bits not: 8 4 2 1
+  bits or: 8 4 2 1
+  bits set: 8 4 2 1
+  bits shl: 8 4 2 1
+  bits shorten: 8 4 2
+  bits shr: 8 4 2 1
+  bits test: 8 4 2 1
+  bits xor: 8 4 2 1
+  int bin: 8 4 2 1
+  int leng: 4 2 1
+  int mod: 8
+  int plus: 8
+wide integers
+  int abs: 16
+  int eq: 16
+  int ge: 16
+  int gt: 16
+  int id: 16
+  int le: 16
+  int leng: 16 8
+  int lt: 16
+  int minus: 16 8
+  int mod: 16 8
+  int ne: 16
+  int neg: 16
+  int odd: 16 8
+  int over: 16
+  int plus: 16 8
+  int shorten: 16
+  int sign: 16
+  int times: 16
+checked wide integers (under checks)
+  int abs: 16
+  int minus: 16
+  int mod: 8
+  int neg: 16
+  int over: 16
+  int plus: 16 8
+  int times: 16
+assigning wide integers (by hand)
+  int minus: 16
+  int mod: 16 8
+  int over: 16
+  int plus: 16 8
+  int times: 16
+wide bits
+  bits abs: 16
+  bits and: 16
+  bits clear: 16
+  bits elem: 16
+  bits eq: 16
+  bits ge: 16
+  bits le: 16
+  bits leng: 16 8
+  bits ne: 16
+  bits not: 16
+  bits or: 16
+  bits set: 16
+  bits shl: 16
+  bits shorten: 16
+  bits shr: 16
+  bits test: 16
+  bits xor: 16
+  int bin: 16
+  int mod: 8
+  int plus: 8
+reals
+  int div: 8
+  int mod: 8
+  int odd: 8
+  int plus: 8
+  int real div: 8
+  int real minus: 8
+  int real plus: 8
+  int real times: 8
+  real abs: 8
+  real div: 8
+  real gt: 8
+  real id: 8
+  real int div: 8
+  real int minus: 8
+  real int plus: 8
+  real int times: 8
+  real lt: 8
+  real minus: 8
+  real neg: 8
+  real plus: 8
+  real times: 8
+  sqrt: 8
+checked reals (under checks)
+  int mod: 8
+  int plus: 8
+  real div: 8
+  real minus: 8
+  real plus: 8
+  real times: 8
+  sqrt: 8
+assigning reals (by hand)
+  int mod: 8
+  int plus: 8
+  real div: 8
+  real int div: 8
+  real int minus: 8
+  real int plus: 8
+  real int times: 8
+  real minus: 8
+  real plus: 8
+  real times: 8
+reals compared
+  int mod: 8
+  int plus: 8
+  int real eq: 8
+  int real ge: 8
+  int real gt: 8
+  int real le: 8
+  int real lt: 8
+  int real ne: 8
+  real entier: 8
+  real eq: 8
+  real floor: 8
+  real ge: 8
+  real gt: 8
+  real int eq: 8
+  real int ge: 8
+  real int gt: 8
+  real int le: 8
+  real int lt: 8
+  real int ne: 8
+  real le: 8
+  real lt: 8
+  real ne: 8
+  real neg: 8
+  real round: 8
+  real sign: 8
+short reals
+  int mod: 8
+  int odd: 8
+  int plus: 8
+  real abs: 4
+  real div: 4
+  real gt: 4
+  real id: 4
+  real lt: 4
+  real minus: 4
+  real neg: 4
+  real plus: 4
+  real times: 4
+  sqrt: 4
+checked short reals (under checks)
+  int mod: 8
+  int plus: 8
+  real div: 4
+  real minus: 4
+  real plus: 4
+  real times: 4
+  sqrt: 4
+assigning short reals (by hand)
+  int mod: 8
+  int plus: 8
+  real div: 4
+  real int div: 4
+  real int minus: 4
+  real int plus: 4
+  real int times: 4
+  real minus: 4
+  real plus: 4
+  real times: 4
+short reals compared
+  int mod: 8
+  int plus: 8
+  int shorten: 8
+  real entier: 4
+  real eq: 4
+  real floor: 4
+  real ge: 4
+  real gt: 4
+  real le: 4
+  real lt: 4
+  real ne: 4
+  real neg: 4
+  real round: 4
+  real sign: 4
+short reals and others
+  int div: 4
+  int mod: 8
+  int plus: 8
+  int real div: 4
+  int real eq: 4
+  int real ge: 4
+  int real gt: 4
+  int real le: 4
+  int real lt: 4
+  int real minus: 4
+  int real ne: 4
+  int real plus: 4
+  int real times: 4
+  real abs: 8
+  real int div: 4
+  real int eq: 4
+  real int ge: 4
+  real int gt: 4
+  real int le: 4
+  real int lt: 4
+  real int minus: 4
+  real int ne: 4
+  real int plus: 4
+  real int times: 4
+  real leng: 4
+  real lt: 8
+  real plus: 8
+  real shorten: 8
+  real times: 8
+  sqrt: 8
+places and constants
+  bits abs: 8
+  bits and: 8
+  bool abs: 1
+  bool andth: 1
+  bool eq: 1
+  bool ne: 1
+  bool not: 1
+  bool or: 1
+  bool orel: 1
+  bool xor: 1
+  char abs: 4
+  char eq: 4
+  char ge: 4
+  char gt: 4
+  char le: 4
+  char lt: 4
+  char ne: 4
+  char repr: 8
+  elems: 0
+  int bin: 8
+  int leng: 4 2 1
+  int minus: 8
+  int mod: 8
+  int over: 8
+  int plus: 8
+  int times: 8
+  lwb: 0
+  upb: 0
+truth values
+  char lt: 4
+short integers
+  int minus: 8
+  int plus: 8
+  upb: 0
+shortest integers
+  int gt: 2
+  int minus: 8
+  int plus: 8
+  upb: 0
+integers of 32 bits
+  int minus: 8
+  int plus: 8
+  upb: 0
+short bits
+  bits not: 2
+  int minus: 8
+  int plus: 8
+  upb: 0
+characters
+  char repr: 8
+  int mod: 8
+  int plus: 8

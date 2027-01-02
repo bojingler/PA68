@@ -333,12 +333,16 @@ published.
   for programs compiled natively and in the compiled session, not through C.
 - §5.2 to §5.5, and §5.3 with one limit.
 
-#### What nobody has tried
+#### What the verification tries
 
-The verification tries the library's operations. Of what only a loop's body computes it tries square roots, what is
-rounded to `SHORT REAL`, and a product and a sum of `SHORT REAL`.
+The verification tries the library's operations, and every operation that the body of a loop may hold, in every size that
+a device has it in.
 
-The other operations of a body are taken to be exact on a device that has their format and passed the verification.
+For the latter it runs loops of its own, by the texts that the compiler writes (`doc/vec/backends.md`, "The loops that it
+runs").
+
+A program's loop is another text. What a driver's compiler makes of the operations when they stand together otherwise is
+taken to be exact.
 
 #### Where a loop goes
 

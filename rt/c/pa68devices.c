@@ -115,6 +115,7 @@ static int measure(const char *item, const char *uuid) {
   pa_vec_record out = d->rec;   /* what it announced, and what was found over it */
   if (d->set_aside) { memset(&found, 0, sizeof found); pa_vec_set(&found, pa_vec_key_index("state.verification"), "failed: it could not be attached", PA_VF_VERIFIED); }
   for (int k = 0; k < pa_vec_nkeys; k++) if (found.state[k] >= PA_VF_VERIFIED) { strcpy(out.value[k], found.value[k]); out.state[k] = found.state[k]; }
+  strcpy(out.refused, found.refused);
   pa_vec_set(&out, pa_vec_key_index("pa68.version"), PA68_VERSION, PA_VF_VERIFIED);
   char with[PA_VEC_VALUE]; snprintf(with, sizeof with, "pa68devices %s", PA68_VERSION);
   pa_vec_set(&out, pa_vec_key_index("state.measured_with"), with, PA_VF_MEASURED);
@@ -161,6 +162,7 @@ static int verify_all(const char *item) {
       }
     }
     if (st != PA_VEC_OK || strcmp(pa_vec_get_text(&found, "binary64", ""), "native") != 0) bad = 1;
+    if (found.refused[0]) bad = 1;   /* (no loop is given to it) */
     static const char *const want[][2] = { { "binary32.div", "correct" }, { "binary32.denormals", "yes" }, { "binary32.contract", "no" }, { "binary64.sqrt", "correct" }, { "binary32.sqrt", "correct" }, { "binary32.round", "nearest" } };
     if (strcmp(d->library, "sim") != 0) for (size_t k = 0; k < sizeof want / sizeof want[0]; k++) if (strcmp(pa_vec_get_text(&found, want[k][0], ""), want[k][1]) != 0) bad = 1;
     fflush(stdout);

@@ -264,8 +264,21 @@ $(RT)/pa68platform.o: rt/c/pa68platform.c rt/c/pa68isa.h $(RT)/flags | $(RT)
 # x86-64-v3, 0 for a baseline build, where it passes every processor)
 # (X172c) the installation's tool for devices (plan/x172_design.md 6.3): a C program with the record's and the sim's
 # objects, which the libpa68rt.a recipe makes, at the build's level with the start check last (X170b)
-$(S0)/pa68devices: rt/c/pa68devices.c rt/c/pa68devhelp.c rt/c/pa68vec.h rt/c/pa68rt.h $(RT)/libpa68rt.a $(RT)/libpa68sys.a $(RT)/pa68start.o | $(S0)
-> $(CC) $(PA68_RT_CFLAGS) -I rt/c -DPA68_VERSION='"$(VERSION)"' -DPA68_SPECIFICATION='"$(SPECIFICATION)"' rt/c/pa68devices.c rt/c/pa68devhelp.c $(RT)/pa68vecrec.o $(RT)/pa68vec_sim.o $(RT)/pa68vec_opencl.o $(RT)/pa68vec_cuda.o $(RT)/pa68vec_kernels.o $(RT)/pa68vecverify.o $(RT)/pa68simd.o $(RT)/pa68platform.o $(RT)/libpa68rt.a $(RT)/libpa68sys.a $(RT)/pa68start.o -lpthread -ldl -lm -o $@
+# the loops that a device's verification runs (rt/c/vecloops.a68, in pa68devices alone): both texts of each as the compiler of this build writes them, once as they
+# stand and once under the checks of overflow and of reals, and the same loops as C functions, which say what is right (rt/c/vecloops.awk, which stops the build at a
+# loop that no device would run).  vecloops.sum is their hash and the verification's: the backends' versions have it, so facts that other texts or another
+# verification have found are not taken.  The stage-0 compiler needs nothing of the runtime for it
+$(RT)/vecloops.c: rt/c/vecloops.a68 rt/c/vecloops.awk rt/c/pa68vec_oclc.h rt/c/pa68vecverify.c rt/prelude/standard.a68 rt/prelude/ga68compat.a68 $(S0)/pa68ir | $(RT)
+> $(S0)/pa68ir --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68 --opt --vec-texts rt/c/vecloops.a68 > $(RT)/vecloops.txt
+> sed 's/^  PR check none PR$$/  PR check overflow, real PR/' rt/c/vecloops.a68 > $(RT)/vecloops_checked.a68
+> $(S0)/pa68ir --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68 --opt --vec-texts $(RT)/vecloops_checked.a68 > $(RT)/vecloops_checked.txt
+> awk -f rt/c/vecloops.awk rt/c/pa68vec_oclc.h rt/c/vecloops.a68 $(RT)/vecloops.txt $(RT)/vecloops_checked.txt > $@.new
+> cat $(RT)/vecloops.txt $(RT)/vecloops_checked.txt rt/c/pa68vecverify.c | sha256sum | cut -c1-16 > $(RT)/vecloops.sum
+> mv $@.new $@
+$(RT)/vecloops.o: $(RT)/vecloops.c rt/c/pa68vecloops.h rt/c/pa68vec.h $(RT)/flags
+> $(CC) $(PA68_RT_CFLAGS) -I rt/c -c $< -o $@
+$(S0)/pa68devices: rt/c/pa68devices.c rt/c/pa68devhelp.c rt/c/pa68vec.h rt/c/pa68rt.h $(RT)/vecloops.o $(RT)/libpa68rt.a $(RT)/libpa68sys.a $(RT)/pa68start.o | $(S0)
+> $(CC) $(PA68_RT_CFLAGS) -I rt/c -DPA68_VERSION='"$(VERSION)"' -DPA68_SPECIFICATION='"$(SPECIFICATION)"' rt/c/pa68devices.c rt/c/pa68devhelp.c $(RT)/pa68vecrec.o $(RT)/pa68vec_sim.o $(RT)/pa68vec_opencl.o $(RT)/pa68vec_cuda.o $(RT)/pa68vec_kernels.o $(RT)/pa68vecverify.o $(RT)/vecloops.o $(RT)/pa68simd.o $(RT)/pa68platform.o $(RT)/libpa68rt.a $(RT)/libpa68sys.a $(RT)/pa68start.o -lpthread -ldl -lm -o $@
 $(RT)/pa68start.o: rt/c/pa68start.c rt/c/pa68isa.h $(RT)/flags | $(RT)
 > $(CC) $(PA68_RT_CFLAGS) -march=x86-64 -mtune=generic -DPA68_FLOOR=$(PA68_FLOOR) -DPA68_MARCH_NAME='"$(PA68_MARCH)"' -c $< -o $@
 # the generic caller of C functions for the reference interpreter (WP F): no dependency on the runtime, so the stage-0
@@ -278,7 +291,7 @@ $(RT)/pa68ffi.o: rt/c/pa68ffi.c rt/c/pa68ffinames.h $(RT)/flags | $(RT)
 # level into a function of a higher one, never the other way round (rt/c/pa68simd.c)
 $(RT)/pa68simd.o: rt/c/pa68simd.c $(RT)/flags | $(RT)
 > $(CC) $(PA68_RT_CFLAGS) -O2 -march=x86-64 -mtune=generic -c $< -o $@
-$(RT)/libpa68rt.a: $(RT)/rtcore.c rt/c/pa68desc.c rt/c/pa68entry.c rt/c/pa68native.c rt/c/pa68par.c rt/c/pa68par_look.h rt/c/pa68vec_learn.h rt/c/pa68jit.c rt/c/pa68vec.c rt/c/pa68vec_hand.c rt/c/pa68vec_sim.c rt/c/pa68vec_sched.c rt/c/pa68vecrec.c rt/c/pa68vec_opencl.c rt/c/pa68vec_cuda.c rt/c/pa68vec_kernels.c rt/c/pa68vecverify.c rt/c/pa68rt.h rt/c/pa68tasks.h rt/c/pa68desc.h rt/c/pa68vec.h rt/c/pa68veclist.h rt/c/pa68vec_told.h rt/c/pa68vec_look.h rt/c/pa68vec_look_loops.h rt/c/pa68vec_pool.h rt/c/pa68vec_steps.h rt/c/pa68vec_fork.h rt/c/pa68vec_oclc.h $(RT)/pa68ffi.o $(RT)/pa68platform.o $(RT)/pa68simd.o $(RT)/flags
+$(RT)/libpa68rt.a: $(RT)/rtcore.c $(RT)/vecloops.c rt/c/pa68vecloops.h rt/c/pa68desc.c rt/c/pa68entry.c rt/c/pa68native.c rt/c/pa68par.c rt/c/pa68par_look.h rt/c/pa68vec_learn.h rt/c/pa68jit.c rt/c/pa68vec.c rt/c/pa68vec_hand.c rt/c/pa68vec_sim.c rt/c/pa68vec_sched.c rt/c/pa68vecrec.c rt/c/pa68vec_opencl.c rt/c/pa68vec_cuda.c rt/c/pa68vec_kernels.c rt/c/pa68vecverify.c rt/c/pa68rt.h rt/c/pa68tasks.h rt/c/pa68desc.h rt/c/pa68vec.h rt/c/pa68veclist.h rt/c/pa68vec_told.h rt/c/pa68vec_look.h rt/c/pa68vec_look_loops.h rt/c/pa68vec_pool.h rt/c/pa68vec_steps.h rt/c/pa68vec_fork.h rt/c/pa68vec_oclc.h $(RT)/pa68ffi.o $(RT)/pa68platform.o $(RT)/pa68simd.o $(RT)/flags
 > $(CC) $(PA68_RT_CFLAGS) -c $< -o $(RT)/rtcore.o
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68desc.c -o $(RT)/pa68desc.o
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68entry.c -o $(RT)/pa68entry.o
@@ -290,8 +303,8 @@ $(RT)/libpa68rt.a: $(RT)/rtcore.c rt/c/pa68desc.c rt/c/pa68entry.c rt/c/pa68nati
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68vec_sim.c -o $(RT)/pa68vec_sim.o
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68vec_sched.c -o $(RT)/pa68vec_sched.o
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68vecrec.c -o $(RT)/pa68vecrec.o
-> $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68vec_opencl.c -o $(RT)/pa68vec_opencl.o
-> $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68vec_cuda.c -o $(RT)/pa68vec_cuda.o
+> $(CC) $(PA68_RT_CFLAGS) -I rt/c -DPA_VEC_LOOPS="\"$$(cat $(RT)/vecloops.sum)\"" -c rt/c/pa68vec_opencl.c -o $(RT)/pa68vec_opencl.o
+> $(CC) $(PA68_RT_CFLAGS) -I rt/c -DPA_VEC_LOOPS="\"$$(cat $(RT)/vecloops.sum)\"" -c rt/c/pa68vec_cuda.c -o $(RT)/pa68vec_cuda.o
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68vec_kernels.c -o $(RT)/pa68vec_kernels.o
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68vecverify.c -o $(RT)/pa68vecverify.o
 # what the C text of the runtime calls of the core, the core exports (X96): pa68entry.o has every helper of the ABI text
@@ -1595,7 +1608,7 @@ print-checks:
 > @echo $(CHECKS_ONE) $(CHECKS_TWO)
 
 # ---- the house style (decision D30): every source but the lexer's regime tests is in the form pa68restyle writes ----
-STYLED_SOURCES := $(wildcard src/*/*.a68 rt/prelude/transput.a68 rt/prelude/formats.a68 rt/prelude/binary.a68 rt/prelude/platform.a68 rt/prelude/modules.a68 rt/prelude/ga68compat.a68 rt/prelude/jit_pa68.a68 rt/core/*.a68 rt/lib/*.a68 tests/lib/*.a68 tests/lib/compiled/*.a68 tests/mod/*.a68 tests/mod/inc/*.a68 tests/mod/inc/*.a68.md tests/core/*.a68 tests/fp/*.a68 tests/opt/*.a68 tests/tune/*.a68 \
+STYLED_SOURCES := $(wildcard src/*/*.a68 rt/prelude/transput.a68 rt/prelude/formats.a68 rt/prelude/binary.a68 rt/prelude/platform.a68 rt/prelude/modules.a68 rt/prelude/ga68compat.a68 rt/prelude/jit_pa68.a68 rt/core/*.a68 rt/c/*.a68 rt/lib/*.a68 tests/lib/*.a68 tests/lib/compiled/*.a68 tests/mod/*.a68 tests/mod/inc/*.a68 tests/mod/inc/*.a68.md tests/core/*.a68 tests/fp/*.a68 tests/opt/*.a68 tests/tune/*.a68 \
                   tests/boot/*.a68 tests/boot/*.a68.md tests/syntax/*.a68 tests/modes/*.a68 tests/ident/*.a68 tests/coerce/*.a68 tests/scope/*.a68 \
                   tests/effects/*.a68 tests/ir/*.a68 tests/ir/listing/*.a68 tests/ir/listing/*.a68.md tests/run/*.a68 tests/run/*.a68.md tests/transput/*.a68 tests/web/*.a68 web/examples/*.a68 tests/c/*.a68 tests/limits/*.a68 tests/stackend/*.a68 tests/walks/*.a68 \
                   tests/sep/*/*.a68 tests/septime/*/*.a68 tests/vec/*.a68 tests/vec/mod/*.a68 tests/vec/devices/*.a68 tests/vec/offer/*.a68 tests/vec/bodies/*.a68 tests/vec/late/*.a68 tests/vec/cpath/*.a68)
@@ -2149,7 +2162,7 @@ check-vec: runtime $(S0)/pa68run $(S0)/pa68i $(S0)/pa68ir $(RT)/hand_texts $(RT)
 > $(RT)/vec_sim_test
 # (X272) how the host's rates, the helpers' and a division's cost come out of times, and which of its two files the record goes to: the tool's own text on
 # a planted clock, with a planted account of what other programs do (the objects of the tool's recipe but the start check)
-> $(CC) $(PA68_RT_CFLAGS) -I rt/c tests/native/hostfacts_test.c $(RT)/pa68vecrec.o $(RT)/pa68vec_sim.o $(RT)/pa68vec_opencl.o $(RT)/pa68vec_cuda.o $(RT)/pa68vec_kernels.o $(RT)/pa68vecverify.o $(RT)/pa68simd.o $(RT)/pa68platform.o $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lpthread -ldl -lm -o $(RT)/hostfacts_test
+> $(CC) $(PA68_RT_CFLAGS) -I rt/c tests/native/hostfacts_test.c $(RT)/pa68vecrec.o $(RT)/pa68vec_sim.o $(RT)/pa68vec_opencl.o $(RT)/pa68vec_cuda.o $(RT)/pa68vec_kernels.o $(RT)/pa68vecverify.o $(RT)/vecloops.o $(RT)/pa68simd.o $(RT)/pa68platform.o $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lpthread -ldl -lm -o $(RT)/hostfacts_test
 > $(RT)/hostfacts_test
 # (X281) how a wait for a launch looks for its end: the rule against a table, waits on a made clock, the thread's timer slack behind a nap
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c tests/native/nap_test.c -lm -o $(RT)/nap_test && $(RT)/nap_test
@@ -2220,7 +2233,7 @@ check-vec: runtime $(S0)/pa68run $(S0)/pa68i $(S0)/pa68ir $(RT)/hand_texts $(RT)
 > LD_LIBRARY_PATH=$(RT)/fake/cuda $(RT)/ptxbody_test
 > python3 tests/tools/vecdriver-check.py --build $(S0) --library cuda --fake $(RT)/fake/cuda --jobs 8
 # (X176e) the double's managed memory against what the 4090 was measured to do (doc/vec/backends.md, "The CUDA backend")
-> $(CC) $(PA68_RT_CFLAGS) -I rt/c tests/native/fakecuda_test.c $(RT)/pa68vec_cuda.o $(RT)/pa68vec_opencl.o $(RT)/pa68vec_kernels.o $(RT)/pa68vecverify.o \
+> $(CC) $(PA68_RT_CFLAGS) -I rt/c tests/native/fakecuda_test.c $(RT)/pa68vec_cuda.o $(RT)/pa68vec_opencl.o $(RT)/pa68vec_kernels.o $(RT)/pa68vecverify.o $(RT)/vecloops.o \
 >   $(RT)/pa68vec_sim.o $(RT)/pa68vecrec.o $(RT)/pa68simd.o $(RT)/pa68platform.o $(RT)/libpa68sys.a -lpthread -ldl -lm -o $(RT)/fakecuda_test
 > LD_LIBRARY_PATH=$(RT)/fake/cuda PA68_VEC_CACHE=off $(RT)/fakecuda_test
 > LD_LIBRARY_PATH=$(RT)/fake/cuda PA68_VEC_CACHE=off PA68_FAKE_DRIVER=advise:2 $(RT)/fakecuda_test
@@ -2228,6 +2241,10 @@ check-vec: runtime $(S0)/pa68run $(S0)/pa68i $(S0)/pa68ir $(RT)/hand_texts $(RT)
 # (V9a) and OpenCL's: nothing runs before a flush, and what a launch may not do to another's buffers
 > $(CC) $(PA68_CFLAGS) tests/native/fakeocl_test.c -ldl -o $(RT)/fakeocl_test && LD_LIBRARY_PATH=$(RT)/fake/opencl $(RT)/fakeocl_test && LD_LIBRARY_PATH=$(RT)/fake/opencl PA68_FAKE_DRIVER=flush:1 $(RT)/fakeocl_test && LD_LIBRARY_PATH=$(RT)/fake/opencl PA68_FAKE_DRIVER=late_transfers $(RT)/fakeocl_test
 > python3 tests/tools/vecdriver-check.py --build $(S0) --library both --fake $(RT)/fake/opencl:$(RT)/fake/cuda --jobs 8
+# the loops that a verification runs (rt/c/vecloops.a68): the whole list of what a device may do, each right on every engine and by both texts; and a device that does
+# one form of an instruction wrongly, one form after the other, is told and not used for it
+> python3 tests/tools/vecloops-check.py --build $(O) --fakes $(RT)/fake --self-test
+> python3 tests/tools/wrongdev-check.py --build $(O) --fakes $(RT)/fake --jobs 8
 # (V7d) the operations of a body whose operands leave what the host computes plainly, a program each: the iteration is
 # marked, the host computes it alone, and the failure is the host's
 > python3 tests/tools/bodyfail-check.py --build $(S0) --fakes $(RT)/fake --jobs 8

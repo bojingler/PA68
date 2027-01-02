@@ -6,7 +6,8 @@
    sections `[device]` (one to four) and optionally `[host]`, each of lines `key = value [state]`; `#` begins a comment
    line.  A value is taken only with a known state (asked, verified, measured, given, absent); in a sim's record file a
    value without a state is the device's announcement (asked).  An unknown key is skipped (a later version may add
-   some) and counted.  `sim.lie.KEY = VALUE` makes the sim announce VALUE for KEY (3.5). */
+   some) and counted.  `sim.lie.KEY = VALUE` makes the sim announce VALUE for KEY (3.5).  `refused = TEXT` has no state: which text of
+   a loop the driver did not take, and what it said, beside `code.ptx = none` or `code.opencl_c = none`. */
 #define _GNU_SOURCE
 #include <ctype.h>
 #include <strings.h>
@@ -264,6 +265,7 @@ int pa_vec_read_records(const char *path, pa_vec_record *out, int max, pa_vec_re
     if (!r) continue;
     char *eq = strchr(l, '='); if (!eq) { skipped++; continue; }
     *eq = 0; char *key = trim(l), *v = trim(eq + 1);
+    if (!strcmp(key, "refused") && r != host) { snprintf(r->refused, sizeof r->refused, "%s", v); continue; }
     int st = in_sim ? PA_VF_ASKED : -1;
     char *br = strrchr(v, '[');
     if (br && v[strlen(v) - 1] == ']') {
@@ -292,6 +294,7 @@ void pa_vec_write_record(FILE *f, const pa_vec_record *r, const char *section) {
     if (r->state[k] != PA_VF_ABSENT) fprintf(f, "%s = %s [%s]\n", pa_vec_keys[k].name, r->value[k], pa_vec_states[r->state[k]]);
     if (g) fprintf(f, "%s = %s [given]\n", pa_vec_keys[k].name, g);
   }
+  if (r->refused[0]) fprintf(f, "refused = %s\n", r->refused);
   for (int i = 0; i < r->nlies; i++) fprintf(f, "sim.lie.%s = %s\n", pa_vec_keys[r->lie_key[i]].name, r->lie_value[i]);
 }
 int pa_vec_has(const pa_vec_record *r, int k) { return k >= 0 && r->state[k] != PA_VF_ABSENT; }

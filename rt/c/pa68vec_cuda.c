@@ -276,10 +276,14 @@ static void set(pa_vec_record *r, const char *key, const char *v) { char c[PA_VE
 static void set_num(pa_vec_record *r, const char *key, double v) { char b[40]; snprintf(b, sizeof b, "%.9g", v); set(r, key, b); }
 static void set_size(pa_vec_record *r, const char *key, uint64_t v) { char b[40]; snprintf(b, sizeof b, "%llu", (unsigned long long)v); set(r, key, b); }
 static int attr(cu_dev *c, int a) { int v = 0; return cuDeviceGetAttribute(&v, a, c->dev) == CUDA_SUCCESS ? v : 0; }
-/* the backend's version: its own number and a hash of its PTX, so that facts verified with other kernels are never taken */
+/* the backend's version: its own number and a hash of its PTX and of the verification with its loops, so that facts verified with other kernels, or by other
+   texts of the compiler's, are never taken */
+#ifndef PA_VEC_LOOPS
+#error "PA_VEC_LOOPS: the hash of the loops that a verification runs ($(RT)/vecloops.sum), which the Makefile gives"
+#endif
 static const char *backend_version(void) {
   static char v[40];
-  if (!v[0]) snprintf(v, sizeof v, "cuda 2 %016llx", (unsigned long long)fnv(pa_vec_ptx_text, 1469598103934665603ull));
+  if (!v[0]) snprintf(v, sizeof v, "cuda 2 %016llx", (unsigned long long)fnv(PA_VEC_LOOPS, fnv(pa_vec_ptx_text, 1469598103934665603ull)));
   return v;
 }
 /* the driver's version: the API's number and the release its library's file names (libcuda.so.595.91.07), so that
@@ -857,6 +861,11 @@ static int cu_body_prepare(pa_vec_device *d, const pa_vecbody *e, double limit) 
   else if (said == PA_VEC_BROKEN) atomic_store(&c->troubled, 1);
   return said;
 }
+static const char *cu_body_why(pa_vec_device *d, const pa_vecbody *e) {
+  cu_dev *c = dev_of(d); const char *why = ""; pthread_mutex_lock(&c->bmu);
+  for (int j = 0; j < c->nbody; j++) if (c->body[j].e == e && c->body[j].state == 3) why = c->body[j].why;
+  pthread_mutex_unlock(&c->bmu); return why;
+}
 static int cu_copy_at(pa_vec_device *d, void *buf, size_t at, const void *src, size_t n) { return cu_copy(d, (char *)buf + at, src, n, 1); }
 
 /* ---- a lost device (D89): (V9a) a page of its managed memory that the host has not mapped may have been on the device alone: the driver takes the host's mapping
@@ -1091,5 +1100,5 @@ const pa_vec_backend pa_vec_cuda_backend = {
   "cuda", cu_attach, cu_verify, cu_shared_map, cu_shared_unmap, cu_fill, cu_discard, cu_dev_alloc, cu_dev_free,
   cu_copy, cu_prefetch, cu_wait, NULL, cu_detach, cu_report, NULL, cu_launch_, cu_resident, cu_lost,
   .why_none = cu_why_none, .body_prepare = cu_body_prepare, .stays = 1, .own_trim = cu_own_trim, .launch_own = cu_launch_own, .room = cu_room, .copy_at = cu_copy_at,
-  .move_home = cu_move_home, .renew = cu_renew, .moved = cu_moved, .look = cu_look, .gone = cu_gone, .steps = cu_steps,
+  .move_home = cu_move_home, .renew = cu_renew, .moved = cu_moved, .look = cu_look, .gone = cu_gone, .body_why = cu_body_why, .steps = cu_steps,
 };

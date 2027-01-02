@@ -96,9 +96,9 @@ decision D105).
 - [later] The report of a driver's backend has no count of the device's buffers in use at its end, as the simulated
   device's has. The checks of bodies tell buffers that are never given back (the stand-ins' word `held`), generated
   programs do not.
-- [0.6.0] The verification of a device tries every operation that a loop's body can have, by loops that the compiler
-  wrote. Now it tries of these the square roots, the roundings, and a product and a sum of `SHORT REAL` (`spec/vec.md`,
-  "What nobody has tried"); a product and a sum of `REAL` rounded at once are found by nothing.
+- [later] A device without binary64 that OpenCL shows is set aside when it is attached. It could keep the loops of integers.
+- [later] A program that is shorter than a device's verification leaves no facts, and the next one begins again. The
+  verification could go on behind the program's end, as the processor's measurement does.
 - [0.6.0] V8: the precision of every mode on devices: `**` and the correctly rounded functions. (The host computes the
   iterations a device marks, and those alone.)
 - [Beta 1] FP8 and FP4 on devices. Until then the host computes the loops that use them.

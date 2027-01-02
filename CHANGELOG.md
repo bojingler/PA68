@@ -5,6 +5,13 @@ sentences, those of the days before a line, older work a line for a work package
 the message of its commit (`git show <hash>`; a subject begins with the slice's name, so `git log --grep='^X34:'`
 finds one), and what stays true is in `doc/` and `spec/`. What comes next is in `ROADMAP.md`.
 
+## 2027-01-02
+
+- **X301**: a device is verified for every operation that a loop's body may hold, by loops that the compiler writes: before, most
+  of them were taken to be exact. A device that does an operation of integers wrongly is not used, one that does so with
+  `REAL` or `SHORT REAL` has no loops with these; `pa68devices --verify` names the operation, the operands and both results.
+  The first use of a device takes longer for it, by what its driver needs to compile twenty texts.
+
 ## 2027-01-01
 
 - **X298b**, found by the review of X298: a loop whose text OpenCL's driver builds no longer waits for good for a kernel that another
@@ -15,41 +22,41 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-28
 
-- **X309**: three more faults of the elementary functions, each for few operands, in every release since 0.1.0. `long exp` of the 1024 values next to -2^-65 and `long cos` of the 512
+- **X309** `73bbf10`: three more faults of the elementary functions, each for few operands, in every release since 0.1.0. `long exp` of the 1024 values next to -2^-65 and `long cos` of the 512
   next to 2^-32, either sign, were 1 where the value before 1 is right. `1 - 2^-53`, the `REAL` next below 1, to a power between 4.6e18 and 6.7e18 in amount was 0 or an overflow
   where an ordinary number is right. -1 to a power beyond 4.6e18, which is 1, was 0 or an overflow, for a `SHORT REAL` too. `long ln`, `long log` and `long arctan` of very large
   arguments are fast now.
-- **X306**: elementary functions that were wrong for ordinary operands are correctly rounded now. By one unit in the last
+- **X306** `3908fab`: elementary functions that were wrong for ordinary operands are correctly rounded now. By one unit in the last
   place: `arccos` of a `REAL` for 12 in 100 operands, `arcsin` above 1/2 in amount for 9 in 100, `arctan` and `tan` of about
   1e-8 for 18 in 100. By far more: `long ln` and `long log` close to 1, up to 1020 units; `long sin`, `long cos` and
   `long tan` close to a multiple of pi / 2 from about 130 000 on, where only 11 of the 19 digits could be right. `long arccos`
   no longer takes the slow path for every argument. A new check holds every function's value, before it is rounded, to the
   bound that the rounding test trusts. In every release since 0.1.0.
-- **X303**: a power of two reals that lies exactly in the middle between two neighbouring values, as `208067.0 ** 3.0` does, could be wrong in
+- **X303** `454e118`: a power of two reals that lies exactly in the middle between two neighbouring values, as `208067.0 ** 3.0` does, could be wrong in
   its last bit, in every size. So could `ARG` be for results below the normal range, and that of a `SHORT COMPL`, which was rounded
   twice; the interpreter rounded every function of a `SHORT REAL` twice. Results change there alone, by one unit in the last place. An exact
   power that took a millisecond takes some microseconds.
-- **X285e**: a check of devices that is asked for configurations by a name that none has ends with an error; it ran nothing and passed.
-- **X308**: through OpenCL an NVIDIA card was given up for the rest of a run now and then, in some three of a hundred runs with many
+- **X285e** `7b7c1c3`: a check of devices that is asked for configurations by a name that none has ends with an error; it ran nothing and passed.
+- **X308** `ec5ad4f`: through OpenCL an NVIDIA card was given up for the rest of a run now and then, in some three of a hundred runs with many
   short operations and loops, though nothing had failed: the driver had still called a command "submitted" behind which another had
   ended. No value was wrong; the processor did the work. In 0.5.0 too. And each line of a program's report of devices is
   written whole, so that a forked child's and its parent's lines no longer mix.
-- **X298**: a program no longer stands still behind a computation that the driver refused when its kernel was queued already, and
+- **X298** `ec6bbb9`: a program no longer stands still behind a computation that the driver refused when its kernel was queued already, and
   whose kernel then never ends. Nobody waited for that kernel, and so nobody bounded it; the device is set aside now, and the
   processor goes on. No task waits any more for a device without a limit, but inside a call of the driver's that never returns.
-- **V10**: the documents of `VEC` read as a whole and against the code. New is `doc/vec/report.md`: every word that a program's
+- **V10** `2e6ae26`: the documents of `VEC` read as a whole and against the code. New is `doc/vec/report.md`: every word that a program's
   report has for what became of an operation, of a loop or of a row, with what a user can do about it; `make check-codes`
   holds it to the runtime. Stale sentences are corrected, among them who attaches devices at all, and which of several computes an
   operation of the library. The report says "the host's memory" for "domain 1". The nightly matrix runs its generated programs on
   every configuration, the tests of loops with loops that look cheap and dear, and loops on two devices of which one call of a
   driver goes wrong, each in turn.
-- **X285**: the companion on vector generators and devices is a revision candidate: held against the engines sentence by
+- **X285** `81c88ec`: the companion on vector generators and devices is a revision candidate: held against the engines sentence by
   sentence, with what binds and what may change. A device does nothing until it is verified, square roots, the rounding to
   `SHORT REAL` and a product and a sum of `SHORT REAL` included. A capability that a person gives only takes away, and goes
   on doing so when the facts are found anew. A loss is met whichever call of the driver tells of it, and a run no longer
   ends well where a device was lost with which it shared memory. The report names the devices beyond the eighth, which are
   not used.
-- **X305**: the manifest gets back references and terms that its new form had lost, and says plainly that `1 ** x` and
+- **X305** `9670bd9`: the manifest gets back references and terms that its new form had lost, and says plainly that `1 ** x` and
   `x ** 0` are 1 even where x is a NaN; a test holds that at every size.
 - **X283d**, for programs that use the library: names of its modules are changed before they are frozen. CHARS:
   `upper` is `upper_text`, `lower` is `lower_text`; CTEXTS: `text_at` is `c_text_at`, `bytes_at` is `c_bytes_at`,
@@ -57,11 +64,11 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   `count_utf8_characters`; PARALLEL: `int_max` is `int_larger`, `int_min` is `int_smaller`, `real_max` is
   `real_larger`, `real_min` is `real_smaller`, `prefix_sums` is `prefix_sums_real`; RANDOM: `value_of` is
   `random_value`. `parallel_leaf` of `PARALLEL` is no longer public.
-- **X302**: while a callback of a C library's thread may come, a row variable that only its own block assigns to is no longer copied for
+- **X302** `341747e`: while a callback of a C library's thread may come, a row variable that only its own block assigns to is no longer copied for
   every parallel loop and pure routine that reads it. So `VEC` variables are computed on a device then as well.
-- **X299**: a routine of the standard environment is one action for the calls that a C library's threads make: `print`, `open` or
+- **X299** `6131e69`: a routine of the standard environment is one action for the calls that a C library's threads make: `print`, `open` or
   `associate` is never interrupted by one. Two files opened by the program and by such a call could get one place in the table of files.
-- **X296**: a program no longer stands still where it releases a durable callback while a thread's call of it is on its way, and then
+- **X296** `bb03ea8`: a program no longer stands still where it releases a durable callback while a thread's call of it is on its way, and then
   waits for that thread in a call marked `BLOCKING`. Until such a call is over, rows are copied and no deadlock is told.
 - **X283a**: the compiler warns where a name of the library hides one of the program's own (`W-hidden`): a declaration outside the access
   clause, or one of a module accessed around it, whose place the library's takes without a word where the modes fit. For
@@ -71,10 +78,10 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   mode, stands in two modules or has no line is refused.
 - **X283c**: what the promise of Beta 1 says of those names, in the conformance statement and the roadmap; selective import is a
   condition of Beta 2, before the library grows. The documents advise to declare one's own names inside the access clause.
-- **V11b**: with the word `verify` in the list of devices (`PA68_VEC=cuda,verify`) the processor does again whatever a device has done,
+- **V11b** `d6fdd4b`: with the word `verify` in the list of devices (`PA68_VEC=cuda,verify`) the processor does again whatever a device has done,
   and compares every bit before the program has the result. Where they differ the program takes the processor's result and the device is
   not used again. A line tells each difference, and the last line of the run how many computations were compared, also where there were none.
-- **X289**: a program with devices attached may fork. The child ends (with a simulated device it waited for good) and computes with the
+- **X289** `6894410`: a program with devices attached may fork. The child ends (with a simulated device it waited for good) and computes with the
   processor alone. It has no row that lay in a device's shared memory, and ends with a message where it touches one. Until now the
   simulated device's rows were shared with the parent, so that each saw what the other wrote.
 - **X285c** `cff7330`: `pa68i` attaches devices with `--native` alone. An interpreting session, and even `pa68i --help`, opened the driver's

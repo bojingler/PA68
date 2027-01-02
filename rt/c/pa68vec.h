@@ -285,6 +285,7 @@ typedef struct pa_vec_record {
   uint8_t state[PA_VEC_KEYS];
   int nlies; int16_t lie_key[PA_VEC_LIES]; char lie_value[PA_VEC_LIES][PA_VEC_VALUE];
   int ngiven; int16_t given_key[PA_VEC_GIVEN]; char given_value[PA_VEC_GIVEN][PA_VEC_VALUE];
+  char refused[240];   /* (X301) beside code.ptx or code.opencl_c = none: the text that the driver did not take, and what it said (a line `refused = ...' of its own, longer than a value) */
 } pa_vec_record;
 int pa_vec_key_index(const char *key);
 int64_t pa_vec_size_of(const char *v);
@@ -328,6 +329,7 @@ typedef struct pa_vec_device {
   int64_t budget;                   /* bytes the program's VEC storage may hold on it (6.4); 0 until the adoption */
   int32_t set_aside;                /* not used for the run */
   int32_t aside_in_run;             /* (X172d) set aside by what happened to a computation (the report still shows its counts) */
+  int32_t alone;                    /* (X301) the verification makes its texts ready: nothing is queued on the device and nobody else queues, so a build need not keep the queue */
   char why[160];                    /* why it was set aside, or why it has no shared memory, for the report */
   char facts[800];                  /* where its facts came from, for the report */
   uint32_t carried;                 /* which of its given values are from a facts' file that was refused, a bit each */
@@ -406,6 +408,8 @@ typedef struct pa_vec_backend {
   /* a number that rises with whatever the device has come past that a launch may stand behind: the beginning and the end of a launch, a copy to it, a move.  homes: in the queue of the
      moves home (move_home) alone.  It asks the library, and is for whoever has waited a while.  None: only the waiters' own launches are seen */
   long (*steps)(pa_vec_device *d, int homes);
+  /* optional: what the driver said of a body's text that it did not take (body_prepare: NOT_TAKEN), the first line; for the verification */
+  const char *(*body_why)(pa_vec_device *d, const pa_vecbody *e);
 } pa_vec_backend;
 #define PA_VEC_ALL_MOVES ((void *)(intptr_t)-1)
 /* (V7d) a wait that ends at a time: a condition on the monotonic clock, which nobody sets, and a wait on it until `at`, seconds of

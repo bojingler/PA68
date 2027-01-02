@@ -110,7 +110,7 @@ static void own_process(const char *name) {
 static int ready; static long at_alloc = -1, alloc_from = -1, at_first_kernel = -1, at_broken = -1, at_late = -1;
 static int other_device, windows, no_device, no_fp64, build_fail, arith, wrong_int, lazy;
 static long wrong_roots, ndevices = 1, lost_after = -1, n_calls; static _Atomic int is_lost; static cl_int NOT_AVAILABLE = -2;
-static int body_build_fail, body_build_nomem; static long slow_build_ms;   /* (V7c) a body's text refused; no memory for its build; a build that takes so long */
+static int body_build_fail, body_build_fail64, body_build_nomem; static long slow_build_ms;   /* (V7c) a body's text refused; no memory for its build; a build that takes so long */
 static long most_items;   /* (V8a) */
 static long at_wrong = -1;   /* (V11) the K-th kernel gives another value for the middle one of its results: its last bit */
 static long most_queries = -1, n_queries;   /* (X281) */
@@ -130,7 +130,8 @@ static void read_env(void) {
     else if (!strcmp(w, "roots")) wrong_roots = k; else if (!strcmp(w, "devices")) ndevices = k; else if (!strcmp(w, "lost_after")) lost_after = k; else if (!strcmp(w, "lost_word")) NOT_AVAILABLE = (cl_int)k;
     else if (!strcmp(w, "alloc")) at_alloc = k; else if (!strcmp(w, "alloc_from")) alloc_from = k; else if (!strcmp(w, "first_kernel")) at_first_kernel = k;
     else if (!strcmp(w, "wrong")) at_wrong = k; else if (!strcmp(w, "broken")) at_broken = k; else if (!strcmp(w, "late")) at_late = k;
-    else if (!strcmp(w, "body_build_fail")) body_build_fail = 1; else if (!strcmp(w, "slow_build")) slow_build_ms = k;
+    else if (!strcmp(w, "body_build_fail")) body_build_fail = 1; else if (!strcmp(w, "body_build_fail64")) body_build_fail64 = 1;   /* (a text that asks for cl_khr_fp64) */
+    else if (!strcmp(w, "slow_build")) slow_build_ms = k;
     else if (!strcmp(w, "body_build_nomem")) body_build_nomem = 1; else if (!strcmp(w, "grid")) most_items = k; else if (!strcmp(w, "held")) most_held = k; else if (!strcmp(w, "made")) most_made = k; else if (!strcmp(w, "queries")) most_queries = k; else if (!strcmp(w, "read")) at_read = k;
     else if (!strcmp(w, "fill")) at_fill = k; else if (!strcmp(w, "write")) at_write = k; else if (!strcmp(w, "flush")) at_flush = k; else if (!strcmp(w, "flushes")) flushes = k; else if (!strcmp(w, "slow")) slow_us = k; else if (!strcmp(w, "slow_fill")) slow_fill = k; else if (!strcmp(w, "slow_copy")) slow_copy = k; else if (!strcmp(w, "slow_source")) slow_source = k; else if (!strcmp(w, "read_each")) read_each = k; else if (!strcmp(w, "late_transfers")) late_transfers = 1;
   }
@@ -358,6 +359,11 @@ void *clCreateProgramWithSource(void *c, cl_uint n, const char **texts, const si
   if (err) *err = CL_SUCCESS;
   return p;
 }
+static int kept_texts(char *out, size_t cap) {   /* the directory `texts' beside this library, for pa68devices alone, and not where another C compiler is named */
+  Dl_info me; char *s; if (getenv("PA68_SIM_CC") || strcmp(program_invocation_short_name, "pa68devices") != 0 || !dladdr((void *)kept_texts, &me) || !me.dli_fname || strlen(me.dli_fname) + 40 > cap) return 0;
+  strcpy(out, me.dli_fname); if (!(s = strrchr(out, '/'))) return 0;
+  strcpy(s, "/texts"); return mkdir(out, 0777) == 0 || access(out, W_OK) == 0;
+}
 cl_int clBuildProgram(void *pr, cl_uint n, void *const *ds, const char *opts, void *notify, void *data) { CALL GONE
   (void)n; (void)ds; (void)notify; (void)data; read_env();
   program *p = pr;
@@ -368,17 +374,26 @@ cl_int clBuildProgram(void *pr, cl_uint n, void *const *ds, const char *opts, vo
                       divides binary32 by a reciprocal; slow_build:MS makes the build take so long more */
     LOCK; int behind = stuck_any; for (queue *q = queues; q && !behind; q = q->link) drain(q); UNLOCK; if (behind) for (;;) pause();   /* (V7d; NVIDIA's waits for every kernel the context runs) */
     if (slow_build_ms > 0) { struct timespec ts = { slow_build_ms / 1000, (slow_build_ms % 1000) * 1000000L }; nanosleep(&ts, NULL); }
-    if (body_build_fail) { snprintf(p->why, sizeof p->why, "the fake driver refuses a body's text (PA68_FAKE_DRIVER=body_build_fail)"); return CL_BUILD_PROGRAM_FAILURE; }
+    if (body_build_fail || (body_build_fail64 && strstr(p->text, "cl_khr_fp64"))) { snprintf(p->why, sizeof p->why, "the fake driver refuses a body's text (PA68_FAKE_DRIVER=body_build_fail)"); return CL_BUILD_PROGRAM_FAILURE; }
     if (body_build_nomem) { snprintf(p->why, sizeof p->why, "the fake driver has no memory for a body's build (PA68_FAKE_DRIVER=body_build_nomem)"); return -6; }
-    char dir[400]; const char *tmp = getenv("TMPDIR");   /* (a directory of its own a build, removed behind it: builds may run side by side) */
-    snprintf(dir, sizeof dir, "%s/pa68fakeocl.XXXXXX", tmp && *tmp ? tmp : "/tmp"); if (!mkdtemp(dir)) dir[0] = 0;
+    char dir[420], texts[380], kept[400]; const char *tmp = getenv("TMPDIR");   /* (dir: a directory of its own a build, removed behind it: builds may run side by side) */
     const char *flags[7]; int nf = 0; char roots[32]; snprintf(roots, sizeof roots, "-DPA_OCLC_ROOTS=%ld", wrong_roots);
     if (wrong_roots > 0) flags[nf++] = roots;
     flags[nf++] = "-DPA_OCLC_CHECK";
     if (p->contract) { flags[nf++] = "-ffp-contract=fast"; flags[nf++] = "-mfma"; }
     if (p->approx_div) flags[nf++] = "-freciprocal-math";
     flags[nf] = NULL;
-    p->run = dir[0] ? pa_oclc_build(dir, pa_oclc_key(p->text, p->len) ^ (unsigned long)(uintptr_t)p, p->text, p->len, flags, 120.0, p->why, sizeof p->why) : NULL;
+    /* what pa68devices has compiled stays beside this library, as a driver keeps what it has compiled: the loops of the verification are the same in every run.  By the
+       text, the flags, and what stands before and behind the text */
+    unsigned long key = pa_oclc_key(p->text, p->len) ^ 3 * pa_oclc_key(pa_oclc_head, sizeof pa_oclc_head) ^ 5 * pa_oclc_key(pa_oclc_tail, sizeof pa_oclc_tail);
+    for (int k = 0; k < nf; k++) key = key * 31 + pa_oclc_key(flags[k], strlen(flags[k]));
+    if (!kept_texts(texts, sizeof texts)) kept[0] = 0;
+    else {
+      snprintf(kept, sizeof kept, "%s/%016lx", texts, key);
+      if (access(kept, R_OK) == 0 && (p->run = pa_oclc_load(kept, p->why, sizeof p->why))) return CL_SUCCESS;
+    }
+    snprintf(dir, sizeof dir, "%s/pa68fakeocl.XXXXXX", kept[0] ? texts : tmp && *tmp ? tmp : "/tmp"); if (!mkdtemp(dir)) dir[0] = 0;
+    p->run = dir[0] ? pa_oclc_build(dir, pa_oclc_key(p->text, p->len) ^ (unsigned long)(uintptr_t)p, p->text, p->len, flags, 120.0, p->why, sizeof p->why, kept[0] ? kept : NULL) : NULL;
     if (!dir[0]) snprintf(p->why, sizeof p->why, "no directory to compile in");
     if (dir[0]) rmdir(dir);   /* (empty again: the builder removes its files) */
     return p->run ? CL_SUCCESS : CL_BUILD_PROGRAM_FAILURE;

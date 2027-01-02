@@ -148,7 +148,7 @@ typedef struct {
      callers wait on bcv, parked by the layer; 2 built, 3 refused); bmu is held only to read or change a state, never over a
      build, and never with mu */
   pthread_mutex_t bmu; pthread_cond_t bcv;
-  struct ocl_body { const pa_vecbody *e; int state, waited; double since; void *program, *kernel; char why[160]; } *body; int nbody, capbody;   /* (grows by doubling) */
+  struct ocl_body { const pa_vecbody *e; int state, waited; double since; void *program, *kernel; char why[160], said[160]; } *body; int nbody, capbody;   /* (grows by doubling) */
   double body_ms; _Atomic long body_launches, body_nomem, body_busy;
   pa_pool pool;                  /* (V9a) memory of the device's own: the layer's buffers, the sums' scratch, the flags and the bodies' marks */
   pa_steps steps;                /* how far the launches' queue has come */
@@ -225,11 +225,14 @@ static void set(pa_vec_record *r, const char *key, const char *v) {   /* asked; 
 }
 static void set_num(pa_vec_record *r, const char *key, double v) { char b[40]; snprintf(b, sizeof b, "%.9g", v); set(r, key, b); }
 static void set_size(pa_vec_record *r, const char *key, uint64_t v) { char b[40]; snprintf(b, sizeof b, "%llu", (unsigned long long)v); set(r, key, b); }
-/* the backend's version: its own number and a hash of its program (text and options), so that facts verified with other
-   kernels are never taken (pa68vec.c, same_versions) */
+/* the backend's version: its own number and a hash of its program (text and options) and of the verification with its loops, so that facts verified with other
+   kernels, or by other texts of the compiler's, are never taken (pa68vec.c, same_versions) */
+#ifndef PA_VEC_LOOPS
+#error "PA_VEC_LOOPS: the hash of the loops that a verification runs ($(RT)/vecloops.sum), which the Makefile gives"
+#endif
 static const char *backend_version(void) {
   static char v[40];
-  if (!v[0]) snprintf(v, sizeof v, "opencl 1 %016llx", (unsigned long long)fnv(pa_vec_opencl_options, fnv(pa_vec_opencl_text, 1469598103934665603ull)));
+  if (!v[0]) snprintf(v, sizeof v, "opencl 1 %016llx", (unsigned long long)fnv(PA_VEC_LOOPS, fnv(pa_vec_opencl_options, fnv(pa_vec_opencl_text, 1469598103934665603ull))));
   return v;
 }
 static void ask(ocl_dev *o, pa_vec_device *d, int ordinal, const char *platform_name) {
@@ -818,24 +821,29 @@ static int ocl_body_prepare(pa_vec_device *d, const pa_vecbody *e, double limit)
     if (!pa_vec_cond_until(&o->bcv, &o->bmu, at) && o->body[j].state == 1) { pthread_mutex_unlock(&o->bmu); atomic_fetch_add(&o->body_busy, 1); return PA_VEC_LATE; }
   if (o->body[j].state >= 2) { int r = o->body[j].state == 2 ? PA_VEC_OK : PA_VEC_NOT_TAKEN; pthread_mutex_unlock(&o->bmu); return r; }
   int waited = o->body[j].waited; o->body[j].state = 1; o->body[j].since = now_s(); pthread_mutex_unlock(&o->bmu);
-  if (!idle_held(o, d, waited ? 0 : limit)) {   /* (V7d; a later launch looks once) */
+  const int alone = d->alone;   /* (X301: the verification's texts, which are built side by side) */
+  if (!alone && !idle_held(o, d, waited ? 0 : limit)) {   /* (V7d; a later launch looks once) */
     pthread_mutex_lock(&o->bmu); o->body[j].state = 0; o->body[j].waited = 1; pthread_cond_broadcast(&o->bcv); pthread_mutex_unlock(&o->bmu);
     atomic_fetch_add(&o->body_busy, 1); return PA_VEC_LATE;
   }
-  atomic_store(&o->making, 1);
+  if (!alone) atomic_store(&o->making, 1);
   double t0 = now_s(); cl_int err = 0; const char *src = e->openclc; size_t len = (size_t)e->openclc_bytes;
-  void *program = clCreateProgramWithSource(o->context, 1, &src, &len, &err), *kernel = NULL; char why[160] = "";
+  void *program = clCreateProgramWithSource(o->context, 1, &src, &len, &err), *kernel = NULL; char why[160] = "", said[160] = "";
   if (program && !err) err = clBuildProgram(program, 1, &o->device, pa_vec_opencl_body_options, NULL, NULL);
-  if (program && err) snprintf(why, sizeof why, "the driver did not build it (%d)", (int)err);   /* (its build log is not read: nothing of it reaches
-                                                                                                the program's streams, the verbose report included) */
+  if (program && err) snprintf(why, sizeof why, "the driver did not build it (%d)", (int)err);   /* (its build log: for the verification alone,
+                                                                                                ocl_body_why; nothing of it reaches the program's streams) */
+  if (program && err) {
+    char log[2048] = ""; size_t n = 0; clGetProgramBuildInfo(program, o->device, CL_PROGRAM_BUILD_LOG, sizeof log - 1, log, &n); log[n < sizeof log ? n : sizeof log - 1] = 0;
+    const char *l = log + strspn(log, " \t\r\n"); snprintf(said, sizeof said, "%.60s%s%.*s", why, *l ? ": " : "", (int)strcspn(l, "\n"), l);
+  }
   if (program && !err) { kernel = clCreateKernel(program, "pa_vecbody", &err); if (!kernel || err) snprintf(why, sizeof why, "no kernel pa_vecbody (%d)", (int)err); }
   if (!program && !why[0]) snprintf(why, sizeof why, "the driver took no program (%d)", (int)err);
   int ok = kernel && !err, nomem = !ok && (err == -5 || err == -6);   /* (CL_OUT_OF_RESOURCES, CL_OUT_OF_HOST_MEMORY: memory, not the text) */
   if (!ok && kernel) { clReleaseKernel(kernel); kernel = NULL; }
   if (!ok && program) { clReleaseProgram(program); program = NULL; }
-  atomic_store(&o->making, 0); pthread_mutex_unlock(&o->mu);   /* (idle_held; bmu is never taken over a build) */
+  if (!alone) { atomic_store(&o->making, 0); pthread_mutex_unlock(&o->mu); }   /* (idle_held; bmu is never taken over a build) */
   pthread_mutex_lock(&o->bmu);   /* (memory refused: the entry is as before, a later launch builds again) */
-  o->body[j].program = program; o->body[j].kernel = kernel; o->body[j].state = ok ? 2 : nomem ? 0 : 3; snprintf(o->body[j].why, sizeof o->body[j].why, "%s", why);
+  o->body[j].program = program; o->body[j].kernel = kernel; o->body[j].state = ok ? 2 : nomem ? 0 : 3; snprintf(o->body[j].why, sizeof o->body[j].why, "%s", why); snprintf(o->body[j].said, sizeof o->body[j].said, "%s", said[0] ? said : why);
   o->body_ms += (now_s() - t0) * 1e3;
   if (nomem) atomic_fetch_add(&o->body_nomem, 1);
   pthread_cond_broadcast(&o->bcv); pthread_mutex_unlock(&o->bmu);
@@ -843,6 +851,11 @@ static int ocl_body_prepare(pa_vec_device *d, const pa_vecbody *e, double limit)
 }
 
 /* ---- the rest of the entries ---- */
+static const char *ocl_body_why(pa_vec_device *d, const pa_vecbody *e) {
+  ocl_dev *o = dev_of(d); const char *said = ""; pthread_mutex_lock(&o->bmu);
+  for (int j = 0; j < o->nbody; j++) if (o->body[j].e == e && o->body[j].state == 3) said = o->body[j].said;
+  pthread_mutex_unlock(&o->bmu); return said;
+}
 static int ocl_verify(pa_vec_device *d, pa_vec_record *found, double limit) {
   return pa_vec_verify_device(&pa_vec_opencl_backend, d, found, limit, NULL, 0);
 }
@@ -881,6 +894,6 @@ static void ocl_report(pa_vec_device *d, void (*say)(const char *line)) {
 const pa_vec_backend pa_vec_opencl_backend = {
   "opencl", ocl_attach, ocl_verify, ocl_shared_map, ocl_shared_unmap, ocl_fill, ocl_discard, ocl_dev_alloc, ocl_dev_free,
   ocl_copy, ocl_prefetch, ocl_wait, NULL, ocl_detach, ocl_report, NULL, ocl_launch_, ocl_resident, NULL,
-  .body_prepare = ocl_body_prepare, .copy_at = ocl_copy_at, .room = ocl_room,
+  .body_prepare = ocl_body_prepare, .body_why = ocl_body_why, .copy_at = ocl_copy_at, .room = ocl_room,
   .stays = 1, .own_trim = ocl_own_trim, .gone = ocl_gone, .steps = ocl_steps, .launch_own = ocl_launch_own,
 };

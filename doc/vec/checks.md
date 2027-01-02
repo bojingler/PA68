@@ -25,6 +25,8 @@ For whoever changes the layer of devices. [Validation](../validation.md) has the
 | `tests/tools/fork-check.py` | a fork: every child ends, calls no driver, and has no row that lay in shared memory. With `fork_held=yes` in `PA68_VEC_TUNE` the child finds the layer's locks taken |
 | `tests/tools/vecdriver-check.py` | the same as `vec-check.py` with [the stand-ins for the drivers](backends.md#drivers-for-the-tests) |
 | `tests/tools/losses-check.py` | a device lost, or its context ended by a kernel, behind every call of the driver: a run ends as without the device, or says that it was lost, and no loss that a call told is passed over |
+| `tests/tools/vecloops-check.py` | [the loops of the verification](backends.md#the-loops-that-it-runs): nothing that a loop's text may have is missing from them; their list is `tests/vec/vecloops.txt`; as a program they are right on every engine |
+| `tests/tools/wrongdev-check.py` | [a device that does one thing wrongly](backends.md#one-wrong-operation), for every form of an instruction: the verification tells it, and takes away what is not exact and no more |
 | `tests/tools/heard-check.py` | the source of the two backends: no answer of a driver's passes [unheard](backends.md#every-answer-is-heard) |
 | `tests/tools/verify-check.py` | [`verify`](verify.md): right devices, one wrong bit in every launch in turn, the last line at every end, lost devices; and that the word moves no work: the log is the same with it and without |
 | `tests/tools/devtext-check.py` | the texts of loops' bodies; what a loop needs of a device, read from its two texts alone; and the profile that a loop's entry carries in the native text |

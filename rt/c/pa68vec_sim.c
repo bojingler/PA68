@@ -745,7 +745,7 @@ static pa_oclc_runner text_runner_(sim_dev *s, const pa_vecbody *e, char *why, s
   static const char *const strict[] = { "-DPA_OCLC_CHECK", "-fsanitize=signed-integer-overflow,shift", "-fsanitize-trap=all", NULL };
   char roots[24]; snprintf(roots, sizeof roots, "-DPA_OCLC_ROOTS=%d", s->root64_approx + 2 * s->root32_approx + 4 * s->cuts);
   const char *flags[5] = { roots }; for (int i = 0; s->body_strict && strict[i]; i++) flags[i + 1] = strict[i];
-  pa_oclc_runner run = pa_oclc_build(s->text_dir, key, e->openclc, len, s->root64_approx || s->root32_approx || s->cuts ? flags : s->body_strict ? strict : NULL, 120.0, why, cap);
+  pa_oclc_runner run = pa_oclc_build(s->text_dir, key, e->openclc, len, s->root64_approx || s->root32_approx || s->cuts ? flags : s->body_strict ? strict : NULL, 120.0, why, cap, NULL);
   rmdir(s->text_dir); s->text_dir[0] = 0;   /* (its files went when the text was loaded; at once, because a loss that ends the program detaches nothing) */
   atomic_fetch_add(run ? &s->texts_built : &s->texts_refused, 1);
   s->texts[s->ntexts++] = (struct sim_text){ key, e->openclc, len, run };

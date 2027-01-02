@@ -14,6 +14,7 @@ Every line begins with `pa68 vec:`.
 | `offers N:` | [what became of the library's operations](#operations-of-the-library) |
 | `bodies N:` | [what became of the loops](#loops) |
 | `done on device` | how many computations each device did |
+| `no loop is given to it` | a device whose driver did not take [a text of the verification](backends.md#what-a-wrong-result-means): which text, and what the driver said. It does the library's operations alone |
 | `the loop at` | why a loop that is handed a routine [stayed on the processor](bodies.md#when-the-host-keeps-the-loop) |
 | `verify:` | what [the comparison with the processor](verify.md) found |
 | `the offer's settings` | the settings, and where the rates of the processor came from |

@@ -45,7 +45,7 @@ A key that nothing asks for is not given, nor one that says of what the facts ar
 | Group | Facts |
 |---|---|
 | identity | `name`, `vendor`, `kind`, `uuid`, `pci`, the versions of the driver, the backend and PA/68 |
-| code | `code.ptx`, `code.sm`, `code.opencl_c`, `code.spirv` |
+| code | `code.ptx`, `code.sm`, `code.opencl_c`, `code.spirv`; `none` where the driver [did not take a text](backends.md#what-a-wrong-result-means) of the verification |
 | formats | `binary32.denormals`, `.round`, `.div`, `.sqrt`, `.contract`; `binary64`, `binary64.sqrt`, `int128`, `fp8`, `fp4` |
 | memory | `memory.total`, `.free`, `.largest`, `.kinds`, `.unified`, `.align`; `shared.zero` |
 | limits, state | `limits.compute_units` and its kin; `limits.launch_time`, [the longest launch](backends.md#a-system-that-ends-long-kernels); whether the device is set aside, and why |

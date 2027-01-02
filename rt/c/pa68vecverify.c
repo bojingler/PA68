@@ -20,19 +20,25 @@
      the middle between two values, subnormal values, the largest, zeros of both signs, and values of every exponent;
    - what a body rounds to binary32, a value of binary64 and an integer of 64 bits: the middles between two values and their neighbours, both
      signs, the ends of the format, what falls below its normal range, and values of every size.
+   - every operation that the body of a DPAR FOR loop may hold, by the texts that the compiler writes for the loops of rt/c/vecloops.a68: what a program would hand
+     the device, with operands of every kind, held to the same loops computed on the host; the iterations it marks as well.
    What it finds: `binary64 = native [verified]` where every binary64 kernel and the real tree agreed (else `none`), the
-   binary32 keys, `binary64.sqrt` and `binary32.sqrt`, `memory.kinds` with M0 where a copy there and back held, and `state.verification`: passed, or failed
-   where an integral kernel, the integral tree or a flag disagreed (the layer takes integral work as always exact).
+   binary32 keys (`binary32.round = other` where a loop of SHORT REAL gave another value), `binary64.sqrt` and `binary32.sqrt`, `memory.kinds` with M0 where a copy there and back held, and `state.verification`: passed, or failed
+   where an integral kernel, the integral tree, an integral loop or a flag disagreed (the layer takes integral work as always exact).
    Then the rates, measured: the latency of a launch as the layer waits for it, the copies each way, the device's
    bandwidth, the rates of rounds of binary64, int64, conversions and binary32. */
 #define _GNU_SOURCE
 #include <math.h>
+#include <pthread.h>
+#include <stdatomic.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <unistd.h>
 #include "pa68vec.h"
+#include "pa68vecloops.h"
 
 extern int pa_x_vec_real_op_c(int level, int checks, int op, const double *a, const double *b, double s, double *r, size_t n);
 extern int pa_x_vec_int_op_c(int level, int checks, int op, const int64_t *a, const int64_t *b, int64_t s, int64_t *r, size_t n);
@@ -475,6 +481,295 @@ static void verify_narrowing(verifier *v, pa_vec_record *found, int rounds) {
   v->be->dev_free(v->d, ba); v->be->dev_free(v->d, br); free(A); free(R);
 }
 
+/* ---- the loops that the compiler writes (rt/c/vecloops.a68, whose texts the build has put into this tool: rt/c/vecloops.awk) ----
+   Every operation that a loop's body may hold for a device, in every size, by the very texts a program would hand over: what the library's operations and the kernels
+   above do not try, and what a driver's compiler makes of several operations together.  What is right is the loop's OpenCL C text as functions of C, computed here.
+   The rows, the record and the result are the launch's own memory, as the layer has them where a device has no shared memory; the marks are compared as well: an iteration that the device should not
+   give, and one that it should.  Operands: a class for each row (the letters in the source), values of every kind and those at which the operations of the class go wrong */
+#pragma weak pa_vec_loops
+#pragma weak pa_vec_nloops   /* (this object is in the runtime's library, the loops are in pa68devices alone, the one program that verifies) */
+enum { LOOP_N = 8000, LOOP_TABLE = 12000 };   /* the iterations of a launch: there is room to mark every one (PA_VECBODY_MARKS) */
+enum { LOOP_EACH = 500 };                     /* the operands that every operation has at least, eight times as many by hand (--verify) */
+typedef struct { uint64_t lo, hi; } wide_word;
+static int64_t extended(uint64_t x, int bits) { return bits >= 64 ? (int64_t)x : (int64_t)(x << (64 - bits)) >> (64 - bits); }
+static uint64_t whole_operand(int bits) {   /* an integer or bits of that width */
+  uint64_t r = rnd(), top = 1ull << (bits - 1); int k = (int)(r >> 32) % bits;
+  switch (r % 10) {
+    case 0: { static const int ends[] = { 0, 1, 2, -1, -2 }; int q = (int)(r >> 16) % 9; return q < 5 ? (uint64_t)(int64_t)ends[q] : q == 5 ? top : q == 6 ? top - 1 : q == 7 ? top + 1 : top - 2; }
+    case 1: return (uint64_t)((int64_t)((r >> 16) % 201) - 100);
+    case 2: return ((uint64_t)1 << k) + (uint64_t)((int64_t)((r >> 16) % 3) - 1);        /* beside a power of two */
+    case 3: return 0 - (((uint64_t)1 << k) + (uint64_t)((int64_t)((r >> 16) % 3) - 1));
+    case 4: return rnd() >> (64 - bits + k);
+    case 5: return (rnd() % (((uint64_t)1 << (bits / 2)) + 9)) * ((r >> 20) & 1 ? 1 : (uint64_t)-1);   /* near the square root of the greatest */
+    case 6: return rnd() & ((uint64_t)-1 << (bits / 2));                                /* the lower half nothing */
+    default: return rnd();
+  }
+}
+static uint64_t whole_beside(uint64_t a, int bits) {   /* and the second operand to it: often equal, a neighbour, the other sign, one half the same */
+  uint64_t r = rnd(), half = ((uint64_t)1 << (bits / 2)) - 1;
+  switch (r % 8) {
+    case 0: return a;
+    case 1: return a + ((r >> 8) & 1 ? 1 : (uint64_t)-1);
+    case 2: return 0 - a;
+    case 3: return (a & half) | (rnd() & ~half);
+    case 4: return (a & ~half) | (rnd() & half);
+    case 5: { static const int few[] = { 1, -1, 2, 3, 5, 7, 10, -10, 0 }; return (uint64_t)(int64_t)few[(r >> 8) % 9]; }
+    default: return whole_operand(bits);
+  }
+}
+static wide_word wide_add(wide_word a, uint64_t b, uint64_t bh) { wide_word s = { a.lo + b, a.hi + bh }; s.hi += s.lo < b; return s; }
+static wide_word wide_operand(void) {
+  uint64_t r = rnd(); wide_word w = { whole_operand(64), 0 };
+  switch (r % 8) {
+    case 0: w.hi = 0; break;
+    case 1: w.hi = (uint64_t)-1; break;
+    case 2: case 3: w.hi = (uint64_t)((int64_t)w.lo >> 63); break;                       /* a number of 64 bits */
+    case 4: { static const wide_word ends[] = { { 0, 1ull << 63 }, { -1ull, -1ull >> 1 }, { 1, 1ull << 63 }, { -2ull, -1ull >> 1 }, { 0, 1 }, { -1ull, 0 }, { 0, -1ull }, { 1ull << 63, 0 } }; return ends[(r >> 8) % 8]; }
+    case 5: w.hi = (uint64_t)((int64_t)rnd() >> (rnd() % 64)); break;                    /* of any length */
+    default: w.hi = whole_operand(64);
+  }
+  return w;
+}
+static wide_word wide_beside(wide_word a) {
+  uint64_t r = rnd();
+  switch (r % 9) {
+    case 0: return a;
+    case 1: return (r >> 8) & 1 ? wide_add(a, 1, 0) : wide_add(a, (uint64_t)-1, (uint64_t)-1);
+    case 2: return (wide_word){ whole_operand(64), a.hi };                               /* the lower word decides */
+    case 3: return (wide_word){ a.lo, whole_operand(64) };
+    case 4: return wide_add((wide_word){ ~a.lo, ~a.hi }, (r >> 8) & 1, 0);               /* - a, and NOT a: a carry through both words */
+    case 5: { int64_t q = (int64_t)((r >> 8) % 41) - 20; return (wide_word){ (uint64_t)q, (uint64_t)(q >> 63) }; }
+    default: return wide_operand();
+  }
+}
+static int64_t distance_operand(void) {   /* of a shift, or the number of a bit: at the ends of every width, beyond them, and what a register of 32 bits would cut */
+  static const int64_t few[] = { INT64_MAX, INT64_MIN, 1ll << 32, (1ll << 32) + 1, -(1ll << 32) + 3, 129, 256, 1000 };
+  uint64_t r = rnd(); static const int w[] = { 8, 16, 32, 64, 128 };
+  switch (r % 6) {
+    case 0: return few[(r >> 8) % 8];
+    case 1: case 2: return (w[(r >> 8) % 5] + (int64_t)((r >> 16) % 3) - 1) * ((r >> 20) & 1 ? 1 : -1);
+    case 3: return (int64_t)((r >> 8) % 17) - 8;
+    default: return (int64_t)((r >> 8) % 281) - 140;
+  }
+}
+/* reals of either format, held in binary64 (every value of binary32 is one of binary64) */
+static double neighbour(double x, double to, int single) { return single ? (double)nextafterf((float)x, (float)to) : nextafter(x, to); }
+static double made(int single, int e) {   /* of any 24 or 53 bits, with the exponent e */
+  uint64_t r = rnd(); return ldexp(1.0 + (single ? (double)(r >> 41) * 0x1p-23 : (double)(r >> 12) * 0x1p-52), e) * (r & 1 ? 1.0 : -1.0);
+}
+static double real_of_class(int64_t i, int single) {
+  uint64_t r = rnd(); double x;
+  switch (r % 11) {
+    case 9: case 10: {   /* where ROUND and ENTIER turn: a half, what lies next to it, the first and the last halves of the format */
+      const double half[] = { 0.5, neighbour(0.5, 0.0, single), neighbour(0.5, 1.0, single), 1.5, 2.5, neighbour(1.0, 0.0, single), single ? 0x1p22 + 0.5 : 0x1p51 + 0.5, single ? 0x1p23 - 0.5 : 0x1p52 - 0.5, single ? 0x1p23 + 1 : 0x1p52 + 1, single ? 0x1p24 - 1 : 0x1p53 - 1, 0.0 };
+      int k = (int)(r >> 8) % 15; x = half[k < 11 ? k : 0] * ((r >> 20) & 1 ? 1.0 : -1.0); break; }
+    case 0: case 1: x = made(single, (int)((r >> 8) % 41) - 20); break;
+    case 2: x = made(single, single ? (int)((r >> 8) % 254) - 126 : (int)((r >> 8) % 2046) - 1022); break;
+    case 3: x = ((double)((r >> 8) % 4001) - 2000.0) / 2.0; break;                       /* halves */
+    case 4: x = neighbour(((double)((r >> 8) % 41) - 20.0) + 0.5, (r >> 20) & 1 ? INFINITY : -INFINITY, single); break;   /* and beside them: ENTIER, ROUND */
+    case 5: x = ldexp((double)((int64_t)((r >> 8) % 2001) - 1000), (single ? 22 : 51) + (int)((r >> 20) % 14)); if ((r >> 40) & 1) x += (r >> 41) & 1 ? 0.5 : 1.0; break;   /* where the format has its last fractions */
+    case 6: x = ldexp((double)((r >> 8) & (single ? 0x7fffff : 0xfffffffffffffull)), single ? -149 : -1074) * ((r >> 63) ? 1.0 : -1.0); break;   /* subnormal */
+    case 7: { static const int near63[] = { 0, 1, 2, -1 }; double e = (r >> 8) & 1 ? 0x1p63 : 0x1p31; int q = near63[(r >> 9) % 4]; x = q == 0 ? e : neighbour(e, q > 0 ? INFINITY : 0.0, single); if ((r >> 12) & 1) x = -x; break; }
+    default: x = real_operand(i); break;                                                 /* infinities, NaNs, zeros, the greatest */
+  }
+  return single ? (double)(float)x : x;
+}
+static double real_beside(double a, int64_t i, int single) {
+  uint64_t r = rnd(); int e = isfinite(a) && a != 0 ? ilogb(a) : 0, p = single ? 24 : 53, least = single ? -149 : -1074; double x;
+  switch (r % 12) {
+    case 0: x = a; break;
+    case 1: x = -a; break;
+    case 2: x = neighbour(a, (r >> 8) & 1 ? INFINITY : -INFINITY, single); break;
+    case 3: x = -neighbour(a, (r >> 8) & 1 ? INFINITY : -INFINITY, single); break;
+    case 4: x = ldexp((r >> 8) & 1 ? 1.0 : -1.0, e - p); break;                          /* half a unit of a: the sum lies in the middle */
+    case 5: x = neighbour(ldexp((r >> 8) & 1 ? 1.0 : -1.0, e - p), (r >> 9) & 1 ? INFINITY : -INFINITY, single); break;
+    case 6: x = made(single, e - (int)((r >> 8) % (unsigned)(p + 3))); break;
+    case 7: { int f = least + (int)((r >> 8) % (unsigned)p) - e; x = f > -1000 && f < 1000 && (!single || (f > -126 && f < 127)) ? made(single, f) : made(single, 0); break; }   /* a product below the normal range */
+    case 8: { int f = e - least - (int)((r >> 8) % (unsigned)p); x = f > -1000 && f < 1000 && (!single || (f > -126 && f < 127)) ? made(single, f) : made(single, 1); break; }   /* a quotient there */
+    case 9: x = ((double)((r >> 8) % 19) - 9.0); break;
+    default: x = real_of_class(i, single); break;
+  }
+  return single ? (double)(float)x : x;
+}
+/* x, y and z of sums and products together: x * y + z is what the last bits of the product leave wherever the two are not rounded one after the other */
+static void three_reals(double *x, double *y, double *z, int single) {
+  uint64_t r = rnd(); int low = (r >> 8) % 5 == 0; int e = low ? (single ? -63 : -500) - (int)((r >> 12) % (single ? 12 : 40)) : (int)((r >> 12) % 21) - 10;
+  *x = made(single, e); *y = (r >> 20) % 4 == 0 ? 1.0 + ldexp(1.0, -(int)((r >> 24) % (single ? 23 : 52)) - 1) : made(single, low ? e : (int)((r >> 32) % 21) - 10);
+  double p = single ? (double)((float)*x * (float)*y) : *x * *y;
+  switch (r % 8) {
+    case 0: *z = p; break;
+    case 1: case 2: *z = -p; break;
+    case 3: *z = neighbour(-p, INFINITY, single); break;
+    case 4: *z = *x; break;
+    case 5: *z = -*y; break;
+    case 6: *z = made(single, ilogb(p == 0 ? 1.0 : p) - (int)((r >> 40) % (single ? 26 : 55))); break;
+    default: *z = made(single, e); break;
+  }
+  if (single) { *x = (float)*x; *y = (float)*y; *z = (float)*z; }
+}
+static int64_t tied_integer(int bits, int digits) {   /* an integer of up to so many bits that lies in the middle between two values of a format with so many digits, or beside one */
+  uint64_t r = rnd(); int s = (int)(r % (unsigned)(bits - 1 - digits)) + 1; int64_t v = (int64_t)(((rnd() >> (65 - digits)) | (1ull << (digits - 1))) << s) | (1ll << (s - 1));
+  v += (int64_t)((r >> 8) % 3) - 1; return (r >> 12) & 1 ? v : -v;
+}
+static uint32_t character_operand(void) {
+  static const uint32_t few[] = { 0, 32, 127, 128, 0xd7ff, 0xe000, 0xffff, 0x10000, 0x10ffff, 0xd7fe, 0xe001, 0x10fffe }; uint64_t r = rnd(); if (r % 3 == 0) return few[(r >> 8) % 12];
+  uint32_t c = (uint32_t)((r >> 8) % (0x110000 - 0x800)); return c >= 0xd800 ? c + 0x800 : c;
+}
+/* the operands of a launch: row f of the loop into el[f], one element after the other (a captured value: one); what belongs to another row is made with it or behind it */
+static int row_like(const pa_vec_loop *q, int f, char part) { for (int g = 0; g < q->b.nfields; g++) if (q->row[g].kind == q->row[f].kind && q->row[g].bytes == q->row[f].bytes && q->row[g].part == part) return g; return f; }
+static void put_real(void *p, int64_t i, double x, int single) { if (single) ((float *)p)[i] = (float)x; else ((double *)p)[i] = x; }
+static double get_real(const void *p, int64_t i, int single) { return single ? (double)((const float *)p)[i] : ((const double *)p)[i]; }
+static void loop_operands(const pa_vec_loop *q, void *const *el, const int64_t *n) {
+  for (int f = 0; f < q->b.nfields; f++) {
+    const pa_vec_loop_row *w = &q->row[f]; void *p = el[f]; char part = w->part; const void *a = part == 'b' ? el[row_like(q, f, 'a')] : NULL; int single = w->kind == 'F';
+    if (part == 'x') { void *y = el[row_like(q, f, 'y')], *z = el[row_like(q, f, 'z')]; for (int64_t i = 0; i < n[f]; i++) { double t[3]; three_reals(&t[0], &t[1], &t[2], single); put_real(p, i, t[0], single); put_real(y, i, t[1], single); put_real(z, i, t[2], single); } }
+    if (part == 'x' || part == 'y' || part == 'z') continue;
+    for (int64_t i = 0; i < n[f]; i++) switch (w->kind) {
+      case 'I': case 'B':
+        if (w->bytes == 16) { ((wide_word *)p)[i] = a ? wide_beside(((const wide_word *)a)[i]) : wide_operand(); break; }
+        { int bits = 8 * w->bytes; uint64_t x = part == 'd' ? (uint64_t)distance_operand() : part == 'c' && (rnd() & 1) ? (uint64_t)tied_integer(bits, bits == 64 ? 53 : 24) : 0;
+          if (part == 'b') { uint64_t v = 0; memcpy(&v, (const char *)a + i * w->bytes, (size_t)w->bytes); x = whole_beside((uint64_t)extended(v, bits), bits); } else if (x == 0 && part != 'd') x = whole_operand(bits);
+          memcpy((char *)p + i * w->bytes, &x, (size_t)w->bytes); }
+        break;
+      case 'T': ((uint8_t *)p)[i] = (uint8_t)(rnd() >> 63); break;
+      case 'C': { uint32_t c = character_operand(), o = a ? ((const uint32_t *)a)[i] : 0; ((uint32_t *)p)[i] = !a || rnd() % 3 ? c : (rnd() & 1) || o == 0xd7ff || o == 0x10ffff ? o : o + 1; break; }
+      default: put_real(p, i, a ? real_beside(get_real(a, i, single), i, single) : part == 'n' && rnd() % 4 ? narrow_operand(i) : real_of_class(i, single), single);
+    }
+  }
+}
+/* one element as the words of its bits */
+static void bits_text(char *out, size_t cap, const void *p, int bytes) {
+  uint64_t v[2] = { 0, 0 }; memcpy(v, p, (size_t)bytes); if (bytes == 16) snprintf(out, cap, "%016llx%016llx", (unsigned long long)v[1], (unsigned long long)v[0]); else snprintf(out, cap, "%0*llx", 2 * bytes, (unsigned long long)v[0]);
+}
+static int names(const char *text, const char *name) {   /* whether the text applies the identifier */
+  size_t n = strlen(name);
+  for (const char *p = strstr(text, name); p; p = strstr(p + 1, name)) if ((p == text || !strchr("abcdefghijklmnopqrstuvwxyz_0123456789", p[-1])) && (!p[n] || !strchr("abcdefghijklmnopqrstuvwxyz_0123456789", p[n]))) return 1;
+  return 0;
+}
+typedef struct { unsigned char *rows, *res, *got; unsigned char record[1024]; uint32_t *marks; void *el[PA_VECBODY_FIELDS]; int64_t n[PA_VECBODY_FIELDS], stride[PA_VECBODY_FIELDS], at[PA_VECBODY_FIELDS]; size_t bytes; } loop_room;
+enum { LOOP_WHATS = 128 };
+/* the rows as a program may have them: packed one behind the other, an element at every place or at every second or third one, with an offset; one of them shorter in some launches (its last
+   subscripts are marked), and the record that tells of them */
+static void lay_out(const pa_vec_loop *q, loop_room *m, int round) {
+  int64_t at = 0; memset(m->record, 0, sizeof m->record);
+  for (int f = 0; f < q->b.nfields; f++) {
+    const pa_vecfield *x = &q->b.field[f]; unsigned char *d = m->record + x->offset; int64_t w = x->width;
+    if (x->dims == 0) { memcpy(d, m->el[f], (size_t)w); continue; }
+    int64_t st = w * (1 + (round + f) % 3), off = 8 * ((round + f) % 5), n = m->n[f], up = (round & 3) == 1 && (round / 4 + 1) % q->b.nfields == f && x->dims == 1 ? n - 100 : n;
+    at = (at + 63) & ~(int64_t)63; m->at[f] = at; m->stride[f] = st;
+    for (int64_t i = 0; i < n; i++) memcpy(m->rows + at + off + i * st, (char *)m->el[f] + i * w, (size_t)w);
+    int64_t one[5] = { at, off, 1, up, st }, two[8] = { at, off, 0, -3, 59, 196, 200 * st, st };
+    if (x->dims == 1) memcpy(d, one, sizeof one); else memcpy(d, two, sizeof two);
+    at += off + n * st;
+  }
+  m->bytes = (size_t)at;
+}
+/* what is said of the first iteration that differs: its operands, what the device gave and what is right */
+static void loop_first(char *out, size_t cap, const pa_vec_loop *q, const loop_room *m, int what, int64_t i, int told, int due, const void *got, const void *want) {
+  char g[40], w[40]; size_t k = (size_t)snprintf(out, cap, "i = %lld", (long long)i); bits_text(g, sizeof g, got, q->b.result_bytes); bits_text(w, sizeof w, want, q->b.result_bytes);
+  for (int f = 0; f < q->b.nfields && k + 80 < cap; f++) {
+    const pa_vecfield *x = &q->b.field[f]; int64_t at = x->dims == 1 ? i - 1 : 0; char b[40];
+    if (x->dims == 2 || at >= m->n[f] || !names(q->what[what], q->row[f].name)) continue;
+    bits_text(b, sizeof b, (char *)m->el[f] + at * x->width, x->width); k += (size_t)snprintf(out + k, cap - k, ", %s = %s", q->row[f].name, b);
+  }
+  snprintf(out + k, cap - k, ": the device gives %s, right is %s", told ? "nothing" : g, due ? "nothing" : w);
+}
+/* the texts made ready side by side, as many at a time as there are processors, eight at most: a driver's compiler takes tens of milliseconds for one, and nothing else runs meanwhile */
+typedef struct { verifier *v; _Atomic int next; uint8_t tried[256]; struct { int code; double ms; } made[256]; } loop_builds;
+static void *loop_build(void *x) {
+  loop_builds *b = x; int k;
+  while ((k = atomic_fetch_add(&b->next, 1)) < pa_vec_nloops) if (b->tried[k]) { double t0 = now_s(); b->made[k].code = b->v->be->body_prepare(b->v->d, &pa_vec_loops[k].b, b->v->limit); b->made[k].ms = (now_s() - t0) * 1e3; }
+  return NULL;
+}
+static void build_loops(loop_builds *b) {
+  pthread_t t[7]; int n = 0; long cpus = sysconf(_SC_NPROCESSORS_ONLN);
+  b->v->d->alone = 1;
+  while (n < 7 && n + 1 < cpus && pthread_create(&t[n], NULL, loop_build, b) == 0) n++;
+  loop_build(b);   /* (all of them, where no thread could be had) */
+  while (n > 0) pthread_join(t[--n], NULL);
+  b->v->d->alone = 0;
+}
+/* one loop over so many launches, the launches' shapes taken from the number `turn' on: 0, or 1 where a launch did not end as it must (the verification has failed) */
+static int verify_loop(verifier *v, pa_vec_record *found, const pa_vec_loop *q, int code, double ms, int rounds, int turn, loop_room *m) {
+  const pa_vecbody *e = &q->b; const char *under = q->checked ? " (checked)" : ""; int64_t bad[LOOP_WHATS] = { 0 }, of[LOOP_WHATS] = { 0 }, given[LOOP_WHATS] = { 0 }, all = 0; int es = e->result_bytes;
+  static char first_text[LOOP_WHATS][480];
+  double t0 = now_s(); int c = code;
+  if (c != PA_VEC_OK && c != PA_VEC_NOT_TAKEN) { fail(v, "the text of the loop `%s' could not be made ready (%lld)", q->name, c); return 1; }
+  size_t most = 0; for (int f = 0; f < e->nfields; f++) { m->n[f] = e->field[f].dims == 0 ? 1 : e->field[f].dims == 1 ? LOOP_N : LOOP_TABLE; if (e->field[f].dims) most += 128 + (size_t)(3 * m->n[f] * e->field[f].width); }
+  if (c == PA_VEC_NOT_TAKEN) {   /* (what it does with the operations of the text is not known, and it may take another text that has them: no loops there at all; the library's operations are its own programs) */
+    int key = pa_vec_key_index(strcmp(v->d->library, "cuda") ? "code.opencl_c" : "code.ptx"); char *w = found->refused; const char *why = v->be->body_why ? v->be->body_why(v->d, e) : "";
+    if (!*w) snprintf(w, sizeof found->refused, "the loop `%s'%s%s%s", q->name, under, *why ? ": " : "", why);   /* (the first of them) */
+    for (char *p = w; *p; p++) if ((unsigned char)*p < ' ') *p = ' ';   /* (a line of a record) */
+    pa_vec_set(found, key, "none", PA_VF_VERIFIED);
+    if (v->detail) fprintf(v->detail, "loop %s%s: its driver does not take the text; no loop is given to it: %s\n", q->name, under, why);
+    return 0;
+  }
+  void *ba = NULL, *bb = NULL, *br = NULL;
+  if ((!(ba = v->be->dev_alloc(v->d, most)) || !(bb = v->be->dev_alloc(v->d, (size_t)e->record_bytes)) || !(br = v->be->dev_alloc(v->d, (size_t)LOOP_N * (size_t)es)))) { fail(v, "%s of %lld bytes refused", "a loop's buffers", (int64_t)most); c = PA_VEC_REFUSED; }
+  for (int r = turn; r < turn + rounds && c == PA_VEC_OK; r++) {
+    loop_operands(q, m->el, m->n); lay_out(q, m, r);
+    int64_t first = 1 + (int64_t)r * 4099, last = first + LOOP_N - 1, by = r % 4 == 3 ? -1 : 1, control = by < 0 ? LOOP_N : 1;
+    static const uint32_t fresh[4] = PA_VECBODY_FRESH; memcpy(m->marks, fresh, sizeof fresh); int flag = 0;
+    q->host(m->record, m->rows, m->res, &flag, m->marks, first, last, control, by, LOOP_N);
+    if ((c = copy_wait(v, ba, m->rows, m->bytes, 1)) == PA_VEC_OK) c = copy_wait(v, bb, m->record, (size_t)e->record_bytes, 1);
+    pa_vec_body_run run = { .args = (const char *)m->record, .first = first, .last = last, .control = control, .by = by, .es = es, .dev = e, .copied = 1, .rows_bytes = (int64_t)m->bytes };
+    pa_vec_launch l = { .skeleton = PA_VEC_BODY, .a = ba, .b = bb, .r = br, .from = first, .to = last, .out = m->got, .out_src = br, .out_n = (size_t)LOOP_N * (size_t)es, .body = &run };
+    if (c == PA_VEC_OK) c = run_launch(v, &l);
+    if (c == PA_VEC_OK && l.nmarks < 0) { fail(v, "the loop `%s' marked more iterations than there are (%lld)", q->name, l.failed); c = PA_VEC_BROKEN; }
+    else if (c != PA_VEC_OK) fail(v, "a launch of the loop `%s' answered %lld", q->name, c);
+    static uint8_t told[LOOP_N], due[LOOP_N]; memset(told, 0, sizeof told); memset(due, 0, sizeof due);
+    const uint64_t *list = (const uint64_t *)(m->marks + 4); for (uint32_t k = 0; k < m->marks[0]; k++) due[list[k]] = 1;
+    for (int64_t k = 0; c == PA_VEC_OK && k < (l.failed >= 0 ? l.nmarks : 0); k++) if (l.marks[k] >= 0 && l.marks[k] < LOOP_N) told[l.marks[k]] = 1; else { fail(v, "the loop `%s' marked iteration %lld, which there is not", q->name, l.marks[k]); c = PA_VEC_BROKEN; break; }
+    free(l.marks); if (c != PA_VEC_OK) break;
+    for (int64_t j = 0; j < LOOP_N; j++) {
+      int64_t i = control + j * by; int k = (int)(i % q->nwhat); of[k]++; all++; given[k] += !due[j];
+      if (told[j] == due[j] && (told[j] || !memcmp(m->got + j * es, m->res + j * es, (size_t)es))) continue;
+      if (!bad[k]++) loop_first(first_text[k], sizeof first_text[k], q, m, k, i, told[j], due[j], m->got + j * es, m->res + j * es);
+    }
+  }
+  v->be->dev_free(v->d, ba); v->be->dev_free(v->d, bb); v->be->dev_free(v->d, br);
+  if (c != PA_VEC_OK) return 1;
+  int least = 0; for (int k = 1; k < q->nwhat; k++) if (given[k] < given[least]) least = k;
+  int64_t sum = 0; int roots = 0, others = 0, at = -1;
+  for (int k = 0; k < q->nwhat; k++) if (bad[k]) {
+    sum += bad[k]; if (at < 0) at = k; if (strstr(q->what[k], "sqrt")) roots |= strstr(q->what[k], "short_sqrt") ? PA_VECNEED_SQRT32 : PA_VECNEED_SQRT64; else others++;
+    if (v->detail) fprintf(v->detail, "loop %s%s: %s: %lld of %lld differ; the first at %s\n", q->name, under, q->what[k], (long long)bad[k], (long long)of[k], first_text[k]);
+  }
+  if (v->detail) fprintf(v->detail, "loop %s%s: %lld of %lld differ (%d operations, %lld values of each at least; made ready in %.1f ms, %d launches in %.1f ms)\n",
+                              q->name, under, (long long)sum, (long long)all, q->nwhat, (long long)given[least], ms, rounds, (now_s() - t0) * 1e3);
+  if (roots & PA_VECNEED_SQRT64) pa_vec_set(found, pa_vec_key_index("binary64.sqrt"), "approximate", PA_VF_VERIFIED);
+  if (roots & PA_VECNEED_SQRT32) pa_vec_set(found, pa_vec_key_index("binary32.sqrt"), "approximate", PA_VF_VERIFIED);
+  if (!others) return 0;
+  if (e->needs & PA_VECNEED_BINARY32) pa_vec_set(found, pa_vec_key_index("binary32.round"), "other", PA_VF_VERIFIED);
+  else if (e->needs & PA_VECNEED_BINARY64) v->real_bad += sum;
+  else { char w[160]; snprintf(w, sizeof w, "the loop `%.40s', %.90s", q->name, q->what[at]); v->int_bad += sum; fail(v, "%s: %lld results are wrong", w, bad[at]); return 1; }
+  return 0;
+}
+static int found_so(const pa_vec_record *found, const char *key, const char *value) { return strcmp(pa_vec_get_text(found, key, ""), value) == 0; }
+static void verify_loops(verifier *v, pa_vec_record *found, int all) {   /* those of a first use, or by hand all of them, with eight times as many operands */
+  if (!v->be->body_prepare) return;   /* (it runs no loop of a program) */
+  if (!&pa_vec_nloops) { fail(v, "%s are not in this program (%lld)", "the loops of the verification", 0); return; }
+  loop_room m = { 0 }; int ok = (m.rows = malloc((size_t)11 * (3 * LOOP_TABLE * 16 + 128))) != NULL && (m.res = malloc(LOOP_N * 16)) != NULL && (m.got = calloc(LOOP_N, 16)) != NULL && (m.marks = malloc(16 + 8 * PA_VECBODY_MARKS)) != NULL;
+  for (int f = 0; f < 16 && ok; f++) ok = (m.el[f] = malloc(LOOP_TABLE * 16)) != NULL;
+  if (!ok) fail(v, "%s of %lld bytes refused", "host storage", (int64_t)LOOP_TABLE * 16);
+  static loop_builds b; b.v = v; atomic_store(&b.next, 0); int no[256] = { 0 }, texts = 0;
+  for (int k = 0; k < pa_vec_nloops; k++) {
+    int needs = pa_vec_loops[k].b.needs;
+    no[k] = needs & PA_VECNEED_BINARY64 && (v->real_bad || strcmp(pa_vec_get_text(&v->d->rec, "binary64", "none"), "native") != 0) ? 64
+          : needs & PA_VECNEED_BINARY32 && !(found_so(found, "binary32.denormals", "yes") && found_so(found, "binary32.div", "correct") && found_so(found, "binary32.round", "nearest") && found_so(found, "binary32.contract", "no")) ? 32 : 0;
+    b.tried[k] = !no[k] && (all || pa_vec_loops[k].first); texts += b.tried[k];
+  }
+  double t0 = now_s(); if (!v->failed) build_loops(&b); double t1 = now_s();
+  for (int k = 0; k < pa_vec_nloops && !v->failed; k++) {
+    const pa_vec_loop *q = &pa_vec_loops[k];
+    if (b.tried[k]) (void)verify_loop(v, found, q, b.made[k].code, b.made[k].ms, (all ? 8 : 1) * (1 + LOOP_EACH * q->nwhat / LOOP_N), k, &m);
+    else if (v->detail && no[k]) fprintf(v->detail, "loop %s%s: not tried, binary%d is not exact there\n", q->name, q->checked ? " (checked)" : "", no[k]);
+  }
+  if (v->detail && !v->failed) fprintf(v->detail, "the loops: %d texts made ready in %.1f ms, launched and compared in %.1f ms\n", texts, (t1 - t0) * 1e3, (now_s() - t1) * 1e3);
+  for (int f = 0; f < 16; f++) free(m.el[f]);
+  free(m.rows); free(m.res); free(m.got); free(m.marks);
+}
+
 /* ---- the rates ---- */
 static int cmp_d(const void *a, const void *b) { double x = *(const double *)a, y = *(const double *)b; return x < y ? -1 : x > y; }
 static void put_rate(pa_vec_record *r, const char *key, double x) {
@@ -563,6 +858,7 @@ int pa_vec_verify_device(const pa_vec_backend *be, pa_vec_device *d, pa_vec_reco
   if (!v.failed) verify_binary32(&v, found);
   if (!v.failed) verify_roots(&v, found, big ? 16 : 1);
   if (!v.failed) verify_narrowing(&v, found, big ? 16 : 1);
+  if (!v.failed) verify_loops(&v, found, big);
   int b64 = !v.failed && v.real_bad == 0 && strcmp(pa_vec_get_text(&d->rec, "binary64", "none"), "native") == 0;
   pa_vec_set(found, pa_vec_key_index("binary64"), b64 ? "native" : "none", PA_VF_VERIFIED);
   if (v.failed) {
