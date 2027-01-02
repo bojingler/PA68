@@ -851,7 +851,7 @@ static void run_launch(sim_dev *s, pa_vec_launch *l) {
       break;
     case PA_VEC_VERIFY32:   /* (sim_verify only) the square root of binary32 (4) and of binary64 (5) */
       if (l->op == 5) for (size_t i = 0; i < n; i++) { double v = sqrt(((const double *)a)[i]); ((double *)r)[i] = s->root64_approx ? nextafter(v, INFINITY) : v; }
-      else if (l->op == 4) for (size_t i = 0; i < n; i++) { float v = sqrtf(((const float *)a)[i]); ((float *)r)[i] = s->root32_approx ? nextafterf(v, INFINITY) : v; }
+      else if (l->op == 4) for (size_t i = 0; i < n; i++) { float v = pa_vec_root32(((const float *)a)[i]); ((float *)r)[i] = s->root32_approx ? nextafterf(v, INFINITY) : v; }
       else if (l->op == 3) for (size_t i = 0; i < n; i++) { float x = ((const float *)a)[i], y = ((const float *)b)[i]; volatile float p = x * y; ((float *)r)[i] = s->fuses ? fmaf(x, y, y) : p + y; }
       else if (l->op == 6) for (size_t i = 0; i < n; i++) { double x = ((const double *)a)[i]; float v = (float)x; ((float *)r)[i] = s->cuts && fabs((double)v) > fabs(x) ? nextafterf(v, 0.0f) : v; }
       else ok = 0;
@@ -1249,7 +1249,7 @@ static int sim_verify(pa_vec_device *d, pa_vec_record *found, double limit) {
   int correct = got[0] == (native ? 3.0 / 5.0 : (double)(float)(3.0 / 7.0));
   double two[1] = { 2.0 }; float two32[2] = { 2.0f, 2.0f };   /* (its roots, as the texts of bodies compute them) */
   l.skeleton = PA_VEC_MAP_SCALAR; l.kind = PA_VEC_VERIFY32; l.b = NULL; l.op = 5; l.a = two; run_launch(s, &l); int root64 = got[0] == sqrt(2.0);
-  float root[2]; l.op = 4; l.a = two32; l.r = root; run_launch(s, &l); int root32 = root[0] == sqrtf(2.0f);
+  float root[2]; l.op = 4; l.a = two32; l.r = root; run_launch(s, &l); int root32 = root[0] == pa_vec_root32(2.0f);
   double near[1] = { 0x1.0000019p0 }; l.op = 6; l.a = near; run_launch(s, &l); int nearest = root[0] == 0x1.000002p0f;
   float x3[1] = { 0x1.000002p0f }, y3[1] = { 0x1.000004p0f };   /* (rounded once 0x1.000006p1, twice 0x1.000004p1) */
   l.op = 3; l.skeleton = PA_VEC_MAP2; l.a = x3; l.b = y3; run_launch(s, &l); int twice = root[0] == 0x1.000004p1f;

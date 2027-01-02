@@ -82,6 +82,14 @@ count it as the overflow it is on the other engines.
 `make check-shipped` runs the run tests, the corpora and the transcripts on them. `make check-install` asks that an
 installation holds them.
 
+### The C library that they ask for
+
+A program is linked with the newest form of each function that the C library here has, and asks for that library's
+version when it starts. So a build may shut itself out of older systems.
+
+`make check-install` refuses what is newer than `PA68_GLIBC`, in the tools and in the runtime's archives, and names the
+function. Where a build is for your own system alone, `make PA68_GLIBC=VERSION check-install` raises the bound.
+
 ## The neutralizer
 
 `pa68neutralize input.a68 [-o output.a68]` is the module `NEUTRALIZE` (`src/boot/neutralize.a68`).
@@ -285,6 +293,7 @@ The prelude is compiled again in every compilation. The results of the passes ar
 | `make check-fixpoint`, `make check-fixpoint-c` | that stage 1 writes what stage 0 writes |
 | `make check-self` | the compiler's own sources in the front end, and applications before a declaration |
 | `make check-shipped`, `make check-install` | the tools of an installation |
+| `tests/tools/glibc-check.py`, in `make check-install` | the oldest C library that an installation runs with |
 | `tests/tools/reads-check.py` | reading: system calls and decoding |
 | `tests/tools/heldtext-check.py` | writing: the bytes of every character |
 | `tests/tools/unsized-check.py` | files that tell no size, and directories |

@@ -275,8 +275,9 @@ $(RT)/vecloops.c: rt/c/vecloops.a68 rt/c/vecloops.awk rt/c/pa68vec_oclc.h rt/c/p
 > awk -f rt/c/vecloops.awk rt/c/pa68vec_oclc.h rt/c/vecloops.a68 $(RT)/vecloops.txt $(RT)/vecloops_checked.txt > $@.new
 > cat $(RT)/vecloops.txt $(RT)/vecloops_checked.txt rt/c/pa68vecverify.c | sha256sum | cut -c1-16 > $(RT)/vecloops.sum
 > mv $@.new $@
+# (X315) -fno-math-errno: a square root is the processor's instruction and no call of sqrtf beside it, which would ask for a newer C library (tests/tools/glibc-check.py)
 $(RT)/vecloops.o: $(RT)/vecloops.c rt/c/pa68vecloops.h rt/c/pa68vec.h $(RT)/flags
-> $(CC) $(PA68_RT_CFLAGS) -I rt/c -c $< -o $@
+> $(CC) $(PA68_RT_CFLAGS) -fno-math-errno -I rt/c -c $< -o $@
 $(S0)/pa68devices: rt/c/pa68devices.c rt/c/pa68devhelp.c rt/c/pa68vec.h rt/c/pa68rt.h $(RT)/vecloops.o $(RT)/libpa68rt.a $(RT)/libpa68sys.a $(RT)/pa68start.o | $(S0)
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -DPA68_VERSION='"$(VERSION)"' -DPA68_SPECIFICATION='"$(SPECIFICATION)"' rt/c/pa68devices.c rt/c/pa68devhelp.c $(RT)/pa68vecrec.o $(RT)/pa68vec_sim.o $(RT)/pa68vec_opencl.o $(RT)/pa68vec_cuda.o $(RT)/pa68vec_kernels.o $(RT)/pa68vecverify.o $(RT)/vecloops.o $(RT)/pa68simd.o $(RT)/pa68platform.o $(RT)/libpa68rt.a $(RT)/libpa68sys.a $(RT)/pa68start.o -lpthread -ldl -lm -o $@
 $(RT)/pa68start.o: rt/c/pa68start.c rt/c/pa68isa.h $(RT)/flags | $(RT)
@@ -1825,9 +1826,14 @@ check-start: runtime $(S0)/pa68run
 > python3 tests/tools/platform-check.py --reader $(RT)/platform_test --count 400 --system --program tests/run/platform_values.a68 --engine "$(S0)/pa68run --standard rt/prelude/standard.a68" --engine "$(S0)/pa68crun --standard rt/prelude/standard.a68" --engine "$(S0)/pa68nrun --standard rt/prelude/standard.a68" --engine "$(S0)/pa68nrun --opt --standard rt/prelude/standard.a68" --engine "$(S0)/pa68jrun --standard rt/prelude/standard.a68"
 > python3 tests/tools/startcost-check.py --nc "$(S0)/pa68nc --standard rt/prelude/standard.a68" --cc "$(S0)/pa68cc --standard rt/prelude/standard.a68" --trivial-cc "$(CC)"
 # (X135) make install into a scratch prefix, the installation moved, the README's first program by every tool from
-# there; nothing of the build or the tree opened (tests/tools/install-check.py; its scratch lies outside both)
+# there; nothing of the build or the tree opened (tests/tools/install-check.py; its scratch lies outside both).
+# PA68_GLIBC: a build for the system it is made on alone may name that system's version
+PA68_GLIBC ?= 2.39
 check-install: stage0 runtime $(addprefix $(S1)/,$(SHIPPED_S1))
 > python3 tests/tools/install-check.py --build $(O) --make $(MAKE) --programs "$(PROGRAMS)" --shipped "$(SHIPPED_S1)"
+# (X315) the oldest GNU C Library that what is installed runs with and links with
+> python3 tests/tools/glibc-check.py --most $(PA68_GLIBC) --self-test --cc "$(CC)" $(addprefix $(S0)/,$(filter-out $(SHIPPED_S1),$(PROGRAMS))) $(addprefix $(S1)/,$(SHIPPED_S1)) $(S0)/pa68devices \
+>   --archives $(RT)/libpa68rt.a $(RT)/libpa68sys.a $(RT)/pa68main.o $(RT)/pa68start.o
 # (X194) the library where it is named through links: compiled through a link to the build's library, found with -I,
 # PA68_LIB and in a session through one, in the build reached through a link, beside a prelude given through a link,
 # under a name that is no UTF-8; a module outside it that applies a kernel refused through a link, through a path that

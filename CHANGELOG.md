@@ -7,40 +7,42 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2027-01-02
 
+- **X315**: `pa68i` and `pa68devices` asked for the newest C library of the system that a build is made on (glibc 2.43), for a square root of
+  binary32. They run with glibc 2.39 again, as 0.5.0 does, and `make check-install` refuses whatever asks for a newer one.
 - **X297h** (tests alone): a test of a jump past two calls that are out told two things by clocks, and hung on the load; flags tell them now.
-- **X297g**: the reference engine follows the same rule behind a jump to `fin`. A callback that the jump left lost what it had written through
+- **X297g** `e16f18b`: the reference engine follows the same rule behind a jump to `fin`. A callback that the jump left lost what it had written through
   a name of C's, and the engine used that storage later, when it was the thread's again. An event routine, a format or a durable callback that a
   packet's module had kept in its prelude was `F-scope` there when the program came to it.
-- **X297f**: in a compiled session a callback that came to a failure, a stop or an ended environ between two inputs ended the session, and
+- **X297f** `29cd4f1`: in a compiled session a callback that came to a failure, a stop or an ended environ between two inputs ended the session, and
   one that an input had left halted failed when it went on. Behind a jump to `fin` the text decides now that a routine stands in which C
   calls: the program's yield the pending value, also to functions of constituents, for which a postlude could wait for ever; those of a
   module that is not revoked yet run. A turn between the constituents of a parallel clause takes no locked instruction any more.
-- **X297e**: the rules on callbacks that no test held have one: a stop in a callback of a C library's thread, also in a session, a call
+- **X297e** `1d53fa5`: the rules on callbacks that no test held have one: a stop in a callback of a C library's thread, also in a session, a call
   through a handle released long ago, the end of the storage for trampolines, the modes C cannot call, and the two intrinsics under `--gnu` and
   in pure texts. Companion F says which callbacks yield the pending value while an outcome waits.
-- **X297d**: the reference engine serves callbacks from threads of a C library while a constituent of a parallel clause computes, ends the
+- **X297d** `6db31db`: the reference engine serves callbacks from threads of a C library while a constituent of a parallel clause computes, ends the
   program at a `stop` or a jump to `fin` in one, on whatever thread it is called, and waits with a jump until the function has returned that
   it leaves. It stood still at the first, went on behind the second, and did not wait where a callback came meanwhile. Threads that call
   without a pause no longer keep the program from its turn there either, and what a callback writes into a file is there when C goes on.
-- **X297c**: the child of a fork stood still in a call marked `BLOCKING` where its parent had made such calls beside each other, and
+- **X297c** `a53b263`: the child of a fork stood still in a call marked `BLOCKING` where its parent had made such calls beside each other, and
   where it needed one that was out in the parent. It makes its own threads now, or ends with status 70.
-- **X297b**: a callback of a C library that was under way while the environ of its routine ended fails with `F-scope` where its text would
+- **X297b** `ab8d7f1`: a callback of a C library that was under way while the environ of its routine ended fails with `F-scope` where its text would
   go on, and neither a constituent of it nor a routine that it gave to a call begins. They went on over a frame that was gone, or wrote
   into the row of the next block. Where a C function had returned before a callback of its call had ended, the callback is the diagnostic
   of an ended trampoline.
-- **X297a**: callbacks from threads of a C library beside parallel clauses. A program stood still, or read memory that was gone, where such
+- **X297a** `23e6be2`: callbacks from threads of a C library beside parallel clauses. A program stood still, or read memory that was gone, where such
   a callback had a clause of its own, where a jump left a constituent whose function waited for such a thread, or where one was served at
   a join and another constituent went on behind it. One rule says now who runs, and one what a jump, a failure and a stop wait for. Threads
   that call without a pause do not keep the program from its turn. What they ask of a call that is left, or of the program behind a
   jump to `fin`, gets the pending value.
 - **V11c** (checks alone): the test of a loop's second computation, and the check of `verify`, cost time on a loaded machine and not their verdict.
-- **V8c1**: loops with `**` and an integral exponent run on devices: integers of every size, `REAL` and `SHORT REAL`. A device multiplies as
+- **V8c1** `6822190`: loops with `**` and an integral exponent run on devices: integers of every size, `REAL` and `SHORT REAL`. A device multiplies as
   the host does, product by product, so every bit is the host's; what fails there is computed again by the host. `x ** 2` and
   `x ** (- 1)` of a `SHORT REAL` need no binary64.
-- **X310**: with `--opt`, a loop that has a routine of a module compiled apart put in place could go on with a wrong value on a device where
+- **X310** `6256ae7`: with `--opt`, a loop that has a routine of a module compiled apart put in place could go on with a wrong value on a device where
   the processor fails: the module had been compiled with the overflow or the real check, the program without. The text for a device has the
   checks of all its operations now. A program and its modules compiled under the same checks never had the fault, nor a program without `--opt`.
-- **X301**: a device is verified for every operation that a loop's body may hold, by loops that the compiler writes: before, most
+- **X301** `0555521`: a device is verified for every operation that a loop's body may hold, by loops that the compiler writes: before, most
   of them were taken to be exact. A device that does an operation of integers wrongly is not used, one that does so with
   `REAL` or `SHORT REAL` has no loops with these; `pa68devices --verify` names the operation, the operands and both results.
   The first use of a device takes longer for it, by what its driver needs to compile twenty texts.

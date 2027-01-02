@@ -424,7 +424,7 @@ static void verify_roots(verifier *v, pa_vec_record *found, int rounds) {
       if (c != PA_VEC_OK) break;
       ran++;
       for (int i = 0; i < N; i++) {
-        if (single) { volatile float w = sqrtf(((float *)A)[i]); float x = w, y = ((float *)R)[i]; bad += !((isnan(x) && isnan(y)) || !memcmp(&x, &y, 4)); }
+        if (single) { volatile float w = pa_vec_root32(((float *)A)[i]); float x = w, y = ((float *)R)[i]; bad += !((isnan(x) && isnan(y)) || !memcmp(&x, &y, 4)); }
         else { volatile double w = sqrt(A[i]); bad += !same_real(w, R[i]); }
       }
     }

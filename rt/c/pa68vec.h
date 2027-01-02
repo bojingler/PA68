@@ -220,6 +220,14 @@ typedef struct pa_vec_launch {
   double since;                     /* (X281) when the wait for it began (pa_vec_turn); 0 before the first look (a record is one launch's) */
   double modelled;                  /* (V8h) the simulated device's: the seconds that the launch and its iterations take by its record */
 } pa_vec_launch;
+/* (X315) the square root of binary32 by the processor's instruction.  A call of sqrtf asks for the newest C library of the system that a build is made on (tests/tools/glibc-check.py), and so does
+   binary64's root rounded to binary32: the compiler makes that call of it */
+#ifdef __SSE__
+#include <xmmintrin.h>
+static inline float pa_vec_root32(float x) { return _mm_cvtss_f32(_mm_sqrt_ss(_mm_set_ss(x))); }
+#else
+static inline float pa_vec_root32(float x) { return __builtin_sqrtf(x); }
+#endif
 /* (X281) How whoever waits for a launch looks for its end: again and again at first, for a short launch ends within some microseconds, then with naps
    between the looks.  A nap is a 32nd of what has been waited so far, so the end is seen a sixty-fourth of the launch late on the average, however long the launch
    is; five microseconds at least, a millisecond at most.  Every place that waits has the rule from here: what a launch is seen to take is what the model
