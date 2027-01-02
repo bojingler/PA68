@@ -7,6 +7,7 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2027-01-02
 
+- **V11c** (checks alone): the test of a loop's second computation, and the check of `verify`, cost time on a loaded machine and not their verdict.
 - **V8c1**: loops with `**` and an integral exponent run on devices: integers of every size, `REAL` and `SHORT REAL`. A device multiplies as
   the host does, product by product, so every bit is the host's; what fails there is computed again by the host. `x ** 2` and
   `x ** (- 1)` of a `SHORT REAL` need no binary64.

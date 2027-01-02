@@ -446,6 +446,7 @@ def deepest(lines):   # of the second computations under way at a time: the most
         if m: now += int(m[1]); most = max(most, now)
         elif l.startswith("pa68 sched: left "): left.append(now)
     return most, now, left
+TURNS = 40   # how often a meeting that is the machine's affair is tried: a load costs turns and not the verdict (tests/native/second_test.c forces it)
 def inside_jobs(b):
     text = open(os.path.join(PROGRAMS["verify"], "calls.a68")).read().split("\n")
     outer, inner, before = ([str(k + 1) for k, l in enumerate(text) if w in l] for w in ("DPAR FOR i TO n DO REAL s := a[i]", "DPAR FOR i TO m DO b[i]", "DPAR FOR i TO m DO w[i]")); assert len(outer) == len(inner) == len(before) == 1
@@ -454,7 +455,7 @@ def inside_jobs(b):
     def one(how, devices, kind, threads=1, each=3, beside=0, marks=0, wrong=0, env=None, tune="offload=always", memory="64M"):
         want = b.compile("verify/calls"); where = "inside: routine %d, %d threads, %d calls each%s%s, %s%s" % (kind, threads, each, ("", ", beside other loops", ", beside calls that call back")[beside], ", in the join" if marks else "", how, ", launch %d wrong" % wrong if wrong else ""); seen = []
         if want[0] is None: return None
-        for turn in range(8):   # (whether a call falls into the time meant is the machine's affair: once it must)
+        for turn in range(TURNS):   # (whether a call falls into the time meant is the machine's affair: once it must)
             p, d = b.run(want[0], devices + ",verify", dict({"PA68_VEC_VERBOSE": "2", "PA68_VEC_LOG": "log"}, **(env or {})), "%d %d %d %d %d\n" % (kind, threads, each, beside, marks), 120, tune, memory); last, diffs = told(p.stderr); lines = open(os.path.join(d, "log"), errors="replace").read().split("\n")
             if kind == 7:
                 if p.returncode != 1 or p.stdout or "error F-division-by-zero" not in p.stderr: fail("%s: status %s, %r, %s" % (where, p.returncode, p.stdout, p.stderr[-300:])); return None
@@ -505,7 +506,7 @@ def inside_jobs(b):
     # an input of a session ends there, by the routine's failure
     def session(how, devices):
         src = open(os.path.join(PROGRAMS["verify"], "session.in")).read(); seen = []
-        for turn in range(8):
+        for turn in range(TURNS):
             p, d = b.run([os.path.join(b.s0, "pa68i"), "--native", "--standard", os.path.abspath("rt/prelude/standard.a68"), "--vec=sim:/dev/null", "-L", b.scratch], devices + ",verify", {"PA68_VEC_VERBOSE": "2", "PA68_VEC_LOG": "log"}, src, 300); last, diffs = told(p.stderr); lines = open(os.path.join(d, "log"), errors="replace").read().split("\n")
             if p.returncode != 0 or (p.stdout + p.stderr).count("0 loops wrong") != 3 or "error F-division-by-zero" not in p.stdout + p.stderr or "not here" in p.stdout: fail("inside: session, %s: status %s, %r, %s" % (how, p.returncode, p.stdout[-300:], p.stderr[-300:])); return
             did = devices_did(p.stderr); most, open_, left = deepest(lines)
@@ -519,7 +520,7 @@ def inside_jobs(b):
     facts = os.path.join(b.scratch, "facts_session"); os.mkdir(facts); right(b, "verify/kinds", "cuda, the facts of a session", "cuda", {"XDG_CACHE_HOME": facts, "PA68_VEC_CACHE": None}, least=5)
     def session_ended():
         src = open(os.path.join(PROGRAMS["verify"], "session_ended.in")).read(); seen = []
-        for turn in range(8):
+        for turn in range(TURNS):
             p, d = b.run([os.path.join(b.s0, "pa68i"), "--native", "--standard", os.path.abspath("rt/prelude/standard.a68"), "--vec=sim:/dev/null", "-L", b.scratch], "cuda,verify",
                          {"PA68_VEC_VERBOSE": "2", "PA68_VEC_LOG": "log", "PA68_FAKE_DRIVER": "managed:2", "XDG_CACHE_HOME": facts, "PA68_VEC_CACHE": None}, src, 120, memory="256M")
             lines = open(os.path.join(d, "log"), errors="replace").read().split("\n"); at = lambda what: next((k for k, l in enumerate(lines) if l.startswith("pa68 sched: " + what)), None); left, aside = at("left "), at("aside ")
@@ -556,7 +557,7 @@ def forked_jobs(b):
     # the last iteration fails, where the first launch gives a value: the child fails as the parent does
     def fails(how, record, rest):
         want = b.compile("verify/forked"); where = "forked: a loop that fails, %s, after a rest of %s" % (how, rest); seen = []
-        for turn in range(8):
+        for turn in range(TURNS):
             p, _ = b.run(want[0], "sim:" + b.record(record, sim_wrong=3, sim_wrong_how="given") + ",verify", {"PA68_VEC_VERBOSE": "2", "PA68_VEC_LOG": "log"}, "%s 3\n" % rest, 40, "offload=always,fork_held=yes"); last, diffs = told(p.stderr); n = p.stderr.count("error F-division-by-zero: integral division by zero in task main/DPAR FOR@"); m = p.stderr.count("[20000]")
             if p.returncode != 1 or p.stdout not in ("", "forked\n") or len(diffs) != 1 or diffs[0][7] is not None or last != (0, 3, 1): fail("%s: status %s, %r, %s" % (where, p.returncode, p.stdout, p.stderr[-300:])); return
             gone = NOROW in p.stderr and record == "body"
