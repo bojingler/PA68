@@ -96,7 +96,10 @@ UNWOUND = [
     ("task-twice", 1, 0, ["recovered 71\nrecovered 71\n"], [PATH_LINE + "main/ASYNC@h:1\n"], []),
     ("worker-twice", 2, 0, ["recovered 71\nrecovered 71\nby one worker yes"], [PATH_LINE + "main/ASYNC@h:1\n"], []),
     ("fp-state", 1, 0, ["recovered 71\nfp state clean"], [PATH_LINE + "main/ASYNC@h:1\n"], []),
-    ("fiber-task", 1, 0, ["recovered 71"], [PAR + " in task main/PAR@h:3[2]/ASYNC@h:1\n", NOTE], []),
+    ("fiber-task", 1, 0, ["recovered 71"], [PAR + " in task main/PAR@h:3[2]/ASYNC@h:1\n", NOTE], ["F-deadlock"]),
+    ("fiber-input", 1, 0, ["recovered 71\nthe next input 42"], [PAR + " in task main/PAR@h:3[2]/ASYNC@h:1\n", NOTE], ["F-deadlock"]),
+    ("fiber-halted", 1, 0, ["recovered 72"], ["F-deadlock"], []),
+    ("halted-input", 1, 0, ["recovered 72\nthe next input 42"], ["F-deadlock"], []),
     ("session-input", 1, 0, ["recovered 71\nthe next input 42"], [PATH_LINE + "main\n"], []),
     ("poll-room", 2, 0, ["recovered 71 on a worker yes"], [PATH_LINE + "main/ASYNC@h:1\n", NOTE], ["the poll returned"]),
     ("collect-room", 2, 0, ["recovered 71 on a worker yes"], [PATH_LINE + "main/ASYNC@h:1\n", NOTE], ["the poll returned"]),
@@ -165,6 +168,7 @@ def main():
     for case, workers, status, outs, errs, nots in UNWOUND:   # (X203b)
         p = run_limited([a.exe, case], a.timeout, preexec_fn=limits(STACK), env=dict(os.environ, PA68_WORKERS=str(workers)))
         why = judge_unwound(p, status, outs, errs, nots)
+        if not why and p.stderr.count(": error F-") > 1 and case not in ("task-twice", "worker-twice", "give-back"): why = f"more than one failure is told: {p.stderr[:300]!r}"
         if not why and case == "give-back":
             m = re.search(r"resident (\d+) KiB", p.stdout)
             if not m or int(m.group(1)) > RESIDENT_KIB: why = f"the stacks that ended are not given back: {m.group(0) if m else 'no resident set'} (at most {RESIDENT_KIB} KiB)"

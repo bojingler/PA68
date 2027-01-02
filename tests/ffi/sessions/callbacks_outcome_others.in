@@ -1,0 +1,24 @@
+PR link "pa68ffitest" PR
+COMMENT A callback fails between two inputs while others are under way: one is halted, one is in a function that calls its routine, which waits for a third
+  thread's call, and a constituent of the last one's clause is out for longer than the next input takes to build (doc/repl.md).  All of them are left, their
+  threads are answered, and no input runs before those functions have returned; the same durable routines serve the next inputs.  (The reference engine does not
+  halt a callback, 12.21) COMMENT
+MODE Handler = PROC (INT) INT
+PROC durable = (Handler h) FOREIGN: NEST PA68 "callback"
+PROC (FOREIGN, INT, INT, INT) INT start = NEST C "ffitest_beside_start"
+PROC INT join = NEST BLOCKING C "ffitest_beside_join"
+PROC (INT) INT nap = NEST BLOCKING C "ffitest_beside_nap"
+PROC (Handler, INT, INT, INT) INT here = NEST BLOCKING C "ffitest_beside_here"
+PROC (INT, INT) INT rest_set = NEST BLOCKING C "ffitest_beside_rest_set"
+PROC (INT) INT get = NEST C "ffitest_beside_get"
+PROC (Handler, INT, INT) INT on_thread = NEST BLOCKING C "ffitest_beside_on_thread"
+SEMA never = LEVEL 0
+INT stage := 0
+FOREIGN halts = durable ((INT k) INT: (stage +:= 1; DOWN never; print (("not here", newline)); k))
+FOREIGN out = durable ((INT k) INT: (stage +:= 1; here ((INT j) INT: (stage +:= 1; on_thread ((INT i) INT: (DOWN never; i), 1, 0)), 1, 0, 5)))
+FOREIGN clause = durable ((INT k) INT: (PAR (BEGIN stage +:= 1; VOID (rest_set (6000000, 6)); print (("nor here", newline)) END, DOWN never); k))
+FOREIGN fails = durable ((INT k) INT: (stage +:= 1; VOID (nap (200000)); 1 OVER (k - 1)))
+BEGIN VOID (start (halts, 1, 0, 2)); WHILE stage < 1 DO SKIP OD; VOID (start (out, 1, 0, 3)); VOID (start (clause, 1, 0, 4)); WHILE stage < 4 DO SKIP OD; VOID (start (fails, 1, 0, 1)); WHILE stage < 5 DO SKIP OD END
+print (("stage ", whole (stage, 0), ", the functions have returned: ", whole (get (5), 0), " ", whole (get (6), 0), ", joined ", whole (join, 0), newline))
+stage := 0
+BEGIN VOID (start (halts, 1, 0, 2)); WHILE stage = 0 DO SKIP OD; UP never; VOID (join); print (("the end", newline)) END

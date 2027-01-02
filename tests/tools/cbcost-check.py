@@ -16,6 +16,11 @@ Bounded are, natively and through C:
   - the instructions among them that lock the bus, and the calls of the system: none for a callback (a park, a lock taken
     or a shared counter at every callback is one at least; the sort as a whole has a few, whatever its length).
 
+A program without callbacks pays for what callbacks need of the parallel clauses at one place each, a test of one word
+(cb_ever, rt/c/pa68par.c).  So a second program without any counts a turn of two constituents (an UP and a DOWN each), a
+clause of three, a jump out of a clause and a jump out of a routine, with one worker, and each has a bound in instructions;
+the locked ones among them have one too, for a store into a fiber's state needs no lock.
+
 --table prints the counts and passes."""
 import argparse, os, sys, tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -40,6 +45,16 @@ PROGRAM = 'PR link "pa68ffitest" PR\n' + steps.LINK + "BEGIN\n" + steps.PROLOGUE
   OD
 END
 """ % N
+PLAIN = steps.LINK + "BEGIN\n" + steps.PROLOGUE + """  INT s := 0; SEMA never = LEVEL 0;
+  PROC turns = VOID: (SEMA a = LEVEL 0, b = LEVEL 0; PAR (TO 500 DO UP a; DOWN b OD, TO 500 DO DOWN a; UP b OD));
+  PROC clauses = VOID: TO 50 DO PAR (s := 1, s := 2, s := 3) OD;
+  PROC jump_out = VOID: TO 50 DO BEGIN PAR (DOWN never, GOTO out, DOWN never); SKIP EXIT out: SKIP END OD;
+  PROC jump_far = VOID: TO 1000 DO BEGIN PROC p = VOID: GOTO out; p; SKIP EXIT out: SKIP END OD;
+  TO 2 DO count ("nothing", VOID: SKIP); count ("turn", turns); count ("clause", clauses); count ("jump_out", jump_out); count ("jump_far", jump_far) OD
+END
+"""
+# a case: how often it does the thing, the bound natively and through C in instructions each, and in locked ones
+WITHOUT = {"turn": (1000, 440, 385, 1), "clause": (50, 7200, 6900, 5), "jump_out": (50, 7800, 7500, 8), "jump_far": (1000, 265, 213, 0)}
 BOUND = {"native": 270, "through C": 220}   # (instructions a callback)
 FEW = 0.05                                    # (locked instructions and calls of the system a callback: less than one in twenty)
 
@@ -61,6 +76,13 @@ def main():
                 if a.table: continue
                 if adds > BOUND[name]: bad += 1; print("FAIL cbcost %s: a callback adds %.1f instructions, more than %d" % (name, adds, BOUND[name]))
                 if locked > FEW or calls > FEW: bad += 1; print("FAIL cbcost %s: a callback takes a lock or calls the system: %.3f locked instructions, %.3f calls a callback" % (name, locked, calls))
+                plain = s.cases([s.compiled(command, "cbcost_plain_" + name.split()[0], PLAIN)], {"PA68_WORKERS": "1"})
+                for k, (times, native, through_c, few) in WITHOUT.items():
+                    n, locked, _ = (x / times for x in plain[k]); most = native if name == "native" else through_c
+                    print("cbcost: %-9s without callbacks a %-8s %8.1f instructions (bound %d), %.2f of them locked (bound %.1f)" % (name, k, n, most, locked, few))
+                    if a.table: continue
+                    if n > most: bad += 1; print("FAIL cbcost %s: a %s of a program without callbacks takes %.1f instructions, more than %d" % (name, k, n, most))
+                    if locked > few: bad += 1; print("FAIL cbcost %s: a %s of a program without callbacks takes %.2f locked instructions, more than %.1f" % (name, k, locked, few))
         except steps.NotHad as e: steps.not_had("cbcost", e); return 0
         except steps.Failed as e: print("FAIL cbcost: %s" % e); return 1
     print("cbcost: %d failures" % bad)

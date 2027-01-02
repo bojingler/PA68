@@ -26,6 +26,9 @@ kibibyte of the texts given, so that it grows with the prelude as the storage do
   - a program with one parallel loop of fifty statements, natively with --vec and by pa68ir --vec-texts: the texts of a
     loop's body for devices, written a line a directive (a copy of the whole text for every line took five gigabytes and
     more, by the square of the body's length);
+  - a program with a module of four hundred routines that a C function may be given, and one durable trampoline,
+    natively and through C: whose text each of them stands in is told the runtime (callback_texts in IR), and the
+    rows of the program given to a routine for each took sixty gigabytes of the compiler on itself;
   - the session, interpreting and compiled, with no input and with three (a session compiles what it has for
     every input);
   - with --core (the Makefile gives the arguments of its own recipe): the compilation of the runtime core;
@@ -94,6 +97,13 @@ def body_program(n):
     lines += ["    x + y + k OD;", "  print ((fixed (r[n], 0, 4), new_line))", "END"]
     return "\n".join(lines) + "\n"
 
+def callback_program(n):
+    """a module with n routines whose mode maps as a callback, each handed on as a value, and one durable trampoline"""
+    lines = ["BEGIN", "  MODE Handler = PROC (INT) INT; PROC durable = (Handler h) FOREIGN: NEST PA68 \"callback\";", "  MODULE Many =", "    DEF PUB [1 : %d] Handler table; INT base := 1;" % n]
+    for k in range(1, n + 1): lines.append("        PROC step_%d = (INT x) INT: x + base + %d; table[%d] := step_%d;" % (k, k, k, k))
+    lines += ["        SKIP", "    POSTLUDE print ((\"the postlude\", new_line))", "    FED;", "  ACCESS Many BEGIN FOREIGN f = durable (table[1]); print ((whole (table[2] (3), 0), new_line)) END", "END"]
+    return "\n".join(lines) + "\n"
+
 # What a run may take: its page faults and the kilobytes of its largest resident set, each a kibibyte of the texts
 # given.  Written by --table 12 on the build of X99 (a fiftieth above the most page faults; a twentieth and four
 # megabytes above the largest resident set), with what the twelve runs took behind each line.
@@ -152,6 +162,8 @@ BOUNDS = {
     # the second 38.9 GB; the build before V7d, with one text the less, 5.2 and 18.2 GB.  Written by --table 12
     "body-native":         (   522.18,   2165.26),   # the compiler natively with --vec, a parallel loop of fifty statements: 198590 to 198605 page faults (0.01 %), 791676 to 796104 KB (0.56 %)
     "body-texts":          (   274.78,   1138.76),   # the texts of bodies for devices, a parallel loop of fifty statements: 104498 to 104509 page faults (0.01 %), 413732 to 416840 KB (0.75 %)
+    "callbacks-c":         (   361.56,   1502.25),   # the compiler through C, a module of callbacks: 150007 to 150017 page faults (0.01 %), 598048 to 601600 KB (0.59 %)
+    "callbacks-native":    (   502.50,   2084.07),   # the compiler natively, a module of callbacks: 208482 to 208498 page faults (0.01 %), 830884 to 836112 KB (0.63 %)
     "modules-c":           (   340.96,   1416.96),   # the compiler through C, three modules found: 116141 to 116156 page faults (0.01 %), 461868 to 465024 KB (0.68 %)
     "modules-native":      (   446.86,   1854.90),   # the compiler natively, three modules found: 136266 to 136278 page faults (0.01 %), 541884 to 545628 KB (0.69 %)
     "session":             (   293.31,   1216.53),   # the interpreting session, no input: 109772 to 109784 page faults (0.01 %), 435264 to 438424 KB (0.72 %)
@@ -234,6 +246,9 @@ def main():
         for k, what, tool, args in (("body-native", "the compiler natively with --vec", "pa68c", ["--native", "--vec=sim:/dev/null", "-o", "@.s"]),
                                     ("body-texts", "the texts of bodies for devices", "pa68ir", ["--vec-texts"])):
             cases.append((k, what + ", a parallel loop of fifty statements", tool, args + p + [body], none, kib(body, standard)))
+        calls = text("calls.a68", callback_program(400))
+        for k, what, args in (("callbacks-c", "the compiler through C", ["-o", "@.c"]), ("callbacks-native", "the compiler natively", ["--native", "-o", "@.s"])):
+            cases.append((k, what + ", a module of callbacks", "pa68c", args + p + [calls], none, kib(calls, standard)))
         found = [name for name, _ in MODULES]
         for k, what, args in (("modules-c", "the compiler through C", ["-o", "@.c"]), ("modules-native", "the compiler natively", ["--native", "-o", "@.s"])):
             cases.append((k, what + ", three modules found", "pa68c", args + p + [accessing], none, kib(accessing, standard, *found)))

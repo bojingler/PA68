@@ -207,7 +207,7 @@ A request gets the pending value, and its routine does not run or runs no furthe
 
 - in an input of a session that failed or stopped, and until the calls of the input are back;
 - where a jump to `fin` has left the callback, the one that jumps among them;
-- behind such a jump, where it asks for a routine whose environ has ended;
+- behind such a jump, where the routine [stands in the program's text](#behind-a-jump-to-fin);
 - where the call that its trampoline was made for has been left, or an outcome waits for that call's return (`call_left`).
 
 It is answered when nothing in its tree has [still to come out](tasks.md#what-is-left-and-has-to-come-out), because what C
@@ -228,6 +228,52 @@ again where it was suspended, lands at its boundaries one by one, and ends behin
 
 The one that jumps waits for this.
 
+## Behind a jump to fin
+
+`text_lives` decides for every callback that begins: on the main thread in `cb_enter_here`, for a thread in
+`cb_take_requests` and where its fiber begins.
+
+### The tables of the texts
+
+Each object tells whose text its routines stand in, three words a routine (`callback_texts` of `src/ir/ir.a68`).
+
+The tables are the section `pa_cb_texts`. The linker puts it together, and the runtime reads it only when it asks: a
+start pays nothing for it. In a session each text registers its own where it is loaded (`pa_x_cb_texts`).
+
+| The routine stands in | The word beside its code |
+|---|---|
+| a module with a postlude | the postlude's code |
+| a module without a postlude | 1 |
+| the standard environment | 0 |
+| the program | no entry |
+
+A third word is 1 where the routine stands over its module's frame or what is around the module, and 0 where it stands
+over a range of a routine in it.
+
+A program that makes no trampoline at all has no such table. An object that is compiled apart has one if it has such
+routines: another may make a trampoline of them.
+
+### Whether its environ lives
+
+A jump to `fin` gives no frame back. So an environ around a module is there as long as the module waits, and it is not
+newer than the module (`around_waits`).
+
+For a durable routine the witness is asked as well: a range may have ended before the jump.
+
+### A function that was left calls one that runs
+
+Its fiber runs no text. So the routine runs as for a thread, on a fiber of its own (`ask_here`), and may halt or fail
+there. The fiber of the function waits for it and goes back.
+
+## Between two inputs of a session
+
+The user task is the session's own then, out on a helper while the next input is read and built. An outcome leaves every
+other fiber, and not that one (`input_left`).
+
+There is no input's entry to jump to: the fiber ends, and the session goes on where it was (`between_over`).
+
+The frames that are watched on a fiber's stack outlive an input, as the fiber does (`pa_x_watch_reset`).
+
 ## In the interpreter
 
 It makes a record in `rt/c/pa68ffi.c` with the classes, sizes and alignments of the parameters, and a stub that saves
@@ -237,6 +283,8 @@ every argument register. The parameters are then laid out in a block and handed 
 - The routine runs as a nested run of the task that made the call.
 - What the calls lend to be written is exchanged with C where a callback begins and where it ends.
 - A name that C gives is a cell of C's storage, of the callback's environ, exchanged in the same way.
+- Where a jump to `fin` leaves a callback, the exchange is made before its thread is answered, and its names are given up
+  (`leave_served`).
 
 ### Its table
 

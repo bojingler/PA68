@@ -33,6 +33,10 @@
                       behind the recovery the x87 stack is empty, MXCSR its default, and arithmetic right
      fiber-task       a constituent of a PAR awaits such a future, run in place on the constituent's stack: the failure
                       names the constituent's stack and comes through the constituent, recovered
+     fiber-input      the same in an input of a session, which goes on behind it
+     fiber-halted     both constituents of a PAR are halted at a DOWN, in a session and outside an input: the deadlock is told
+                      once, recovered
+     halted-input     the same in an input of a session, which goes on behind it
      session-input    an input's user task in compiled code recurses: the input fails (the landing pa_x_input_exhausted
                       writes the line), recovered with 71, and the session goes on
      give-back        sixteen such futures with four workers, all recovered: afterwards the stacks they ended are given
@@ -224,6 +228,8 @@ CODE static int64_t code_to(int64_t n, uintptr_t stop, int what) {   /* down to 
 }
 CODE static void code_blocking_down(void) { pa_x_block_begin(); code_down(1); pa_x_block_end(); }
 static void fut_forbidden_down(pa_fut *f) { (void)f; forbid_on = pthread_self(); atomic_store(&forbid, 1); foreign_down(1); }
+static pa_int never = 0;
+static void con_halts(pa_frame *link) { (void)link; pa_x_sema_wait(&never, 1); }
 CODE static void con_awaits(pa_frame *link) { (void)link; pa_fut *f = pa_x_async(code_fut_down, NULL, NULL, 0, 1); pa_x_await(f, 2); }
 CODE static void con_blocking(pa_frame *link) { (void)link; pa_x_block_begin(); code_down(1); pa_x_block_end(); }
 /* a future of the body awaited in the session's way: the status the user task's failure left, -1 none */
@@ -279,13 +285,16 @@ static int unwound_case(const char *c) {   /* the cases of X203b; 2: no such cas
     volatile double x = 1.0, y = 3.0; double q = x / y * y;
     printf("recovered %d\nfp state %s\n", st, csr == 0x1f80 && ((sw >> 11) & 7) == 0 && r == 6.0L && q == 1.0 ? "clean" : "not clean"); return 0;
   }
-  if (!strcmp(c, "fiber-task")) {
+  if (!strcmp(c, "fiber-task") || !strcmp(c, "fiber-input") || !strcmp(c, "fiber-halted") || !strcmp(c, "halted-input")) {
     pa_x_session_begin();
-    static void (*const two[2])(pa_frame *) = { con_noop, con_awaits };
+    static void (*const ends[2])(pa_frame *) = { con_noop, con_awaits }, (*const halt[2])(pa_frame *) = { con_halts, con_halts };
+    int input = !strcmp(c, "fiber-input") || !strcmp(c, "halted-input"); volatile int again = 0;
     void *frame_top = pa_gc_frame_top; int path_len = pa_task_path_len;
-    if (setjmp(pa_stop_jb) == 0) { pa_x_par(2, two, NULL, 3); puts("no failure"); return 9; }
-    pa_x_session_reset(frame_top, path_len);
-    printf("recovered %d\n", (int)pa_status); return 0;
+    if (input) pa_x_input_running(1);
+    if (setjmp(pa_stop_jb) == 0) { pa_x_par(2, strncmp(c, "fiber-halted", 12) && strncmp(c, "halted", 6) ? ends : halt, NULL, 3); puts("no failure"); return 9; }
+    if (again++) { puts("told again"); return 8; }
+    pa_x_session_reset(frame_top, path_len); if (input) pa_x_input_running(0);
+    printf("recovered %d\n", (int)pa_status); if (input) printf("the next input %d\n", (int)(6 * 7)); return 0;
   }
   if (!strcmp(c, "session-input")) {
     pa_x_session_begin();
@@ -418,7 +427,7 @@ int main(int argc, char **argv) {
     puts("the constituent did not end the program"); return 8;
   }
   fprintf(stderr, "usage: stackend_test main-recurse|main-near|main-above|main-touch|worker-recurse|worker-touch|inplace-recurse|fiber-recurse|fiber-touch|"
-                  "task-inplace|task-worker|task-twice|worker-twice|fp-state|fiber-task|session-input|poll-room|collect-room|poll-band-main|poll-clear-main|main-end|near-end|"
+                  "task-inplace|task-worker|task-twice|worker-twice|fp-state|fiber-task|fiber-input|fiber-halted|halted-input|session-input|poll-room|collect-room|poll-band-main|poll-clear-main|main-end|near-end|"
                   "landing-room|landing-band|group-room|loop-room|user-room|session-parked|parked-other|end-alloc|give-back|in-runtime|in-runtime-worker|with-lock|open-group|user-task|session-between|helper\n");
   return 2;
 }

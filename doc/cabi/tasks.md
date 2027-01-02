@@ -252,7 +252,7 @@ return, it gives its groups up. The fibers of its own clause come out before it.
 |---|---|---|
 | a jump | the constituents below its target, and the callbacks that threads have asked of their calls | yes |
 | an input of a session that fails or stops | all others | yes |
-| a jump to `fin` | the callbacks served before | no |
+| a jump to `fin` | all others but the callbacks that have not begun | no |
 | a program that fails, stops or ends | all others | no: the process ends where it stands |
 
 Who waits does so as any constituent (`leave`): the others go on, and callbacks are served.

@@ -1,0 +1,24 @@
+PR link "pa68ffitest" PR
+COMMENT The frames of a callback that is halted are watched over the end of an input: another durable callback, made over a local of its, is called in the next
+  input, and a call of it that is halted itself goes on in the one behind (spec/foreign_interface.md 4.4): the environ has not ended.  When the callback has
+  returned it has, and so has that of a routine which a failure has left.  (The reference engine does not halt a callback, 12.21) COMMENT
+MODE Handler = PROC (INT) INT
+PROC durable = (Handler h) FOREIGN: NEST PA68 "callback"
+PROC (FOREIGN, INT, INT, INT) INT start = NEST C "ffitest_beside_start"
+PROC INT join = NEST BLOCKING C "ffitest_beside_join"
+PROC (INT) INT nap = NEST BLOCKING C "ffitest_beside_nap"
+PROC until = (PROC BOOL there) VOID: TO 2000 WHILE NOT there DO VOID (nap (1000)) OD
+SEMA go = LEVEL 0, on = LEVEL 0
+INT stage := 0, seen := 0
+REF FOREIGN inner = HEAP FOREIGN, halts = HEAP FOREIGN
+FOREIGN outer = durable ((INT k) INT: BEGIN INT mine := 40; inner := durable ((INT m) INT: (mine +:= m; seen := mine; m)); halts := durable ((INT m) INT: (stage := 2; DOWN on; mine +:= m; seen := mine; m)); stage := 1; DOWN go; seen := 1000 + mine; k END)
+BEGIN VOID (start (outer, 1, 0, 1)); until (BOOL: stage /= 0); VOID (start (halts, 1, 0, 2)); until (BOOL: stage /= 1) END
+BEGIN VOID (start (inner, 1, 0, 3)); until (BOOL: seen /= 0); print (("called in the next input: ", whole (seen, 0), newline)) END
+BEGIN seen := 0; UP on; until (BOOL: seen /= 0); print (("gone on in the one behind: ", whole (seen, 0), newline)) END
+BEGIN seen := 0; UP go; until (BOOL: seen /= 0); print (("the callback itself: ", whole (seen, 0), newline)) END
+print (("joined ", whole (join, 0), newline))
+BEGIN VOID (start (inner, 1, 0, 3)); VOID (join); print (("not here", newline)) END
+PROC fails = (INT k) VOID: (inner := durable ((INT m) INT: (seen := k + m; m)); VOID (1 OVER (k - 40)))
+fails (40)
+BEGIN seen := 0; VOID (start (inner, 1, 0, 3)); until (BOOL: seen /= 0); print (("nor here", newline)) END
+print (("the end", newline))

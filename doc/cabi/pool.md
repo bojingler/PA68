@@ -60,6 +60,11 @@ Where no worker had been started, the child starts its own.
 It has no helper of its parent's, and makes its own. A constituent whose function was out when the program forked never
 comes home: a child that needs it, or whose jump would wait for it, ends with status 70.
 
+##### When nothing else can come
+
+The child needs it where nothing else can run or come. A durable trampoline lets something come only while a thread is
+there that could call it. The child counts its threads in `/proc`.
+
 A callback that was served goes on, and nobody waits for its answer. Requests are the parent's.
 
 A loop or a `DPAR` that the child gives up waits for none of the units that other threads had begun: they come to no end

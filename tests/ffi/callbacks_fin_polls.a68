@@ -1,0 +1,16 @@
+COMMENT Behind a jump to fin a postlude only computes, and never waits, until a function of a constituent that was left has had its routine, one of the module,
+  and has gone on (spec/foreign_interface.md 4.5): the function waits then for the postlude, on its own thread.  The compiled engines COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODULE Ends =
+    DEF PUB MODE Handler = PROC (INT) INT; PROC durable = (Handler h) FOREIGN: NEST PA68 "callback";
+        PROC (INT, INT) INT set = NEST C "ffitest_beside_set"; PROC (INT) INT get = NEST C "ffitest_beside_get"; PUB FOREIGN own = durable ((INT k) INT: 3 * k); SKIP
+    POSTLUDE print (("the postlude", newline)); VOID (set (1, 1)); WHILE get (2) = 0 DO SKIP OD; print (("2: ", whole (get (2), 0), newline));
+      VOID (set (3, 1)); WHILE get (2) < 200 DO SKIP OD; print (("2: ", whole (get (2), 0), newline))
+    FED;
+  ACCESS Ends
+  BEGIN
+    PROC (FOREIGN, INT, INT, INT, INT) INT tells_then = NEST BLOCKING C "ffitest_beside_tells_then";
+    PAR (BEGIN VOID (tells_then (own, 5, 1, 2, 3)); print (("not here", newline)) END, GOTO fin)
+  END
+END

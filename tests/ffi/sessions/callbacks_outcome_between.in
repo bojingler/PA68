@@ -1,0 +1,21 @@
+PR link "pa68ffitest" PR
+COMMENT The function of a durable callback comes home between two inputs, while the session reads and builds the next one (doc/repl.md): the callback goes on there, and
+  what it comes to is what it would be in an input.  A failure is told, a stop tells nothing, an environ that has ended is F-scope, and the
+  end of its stack is its failure; all callbacks under way are left, and the next input runs.  (The reference engine runs a callback to its end first, 12.21) COMMENT
+MODE Handler = PROC (INT) INT
+PROC durable = (Handler h) FOREIGN: NEST PA68 "callback"
+PROC (FOREIGN, INT, INT, INT) INT start = NEST C "ffitest_beside_start"
+PROC INT join = NEST BLOCKING C "ffitest_beside_join"
+PROC (INT) INT nap = NEST BLOCKING C "ffitest_beside_nap"
+INT stage := 0, count := 0
+PROC starts = (Handler h) VOID: BEGIN stage := 0; VOID (start (durable (h), 1, 0, 1)); WHILE stage = 0 DO SKIP OD END
+starts ((INT k) INT: (stage := 1; VOID (nap (200000)); count +:= 1; count OVER (k - 1)))
+print (("the failure: ", whole (stage, 0), " ", whole (count, 0), newline))
+starts ((INT k) INT: (stage := 1; VOID (nap (200000)); count +:= 1; stop; k))
+print (("the stop: ", whole (stage, 0), " ", whole (count, 0), newline))
+BEGIN INT mine := 0; starts ((INT k) INT: (stage := 1; VOID (nap (200000)); mine := 9; k)) END
+print (("the scope: ", whole (stage, 0), " ", whole (count, 0), newline))
+PROC deep = (INT k) INT: 1 + deep (k + 1)
+starts ((INT k) INT: (stage := 1; VOID (nap (200000)); count +:= 1; deep (k)))
+print (("the stack: ", whole (stage, 0), " ", whole (count, 0), newline))
+print (("their threads have ended: ", whole (join, 0), newline))

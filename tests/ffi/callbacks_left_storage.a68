@@ -1,0 +1,14 @@
+COMMENT The callbacks that a jump leaves give their storage back (spec/foreign_interface.md 5.6): three hundred of them, halted or in a function, in room for a hundred.  The
+  compiled engines COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PROC (PROC (INT) INT, INT, INT) INT on_thread = NEST BLOCKING C "ffitest_beside_on_thread"; PROC (INT) INT room = NEST C "ffitest_beside_room", nap = NEST BLOCKING C "ffitest_beside_nap";
+  SEMA never = LEVEL 0; INT turns := 0;
+  PROC turn = (INT i) VOID:
+    BEGIN INT stage := 0;
+          PAR (VOID (on_thread ((INT k) INT: BEGIN stage := 1; (ODD i | VOID (nap (2000))); DOWN never; k END, 1, 0)), BEGIN WHILE stage = 0 DO VOID (nap (500)) OD; GOTO out END)
+          EXIT
+          out: turns +:= 1
+    END;
+  turn (1); turn (2); VOID (room (40000000)); FOR i TO 300 DO turn (i) OD; print (("turns ", whole (turns, 0), newline))
+END

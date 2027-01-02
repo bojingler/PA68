@@ -1,0 +1,14 @@
+COMMENT As callbacks_fin_polls, but the function of the constituent that was left has called a routine which is in a parallel clause: one constituent of that is in a
+  function, the other is halted (spec/foreign_interface.md 4.5).  When the function inside has returned the one around it returns, and the postlude, which only computes, sees
+  it.  The compiled engines COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC (INT, INT) INT set = NEST C "ffitest_beside_set"; PROC (INT) INT get = NEST C "ffitest_beside_get"; PROC (INT) INT nap = NEST BLOCKING C "ffitest_beside_nap";
+  PROC (Handler, INT, INT, INT) INT here = NEST BLOCKING C "ffitest_beside_here", tells = NEST BLOCKING C "ffitest_beside_tells";
+  MODULE Ends = DEF PUB INT p := 1; SKIP POSTLUDE print (("the postlude", newline)); VOID (set (1, 1)); WHILE get (3) = 0 DO SKIP OD; print (("2: ", whole (get (2), 0), newline)) FED;
+  INT stage := 0; SEMA never = LEVEL 0;
+  ACCESS Ends
+  PAR (BEGIN WHILE stage = 0 DO VOID (nap (1000)) OD; GOTO fin END,
+       VOID (here ((INT k) INT: BEGIN PAR (BEGIN stage := 1; VOID (tells ((INT j) INT: j, 5, 1, 2)) END, DOWN never); print (("not here", newline)); k END, 1, 0, 3)))
+END

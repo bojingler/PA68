@@ -5481,6 +5481,19 @@ DEF
     line ("        leaq .Lpa_code_lo(%rip), %rdi"); line ("        leaq .Lpa_code_hi(%rip), %rsi");
     line ("        call pa_x_code_ranges@PLT");
     IF calls_c THEN line ("        leaq .Lpa_calls_lo(%rip), %rdi"); line ("        leaq .Lpa_calls_hi(%rip), %rsi"); line ("        call pa_x_call_names@PLT") FI;
+    { (X297) and whose text the routines stand in that C may be given }
+    BOOL texts_asked = (runtime_unit | FALSE | BOOL any := pic OR linking OR with_externals; FOR i TO ni WHILE NOT any DO any := op OF instrs[i] = io_callback OD; any);
+    [] INT cb_texts = (texts_asked | callback_texts (units, nodes, std_units, t, instrs, routines, BEGIN [1 : nr] BOOL h; FOR r TO nr DO h[r] := own_routine (r) AND live[r] OD; h END) | BEGIN [1 : 0] INT none; none END);
+    IF UPB cb_texts > 0 THEN
+      { (in a section that the linker puts together and the runtime reads when it asks; a session's own text says where it is, when it is loaded) }
+      PROC each = (PROC ([] STRING) VOID put) VOID:
+        FOR q BY 3 TO UPB cb_texts DO put (("        .quad ", rname (cb_texts[q]), ", ", (cb_texts[q + 1] > 0 | rname (cb_texts[q + 1]) | w (- cb_texts[q + 1])), ", ", w (cb_texts[q + 2]))) OD;
+      IF pic THEN
+        line (("        leaq ", prefix, "ct(%rip), %rdi")); line (("        movq $", w (UPB cb_texts OVER 3), ", %rsi")); line ("        call pa_x_cb_texts@PLT");
+        ro ("        .balign 8"); ro ((prefix, "ct:")); each (ro)
+      ELSE line (("        .pushsection pa_cb_texts,", REPR 34, "aw", REPR 34, ",@progbits")); line ("        .balign 8"); each (line); line ("        .popsection")
+      FI
+    FI;
     { (V8g) and the routines that a loop may be handed }
     PROC is_handed = (INT x) BOOL: (x <= UPB verdicts | (function OF verdicts[x] AND reason OF verdicts[x] /= dr_not_body | own_routine (x) AND live[x] | FALSE) | FALSE);
     INT n_handed := 0; IF handed THEN FOR x TO nr DO (is_handed (x) | n_handed +:= 1) OD FI;

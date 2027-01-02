@@ -1113,6 +1113,7 @@ extern void pa_x_cb_release(uint64_t stub, int64_t node);
 extern void pa_x_cb_doom(pa_cb_bound *b) __attribute__((noreturn));   /* the failure b->doom names, at the callback's boundary */
 extern int32_t pa_x_cb_request(void (*run)(void *), void *arg);   /* (X215d) a thread the runtime does not know: the main thread runs it (rt/c/pa68ffi.c); 0 where it was answered without running */
 extern int32_t pa_x_cb_ask(pa_cb_record *rec, void (*run)(void *), void *arg);   /* the same, the record held meanwhile (the second review's F3) */
+extern void pa_x_cb_texts(const void *const *told, int64_t n);   /* (X297) whose text a routine that C may be given stands in: three words each (rt/c/pa68par.c, "whose text C calls") */
 extern int64_t pa_x_cb_served(pa_cb_record *rec);   /* (X215d) on the main thread, for such a request: the names' scope, a fresh age */
 /* an item of the platform record (X96): read from the system once a process, rt/c/pa68platform.c */
 extern int64_t pa68_platform_item(int64_t k);

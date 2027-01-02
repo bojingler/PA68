@@ -3050,6 +3050,15 @@ DEF
     [] Chunk chunks = DPAR FOR r TO nr DO emit_chunk (r) OD;   { each routine's chunk from a fresh state: the map R0 runs in parallel }
     cur := new_text (16384);
 
+    { (X297) whose text the routines stand in that C may be given (rt/c/pa68par.c, pa_x_cb_texts): a section that the linker puts together }
+    BOOL texts_asked = (runtime_unit | FALSE | BOOL any := linking OR with_externals; FOR i TO ni WHILE NOT any DO any := op OF instrs[i] = io_callback OD; any);
+    [] INT cb_texts = (texts_asked | callback_texts (units, nodes, std_units, t, instrs, routines, BEGIN [1 : nr] BOOL h; FOR r TO nr DO h[r] := own_r (r) AND needed[r] OD; h END) | BEGIN [1 : 0] INT none; none END);
+    IF UPB cb_texts > 0 THEN
+      line (("static const void *const pa_cb_told[] __attribute__((section(", REPR 34, "pa_cb_texts", REPR 34, "), used, aligned(8))) = {"));
+      FOR q BY 3 TO UPB cb_texts DO line (("  (const void *)", rname (cb_texts[q]), ", (const void *)", (cb_texts[q + 1] > 0 | rname (cb_texts[q + 1]) | w (- cb_texts[q + 1])), ", (const void *)", w (cb_texts[q + 2]), ",")) OD;
+      line ("};")
+    FI;
+
     # ---- the program: modules first, their frames stay as the globals ---- #
     INT main_r = main OF u;
     IF runtime_unit THEN

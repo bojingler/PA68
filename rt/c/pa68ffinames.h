@@ -328,6 +328,7 @@ static const char *const pa_ffi_runtime_names[] = {
   "pa_x_cb_resume",
   "pa_x_cb_served",
   "pa_x_cb_settle",
+  "pa_x_cb_texts",
   "pa_x_cchk",
   "pa_x_cchk_f",
   "pa_x_cchk_f_pair",

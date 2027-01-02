@@ -1,0 +1,10 @@
+> 
+> . . > > > > > > > > > > > > called in the next input: 43
+> gone on in the one behind: 45
+> the callback itself: 1045
+> joined 6
+> input 11:1:78: error F-scope: a durable callback is called after the environ of its routine has ended in task callback
+> > input 17:1:89: error F-division-by-zero: integral division by zero in task main
+> input 17:1:46: error F-scope: a durable callback is called after the environ of its routine has ended in task callback
+> the end
+> 

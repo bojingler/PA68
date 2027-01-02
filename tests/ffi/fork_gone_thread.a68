@@ -1,0 +1,18 @@
+COMMENT The program forks in a callback on the thread of a call marked BLOCKING, while a durable callback lives.  The child has the program's thread alone: the
+  function is its parent's, and a thread that calls the durable one comes from nowhere.  The callback ends, nothing else can run or come, and the child
+  ends with status 70 (17920 as wait has it).  A second child makes a thread of its own before: that one is served first.  A third has a helper thread of its own, which calls nobody.  The compiled engines COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT; PROC durable = (Handler h) FOREIGN: NEST PA68 "callback";
+  PROC (Handler, INT, INT) INT on_thread = NEST BLOCKING C "ffitest_beside_on_thread"; PROC (FOREIGN, INT, INT, INT) INT start = NEST C "ffitest_beside_start";
+  PROC (INT) INT nap = NEST BLOCKING C "ffitest_beside_nap"; PROC INT32 c_fork = NEST C "fork"; PROC (REF INT32) INT32 c_wait = NEST C "wait";
+  INT seen := 0; FOREIGN h = durable ((INT k) INT: BEGIN print (("the child is called", newline)); k END);
+  PROC forks = (INT k) INT:
+    BEGIN INT32 st := SHORT 0; INT32 p = c_fork;
+          IF p = SHORT 0 THEN print (("child ", whole (k, 0), newline)); (k - 1 | VOID (start (h, 2, 50000, 1)), PAR (VOID (nap (1000)), SKIP))
+          ELSE VOID (c_wait (st)); print (("it ended with ", whole (st, 0), newline)); seen +:= 1
+          FI;
+          k
+    END;
+  VOID (on_thread (forks, 3, 0)); print (("seen ", whole (seen, 0), newline))
+END

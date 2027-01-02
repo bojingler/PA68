@@ -1327,3 +1327,45 @@ int64_t ffitest_beside_room(int64_t kib) {
   r.rlim_cur = (rlim_t)pages * (rlim_t)sysconf(_SC_PAGESIZE) + (rlim_t)kib * 1024; return setrlimit(RLIMIT_AS, &r);
 }
 void ffitest_beside_two_kept(int64_t (*f)(int64_t), int64_t x, int64_t *yielded) { (void)f(x); *yielded = ffitest_call_kept(x + 1); }   /* the same with the pointer that ffitest_keep has; what it yields stays with the caller */
+#include <stdlib.h>
+/* (X297f) f here, when flag w has been set; then flag k is 100 and what f yields, so that another reads it */
+int64_t ffitest_beside_tells(int64_t (*f)(int64_t), int64_t x, int64_t w, int64_t k) { ffitest_beside_until(w, 60000); int64_t r = f(x); atomic_store(&ffitest_flag[k], 100 + r); return r; }
+/* the loop of a library: it calls f every millisecond until flag k is set, and sets flag w */
+int64_t ffitest_beside_loop(int64_t (*f)(int64_t), int64_t k, int64_t w) { int64_t n = 0; while (atomic_load(&ffitest_flag[k]) == 0) { (void)f(++n); ffitest_beside_rest(1000); } atomic_store(&ffitest_flag[w], 1); return n; }
+/* a thread that lends a place of its own stack to f: flag 8 is 100 and what f yields, flag 9 what the place holds then, flag 11, when flag 10 has been
+   set, 1 and the number of its words that somebody has written since (the thread uses that stack for something else) */
+typedef struct { int64_t (*f)(int64_t *, int64_t); int64_t us; } ffitest_beside_lends;
+static __attribute__((noinline)) void ffitest_beside_lend(const ffitest_beside_lends *s) { volatile int64_t x[4] = { 7, 7, 7, 7 }; int64_t r = s->f((int64_t *)&x[1], 3); atomic_store(&ffitest_flag[9], x[1]); atomic_store(&ffitest_flag[8], 100 + r); }
+static __attribute__((noinline)) int64_t ffitest_beside_uses(void) { volatile int64_t a[512]; int64_t n = 0; for (int i = 0; i < 512; i++) a[i] = 0x5a5a; ffitest_beside_until(10, 60000); for (int i = 0; i < 512; i++) n += a[i] != 0x5a5a; return n; }
+static void *ffitest_beside_lends_body(void *p) { const ffitest_beside_lends s = *(ffitest_beside_lends *)p; free(p); ffitest_beside_rest(s.us); ffitest_beside_lend(&s); int64_t n = ffitest_beside_uses(); atomic_store(&ffitest_flag[11], 1 + n); return NULL; }
+int64_t ffitest_beside_names(int64_t (*f)(int64_t *, int64_t), int64_t us) { ffitest_beside_lends *s = malloc(sizeof *s); *s = (ffitest_beside_lends){ f, us }; pthread_t t; pthread_create(&t, NULL, ffitest_beside_lends_body, s); pthread_detach(t); return us; }
+/* as ffitest_beside_tells, and then it waits for flag v, which makes flag k 200 */
+int64_t ffitest_beside_tells_then(int64_t (*f)(int64_t), int64_t x, int64_t w, int64_t k, int64_t v) { int64_t r = ffitest_beside_tells(f, x, w, k); if (ffitest_beside_until(v, 60000)) atomic_store(&ffitest_flag[k], 200); return r; }
+/* the same as ffitest_beside_tells on a thread, which it waits for; or on one that goes its way, its call on the way when this returns */
+typedef struct { int64_t (*f)(int64_t); int64_t x, w, k; } ffitest_beside_told;
+static void *ffitest_beside_told_body(void *p) { const ffitest_beside_told s = *(ffitest_beside_told *)p; free(p); (void)ffitest_beside_tells(s.f, s.x, s.w, s.k); return NULL; }
+static pthread_t ffitest_beside_telling(int64_t (*f)(int64_t), int64_t x, int64_t w, int64_t k) { ffitest_beside_told *s = malloc(sizeof *s); *s = (ffitest_beside_told){ f, x, w, k }; pthread_t t; pthread_create(&t, NULL, ffitest_beside_told_body, s); return t; }
+int64_t ffitest_beside_thread_tells(int64_t (*f)(int64_t), int64_t x, int64_t w, int64_t k) { pthread_join(ffitest_beside_telling(f, x, w, k), NULL); return x; }
+int64_t ffitest_beside_start_tells(int64_t (*f)(int64_t), int64_t x, int64_t k) { atomic_store(&ffitest_flag[0], 1); pthread_detach(ffitest_beside_telling(f, x, 0, k)); ffitest_beside_rest(30000); return k; }
+double ffitest_beside_real(double (*f)(double), double x) { return f(x); }
+/* the sum of what f yields, a structure of four, asked for on a thread (t = 1) or here */
+typedef struct { int64_t a, b, c, d; } ffitest_beside_four;
+typedef struct { ffitest_beside_four (*f)(int64_t); int64_t x, sum; } ffitest_beside_fours;
+static void *ffitest_beside_fours_body(void *p) { ffitest_beside_fours *s = p; ffitest_beside_four r = s->f(s->x); s->sum = r.a + r.b + r.c + r.d; return NULL; }
+int64_t ffitest_beside_four_of(ffitest_beside_four (*f)(int64_t), int64_t x, int64_t t) { ffitest_beside_fours s = { f, x, 0 }; pthread_t h; if (t) { pthread_create(&h, NULL, ffitest_beside_fours_body, &s); pthread_join(h, NULL); } else ffitest_beside_fours_body(&s); return s.sum; }
+#include <sys/mman.h>
+/* f is lent a place of a page, which goes back to the system when f has answered: flag k + 1 is what the place holds then, flag k is 100 and what f yields.  On a thread (t = 1) or here */
+typedef struct { int64_t (*f)(int64_t *, int64_t); int64_t k; } ffitest_beside_paged;
+static void *ffitest_beside_page_body(void *p) { const ffitest_beside_paged s = *(ffitest_beside_paged *)p; free(p); int64_t *x = mmap(NULL, 4096, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0); x[1] = 7;
+  int64_t r = s.f(&x[1], 3); atomic_store(&ffitest_flag[s.k + 1], x[1]); munmap(x, 4096); atomic_store(&ffitest_flag[s.k], 100 + r); return NULL; }
+int64_t ffitest_beside_page(int64_t (*f)(int64_t *, int64_t), int64_t k, int64_t t) { ffitest_beside_paged *s = malloc(sizeof *s); *s = (ffitest_beside_paged){ f, k }; pthread_t h; if (t) { pthread_create(&h, NULL, ffitest_beside_page_body, s); pthread_detach(h); } else ffitest_beside_page_body(s); return k; }
+/* functions that stay until they are asked: stands (s) until it is told to end; asks (s, f, x) has it call f (x), and yields what came; (one after the other, for an asker may have been left).  standing (n) waits until n of them stand */
+static struct { _Atomic int st; int64_t (*f)(int64_t); int64_t x, r; pthread_mutex_t one; } ffitest_stand[4] = { [0 ... 3] = { .one = PTHREAD_MUTEX_INITIALIZER } }; static _Atomic int64_t ffitest_stand_n = 0;
+int64_t ffitest_beside_stands(int64_t s) { atomic_fetch_add(&ffitest_stand_n, 1); for (;;) { if (atomic_load(&ffitest_stand[s].st) == 1) { ffitest_stand[s].r = ffitest_stand[s].f(ffitest_stand[s].x); atomic_store(&ffitest_stand[s].st, 2); } ffitest_beside_rest(100); } }
+int64_t ffitest_beside_standing(int64_t n) { while (atomic_load(&ffitest_stand_n) < n) ffitest_beside_rest(100); return n; }
+int64_t ffitest_beside_asks(int64_t (*f)(int64_t), int64_t s, int64_t x) { pthread_mutex_lock(&ffitest_stand[s].one); ffitest_stand[s].f = f; ffitest_stand[s].x = x; atomic_store(&ffitest_stand[s].st, 1); while (atomic_load(&ffitest_stand[s].st) != 2) ffitest_beside_rest(50); int64_t r = ffitest_stand[s].r; atomic_store(&ffitest_stand[s].st, 0); pthread_mutex_unlock(&ffitest_stand[s].one); return r; }
+/* f (x) here; flag k is then 100 and what came; when flag v has been set, g (x) here, or on a thread (t = 1), and flag k + 1 is 100 and what came */
+typedef struct { int64_t (*g)(int64_t); int64_t x, k; } ffitest_beside_twice;
+static void *ffitest_beside_then_body(void *p) { ffitest_beside_twice *s = p; int64_t r = s->g(s->x); atomic_store(&ffitest_flag[s->k + 1], 100 + r); return NULL; }
+int64_t ffitest_beside_then(int64_t (*f)(int64_t), int64_t (*g)(int64_t), int64_t x, int64_t k, int64_t v, int64_t t) { int64_t r = f(x); atomic_store(&ffitest_flag[k], 100 + r); ffitest_beside_until(v, 60000);
+  ffitest_beside_twice s = { g, x, k }; pthread_t h; if (t) { pthread_create(&h, NULL, ffitest_beside_then_body, &s); pthread_join(h, NULL); } else ffitest_beside_then_body(&s); return r; }

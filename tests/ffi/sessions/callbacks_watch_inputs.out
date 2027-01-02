@@ -1,0 +1,11 @@
+> 
+> . . > > > > > > > > > > > input 11:1:220: error F-implementation: the reference engine cannot leave a C function while a callback inside it waits (a DOWN that halts, a call that may wait) in task callback
+> input 11:1:78: error F-scope: a durable callback is called after the environ of its routine has ended in task callback
+> gone on in the one behind: 0
+> the callback itself: 0
+> joined 0
+> input 11:1:78: error F-scope: a durable callback is called after the environ of its routine has ended in task callback
+> > input 15:1:89: error F-division-by-zero: integral division by zero in task main
+> input 15:1:46: error F-scope: a durable callback is called after the environ of its routine has ended in task callback
+> the end
+> 

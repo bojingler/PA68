@@ -1,0 +1,17 @@
+COMMENT A constituent's function has called a durable routine of the program, which is in a call itself whose thread has not called yet, when another constituent jumps to fin
+  (spec/foreign_interface.md 4.5).  The thread calls then the routine that it was given for this call, one of a module that is not revoked yet: it runs, halts, and
+  goes on when the postlude has raised the semaphore, though the callback around its call is the program's.  The compiled engines COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT; PROC durable = (Handler h) FOREIGN: NEST PA68 "callback";
+  PROC (INT, INT) INT set = NEST C "ffitest_beside_set"; PROC (INT) INT get = NEST C "ffitest_beside_get"; PROC (INT, INT) INT until = NEST BLOCKING C "ffitest_beside_until";
+  PROC (FOREIGN, INT, INT, INT) INT here = NEST BLOCKING C "ffitest_beside_here"; PROC (Handler, INT, INT, INT) INT thread_tells = NEST BLOCKING C "ffitest_beside_thread_tells"; PROC (INT) INT nap = NEST BLOCKING C "ffitest_beside_nap";
+  MODULE Ends =
+    DEF SEMA go = LEVEL 0; INT began := 0; PUB PROC halts = (INT k) INT: BEGIN began := 1; DOWN go; 4 * k END; SKIP
+    POSTLUDE print (("the postlude", newline)); VOID (set (1, 1)); WHILE began = 0 DO VOID (nap (1000)) OD; UP go; VOID (until (2, 60000)); print (("2: ", whole (get (2), 0), newline))
+    FED;
+  INT stage := 0;
+  ACCESS Ends
+  PAR (VOID (here (durable ((INT k) INT: BEGIN stage := 1; VOID (thread_tells (halts, 5, 1, 2)); print (("not here", newline)); k END), 1, 0, 3)),
+       BEGIN WHILE stage = 0 DO VOID (nap (1000)) OD; GOTO fin END)
+END

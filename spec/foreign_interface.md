@@ -872,6 +872,11 @@ It runs at the main thread's next poll or wait, while the calling thread waits f
 So the memory-model obligations of Foundation §4.4.4 hold by construction: the callback's accesses interleave with the
 program's at a poll, between inseparable actions.
 
+#### While the main thread runs a body
+
+The polls of a deterministic body are no such polls. While the main thread runs the bodies of a parallel loop or the
+units of a `DPAR` itself, it serves nobody before it has come to the end of them.
+
 #### A routine of the standard environment
 
 `print` or `open`, as any routine there, is one inseparable action to such a callback, except where it
@@ -938,10 +943,39 @@ it from going on.
 A jump to `fin`, and a stop that revokes, leave the callbacks of such threads that were served before and have not ended,
 the one that jumps among them. The program that they are part of is no longer elaborated.
 
-They run no PA/68 code any more, and their threads get the pending values. So a postlude may wait for the threads.
+Everything else that was under way is left too: the program, where a callback jumps, and every constituent (§12.6).
 
-What such threads ask later of a routine of the program yields the pending value too, through a durable trampoline as
-through a call's. A durable trampoline whose routine stands in a module that is not yet revoked runs it.
+They run no PA/68 code any more, and the threads get the pending values. A function that is out goes on and returns. So
+a postlude may wait for the threads, and for what such a function does.
+
+##### What is called behind it
+
+The text that a routine stands in decides what a callback does that begins behind the jump:
+
+- a routine in the text of a module that is not revoked yet runs, and one of the standard environment;
+- any other yields its pending value.
+
+Nothing else counts: neither who calls it (a thread, a function of a constituent that was left, one that a postlude
+calls), nor what the routine needs, nor whether its trampoline is a durable one.
+
+An outcome that waited for the return of a function (§5.6) is given up at the jump to `fin`, and does not count either.
+
+##### Where the environ has ended
+
+The environ that such a routine needs may have ended with the program: a range of a routine of the module's that the
+program had called. Then the callback yields the pending value too.
+
+What stands around the module is there still, for the postlude itself may use it. So a routine runs that needs a variable
+of the program's around its module, or one of the module that holds its own.
+
+##### A module without a postlude
+
+Nothing of it is revoked:
+
+- a packet's that is elaborated once (the static form, spec/modules.md §10.3) is there until the program's end, and its
+  routines run;
+- any other, and one that is declared in a range, goes with the clause that invokes it, which is a part of the program:
+  its routine runs while a module waits that is not older than what the routine needs.
 
 #### Sessions
 
@@ -951,6 +985,24 @@ An input of a session that fails or stops answers these requests with their pend
 - those that come until its calls have returned.
 
 A request that comes between two inputs waits for a later input's polls and waits.
+
+##### A function that returns between two inputs
+
+A compiled session goes on with what can run while it reads and builds the next input. A callback of a thread whose
+function returns then goes on there.
+
+What it comes to is what it would be in an input. A failure is told, a stop tells nothing, and a jump to `fin` is the
+same as a stop.
+
+Every callback under way is left, and the session goes on with the input that it reads.
+
+##### The end of the session
+
+At the end of the standard input the session's modules are revoked. What a session has declared stays all the same, in
+an input as in a module.
+
+So every durable routine runs that a postlude has called, also one of a module that has been revoked already. Where a
+postlude jumps to `fin`, the modules behind it are revoked as behind any jump to `fin`.
 
 #### Constituents inside callbacks
 
@@ -2116,6 +2168,9 @@ A jump further out may leave the one that waits. The outer jump then waits for t
 #### Failures and stops
 
 A failure ends the program at once, and so does `stop`: the process goes with the function in it.
+
+A jump to `fin` leaves the constituents, and waits for no function: the postludes begin at once. What the function calls
+meanwhile is as §4.5 says. When it has returned, its constituent ends.
 
 In a session the input that follows a failed one is taken when the functions that one left have returned.
 

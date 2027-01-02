@@ -1070,8 +1070,11 @@ The implementation chooses one for each module in a compilation.
 
 #### How the forms differ
 
-In what a program can see they differ in one thing, the scopes of the invocations of one clause (§11). Laid out for the
-run they have one scope; on the stack each is newer than the one before.
+In what a program can see they differ in two things. One is the scopes of the invocations of a clause (§11): laid out
+for the run they have one scope, on the stack each is newer than the last.
+
+The other shows behind a jump to `fin`, for a module without a postlude. In the static form it is there until the
+program's end, and a routine of it that C calls runs (Companion F §4.5).
 
 Otherwise only the cost shows, and an access clause around the program is the cheap one.
 
@@ -1204,10 +1207,13 @@ postludes make.
 
 #### What fails behind it
 
-- A routine that a file calls over an ended environ, a durable callback too: `F-scope` where it is called.
+- A routine that a file calls over an ended environ: `F-scope` where it is called.
 - A jump to a label of such an environ: `F-scope` at the jump, since its clause is no longer being elaborated.
 
 Of the constituents of parallel clauses only the one that jumped and those made since run again.
+
+What C calls is judged by the text that the routine stands in (Companion F §4.5). It runs where that is a module not yet
+revoked, and yields its pending value else.
 
 #### What stays as it is
 

@@ -363,6 +363,38 @@ DEF
     session, whose later inputs use what an earlier one declares).  The runtime core is called from outside: the C
     emitter, which alone writes one, takes every load as a load here and decides from the exports of the core
     which of its routines and units are needed (X96, the liveness of cgen.a68) ---- COMMENT
+  COMMENT (X297) what an object tells the runtime of the routines that a C function may be given (rt/c/pa68par.c, pa_x_cb_texts), three numbers each:
+    a routine, used as a value and of a mode that maps as a callback; the postlude's routine of the module whose text it stands in
+    (module_texts in COMPILATION), -1 for a module without one, 0 for the standard environment; and 1 where the routine stands over
+    the frame of that module or what is around it, 0 where it stands over a range of a routine in it.  Any other routine is not
+    told.  env: the units of the standard environment.  here: the routines whose code the object has.  (Called once a text, and
+    only where the object makes a trampoline or another one may: the rows are copied at stage 0) COMMENT
+  PUB PROC callback_texts = ([] Unit units, [] Node nodes, [] BOOL env, ModeTable t, [] Instr instrs, [] Routine routines, [] BOOL here) [] INT:
+    BEGIN INT nr = UPB routines, nn = UPB nodes; [] INT whose = module_texts (units, nodes, env);
+          { by node: the routine that has it, the module's own by its prelude and the postlude's by the postlude, where its code is here }
+          REF [] INT routine_at = HEAP [0 : nn] INT; FOR q FROM 0 TO nn DO routine_at[q] := 0 OD;
+          FOR y FROM nr BY -1 TO 1 DO
+            INT nd = node OF routines[y], k = kind OF routines[y]; IF (k = rk_module OR k = rk_routine) AND nd >= 1 AND nd <= nn THEN routine_at[nd] := y FI
+          OD;
+          PROC over_module = (INT x, INT prelude) INT:
+            BEGIN INT up = parent OF routines[x]; INT m := routine_at[prelude]; WHILE m /= 0 AND m /= up DO m := parent OF routines[m] OD; (m /= 0 | 1 | 0) END;
+          REF [] INT told := HEAP [1 : 48] INT; INT n := 0; REF [] BOOL noted = HEAP [1 : nr + 1] BOOL; FOR r TO nr DO noted[r] := NOT here[r] OD;
+          FOR i TO UPB instrs DO
+            INT x = (op OF instrs[i] = io_closure OR op OF instrs[i] = io_capture | a OF instrs[i] | 0);
+            IF (x < 1 OR x > nr | FALSE | NOT noted[x]) THEN
+              noted[x] := TRUE; INT nd = node OF routines[x]; INT in = (nd >= 1 AND nd <= nn | whose[nd] | 0);
+              IF (in /= 0 | maps_as_callback (t, mode OF routines[x]) | FALSE) THEN
+                INT behind = (in > 0 | next OF nodes[in] | 0); BOOL has_postlude = (behind > 0 | kind OF nodes[behind] /= nk_omitted | FALSE);
+                INT post = (in < 0 | 0 |: NOT has_postlude | -1 | routine_at[behind]);
+                IF (post > 0 | here[post] | NOT has_postlude) THEN
+                  IF n = UPB told THEN REF [] INT more = HEAP [1 : 2 * n] INT; FOR q TO n DO more[q] := told[q] OD; told := more FI;
+                  told[n + 1] := x; told[n + 2] := post; told[n + 3] := (in < 0 | 1 | over_module (x, in)); n +:= 3
+                FI
+              FI
+            FI
+          OD;
+          [1 : n] INT found; FOR q TO n DO found[q] := told[q] OD; found
+    END;
   PUB PROC needed_routines = ([] Instr instrs, [] Routine routines, [] INT extra, BOOL every, [] INT kept) [] BOOL:
     BEGIN INT nr = UPB routines, ni = UPB instrs;
           [1 : nr] INT slot_base; INT total := 0;

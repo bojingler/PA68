@@ -1,0 +1,19 @@
+COMMENT Behind a jump to fin a function of a constituent that was left calls the routine of a module that is not revoked yet, and that routine halts
+  (spec/foreign_interface.md 4.5): the postlude goes on and raises the semaphore, and another function's routine makes a call marked BLOCKING of its
+  own.  Both functions get what their routines yield.  The postlude polls for the one and waits for the other.  The compiled engines COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODULE Ends =
+    DEF PUB MODE Handler = PROC (INT) INT; PROC durable = (Handler h) FOREIGN: NEST PA68 "callback";
+        PROC (INT, INT) INT set = NEST C "ffitest_beside_set"; PROC (INT) INT get = NEST C "ffitest_beside_get"; PROC (INT, INT) INT until = NEST BLOCKING C "ffitest_beside_until";
+        PROC (INT) INT nap = NEST BLOCKING C "ffitest_beside_nap"; SEMA go = LEVEL 0; INT began := 0;
+        PUB FOREIGN halts = durable ((INT k) INT: BEGIN began +:= 1; DOWN go; 3 * k END), naps = durable ((INT k) INT: BEGIN began +:= 1; VOID (nap (20000)); 2 * k END); SKIP
+    POSTLUDE print (("the postlude", newline)); VOID (set (1, 1));
+      WHILE began < 2 DO SKIP OD; UP go; WHILE get (2) = 0 DO SKIP OD; print (("2: ", whole (get (2), 0), newline)); VOID (until (3, 60000)); print (("3: ", whole (get (3), 0), newline))
+    FED;
+  ACCESS Ends
+  BEGIN
+    PROC (FOREIGN, INT, INT, INT) INT tells = NEST BLOCKING C "ffitest_beside_tells";
+    PAR (BEGIN VOID (tells (halts, 5, 1, 2)); print (("not here", newline)) END, BEGIN VOID (tells (naps, 5, 1, 3)); print (("not here", newline)) END, GOTO fin)
+  END
+END

@@ -83,6 +83,20 @@ DEF
           found
     END;
   # whether the node of a declaration (0: a declaration that has none) lies in a unit of the standard environment #
+  COMMENT (X297) whose text every node stands in, as a jump to fin asks it of a routine that C calls (rt/c/pa68par.c and the reference
+    engine, "whose text"): the prelude of the innermost module around it (an input of a session is one; the postlude is the node behind the
+    prelude), -1 in the standard environment (env, as environment_units has it), 0 the particular program.  The head of a module lies
+    outside its text.  (From the units' roots: a node that the parser has left behind names children that stand elsewhere) COMMENT
+  PUB PROC module_texts = ([] Unit units, [] Node nodes, [] BOOL env) [] INT:
+    BEGIN [1 : UPB nodes] INT whose; FOR n TO UPB nodes DO whose[n] := 0 OD;
+          PROC stands = (INT n, INT in) VOID:
+            BEGIN INT inside := in, c := first OF nodes[n]; whose[n] := in;
+                  IF (in /= -1 | kind OF nodes[n] = nk_module_def AND c /= 0 | FALSE) THEN stands (c, in); inside := c := next OF nodes[c] FI;
+                  WHILE c /= 0 DO stands (c, inside); c := next OF nodes[c] OD
+            END;
+          FOR u FROM LWB units TO UPB units DO stands (root OF units[u], (env[u] | -1 | 0)) OD;
+          whose
+    END;
   PUB PROC in_environment = ([] Unit units, [] BOOL env, INT dn) BOOL:
     BEGIN BOOL found := dn <= 0;
           FOR u FROM LWB units TO UPB units DO

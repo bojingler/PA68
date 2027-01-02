@@ -7,6 +7,10 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2027-01-02
 
+- **X297f**: in a compiled session a callback that came to a failure, a stop or an ended environ between two inputs ended the session, and
+  one that an input had left halted failed when it went on. Behind a jump to `fin` the text decides now that a routine stands in which C
+  calls: the program's yield the pending value, also to functions of constituents, for which a postlude could wait for ever; those of a
+  module that is not revoked yet run. A turn between the constituents of a parallel clause takes no locked instruction any more.
 - **X297e**: the rules on callbacks that no test held have one: a stop in a callback of a C library's thread, also in a session, a call
   through a handle released long ago, the end of the storage for trampolines, the modes C cannot call, and the two intrinsics under `--gnu` and
   in pure texts. Companion F says which callbacks yield the pending value while an outcome waits.
