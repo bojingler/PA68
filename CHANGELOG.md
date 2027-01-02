@@ -7,6 +7,10 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2027-01-02
 
+- **X297b**: a callback of a C library that was under way while the environ of its routine ended fails with `F-scope` where its text would
+  go on, and neither a constituent of it nor a routine that it gave to a call begins. They went on over a frame that was gone, or wrote
+  into the row of the next block. Where a C function had returned before a callback of its call had ended, the callback is the diagnostic
+  of an ended trampoline.
 - **X297a**: callbacks from threads of a C library beside parallel clauses. A program stood still, or read memory that was gone, where such
   a callback had a clause of its own, where a jump left a constituent whose function waited for such a thread, or where one was served at
   a join and another constituent went on behind it. One rule says now who runs, and one what a jump, a failure and a stop wait for. Threads

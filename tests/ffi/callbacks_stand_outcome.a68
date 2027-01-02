@@ -1,0 +1,17 @@
+COMMENT A routine that a callback gave to a function fails, and the failure waits for the function's return.  The environ of the callback ends meanwhile
+  (spec/foreign_interface.md 4.4, 5.6): the first outcome is the one that is told, and not that the environ has ended.  The compiled engines COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback";
+  PROC (FOREIGN, INT, INT, INT) INT start = NEST C "ffitest_beside_start";
+  PROC (Handler, INT, INT, INT) INT here = NEST BLOCKING C "ffitest_beside_here";
+  PROC (INT) INT nap = NEST BLOCKING C "ffitest_beside_nap";
+  INT stage := 0;
+  BEGIN [1 : 100] INT mine; FOR i TO 100 DO mine[i] := 1 OD;
+        PROC writes = VOID: BEGIN print (("not here", newline)); FOR i TO 100 DO mine[i] := 9 OD END;
+        FOREIGN h = durable ((INT k) INT: here ((INT j) INT: (stage := mine[1]; 1 OVER (j - k)), k, 60000, 3));
+        VOID (start (h, 1, 0, 7)); WHILE stage = 0 DO SKIP OD; print (("the block ends", newline))
+  END;
+  TO 2000 DO VOID (nap (1000)) OD; print (("not behind it", newline))
+END

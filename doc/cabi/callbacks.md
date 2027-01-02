@@ -90,6 +90,30 @@ when the callback has returned.
 Every call through it asks both. Where the environ has ended, or an impure routine is called on a task, the adapter
 fails where the boundary is open: `F-scope` or `F-implementation`, held as every failure in a callback.
 
+### What a callback stands on
+
+While a callback is halted, waits at a join or is out in a function, the routine that it was made in may return, or a
+block of it end.
+
+So one question is asked wherever text of a callback begins or goes on: does what it stands on still live
+(`stands_on_ended`)?
+
+- The routine of a durable trampoline has a witness of its environ.
+- A routine given to a call stands on what the text stands on that made the call. It keeps no witness, which every call
+  would pay for.
+- A constituent stands on what its clause stands on.
+
+### Where that is asked
+
+- A suspended fiber runs again (`resumed`), or a constituent begins.
+- A jump lands.
+- A callback begins for which the fiber has come home, or that another thread asks for.
+- A callback ends in place (`pa_x_cb_leave`): it is asked for the text around it, for others may have run meanwhile.
+
+Text whose environ has ended fails with `F-scope`. A callback that would begin yields its pending value.
+
+Where the call has returned that a trampoline was made for, it is the diagnostic of an ended trampoline.
+
 ### `release callback`
 
 The handle must be a stub of the runtime whose record is durable and its own.

@@ -1,0 +1,1 @@
+callbacks_stand_clause_thread.a68:13:29: error F-scope: a durable callback goes on after the environ of its routine has ended in task callback/PAR@callbacks_stand_clause_thread.a68:13:54[2]

@@ -1,0 +1,18 @@
+COMMENT A callback of another thread is halted at a DOWN over the row of a block, and the block ends as any clause does; the row of the next
+  block lies where it lay (spec/foreign_interface.md 4.4).  Raised then the callback does not write there: F-scope.  The compiled engines:
+  the reference engine cannot halt there COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback";
+  PROC (FOREIGN, INT, INT, INT) INT start = NEST C "ffitest_beside_start";
+  INT stage := 0; INT n = 500; SEMA go = LEVEL 0;
+  BEGIN [1 : n] INT row; FOR i TO n DO row[i] := i OD;
+        VOID (start (durable ((INT k) INT: BEGIN stage := 1; DOWN go; FOR i TO n DO row[i] := 0 OD; stage := 2; k END), 1, 0, 7));
+        WHILE stage = 0 DO SKIP OD; print (("halted", newline))
+  END;
+  BEGIN [1 : n] INT row; FOR i TO n DO row[i] := 1 OD;
+        UP go; WHILE stage = 1 DO SKIP OD;
+        INT s := 0; FOR i TO n DO s +:= row[i] OD; print (("not here ", whole (s, 0), newline))
+  END
+END

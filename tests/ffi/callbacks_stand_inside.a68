@@ -1,0 +1,23 @@
+COMMENT A durable callback calls a function that calls two routines on the same thread.  The first is a durable one of the program, whose environ
+  lives; while it is halted, the block of the callback around it ends (spec/foreign_interface.md 4.4).  The function goes on: the second
+  routine, over that block, yields its pending value, and the text behind the call does not run.  The compiled engines COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback";
+  PROC (FOREIGN, INT, INT, INT) INT start = NEST C "ffitest_beside_start";
+  PROC (FOREIGN, Handler, INT) INT two = NEST C "ffitest_beside_two";
+  PROC (INT) INT nap = NEST BLOCKING C "ffitest_beside_nap";
+  INT stage := 0, ran := 0; INT n = 1000; SEMA go = LEVEL 0;
+  FOREIGN waits = durable ((INT k) INT: BEGIN stage := 1; DOWN go; print (("the first goes on", newline)); k END);
+  BEGIN [1 : n] INT mine; FOR i TO n DO mine[i] := 1 OD;
+        PROC writes = VOID: BEGIN print (("not here", newline)); ran +:= 1; FOR i TO n DO mine[i] := 9 OD END;
+        FOREIGN h = durable ((INT k) INT: BEGIN INT r = two (waits, (INT j) INT: (writes; j), k); writes; r END);
+        VOID (start (h, 1, 0, 7));
+        WHILE stage = 0 DO SKIP OD; print (("the block ends", newline))
+  END;
+  BEGIN [1 : n] INT other; FOR i TO n DO other[i] := 5 OD; UP go; TO 2000 DO VOID (nap (1000)) OD;
+        INT changed := 0; FOR i TO n DO (other[i] /= 5 | changed +:= 1) OD;
+        print (("ran ", whole (ran, 0), " times, elements of another row changed: ", whole (changed, 0), newline))
+  END
+END

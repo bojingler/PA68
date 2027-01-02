@@ -716,11 +716,32 @@ A durable trampoline keeps its routine value and environment alive for the colle
 | When C calls it | What happens |
 |---|---|
 | the routine's environ has ended | the call fails with `F-scope`, by the rule of event routines |
+| the environ ends while the callback is under way (halted at a `DOWN`, say) | where its text would go on, it fails with `F-scope` |
 | after `release callback` | the diagnostic of an ended trampoline |
 | the call was on its way when the trampoline ended (C had called the pointer on another thread) | it runs the routine it called |
 
 `release callback` fails with `F-implementation` where its handle is no durable trampoline that lives: released already,
 made by no `callback`, or the trampoline of a call that C kept.
+
+#### Where the environ ends while the callback is under way
+
+The callback may be halted, wait for its units or be out in a function then. What it has begun stands on the same environ:
+
+- the constituents of a clause in it;
+- a routine that it gives to a call, on whichever thread the function calls it.
+
+None of that text begins or goes on any more. The callback, or its constituent, fails with `F-scope` where it would go on.
+
+The routine given to a call yields its pending value, and the text that made the call fails behind the function's return.
+
+A program that ends before that ends as it does: no text has run over the environ.
+
+#### What a function is lent inside such a callback
+
+A function marked `BLOCKING` that a callback of another thread calls may be out when the environ ends, and writes into
+what it was lent all the same.
+
+A program that lends such a function a name or a row of that environ waits for the callback before the environ ends.
 
 #### A handle that is released names nothing else
 
@@ -883,7 +904,8 @@ A call from a thread the runtime does not know holds its trampoline while it wai
 However many trampolines end meanwhile, it runs the routine it called. That includes a durable one released meanwhile,
 its environ asked as at any call.
 
-A trampoline of a call whose call has returned meanwhile is the diagnostic of an ended trampoline.
+A trampoline of a call whose call has returned meanwhile is the diagnostic of an ended trampoline. So it is where a
+callback through it was halted meanwhile and would go on.
 
 #### When such a callback runs again
 
@@ -1486,6 +1508,16 @@ The tests for them shall also include
 - a jump that leaves a constituent whose function waits for such a thread, which is done when the function has returned;
 - a callback of the call that a jump leaves, halted at a `DOWN`: its thread gets the pending value;
 - threads that call without a pause, between which the program has its turn.
+
+#### Such a callback over an environ that has ended
+
+The tests for them shall also include
+
+- one that is halted while a routine returns, a jump is made or a block ends that its environ belongs to, which fails with
+  `F-scope` where it would go on;
+- one that waits for its units, for a jump of its own or behind a failure when that environ ends;
+- a routine that such a one gives to a call, a constituent of a clause in it and a label in its text, when that environ has
+  ended: none runs, and the next block's row stays as it is.
 
 #### Threads of calls marked `BLOCKING`, and output
 

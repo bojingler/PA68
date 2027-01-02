@@ -1,0 +1,23 @@
+COMMENT The units of a loop in a durable callback read a row of a constituent's block.  While the callback is at the join, a second one is served, the
+  constituent has its turn and the block ends (spec/foreign_interface.md 4.4): the units hold what they were lent, and behind the join the
+  callback fails.  With helpers alone: one worker would run the units itself COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback";
+  PROC (FOREIGN, INT, INT, INT) INT start = NEST C "ffitest_beside_start";
+  PROC (INT) INT nap = NEST BLOCKING C "ffitest_beside_nap";
+  PURE PROC (INT, INT) INT slow = NEST PURE C "ffitest_beside_unit";
+  INT stage := 0; INT n = 100000;
+  VOID (start (durable ((INT k) INT: k), 60, 20000, 1));
+  PAR (BEGIN [1 : n] INT mine; FOR i TO n DO mine[i] := 1 OD;
+             FOREIGN h = durable ((INT k) INT:
+               BEGIN [1 : 8] INT q; stage := 1;
+                     q := DPAR FOR i TO 8 DO INT a = mine[1 + 10000 * i]; INT b = slow (600000, 1); a + mine[2 + 10000 * i] OD;
+                     INT s := 0; FOR i TO 8 DO s +:= q[i] OD; print (("not here: ", whole (s, 0), newline)); k
+               END);
+             VOID (start (h, 1, 0, 7)); WHILE stage = 0 DO SKIP OD; print (("the block ends", newline))
+       END,
+       SKIP);
+  BEGIN [1 : n] INT other; FOR i TO n DO other[i] := 5 OD; TO 5000 DO VOID (nap (1000)) OD; print (("not here", newline)) END
+END

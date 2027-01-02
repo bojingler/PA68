@@ -80,9 +80,17 @@ program's outcome comes after it.
 | Id | Item | Tests | Run by | §10.7 |
 |---|---|---|---|---|
 | B55 | "a constituent that computes until such a callback has come, and a parallel clause in the callback, one constituent of which is in a call marked `BLOCKING`" | `tests/ffi/callbacks_trees.a68`, `tests/ffi/callbacks_trees_down.a68` | `check-ffi` | ref aot jit opt workers |
-| B56 | "a jump that leaves a constituent whose function waits for such a thread, which is done when the function has returned" | `tests/ffi/callbacks_leave.a68`, `tests/ffi/callbacks_leave_join.a68` | `check-ffi` | ref aot jit opt workers |
+| B56 | "a jump that leaves a constituent whose function waits for such a thread, which is done when the function has returned" | `tests/ffi/callbacks_leave.a68`, `tests/ffi/callbacks_leave_join.a68`, `tests/ffi/callbacks_stand_left.a68` | `check-ffi` | ref aot jit opt workers |
 | B57 | "a callback of the call that a jump leaves, halted at a `DOWN`: its thread gets the pending value" | `tests/ffi/callbacks_leave_halted.a68` | `check-ffi` | aot jit opt workers |
 | B58 | "threads that call without a pause, between which the program has its turn" | `tests/ffi/callbacks_many_callers.a68` | `check-ffi` | ref aot jit opt workers |
+
+## Such a callback over an environ that has ended
+
+| Id | Item | Tests | Run by | §10.7 |
+|---|---|---|---|---|
+| B59 | "one that is halted while a routine returns, a jump is made or a block ends that its environ belongs to, which fails with `F-scope` where it would go on" | `tests/ffi/callbacks_environ_return.a68`, `tests/ffi/callbacks_environ_jump.a68`, `tests/ffi/callbacks_environ_block.a68`, `tests/ffi/callbacks_environ_call.a68`, `tests/ffi/callbacks_stand_place.a68`, `tests/ffi/callbacks_stand_place_released.a68` | `check-ffi` | aot jit opt workers |
+| B83 | "one that waits for its units, for a jump of its own or behind a failure when that environ ends": the failure is the one that is told | `tests/ffi/callbacks_stand_loop.a68`, `tests/ffi/callbacks_stand_leaves.a68`, `tests/ffi/callbacks_stand_outcome.a68` | `check-ffi` | aot jit opt workers |
+| B79 | "a routine that such a one gives to a call, a constituent of a clause in it and a label in its text, when that environ has ended: none runs, and the next block's row stays as it is" | `tests/ffi/callbacks_stand_home.a68`, `tests/ffi/callbacks_stand_thread.a68`, `tests/ffi/callbacks_stand_chain.a68`, `tests/ffi/callbacks_stand_inside.a68`, `tests/ffi/callbacks_stand_clause_home.a68`, `tests/ffi/callbacks_stand_clause_thread.a68`, `tests/ffi/callbacks_stand_late.a68`, `tests/ffi/callbacks_stand_label.a68` | `check-ffi` | aot jit opt workers |
 
 ## Threads of calls marked `BLOCKING`, and output
 

@@ -1,0 +1,20 @@
+COMMENT Callbacks of other threads that were halted go on where the environs of their routines live (spec/foreign_interface.md 4.4): one is the
+  program's outermost range, one a routine that has not returned, one a clause around the wait; the trampolines are released meanwhile.
+  The compiled engines COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback";
+  PROC undurable = (FOREIGN f) VOID: NEST PA68 "release callback";
+  PROC (FOREIGN, INT, INT, INT) INT start = NEST C "ffitest_beside_start";
+  PROC INT join = NEST BLOCKING C "ffitest_beside_join";
+  INT halted := 0, on := 0; SEMA go = LEVEL 0;
+  PROC try = (Handler h) VOID: BEGIN FOREIGN f = durable (h); INT was = halted; VOID (start (f, 1, 0, 1)); WHILE halted = was DO SKIP OD; undurable (f) END;
+  try ((INT k) INT: BEGIN halted +:= 1; DOWN go; on +:= 1; 1 END);
+  PROC inside = (INT base) VOID:
+    BEGIN INT here := base; try ((INT k) INT: BEGIN halted +:= 1; DOWN go; on +:= here; 2 END);
+          BEGIN INT there := 100; try ((INT k) INT: BEGIN halted +:= 1; PAR (BEGIN DOWN go; on +:= there END, SKIP); 4 END); UP go; UP go; UP go; print (("yielded: ", whole (join, 0), newline)) END
+    END;
+  inside (10);
+  print (("gone on: ", whole (on, 0), newline))
+END

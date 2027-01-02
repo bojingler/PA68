@@ -1,0 +1,1 @@
+callbacks_stand_loop.a68:14:34: error F-scope: a durable callback goes on after the environ of its routine has ended in task callback

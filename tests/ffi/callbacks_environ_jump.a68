@@ -1,0 +1,20 @@
+COMMENT The environ of the routine is a constituent's that a sibling's jump has ended, stack and all (spec/foreign_interface.md 4.4), and what is
+  halted is a constituent of the callback's own clause.  Raised, it does not go on: F-scope.  The compiled engines COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback";
+  PROC (FOREIGN, INT, INT, INT) INT start = NEST C "ffitest_beside_start";
+  PROC (INT) INT rest = NEST BLOCKING C "ffitest_beside_nap";
+  INT stage := 0; SEMA go = LEVEL 0, never = LEVEL 0;
+  BEGIN PAR (BEGIN INT here := 5;
+                   VOID (start (durable ((INT k) INT: BEGIN PAR (BEGIN stage := 1; DOWN go; here := 77; print (("not here", newline)) END, SKIP); stage := 2; k END), 1, 0, 7));
+                   DOWN never END,
+             BEGIN WHILE stage = 0 DO SKIP OD; GOTO out END)
+    EXIT
+    out: print (("out", newline))
+  END;
+  VOID (rest (1000)); UP go;
+  WHILE stage = 1 DO SKIP OD;
+  print (("not here", newline))
+END

@@ -1,0 +1,14 @@
+COMMENT A C function returns while a thread that it began calls the trampoline made for that call, and the callback is halted
+  (spec/foreign_interface.md 4.5).  With the return the trampoline has ended: where the callback would go on, the process ends with that
+  diagnostic, as it does for a call that waits then.  The compiled engines: the reference engine cannot halt there COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PROC (PROC (INT) INT, INT, INT) INT early = NEST BLOCKING C "ffitest_beside_early";
+  INT stage := 0; SEMA go = LEVEL 0;
+  BEGIN INT here := 5;
+        VOID (early ((INT k) INT: BEGIN stage := 1; DOWN go; here := 77; stage := 2; k END, 7, 100000));
+        WHILE stage = 0 DO SKIP OD
+  END;
+  UP go; WHILE stage = 1 DO SKIP OD;
+  print (("not here", newline))
+END

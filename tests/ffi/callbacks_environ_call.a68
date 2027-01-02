@@ -1,0 +1,19 @@
+COMMENT The routine around a callback of another thread returns while the callback is in a call marked BLOCKING (spec/foreign_interface.md 4.4).
+  When that call has returned the callback does not go on: F-scope.  The compiled engines: the program does not go on meanwhile under
+  the reference engine COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback";
+  PROC (FOREIGN, INT, INT, INT) INT start = NEST C "ffitest_beside_start";
+  PROC (INT) INT rest = NEST BLOCKING C "ffitest_beside_nap";
+  INT stage := 0;
+  PROC made = (INT base) VOID:
+    BEGIN INT here := base;
+          VOID (start (durable ((INT k) INT: BEGIN stage := 1; VOID (rest (50000)); here := 77; stage := 2; k END), 1, 0, 7));
+          WHILE stage = 0 DO SKIP OD; print (("in its call", newline))
+    END;
+  made (5);
+  WHILE stage = 1 DO SKIP OD;
+  print (("not here", newline))
+END

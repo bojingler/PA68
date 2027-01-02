@@ -1,0 +1,22 @@
+COMMENT Two calls wait at once.  The second callback runs between the making of the first one's clause and the first of its constituents, and the
+  program has its turn and leaves the block (spec/foreign_interface.md 4.4): the constituent does not begin over the row of the next
+  one.  The compiled engines COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback";
+  PROC (FOREIGN, INT, INT, INT) INT start = NEST C "ffitest_beside_start";
+  PROC (FOREIGN, FOREIGN) INT start_both = NEST C "ffitest_beside_start_both";   # both calls wait when it returns #
+  INT stage := 0, ran := 0; INT n = 1000;
+  FOREIGN second = durable ((INT k) INT: (stage := 1; k));
+  BEGIN [1 : n] INT mine; FOR i TO n DO mine[i] := 1 OD;
+        PROC writes = VOID: BEGIN print (("not here", newline)); ran +:= 1; FOR i TO n DO mine[i] := 9 OD; stage := 2 END;
+        FOREIGN h = durable ((INT k) INT: BEGIN PAR (writes, SKIP); k END);
+        VOID (start_both (h, second));
+        WHILE stage = 0 DO SKIP OD; SKIP   # (nothing here that polls: the constituent would begin before the end) #
+  END;
+  BEGIN [1 : n] INT other; FOR i TO n DO other[i] := 5 OD; WHILE stage = 1 DO SKIP OD;
+        INT changed := 0; FOR i TO n DO (other[i] /= 5 | changed +:= 1) OD;
+        print (("ran ", whole (ran, 0), " times, elements of another row changed: ", whole (changed, 0), newline))
+  END
+END

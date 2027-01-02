@@ -1,0 +1,19 @@
+COMMENT A callback of another thread is halted at a DOWN when the routine returns whose variables it applies (spec/foreign_interface.md
+  4.4).  Raised then, it does not go on: F-scope, at the place where the trampoline was made.  The compiled engines: the reference engine
+  cannot halt there COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback";
+  PROC (FOREIGN, INT, INT, INT) INT start = NEST C "ffitest_beside_start";
+  INT stage := 0; SEMA go = LEVEL 0;
+  PROC made = (INT base) VOID:
+    BEGIN INT here := base;
+          VOID (start (durable ((INT k) INT: BEGIN stage := 1; DOWN go; print (("not here ", whole (here, 0), newline)); here := 77; stage := 2; k END), 1, 0, 7));
+          WHILE stage = 0 DO SKIP OD;
+          print (("halted", newline))
+    END;
+  made (5); UP go;
+  WHILE stage = 1 DO SKIP OD;
+  print (("not here", newline))
+END

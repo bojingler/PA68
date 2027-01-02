@@ -1,0 +1,22 @@
+COMMENT A constituent gives a function a routine over its row, and a sibling jumps out of the block.  The jump waits for the function, whose calls
+  of the routine, on its own thread or on another, yield the pending value: nothing writes into the row of the next block
+  (spec/foreign_interface.md 5.6, 12.6).  The compiled engines COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC (Handler, INT, INT, INT) INT here = NEST BLOCKING C "ffitest_beside_here";
+  PROC (Handler, INT, INT) INT on_thread = NEST BLOCKING C "ffitest_beside_on_thread";
+  PROC (INT) INT rest = NEST BLOCKING C "ffitest_beside_nap"; INT n = 1000;
+  PROC leaves = (BOOL own) VOID:
+    BEGIN INT ran := 0, yielded := -1;
+      BEGIN [1 : n] INT mine; FOR i TO n DO mine[i] := 1 OD; PROC writes = (INT j) INT: BEGIN ran +:= 1; FOR i TO n DO mine[i] := 9 OD; j END;
+            PAR (yielded := (own | here (writes, 7, 60000, 3) | on_thread (writes, 3, 20000)), BEGIN VOID (rest (10000)); GOTO out END); print (("not here", newline))
+      END
+      EXIT
+      out: BEGIN [1 : n] INT other; FOR i TO n DO other[i] := 5 OD; VOID (rest (80000));
+                 INT changed := 0; FOR i TO n DO (other[i] /= 5 | changed +:= 1) OD;
+                 print (("ran ", whole (ran, 0), " times, yielded ", whole (yielded, 0), ", elements of another row changed: ", whole (changed, 0), newline))
+           END
+    END;
+  leaves (TRUE); leaves (FALSE)
+END

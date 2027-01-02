@@ -1,0 +1,18 @@
+COMMENT A durable callback over the block of one constituent, called by a function that another constituent has called, is halted there while the block
+  ends (spec/foreign_interface.md 4.4): it does not write into the row of the next one.  No thread of the library's is in it.  The
+  compiled engines COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback"; PROC undurable = (FOREIGN f) VOID: NEST PA68 "release callback";
+  PROC (FOREIGN) VOID keep = NEST C "ffitest_keep"; PROC (INT) INT call_kept = NEST C "ffitest_call_kept"; PROC (Handler, INT, INT, INT) INT here = NEST C "ffitest_beside_here";
+  INT ran := 0; INT n = 1000; SEMA made = LEVEL 0, halted = LEVEL 0, go = LEVEL 0, over = LEVEL 0;
+  PAR (BEGIN BEGIN [1 : n] INT mine; FOR i TO n DO mine[i] := 1 OD;
+                   FOREIGN h = durable ((INT k) INT: BEGIN UP halted; DOWN go; print (("not here", newline)); ran +:= 1; FOR i TO n DO mine[i] := 9 OD; k END);
+                   keep (h); UP made; DOWN halted; print (("the block ends", newline)) END;
+             BEGIN [1 : n] INT other; FOR i TO n DO other[i] := 5 OD; UP go; DOWN over;
+                   INT changed := 0; FOR i TO n DO (other[i] /= 5 | changed +:= 1) OD;
+                   print (("ran ", whole (ran, 0), " times, elements of another row changed: ", whole (changed, 0), newline)) END
+       END,
+       BEGIN DOWN made; VOID (call_kept (7)); UP over END)
+END

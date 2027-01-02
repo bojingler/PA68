@@ -1,0 +1,21 @@
+COMMENT A durable callback gives a routine to a function, whose thread calls it; that routine gives another one to a function, whose thread
+  calls that later.  The environ of the first has ended then (spec/foreign_interface.md 4.4): the question goes outwards over
+  both calls.  The compiled engines COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback";
+  PROC (FOREIGN, INT, INT, INT) INT start = NEST C "ffitest_beside_start";
+  PROC (Handler, INT, INT) INT on_thread = NEST BLOCKING C "ffitest_beside_on_thread";
+  INT stage := 0, ran := 0; INT n = 1000;
+  BEGIN [1 : n] INT mine; FOR i TO n DO mine[i] := 1 OD;
+        PROC writes = VOID: BEGIN print (("not here", newline)); ran +:= 1; FOR i TO n DO mine[i] := 9 OD; stage := 2 END;
+        FOREIGN h = durable ((INT k) INT: on_thread ((INT j) INT: (stage := 1; on_thread ((INT i) INT: (writes; i), 1, 60000)), 1, 0));
+        VOID (start (h, 1, 0, 7));
+        WHILE stage = 0 DO SKIP OD; print (("the block ends", newline))
+  END;
+  BEGIN [1 : n] INT other; FOR i TO n DO other[i] := 5 OD; WHILE stage = 1 DO SKIP OD;
+        INT changed := 0; FOR i TO n DO (other[i] /= 5 | changed +:= 1) OD;
+        print (("ran ", whole (ran, 0), " times, elements of another row changed: ", whole (changed, 0), newline))
+  END
+END

@@ -1,0 +1,1 @@
+callbacks_stand_place_released.a68:10:40: error F-scope: a durable callback goes on after the environ of its routine has ended in task main/PAR@callbacks_stand_place_released.a68:9:8[2]

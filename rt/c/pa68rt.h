@@ -1096,7 +1096,7 @@ typedef struct pa_cb_bound {
   struct pa_cb_record *rec;  /* 136: the trampoline's record */
   void *helper;              /* 144: (X215d) the helper thread the callback came home from (a constituent's call marked BLOCKING), NULL
                                 none: the fiber goes back to it behind the callback.  The native adapter keeps 160 bytes for a boundary */
-  int32_t c_call, spare2;    /* 152: (X267) the call of the C function that called back: none runs while the routine does */
+  int32_t c_call, held;      /* 152: (X267) the call of the C function that called back: none runs while the routine does */
 } pa_cb_bound;
 PA_TLS(int32_t pa_c_call, = 0)                  /* (X267) the C function that runs in the thread, by the node of its call, 0 none: stored before
                                                    every call of a C function and cleared behind it, read by the handler of a fault alone */

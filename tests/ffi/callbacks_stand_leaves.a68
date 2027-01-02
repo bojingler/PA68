@@ -1,0 +1,17 @@
+COMMENT A constituent of a clause in a callback jumps to a label of the callback, and the jump waits for the function that the other is in.  The
+  environ of the callback ends meanwhile (spec/foreign_interface.md 4.4, 12.6): the text behind the label does not run.  The compiled engines COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback";
+  PROC (FOREIGN, INT, INT, INT) INT start = NEST C "ffitest_beside_start";
+  PROC (Handler, INT, INT, INT) INT here = NEST BLOCKING C "ffitest_beside_here";
+  PROC (INT) INT nap = NEST BLOCKING C "ffitest_beside_nap";
+  INT stage := 0;
+  BEGIN [1 : 100] INT mine; FOR i TO 100 DO mine[i] := 1 OD;
+        PROC writes = VOID: BEGIN print (("not here", newline)); FOR i TO 100 DO mine[i] := 9 OD END;
+        FOREIGN h = durable ((INT k) INT: BEGIN BEGIN PAR (VOID (nap (60000)), BEGIN stage := 1; GOTO l END); print (("nor here", newline)) EXIT l: writes END; k END);
+        VOID (start (h, 1, 0, 7)); WHILE stage = 0 DO SKIP OD; print (("the block ends", newline))
+  END;
+  TO 2000 DO VOID (nap (1000)) OD; print (("not behind it", newline))
+END
