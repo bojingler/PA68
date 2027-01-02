@@ -1,0 +1,21 @@
+COMMENT The program waits for the units of a DPAR when the call marked BLOCKING of a served callback comes home: the callback goes on at once
+  (spec/foreign_interface.md 4.5), although no request comes and no unit has ended.  Here the units wait for what the callback then sets, but
+  for those that the main thread runs itself.  With four workers and more.  The compiled engines COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback";
+  PROC undurable = (FOREIGN f) VOID: NEST PA68 "release callback";
+  PROC (FOREIGN, INT, INT, INT) INT start = NEST C "ffitest_beside_start";
+  PROC INT join = NEST BLOCKING C "ffitest_beside_join";
+  PROC (INT) INT rest = NEST BLOCKING C "ffitest_beside_nap";
+  PROC (INT, INT) INT set = NEST C "ffitest_beside_set";
+  PURE PROC (INT, INT) INT until = NEST PURE C "ffitest_beside_until_elsewhere";
+  INT stage := 0;
+  FOREIGN h = durable ((INT k) INT: BEGIN stage := 1; VOID (rest (300000)); VOID (set (2, 1)); k END);
+  VOID (start (h, 1, 0, 7));
+  WHILE stage = 0 DO SKIP OD;
+  STRUCT (INT a, b, c) q = DPAR (until (2, 5000), until (2, 5000), until (2, 5000));
+  print (("units for which the callback had gone on: ", whole (a OF q + b OF q + c OF q, 0), ", yielded: ", whole (join, 0), newline));
+  undurable (h)
+END

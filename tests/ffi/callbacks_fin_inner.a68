@@ -1,0 +1,21 @@
+COMMENT A callback gives a function a routine whose thread calls it, and that jumps to fin (spec/foreign_interface.md 4.5).  The callback is left, but not the
+  one that jumps, though the call it came by is the other's: what it runs now is the program.  Its postlude has a jump out of a clause of
+  its own, and one out of a callback of a call.  The compiled engines COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODULE Ends =
+    DEF PROC (INT) INT nap = NEST BLOCKING C "ffitest_beside_nap"; PROC (PROC (INT) INT, INT, INT, INT) INT here = NEST C "ffitest_beside_here"; SKIP
+    POSTLUDE print (("the postlude", newline));
+      BEGIN PAR (BEGIN VOID (nap (2000)); GOTO out END, WHILE TRUE DO VOID (nap (50)) OD); print (("not here", newline)) EXIT out: print (("behind the clause", newline)) END;
+      BEGIN VOID (here ((INT k) INT: (GOTO away; k), 1, 0, 3)); print (("not here", newline)) EXIT away: print (("behind the call", newline)) END;
+      print (("the end", newline))
+    FED;
+  ACCESS Ends
+  BEGIN
+    MODE Handler = PROC (INT) INT;
+    PROC durable = (Handler h) FOREIGN: NEST PA68 "callback";
+    PROC (FOREIGN, INT, INT, INT) INT start = NEST C "ffitest_beside_start"; PROC (Handler, INT, INT) INT on_thread = NEST BLOCKING C "ffitest_beside_on_thread";
+    VOID (start (durable ((INT k) INT: on_thread ((INT j) INT: BEGIN print (("to fin", newline)); GOTO fin; j END, 1, 0)), 1, 0, 1));
+    DO SKIP OD
+  END
+END

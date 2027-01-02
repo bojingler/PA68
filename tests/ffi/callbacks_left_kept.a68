@@ -1,0 +1,11 @@
+COMMENT A jump leaves a constituent whose function keeps the pointer it was given.  Called behind the jump that is the trampoline of a call that has returned:
+  the diagnostic, and the routine does not run (spec/foreign_interface.md 4.4).  Every engine COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PROC (PROC (INT) INT, INT) INT keep = NEST BLOCKING C "ffitest_beside_keep"; PROC (INT) INT kept = NEST C "ffitest_call_kept", rest = NEST BLOCKING C "ffitest_beside_nap";
+  BEGIN [1 : 100] INT mine; FOR i TO 100 DO mine[i] := 1 OD;
+        PAR (VOID (keep ((INT j) INT: BEGIN print (("not here", newline)); mine[j] := 9; j END, 40000)), BEGIN VOID (rest (5000)); GOTO out END); print (("not here", newline))
+  END
+  EXIT
+  out: print (("behind the jump", newline)); print (("not here ", whole (kept (7), 0), newline))
+END

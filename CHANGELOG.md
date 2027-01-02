@@ -7,6 +7,11 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2027-01-02
 
+- **X297a**: callbacks from threads of a C library beside parallel clauses. A program stood still, or read memory that was gone, where such
+  a callback had a clause of its own, where a jump left a constituent whose function waited for such a thread, or where one was served at
+  a join and another constituent went on behind it. One rule says now who runs, and one what a jump, a failure and a stop wait for. Threads
+  that call without a pause do not keep the program from its turn. What they ask of a call that is left, or of the program behind a
+  jump to `fin`, gets the pending value.
 - **V11c** (checks alone): the test of a loop's second computation, and the check of `verify`, cost time on a loaded machine and not their verdict.
 - **V8c1**: loops with `**` and an integral exponent run on devices: integers of every size, `REAL` and `SHORT REAL`. A device multiplies as
   the host does, product by product, so every bit is the host's; what fails there is computed again by the host. `x ** 2` and

@@ -1,0 +1,23 @@
+COMMENT A callback of a thread waits for the units of its DPAR, which write into its frame; another one, served there, jumps to fin and leaves it
+  (spec/foreign_interface.md 4.5).  The postludes do not wait for the units, but the frame stays until these have ended.  Thousands of
+  callbacks are served meanwhile, and each of them leads back to the join, no deeper than the one before: the check gives a small
+  stack.  With four workers and more: the units must not be the main thread's.  The compiled engines COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODULE Counts =
+    DEF PROC (INT) INT get = NEST C "ffitest_beside_get", rest = NEST BLOCKING C "ffitest_beside_nap"; SKIP
+    POSTLUDE WHILE get (2) < 4 DO SKIP OD; VOID (rest (100000)); print (("the units have ended: ", whole (get (2), 0), newline))
+    FED;
+  ACCESS Counts
+  BEGIN
+    MODE Handler = PROC (INT) INT;
+    PROC durable = (Handler h) FOREIGN: NEST PA68 "callback";
+    PROC (FOREIGN, INT, INT, INT) INT start = NEST C "ffitest_beside_start";
+    PURE PROC (INT, INT) INT unit = NEST PURE C "ffitest_beside_unit";
+    FOREIGN a = durable ((INT k) INT: BEGIN STRUCT (INT a, b, c, d) q = DPAR (unit (800000, 1), unit (800000, 1), unit (800000, 1), unit (800000, 1)); print (("not here", newline)); a OF q END);
+    FOREIGN b = durable ((INT k) INT: BEGIN print (("to the end", newline)); GOTO fin; k END);
+    FOREIGN c = durable ((INT k) INT: k);
+    VOID (start (a, 1, 0, 1)); VOID (start (b, 1, 200000, 1)); VOID (start (c, 1000000, 0, 1));
+    DO SKIP OD
+  END
+END

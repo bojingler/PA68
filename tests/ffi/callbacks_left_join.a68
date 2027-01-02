@@ -1,0 +1,26 @@
+COMMENT A callback of the call that a jump leaves waits for the units of a DPAR, which write into its frame: the jump is done when they have
+  ended (spec/foreign_interface.md 5.6, 12.6).  Many other callbacks are served there meanwhile, before the jump and behind it: behind the end of one the
+  program has its turn, and jumps; and each of them leads back to the same join.  With four workers and more: the units must not be the main thread's.  The compiled engines COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback";
+  PROC undurable = (FOREIGN f) VOID: NEST PA68 "release callback";
+  PROC (FOREIGN, INT, INT, INT) INT start = NEST C "ffitest_beside_start";
+  PROC INT join = NEST BLOCKING C "ffitest_beside_join";
+  PROC (Handler, INT, INT) INT on_thread = NEST BLOCKING C "ffitest_beside_on_thread";
+  PROC (INT) INT rest = NEST BLOCKING C "ffitest_beside_nap", get = NEST C "ffitest_beside_get";
+  PURE PROC (INT, INT) INT unit = NEST PURE C "ffitest_beside_unit";
+  PROC put_line = (STRING s) VOID: print ((s, newline));
+  INT served := 0;
+  FOREIGN e = durable ((INT k) INT: (served +:= 1; k));
+  VOID (start (e, 10, 100000, 1)); VOID (start (e, 60000, 0, 1));
+  BEGIN PAR (VOID (on_thread ((INT k) INT: BEGIN STRUCT (INT a, b, c, d) q = DPAR (unit (800000, 1), unit (800000, 1), unit (800000, 1), unit (800000, 1)); put_line ("not here"); a OF q END, 1, 0)),
+             BEGIN VOID (rest (150000)); GOTO out END);
+    put_line ("not here")
+    EXIT
+    out: put_line ("as many have ended as had begun: " + (get (1) > 1 AND get (1) = get (2) | "yes" | whole (get (1), 0) + ", " + whole (get (2), 0)))
+  END;
+  put_line ("its threads had " + whole (join, 0) + ", served " + whole (served, 0));
+  undurable (e)
+END

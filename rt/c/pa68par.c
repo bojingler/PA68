@@ -336,6 +336,7 @@ struct pa_group {
   int fixed;                   /* the outcome is fixed: queued tasks of this group are dropped */
   _Atomic int64_t queued;      /* its tasks in the creator's queue */
   int64_t spawned;             /* the units of a DPAR spawned so far (the creator's alone) */
+  int joins;                   /* (X297) its creator is at the join: nothing is left to spawn or to cut */
   struct pa_group *outer;      /* the group the creator had begun before this one and not joined yet */
   int64_t depth;               /* (X206) one below its creator's: its tasks lie there (all are made by the creator) */
   int64_t *marks; int64_t nmarks;   /* (V8a) the iterations of a loop that a device has left to the host, rising: its marked chunks run these alone */
@@ -358,7 +359,6 @@ typedef struct { int kind; void *jb, *frame; int label; pa_failure *f; } cb_outc
 static __thread cb_outcome cb_waiting;   /* the outcome that waits (a fiber's own: saved and loaded with its context) */
 static void cb_hold(pa_cb_bound *b, int kind, void *jb, void *frame, int label, pa_failure *f) __attribute__((noreturn));
 static int cb_hold_outer(int kind, void *jb, void *frame, int label, pa_failure *f);   /* a constituent's outcome, below */
-static void cb_left_inside(void);   /* (the first review's F8) below */
 static void cb_mark(void);
 /* (X215d) trampolines that live (records in use: of calls, durable), durable ones, and the main thread's service of requests of
    callbacks from threads the runtime does not know (below, with the callbacks) */
@@ -380,13 +380,13 @@ static int cb_wanted_here(void);
    main_serves and the flag are written under mu on every side, and settle_flag reads them under mu: a request counted
    behind a look raises them again behind it (store first, load second).  served_alive: fibers of served callbacks that
    live (the main thread's) */
-static _Atomic int cb_due = 0; static int main_serves = 1, served_alive = 0, cb_unrun_all = 0;   /* (cb_unrun_all: F4, below) */
+static _Atomic int cb_due = 0; static int main_serves = 1, served_alive = 0, cb_unrun_all = 0;   /* (cb_unrun_all: an input of a session ends, input_left, below) */
 static int cb_may_come(void) { return atomic_load(&cb_durable_live) > 0 || atomic_load(&cb_calls) > served_alive; }   /* (X296) on the main thread: something from outside may come that ends a halt.  A call that has been taken is a fiber like
                                                                                                                          any other: halted itself, it brings nothing */
 static void cb_turn_back(void);
 static void cb_owe_turns(const void *f);
-static void cb_answer_left(void);   /* (F4) below */
-static void cut_check(void);
+static void resumed(void);
+static void cb_owe_look(void);
 static void cut_mark(void);
 static void cb_wake(void);
 extern void pa_x_cb_request_hook(void (*wake)(void));
@@ -704,7 +704,7 @@ static __thread int parked_for_wait = 0;
 void pa_x_wait_begin(void) { if (!world_many) return; lock(); park_begin(); unlock(); parked_for_wait = 1; }
 void pa_x_wait_end(void) { if (!parked_for_wait) return; parked_for_wait = 0; lock(); park_end(); unlock(); }
 void pa_x_block_end(void) {
-  if (fiber_call_home()) { cut_check(); return; }   /* (X215d: on the main thread again) */
+  if (fiber_call_home()) { resumed(); return; }   /* (X215d: on the main thread again) */
   if (parked_for_call) park_call_end();
 }
 /* (X203b, F2) the handler of a fault, before it unwinds the main thread (an input of a compiled session) out of compiled
@@ -771,7 +771,7 @@ static void free_failure(pa_failure *f) { if (f) { free(f->text); free(f); } }
 static int session = 0;   /* a JIT session (X6b): a failure of the main thread ends the input, not the process (pa_x_jit_load runs the entry under pa_stop_jb) */
 #include "pa68vec_told.h"   /* (V11) what the word `verify` tells at the end */
 void pa_x_session_begin(void) { session = 1; }
-static void calls_at_an_end(int status);   /* (F6b-2, with the fibers) */
+static void input_fails(pa_failure *f);   /* (with the fibers) */
 uint8_t pa_native_collects = 0;   /* (V7b, the review's F7) set where native code runs and collects: a natively compiled program's
                                      start (rt/c/pa68main.c) and a compiled session's (rt/c/pa68jit.c); never in a program through
                                      C, whatever objects of the runtime it links.  The layer of devices collects only where it is set */
@@ -784,9 +784,8 @@ static void raise_failure(pa_failure *f) {
   cb_hold_outer(CB_FAIL, NULL, NULL, 0, f);   /* (a constituent of a clause inside a callback) */
   if (pa_cur_task || session) abandon_open();   /* the frames above the entry go: no child may be left writing into them */
   if (pa_cur_task) { free_failure(pa_cur_task->failure); pa_cur_task->failure = f; pa_longjmp(pa_task_jb, 1); }
-  if (session && pa_worker == 0) cb_left_inside();   /* (F8) the C functions the input is inside complete first: what they write comes before the failure */
+  if (session) { input_fails(f); errno = left; pa_longjmp(pa_stop_jb, 1); }
   pa68_sys_flush(1); pa_write_cstr(2, f->text);
-  if (session) { if (pa_worker == 0) { cb_answer_left(); calls_at_an_end(f->status); } pa_status = f->status; free_failure(f); errno = left; pa_longjmp(pa_stop_jb, 1); }   /* (F4: the threads it served go on first) */   /* (F6b-2: no function is left writing into the input's frames) */
   pa68_sys_exit(f->status);
 }
 void pa_x_raise_text(int status, const char *text) {
@@ -918,7 +917,8 @@ static int unwind_target(void) {   /* where the code holds nothing of the runtim
   return 0;
 }
 static int may_unwind(uintptr_t pc) { return in_code(pc) ? unwind_target() : 0; }
-static void unwind_exhausted(int target) { if (target == 1) pa_longjmp(pa_task_jb, 3); pa_longjmp(pa_stop_jb, 3); }
+static void constituent_exhausted(void);   /* (X297) with the fibers: the input's, in a constituent or a callback: it fails there */
+static void unwind_exhausted(int target) { if (target == 1) pa_longjmp(pa_task_jb, 3); constituent_exhausted(); pa_longjmp(pa_stop_jb, 3); }
 static int stack_in_use(uintptr_t sp, uintptr_t *end, uintptr_t *top, int *fiber) {   /* the thread's own stack, or a fiber's */
   uintptr_t low = 0;
   if (own_hi != 0 && sp >= own_guard_lo && sp < own_hi) { *end = own_end; *top = own_hi; *fiber = 0; return 1; }
@@ -966,12 +966,8 @@ static pa_failure *stack_failure(void) {   /* the failure of the stack that ende
   stack_ended = 0;
   return new_failure(71, text, NULL);
 }
-static void calls_at_an_end(int status);
-void pa_x_input_exhausted(void) {   /* the session's landing (run_entry): the input fails as by any failure, the session goes on */
-  stack_landing();
-  pa_failure *f = stack_failure();
-  pa68_sys_flush(1); pa_write_cstr(2, f->text);
-  calls_at_an_end(f->status); pa_status = f->status; free_failure(f);
+void pa_x_input_exhausted(void) {   /* the session's landing (run_entry), of the user task's own stack: the input fails as by any failure, the session goes on */
+  stack_landing(); input_fails(stack_failure());
 }
 
 /* ---- task paths (8.8) ---- */
@@ -2463,7 +2459,7 @@ void pa_x_spawn(pa_group *g, void (*run)(pa_task *), pa_frame *env, void *args, 
    the outcome is fixed the queued children after the failing index are dropped when taken (5.11.2 step 3); the running
    ones are waited for, since a unit's value slot lies in the parent's frame (cancellation at polls: R0.4) */
 static pa_failure *join(pa_group *g) {
-  pa_task *me = cur();
+  pa_task *me = cur(); g->outer = open_group; open_group = g; g->joins = 1;   /* (X297) begun and not joined, a loop's too: the main thread may leave this join for another fiber, and an end that comes there leaves the group (leave) */
   while (atomic_load(&g->done) != g->ntasks) {
     if (atomic_load(&g->failed) != 0) { lock(); fix_outcome(g); unlock(); }
     pa_task *t = find_for(g, me);
@@ -2478,7 +2474,7 @@ static pa_failure *join(pa_group *g) {
     if (g->fixed) { atomic_fetch_sub(&cancelling, 1); settle_flag(); }   /* the flag means a collection again once no cancellation is under way and no worker owes a look */
     unlock();
   }
-  release_group(g);
+  open_group = g->outer; release_group(g);
   return f;
 }
 /* after a join the joining task may itself have been cancelled meanwhile: it stops here (its children have ended) */
@@ -2496,11 +2492,11 @@ static void abandon_open(void) { abandon_above(NULL); }
 static void abandon_above(pa_group *keep) {   /* (X215) the groups begun since keep was the innermost (a landing at a callback's boundary) */
   while (open_group && open_group != keep) {
     pa_group *g = open_group; open_group = g->outer;
-    int64_t missing = g->ntasks - g->spawned;
+    int64_t missing = g->joins ? 0 : g->ntasks - g->spawned;
     atomic_fetch_add(&groups_left, 1);
     lock();
-    for (int64_t k = g->spawned; k < g->ntasks; k++) { __atomic_store_n(&g->task_first[k], g->n + 1, __ATOMIC_RELEASE); atomic_store(&g->task_done[k], 1); }
-    if (!g->fixed && atomic_load(&g->done) < g->spawned) doom(g, 0);   /* every unit spawned and still under way */
+    for (int64_t k = g->spawned; missing > 0 && k < g->ntasks; k++) { __atomic_store_n(&g->task_first[k], g->n + 1, __ATOMIC_RELEASE); atomic_store(&g->task_done[k], 1); }
+    if (!g->fixed && atomic_load(&g->done) < (g->joins ? atomic_load(&g->ntasks) : g->spawned)) doom(g, 0);   /* every unit spawned and still under way */
     unlock();
     atomic_fetch_add(&g->done, missing); atomic_fetch_sub(&g->refs, missing);
     free_failure(join(g));
@@ -3004,7 +3000,8 @@ void pa_x_await(pa_fut *f, int64_t node) {
    run the program fails with class deadlock, naming the halted DOWNs (4.3).  A jump out of a constituent
    (pa_x_jump) terminates the fibers the jump leaves and resumes the fiber owning the target frame. */
 #include <sys/mman.h>
-enum { FB_RUNNABLE = 0, FB_BLOCKED = 1, FB_WAITING = 2, FB_DONE = 3, FB_CALLING = 4 };   /* (F6b-2) FB_CALLING: inside a call of a C function that may wait, on a helper thread */
+enum { FB_RUNNABLE = 0, FB_BLOCKED = 1, FB_WAITING = 2, FB_DONE = 3, FB_CALLING = 4, FB_LEAVING = 5 };   /* (F6b-2) FB_CALLING: inside a call of a C function that may wait, on a helper thread.  (X297) FB_LEAVING: it waits for
+   those that it leaves (leave) */
 typedef struct pa_par pa_par;
 typedef struct pa_fiber {
   void *sp;                              /* the saved stack pointer; the callee-saved registers lie above it */
@@ -3023,7 +3020,14 @@ typedef struct pa_fiber {
   pa_cb_bound *cb_bound;                 /* (X215) the boundaries of the callbacks it is inside, as saved when suspended */
   int served;                            /* (X215d) a fiber that runs a callback a thread the runtime does not know asked for */
   int32_t cb_pend; cb_outcome cb_wait;   /* (X215d) its outcome that waits for a call's return (the fibers of the main thread take turns) */
-  int cut;                               /* (X215d) a sibling's jump ends it while it is inside a callback: it ends where its calls have returned */
+  /* (X297) its tree, and what leaves it (below, "who runs" and "what is waited for") */
+  struct pa_fiber *top;                  /* the user task, or the served callback, that it is or stands below */
+  struct pa_fiber *interrupted;          /* of a top: the fiber that a poll has switched away from: until it runs again no other of the tree does */
+  struct pa_helper *home;                /* come home from this helper for a callback that has not begun yet */
+  int left, cut;                         /* a jump or an end has left it: it runs no PA/68 code any more; cut: it has still to come out of what it is in (1; 2: it gives its groups up) */
+  struct pa_fiber *leaver;               /* who waits for that */
+  pa_cb_record *rec;                     /* of a top: the trampoline that was called */
+  int64_t turn;                          /* a number that grows: when it was made, or ran last */
   int64_t born;                          /* (X242) its place in the order of creation (the root 0): a revocation lets only those made after it run */
   int64_t origin;                        /* (X241c) its origin of the transput, as saved when suspended */
   int64_t served_age;                    /* (X271) the scope of the names C gave the callback it runs for such a thread */
@@ -3032,7 +3036,7 @@ struct pa_par { int64_t n, done, node; pa_fiber *parent; pa_fiber **children; };
 
 /* a constituent's stack: fiber_mapping (X210), lazily committed, its guard at its bottom */
 #define FIBER_DS ((size_t)256 << 20)
-static pa_fiber root_fiber = { .state = FB_RUNNABLE, .path = "main" };
+static pa_fiber root_fiber = { .state = FB_RUNNABLE, .path = "main", .top = &root_fiber };
 static pa_fiber *cur_fiber = &root_fiber, *all_fibers = &root_fiber;
 /* (X242) the revocation by a jump to fin or a stop that revokes (pa68_fin of rt/prelude/modules.a68 tells it by the holes
    revoked and revoking).  The jump has terminated the elaboration of the whole particular program (fin is a label of the
@@ -3055,15 +3059,16 @@ static int revoke_spares(const void *frame, int64_t age) {   /* an environ of th
   for (int64_t k = 0; k < revoke_count; k++) if (revoke_kept[k] == frame) return 1;
   return 0;
 }
+static int nkept;   /* (the calls of kept routines, below) */
+static void callbacks_left(void);   /* (X297) below: the callbacks served before a revocation */
 static int runs_now(const pa_fiber *f) { return !revoking || f == revoker || f->born > revoke_born; }   /* a fiber a revocation lets run */
 void pa_x_revoked(pa_int k) {   /* the hole revoked: only the first k modules not yet revoked stay kept (the revocation begins, once a run, where it has not) */
-  if (!revoking) { revoking = 1; revoke_age = pa_env_counter; revoker = cur_fiber; revoke_born = fibers_born; }
+  if (!revoking) { revoking = 1; revoke_age = pa_env_counter; revoker = cur_fiber; revoke_born = fibers_born; callbacks_left(); }
   if (k >= 0 && k < revoke_count) revoke_count = k;
 }
-static int nkept;   /* (the calls of kept routines, below) */
 void pa_x_revoking(pa_proc p, pa_int k) {   /* the hole revoking: the frame the postlude p is over is kept as the kth */
   if (k == 1 || !revoking) {   /* the first of a pa68_fin: the revocation begins, also anew inside one */
-    revoking = 1; revoke_age = pa_env_counter; revoker = cur_fiber; revoke_born = fibers_born; revoke_count = 0; nkept = 0;
+    revoking = 1; revoke_age = pa_env_counter; revoker = cur_fiber; revoke_born = fibers_born; revoke_count = 0; nkept = 0; callbacks_left();
   }
   if (k < 1) return;
   if (k > revoke_cap) {
@@ -3281,7 +3286,9 @@ static void *map_region(size_t n) {
   return p;
 }
 static void save_context(pa_fiber *f) { f->ds_base = pa_ds_base; f->ds_top = pa_ds_top; f->ds_limit = pa_ds_limit; f->frame_top = pa_gc_frame_top; f->open = open_group; f->cb_bound = cb_bound; f->cb_pend = pa_cb_pend; f->cb_wait = cb_waiting; f->origin = pa_transput_origin; }
-static void load_context(const pa_fiber *f) { if (served_alive) cb_owe_turns(f); pa_ds_base = f->ds_base; pa_ds_top = f->ds_top; pa_ds_limit = f->ds_limit; pa_gc_frame_top = f->frame_top; open_group = f->open; cb_bound = f->cb_bound; pa_cb_pend = f->cb_pend; cb_waiting = f->cb_wait; pa_transput_origin = f->origin; set_path(f->path); }
+/* (X297) the one place where a suspended fiber gets the main thread: its tree is no more interrupted */
+static int64_t turns = 0;
+static void load_context(pa_fiber *f) { f->state = FB_RUNNABLE; f->turn = ++turns; if (f->top->interrupted == f) f->top->interrupted = NULL; if (served_alive) cb_owe_turns(f); pa_ds_base = f->ds_base; pa_ds_top = f->ds_top; pa_ds_limit = f->ds_limit; pa_gc_frame_top = f->frame_top; open_group = f->open; cb_bound = f->cb_bound; pa_cb_pend = f->cb_pend; cb_waiting = f->cb_wait; pa_transput_origin = f->origin; set_path(f->path); }
 static void reap(void) {   /* the stacks of ended fibers; never the one this call runs on */
   while (reap_list && reap_list != cur_fiber) {
     pa_fiber *f = reap_list; reap_list = f->next;
@@ -3295,18 +3302,55 @@ static void unlink_fiber(pa_fiber *f) {
   if (*p) { *p = f->next; nfibers--; }
   watch_drop(f);   /* (X132) */
 }
-static void cut_from(pa_fiber *f);   /* (X215d) below, with the callbacks */
 static void switch_to(pa_fiber *f) {   /* the running fiber suspends, f resumes (or starts) */
   pa_fiber *me = cur_fiber;
   save_context(me); cur_fiber = f; load_context(f);
   pa_fiber_switch(&me->sp, f->sp);
   reap();   /* back on this fiber: whoever ended since can go */
-  cut_check();
+  resumed();
 }
-/* the next runnable fiber from start on, in creation order and cyclically; NULL when every fiber is halted or waiting */
+/* ---- (X297) who runs ----
+   A tree is the user task with its constituents, at any depth, or a callback that a thread the runtime does not know asked
+   for with its constituents: top names it.  may_run is the one rule for every place where the main thread looks for a
+   fiber.  It is runnable; a revocation lets it run; its tree is not interrupted at another fiber; nobody has left it.
+   A wait takes any such fiber (pick): a DOWN that halts, a parallel clause, the end of a constituent, a call that may
+   wait and the way back into it, a jump that waits.  All of these come to the idle context, the one place where the main
+   thread sleeps for its fibers.
+   A poll takes a fiber of another tree, and a callback's only (taken_up), wherever below the callback it stands, the one
+   that has waited longest; a join and an await do so between two sleeps.  The tree that is left there is interrupted at the
+   running fiber, which may stand in the middle of a join, its units writing into its frame: no other constituent of it,
+   that might jump, runs before.
+   Behind the end of a callback comes the program, whatever else can run (program_next): a library whose threads call without
+   a pause has a call waiting whenever one ends.  An older callback has its turn at the polls, where the new ones come in.
+   A fiber that has been left (below) runs only to come out, those of its own clause first. */
+static int descends_from_fiber(const pa_fiber *f, const pa_fiber *anc);
+static int waits_for_left(const pa_fiber *by);
+static int holds_cut(const pa_fiber *f) {   /* whether a constituent of a clause of f's has still to come out */
+  if (f->waiting) for (const pa_fiber *g = all_fibers; g; g = g->next) if (g->cut && descends_from_fiber(g, f)) return 1;
+  return 0;
+}
+static int may_run(const pa_fiber *f) {
+  int st = f->state;
+  if (st == FB_CALLING || st == FB_DONE) return 0;
+  if (f->left) return f->cut && !holds_cut(f);
+  if (st != FB_RUNNABLE && !(st == FB_LEAVING && !waits_for_left(f))) return 0;
+  return runs_now(f) && (!f->top->interrupted || f->top->interrupted == f);
+}
+/* the next fiber from start on that may run, in creation order and cyclically; NULL when every one is halted or waiting */
 static pa_fiber *pick(pa_fiber *start) {
   pa_fiber *f = start ? start : all_fibers;
-  for (int i = 0; i < nfibers && f; i++) { if (f->state == FB_RUNNABLE && runs_now(f)) return f; f = f->next ? f->next : all_fibers; }
+  for (int i = 0; i < nfibers && f; i++) { if (may_run(f)) return f; f = f->next ? f->next : all_fibers; }
+  return NULL;
+}
+/* what a poll of the fiber at takes up: of the callbacks' fibers that may run the one that has not run for longest */
+static pa_fiber *taken_up(const pa_fiber *at) {
+  if (served_alive == 0) return NULL;
+  pa_fiber *g = NULL;
+  for (pa_fiber *f = all_fibers; f; f = f->next) if (f->top != &root_fiber && f->top != at->top && (!g || f->turn < g->turn) && may_run(f)) g = f;
+  return g;
+}
+static pa_fiber *program_next(void) {   /* the user task, or the constituent of its that may run */
+  for (pa_fiber *f = all_fibers; f; f = f->next) if (f->top == &root_fiber && may_run(f)) return f;
   return NULL;
 }
 static void deadlock(void) {   /* no fiber can run: the halted DOWNs, in creation order (4.3) */
@@ -3346,7 +3390,7 @@ _Atomic int pa_writers = 0;        /* (X293) who may write into a variable while
 static void calls_beside(int d) { pa_calls_beside += d; pa_writers += d; }
 static pthread_cond_t home_cv = PTHREAD_COND_INITIALIZER;   /* a call has come home (under mu): the main thread may wait for it in the idle context */
 static pa_fiber *handoff = NULL;                /* the constituent to hand over as soon as nothing runs on its stack (main thread) */
-static pa_fiber idle_fiber = { .state = FB_WAITING, .path = "main" };   /* the main thread's place while no constituent can run and calls are out: no member of all_fibers */
+static pa_fiber idle_fiber = { .state = FB_WAITING, .path = "main", .top = &idle_fiber };   /* the main thread's place while no constituent can run and calls are out: no member of all_fibers */
 static char *idle_stack = NULL; static pa_fiber *idle_from = NULL;
 #define IDLE_STACK ((size_t)1 << 20)
 /* read behind a switch of stacks, by a call: an address of thread-local state worked out before the switch is another thread's */
@@ -3361,7 +3405,7 @@ static void *helper_main(void *arg) {
     lock();
     h->job = NULL;
     f->state = FB_RUNNABLE; if (h->held) pa_calls_beside--; else calls_beside(-1); pthread_cond_signal(&home_cv);   /* only now: nothing runs on its stack */
-    if (f->served == 1) { atomic_store(&cb_due, 1); if (main_serves) __atomic_store_n(&pa_gc_pending, 1, __ATOMIC_RELEASE); }   /* (the second review's F2) a served callback's call has come home: the user task's next poll runs it */
+    if (f->top != &root_fiber) cb_owe_look();   /* (the second review's F2; X297: anywhere below it) a served callback's call has come home: the next poll runs it, and a main thread asleep at a join wakes */
     if (h->held) { h->held = 0; continue; }   /* (X215d) home for a callback: this helper waits for it to come back (pa_x_cb_leave) */
     h->next = free_helpers; free_helpers = h;
   }
@@ -3380,10 +3424,18 @@ static int give(pa_fiber *f) {   /* in the idle context: nothing runs on f's sta
   pthread_detach(th);
   return 1;
 }
-static void deadlock(void);
-static pa_fiber *pick(pa_fiber *start);
 static pa_helper *handoff_to = NULL;   /* (X215d) the helper a fiber goes back to behind a callback that came home */
 static void cb_take_requests(void);   /* (X215d) below */
+/* what may still come where no fiber can run: a function returns, or a thread calls (X215d, D120: while a durable trampoline lives; X296: or has called, and is not served yet) */
+static int may_come(void) { return pa_calls_beside > 0 || cb_may_come(); }
+/* no fiber can run and nothing may come: the first halted one runs, finds its semaphore as it was, and tells the deadlock
+   (X297; schedule_from), on its own stack and inside whatever holds a failure of it: the idle context's stack is begun anew
+   by whoever waits next, the failure's own end of an input perhaps */
+static pa_fiber *first_halted(void) {   /* (under mu) */
+  pa_fiber *f = all_fibers; while (f && !(f->state == FB_BLOCKED && runs_now(f))) f = f->next;
+  if (!f) { unlock(); deadlock(); }
+  return f;
+}
 static void idle_main(void) {   /* entered afresh at every to_idle, left by a switch that keeps nothing of it */
   void *scrap;
   if (handoff && handoff_to) {   /* (X215d) back to the helper it came home from: its function goes on there */
@@ -3392,7 +3444,7 @@ static void idle_main(void) {   /* entered afresh at every to_idle, left by a sw
   } else if (handoff) {
     pa_fiber *f = handoff; handoff = NULL;
     if (!give(f)) {   /* no thread: the call is made in place, and the others wait for it */
-      lock(); f->state = FB_RUNNABLE; calls_beside(-1); unlock();
+      lock(); calls_beside(-1); unlock();
       cur_fiber = f; load_context(f); pa_fiber_switch(&scrap, f->sp);
     }
   }
@@ -3401,7 +3453,7 @@ static void idle_main(void) {   /* entered afresh at every to_idle, left by a sw
   pa_fiber *f;
   while (!(f = pick(idle_from))) {
     if (cb_wanted_here()) { atomic_store(&cb_due, 0); unlock(); cb_take_requests(); lock(); settle_flag(); continue; }   /* (X215d) requests of callbacks: fibers that can run (cb_due cleared under mu, then the queue read) */
-    if (pa_calls_beside == 0 && !cb_may_come()) { unlock(); deadlock(); }   /* (X215d, D120: while a durable trampoline lives, a callback may come) */
+    if (!may_come()) { f = first_halted(); break; }
     if (pa68_out_held) { unlock(); pa68_sys_flush_done(); lock(); continue; }   /* (X76) a function that is out may wait for what a constituent wrote since: that goes out before the thread waits */
     if (world_many) park(&home_cv); else pthread_cond_wait(&home_cv, &mu);
   }
@@ -3419,7 +3471,7 @@ static void to_idle(pa_fiber *start) {   /* the running fiber leaves the main th
   save_context(me); cur_fiber = &idle_fiber; load_context(&idle_fiber);
   pa_fiber_switch(&me->sp, idle_fiber.sp);
   /* here again when this fiber runs again: on the main thread, or, handed over, on its helper */
-  if (!helper_here()) cut_check();
+  if (!helper_here()) resumed();
 }
 static __attribute__((noinline)) int fiber_goes_out(pa_fiber *me) {
   KEEP_ERRNO;
@@ -3444,27 +3496,64 @@ static int fiber_call_home(void) {   /* at the end of such a call: a helper leav
   fiber_comes_home(h);
   return 1;
 }
-/* A constituent is not ended while its function has not returned (the review of this slice): the function writes into what
-   it was lent, and that may be a variable or a row of an activation that the jump, the stop or the failure leaves;
-   nothing can keep a frame after its routine, and the runtime does not know what was lent.  So a jump out of a clause
-   waits here for the functions of the constituents it leaves (below: those under that fiber; NULL: every one), and
-   so does the end of an input of a session.  Their results are dropped: the constituents never run again. */
-static int descends_from_fiber(const pa_fiber *f, const pa_fiber *anc);
-static void wait_calls(const pa_fiber *below) {   /* on the main thread */
-  lock();
-  for (;;) {
-    int out = 0;
-    for (pa_fiber *f = all_fibers; f; f = f->next) if (f->state == FB_CALLING && (!below || descends_from_fiber(f, below))) out++;
-    if (!out) break;
-    if (is_child && pa_calls_beside == 0) left_alone();   /* (X273) their threads are in the process that forked */
-    if (cb_unrun_all && atomic_load(&pa_cb_requests) > 0) { unlock(); cb_take_requests(); lock(); continue; }   /* (the second review's F4: a failed input's calls wait for threads it served) */
-    if (world_many) park(&home_cv); else pthread_cond_wait(&home_cv, &mu);
-  }
-  unlock();
+/* ---- (X297) what is waited for ----
+   A jump leaves the constituents below the fiber it goes on in; an input of a session that fails or stops leaves every fiber
+   but the one it is told in; a jump to fin leaves the callbacks that were served before it.  leave_fiber marks one: it runs
+   no PA/68 code any more.  But it may stand where nothing can be ended:
+   - inside a C function, out on a helper, come home from it for a callback, or halted in one.  The function writes into what
+     it was lent, and that may be a variable or a row of an activation that is left; it may hold a lock (spec 5.6, 12.6);
+   - at the join of a group, or at a poll before it: the units write into its frame.
+   With a call goes what other threads have asked of its trampolines (calls_left): the routines were given to that call, and
+   the function may wait for these threads.
+   Such a fiber is cut: it has still to come out, and does so by itself (resumed, below).  It runs again where it was
+   suspended, lands at the boundary of its innermost callback, which yields its pending value, as every callback does that is
+   begun meanwhile; its functions return; it gives its groups up; it is done.
+   Whoever leaves waits for these as a constituent waits, in the idle context (leave): so callbacks are served, on which such a
+   function may wait, and the constituents that are not left go on.  A program that fails, stops or ends waits for nothing,
+   but it ends where it stands (left_in_the_middle): its frames stay until the process is gone. */
+static int comes_out(const pa_fiber *f) { return f->state == FB_CALLING || f->home || f->cb_bound || f->open; }
+static void leave_fiber(pa_fiber *f, pa_fiber *by) {
+  if (f->state == FB_DONE) return;
+  f->left = 1; f->leaver = by;
+  if (f->state == FB_LEAVING || f->cb_pend) for (pa_fiber *g = all_fibers; g; g = g->next) if (g->leaver == f) g->leaver = by;   /* (whom it waited for with its own jump, or its outcome, waits for whoever leaves it) */
+  if (!f->cut && comes_out(f)) f->cut = 1;
 }
-/* An input of a session ends, by a failure or a stop, while functions are out: the next input waits for them (its frames
-   will lie where this one's did).  Not so the last entry of the process, a program run on the interactive engine
-   (pa_x_session_last, told by the host with the entry): the process ends here, on this stack, as a program's does */
+/* an input's end: the fiber it is told in, and whether its failure waits to be told (what the functions write that are
+   inside a callback comes before it; a function that is merely out may take its time) */
+static pa_fiber *ender = NULL; static int before_telling = 0;
+static int waits_for_left(const pa_fiber *by) {
+  for (const pa_fiber *f = all_fibers; f; f = f->next)
+    if (f->cut && f->leaver == by && !(by == ender && before_telling && f->state == FB_CALLING && !f->cb_bound)) return 1;
+  return 0;
+}
+static void schedule(void);
+static void leave_waits(void) {   /* the running fiber waits for those it leaves */
+  pa_fiber *me = cur_fiber;
+  if (!waits_for_left(me)) return;
+  me->state = FB_LEAVING; schedule(); me->state = FB_RUNNABLE;
+}
+static void calls_left(pa_fiber *by);
+static void leave(pa_fiber *target) {   /* a jump of the running fiber to a frame of target's */
+  for (pa_fiber *f = all_fibers; f; f = f->next) if (f != cur_fiber && descends_from_fiber(f, target)) leave_fiber(f, cur_fiber);
+  calls_left(cur_fiber); leave_waits();
+}
+static int left_in_the_middle(void) { for (const pa_fiber *f = all_fibers; f; f = f->next) if (f != cur_fiber && f->state != FB_DONE && comes_out(f)) return 1; return 0; }
+/* the callbacks that are left are answered with their pending values, and run no more (the adapter's frame lies on the
+   asking thread's stack): each when nothing of its tree has still to come out, for what C gave the callback may be lent on */
+static void answer_left(void);
+/* An input of a session ends, by a failure or a stop: the next one waits for what it leaves (its frames will lie where this one's
+   did).  Requests are answered without their routines from here on until then (cb_unrun_all).  Not so the last entry of the
+   process, a program run on the interactive engine (pa_x_session_last, told by the host with the entry): it ends as a
+   program does */
+static void input_left(int telling) {
+  if (!ender) {
+    ender = cur_fiber; cb_unrun_all = 1;
+    for (pa_fiber *f = all_fibers; f; f = f->next) if (f != ender) leave_fiber(f, ender);
+    answer_left();
+  }
+  before_telling = telling; leave_waits();
+}
+extern void pa68_gc_report(void);
 static int last_entry = 0;
 void pa_x_session_last(void) { last_entry = 1; }
 static const char *path_here(void) {   /* (X267) on a helper the path of the constituent whose call it makes */
@@ -3472,10 +3561,15 @@ static const char *path_here(void) {   /* (X267) on a helper the path of the con
   if (h && h->job) return h->job->path;
   pa_task_path_sync(); return pa_task_path;
 }
-static void calls_at_an_end(int status) {
-  if (pa_calls_beside == 0) return;
-  if (last_entry) pa68_sys_exit(pa_x_end_output(status));
-  wait_calls(NULL);
+static void ends_here(int status) {   /* a program's end where something is left in the middle: on this stack */
+  if (!left_in_the_middle()) return;
+  int st = pa_x_end_output(status); pa68_gc_report(); pa68_sys_exit(st);
+}
+static void input_fails(pa_failure *f) {   /* the failure of an input of a session, or of the program that is the last entry */
+  if (!last_entry) input_left(1);
+  pa68_sys_flush(1); pa_write_cstr(2, f->text);
+  if (last_entry) ends_here(f->status); else input_left(0);
+  pa_status = f->status; free_failure(f);
 }
 /* (X121, D73: "A program whose output cannot be written because of a "disk full error" shall receive this exact error".)
    The end of a program's run: what the descriptors hold is written out, and a write of it that the system refused (a
@@ -3506,20 +3600,17 @@ int pa_x_end_output(int status) {
   return 1;
 }
 /* at a stop (pa_stop, rt/c/pa68rt.h), before the frames above the program's entry go.  A program ends here, on this stack,
-   and does not wait: the frames a function may still write into stay where they are until the process is gone */
-extern void pa68_gc_report(void);
+   and does not wait: the frames a function or a unit may still write into stay where they are until the process is gone */
 void pa_x_before_stop(void) {
   if (cb_bound && cb_bound->task == (void *)pa_cur_task) cb_hold(cb_bound, CB_STOP, NULL, NULL, 0, NULL);   /* (X215) the run ends when the call has returned */
   cb_hold_outer(CB_STOP, NULL, NULL, 0, NULL);   /* (a constituent of a clause inside a callback) */
-  if (session && on_main_thread) { cb_left_inside(); cb_answer_left(); }   /* (the second review's F4) */
-  if (pa_calls_beside == 0) return;
-  if (session) { calls_at_an_end(pa_status); return; }
-  int st = pa_x_end_output(pa_status); pa68_gc_report(); pa68_sys_exit(st);
+  if (!on_main_thread) return;
+  if (session && !last_entry) input_left(0); else ends_here(pa_status);
 }
-static void schedule_from(pa_fiber *start) {   /* the running fiber has halted, ended or started a clause: run another */
-  int out = pa_calls_beside;   /* (read before the look: a call that comes home between the two is found by the idle context, under mu) */
+static void schedule_from(pa_fiber *start) {   /* the running fiber has halted, ended or started a clause, or it leaves others: run another */
+  int come = may_come();   /* (read before the look: a call that comes home between the two is found by the idle context, under mu) */
   pa_fiber *f = pick(start);
-  if (!f) { if (out == 0 && !cb_may_come() && !cb_wanted_here()) deadlock(); to_idle(start); return; }
+  if (!f) { if (!come && cur_fiber->state == FB_BLOCKED) deadlock(); to_idle(start); return; }   /* (told in the fiber that halts; one that has ended is no place for a failure: first_halted) */
   if (f != cur_fiber) switch_to(f);
 }
 static void schedule(void) { schedule_from(cur_fiber->next ? cur_fiber->next : all_fibers); }
@@ -3531,12 +3622,14 @@ void pa_fiber_main(pa_fiber *f) {   /* a constituent's life: the routine, then t
   if (c && ++c->done == c->n) { c->parent->state = FB_RUNNABLE; c->parent->waiting = NULL; }   /* (X215d: a served callback has no clause) */
   pa_fiber *after = f->next;
   unlink_fiber(f); f->next = reap_list; reap_list = f;
+  if (f->served) { pa_fiber *g = program_next(); if (g) after = g; }
   schedule_from(after ? after : all_fibers);
   __builtin_unreachable();
 }
 static pa_fiber *new_fiber(pa_par *c, int index, void (*routine)(pa_frame *), pa_frame *link) {
   pa_fiber *f = (pa_fiber *)calloc(1, sizeof *f);
   f->clause = c; f->index = index; f->routine = routine; f->link = link; f->state = FB_RUNNABLE; f->born = ++fibers_born;
+  f->top = c ? cur_fiber->top : f; f->turn = ++turns;   /* (X297: a served callback begins a tree of its own) */
   f->stack_size = fiber_mapping; f->stack = (char *)map_region(fiber_mapping); mprotect(f->stack, STACK_GUARD, PROT_NONE);   /* (a guard below it: the end of the stack is a fault, not the memory mapped next) */
   f->ds_base = (char *)map_region(FIBER_DS); f->ds_top = f->ds_base; f->ds_limit = f->ds_base + FIBER_DS;
   char seg[64]; seg[0] = 0; char head[600]; head[0] = 0;
@@ -3562,7 +3655,6 @@ void pa_x_par(int64_t n, void (*const *routines)(pa_frame *), pa_frame *link, in
 }
 void pa_x_sema_wait(pa_int *cell, int64_t node) {
   while (*cell <= 0) {
-    if (nfibers == 1 && !cb_may_come() && !cb_wanted_here()) { pa_fail("deadlock", node, "the user task is halted at DOWN"); }   /* (X215d, D120: a durable trampoline lives: a callback may UP it) */
     cur_fiber->state = FB_BLOCKED; cur_fiber->sema = cell; cur_fiber->sema_node = node;
     schedule();
   }
@@ -3582,28 +3674,15 @@ static int descends_from_fiber(const pa_fiber *f, const pa_fiber *anc) {   /* f 
   for (const pa_par *c = f->clause; c; c = c->parent->clause) if (c->parent == anc) return 1;
   return 0;
 }
-/* the fibers a jump to target leaves end: the constituents below it (RR 2.1.4.3, 5.4.4), not before the functions they are
-   inside have returned; then target runs (the running fiber is one of those that end, or target itself) */
+/* the fibers a jump to target leaves end: the constituents below it (RR 2.1.4.3, 5.4.4), when those have come out that are in
+   the middle of something (leave); then target runs (the running fiber is one of those that end, or target itself) */
 static void leave_to(pa_fiber *target) {
-  wait_calls(target);   /* (F6b-2) not before the functions they are inside have returned */
-  /* (X215d, D120) a constituent the jump leaves while it is inside a callback (halted at a DOWN in it, say): its C function is
-     in the middle of a call and is not left there.  The constituent runs again with its end pending: its callbacks yield
-     their pending values, its C functions return, and it ends there; the jump goes on behind (as it waits for a
-     constituent's call marked BLOCKING) */
-  for (;;) {   /* the newest first: a constituent's own constituents end before it.  The running fiber is never one: its record is
-                  right at every moment (the first review's F2), and an outcome inside its own callback has landed at that boundary */
-    pa_fiber *f = NULL;
-    for (pa_fiber *g = all_fibers; g; g = g->next) if (g->cb_bound && g->state != FB_DONE && descends_from_fiber(g, target)) f = g;
-    if (!f) break;
-    cut_from(f);
-    wait_calls(target);
-  }
+  leave(target);
   for (pa_fiber *f = all_fibers, *nx; f; f = nx) {
     nx = f->next;
     if (descends_from_fiber(f, target)) { unlink_fiber(f); f->state = FB_DONE; f->next = reap_list; reap_list = f; }
   }
   if (target->waiting) { free(target->waiting->children); free(target->waiting); target->waiting = NULL; }
-  target->state = FB_RUNNABLE;
   save_context(cur_fiber); cur_fiber = target; load_context(target);
   /* this fiber's stack stays mapped until another switch reaps it; the target's data stack top is set by the label */
 }
@@ -3714,19 +3793,6 @@ void pa_x_jump_at(void *jb, void *frame, int label, int64_t node, int64_t rnode)
   if (nkept > 0 && pa_cur_task == NULL) kept_left(frame);   /* (D127) the calls of kept routines the jump leaves */
   pa_x_jump(jb, frame, label);
 }
-/* (the first review's F8) an input of a session that fails or stops while constituents are inside callbacks: no C function is
-   left in the middle (D120).  Each such constituent runs again with its end pending (cut_from, as a jump that leaves it has
-   it: the newest first), its callbacks yield their pending values and its C functions return; then the failure is told and
-   the session goes on with the next input.  The interpreting session completes the C function too (its own failure at the
-   DOWN is its documented limit, spec 12).  In a program the process ends (nothing of it is left to observe) */
-static void cb_left_inside(void) {
-  for (;;) {
-    pa_fiber *f = NULL;
-    for (pa_fiber *g = all_fibers; g; g = g->next) if (g->cb_bound && g->state != FB_DONE) f = g;
-    if (!f) break;
-    cut_from(f);
-  }
-}
 /* (X215, D120) an outcome of a constituent of a clause that stands inside a callback (a stop, the program's failure; a jump
    is judged by its target in pa_x_jump): it waits at the boundary of the nearest fiber around that is inside a callback, as
    one of that fiber's own would: the constituents below that fiber end (those inside callbacks of their own are cut), and
@@ -3807,6 +3873,7 @@ void *pa_x_cb_for_call(const pa_proc *routine, void *adapter, int32_t bridged, c
   if (pending && size > 0) memcpy(r->pending, pending, (size_t)(size < (int64_t)sizeof r->pending ? size : (int64_t)sizeof r->pending));
   __atomic_store_n(&r->state, CB_CALL, __ATOMIC_RELEASE);
   r->owner_worker = on_main_thread ? -1 : pa_worker; r->owner_fiber = on_main_thread ? (void *)cur_fiber : NULL; r->owner_task = (void *)pa_cur_task;
+  r->wbase = (int64_t)(intptr_t)cb_bound;   /* (X297) the callback that the call is made in (call_left) */
   r->stub = pa_x_stub_take(r, bridged ? (void *)pa_cb_bridge : adapter);
   if (!r->stub) cb_no_stub();
   return r->stub;
@@ -3869,7 +3936,7 @@ int32_t pa_x_cb_enter(pa_cb_record *rec, pa_cb_bound *b) {
     pa_helper *h = helper_here();
     if (!h) { atomic_fetch_add(&pa_writers, 1); atomic_fetch_add(&cb_calls, 1); __atomic_fetch_add(&rec->holds, 1, __ATOMIC_ACQ_REL); return 2; }   /* (X215d) a thread the runtime does not know: the main thread runs the call (the adapter's inner part; pa_x_cb_ask, the record held) */
     b->helper = h; cb_come_home(h);   /* (X215d) the helper of a constituent's call marked BLOCKING: the fiber comes home, and this returns on the main thread */
-    cut_mark();
+    cur_fiber->home = NULL; cut_mark();
   }
   return cb_enter_here(rec, b);
 }
@@ -3920,17 +3987,16 @@ void pa_x_cb_release(uint64_t stub, int64_t node) {
    so while a trampoline lives).  Not while a task runs on it for a join, not between two inputs of a session.  The fiber
    runs until it ends or halts, as a constituent does; its end answers the request.  A failure there is the program's (8.8:
    nothing awaits that task); a jump out of it is F-scope (pa_x_jump) */
-extern void *pa_x_cb_request_take(void); extern void pa_x_cb_request_run(void *req); extern void pa_x_cb_request_answer(void *req);
-static void cb_wake(void) {   /* on the asking thread (its request counted): a look is owed, a main thread that sleeps wakes */
+extern void *pa_x_cb_request_take(void); extern void *pa_x_cb_request_arg(void *req, void (*run)(void *)); extern void pa_x_cb_request_run(void *req); extern void pa_x_cb_request_answer(void *req);
+static void cb_owe_look(void) {   /* under mu: a look at the callbacks is owed (there is a request, or a fiber that a poll takes up), and a main thread that sleeps, in the idle context or at a join, wakes */
   /* The rule (the second review's question about settle_flag): both sides under mu.  Here cb_due and the flag are stored
      under mu; settle_flag reads cb_due and lets the flag down under mu.  So a request counted behind settle_flag's look
      raises the flag behind its letting down, never between the two.  (Stored outside mu, as before, the store could fall
      between settle_flag's look and its store of 0, and the wake-up was lost.) */
-  lock();
   atomic_store(&cb_due, 1); if (main_serves) __atomic_store_n(&pa_gc_pending, 1, __ATOMIC_RELEASE);
   pthread_cond_broadcast(&home_cv); if (wake_cv) pthread_cond_broadcast(&wake_cv[0]);
-  unlock();
 }
+static void cb_wake(void) { lock(); cb_owe_look(); unlock(); }   /* on the asking thread, its request counted */
 static int cb_can_serve(void) { return on_main_thread && pa_cur_task == NULL && !pa_device_thread && (!session || input_running); }
 static int cb_wanted_here(void) { return atomic_load(&cb_due) && cb_can_serve(); }
 static void cb_cannot_serve(void) { lock(); main_serves = 0; settle_flag(); unlock(); }   /* (F5) a poll of a task or between inputs: the flag goes down */
@@ -3938,37 +4004,42 @@ static void cb_turn_back(void) {   /* (F5) on the main thread, where it can serv
   if (!on_main_thread || main_serves) return;
   lock(); main_serves = 1; if (atomic_load(&cb_due)) __atomic_store_n(&pa_gc_pending, 1, __ATOMIC_RELEASE); unlock();
 }
-/* the next fiber of a served callback after from, in creation order and cyclically, that is runnable; NULL where none is */
-static pa_fiber *served_after(pa_fiber *from) {
-  if (served_alive == 0) return NULL;
-  pa_fiber *f = from->next ? from->next : all_fibers;
-  for (int i = 0; i < nfibers && f; i++) { if (f != from && f->served == 1 && f->state == FB_RUNNABLE) return f; f = f->next ? f->next : all_fibers; }
-  return NULL;
-}
-static void cb_owe_turns(const void *running) {   /* (F2) on the main thread: a served fiber other than the one that runs may run: a look is owed */
-  if (!on_main_thread || running == (const void *)&idle_fiber || !served_after((pa_fiber *)running)) return;   /* (the idle context picks for itself) */
-  lock(); atomic_store(&cb_due, 1); if (main_serves) __atomic_store_n(&pa_gc_pending, 1, __ATOMIC_RELEASE); unlock();
+static void cb_owe_turns(const void *running) {   /* (F2) on the main thread: a poll of the fiber that runs would take another up: a look is owed */
+  if (!on_main_thread || running == (const void *)&idle_fiber || !taken_up((const pa_fiber *)running)) return;   /* (the idle context picks for itself) */
+  lock(); cb_owe_look(); unlock();
 }
 /* (F4) cb_unrun_all: an input of a session has failed or stopped: requests are answered without running until the next input */
 extern void pa_x_cb_request_unrun(void *req);
 static void cb_call_over(void) { atomic_fetch_sub(&cb_calls, 1); atomic_fetch_sub(&pa_writers, 1); }   /* (X296) on the main thread, before the request is answered: its thread goes on then, and wakes nobody */
+/* the one way out for every request: what the program has written is written out before its thread goes on, as pa_x_cb_leave has it in place */
+static void cb_answered(void *req, int unrun) {
+  if (pa68_out_held) pa68_sys_flush_done();
+  cb_call_over(); if (unrun) pa_x_cb_request_unrun(req); else pa_x_cb_request_answer(req);
+}
+static void cb_answer(pa_fiber *f, int unrun) {   /* the callback that f has run is over (its thread takes what it yielded), or it runs no further (the pending value) */
+  f->served = 2; served_alive--;
+  cb_answered(f->link, unrun);
+}
 static void cb_fiber_run(pa_frame *link) {
   void *req = (void *)link;
   pa_x_cb_request_run(req);
-  if (pa68_out_held) pa68_sys_flush_done();   /* (the second review's F6) what the callback wrote is written before its thread goes on, as pa_x_cb_leave has it in place */
-  cur_fiber->served = 2; served_alive--; cb_call_over();
-  pa_x_cb_request_answer(req);
+  cb_answer(cur_fiber, 0);
 }
+/* what a thread asks: the trampoline with the call (pa_x_cb_ask; on that thread's stack) */
+typedef struct { pa_cb_record *rec; void (*run)(void *); void *arg; } cb_asked;
+static void cb_run_asked(void *p) { const cb_asked *a = (const cb_asked *)p; a->run(a->arg); }
+static int call_left(const pa_cb_record *rec);
 static void cb_take_requests(void) {   /* on the main thread: a fiber for every request that waits (they run when they are picked) */
   void *req;
-  while ((req = pa_x_cb_request_take())) {
-    if (cb_unrun_all) { cb_call_over(); pa_x_cb_request_unrun(req); continue; }
-    pa_fiber *f = new_fiber(NULL, 0, cb_fiber_run, (pa_frame *)req); f->served = 1; served_alive++;
+  for (int64_t n = atomic_load(&pa_cb_requests); n > 0 && (req = pa_x_cb_request_take()); n--) {   /* (X297: as many as wait now; who asks behind this wakes for another look) */
+    const cb_asked *a = (const cb_asked *)pa_x_cb_request_arg(req, cb_run_asked); pa_cb_record *rec = a ? a->rec : NULL;
+    if (cb_unrun_all || call_left(rec)) { cb_answered(req, 1); continue; }
+    pa_fiber *f = new_fiber(NULL, 0, cb_fiber_run, (pa_frame *)req); f->served = 1; f->rec = rec; served_alive++;
   }
 }
-/* at a poll or a wait of the user task (or of a constituent, or of a served callback): the requests that wait become fibers,
-   and a runnable fiber of a served callback runs (the next one after this one); the others run again when they are picked
-   or at a later look (load_context owes it where one stays runnable).  A poll switches to a served callback only: the
+/* at a poll, a join or an await of the user task (or of a constituent, or of a served callback): the requests that wait become
+   fibers, and one of a callback's tree runs (taken_up: "who runs"); the others run again when they are picked or at a
+   later look (load_context owes it where there is one).  The running fiber's tree is interrupted here meanwhile, and the
    constituents of a parallel clause keep their order (R1) */
 static void cb_serve_at_wait(void) {
   if (!atomic_load(&cb_due) || !on_main_thread) return;
@@ -3976,21 +4047,73 @@ static void cb_serve_at_wait(void) {
   lock(); atomic_store(&cb_due, 0); unlock();   /* (store first: a request counted behind this owes the look again) */
   cb_take_requests();                            /* (load second: the queue) */
   lock(); settle_flag(); unlock();
-  pa_fiber *f = served_after(cur_fiber);
-  if (f) switch_to(f);
+  pa_fiber *f = taken_up(cur_fiber);
+  if (f) { cur_fiber->top->interrupted = cur_fiber; switch_to(f); }
 }
-/* (the second review's F4) an input of a session that fails or stops: the requests it serves are answered without their
-   routines (the thread takes the pending value), and so is every request until its calls have returned; the fibers go
-   with the input (pa_x_session_reset).  The interpreting session answers so (served_in in interp.a68) */
-static void cb_answer_left(void) {
-  cb_unrun_all = 1;
-  for (pa_fiber *f = all_fibers; f; f = f->next) if (f->served == 1) { f->served = 2; served_alive--; cb_call_over(); pa_x_cb_request_unrun(f->link); }
-  cb_take_requests();
+/* The tree that goes on (X297).  Whoever leaves others runs, or waits for them.  Its own tree is neither left for the call it
+   came by nor taken off the list, whoever has made that call: it is
+   - the running fiber's, until this one is done itself (cut_end);
+   - that of the fiber an input's end is told in (ender), a constituent of a callback's clause perhaps;
+   - that of the fiber that elaborates the postludes (revoker): this is the program now, also where a callback has jumped to fin.
+   Its thread is answered all the same, for the callback runs no further as one.
+   This is asked where trees are taken off the list (tree_ends).  Where they are left, the loops pass over that fiber itself (leave,
+   input_left, callbacks_left), and calls_left over a tree that has been left or answered already, as such a fiber's has been.
+   leave ends constituents of one tree, below the jump's target; pa_x_session_reset ends every fiber, on the user task's stack */
+static int goes_on(const pa_fiber *top) {
+  return (top == cur_fiber->top && cur_fiber->state != FB_DONE) || (ender && top == ender->top) || (revoking && top == revoker->top);
+}
+static int tree_ends(const pa_fiber *s) {   /* the fibers of a callback that was left and is answered: nothing runs on their stacks any more (but the running fiber, which is done and goes to another) */
+  if (goes_on(s)) return 0;
+  for (pa_fiber *f = all_fibers, *nx; f; f = nx) {
+    nx = f->next; if (f->top != s) continue;
+    if (f->waiting) { free(f->waiting->children); free(f->waiting); f->waiting = NULL; }
+    unlink_fiber(f); f->state = FB_DONE; f->next = reap_list; reap_list = f;
+  }
+  return 1;
+}
+static void answer_left(void) {
+  for (int more = 1; more; ) {
+    more = 0;
+    for (pa_fiber *s = all_fibers; s && !more; s = s->next) if (s->served == 1 && (s->left || (ender && s == ender->top) || (revoking && s == revoker->top))) {
+      const pa_fiber *f = all_fibers; while (f && !(f->top == s && f->cut)) f = f->next;
+      if (!f) { cb_answer(s, 1); more = tree_ends(s); }
+    }
+  }
+}
+/* (X297) whether the call that a trampoline was made for runs no PA/68 code any more: who made it has been left, or an outcome
+   waits for its return (spec 5.6; it is the call out of the callback, or out of none, that the fiber is in then: wbase, set by
+   pa_x_cb_for_call).  What other threads ask of the trampoline is answered with the pending value then.  Of the running fiber it is
+   asked where its outcome lands (cb_hold), its boundary still open */
+static int call_left(const pa_cb_record *rec) {
+  if (!rec || __atomic_load_n(&rec->state, __ATOMIC_ACQUIRE) != CB_CALL || !rec->owner_fiber) return 0;
+  const pa_fiber *f = all_fibers; while (f && f != rec->owner_fiber) f = f->next;
+  if (!f || f->left) return 1;   /* (none: its stack has ended, and the call with it) */
+  if (f == cur_fiber) return pa_cb_pend && cb_bound && rec->wbase == (int64_t)(intptr_t)cb_bound->prev;
+  return f->cb_pend && rec->wbase == (int64_t)(intptr_t)f->cb_bound;
+}
+static void calls_left(pa_fiber *by) {   /* the same for those that run already: they are left, with what they have called */
+  for (int more = served_alive > 0; more; ) {
+    more = 0;
+    for (pa_fiber *s = all_fibers; s; s = s->next) if (s->served == 1 && !s->left && call_left(s->rec)) {
+      for (pa_fiber *f = all_fibers; f; f = f->next) if (f->top == s) leave_fiber(f, by);
+      more = 1;
+    }
+  }
+  answer_left();
+}
+/* (X297) a jump to fin, or a stop that revokes: the program that the callbacks served before were part of is no longer elaborated
+   (runs_now).  They are left, also the one that jumps: what it runs now is the program's.  The threads that wait for them get
+   their pending values: a postlude may wait for these threads.  Nobody waits here; those that have to come out do so where
+   the main thread waits or polls */
+static void callbacks_left(void) {
+  for (pa_fiber *f = all_fibers; f; f = f->next) if (f->top != &root_fiber && f != cur_fiber) leave_fiber(f, NULL);
+  answer_left(); cb_owe_turns(cur_fiber);
 }
 /* (the second review's F3) a call of a thread the runtime does not know: the record is held while its request waits and runs
    (pa_x_cb_enter took the hold), so that no end of other trampolines gives it out again; 1 where the routine ran */
 int32_t pa_x_cb_ask(pa_cb_record *rec, void (*run)(void *), void *arg) {
-  int32_t ran = pa_x_cb_request(run, arg);
+  cb_asked a = { rec, run, arg };
+  int32_t ran = pa_x_cb_request(cb_run_asked, &a);
   __atomic_fetch_sub(&rec->holds, 1, __ATOMIC_ACQ_REL);
   return ran;
 }
@@ -4031,7 +4154,7 @@ void pa_x_cb_leave(pa_cb_bound *b) {
 static __attribute__((noinline)) void cb_come_home(pa_helper *h) {
   pa_fiber *f = h->job;
   KEEP_ERRNO;
-  lock(); h->held = 1; unlock();
+  lock(); h->held = 1; f->home = h; unlock();
   pa_fiber_switch(&f->sp, h->sp);   /* to helper_main, which makes the fiber runnable and keeps the helper for it */
 }
 static __attribute__((noinline)) void cb_go_back(pa_helper *h) {   /* on the main thread, in the fiber */
@@ -4055,10 +4178,12 @@ static void cb_hold(pa_cb_bound *b, int kind, void *jb, void *frame, int label, 
      thread runs (every callback yields its pending value at once), so no second outcome comes here before the first goes on */
   cb_waiting.kind = kind; cb_waiting.jb = jb; cb_waiting.frame = frame; cb_waiting.label = label; cb_waiting.f = f;
   pa_cb_pend = 1;
+  if (on_main_thread && served_alive && pa_cur_task == NULL) calls_left(cur_fiber);   /* (X297) what threads have asked of the call that is waited for */
   cb_land(b);
 }
 static void cut_end(void) __attribute__((noreturn));
 void pa_x_cb_resume(void) {
+  if (on_main_thread && pa_cur_task == NULL) leave_waits();   /* (X297: those have come out, calls_left; the fiber may be left itself meanwhile, its outcome is CB_CUT then) */
   int kind = cb_waiting.kind; void *jb = cb_waiting.jb, *frame = cb_waiting.frame; int label = cb_waiting.label; pa_failure *f = cb_waiting.f;
   cb_waiting.kind = CB_NONE; cb_waiting.f = NULL; pa_cb_pend = 0;
   switch (kind) {
@@ -4078,35 +4203,49 @@ void pa_x_cb_settle(pa_proc action) {
   if (cb_bound && cb_bound->task == (void *)pa_cur_task) cb_hold(cb_bound, CB_FIN, (void *)action.fn, (void *)action.env, 0, NULL);
   cb_hold_outer(CB_FIN, (void *)action.fn, (void *)action.env, 0, NULL);
 }
-/* (X215d) a constituent that a sibling's jump ends while it is inside a callback (pa_x_jump): it runs again where it was
-   suspended, with its end pending; it lands at its callbacks' boundaries one after the other (each C function returns), and
-   where it is inside none it ends and the jumper goes on.  The jumper waits meanwhile (FB_WAITING: the idle context does not
-   pick it).  A cut constituent that comes home from its helper for a callback yields the pending value at once */
-static pa_fiber *cut_waiter = NULL;
-static void cut_from(pa_fiber *f) {   /* on the main thread, in the jumper */
-  pa_fiber *me = cur_fiber;
-  f->cut = 1; cut_waiter = me;
-  if (f->state == FB_BLOCKED) f->sema = NULL;
-  if (f->state != FB_CALLING) f->state = FB_RUNNABLE;
-  me->state = FB_WAITING;
-  if (f->state == FB_RUNNABLE) switch_to(f); else to_idle(f);   /* (one out on a helper comes home first: the idle context waits for it) */
+/* (X215d, X297) a fiber that is cut comes out: what follows is reached wherever a suspended fiber runs again on the main thread
+   (resumed), and behind the return of each of its C functions (pa_x_cb_resume, CB_CUT).  An outcome of its own that waited
+   for such a return goes with it */
+static void cut_pends(void) {   /* the pending value for every callback until the function has returned, and then the end */
+  if (cb_waiting.kind == CB_FAIL) free_failure(cb_waiting.f);
+  cb_waiting.kind = CB_CUT; cb_waiting.f = NULL; pa_cb_pend = 1;
 }
-static void cut_end(void) {   /* the cut fiber is inside no callback any more: it is done (the jump unlinks it), the jumper goes on */
-  pa_fiber *me = cur_fiber, *j = cut_waiter;
-  me->state = FB_DONE; me->cut = 0; me->cb_bound = NULL; cb_bound = NULL; pa_cb_pend = 0;
-  j->state = FB_RUNNABLE; cut_waiter = NULL;
-  cur_fiber = j; load_context(j);
-  void *scrap; pa_fiber_switch(&scrap, j->sp);
+/* The running text of this fiber, at this boundary, does not go on behind a call that it made: the trampolines of the call
+   are ended here, as the text would have ended them behind its return.  A function that has kept one meets the diagnostic */
+static void calls_end(void) {
+  for (cb_chunk *c = atomic_load(&cb_chunks); c; c = c->next)
+    for (int k = 0; k < CB_CHUNK; k++) {
+      pa_cb_record *r = &c->recs[k];
+      if (__atomic_load_n(&r->state, __ATOMIC_ACQUIRE) == CB_CALL && r->owner_fiber == (void *)cur_fiber && r->wbase == (int64_t)(intptr_t)cb_bound) pa_x_cb_end(r->stub);
+    }
+}
+static void cut_end(void) {   /* the cut fiber is inside no callback any more, and no function of its is out: it gives its groups up and is done */
+  pa_fiber *me = cur_fiber;
+  calls_end();
+  me->cut = 2; abandon_open();   /* (the joins may leave this fiber and come back to it) */
+  me->cut = 0; me->state = FB_DONE; me->cb_bound = NULL; cb_bound = NULL; pa_cb_pend = 0;
+  answer_left(); schedule_from(all_fibers);
   __builtin_unreachable();
 }
-static __attribute__((noinline)) void cut_check(void) {   /* where a suspended fiber resumes on the main thread: its end, if it is cut */
+static __attribute__((noinline)) void resumed(void) {   /* a suspended fiber runs again on the main thread: it comes out, if it is cut */
   pa_fiber *me = cur_fiber;
-  if (!me->cut || pa_cb_pend) return;
-  if (cb_bound) cb_hold(cb_bound, CB_CUT, NULL, NULL, 0, NULL);
+  if (me->cut != 1) return;
+  if (pa_cb_pend) { cut_pends(); return; }
+  if (cb_bound) { calls_end(); cb_hold(cb_bound, CB_CUT, NULL, NULL, 0, NULL); }
   cut_end();
 }
-static __attribute__((noinline)) void cut_mark(void) {   /* a cut fiber come home for a callback: it yields the pending value at once */
-  if (cur_fiber->cut && !pa_cb_pend) { cb_waiting.kind = CB_CUT; cb_waiting.f = NULL; pa_cb_pend = 1; }
+static __attribute__((noinline)) void cut_mark(void) { if (cur_fiber->cut == 1) cut_pends(); }   /* a cut fiber come home for a callback: it yields the pending value at once */
+/* (X297) the stack of a constituent, or of a served callback, has ended in an input of a session: its frames are gone, and the
+   failure is raised on that stack, from its top, as any failure of that fiber (it may stand in a clause inside a callback, and
+   what it leaves is waited for).  The user task's stack is not the place: a C function of the user task's may be out on it */
+static void constituent_failed(void) { stack_landing(); raise_failure(stack_failure()); }
+static void constituent_exhausted(void) {
+  pa_fiber *me = cur_fiber;
+  if (me == &root_fiber) return;
+  pa_gc_frame_top = NULL; pa_ds_top = pa_ds_base; void *top = me->stack + me->stack_size - 64;
+  if (pa_watching) (void)pa_x_frames_left(top, 0);
+  __asm__ volatile("movq %0, %%rsp\n\txorl %%ebp, %%ebp\n\tcall *%1\n\tud2" ::"a"(top), "c"((void (*)(void))constituent_failed) : "memory");
+  __builtin_unreachable();
 }
 /* the bridge of the C path: the stub's slot is in r10 */
 __asm__(".text\n\t.globl pa_cb_bridge\n\t.type pa_cb_bridge, @function\npa_cb_bridge:\n\t"
@@ -4116,7 +4255,8 @@ __asm__(".text\n\t.globl pa_cb_bridge\n\t.type pa_cb_bridge, @function\npa_cb_br
    with the frame chain and task path it had before the input (the host's data stack is the caller's to restore); tasks of the input still running on workers finish
    on their own (their results go to frames nobody reads) */
 void pa_x_session_reset(void *frame_top, int path_len) {
-  cb_answer_left(); cb_unrun_all = 0; served_alive = 0;   /* (the second review's F4: every served thread goes on; requests from here on wait for the next input) */
+  ender = NULL; cb_unrun_all = 0; served_alive = 0;   /* (the second review's F4: every served thread goes on; requests from here on wait for the next input) */
+  root_fiber.left = 0; root_fiber.interrupted = NULL;   /* (a callback failed while the user task or a constituent was interrupted) */
   for (pa_fiber *f = all_fibers, *nx; f; f = nx) {
     nx = f->next;
     if (f != &root_fiber) { unlink_fiber(f); f->state = FB_DONE; f->next = reap_list; reap_list = f; }

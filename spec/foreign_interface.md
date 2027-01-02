@@ -871,6 +871,7 @@ constituent. The constituent comes back to the main thread for the callback and 
 |---|---|
 | a failure | is a program failure (Foundation §8.8: nothing awaits that task) |
 | a jump out of it | is `F-scope` (the routine's environ is another task's) |
+| a jump to `fin`, a stop | is the program's, which ends as it does from any other place |
 
 While a durable trampoline lives, or a call holds one that is released, a program whose tasks are all blocked waits for a
 callback without a deadlock report (Foundation §4.3: an external event can unblock it).
@@ -889,7 +890,29 @@ A trampoline of a call whose call has returned meanwhile is the diagnostic of an
 A callback from a thread the runtime does not know that is switched away from, raised behind a `DOWN`, or whose call
 marked `BLOCKING` has come home, runs again at the main thread's next poll or wait.
 
+The same holds for a constituent of a parallel clause in the callback.
+
+A constituent of the program's at whose poll it was taken up goes on before any other of them.
+
 What the callback wrote is written out before its thread goes on.
+
+Where the call is left that a trampoline was made for, or an outcome waits for that call's return, its callbacks yield
+the pending value (§5.6, §12.6). A durable trampoline is served as before.
+
+#### Many calls at once
+
+However many calls wait, the program has its turn between them. A library whose threads call without a pause does not keep
+it from going on.
+
+#### A jump to `fin`
+
+A jump to `fin`, and a stop that revokes, leave the callbacks of such threads that were served before and have not ended,
+the one that jumps among them. The program that they are part of is no longer elaborated.
+
+They run no PA/68 code any more, and their threads get the pending values. So a postlude may wait for the threads.
+
+What such threads ask later of a routine of the program yields the pending value too, through a durable trampoline as
+through a call's. A durable trampoline whose routine stands in a module that is not yet revoked runs it.
 
 #### Sessions
 
@@ -1035,6 +1058,15 @@ The jump goes on (where it may wait at the next call out), or the failure or the
 Where several outcomes would wait, the first one does and the others are discarded, as for a parallel clause.
 
 §4.5 says what a failure and a jump are in a callback that a thread unknown to the runtime calls.
+
+#### Whichever thread calls
+
+While an outcome waits, any thread that calls a trampoline made for this call gets the pending value.
+
+A callback of the call that is under way for another thread is left: it runs no further, and its thread gets the pending
+value.
+
+A durable trampoline is served as before.
 
 ---
 
@@ -1444,6 +1476,16 @@ The tests for callbacks on threads of foreign code shall include
 - such a callback that halts at a `DOWN`, and one whose own call is marked `BLOCKING`, which go on at the next poll or
   wait;
 - a trampoline of a call that has returned while the request waited, which ends the process with the diagnostic.
+
+#### Such callbacks beside parallel clauses
+
+The tests for them shall also include
+
+- a constituent that computes until such a callback has come, and a parallel clause in the callback, one constituent of
+  which is in a call marked `BLOCKING`;
+- a jump that leaves a constituent whose function waits for such a thread, which is done when the function has returned;
+- a callback of the call that a jump leaves, halted at a `DOWN`: its thread gets the pending value;
+- threads that call without a pause, between which the program has its turn.
 
 #### Threads of calls marked `BLOCKING`, and output
 
@@ -1958,6 +2000,15 @@ there when it returns, and nothing can keep a frame after its routine.
 
 What the function wrote stands, its result is dropped, and the constituent does not go on. A function that never returns
 holds the jump for ever.
+
+#### While a jump waits
+
+- The constituents that it does not leave go on. So the text behind the label may come later than what they write.
+- Calls of durable trampolines by other threads are served, for the function may wait for such a thread.
+- The constituents that it leaves run no PA/68 code any more: every callback of the calls they are in yields its pending
+  value, whichever thread asks for it. One that is under way is left with them.
+
+A jump further out may leave the one that waits. The outer jump then waits for the function, and the inner one is given up.
 
 #### Failures and stops
 
@@ -2503,7 +2554,8 @@ An outcome that waits does so in the call's record.
 
 #### A constituent ended inside a callback
 
-A constituent that a sibling's jump ends while it is inside a callback runs again with its end pending:
+A constituent that a sibling's jump ends while it is inside a callback, or while its call has come home for one that has
+not begun, runs again with its end pending:
 
 1. it lands at its callbacks' boundaries;
 2. its C functions return;
@@ -2543,7 +2595,9 @@ both.
 #### When a poll looks
 
 Where requests wait, the user task's polls owe a look only while the main thread can serve (`cb_due`, set and cleared
-under the pool's lock on both sides). A poll switches to served callbacks only, never to another constituent.
+under the pool's lock on both sides).
+
+A poll switches to a served callback or a constituent below one, never to another constituent of the clause it stands in.
 
 A world of one thread collects only where a collection is due.
 

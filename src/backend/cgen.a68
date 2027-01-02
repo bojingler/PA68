@@ -1891,15 +1891,20 @@ DEF
         line ("  pa_cb_record *rec = pa_cb_current; pa_cb_bound b; b.kind = 1;");
         FOR k TO np DO IF kd (kid (m, k)) = mk_struct THEN STRING ts = cb_truths (kid (m, k), "a" + w (k)); IF ts /= "" THEN line (("  ", ts)) FI FI OD;
         line (("  int32_t e = pa_x_cb_enter(rec, &b);"));
-        # (the second review's F3) the record held while the request waits (a request is answered without running only in a session,
-          which runs native code: the answer is not asked here) #
-        line (("  if (e == 2) { struct pa_cbf", n, " f; f.rec = rec;", copy, " (void)pa_x_cb_ask(rec, pa_cbi", n, ", &f);", (is_void (rm) | " return;" | " return f.res;"), " }"));
+        # the pending value of the routine's result in the variable r: zeros for a structure, else the record's (D120) #
+        PROC pending = (STRING r) STRING: (kd (rm) = mk_struct | "memset(&" + r + ", 0, sizeof " + r + ");" | "memcpy(&" + r + ", rec->pending, sizeof " + r + ");");
+        # (the second review's F3) the record held while the request waits; (X297) one that is answered without running (a jump to fin
+          has left the callback, or the call whose trampoline it is has been left) yields the pending value #
+        line (("  if (e == 2) { struct pa_cbf", n, " f; f.rec = rec;", copy));
+        IF is_void (rm) THEN line (("    (void)pa_x_cb_ask(rec, pa_cbi", n, ", &f); return; }"))
+        ELSE line (("    if (!pa_x_cb_ask(rec, pa_cbi", n, ", &f)) ", pending ("f.res"), " return f.res; }"))
+        FI;
         IF is_void (rm) THEN
           line (("  if (e == 0", landing, ") { if (b.doom) pa_x_cb_doom(&b); ((void (*)(", types, "))rec->routine.fn)(", actuals, "); }"))
         ELSE
           line (("  ", rt, " res;"));
           line (("  if (e == 0", landing, ") { if (b.doom) pa_x_cb_doom(&b); res = ((", rt, " (*)(", types, "))rec->routine.fn)(", actuals, "); }"));
-          line (("  else ", (kd (rm) = mk_struct | "memset(&res, 0, sizeof res);" | "memcpy(&res, rec->pending, sizeof res);")));
+          line (("  else ", pending ("res")));
           clean ("res")
         FI;
         line ("  pa_x_cb_leave(&b);");

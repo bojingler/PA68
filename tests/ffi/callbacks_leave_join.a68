@@ -1,0 +1,26 @@
+COMMENT A constituent of a parallel clause waits for the units of its DPAR; a callback of another thread is served there.  Behind it
+  the constituent goes on that was interrupted, and no other one, which would jump out of the clause while the units still write
+  into the frame of the first (spec/foreign_interface.md 12.21).  So its text runs to the end before the jump.  With four workers or
+  more a wrong order was a fault in memory COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback";
+  PROC undurable = (FOREIGN f) VOID: NEST PA68 "release callback";
+  PROC (FOREIGN, INT, INT, INT) INT start = NEST C "ffitest_beside_start";
+  PROC INT join = NEST BLOCKING C "ffitest_beside_join";
+  PROC (INT) INT rest = NEST BLOCKING C "ffitest_beside_nap";
+  PURE PROC (INT) INT slow = NEST PURE C "ffitest_beside_nap";
+  PROC (INT) INT stack = NEST C "ffitest_beside_stack";
+  INT served := 0, sum := 0;
+  FOREIGN h = durable ((INT k) INT: (served +:= 1; k));
+  VOID (start (h, 1, 60000, 7));
+  BEGIN PAR (BEGIN VOID (rest (20000)); GOTO out END,
+             BEGIN STRUCT (INT a, b, c, d) q = DPAR (slow (1000), slow (200001), slow (200002), slow (200003)); sum := a OF q + b OF q + c OF q + d OF q END)
+    EXIT
+    out: print (("the sum: ", whole (sum, 0), newline))
+  END;
+  print (("written by somebody else: ", whole (stack (300), 0), newline));
+  print (("yielded: ", whole (join, 0), ", served: ", whole (served, 0), newline));
+  undurable (h)
+END

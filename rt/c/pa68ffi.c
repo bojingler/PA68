@@ -1749,6 +1749,7 @@ static void *req_take(req_queue *q) {   /* on the main thread: the oldest reques
 }
 int32_t pa_x_cb_request(void (*run)(void *), void *arg) { return req_post(&rq_compiled, run, arg); }
 void *pa_x_cb_request_take(void) { return req_take(&rq_compiled); }
+void *pa_x_cb_request_arg(void *req, void (*run)(void *)) { const pa_cb_request *r = (const pa_cb_request *)req; return r->run == run ? r->arg : NULL; }   /* (X297) what it hands to run */
 void pa_x_cb_request_run(void *req) { pa_cb_request *r = (pa_cb_request *)req; errno = r->err; r->run(r->arg); r->err = errno; }
 void pa_x_cb_request_answer(void *req) {   /* the request has run: its thread goes on (its request lives on that thread's stack) */
   pa_cb_request *r = (pa_cb_request *)req;

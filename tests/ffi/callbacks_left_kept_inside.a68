@@ -1,0 +1,14 @@
+COMMENT A constituent is inside a routine that a function called, whose text has given another function a routine to keep; a sibling jumps out of the
+  clause.  Both functions return, and the calls are over: the pointer kept is the trampoline of a call that has returned, whose diagnostic ends
+  the process (spec/foreign_interface.md 4.4).  The compiled engines COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC (Handler, INT, INT, INT) INT here = NEST BLOCKING C "ffitest_beside_here"; PROC (Handler, INT) INT keep_until = NEST BLOCKING C "ffitest_beside_keep_until";
+  PROC (INT) INT kept = NEST C "ffitest_call_kept"; PROC (INT, INT) INT set = NEST C "ffitest_beside_set"; SEMA in = LEVEL 0;
+  BEGIN PAR (VOID (here ((INT k) INT: BEGIN UP in; VOID (keep_until ((INT j) INT: BEGIN print (("not here", newline)); j END, 4)); print (("nor here", newline)); k END, 1, 0, 3)),
+             BEGIN DOWN in; VOID (set (4, 1)); GOTO out END)
+        EXIT out: print (("behind the jump", newline))
+  END;
+  VOID (kept (3)); print (("not behind the call", newline))
+END

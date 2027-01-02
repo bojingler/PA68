@@ -1,0 +1,8 @@
+the function had gone on: 1, ran: 0
+both had gone on: 2
+it had written: 1, and before the other went on: 1
+left with its call
+and with the call of the user task: 1
+its own function had returned: 1, its thread had 0
+it had written before the jump was done: 1, its thread had 0
+and before the outer jump: 1

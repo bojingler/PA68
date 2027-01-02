@@ -1,0 +1,37 @@
+COMMENT What a poll takes up, where a callback of another thread is halted (spec/foreign_interface.md 4.5, 12.21).  First: a constituent of
+  the callback's own clause is halted at a DOWN; the program raises it and then only polls.  Second: two such callbacks, one raises the
+  other's constituent.  Third: a constituent of the callback's clause jumps out of it when it is raised, while another is in
+  a function marked BLOCKING, and the program only polls.  The compiled engines: the reference engine cannot leave the C function
+  meanwhile (callbacks_trees_down_ref.a68) COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback";
+  PROC undurable = (FOREIGN f) VOID: NEST PA68 "release callback";
+  PROC (FOREIGN, INT, INT, INT) INT start = NEST C "ffitest_beside_start";
+  PROC INT join = NEST BLOCKING C "ffitest_beside_join";
+  PROC (INT) INT rest = NEST BLOCKING C "ffitest_beside_nap";
+  PROC put_line = (STRING s) VOID: print ((s, newline));
+  SEMA go = LEVEL 0, on = LEVEL 0; INT stage := 0;
+  FOREIGN a = durable ((INT k) INT: BEGIN PAR (BEGIN stage := 1; DOWN go; stage := 2 END, SKIP); stage := 3; 10 * k END);
+  VOID (start (a, 1, 0, 7));
+  WHILE stage = 0 DO SKIP OD;
+  put_line ("halted at " + whole (stage, 0)); UP go;
+  WHILE stage < 3 DO SKIP OD;
+  put_line ("stage: " + whole (stage, 0) + ", yielded: " + whole (join, 0));
+  stage := 0;
+  FOREIGN b = durable ((INT k) INT: BEGIN UP go; k END);
+  VOID (start (a, 1, 0, 8)); WHILE stage = 0 DO SKIP OD; VOID (start (b, 1, 0, 1));
+  WHILE stage < 3 DO SKIP OD;
+  put_line ("stage: " + whole (stage, 0) + ", yielded: " + whole (join, 0));
+  stage := 0;
+  FOREIGN c = durable ((INT k) INT:
+    BEGIN PAR (BEGIN stage := 1; VOID (rest (30000)); put_line ("not here") END, BEGIN DOWN on; GOTO out END); k
+      EXIT
+      out: stage := 4; 2 * k
+    END);
+  VOID (start (c, 1, 0, 9)); WHILE stage = 0 DO SKIP OD; UP on;
+  WHILE stage < 4 DO SKIP OD;
+  put_line ("stage: " + whole (stage, 0) + ", yielded: " + whole (join, 0));
+  undurable (a); undurable (b); undurable (c)
+END

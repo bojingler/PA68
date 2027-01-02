@@ -7,7 +7,7 @@ How C calls a routine of the program. What a program may do with it is in `spec/
 | Kind | Made by | Lives |
 |---|---|---|
 | for a call | a routine as an actual parameter of a C function | until that call returns |
-| durable | the routine `callback` of the prelude | until `release callback` |
+| durable | the intrinsic `callback`, which the program declares | until `release callback` |
 
 Both are a *trampoline*: a C function pointer that leads to a record, and so to the routine.
 
@@ -138,11 +138,32 @@ raised again where the main thread can.
 
 ### How it is run
 
-As a fiber of no clause, under the path `callback`. A jump out of it is `F-scope`. Its failure is the program's.
+As a fiber of no clause, under the path `callback`. A jump out of it is `F-scope`, but for one to `fin`. Its failure is
+the program's.
 
 - What it wrote is written out before the thread is answered.
-- If it was halted and can go on, the next poll looks at it. A poll switches to such fibers only.
+- If it was halted and can go on, the next poll looks at it.
 - A request that waits holds its record, so the record is not used again meanwhile.
+
+### Trees
+
+The user task with its constituents, at any depth, is a *tree*. So is every served callback with its constituents. Every
+fiber names the top of its tree.
+
+A poll, a join or an await takes up a fiber of another tree, and only of a callback's.
+
+The tree that is left there is *interrupted* at the running fiber. None of its other fibers runs before that one.
+
+For that fiber may stand at a join, its units writing into its frame. A sibling that ran might jump out of the clause.
+
+One routine, `may_run`, says for every place whether a fiber may run.
+
+### Whose turn it is
+
+Behind the end of a callback the program goes on, where any of its fibers can. A poll takes up the callback that has
+waited longest.
+
+So threads that call without a pause keep neither the program nor another callback from its turn.
 
 While a durable trampoline lives, a halted program is [no deadlock](tasks.md#when-none-can-run): another thread may
 still call.
@@ -155,13 +176,17 @@ deadlock, and no [row is lent](../ir/captures.md#when-somebody-may-write-meanwhi
 A thread that has read the stub and not yet its record cannot be seen. So once a durable trampoline has been made
 (`cb_durable_made`), a helper makes the user task's calls marked `BLOCKING` for good.
 
-### In a session
+### Answered without running
 
-An input that failed or stopped
+A request gets the pending value, and its routine does not run or runs no further,
 
-1. ends its constituents that are [inside a callback](#a-constituent-that-is-left-inside-a-callback);
-2. answers its open requests without running them, so that C gets the pending value. The same holds for requests that
-   come until its calls are back.
+- in an input of a session that failed or stopped, and until the calls of the input are back;
+- where a jump to `fin` has left the callback, the one that jumps among them;
+- behind such a jump, where it asks for a routine whose environ has ended;
+- where the call that its trampoline was made for has been left, or an outcome waits for that call's return (`call_left`).
+
+It is answered when nothing in its tree has [still to come out](tasks.md#what-is-left-and-has-to-come-out), because what C
+gave the callback may be lent on.
 
 ## Callbacks and parallel clauses
 
@@ -173,8 +198,8 @@ Which thread makes a call marked `BLOCKING` is in [Tasks](tasks.md#a-c-function-
 
 ### A constituent that is left inside a callback
 
-When a sibling jumps out of the clause, such a constituent is *cut*. It runs again where it was suspended, lands at its
-boundaries one by one, and ends behind its C functions' returns.
+When a sibling jumps out of the clause, such a constituent [comes out](tasks.md#what-is-left-and-has-to-come-out). It runs
+again where it was suspended, lands at its boundaries one by one, and ends behind its C functions' returns.
 
 The one that jumps waits for this.
 

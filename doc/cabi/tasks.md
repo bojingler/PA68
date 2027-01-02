@@ -236,6 +236,41 @@ halted at a `DOWN` outside every parallel clause.
 
 It ends the fibers it leaves, and resumes the one that owns the target's frame (`pa_x_jump`).
 
+#### What is left, and has to come out
+
+A fiber that is left runs no PA/68 code any more. But it cannot be ended where it stands
+
+- in a C function: out on a helper, come home for a callback, or halted in one;
+- at a join, or at a poll with a group begun: the units write into its frame.
+
+Such a fiber is *cut*. It runs again and comes out by itself: its callbacks yield their pending values, its functions
+return, it gives its groups up. The fibers of its own clause come out before it.
+
+#### Who waits for that
+
+| What leaves | Which fibers | Waits |
+|---|---|---|
+| a jump | the constituents below its target, and the callbacks that threads have asked of their calls | yes |
+| an input of a session that fails or stops | all others | yes |
+| a jump to `fin` | the callbacks served before | no |
+| a program that fails, stops or ends | all others | no: the process ends where it stands |
+
+Who waits does so as any constituent (`leave`): the others go on, and callbacks are served.
+
+A failure of an input is told when the C functions have returned that are inside a callback, and before those that are
+merely out.
+
+#### Whose tree goes on
+
+The tree of the fiber that leaves others is neither left nor ended (`goes_on`), whoever made the call that it came by. It
+is the tree of
+
+- the running fiber, until it is done;
+- the fiber in which the end of an input is told;
+- the fiber that elaborates the postludes, which is the program then, also where a callback jumped to `fin`.
+
+The thread of such a callback is answered all the same.
+
 ### A C function that waits
 
 A call marked `BLOCKING` in a constituent is made by a *helper* thread. `pa_x_block_begin` hands the fiber to the
@@ -243,7 +278,6 @@ helper, which goes on with it on the fiber's own stack and makes the call. `pa_x
 
 - The other constituents run meanwhile.
 - A constituent does not end while its function has not returned, because the function may write into what it was lent.
-  A jump out of the clause waits for it.
 
 #### Outside a parallel clause
 

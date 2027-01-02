@@ -872,7 +872,7 @@ A C function sees a row as a parameter (its elements, number and stride) or behi
 
 #### The Foundation's tests
 
-`doc/testlists.md`, with `doc/testlists/extensions.md`, is held to the tests and to the targets that run them by
+`doc/testlists.md`, with `doc/testlists/callbacks.md` and `doc/testlists/extensions.md`, is held to the tests and to the targets that run them by
 `make check-testlists`.
 
 The items no test can hold in PA/68, and where a test pins what differs from the Foundation's words, stand there as

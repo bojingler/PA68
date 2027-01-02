@@ -1,0 +1,12 @@
+served while the jump waited: 3
+the function had returned: 1, called back: 0
+the outer constituent had written 7
+in a callback: 2
+its thread has 70
+the outer jump: 3
+the jump of its sibling: 1
+asked of the call that is left: 0, it had returned: 1
+asked while the jump waits: 0, the call had returned: 1
+asked of the call around: 1
+the jump is done beside another function
+asked behind a jump that is given up: 0, the call had returned: 1

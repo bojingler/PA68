@@ -575,6 +575,10 @@ X215_R1_REF := tests/ffi/callbacks_par_fin_ref.a68
 X215_R2_ALL := tests/ffi/callbacks_own.a68 tests/ffi/lend_own_large.a68 tests/ffi/callbacks_files.a68 tests/ffi/callbacks_let_go.a68 tests/ffi/fail_let_go_deadlock.a68 tests/ffi/callbacks_write.a68 tests/ffi/callbacks_on_its_way.a68 tests/ffi/callbacks_on_its_way_call.a68 tests/ffi/callbacks_retire_queued.a68 tests/ffi/callbacks_served_turns.a68 tests/ffi/callbacks_served_blocking.a68 tests/ffi/callbacks_order_out.a68
 X215_R2_COMPILED := tests/ffi/callbacks_home.a68 tests/ffi/fail_let_go_halted.a68 tests/ffi/callbacks_served_down.a68 tests/ffi/callbacks_read_wait.a68
 X215_R2_REF := tests/ffi/callbacks_served_down_ref.a68 tests/ffi/callbacks_nest_ref.a68
+# (X297) callbacks of other threads beside parallel clauses: what a poll takes up, what a jump, a jump to fin and a stop wait for: the compiled engines
+X297_COMPILED := tests/ffi/callbacks_leave_halted.a68 tests/ffi/callbacks_trees_down.a68 tests/ffi/callbacks_leave_join.a68 tests/ffi/callbacks_leave_fin.a68 tests/ffi/callbacks_fin_inner.a68 tests/ffi/callbacks_fin_clause.a68 tests/ffi/callbacks_left_kept_inside.a68 tests/ffi/fail_callbacks_left_deadlock.a68 tests/ffi/callbacks_many_callers.a68
+X297_ALL := tests/ffi/callbacks_leave.a68 tests/ffi/callbacks_trees.a68 tests/ffi/callbacks_left_kept.a68 tests/ffi/callbacks_stop_inside.a68
+X297_WORKERS := tests/ffi/callbacks_home_join.a68 tests/ffi/callbacks_left_join.a68 tests/ffi/callbacks_fin_join.a68
 check-ffi: runtime $(S0)/pa68run $(S0)/pa68i $(FFI_LIBS)
 > $(CC) $(PA68_CFLAGS) tests/native/ffi_test.c $(RT)/pa68ffi.o -lm -ldl -lpthread -rdynamic -o $(RT)/ffi_test && $(RT)/ffi_test $(S0)/pa68link $(RT)/libpa68ffireserved.so
 # (X267) faults inside C functions, the program tests/ffi/faults/faults.a68: E-RT-2 with the call's place behind the program's output, and the end by the
@@ -652,6 +656,11 @@ check-ffi: runtime $(S0)/pa68run $(S0)/pa68i $(FFI_LIBS)
 > python3 tests/tools/run-check.py --engine $(S0)/pa68jrun --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own $(X215_R2_COMPILED) --jobs 2 --timeout 600
 > for e in pa68run pa68i; do python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own $(X215_R2_REF) --jobs 1 --timeout 600 || exit 1; done
 > for w in 4 128; do PA68_WORKERS=$$w python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own $(X215_R2_ALL) $(X215_R2_COMPILED) --jobs 2 --timeout 600 || exit 1; done
+# (X297) at one worker, four and 64; with the optimiser; and natively under the stress mode with what a collection frees poisoned
+> for e in pa68nrun pa68crun pa68jrun; do for w in 1 4 64; do PA68_WORKERS=$$w python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own $(X297_ALL) $(X297_COMPILED) --jobs 4 --timeout 300 || exit 1; done; done
+> for e in pa68nrun pa68crun pa68jrun; do for w in 4 64; do PA68_TASK_STACK=256K PA68_WORKERS=$$w python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own $(X297_WORKERS) --jobs 1 --timeout 300 || exit 1; done; done
+> for e in pa68nrun pa68crun; do PA68_WORKERS=4 python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS) --opt" --own $(X297_ALL) $(X297_COMPILED) --jobs 4 --timeout 300 || exit 1; done
+> for w in 1 4; do e=pa68nrun; PA68_GC=stress,poison PA68_WORKERS=$$w python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS) --opt" --own $(X297_ALL) $(X297_COMPILED) --jobs 4 --timeout 300 || exit 1; done
 > PA68_WORKERS=1 python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "$(FFI_FLAGS)" --max-collections 0 tests/ffi/callbacks_task_wait.a68
 # (X229) threads of a C library that call allocating routines back and end, beside workers that allocate: such a thread runs
 # no PA/68 code, so it takes no cache of the collector and leaves none behind; on the compiled engines at one worker, four and

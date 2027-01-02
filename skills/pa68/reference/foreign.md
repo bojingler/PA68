@@ -220,9 +220,9 @@ END
 ```
 
 A jump or a failure that would leave a callback through the C function's frames waits until the C function returns;
-meanwhile every callback of that call yields its pending value to C without running: zeros, or what the hole's pending
-part says (`NEST C "for_each" PENDING SHORTEN 1` for a C loop that stops on nonzero; `E-FFI-16` where it does not
-fit).
+meanwhile every callback of that call, whichever thread asks for it, yields its pending value to C without running:
+zeros, or what the hole's pending part says (`NEST C "for_each" PENDING SHORTEN 1` for a C loop that stops on nonzero;
+`E-FFI-16` where it does not fit).
 
 A callback that C keeps beyond the call (an event loop, a table of handlers) is a durable trampoline: the program
 declares the intrinsics for the signature, `callback` yields a `FOREIGN` handle that a C parameter of that type takes,

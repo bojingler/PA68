@@ -1,0 +1,23 @@
+COMMENT A callback gives a function a routine whose thread calls it; there a constituent jumps to fin while its sibling is in a function
+  (spec/foreign_interface.md 4.5).  What elaborates the postlude is the program from then on: a jump of the postlude's own leaves no part of it, though the call
+  it came by was left; and the threads are answered when the sibling's function has returned, not before.  The compiled engines COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODULE Ends =
+    DEF PROC (INT) INT nap = NEST BLOCKING C "ffitest_beside_nap"; PROC INT join = NEST BLOCKING C "ffitest_beside_join"; PROC (INT) INT get = NEST C "ffitest_beside_get"; SKIP
+    POSTLUDE print (("the postlude", newline));
+      BEGIN PAR (GOTO out, SKIP); print (("not here", newline)) EXIT out: print (("behind the first clause", newline)) END;
+      VOID (nap (60000));
+      BEGIN PAR (BEGIN VOID (nap (2000)); GOTO away END, DO VOID (nap (50)) OD); print (("not here", newline)) EXIT away: print (("behind the second clause", newline)) END;
+      VOID (join); print (((get (8) = 2 | "the function of the sibling came first" | "THE THREAD WAS ANSWERED TOO EARLY"), newline))
+    FED;
+  ACCESS Ends
+  BEGIN
+    MODE Handler = PROC (INT) INT;
+    PROC durable = (Handler h) FOREIGN: NEST PA68 "callback";
+    PROC (FOREIGN, INT, INT, INT) INT start = NEST C "ffitest_beside_start_saw"; PROC (Handler, INT, INT) INT on_thread = NEST BLOCKING C "ffitest_beside_on_thread"; PROC (INT, INT) INT rest = NEST BLOCKING C "ffitest_beside_rest_set";
+    PROC goes = (INT j) INT: BEGIN PAR (VOID (rest (30000, 9)), BEGIN VOID (rest (1000, 10)); print (("to fin", newline)); GOTO fin END); print (("not here", newline)); j END;
+    VOID (start (durable ((INT k) INT: on_thread (goes, 1, 0)), 1, 8, 9));
+    DO SKIP OD
+  END
+END

@@ -320,6 +320,7 @@ static const char *const pa_ffi_runtime_names[] = {
   "pa_x_cb_release",
   "pa_x_cb_request",
   "pa_x_cb_request_answer",
+  "pa_x_cb_request_arg",
   "pa_x_cb_request_hook",
   "pa_x_cb_request_run",
   "pa_x_cb_request_take",

@@ -1,0 +1,75 @@
+COMMENT A jump out of a parallel clause leaves constituents that are halted at a DOWN inside callbacks (spec/foreign_interface.md 5.6,
+  12.6, 12.21).  First: while the function of one of them goes on, another constituent that could run is not run any more.  Second:
+  the functions of two of them wait for each other, so both come out at once.  Third: one is halted in a clause of its own inside a
+  callback, whose other constituent is in a function that writes into a variable of the callback: the inner one comes out first, then
+  the callback's function goes on.  Fourth: the callback that is halted was asked for by a thread of the function's, which waits for it: it
+  is left with the call.  Fifth: so it is where the user task jumps out of another callback of the call.  Sixth: the callback is itself in
+  a call marked BLOCKING when it is left: that function returns first, then the thread gets the pending value.  Seventh: the
+  user task's call returns before a function that a callback of its is in; the jump waits for that one too, which writes into a variable.  Eighth:
+  so does a jump further out, for which the one that waited is given up.  The compiled engines: the reference engine cannot halt there COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PROC (PROC (INT) INT, INT, INT, INT, INT) INT here_then = NEST BLOCKING C "ffitest_beside_here_then";
+  PROC (PROC (INT) INT, INT, INT, INT) INT here_saw = NEST C "ffitest_beside_here_saw";
+  PROC (PROC (INT) INT, INT, INT) INT on_thread = NEST BLOCKING C "ffitest_beside_on_thread", both = NEST BLOCKING C "ffitest_beside_both";
+  PROC (PROC (INT) INT, INT, INT) INT on_thread_at = NEST BLOCKING C "ffitest_beside_on_thread_at";
+  PROC (INT, INT) INT set = NEST C "ffitest_beside_set", rest_set = NEST BLOCKING C "ffitest_beside_rest_set";
+  PROC (REF INT, INT) INT write_late = NEST BLOCKING C "ffitest_beside_write_late";
+  PROC (INT) INT rest = NEST BLOCKING C "ffitest_beside_nap";
+  PROC (INT) INT get = NEST C "ffitest_beside_get";
+  PROC put_line = (STRING s) VOID: print ((s, newline));
+  SEMA go = LEVEL 0; INT ran := 0;
+  BEGIN PAR (VOID (here_then ((INT k) INT: (DOWN go; k), 1, 3, 4, 200)),
+             BEGIN VOID (rest (20000)); GOTO out END,
+             BEGIN VOID (rest (40000)); ran := 1; put_line ("a constituent runs that was left") END)
+    EXIT
+    out: put_line ("the function had gone on: " + whole (get (3), 0) + ", ran: " + whole (ran, 0))
+  END;
+  BEGIN PAR (VOID (here_then ((INT k) INT: (DOWN go; k), 1, 5, 6, 60000)),
+             VOID (here_then ((INT k) INT: (DOWN go; k), 1, 6, 5, 60000)),
+             BEGIN VOID (rest (40000)); GOTO out END)
+    EXIT
+    out: put_line ("both had gone on: " + whole (get (5) + get (6), 0))
+  END;
+  BEGIN PAR (VOID (here_saw ((INT k) INT: BEGIN INT mine := k; PAR (VOID (write_late (mine, 60000)), DOWN go); mine END, 1, 8, 7)),
+             BEGIN VOID (rest (20000)); GOTO out END)
+    EXIT
+    out: put_line ("it had written: " + whole (get (7), 0) + ", and before the other went on: " + whole (get (8) - 1, 0))
+  END;
+  BEGIN PAR (VOID (on_thread ((INT k) INT: BEGIN VOID (set (9, 1)); DOWN go; put_line ("not here"); k END, 1, 0)),
+             BEGIN WHILE get (9) = 0 DO VOID (rest (1000)) OD; GOTO out END)
+    EXIT
+    out: put_line ("left with its call")
+  END;
+  BEGIN VOID (both ((INT k) INT: BEGIN IF k = 1 THEN GOTO out FI; VOID (set (12, 1)); DOWN go; put_line ("not here"); k END, 10, 12))
+    EXIT
+    out: put_line ("and with the call of the user task: " + whole (get (11), 0))
+  END;
+  VOID (set (14, 1));
+  BEGIN PAR (VOID (on_thread_at ((INT k) INT: BEGIN VOID (set (13, 1)); VOID (rest_set (60000, 2)); put_line ("not here"); k END, 1, 14)),
+             BEGIN WHILE get (13) = 0 DO VOID (rest (1000)) OD; GOTO out END)
+    EXIT
+    out: put_line ("its own function had returned: " + whole (get (2), 0) + ", its thread had " + whole (get (15) - 1, 0))
+  END;
+  VOID (set (7, 0));
+  BEGIN PROC (PROC (INT) INT, INT) INT early_both = NEST BLOCKING C "ffitest_beside_early_both"; PROC INT join = NEST BLOCKING C "ffitest_beside_join";
+        BEGIN INT mine := 0;
+              VOID (early_both ((INT k) INT: BEGIN IF k = 1 THEN GOTO out FI; VOID (set (4, 1)); VOID (write_late (mine, 100000)); put_line ("not here"); k END, 4))
+        END
+    EXIT
+    out: put_line ("it had written before the jump was done: " + whole (get (7), 0) + ", its thread had " + whole (join, 0))
+  END;
+  VOID (set (7, 0)); VOID (set (3, 0));
+  BEGIN PROC (PROC (INT) INT, INT, INT) INT early = NEST BLOCKING C "ffitest_beside_early"; INT mine := 0;
+        PROC began = VOID: WHILE get (3) = 0 DO VOID (rest (1000)) OD;
+        PAR (BEGIN PAR (VOID (early ((INT k) INT: BEGIN VOID (set (3, 1)); VOID (write_late (mine, 200000)); put_line ("not here"); k END, 1, 30000)),
+                        BEGIN began; GOTO in END)
+               EXIT
+               in: put_line ("not here")
+             END,
+             BEGIN began; VOID (rest (60000)); GOTO out END)
+    EXIT
+    out: put_line ("and before the outer jump: " + whole (get (7), 0))
+  END;
+  UP go; DOWN go
+END

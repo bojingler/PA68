@@ -1,0 +1,16 @@
+COMMENT What a jump has left is no part of the program any more: a callback, one constituent of which is halted at a DOWN and another in a
+  function, was left with its call, and then the program is halted at the same semaphore.  That deadlock is its own, and names its constituent alone (spec/foreign_interface.md 5.6).  The compiled
+  engines: the reference engine cannot halt there COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PROC (PROC (INT) INT, INT, INT) INT on_thread = NEST BLOCKING C "ffitest_beside_on_thread";
+  PROC (INT, INT) INT set = NEST C "ffitest_beside_set"; PROC (INT) INT get = NEST C "ffitest_beside_get";
+  PROC (INT) INT rest = NEST BLOCKING C "ffitest_beside_nap";
+  SEMA go = LEVEL 0;
+  BEGIN PAR (VOID (on_thread ((INT k) INT: BEGIN VOID (set (1, 1)); PAR (DOWN go, VOID (rest (20000))); k END, 1, 0)), BEGIN WHILE get (1) = 0 DO VOID (rest (1000)) OD; GOTO out END)
+    EXIT
+    out: print (("left", newline))
+  END;
+  PAR (DOWN go, SKIP);
+  print (("not here", newline))
+END

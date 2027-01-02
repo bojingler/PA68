@@ -119,3 +119,4 @@ interface, vector storage and diagnostics.
 | What are the engines compared with? | [validation/oracles.md](validation/oracles.md) |
 | Which tests hold the Foundation's test lists? | [testlists.md](testlists.md) |
 | Which hold those of the extensions' words, modes and clauses? | [testlists/extensions.md](testlists/extensions.md) |
+| Which hold those of the callbacks? | [testlists/callbacks.md](testlists/callbacks.md) |

@@ -1,0 +1,100 @@
+COMMENT What a jump out of a parallel clause waits for, and what goes on meanwhile (spec/foreign_interface.md 4.5, 5.6, 12.6).
+  First: a constituent is in a function marked BLOCKING whose thread calls a durable trampoline; the jump of its sibling is done
+  when the function has returned, so the calls are served meanwhile.  Second: the function has called back on its own thread, and
+  the constituent waits for its turn when the sibling jumps: no routine is called any more, and the function has gone on to
+  its end.  Third: the jump leaves an inner clause, and the function waits for what a constituent of the outer one does.  Fourth:
+  the first once more, inside a callback, while the program only polls.  Fifth: two jumps at once, the outer one of which
+  leaves the constituent that waits with the inner one.  Sixth: the callback has jumped itself, which waits for the function's
+  return, when the sibling's jump leaves the constituent: its own jump is given up.  Seventh: a thread calls the trampoline that was made
+  for the very call that is left: the pending value, no routine.  Eighth: so it is while a jump of the user task's waits for that call's
+  return.  Ninth: a jump that is given up for one further out leaves its call left.  Tenth: a jump that waits for an inner call leaves the
+  outer one alone, in whose callback its label stands: a thread's call of that one's trampoline runs the routine.  Eleventh: a jump does not wait
+  for the function of a constituent that it does not leave, which waits for what comes behind the label.  Every engine COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback";
+  PROC undurable = (FOREIGN f) VOID: NEST PA68 "release callback";
+  PROC (FOREIGN, INT, INT, INT) INT start = NEST C "ffitest_beside_start";
+  PROC INT join = NEST BLOCKING C "ffitest_beside_join";
+  PROC (FOREIGN, INT, INT) INT on_thread = NEST BLOCKING C "ffitest_beside_on_thread";
+  PROC (Handler, INT, INT) INT on_thread_at = NEST BLOCKING C "ffitest_beside_on_thread_at", both = NEST BLOCKING C "ffitest_beside_both";
+  PROC (Handler, INT, INT, INT) INT here = NEST BLOCKING C "ffitest_beside_here";
+  PROC (Handler, INT, INT, INT, INT) INT here_then = NEST BLOCKING C "ffitest_beside_here_then";
+  PROC (INT) INT nap = NEST C "ffitest_beside_nap";
+  PROC (INT) INT rest = NEST BLOCKING C "ffitest_beside_nap";
+  PROC (INT, INT) INT set = NEST C "ffitest_beside_set";
+  PROC (INT) INT get = NEST C "ffitest_beside_get";
+  PROC (INT, INT) INT until = NEST BLOCKING C "ffitest_beside_until";
+  PROC put_line = (STRING s) VOID: print ((s, newline));
+  INT served := 0;
+  PROC count = (INT k) INT: (served +:= 1; k);
+  FOREIGN c = durable (count);
+  BEGIN PAR (VOID (on_thread (c, 3, 20000)), BEGIN VOID (rest (1000)); GOTO out END); put_line ("not here")
+    EXIT
+    out: put_line ("served while the jump waited: " + whole (served, 0))
+  END;
+  served := 0;
+  BEGIN PAR (VOID (here (count, 5, 20000, 9)), BEGIN VOID (nap (100000)); GOTO out END); put_line ("not here")
+    EXIT
+    out: put_line ("the function had returned: " + whole (get (9), 0) + ", called back: " + whole (served, 0))
+  END;
+  PAR (BEGIN PAR (BEGIN VOID (until (1, 60000)); put_line ("not here") END, BEGIN VOID (rest (20000)); GOTO out END); put_line ("not here")
+         EXIT
+         out: put_line ("the outer constituent had written " + whole (get (2), 0))
+       END,
+       BEGIN VOID (rest (60000)); VOID (set (2, 7)); VOID (set (1, 1)) END);
+  served := 0; INT stage := 0;
+  FOREIGN h = durable ((INT k) INT:
+    BEGIN BEGIN PAR (VOID (on_thread (c, 2, 10000)), BEGIN VOID (rest (1000)); GOTO out END); stage := 9
+            EXIT
+            out: stage := served
+          END;
+          10 * k
+    END);
+  VOID (start (h, 1, 0, 7));
+  WHILE stage = 0 DO SKIP OD;
+  put_line ("in a callback: " + whole (stage, 0));
+  put_line ("its thread has " + whole (join, 0));
+  undurable (h);
+  served := 0;
+  BEGIN PAR (BEGIN PAR (VOID (on_thread (c, 3, 20000)), BEGIN VOID (rest (1000)); GOTO in END); put_line ("not here")
+               EXIT
+               in: put_line ("not here either")
+             END,
+             BEGIN VOID (rest (15000)); GOTO out END);
+    put_line ("not here")
+    EXIT
+    out: put_line ("the outer jump: " + whole (served, 0))
+  END;
+  PAR (BEGIN PAR (BEGIN VOID (here_then ((INT k) INT: BEGIN GOTO mine; k END, 1, 3, 4, 60000)); put_line ("not here") EXIT mine: put_line ("its own jump went on") END,
+                  BEGIN VOID (until (3, 60000)); GOTO out END)
+         EXIT
+         out: put_line ("the jump of its sibling: " + whole (get (4), 0))
+       END,
+       BEGIN VOID (until (3, 60000)); VOID (rest (300000)); VOID (set (4, 1)) END);
+  undurable (c); served := 0;
+  BEGIN PAR (VOID (on_thread_at (count, 3, 10)), BEGIN VOID (set (10, 1)); GOTO out END)
+    EXIT
+    out: put_line ("asked of the call that is left: " + whole (served, 0) + ", it had returned: " + whole (get (11), 0))
+  END;
+  BEGIN VOID (both ((INT k) INT: BEGIN IF k = 1 THEN GOTO out FI; served +:= 1; k END, 12, -1))
+    EXIT
+    out: put_line ("asked while the jump waits: " + whole (served, 0) + ", the call had returned: " + whole (get (13), 0))
+  END;
+  VOID (both ((INT k) INT:
+    IF k = 2 THEN served +:= 1; k
+    ELSE BEGIN VOID (here ((INT j) INT: BEGIN VOID (set (5, 1)); GOTO in; j END, 1, 150000, 6)) EXIT in: put_line ("asked of the call around: " + whole (served, 0)) END;
+         k
+    FI, 5, -1));
+  PAR (BEGIN PAR (VOID (rest (20000)), GOTO in) EXIT in: VOID (set (7, 1)) END,
+       BEGIN VOID (until (7, 600000)); put_line ("the jump is done beside another function") END);
+  served := 0;
+  PAR (BEGIN PAR (VOID (on_thread_at (count, 3, 14)), GOTO in); put_line ("not here")
+         EXIT
+         in: put_line ("not here either")
+       END,
+       BEGIN VOID (rest (20000)); VOID (set (14, 1)); GOTO out END)
+  EXIT
+  out: put_line ("asked behind a jump that is given up: " + whole (served, 0) + ", the call had returned: " + whole (get (15), 0))
+END

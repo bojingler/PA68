@@ -1220,3 +1220,100 @@ int64_t ffitest_home_and_thread(int64_t (*f)(int64_t), int64_t x) {
   pthread_t t; ffitest_home_f = f; ffitest_home_got = 0; if (pthread_create(&t, NULL, ffitest_home_body, NULL) != 0) return -1;
   int64_t r = f(x); pthread_join(t, NULL); return r + ffitest_home_got;
 }
+
+#include <errno.h>
+#include <sys/syscall.h>
+#include <sys/wait.h>
+/* (X297) threads of the library that call a routine of the program's so many times, some microseconds before each call; flags that a routine, a function and the
+   program set and wait for (ms milliseconds at most: 1 where it came); a function that waits for such a thread; functions that call the routine on the calling thread, and
+   go on afterwards: until a flag has come, or setting one; one that writes late into what it was lent; one that writes a line before it returns; one that returns while its thread's call is under way; one whose thread calls when a flag has come, and that notes 1 and what the last call yielded;
+   one that calls the routine itself and on a thread, itself first (w below 0) or when flag w has come; and one with 64 KiB of the stack, how many of whose words somebody else has written meanwhile */
+typedef struct { int64_t (*f)(int64_t); int64_t calls, gap, first, sum; } ffitest_beside;
+static ffitest_beside ffitest_besides[8]; static pthread_t ffitest_beside_th[8]; static int ffitest_nbeside; static _Atomic int64_t ffitest_flag[16];
+static void ffitest_beside_rest(int64_t us) { if (us > 0) { struct timespec t = { us / 1000000, us % 1000000 * 1000 }; while (nanosleep(&t, &t) != 0 && errno == EINTR) { } } }
+static void *ffitest_beside_body(void *p) {
+  ffitest_beside *s = p; for (int64_t k = 0; k < s->calls; k++) { ffitest_beside_rest(s->gap); s->sum += s->f(s->first + k); }
+  return NULL;
+}
+int64_t ffitest_beside_start(int64_t (*f)(int64_t), int64_t calls, int64_t gap, int64_t first) {
+  if (ffitest_nbeside == 8) return -1;
+  ffitest_besides[ffitest_nbeside] = (ffitest_beside){ f, calls, gap, first, 0 };
+  return pthread_create(&ffitest_beside_th[ffitest_nbeside], NULL, ffitest_beside_body, &ffitest_besides[ffitest_nbeside]) == 0 ? ffitest_nbeside++ : -1;
+}
+static void *ffitest_beside_says_body(void *p) { static const char t[] = "C goes on\n"; ffitest_beside *s = p; (void)ffitest_beside_body(p); if (write(1, t, sizeof t - 1) < 0) s->sum = -1; return NULL; }
+int64_t ffitest_beside_says(int64_t (*f)(int64_t), int64_t x, int64_t us) {   /* as start with one call; its thread writes a line behind it */
+  if (ffitest_nbeside == 8) return -1;
+  ffitest_besides[ffitest_nbeside] = (ffitest_beside){ f, 1, us, x, 0 };
+  return pthread_create(&ffitest_beside_th[ffitest_nbeside], NULL, ffitest_beside_says_body, &ffitest_besides[ffitest_nbeside]) == 0 ? ffitest_nbeside++ : -1;
+}
+int64_t ffitest_beside_join(void) { int64_t s = 0; for (int k = 0; k < ffitest_nbeside; k++) { pthread_join(ffitest_beside_th[k], NULL); s += ffitest_besides[k].sum; } ffitest_nbeside = 0; return s; }
+int64_t ffitest_beside_on_thread(int64_t (*f)(int64_t), int64_t calls, int64_t gap) {
+  ffitest_beside s = { f, calls, gap, 1, 0 }; pthread_t t; if (pthread_create(&t, NULL, ffitest_beside_body, &s) != 0) return -1;
+  pthread_join(t, NULL); return s.sum;
+}
+int64_t ffitest_beside_early(int64_t (*f)(int64_t), int64_t x, int64_t us) { int64_t k = ffitest_beside_start(f, 1, 0, x); ffitest_beside_rest(us); return k; }   /* (it returns while its thread's call may still be under way) */
+int64_t ffitest_beside_nap(int64_t us) { ffitest_beside_rest(us); return us; }
+int64_t ffitest_beside_set(int64_t k, int64_t v) { atomic_store(&ffitest_flag[k], v); return v; }
+int64_t ffitest_beside_get(int64_t k) { return atomic_load(&ffitest_flag[k]); }
+int64_t ffitest_beside_until(int64_t k, int64_t ms) { for (int64_t i = 0; i < 10 * ms && atomic_load(&ffitest_flag[k]) == 0; i++) ffitest_beside_rest(100); return atomic_load(&ffitest_flag[k]) != 0; }
+int64_t ffitest_beside_until_elsewhere(int64_t k, int64_t ms) { if (syscall(SYS_gettid) == getpid()) { ffitest_beside_rest(50000); return 1; } return ffitest_beside_until(k, ms); }   /* (on the program's own thread, which has to serve, it waits for nothing) */
+static void *ffitest_beside_forks_body(void *p) {
+  ffitest_beside *s = p; int st = -1; pid_t c = fork();
+  if (c == 0) { (void)s->f(1); _exit(5); }
+  waitpid(c, &st, 0); s->sum = st; return NULL;
+}
+int64_t ffitest_beside_thread_forks(int64_t (*f)(int64_t)) {   /* its thread forks, the child calls the routine; what wait says of the child */
+  ffitest_beside s = { f, 1, 0, 1, 0 }; pthread_t t; if (pthread_create(&t, NULL, ffitest_beside_forks_body, &s) != 0) return -1;
+  pthread_join(t, NULL); return s.sum;
+}
+int64_t ffitest_beside_elsewhere(void) { return syscall(SYS_gettid) != getpid(); }
+int64_t ffitest_beside_unit(int64_t us, int64_t k) {   /* flags k and k + 1 count those that have begun and ended */
+  atomic_fetch_add(&ffitest_flag[k], 1); ffitest_beside_rest(ffitest_beside_elsewhere() ? us : 20000); return atomic_fetch_add(&ffitest_flag[k + 1], 1);
+}
+int64_t ffitest_beside_here(int64_t (*f)(int64_t), int64_t x, int64_t us, int64_t k) { ffitest_beside_rest(us); int64_t r = f(x); ffitest_beside_rest(us); atomic_store(&ffitest_flag[k], 1); return r; }
+int64_t ffitest_beside_here_then(int64_t (*f)(int64_t), int64_t x, int64_t k, int64_t w, int64_t ms) { (void)f(x); atomic_store(&ffitest_flag[k], 1); return ffitest_beside_until(w, ms); }
+int64_t ffitest_beside_here_saw(int64_t (*f)(int64_t), int64_t x, int64_t k, int64_t w) { int64_t r = f(x); atomic_store(&ffitest_flag[k], 1 + (atomic_load(&ffitest_flag[w]) != 0)); return r; }
+int64_t ffitest_beside_rest_set(int64_t us, int64_t k) { ffitest_beside_rest(us); atomic_store(&ffitest_flag[k], 1); return us; }
+typedef struct { int64_t (*f)(int64_t); int64_t calls, k, first, last; } ffitest_beside_later;
+static void *ffitest_beside_later_body(void *p) { ffitest_beside_later *s = p; if (s->k >= 0) { ffitest_beside_until(s->k, 60000); ffitest_beside_rest(50000); } for (int64_t c = 0; c < s->calls; c++) s->last = s->f(s->first + c); return NULL; }
+int64_t ffitest_beside_on_thread_at(int64_t (*f)(int64_t), int64_t calls, int64_t k) {
+  ffitest_beside_later s = { f, calls, k, 1, 0 }; pthread_t t; if (pthread_create(&t, NULL, ffitest_beside_later_body, &s) != 0) return -1;
+  pthread_join(t, NULL); atomic_store(&ffitest_flag[k + 1], 1 + s.last); return calls;
+}
+int64_t ffitest_beside_both(int64_t (*f)(int64_t), int64_t k, int64_t w) {
+  ffitest_beside_later s = { f, 1, w < 0 ? k : -1, 2, 0 }; pthread_t t; if (pthread_create(&t, NULL, ffitest_beside_later_body, &s) != 0) return -1;
+  if (w >= 0) ffitest_beside_until(w, 60000);
+  (void)f(1); atomic_store(&ffitest_flag[k], 1); pthread_join(t, NULL); atomic_store(&ffitest_flag[k + 1], 1 + s.last); return k;
+}
+int64_t ffitest_beside_early_both(int64_t (*f)(int64_t), int64_t w) { int64_t k = ffitest_beside_start(f, 1, 0, 2); ffitest_beside_until(w, 60000); (void)f(1); return k; }
+int64_t ffitest_beside_write_late(int64_t *p, int64_t us) { ffitest_beside_rest(us); *p = 99; atomic_store(&ffitest_flag[7], 1); return us; }
+int64_t ffitest_beside_say_late(int64_t us) { static const char t[] = "the function returns\n"; ffitest_beside_rest(us); return write(2, t, sizeof t - 1); }
+int64_t ffitest_beside_stack(int64_t ms) {
+  volatile int64_t a[8192]; for (int i = 0; i < 8192; i++) a[i] = 0x5a5a000000000000 + i;
+  ffitest_beside_rest(1000 * ms); int64_t n = 0; for (int i = 0; i < 8192; i++) n += a[i] != 0x5a5a000000000000 + i;
+  return n;
+}
+int64_t ffitest_beside_keep(int64_t (*f)(int64_t), int64_t us) { ffitest_keep(f); ffitest_beside_rest(us); return us; }   /* it keeps the pointer that it was given for one call */
+int64_t ffitest_beside_keep_until(int64_t (*f)(int64_t), int64_t k) { ffitest_keep(f); ffitest_beside_until(k, 60000); return k; }   /* the same, until flag k is set */
+int64_t ffitest_beside_start_both(int64_t (*f)(int64_t), int64_t (*g)(int64_t)) { int64_t k = ffitest_beside_start(f, 1, 0, 7); ffitest_beside_rest(40000); (void)ffitest_beside_start(g, 1, 0, 8); ffitest_beside_rest(40000); return k; }
+int64_t ffitest_beside_two(int64_t (*f)(int64_t), int64_t (*g)(int64_t), int64_t x) { (void)f(x); return g(x + 1); }   /* f, and then g on the same thread: what g yields */
+/* one call on a thread, us microseconds later; behind it the thread says how many bytes the file NAME has */
+typedef struct { int64_t (*f)(int64_t); const char *name; int64_t x, us; } ffitest_beside_file;
+static void *ffitest_beside_sees_body(void *p) {
+  static char text[96]; ffitest_beside_file *s = p; ffitest_beside_rest(s->us); (void)s->f(s->x);
+  FILE *file = fopen(s->name, "r"); long size = -1; if (file) { if (fseek(file, 0, SEEK_END) == 0) size = ftell(file); fclose(file); }
+  int l = snprintf(text, sizeof text, "the thread sees %ld bytes\n", size); if (write(1, text, (size_t)l) < 0) { }
+  return NULL;
+}
+int64_t ffitest_beside_sees(const char *name, int64_t (*f)(int64_t), int64_t x, int64_t us) {
+  static ffitest_beside_file s; s = (ffitest_beside_file){ f, strdup(name), x, us };   /* (the name is lent for this call alone) */
+  ffitest_besides[ffitest_nbeside] = (ffitest_beside){ f, 0, 0, 0, 0 };
+  return pthread_create(&ffitest_beside_th[ffitest_nbeside], NULL, ffitest_beside_sees_body, &s) == 0 ? ffitest_nbeside++ : -1;
+}
+/* as start with one call; behind it flag k says whether flag w was up when the call returned (2), or not (1) */
+static struct { int64_t (*f)(int64_t); int64_t x, k, w; } ffitest_saw;
+static void *ffitest_beside_saw_body(void *p) { (void)p; (void)ffitest_saw.f(ffitest_saw.x); atomic_store(&ffitest_flag[ffitest_saw.k], 1 + (atomic_load(&ffitest_flag[ffitest_saw.w]) != 0)); return NULL; }
+int64_t ffitest_beside_start_saw(int64_t (*f)(int64_t), int64_t x, int64_t k, int64_t w) {
+  ffitest_saw.f = f; ffitest_saw.x = x; ffitest_saw.k = k; ffitest_saw.w = w; ffitest_besides[ffitest_nbeside] = (ffitest_beside){ f, 0, 0, 0, 0 };
+  return pthread_create(&ffitest_beside_th[ffitest_nbeside], NULL, ffitest_beside_saw_body, NULL) == 0 ? ffitest_nbeside++ : -1;
+}

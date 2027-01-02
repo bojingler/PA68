@@ -1,0 +1,1 @@
+fail_callbacks_left_deadlock.a68:14:8: error F-deadlock: every constituent of the parallel clause is halted at DOWN (main/PAR@fail_callbacks_left_deadlock.a68:14:8[1] at fail_callbacks_left_deadlock.a68:14:8) in task main

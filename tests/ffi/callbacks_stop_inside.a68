@@ -1,0 +1,11 @@
+COMMENT A stop ends the program at once, also while a constituent is halted inside a callback of a function that would not
+  return by itself (spec/foreign_interface.md 5.4, 12.6): on the interactive engine too, for which a program is the last entry of the process.
+  Every engine COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PROC (PROC (INT) INT, INT, INT, INT, INT) INT here_then = NEST BLOCKING C "ffitest_beside_here_then";
+  PROC (INT) INT rest = NEST BLOCKING C "ffitest_beside_nap";
+  SEMA go = LEVEL 0;
+  PAR (VOID (here_then ((INT k) INT: (DOWN go; k), 1, 5, 6, 600000)),
+       BEGIN VOID (rest (40000)); print (("stop", newline)); stop END)
+END

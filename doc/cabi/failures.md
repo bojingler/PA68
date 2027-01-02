@@ -103,6 +103,9 @@ The whole program ends (`pa68_sys_exit_now`):
 
 For a constituent it reads `the stack of a parallel constituent is exhausted`.
 
+In an input of a session the failure of a constituent or a callback is raised on its own stack, from the top. On the
+user task's stack a C function may be out.
+
 ### The runtime's room
 
 The last part of every stack is the runtime's (`STACK_ROOM`). A poll, an `AWAIT`, the beginning of a group or of a

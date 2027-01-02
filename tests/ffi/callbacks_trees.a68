@@ -1,0 +1,53 @@
+COMMENT What a poll takes up (spec/foreign_interface.md 4.5, 12.21).  First: a constituent of a parallel clause computes until callbacks of
+  another thread have come.  Second: a callback has a parallel clause of its own, a constituent of which is in a function marked
+  BLOCKING, while the program only polls: the callback's clause goes on when that function has returned.  Third: the same, and the
+  program is halted at a DOWN which the callback raises at its end.  Fourth: a poll takes up no constituent of the same clause, although
+  its function has returned: they take turns at a DOWN and at their ends.  Fifth: nor does a poll of a callback take up the program,
+  which goes on when the callback has come to its end.  Sixth: two callbacks poll until a third has come, which has its
+  turn between them.  Every engine COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback";
+  PROC undurable = (FOREIGN f) VOID: NEST PA68 "release callback";
+  PROC (FOREIGN, INT, INT, INT) INT start = NEST C "ffitest_beside_start";
+  PROC INT join = NEST BLOCKING C "ffitest_beside_join";
+  PROC (INT) INT rest = NEST BLOCKING C "ffitest_beside_nap";
+  PROC put_line = (STRING s) VOID: print ((s, newline));
+  INT stage := 0;
+  FOREIGN a = durable ((INT k) INT: (stage +:= 1; 10 * k));
+  VOID (start (a, 3, 1000, 7));
+  PAR (WHILE stage < 3 DO SKIP OD, SKIP);
+  put_line ("come: " + whole (stage, 0) + ", yielded: " + whole (join, 0));
+  stage := 0; SEMA go = LEVEL 0;
+  FOREIGN b = durable ((INT k) INT: BEGIN PAR (BEGIN stage := 1; VOID (rest (20000)); stage := 2 END, SKIP); stage := 3; UP go; k END);
+  VOID (start (b, 1, 0, 5));
+  WHILE stage < 3 DO SKIP OD;
+  put_line ("stage: " + whole (stage, 0) + ", yielded: " + whole (join, 0));
+  DOWN go; stage := 0;
+  VOID (start (b, 1, 0, 6));
+  DOWN go;
+  put_line ("stage: " + whole (stage, 0) + ", yielded: " + whole (join, 0));
+  PROC (INT, INT) INT rest_set = NEST BLOCKING C "ffitest_beside_rest_set";
+  PROC (INT) INT get = NEST C "ffitest_beside_get", nap = NEST C "ffitest_beside_nap";
+  PROC polls_until = (INT k) VOID: BEGIN WHILE get (k) = 0 DO SKIP OD; VOID (nap (30000)); FOR i TO 20000 DO SKIP OD END;
+  stage := 0;
+  FOREIGN c = durable ((INT k) INT:
+    BEGIN PAR (BEGIN VOID (rest_set (10000, 1)); put_line ("the one that came home") END, BEGIN polls_until (1); put_line ("the one that computes") END);
+          stage := 1; k
+    END);
+  VOID (start (c, 1, 0, 1));
+  WHILE stage = 0 DO SKIP OD;
+  VOID (join);
+  FOREIGN e = durable ((INT k) INT: (stage := k; k));
+  stage := 0;
+  FOREIGN d = durable ((INT k) INT: BEGIN stage := 1; FOR i TO 50000 DO SKIP OD; stage := 2; k END);
+  VOID (start (d, 1, 0, 1));
+  WHILE stage = 0 DO SKIP OD;
+  put_line ("the callback had come to its end: " + whole (stage, 0));
+  VOID (join);
+  FOREIGN f = durable ((INT k) INT: BEGIN WHILE stage /= 3 DO SKIP OD; k END);
+  VOID (start (e, 1, 50000, 3)); VOID (start (f, 1, 0, 4)); VOID (start (f, 1, 0, 5));
+  put_line ("all three: " + whole (join, 0));
+  undurable (a); undurable (b); undurable (c); undurable (d); undurable (e); undurable (f)
+END

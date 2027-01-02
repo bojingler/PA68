@@ -1,0 +1,18 @@
+COMMENT Eight threads call again and again without a pause, and each call computes for a while: a call waits whenever one has been served.  The
+  program has its turn between them all the same, and ends (spec/foreign_interface.md 4.5).  So has a callback that computes longer than
+  they do, while the program is halted at a DOWN which it raises at its end.  Every engine COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback";
+  PROC (FOREIGN, INT, INT, INT) INT start = NEST C "ffitest_beside_start";
+  INT served := 0;
+  SEMA go = LEVEL 0; BOOL began := FALSE;
+  FOREIGN g = durable ((INT k) INT: BEGIN began := TRUE; FOR j TO 60000 DO SKIP OD; UP go; k END);
+  VOID (start (g, 1, 0, 1)); WHILE NOT began DO SKIP OD;
+  FOREIGN h = durable ((INT k) INT: BEGIN INT s := 0; FOR j TO 3000 DO s := (s * 7 + j) MOD 1009 OD; served +:= 1; s END);
+  TO 7 DO VOID (start (h, 100000000, 0, 1)) OD;
+  DOWN go; print (("the long one has ended", newline));
+  INT until = served + 40; WHILE served < until DO SKIP OD;
+  print (("the program ends", newline))
+END

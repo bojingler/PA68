@@ -1,0 +1,25 @@
+COMMENT A jump to fin leaves the callbacks of other threads that were served before it (spec/foreign_interface.md 4.5): one that is halted at a
+  DOWN, and one whose constituent is halted inside a callback of a function's own.  Nothing raises them any more, for the program that they
+  are part of is no longer elaborated.  Their threads get the pending value, and so a postlude that waits for the threads ends.  The
+  function goes on already where the postlude only polls.
+  The compiled engines: the reference engine cannot halt there COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODULE Waits =
+    DEF PROC INT join = NEST BLOCKING C "ffitest_beside_join"; PROC (INT) INT get = NEST C "ffitest_beside_get"; SKIP
+    POSTLUDE WHILE get (8) = 0 DO SKIP OD; print (("the function has gone on, the postlude waits", newline)); print (("the threads yielded: ", whole (join, 0), newline))
+    FED;
+  ACCESS Waits
+  BEGIN
+    MODE Handler = PROC (INT) INT;
+    PROC durable = (Handler h) FOREIGN: NEST PA68 "callback" PENDING 5;
+    PROC (FOREIGN, INT, INT, INT) INT start = NEST C "ffitest_beside_start";
+    PROC (Handler, INT, INT, INT) INT here = NEST C "ffitest_beside_here";
+    SEMA go = LEVEL 0; INT halted := 0;
+    FOREIGN a = durable ((INT k) INT: BEGIN halted +:= 1; DOWN go; halted := 9; k END);
+    FOREIGN b = durable ((INT k) INT: BEGIN PAR (VOID (here ((INT j) INT: BEGIN halted +:= 1; DOWN go; j END, 1, 100, 8)), SKIP); halted := 9; k END);
+    VOID (start (a, 1, 0, 100)); VOID (start (b, 1, 0, 200));
+    WHILE halted < 2 DO SKIP OD;
+    print (("halted: ", whole (halted, 0), newline)); GOTO fin
+  END
+END
