@@ -43,7 +43,7 @@ COMMENT DEVSUBSET - which bodies of DPAR FOR loops a device can run (V7a; plan/v
   is what every call reads.
 
   The verdict says, beside eligible or not: the first reason it is not (a code and the instruction where it stands), the
-  formats it needs, the checks of the body's unit, the capture table (each capture's offset in the record the native
+  formats it needs, the checks of its operations (all together), the capture table (each capture's offset in the record the native
   emitter makes for a chunk, args_record in amdsysv.a68: an int32, then each value at its alignment), the result's kind and
   bytes, and the profile of one pass through the routine (the bytes read from captured rows and written as the result,
   the operations by class, those of integers that a device has to do more of than the host (an operation of 128 bits),
@@ -95,7 +95,7 @@ DEF
                                  INT conversions, INT branches, INT emulated_ops, BOOL own_loop);
   PUB MODE Verdict = STRUCT (INT routine, BOOL eligible, INT reason, INT at,   # at: the instruction of the reason, 0 none #
                              INT needs,                                          # of a device, the sum of dn_... #
-                             INT checks,                                         # of the body's unit: 1 bounds, 2 overflow, 4 real #
+                             INT checks,                                         # of its operations, all together: 1 bounds, 2 overflow, 4 real #
                              INT result_kind, INT result_bytes,
                              REF [] BodyCapture captures, BodyProfile profile,
                              BOOL function,                                     # (V8g) a routine used as a value, no body #
@@ -128,7 +128,14 @@ DEF
 
   COMMENT body_verdicts: the verdict of every routine (by its number; a routine that is no DPAR FOR body is dr_not_body),
     made in one walk of each body, and with `functions` of each routine used as a value.  One call a compilation: the rows given are copied at the call by the bootstrap
-    compiler.  checks_of: the checks of a node's unit (bits 1 bounds, 2 overflow, 4 real) COMMENT
+    compiler.  checks_of: the checks of a node's unit (bits 1 bounds, 2 overflow, 4 real).
+
+    (X310) The checks of a verdict are those at the places of its operations, all together, and not those at the place of the
+    routine.  The optimiser puts a routine of another module in place, which was compiled under checks of its own, and the host does
+    each operation under those of its place.  A text has one set.  So it marks an iteration wherever one of its operations has to
+    have that seen; the host computes a marked iteration again, each operation under its own checks.  A mark too many costs that
+    work.  One too few would be a value where the host fails, and nobody told.  What marks by the checks is an operation with
+    operands (OPENCLC, NVPTX): a widening always has a value, and a subscript is tested under every set COMMENT
   PUB PROC body_verdicts = ([] Instr instrs, [] Routine routines, [] INT extra, [] STRING symbols, ModeTable t,
                             PROC (INT) INT checks_of,
                             BOOL functions, every, [] INT kept) [] Verdict:   # functions: the routines used as values too; every, kept: as needed_routines has them #
@@ -602,6 +609,8 @@ DEF
           END;
 
         # ---- the walk: the first reason, the formats, the profile ---- #
+        BOOL operates := FALSE, bounds := FALSE, overflow := FALSE, real := FALSE;   # (X310) what its operations have to have checked #
+        PROC note_checks = (INT bits) VOID: BEGIN (ODD bits | bounds := TRUE); (ODD (bits OVER 2) | overflow := TRUE); (ODD (bits OVER 4) | real := TRUE) END;
         INT reason := dr_eligible, at := 0; BOOL needs64 := FALSE, needs32 := FALSE, root64 := FALSE, root32 := FALSE;
         INT read_bytes := 0, written_bytes := 0, f64 := 0, f32 := 0, ints := 0, conversions := 0, branches := 0, emulated := 0, back := 0;
         # the labels of the routine where they stand, for the backward branches #
@@ -658,7 +667,7 @@ DEF
           ELIF o = io_loop_step THEN ints +:= 1
           ELIF o = io_hole THEN
             STRING name = hole_text (i);
-            IF c OF in > 0 THEN note_operation (i, name) FI;
+            IF c OF in > 0 THEN note_operation (i, name); operates := TRUE; note_checks (checks_of (node OF in)) FI;
             IF c OF in = 0 THEN SKIP   # a constant #
             ELIF comparing (name) THEN branches +:= 1
             ELIF converting (name) THEN conversions +:= 1
@@ -706,7 +715,7 @@ DEF
         INT res_kind = value_kind (res_mode);
         BodyProfile prof = (read_bytes, written_bytes, f64, f32, ints, conversions, branches, emulated, back > 1);
         Verdict v = (r, reason = dr_eligible, reason, at,
-                     (needs64 | dn_binary64 | 0) + (needs32 | dn_binary32 | 0) + (root64 | dn_root64 | 0) + (root32 | dn_root32 | 0), checks_of (node OF rt), res_kind,
+                     (needs64 | dn_binary64 | 0) + (needs32 | dn_binary32 | 0) + (root64 | dn_root64 | 0) + (root32 | dn_root32 | 0), (operates | (bounds | 1 | 0) + (overflow | 2 | 0) + (real | 4 | 0) | checks_of (node OF rt)), res_kind,
                      (res_kind /= dk_none | c_size_of (t, res_mode) | 0), caps, prof, fn, outer, reads, sigs, sites);
         v
       FI

@@ -95,7 +95,7 @@ more bodies are eligible with `--opt`.
 ### What stands beside the verdict
 
 - the first reason why a body is not eligible, and its instruction;
-- the formats and the checks it needs;
+- the formats it needs, and the checks of all its operations;
 - its captures, as the record of a piece of the loop holds them (`args_record`);
 - the kind of the result;
 - its *profile*: the operations of one pass by class, the bytes read and written, those operations of integers that a
@@ -110,7 +110,8 @@ The profile is a mix of operations, not a cost. The layer of devices scales it.
 `pa68ir --vec-bodies` prints the verdicts, those of routines with the word `function`, and the emitters write them into the table of sites. A wrong one shows in no
 value.
 
-The verdict is for the checks in force, from `--check=LIST` and the pragmats.
+The verdict is for the checks in force at the places of the body's operations: from `--check=LIST` and the pragmats, and for
+a routine of a module compiled for itself from that compilation.
 
 ## The text for a device
 

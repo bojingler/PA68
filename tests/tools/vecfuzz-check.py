@@ -256,12 +256,23 @@ class Judge:
             with self.lock: self.flakes.append("%s: %s" % (" ".join(cmd)[:160], (p.stderr.strip().split("\n") or [""])[0][:120]))
         return p.returncode, p.stdout, p.stderr
 
-    def compile(self, src, how, flags, cwd, env):
-        """the executable, or none and why; what a compiler says beside one"""
-        exe = os.path.join(cwd, "p_" + how); tool = "pa68cc" if how == "C" else "pa68nc"
-        st, out, err = self.run([os.path.join(self.s0, tool)] + (["--vec=sim:/dev/null"] if how != "C" else []) + (["--opt"] if how == "opt" else []) + flags + [src, "-o", exe], cwd, env, 600)
-        said = (err + out).strip()[:300]
-        return (exe, said) if st == 0 else (None, "status %s: %s" % (st, said))
+    def compile(self, src, how, flags, cwd, env, beside=None):
+        """the executable, or none and why; what a compiler says beside one.  beside: the checks of the module compiled apart (X310), whose text lies in a directory of its own, so that its interface is found"""
+        exe = os.path.join(cwd, "p_" + how); cmd = [os.path.join(self.s0, "pa68cc" if how == "C" else "pa68nc")] + (["--vec=sim:/dev/null"] if how != "C" else []) + (["--opt"] if how == "opt" else []) + flags; said = ""
+        for x in [[src, "-o", exe]] if beside is None else [["-c", "--check=" + beside, os.path.join(cwd, "apart", "apartly.a68"), "-o", os.path.join(cwd, "apartly.o")], ["-c", "-I", cwd, src, "-o", exe + ".o"], [exe + ".o", os.path.join(cwd, "apartly.o"), "-o", exe]]:
+            st, out, err = self.run(cmd + x, cwd, env, 600); said = (said + err + out).strip()[:300]
+            if st != 0: return None, "status %s: %s" % (st, said)
+        return exe, said
+
+    def written(self, text, src, flags, cwd, env):
+        """the program's text in its file, and where it has one the module's in its own, compiled so that the interpreter finds the interface: the module's checks or None, and what is wrong"""
+        own, module, checks = vecgen.parts(text)
+        with open(src, "w") as f: f.write(own)
+        if module is None: return None, None
+        os.makedirs(os.path.join(cwd, "apart"), exist_ok=True)
+        with open(os.path.join(cwd, "apart", "apartly.a68"), "w") as f: f.write(module)
+        st, out, err = self.run([os.path.join(self.s0, "pa68nc"), "--vec=sim:/dev/null"] + flags + ["-c", "--check=" + checks, os.path.join(cwd, "apart", "apartly.a68"), "-o", os.path.join(cwd, "apartly.o")], cwd, env, 600)
+        return checks, None if st == 0 and not (err + out).strip() else "the module: status %s: %s" % (st, (err + out).strip()[:300])
 
     def settings(self, name, seed):
         _, device, extra = CONFIGS[name]; e = {"PA68_WORKERS": WORKERS[(seed + len(name)) % 3]}
@@ -324,13 +335,14 @@ class Judge:
         """one program on its configurations: {name: (status, stdout, stderr)}, what is wrong, the outcomes of the bodies, the executables.
         Every run made here is on the host or on a stand-in."""
         os.makedirs(cwd, exist_ok=True); src = os.path.join(cwd, "p.a68")
-        with open(src, "w") as f: f.write(text)
         first = text.split("\n", 1)[0]; m = re.search(r"flags:([^;]*);", first); flags = m.group(1).split() if m else []
         env = dict(self.env); env["TMPDIR"] = cwd; wrong, results, paths = [], {}, {}
+        beside, why = self.written(text, src, flags, cwd, env)
+        if why: wrong.append(("compile plain", "compile", why))
         results["interpreter"] = self.run([os.path.join(self.s0, "pa68run")] + flags + [src], cwd, env, 600)
         exes = {}
         for how in sorted({executable(n, seed) for n in names} | ({"plain"} if any(executable(n, seed) != "C" for n in names) else set())):
-            exe, said = self.compile(src, how, flags, cwd, env)
+            exe, said = self.compile(src, how, flags, cwd, env, beside)
             if exe: exes[how] = exe
             if said: wrong.append(("compile " + how, "says" if exe else "compile", said))
         for n in names:
@@ -351,7 +363,7 @@ class Judge:
         """what differs from the interpreter: (configuration, kind, words)"""
         wrong = []; ref = results["interpreter"]; says = told(ref[2])
         if ref[0] not in (0, 1): wrong.append(("interpreter", "status", "status %s: %s" % (ref[0], " | ".join(says)[:200])))
-        elif ref[0] == 0 and says or ref[0] == 1 and not (says and re.match(r"\S*p\.a68:\d+:\d+: error F-", says[0])): wrong.append(("interpreter", "says", "%r with status %d" % (says[:2], ref[0])))
+        elif ref[0] == 0 and says or ref[0] == 1 and not (says and re.match(r"\S*(p|apartly)\.a68:\d+:\d+: error F-", says[0])): wrong.append(("interpreter", "says", "%r with status %d" % (says[:2], ref[0])))
         for n, (st, out, err) in results.items():
             if n == "interpreter": continue
             for l in err.split("\n"):
@@ -363,9 +375,9 @@ class Judge:
 
     def notes(self, text, src, flags, cwd, env):
         """the compiler's verdict on every body against the note behind the loop's head"""
-        wrong = []; want = {}; self.needs[cwd] = {}; m = re.match(r".*\nPR check none,?(.*) PR\n", text); checks = m and ", ".join(m.group(1).split(",")) or "nothing"
+        wrong = []; want = {}; self.needs[cwd] = {}; m = re.match(r".*\nPR check none,?(.*) PR\n", text); checks = m and ", ".join(m.group(1).split(",")) or "nothing"; beside = vecgen.parts(text)[2]; mixed = 0   # (X310) mixed: the line of the body that has operations of the module, once they are put in place: the last one
         for k, l in enumerate(text.split("\n"), 1):
-            for m in NOTE.finditer(l): want[k + 1] = m["what"]   # (a body stands at its first unit, on the line behind the head)
+            for m in NOTE.finditer(l): want[k + 1] = m["what"]; mixed = k + 1 if beside else 0   # (a body stands at its first unit, on the line behind the head)
         seen = {}
         for opt in ([], ["--opt"]):
             st, out, err = self.run([os.path.join(self.s0, "pa68ir"), "--vec-bodies"] + opt + flags + [src], cwd, env, 120)
@@ -373,7 +385,9 @@ class Judge:
             for q, m in enumerate(found):   # (of the bodies on one line the one that begins first)
                 k, c = int(m.group(1)), int(m.group(2)); block = re.split(r"^function routine ", out[m.end():found[q + 1].start() if q + 1 < len(found) else len(out)], maxsplit=1, flags=re.M)[0]; named, held = set(), set()
                 for f in FORMATS.finditer(block):
-                    if f.group("checks") not in (None, checks): wrong.append(("bodies", "checks", "line %d is listed with the checks %s, and the program has %s" % (k, f.group("checks"), checks)))
+                    if opt and k == mixed:   # (X310: what an operation of the module has to have checked is among them)
+                        if f.group("checks") is not None and not re.search(r"^  call \d+: ", block, re.M) and not set(beside.split(",")) - {"none", "bounds"} <= set(f.group("checks").split(", ")): wrong.append(("bodies", "checks", "line %d is listed with the checks %s, and its module has %s" % (k, f.group("checks"), beside)))
+                    elif f.group("checks") not in (None, checks): wrong.append(("bodies", "checks", "line %d is listed with the checks %s, and the program has %s" % (k, f.group("checks"), checks)))
                     named |= set((f.group("needs") or "").split(", ")) & {"binary32", "binary64"}; held |= {x for x, g in (("binary64", "b64"), ("binary32", "b32")) if int(f.group(g) or 0)}
                 if held - named: wrong.append(("bodies", "formats", "line %d computes in %s, and is listed as needing %s" % (k, ", ".join(sorted(held)) or "no real", ", ".join(sorted(named)) or "none")))
                 parts = re.search(r"^  (?:call|outer) \d+: ", block, re.M) is not None; copies.setdefault(k, set()).add(parts)   # (V8g)
@@ -515,7 +529,7 @@ def promised(text, status, err):
     said = re.search(r"fails: (.*) COMMENT", text.split("\n", 1)[0])
     if not said or status not in (0, 1): return []
     if said.group(1) == "nothing": return [("interpreter", "promise", "the program fails, and its head says that nothing does")] if status else []
-    if status and "/DPAR FOR@" in (told(err) or [""])[0]: return []
+    if status and "/DPAR FOR@" in (told(err) or [""])[0] or not status and said.group(1) == "perhaps": return []   # (X310)
     return [("interpreter", "promise", "the head says that it fails (%s), and it %s" % (said.group(1), "fails outside its loops" if status else "does not"))]
 
 
@@ -538,7 +552,7 @@ class Reducer:
         try:
             first = text.split("\n", 1)[0]; m = re.search(r"flags:([^;]*);", first); flags = m.group(1).split() if m else []; env = dict(self.j.env); env["TMPDIR"] = cwd
             src = os.path.join(cwd, "p.a68")
-            with open(src, "w") as f: f.write(re.sub(r"PR check none(?!,bounds)", "PR check none,bounds", text, count=1))
+            if self.j.written(re.sub(r"PR check none(?!,bounds)", "PR check none,bounds", text, count=1), src, flags, cwd, env)[1]: return False
             st, out, err = self.j.run([os.path.join(self.j.s0, "pa68run")] + flags + [src], cwd, env, 120)
             if self.name == "bodies" or self.name.startswith("compile"): pass
             elif st not in (0, 1) or "F-bounds" in err and "none,bounds" not in text.split("\n", 2)[1]: return False

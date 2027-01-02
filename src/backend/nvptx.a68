@@ -240,6 +240,7 @@ DEF
     BEGIN
       Routine rt = routines[r];
       INT lo = first OF rt, hi = first OF rt + count OF rt - 1, np = nparams OF rt, ns = nslots OF rt;
+      # (X310) the verdict's checks are those of its operations with operands: what else would mark by them is noted there too (DEVSUBSET) #
       INT checks = checks OF v; BOOL ov = ODD (checks OVER 2), rc = ODD (checks OVER 4);
       BOOL ok := TRUE; INT cur := 0, refused_at := 0;   # (the instruction being written, the first refused) #
       PROC inside = (INT i) BOOL: i >= lo AND i <= hi;

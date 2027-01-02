@@ -104,6 +104,9 @@ anew in every turn of a loop.
 
 A parameter is given another routine at every call. Among them are two with the same text and other surroundings.
 
+In some programs the last loop calls routines of a module compiled apart, under the checks that the program does not have.
+Operations of both stand in one body, and many leave the numbers. The interpreter says whether it fails.
+
 ### Loops beside each other
 
 The constituents of a parallel clause and the units of a `DPAR` are different loops over different rows. So are a future

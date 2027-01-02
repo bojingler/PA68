@@ -105,12 +105,17 @@ BEGIN
             [] Node nodes = nodes OF p; [] TOKEN toks = tokens OF p;
             [] Routine routines = routines OF u; [] Instr instrs = instrs OF u;
             PROC pos = (INT node) STRING: (node > 0 | BEGIN TOKEN tt = toks[tok OF nodes[node]]; whole (line OF tt, 0) + ":" + whole (column OF tt, 0) END | "?");
-            CheckSet here := checks; apply_pragmats (nodes, symbols OF p, here);
-            INT bits = (bounds OF here | 1 | 0) + (overflow OF here | 2 | 0) + (real OF here | 4 | 0);
+            [] Unit units = units OF p; CheckSet here := checks; apply_unit_pragmats (units, nodes, symbols OF p, heads OF p, 1, UPB units, here);
+            [] INT unit_checks = units_checks_of (units, heads OF p, check_bits_of (here));   # (X310: as pa68c asks them) #
+            PROC checks_at = (INT nd) INT:
+              BEGIN INT found := check_bits_of (here);
+                    IF nd >= 1 AND nd <= UPB nodes THEN INT tk = tok OF nodes[nd]; FOR k TO UPB units DO (tk > token_base OF units[k] AND tk <= token_base OF units[k] + token_count OF units[k] | found := unit_checks[k]) OD FI;
+                    found
+              END;
             REF [] Instr instr_name = HEAP [1 : UPB instrs] Instr := instrs;
             INT user_base = node_base OF (units OF p)[UPB units OF p];
             [] BOOL show = shown_routines (instr_name, routines, UPB routines OF u0, user_base, all);
-            [] Verdict verdicts = body_verdicts (instrs, routines, extra OF u, symbols OF p, t, (INT nd) INT: bits, TRUE, FALSE, kept OF u);
+            [] Verdict verdicts = body_verdicts (instrs, routines, extra OF u, symbols OF p, t, checks_at, TRUE, FALSE, kept OF u);
             [] STRING texts = (vec_texts | openclc_texts (instrs, routines, extra OF u, symbols OF p, t, verdicts) | BEGIN [1 : 0] STRING none; none END);
             [] STRING ptxs = (vec_texts | ptx_texts (instrs, routines, extra OF u, symbols OF p, t, verdicts) | BEGIN [1 : 0] STRING none; none END);
             PROC listed = ([] STRING words) STRING:

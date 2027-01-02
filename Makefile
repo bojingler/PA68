@@ -2198,6 +2198,7 @@ check-vec: runtime $(S0)/pa68run $(S0)/pa68i $(S0)/pa68ir $(RT)/hand_texts $(RT)
 # one bit, or lost: every computation of a device is compared, every wrong value told and none of it in an output, and the word moves no work
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c tests/native/told_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/told_test && PA68_VEC=verify $(RT)/told_test
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c tests/native/second_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/second_test && for w in 1 2 4 16; do PA68_WORKERS=$$w timeout 60 $(RT)/second_test || exit 1; done
+> python3 tests/tools/apart-check.py --build $(S0) --fakes $(RT)/fake --jobs 8   # (X310: the checks of a body that has operations of two compilations)
 > python3 tests/tools/verify-check.py --build $(S0) --fake $(RT)/fake/opencl:$(RT)/fake/cuda --jobs 8
 # (X289) a fork in a program that has devices: the child ends, computes with the host alone, and has no row that lay in shared memory; the parent does not notice
 > python3 tests/tools/fork-check.py --build $(S0) --fake $(RT)/fake/opencl:$(RT)/fake/cuda --jobs 8

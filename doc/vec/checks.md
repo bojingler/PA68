@@ -31,6 +31,7 @@ For whoever changes the layer of devices. [Validation](../validation.md) has the
 | `tests/tools/verify-check.py` | [`verify`](verify.md): right devices, one wrong bit in every launch in turn, the last line at every end, lost devices; and that the word moves no work: the log is the same with it and without |
 | `tests/tools/devtext-check.py` | the texts of loops' bodies; what a loop needs of a device, read from its two texts alone; and the profile that a loop's entry carries in the native text |
 | `tests/tools/hand-check.py` | loops and the routines they are handed in objects compiled apart, with `--vec` and without it, and with checks of their own on either side |
+| `tests/tools/apart-check.py` | bodies that have operations of a module compiled apart beside the program's own, each with other checks: a device's run ends as the host's |
 | `tests/native/hand_texts.c` | puts texts of loops and routines together for `devtext-check.py` and `ptxbody-check.py`, and compares the longer record with what was captured, value by value |
 | `tests/tools/vecreport-check.py` | that [the words of the report](report.md) are explained; it is in `make check-codes` |
 | `tests/tools/devwide-check.py` | the texts' functions of bits and of 128-bit values, by themselves, against the processor's: the ends of the words, made dividends, every distance of a shift; every instruction of the PTX is run |

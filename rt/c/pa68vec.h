@@ -200,7 +200,7 @@ extern void pa68_gc_domain_stats(int32_t d, int64_t *out);
                                  rounded to binary32 (b is not read) */
 #define PA_VEC_ROUNDS 31      /* (X176a; pa68vecverify.c only) si rounds an element of a chain over [0, to) into r: op 1 binary64, 2 int64, 3 conversions, 4 binary32 */
 typedef struct pa_vec_launch {
-  int skeleton, kind, op, checks;   /* checks: pa_native_checks (bit 2 overflow, bit 4 the real check) */
+  int skeleton, kind, op, checks;   /* checks: those at the place of the operation (bit 2 overflow, bit 4 the real check) */
   const void *a, *b; void *r;
   double s; int64_t si;
   int64_t from, to;

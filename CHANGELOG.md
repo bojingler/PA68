@@ -7,6 +7,9 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2027-01-02
 
+- **X310**: with `--opt`, a loop that has a routine of a module compiled apart put in place could go on with a wrong value on a device where
+  the processor fails: the module had been compiled with the overflow or the real check, the program without. The text for a device has the
+  checks of all its operations now. A program and its modules compiled under the same checks never had the fault, nor a program without `--opt`.
 - **X301**: a device is verified for every operation that a loop's body may hold, by loops that the compiler writes: before, most
   of them were taken to be exact. A device that does an operation of integers wrongly is not used, one that does so with
   `REAL` or `SHORT REAL` has no loops with these; `pa68devices --verify` names the operation, the operands and both results.

@@ -16,6 +16,8 @@ a line that begins with ~ with how many there are and the bits as they are.
 Every text says of itself what is expected of it, so that it can be judged alone, also after it has been reduced:
   - the first line: the switches it needs, the check that is meant to fail (or none);
   - the PR check ... PR behind it: the checks its operations take, whatever the command line says;
+  - in a third of the programs that are to fail nowhere, behind the program the text of a module that is compiled apart, under the checks that the program does not have, and as the last loop
+    one whose body has operations of both (X310; `parts` takes the two texts apart; its head says that it fails `perhaps`);
   - a body calls routines too: small ones of the program, one that is a parameter of the routine around the loop and is given another routine at
     every call, one declared where the loop is repeated, so that its text is the same and what it reads is not (`handed`);
   - behind the head of every loop: `{ loop 3: eligible }`, `{ loop 3: no, REASON }` (`{ loop 3: no }`: for more than one reason) or, for a body that calls a routine
@@ -194,7 +196,7 @@ def certain(count):
             (400, ["fails " + f[0] for f in FAILURES]),
             (320, ["%s %s" % (o, t) for t in ints + reals for o in compare]
                   + ["%s %s" % (o, t) for t in ints for o in ("overab", "modab")] + ["divab r64", "divab r32", "iterations fail from one on"]),
-            (1000, ["bounds", "the bounds of a computed dimension", "a row without elements", "a step of zero"] + ["refused " + x[0] for x in REFUSED] + ["%s %s" % (o, u) for u in ("i64 r64", "r64 i64", "i32 r32", "r32 i32") for o in compare])):
+            (1000, ["bounds", "a module compiled apart", "the bounds of a computed dimension", "a row without elements", "a step of zero"] + ["refused " + x[0] for x in REFUSED] + ["%s %s" % (o, u) for u in ("i64 r64", "r64 i64", "i32 r32", "r32 i32") for o in compare])):
         if count >= every: found += names
     return list(dict.fromkeys(found))
 
@@ -232,6 +234,14 @@ class Loop:
 
 
 CLOSERS = re.compile(r"\s*(FI|OD|ELSE|ELIF|OUT|ESAC|END|\))")
+
+
+APART = "COMMENT a module of its own, compiled apart with --check="   # (X310: the line between the program's text and the module's)
+
+
+def parts(text):
+    """the program's text, the module's or None, and the module's checks"""
+    own, line, module = text.partition("\n" + APART); return (own + "\n", module.partition("COMMENT\n")[2], module.split(" ", 1)[0]) if line else (text, None, None)
 
 
 def settled(text):
@@ -1161,6 +1171,32 @@ class Gen:
     def ones(self, s, n):
         c = self.fresh("a"); s[1:1] = ["  VEC [1 : %d] REAL %s; FOR q TO %d DO %s[q] := 1.0 OD;" % (n, c, n, c)]; return c
 
+    # ---- a loop with operations of a module that is compiled apart, under other checks (X310) ----
+    def compiled_apart(self):
+        """the module's text, and behind the program's loops one whose body has its operations beside the program's own; its choices are its own, so that every other program of a seed stays as it is.
+        The checks of the module are those that the program does not have.  Whether the loop fails, and where, is the interpreter's to say"""
+        b = random.Random("vec, compiled apart, %d" % self.seed)
+        if self.note_fail != "nothing" or b.random() >= 0.35: return None
+        whole = lambda: b.choice([2, 3, 7, 1000, 10 ** b.randint(4, 18), 2 ** b.randint(10, 62)]); real = lambda: "1.0e%s%d" % (b.choice(["", "-"]), b.choice([1, 3, 10, 100, 200, 300]))
+        def ints(d, leaves, reals_of):
+            if d == 0: return b.choice(leaves)
+            x = ints(d - 1, leaves, reals_of); o = b.choice(["%s * %d", "%s * %s", "%s * %s", "%s + %d", "%s - %d", "- %s", "ABS %s", "%s MOD %d", "%s OVER %d", "LENG SHORTEN %s", "%s + %s", "%s + ROUND %s"])
+            return "(" + (o % (x, reals_of(1)) if "ROUND" in o else o % (x, whole()) if "%d" in o else o % ((x, ints(d - 1, leaves, reals_of)) if o.count("%s") == 2 else x)) + ")"
+        def reals(d, leaves, ints_of):
+            if d == 0: return b.choice(leaves)
+            x = reals(d - 1, leaves, ints_of); o = b.choice(["%s * {r}", "%s * %s", "%s / %s", "%s + {r}", "%s - %s", "- %s", "sqrt (ABS %s)", "LENG SHORTEN %s", "%s + {i}"]).format(r=real(), i=ints_of(1))
+            return "(" + o % ((x, reals(d - 1, leaves, ints_of)) if o.count("%s") == 2 else x) + ")"
+        far = ints(2, ["a"], lambda d: "y"); off = reals(2, ["y"], lambda d: "a"); n = b.choice([40, 60, 300]); at, ar, r = self.fresh("a"), self.fresh("a"), self.fresh("r"); k = 2 * self.loops + 1; self.used.add("i64")
+        here = ["far (%s[i], %s[i])" % (at, ar)] + ["%s[i]" % at, "i"] * b.choice([0, 1]); there = ["off (%s[i], %s[i])" % (at, ar)] + ["%s[i]" % ar] * b.choice([0, 1])
+        e = ints(b.randint(0, 2), here, lambda d: reals(d, there, lambda d: "i")); z = reals(b.randint(0, 2), there, lambda d: b.choice(here))
+        self.out += ["  VEC [1 : %d] INT %s; FOR q TO %d DO %s[q] := (q * 7919 MOD 2003 - 1001) * (q MOD 5 = 0 | 4000000000 |: q MOD 5 = 1 | 1000 | 1) OD;" % (n, at, n, at),
+                     "  VEC [1 : %d] REAL %s; FOR q TO %d DO %s[q] := (q * 104729 MOD 2003 - 1001) * (q MOD 7 = 0 | 1.0e200 |: q MOD 7 = 1 | 1.0e-200 | 0.001) OD;" % (n, ar, n, ar),
+                     "  [] INT %s = DPAR FOR i TO %d DO  { loop %d: eligible, 1 runs; rows: VEC; may leave the numbers }" % (r, n, k)]
+        e = e if "far (" in e or "off (" in e else "(%s + %s)" % (e, here[0])
+        self.out += ["    %s" % e] if b.random() < 0.5 else ["    REAL z = %s;" % z, "    (ABS z < 1.0e12 | ENTIER (z * 1000.0) |: z > 0.0 | 1 |: z < 0.0 | 2 | 3) + %s MOD 1000" % here[0]]
+        self.out += ["  OD;", "  " + self.tell("i64", "loop %d" % k, r)]; self.note_fail = "perhaps"; self.classes.append("a module compiled apart")
+        return "%s%s COMMENT\nMODULE APARTLY = DEF\n  PUB PURE PROC far = (INT a, REAL y) INT: %s;\n  PUB PURE PROC off = (INT a, REAL y) REAL: %s;\n  SKIP\nFED\n" % (APART, ",".join(["none"] + [c for c in ("bounds", "overflow", "real") if c not in self.checks]), far, off)
+
     # ---- the program ----
     def program(self):
         r = self.r; self.edged, self.tables, self.lengths, self.yields, self.favoured, self.note_fail, self.calls, self.asks = set(), {}, {}, [], set(), "nothing", False, False; self.constants = set(); self.from_there = self.many_fail = False
@@ -1174,10 +1210,11 @@ class Gen:
             if k == where: self.library()
             self.loop(k)
         if self.vector and not self.hidden: self.classes.append("rows plainly read")
-        s = ["COMMENT a68gen.py --profile vec, seed %d; flags:%s;%s fails: %s COMMENT" % (self.seed, " --gnu" if self.gnu else "", " rows: VEC%s;" % ("" if self.hidden else ", plainly read") if self.vector else "", self.note_fail), "PR check %s PR" % ",".join(["none"] + sorted(self.checks)), "BEGIN", HEAD]
+        beside = self.compiled_apart()
+        s = ["COMMENT a68gen.py --profile vec, seed %d; flags:%s;%s fails: %s COMMENT" % (self.seed, " --gnu" if self.gnu else "", " rows: VEC%s;" % ("" if self.hidden else ", plainly read") if self.vector else "", self.note_fail), "PR check %s PR" % ",".join(["none"] + sorted(self.checks))] + ["ACCESS APARTLY"] * (beside is not None) + ["BEGIN", HEAD]
         extra = {"pair_of": "  COMPL pair_of = 1.5 I 0.5;", "pairs_of": "  [] COMPL pairs_of = (1.5 I 0.5, 2.5 I 3.0);", "c_floor": "  PURE PROC (REAL) REAL c_floor = NEST PURE C \"floor\";", "factorial": "  PURE PROC factorial = (INT k) INT: (k <= 1 | 1 | k * factorial (k - 1));"}
         s += [TELL[t] for t in TELL if t in self.used] + [extra[x] for x in extra if x in self.used] + self.out + ["  print ((\"end\", newline))", "END"]
-        return settled("\n".join(s) + "\n")
+        return settled("\n".join(s) + "\n") + (beside or "")
 
 
 def generate(seed, size=12): return Gen(seed, size).program()

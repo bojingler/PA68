@@ -262,6 +262,17 @@ OpenCL C takes a distance modulo the width, and PTX clamps it. So a text tests o
 
 A place of `ELEM` outside the width marks the iteration under the bounds check, and is `FALSE` without it.
 
+### The checks of a text
+
+A body may have operations of two compilations: with `--opt` a routine of a module compiled apart is put in place, and keeps
+the checks it was compiled with. The host does each operation under its own.
+
+A text has one set of checks, those of all its operations together. So it marks an iteration also where the operation that
+leaves the integers is not checked. The host computes it then, and lets it pass.
+
+That costs work, never a value. A loop that leaves the integers on purpose in most iterations, as random numbers do, gains
+nothing from a device. Compile both with the same checks, or keep such a loop in the module.
+
 ### Integers and bits of 128 bits
 
 A text keeps one as two words of 64 bits: in OpenCL C a structure `pa_wide`, in PTX two registers. So these modes ask for
