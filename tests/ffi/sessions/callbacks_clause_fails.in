@@ -1,0 +1,17 @@
+PR link "pa68ffitest" PR
+COMMENT A constituent of a clause in a callback of a thread fails, or stops: the input ends there, told in that constituent, the thread gets the pending value,
+  and the session goes on (spec/foreign_interface.md 4.5, 12.21).  So too beside a function that is out, and in a callback of the other's call COMMENT
+MODE Handler = PROC (INT) INT
+PROC (Handler, INT, INT) INT on_thread = NEST BLOCKING C "ffitest_beside_on_thread"
+PROC (INT) INT rest = NEST BLOCKING C "ffitest_beside_nap"
+PROC durable = (Handler h) FOREIGN: NEST PA68 "callback"
+PROC (FOREIGN, INT, INT, INT) INT start = NEST C "ffitest_beside_start"
+PROC INT join = NEST BLOCKING C "ffitest_beside_join"
+on_thread ((INT k) INT: (PAR (SKIP, VOID (1 OVER (k - 1))); k), 1, 0)
+on_thread ((INT k) INT: (PAR (SKIP, stop); k), 1, 0)
+on_thread ((INT k) INT: (PAR (VOID (rest (20000)), VOID (1 OVER (k - 1))); k), 1, 0)
+start (durable ((INT k) INT: (PAR (SKIP, (k = 2 | VOID (1 OVER (k - 2)))); 10 * k)), 3, 0, 1)
+join
+join
+on_thread ((INT k) INT: on_thread ((INT j) INT: (PAR (SKIP, VOID (1 OVER (j - 1))); j), 1, 0), 1, 0)
+print (("alive", newline))

@@ -1,0 +1,5 @@
+> 
+> . . . > > > > > > > > > > input 10:1:71: error F-scope: a durable callback goes on after the environ of its routine has ended in task callback/PAR@input 11:1:60[2]
+> > input 10:1:71: error F-scope: a durable callback goes on after the environ of its routine has ended in task callback
+> the next input
+> pa68: error F-implementation: a C function called a callback after the call it was given to had returned, or after release callback ended it (spec/foreign_interface.md 4.4)

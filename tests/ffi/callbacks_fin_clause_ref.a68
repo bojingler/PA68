@@ -1,0 +1,13 @@
+COMMENT A clause in a routine that the function of a constituent's call marked BLOCKING calls: this engine cannot run it there (spec/foreign_interface.md
+  12.21).  None of its constituents runs, so none goes to fin while the function is out: the failure is the program's, behind the function's
+  return.  The reference engine alone: the compiled ones run it COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODULE Ends = DEF PROC INT over = NEST C "ffitest_beside_elsewhere"; SKIP POSTLUDE print (("not here: the postlude", newline)) FED;
+  ACCESS Ends
+  BEGIN
+    PROC (PROC (INT) INT, INT, INT, INT) INT here = NEST BLOCKING C "ffitest_beside_here";
+    PAR (SKIP, VOID (here ((INT k) INT: BEGIN PAR (BEGIN print (("not here", newline)); GOTO fin END, print (("nor here", newline))); k END, 1, 5000, 3)));
+    print (("not behind the clause", newline))
+  END
+END

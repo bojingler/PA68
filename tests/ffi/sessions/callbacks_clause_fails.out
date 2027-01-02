@@ -1,0 +1,9 @@
+> 
+> . > > > > > > > input 8:1:45: error F-division-by-zero: integral division by zero in task callback/PAR@input 8:1:31[2]
+> > input 8:1:60: error F-division-by-zero: integral division by zero in task callback/PAR@input 8:1:31[2]
+>                   +0
+> input 8:1:59: error F-division-by-zero: integral division by zero in task callback/PAR@input 8:1:36[2]
+>                   +0
+> input 10:1:69: error F-division-by-zero: integral division by zero in task callback/PAR@input 10:1:55[2]
+> alive
+> 

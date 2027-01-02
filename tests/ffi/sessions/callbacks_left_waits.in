@@ -1,0 +1,30 @@
+COMMENT An input fails in a constituent while another one is in a C function that waits for a thread of the library, which calls the
+  program back (spec/foreign_interface.md 4.5, 12.6): the calls are answered with the pending value until the function has returned,
+  no routine runs, and the session goes on.  Then a constituent computes until such a callback has come, and fails.  Then the callback
+  fails while a constituent computes, and the next input has a parallel clause.  A failure is told before a function returns that is merely
+  out.  And a stop in a callback ends the input, not the callback alone.  Both session engines alike COMMENT
+PR link "pa68ffitest" PR MODE Handler = PROC (INT) INT
+PROC durable = (Handler h) FOREIGN: NEST PA68 "callback" PENDING 5
+PROC (FOREIGN, INT, INT, INT) INT start = NEST C "ffitest_beside_start"
+PROC INT join = NEST BLOCKING C "ffitest_beside_join"
+PROC (Handler, INT, INT) INT on_thread = NEST BLOCKING C "ffitest_beside_on_thread" PENDING 5
+PROC (INT) INT rest = NEST BLOCKING C "ffitest_beside_nap"
+PROC (INT) INT say_late = NEST BLOCKING C "ffitest_beside_say_late"
+INT served := 0
+[1 : 2] INT a
+PAR (VOID (on_thread ((INT k) INT: (served +:= 1; k), 3, 20000)), BEGIN VOID (rest (1000)); a[3] := 1 END)
+served
+start (durable ((INT k) INT: (served +:= 1; k)), 1, 1000, 7)
+PAR (BEGIN VOID (join); print (("not here", newline)) END, BEGIN WHILE served = 0 DO SKIP OD; a[3] := 1 END)
+served
+start (durable ((INT k) INT: a[k]), 1, 1000, 7)
+PAR (WHILE TRUE DO SKIP OD, SKIP)
+join
+PAR (print (("one", newline)), print (("two", newline)))
+PAR (VOID (say_late (200000)), BEGIN VOID (rest (1000)); a[3] := 1 END)
+served := 1
+start (durable ((INT k) INT: (served +:= 1; IF served = 3 THEN stop FI; k)), 4, 1000, 1)
+join
+served
+join
+print (("alive", newline))

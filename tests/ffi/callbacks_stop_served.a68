@@ -1,0 +1,14 @@
+COMMENT A stop in a callback that another thread asked for ends the program, not the callback alone (spec/foreign_interface.md 4.5): here while
+  the program computes.  Every engine COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback";
+  PROC undurable = (FOREIGN f) VOID: NEST PA68 "release callback";
+  PROC (FOREIGN, INT, INT, INT) INT start = NEST C "ffitest_beside_start";
+  PROC INT join = NEST BLOCKING C "ffitest_beside_join";
+  INT served := 0;
+  VOID (start (durable ((INT k) INT: BEGIN served +:= 1; IF k = 3 THEN print (("stopping at ", whole (served, 0), newline)); stop FI; k END), 5, 1000, 1));
+  WHILE served < 5 DO SKIP OD;
+  print (("not here", newline))
+END

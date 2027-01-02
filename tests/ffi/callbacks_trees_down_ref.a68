@@ -1,0 +1,18 @@
+COMMENT The reference engine cannot leave the C function that a callback of another thread is inside: a parallel clause in the
+  callback in which nobody can run is its failure F-implementation at once, whatever might raise the semaphore later (the compiled engines
+  go on: callbacks_trees_down.a68) COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback";
+  PROC undurable = (FOREIGN f) VOID: NEST PA68 "release callback";
+  PROC (FOREIGN, INT, INT, INT) INT start = NEST C "ffitest_beside_start";
+  PROC INT join = NEST BLOCKING C "ffitest_beside_join";
+  SEMA go = LEVEL 0; INT stage := 0;
+  FOREIGN a = durable ((INT k) INT: BEGIN PAR (BEGIN stage := 1; DOWN go; stage := 2 END, SKIP); stage := 3; 10 * k END);
+  VOID (start (a, 1, 0, 7));
+  WHILE stage = 0 DO SKIP OD;
+  UP go;
+  WHILE stage < 3 DO SKIP OD;
+  print (("not here", newline))
+END

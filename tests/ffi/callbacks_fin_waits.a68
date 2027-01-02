@@ -1,0 +1,18 @@
+COMMENT A callback computes, a second one is served inside it and jumps to fin.  Both are left, and their threads get the pending values; what the program
+  has written comes before what these threads write (spec/foreign_interface.md 4.5).  So a postlude may wait for both.  Every engine COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODULE Ends =
+    DEF PROC INT join = NEST BLOCKING C "ffitest_beside_join"; SKIP
+    POSTLUDE BEGIN INT sum = join; print (("the threads yielded ", whole (sum, 0), newline)) END
+    FED;
+  ACCESS Ends
+  BEGIN
+    MODE Handler = PROC (INT) INT;
+    PROC durable = (Handler h) FOREIGN: NEST PA68 "callback" PENDING 40;
+    PROC (FOREIGN, INT, INT) INT says = NEST C "ffitest_beside_says"; INT stage := 0;
+    VOID (says (durable ((INT k) INT: BEGIN print (("the first writes", newline)); stage := 1; WHILE stage > 0 DO SKIP OD; print (("not here", newline)); k END), 1, 0));
+    VOID (says (durable ((INT k) INT: BEGIN WHILE stage = 0 DO SKIP OD; print (("the second jumps", newline)); GOTO fin; k END), 2, 50000));
+    DO SKIP OD
+  END
+END

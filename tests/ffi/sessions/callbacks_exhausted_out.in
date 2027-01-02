@@ -1,0 +1,17 @@
+COMMENT A callback of another thread recurses without end while the input's own task is in the call marked BLOCKING that waits for the
+  thread: the input fails, the function gets the pending values and returns, and the session goes on (the compiled one stood still: the
+  failure was told on the stack on which that function ran).  Then four such threads at once; then a constituent of a clause in a
+  callback on the same thread, whose C function returns before the failure is told.  The engines tell the end of a stack in their
+  own words (callbacks_exhausted_out.native.out) COMMENT
+PR link "pa68ffitest" PR MODE Handler = PROC (INT) INT
+PROC (Handler, INT, INT) INT on_thread = NEST BLOCKING C "ffitest_beside_on_thread"
+PROC (Handler, INT, INT) INT on_threads = NEST BLOCKING C "ffitest_on_threads"
+PROC (Handler, INT, INT, INT) INT here = NEST C "ffitest_beside_here"
+PROC (INT) INT get = NEST C "ffitest_beside_get"
+PROC deep = (INT k) INT: k + deep (k + 1)
+on_thread ((INT k) INT: deep (k), 3, 20000)
+print (("next input", newline))
+on_threads ((INT k) INT: deep (k), 4, 3)
+print (("next input", newline))
+here ((INT k) INT: (PAR (VOID (deep (k)), SKIP); k), 3, 20000, 9)
+print (("the function had returned: ", whole (get (9), 0), newline))

@@ -249,8 +249,9 @@ Whether the environ of a durable one's routine still lives is asked in the task 
 It has a queue of its own. A callback of another thread runs as a fresh task. One from the thread of a call that is out
 runs as a nested run of the calling task.
 
-Requests wait for a run's polls and waits; the start of a run answers none. A call marked `BLOCKING` that the program
-itself makes goes to another thread here too, as in a compiled program.
+Requests wait for a run's polls and waits, those of its constituents too. The start of a run answers none.
+
+A call marked `BLOCKING` that the program itself makes goes to another thread here too, as in a compiled program.
 
 ## How this is checked
 

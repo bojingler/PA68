@@ -432,7 +432,8 @@ One to three lines each, what is open and where its details are. What has been d
 - [Beta 2] Callbacks (X215): the reference engine cannot leave a C function while a callback inside it waits (a `DOWN`
   that halts, a parallel clause, a call that may wait, inside a constituent or in a callback another thread asked for),
   nor hold a jump to `fin` from a constituent inside a callback: `F-implementation` there (the compiled engines suspend
-  the fiber); its reads are no waits for callbacks of other threads.
+  the fiber); its reads are no waits for callbacks of other threads, and while such a callback is in a call marked
+  `BLOCKING` the program stands.
 - [Beta 2] A generation in the `FOREIGN` value's own form (beside the address C calls, which C does not see) would let
   the stub of a released durable trampoline be given out again; until then each keeps its stub for the life of the
   process (sixteen bytes; X215c).

@@ -1,0 +1,9 @@
+COMMENT A routine that a function marked BLOCKING calls on its own thread stops: the program ends there, not behind the call, though the function is out
+  for long and a constituent waits beside it (spec/foreign_interface.md 4.5, 5.6).  Every engine COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PROC (PROC (INT) INT, INT, INT, INT) INT here = NEST BLOCKING C "ffitest_beside_here";
+  SEMA never = LEVEL 0;
+  PAR (DOWN never, BEGIN VOID (here ((INT k) INT: BEGIN print (("stopping at ", whole (k, 0), newline)); stop; k END, 7, 20000, 3)); print (("not behind the call", newline)) END);
+  print (("not behind the clause", newline))
+END

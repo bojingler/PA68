@@ -1,0 +1,20 @@
+PR link "pa68ffitest" PR
+COMMENT An input fails because a callback would go on over an environ that has ended (spec/foreign_interface.md 4.4): while a function of the other
+  constituent is out, which the end of the input waits for; and behind a function that keeps the pointer it was given, which is a trampoline
+  of a call that has returned from then on, for the inputs behind too: its diagnostic ends the process.  (The reference engine runs a callback
+  to its end first, 12.21) COMMENT
+MODE Handler = PROC (INT) INT
+PROC durable = (Handler h) FOREIGN: NEST PA68 "callback"
+PROC (FOREIGN, INT, INT, INT) INT start = NEST C "ffitest_beside_start"
+PROC (Handler, INT) INT keep = NEST BLOCKING C "ffitest_beside_keep"
+PROC (INT) INT kept = NEST C "ffitest_call_kept"
+PROC (INT) INT nap = NEST BLOCKING C "ffitest_beside_nap"
+INT stage := 0
+SEMA go = LEVEL 0
+PROC starts = (Handler h, REF INT x) VOID: BEGIN VOID (start (durable ((INT k) INT: BEGIN INT r = h (k); x := 9; print (("the callback ends", newline)); stage := 3; r END), 1, 0, 7)); WHILE stage = 0 DO SKIP OD END
+BEGIN BEGIN INT mine := 1; starts ((INT k) INT: BEGIN PAR (VOID (nap (60000)), BEGIN stage := 1; DOWN go; print (("nor here", newline)) END); k END, mine) END; UP go; WHILE stage < 3 DO SKIP OD END
+stage := 0
+BEGIN BEGIN INT mine := 1; starts ((INT k) INT: BEGIN stage := 1; keep ((INT j) INT: BEGIN print (("nor here", newline)); j END, 40000) END, mine) END; WHILE stage < 3 DO SKIP OD END
+print (("the next input", newline))
+kept (3)
+print (("not here", newline))

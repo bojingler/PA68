@@ -1,0 +1,1 @@
+callbacks_fin_clause_ref.a68:10:52: error F-implementation: the reference engine cannot leave a C function while a callback inside it waits (a DOWN that halts, a call that may wait) in task main/PAR@callbacks_fin_clause_ref.a68:10:10[2]

@@ -1,0 +1,25 @@
+COMMENT A callback of another thread fails while the input's own task waits for the units of a DPAR: the units write into a frame of that
+  input, so the input ends when they have ended (spec/foreign_interface.md 4.5).  The function of the next input finds its stack as it left
+  it.  So it is with a loop's bodies; and units that would compute for ever are cancelled.  With one worker, and in the interpreting session,
+  the units run before the callback is served COMMENT
+PR link "pa68ffitest" PR MODE Handler = PROC (INT) INT
+PROC durable = (Handler h) FOREIGN: NEST PA68 "callback" PENDING 5
+PROC (FOREIGN, INT, INT, INT) INT start = NEST C "ffitest_beside_start"
+PROC INT join = NEST BLOCKING C "ffitest_beside_join"
+PURE PROC (INT, INT) INT until = NEST PURE C "ffitest_beside_until_elsewhere"
+PROC (INT) INT stack = NEST C "ffitest_beside_stack"
+[1 : 2] INT a; INT came := 0
+PROC units = INT: BEGIN STRUCT (INT a, b, c, d) q = DPAR (until (9, 1500), until (9, 1500), until (9, 1500), until (9, 1500)); a OF q + b OF q END
+BEGIN VOID (start (durable ((INT k) INT: (came := 1; a[k])), 1, 300000, 7)); VOID (units); WHILE came = 0 DO SKIP OD END
+stack (2500)
+join
+PURE PROC INT elsewhere = NEST PURE C "ffitest_beside_elsewhere"
+PURE PROC long = (INT k) INT: IF elsewhere = 1 THEN INT i := k; WHILE i > 0 DO i := (i * 7) MOD 1009 + 1 OD; i ELSE k FI
+PROC loop = INT: BEGIN [1 : 8] INT q; q := DPAR FOR i TO 8 DO until (9, 1000) OD; q[1] + q[8] END
+PROC longs = INT: BEGIN [1 : 8] INT q; q := DPAR FOR i TO 8 DO (elsewhere = 1 | long (i) | until (9, 10)) OD; q[1] + q[8] END
+BEGIN came := 0; VOID (start (durable ((INT k) INT: (came := 1; a[k])), 1, 600000, 7)); VOID (loop); WHILE came = 0 DO SKIP OD END
+stack (1500)
+BEGIN came := 0; VOID (start (durable ((INT k) INT: (came := 1; a[k])), 1, 600000, 7)); VOID (longs); WHILE came = 0 DO SKIP OD END
+stack (100)
+join
+print (("alive", newline))

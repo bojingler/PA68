@@ -7,6 +7,10 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2027-01-02
 
+- **X297d**: the reference engine serves callbacks from threads of a C library while a constituent of a parallel clause computes, ends the
+  program at a `stop` or a jump to `fin` in one, on whatever thread it is called, and waits with a jump until the function has returned that
+  it leaves. It stood still at the first, went on behind the second, and did not wait where a callback came meanwhile. Threads that call
+  without a pause no longer keep the program from its turn there either, and what a callback writes into a file is there when C goes on.
 - **X297c**: the child of a fork stood still in a call marked `BLOCKING` where its parent had made such calls beside each other, and
   where it needed one that was out in the parent. It makes its own threads now, or ends with status 70.
 - **X297b**: a callback of a C library that was under way while the environ of its routine ended fails with `F-scope` where its text would

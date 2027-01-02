@@ -1,0 +1,20 @@
+COMMENT Behind a jump to fin threads go on calling routines of the program, one of a call that is still out and a durable one: they get the pending
+  value, and no text of the program runs (spec/foreign_interface.md 4.5).  A durable callback of the postlude's own runs.  Every engine COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODULE Ends =
+    DEF PUB PROC (INT) INT rest = NEST BLOCKING C "ffitest_beside_nap"; PUB INT served := 0; PUB BOOL over := FALSE; INT own := 0;
+        PROC lasting = (PROC (INT) INT h) FOREIGN: NEST PA68 "callback"; PROC (FOREIGN, INT, INT, INT) INT begin = NEST C "ffitest_beside_start"; SKIP
+    POSTLUDE over := TRUE; print (("the postlude", newline)); VOID (begin (lasting ((INT k) INT: (own +:= 1; k)), 3, 1000, 1)); VOID (rest (100000)); WHILE own < 3 DO SKIP OD;
+      print (("its own ran ", whole (own, 0), " times", newline))
+    FED;
+  ACCESS Ends
+  BEGIN
+    MODE Handler = PROC (INT) INT;
+    PROC durable = (Handler h) FOREIGN: NEST PA68 "callback";
+    PROC (FOREIGN, INT, INT, INT) INT start = NEST C "ffitest_beside_start"; PROC (Handler, INT, INT) INT on_thread = NEST BLOCKING C "ffitest_beside_on_thread";
+    INT mine := 0; PROC runs = (INT k) INT: BEGIN (over | print (("not here", newline))); mine +:= 1; served +:= 1; IF served = 20 THEN GOTO fin FI; k END;
+    VOID (start (durable (runs), 1000000, 500, 1)); VOID (start (durable (runs), 1000000, 500, 1));
+    VOID (on_thread (runs, 1000000, 500)); print (("not here", newline))
+  END
+END

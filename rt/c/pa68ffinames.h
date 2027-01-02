@@ -412,6 +412,7 @@ static const char *const pa_ffi_runtime_names[] = {
   "pa_x_ffi_hole_at",
   "pa_x_ffi_hole_count",
   "pa_x_ffi_int",
+  "pa_x_ffi_leave_served",
   "pa_x_ffi_link_begin",
   "pa_x_ffi_link_item",
   "pa_x_ffi_link_run",

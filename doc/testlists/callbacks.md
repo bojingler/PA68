@@ -22,7 +22,7 @@ program's outcome comes after it.
 
 | Id | Item | Tests | Run by | §10.7 |
 |---|---|---|---|---|
-| B7 | "one that C calls after its call has returned, which ends the process with the diagnostic" | `tests/ffi/callbacks_kept.a68`, `tests/ffi/callbacks_quarantine.a68`, `tests/ffi/callbacks_left_kept.a68`, `tests/ffi/callbacks_left_kept_inside.a68` | `check-ffi` | ref aot jit opt |
+| B7 | "one that C calls after its call has returned, which ends the process with the diagnostic" | `tests/ffi/callbacks_kept.a68`, `tests/ffi/callbacks_quarantine.a68`, `tests/ffi/callbacks_left_kept.a68`, `tests/ffi/callbacks_left_kept_inside.a68`, `tests/ffi/sessions/callbacks_kept_after.in`, `tests/ffi/sessions/callbacks_stand_inputs.in` | `check-ffi` | ref aot jit opt |
 | B8 | "one that C calls from another constituent, from another task's call or on a worker, which ends the process with the same diagnostic" | `tests/ffi/callbacks_other_fiber.a68`, `tests/ffi/callbacks_other_task.a68`, `tests/ffi/callbacks_other_worker.a68` | `check-ffi` | ref aot jit opt workers |
 
 ## Durable trampolines
@@ -75,6 +75,12 @@ program's outcome comes after it.
 | B32 | "such a callback that halts at a `DOWN`, and one whose own call is marked `BLOCKING`, which go on at the next poll or wait" | `tests/ffi/callbacks_served_down.a68`, `tests/ffi/callbacks_served_blocking.a68`, `tests/ffi/callbacks_served_turns.a68` | `check-ffi` | ref aot jit opt workers |
 | B33 | "a trampoline of a call that has returned while the request waited, which ends the process with the diagnostic" | `tests/ffi/callbacks_on_its_way_call.a68` | `check-ffi` | ref aot jit opt workers |
 
+## A stop and a jump to `fin` on such a thread
+
+| Id | Item | Tests | Run by | §10.7 |
+|---|---|---|---|---|
+| B80 | "callbacks under way when one jumps to `fin`, and what their threads ask for later: each yields its pending value, and a postlude waits for the threads" | `tests/ffi/callbacks_leave_fin.a68`, `tests/ffi/callbacks_fin_inner.a68`, `tests/ffi/callbacks_fin_clause.a68`, `tests/ffi/callbacks_fin_later.a68`, `tests/ffi/callbacks_fin_waits.a68`, `tests/ffi/callbacks_fin_file.a68` | `check-ffi` | ref aot jit opt workers |
+
 ## Such callbacks beside parallel clauses
 
 | Id | Item | Tests | Run by | §10.7 |
@@ -97,7 +103,8 @@ program's outcome comes after it.
 | Id | Item | Tests | Run by | §10.7 |
 |---|---|---|---|---|
 | B34 | "a callback on the helper thread of a constituent's call marked `BLOCKING`, which runs in that constituent" | `tests/ffi/callbacks_threads_par.a68`, `tests/ffi/callbacks_threads_held.a68` | `check-ffi` | ref aot jit opt workers |
-| B35 | "what a callback has written, which is written out before its thread goes on" | `tests/ffi/callbacks_order_out.a68` | `check-ffi` | ref aot jit opt workers |
+| B81 | "a stop in a callback on that thread, behind which nothing of the program runs" | `tests/ffi/callbacks_stop_blocking.a68`, `tests/ffi/sessions/callbacks_stop_blocking.in` | `check-ffi` | ref aot jit opt workers |
+| B35 | "what a callback has written, which is written out before its thread goes on" | `tests/ffi/callbacks_order_out.a68`, `tests/ffi/callbacks_order_file.a68` | `check-ffi` | ref aot jit opt workers |
 
 ## Cancellation
 
@@ -114,6 +121,7 @@ program's outcome comes after it.
 | B39 | "an input that fails while threads of foreign code call back, which answers them with the pending value" | `tests/ffi/sessions/callbacks_fail_served.in`, `tests/ffi/sessions/callbacks_fail_blocking.in` | `check-ffi` | jit |
 | B40 | "a request that comes between two inputs, which a later input's poll or wait serves" | `tests/ffi/sessions/callbacks_between.in` | `check-ffi` | jit |
 | B41 | "an input that fails while a constituent is halted inside a callback, whose function returns before the failure is told" | `tests/ffi/sessions/callbacks_left_inside.in` | `check-ffi` | jit |
+| B82 | "a constituent of a clause in a callback that fails or stops, which ends the input, and the session goes on" | `tests/ffi/sessions/callbacks_clause_fails.in`, `tests/ffi/sessions/callbacks_stop_blocking.in` | `check-ffi` | jit |
 
 ## Declarations
 

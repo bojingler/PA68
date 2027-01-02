@@ -1499,6 +1499,13 @@ The tests for callbacks on threads of foreign code shall include
   wait;
 - a trampoline of a call that has returned while the request waited, which ends the process with the diagnostic.
 
+#### A stop and a jump to `fin` on such a thread
+
+The tests for them shall also include
+
+- callbacks under way when one jumps to `fin`, and what their threads ask for later: each yields its pending value, and a
+  postlude waits for the threads.
+
 #### Such callbacks beside parallel clauses
 
 The tests for them shall also include
@@ -1524,6 +1531,7 @@ The tests for them shall also include
 The tests for callbacks on other threads shall also include
 
 - a callback on the helper thread of a constituent's call marked `BLOCKING`, which runs in that constituent;
+- a stop in a callback on that thread, behind which nothing of the program runs;
 - what a callback has written, which is written out before its thread goes on.
 
 #### Cancellation
@@ -1542,7 +1550,8 @@ The tests for callbacks in a session shall include
 - an input that fails while threads of foreign code call back, which answers them with the pending value;
 - a request that comes between two inputs, which a later input's poll or wait serves;
 - an input that fails while a constituent is halted inside a callback, whose function returns before the failure is
-  told.
+  told;
+- a constituent of a clause in a callback that fails or stops, which ends the input, and the session goes on.
 
 #### Declarations
 
@@ -2566,7 +2575,7 @@ waits.
 | Engine | How and when it is run |
 |---|---|
 | compiled | as a fresh fiber of the main thread, at a poll of the user task or a constituent and where it waits (a `DOWN`, the idle context, a join, an `AWAIT`) |
-| reference | as a fresh task, every 4096 steps of the user task and where it waits |
+| reference | as a fresh task, every 4096 steps of the user task or a constituent and where it waits |
 
 The fiber runs the adapter's inner part, with the adapter's frame on the waiting thread's stack.
 
@@ -2644,6 +2653,16 @@ The reference engine cannot do the following; each is a failure of class `implem
 - a callback of another thread that halts at a `DOWN`.
 
 Nor does it end a constituent halted inside a callback by a sibling's jump, for none can halt there.
+
+#### A parallel clause in a callback of another thread
+
+A parallel clause there is `F-implementation` under the reference engine where none of its constituents can run and no
+call of theirs is out. That is told at once, also where another callback might raise the semaphore.
+
+#### Where the reference engine's program stands
+
+While a callback of another thread is in a call marked `BLOCKING`, the program itself does not go on under the reference
+engine. A function that waits there for what the program does waits for ever.
 
 #### The reference engine's reads, and a session
 

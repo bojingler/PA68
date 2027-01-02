@@ -1,0 +1,12 @@
+COMMENT Threads of a C library call again and again without a pause, and an input fails while a function marked BLOCKING is out.  They get
+  the pending value until it has returned, and the next input is taken (spec/foreign_interface.md 4.5).  Both session engines alike COMMENT
+PR link "pa68ffitest" PR MODE Handler = PROC (INT) INT
+PROC durable = (Handler h) FOREIGN: NEST PA68 "callback"
+PROC (FOREIGN, INT, INT, INT) INT start = NEST C "ffitest_beside_start"
+PROC (INT) INT rest = NEST BLOCKING C "ffitest_beside_nap"
+INT served := 0; [1 : 2] INT a
+FOREIGN h = durable ((INT k) INT: (served +:= 1; k))
+TO 8 DO VOID (start (h, 100000000, 0, 1)) OD
+PAR (VOID (rest (200000)), BEGIN WHILE served < 20 DO SKIP OD; a[3] := 1 END)
+served >= 20
+print (("alive", newline))

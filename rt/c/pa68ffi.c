@@ -1795,11 +1795,22 @@ int64_t pa_x_ffi_serving_on(void) {
   return 0;
 }
 int64_t pa_x_ffi_stub_expired(int64_t unused) { (void)unused; pa_x_stub_expired(); return 0; }   /* (the second review's F3: the interpreter's) */
+struct ffi_serving_now { struct ffi_serving_now *outer; pa_cb_request *req; void *r, *cb; char *block; int64_t hidden; int gone; };   /* (the requests under way: pa_x_ffi_leave_served) */
+static struct ffi_serving_now *ffi_now = NULL;
+/* (X297) as many as wait now: threads that call without a pause would keep it here.  Inside a callback that is served, one: each
+   would serve the rest of them inside itself */
 int64_t pa_x_ffi_serve(int64_t entry) {
+  static int inside = 0;
   (void)pa_x_ffi_serving_on();
-  int64_t n = 0; void *req; ffi_entry_fn saved = ffi_entry;
-  while ((req = req_take(&rq_interp))) { ffi_entry = (ffi_entry_fn)(intptr_t)entry; pa_x_cb_request_run(req); pa_x_cb_request_answer(req); n++; }
-  ffi_entry = saved;
+  int64_t n = 0, most = inside ? 1 : atomic_load(&pa_ffi_requests); void *req; ffi_entry_fn saved = ffi_entry;
+  inside++;
+  while (n < most && (req = req_take(&rq_interp))) {
+    struct ffi_serving_now me = { ffi_now, req, NULL, NULL, NULL, 0, 0 }; ffi_now = &me;
+    ffi_entry = (ffi_entry_fn)(intptr_t)entry; pa_cb_request *q = req; errno = q->err; q->run(q->arg);
+    ffi_now = me.outer; n++;
+    if (!me.gone) { q->err = errno; pa_x_cb_request_answer(req); }   /* (else it has been answered, and lies on the stack of a thread that has gone on) */
+  }
+  inside--; ffi_entry = saved;
   return n;
 }
 int64_t pa_x_ffi_requests(void) { return atomic_load(&pa_ffi_requests); }
@@ -1893,9 +1904,33 @@ typedef struct { int64_t ints[6]; double reals[8]; const char *stack; int64_t ra
 _Static_assert(sizeof(ffi_regs) == 176, "the generic entry's block");
 struct ffi_served_arg { ffi_regs *r; ffi_cb *cb; int64_t call; };
 int64_t pa_x_ffi_cb_dispatch(ffi_regs *r, ffi_cb *cb);
+static int64_t ffi_result(ffi_regs *r, const ffi_cb *cb, char *block, int64_t hidden) {   /* what the interpreter has left in the block goes where C takes the result */
+  char *res = block + cb->at[0]; int64_t rs = cb->size[0]; int c1 = cb->c1[0], c2 = cb->c2[0];
+  r->form = 0;
+  if (c1 == 4) { memcpy((void *)(intptr_t)hidden, res, (size_t)rs); r->rax = hidden; }
+  else if (c1 == 3) { memcpy(r->x87, res, 16); r->form = 3; }
+  else if (c1 != 0) {
+    int64_t w[2] = {0, 0}; memcpy(w, res, (size_t)(rs < 16 ? rs : 16));
+    int ri = 0, rr = 0; int cls[2] = {c1, c2};
+    for (int e = 0; e < 2; e++) {
+      if (cls[e] == 1) { if (ri++ == 0) r->rax = w[e]; else r->rdx = w[e]; }
+      else if (cls[e] == 2) { if (rr++ == 0) memcpy(&r->x0, &w[e], 8); else memcpy(&r->x1, &w[e], 8); }
+    }
+  }
+  return r->form;
+}
+/* (X297) the requests that the interpreter serves now, the innermost first.  A jump to fin in one leaves them all: their threads
+   get the pending values, which the interpreter has written into the blocks, and go on; when it comes back later, nothing
+   of theirs is touched any more (gone) */
+int64_t pa_x_ffi_leave_served(int64_t unused) {
+  (void)unused;
+  for (struct ffi_serving_now *q = ffi_now; q; q = q->outer) if (!q->gone) { if (q->block) (void)ffi_result(q->r, q->cb, q->block, q->hidden); q->gone = 1; pa_x_cb_request_answer(q->req); }
+  return 0;
+}
 static int64_t ffi_served_call = 0;   /* the call that is out whose thread asked for the callback being served (0: a thread nobody knows) */
 static void ffi_served(void *p) {
   struct ffi_served_arg *a = (struct ffi_served_arg *)p;
+  ffi_now->r = a->r; ffi_now->cb = a->cb;
   int64_t was = ffi_served_call; ffi_served_call = a->call;
   int kept = ffi_errno;   /* (X267) the program's own stays as it is (errno here is the asking thread's: the request has it) */
   (void)pa_x_ffi_cb_dispatch(a->r, a->cb);
@@ -1938,6 +1973,8 @@ int64_t pa_x_ffi_cb_dispatch(ffi_regs *r, ffi_cb *cb) {
       stk += (sz + 7) / 8 * 8;
     }
   }
+  struct ffi_serving_now *me = ffi_now && ffi_now->r == (void *)r ? ffi_now : NULL;
+  if (me) { me->block = block; me->hidden = hidden; }
   ffi_entry_fn entry = ffi_entry;
   struct lent *outer = lent_blocks; lent_blocks = NULL;   /* (the storage of the calls that are out stays theirs) */
   struct call_state saved = call;
@@ -1946,19 +1983,7 @@ int64_t pa_x_ffi_cb_dispatch(ffi_regs *r, ffi_cb *cb) {
   ffi_next = next; ffi_at = at;
   while (lent_blocks) { struct lent *b = lent_blocks; lent_blocks = b->next; free(b); }
   lent_blocks = outer; call = saved; errno = ffi_errno;
-  char *res = block + cb->at[0]; int64_t rs = cb->size[0]; int c1 = cb->c1[0], c2 = cb->c2[0];
-  r->form = 0;
-  if (c1 == 4) { memcpy((void *)(intptr_t)hidden, res, (size_t)rs); r->rax = hidden; }
-  else if (c1 == 3) { memcpy(r->x87, res, 16); r->form = 3; }
-  else if (c1 != 0) {
-    int64_t w[2] = {0, 0}; memcpy(w, res, (size_t)(rs < 16 ? rs : 16));
-    int ri = 0, rr = 0; int cls[2] = {c1, c2};
-    for (int e = 0; e < 2; e++) {
-      if (cls[e] == 1) { if (ri++ == 0) r->rax = w[e]; else r->rdx = w[e]; }
-      else if (cls[e] == 2) { if (rr++ == 0) memcpy(&r->x0, &w[e], 8); else memcpy(&r->x1, &w[e], 8); }
-    }
-  }
-  return r->form;
+  return me && me->gone ? 0 : ffi_result(r, cb, block, hidden);
 }
 /* the generic entry: the stub's slot is in r10, its first word the ffi_cb */
 __asm__(".text\n\t.globl pa_x_ffi_cb_entry\n\t.type pa_x_ffi_cb_entry, @function\npa_x_ffi_cb_entry:\n\t"

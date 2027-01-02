@@ -1,0 +1,16 @@
+COMMENT A callback of a thread writes into a file and jumps to fin: its thread is answered where the postludes begin, and what the program has written is in
+  the file then, while the postlude computes and has called nothing yet (spec/foreign_interface.md 4.5).  Every engine COMMENT
+PR link "pa68ffitest" PR
+ACCESS CTEXTS, ENCODINGS
+BEGIN
+  MODULE Ends = DEF PROC INT join = NEST BLOCKING C "ffitest_beside_join"; INT s := 0; SKIP POSTLUDE FOR i TO 100000 DO s := (s + i) MOD 1009 OD; VOID (join); print (("the end", newline)) FED;
+  ACCESS Ends
+  BEGIN
+    PROC (REF BITS8) FOREIGN c_getenv = NEST C "getenv"; PROC (REF BITS8, FOREIGN, INT, INT) INT sees = NEST C "ffitest_beside_sees";
+    REF [] BITS8 name = c_string (c_text_at (c_getenv (c_string ("TMPDIR")[1])) + "/pa68-fin-file.txt"); FILE book;
+    IF establish (book, text_of_utf8 (name[1 : UPB name - 1]), stand_out_channel, 1, 10, 40) /= 0 THEN print (("no book", newline)) FI;
+    PROC durable = (PROC (INT) INT h) FOREIGN: NEST PA68 "callback";
+    VOID (sees (name[1], durable ((INT k) INT: BEGIN put (book, ("line ", whole (k, 0), newline)); GOTO fin; k END), 1, 0));
+    DO SKIP OD
+  END
+END

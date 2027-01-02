@@ -1,0 +1,17 @@
+> . . . . > > > > > > > > > > input 10:1:94: error F-bounds: index outside the bounds of the row in task main/PAR@input 10:1:6[2]
+>                   +0
+>                   +0
+> input 12:1:96: error F-bounds: index outside the bounds of the row in task main/PAR@input 12:1:6[2]
+>                   +1
+>                   +0
+> input 13:1:31: error F-bounds: index outside the bounds of the row in task callback
+>                   +5
+> one
+two
+> input 16:1:59: error F-bounds: index outside the bounds of the row in task main/PAR@input 16:1:6[2]
+the function returns
+> >                   +0
+> >                   +3
+>                   +0
+> alive
+> 

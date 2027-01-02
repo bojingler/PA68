@@ -1,0 +1,13 @@
+PR link "pa68ffitest" PR
+COMMENT An input fails while a function is out that keeps the pointer it was given.  A later input calls through it: the trampoline of a call that has returned, whose
+  diagnostic ends the process (spec/foreign_interface.md 4.4); the routine does not run over the row of that input COMMENT
+MODE Handler = PROC (INT) INT
+PROC durable = (Handler h) FOREIGN: NEST PA68 "callback"
+PROC (FOREIGN, INT, INT, INT) INT start = NEST C "ffitest_beside_start"
+PROC (Handler, INT) INT keep_until = NEST BLOCKING C "ffitest_beside_keep_until"
+PROC (INT) INT kept = NEST C "ffitest_call_kept"
+PROC (INT, INT) INT set = NEST C "ffitest_beside_set"
+BEGIN [1 : 100] INT mine; FOR i TO 100 DO mine[i] := 1 OD; VOID (start (durable ((INT k) INT: set (4, 1) OVER (k - k)), 1, 5000, 1)); VOID (keep_until ((INT j) INT: BEGIN print (("not here", newline)); mine[j] := 9; j END, 4)); print (("not here", newline)) END
+print (("the next input", newline))
+kept (3)
+print (("not here", newline))

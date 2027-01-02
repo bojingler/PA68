@@ -112,6 +112,7 @@ int64_t pa_x_ffi_requests(void) { return 0; }
 int64_t pa_x_ffi_served_call(void) { return 0; }
 int64_t pa_x_ffi_wait_request(void) { NEVER("a wait for a callback"); }
 int64_t pa_x_ffi_serve(void *entry) { (void)entry; return 0; }
+int64_t pa_x_ffi_leave_served(int64_t unused) { (void)unused; return 0; }
 /* (X212) a NaN as a format holds it: rt/c/pa68ffi.c's text (the interpreter asks it for every NaN of a binary32, FP8 or FP4 result) */
 double pa_x_ffi_nan_as(double v, int64_t form) {
   if (v == v) return v;

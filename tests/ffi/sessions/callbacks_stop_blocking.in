@@ -1,0 +1,15 @@
+PR link "pa68ffitest" PR
+COMMENT A stop in a routine that a function marked BLOCKING calls on its own thread ends the input, behind the function's return, and nothing of the input
+  behind the call runs (spec/foreign_interface.md 4.5, 5.6): in the routine itself, in a constituent of a clause in it, in a constituent's call, and
+  in a routine called inside another's call.  What was stored stays, and the session goes on COMMENT
+PROC (PROC (INT) INT, INT, INT, INT) INT here = NEST BLOCKING C "ffitest_beside_here"
+INT n := 0
+BEGIN n := 1; VOID (here ((INT k) INT: BEGIN stop; k END, 1, 0, 3)); n := 9 END
+n
+BEGIN n := 2; VOID (here ((INT k) INT: BEGIN PAR (stop, SKIP); k END, 1, 0, 3)); n := 9 END
+n
+BEGIN n := 3; PAR (VOID (here ((INT k) INT: BEGIN stop; k END, 1, 1000, 3)), VOID (here ((INT k) INT: k, 1, 500, 4))); n := 9 END
+n
+BEGIN n := 4; VOID (here ((INT k) INT: here ((INT j) INT: BEGIN stop; j END, k, 0, 3), 1, 0, 4)); n := 9 END
+n
+print (("alive", newline))

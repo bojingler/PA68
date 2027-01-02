@@ -1,0 +1,7 @@
+> . . . > > > > locked: done 0
+input 4:1:6: error F-deadlock: every constituent of the parallel clause is halted at DOWN (main/PAR@input 4:1:6[1] at input 4:1:39) in task main
+> locked: done 6
+                  +6
+> input 5:1:6: error F-deadlock: every constituent of the parallel clause is halted at DOWN (main/PAR@input 5:1:6[1] at input 5:1:6, main/PAR@input 5:1:6[2] at input 5:1:15) in task main
+> alive
+> 

@@ -1,0 +1,5 @@
+> 
+> . . . > > > > > > > > > > input 11:1:98: error F-implementation: the reference engine cannot leave a C function while a callback inside it waits (a DOWN that halts, a call that may wait) in task callback/PAR@input 11:1:60[2]
+> > the callback ends
+> the next input
+> pa68: error F-implementation: a C function called a callback after the call it was given to had returned, or after release callback ended it (spec/foreign_interface.md 4.4)

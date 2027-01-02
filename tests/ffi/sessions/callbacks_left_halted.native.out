@@ -1,0 +1,6 @@
+> . . > > > > > > > >                   +0
+> input 9:1:95: error F-bounds: index outside the bounds of the row in task main/PAR@input 9:1:6[2]
+>                   +1
+>                   +0
+> alive
+> 

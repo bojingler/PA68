@@ -1,0 +1,11 @@
+COMMENT A deadlock of an input's parallel clause, a constituent being halted at a DOWN inside a callback of a C function that holds a lock, and
+  the last one able to run having ended behind a call marked BLOCKING (spec/foreign_interface.md 5.6): the function returns before the
+  failure is told, and the next input takes the lock.  Then two that are halted outside every callback.  The interpreting session cannot
+  halt inside a callback: its failure is its documented limit (callbacks_deadlock_inside.native.out is the compiled session's) COMMENT
+PR link "pa68ffitest" PR PROC (PROC (INT) INT, INT) INT locked = NEST C "ffitest_locked"
+PROC (INT) INT rest = NEST BLOCKING C "ffitest_beside_nap"
+SEMA go = LEVEL 0
+PAR (VOID (locked ((INT x) INT: BEGIN DOWN go; x END, 1)), VOID (rest (10000)))
+locked ((INT x) INT: x + 1, 5)
+PAR (DOWN go, DOWN go, VOID (rest (10000)))
+print (("alive", newline))

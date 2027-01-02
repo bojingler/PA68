@@ -185,6 +185,8 @@ DEF
   PUB PROC foreign_served_call = INT: SHORTEN long_of_tint (c_served_call);   { the call that is out whose thread asked for the callback served now (0: none) }
   PUB PROC foreign_requests = BOOL: c_requests /= tint_zero;
   PUB PROC foreign_serve = (TCALLBACK entry) VOID: VOID (c_serve (entry));
+  PROC (TINT) TINT c_leave_served = NEST C "pa_x_ffi_leave_served";
+  PUB PROC foreign_leave_served = VOID: VOID (c_leave_served (tint_zero));   { (X297) the threads whose requests are served now go on with what their blocks hold }
   PROC TINT c_serving_on = NEST C "pa_x_ffi_serving_on";
   PUB PROC foreign_serving_on = VOID: VOID (c_serving_on);   { (the second review's F7) the calls of other threads queue from now on }
   PROC (TINT) TINT c_stub_expired = NEST C "pa_x_ffi_stub_expired";

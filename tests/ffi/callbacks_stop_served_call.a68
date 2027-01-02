@@ -1,0 +1,9 @@
+COMMENT A stop in a callback of another thread ends the program at once, here while the program is in the call marked BLOCKING whose
+  function waits for that thread, and would wait long (spec/foreign_interface.md 4.5, 12.6).  Every engine COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PROC (PROC (INT) INT, INT, INT) INT on_thread = NEST BLOCKING C "ffitest_beside_on_thread";
+  INT served := 0;
+  PAR (BEGIN VOID (on_thread ((INT k) INT: BEGIN served +:= 1; IF k = 3 THEN print (("stopping at ", whole (served, 0), newline)); stop FI; k END, 1000000, 1000)) END, SKIP);
+  print (("not here", newline))
+END

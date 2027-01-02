@@ -1,0 +1,15 @@
+COMMENT An input fails while a callback of another thread is halted at a DOWN, and a constituent waits for that thread: the callback is
+  given up, its thread gets the pending value (5), and the function that waits for the thread returns (spec/foreign_interface.md 4.5).  The
+  interpreting session cannot halt there: its failure is its documented limit (callbacks_left_halted.native.out is the compiled session's) COMMENT
+PR link "pa68ffitest" PR MODE Handler = PROC (INT) INT
+PROC durable = (Handler h) FOREIGN: NEST PA68 "callback" PENDING 5
+PROC (FOREIGN, INT, INT, INT) INT start = NEST C "ffitest_beside_start"
+PROC INT join = NEST BLOCKING C "ffitest_beside_join"
+INT stage := 0
+SEMA go = LEVEL 0
+[1 : 2] INT a
+start (durable ((INT k) INT: (stage := 1; DOWN go; stage := 2; 10 * k)), 1, 0, 7)
+PAR (BEGIN VOID (join); print (("not here", newline)) END, BEGIN WHILE stage = 0 DO SKIP OD; a[3] := 1 END)
+stage
+join
+print (("alive", newline))

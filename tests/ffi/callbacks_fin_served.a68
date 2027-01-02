@@ -1,0 +1,13 @@
+COMMENT A jump to fin in a callback that another thread asked for ends the program, and not the callback alone (spec/foreign_interface.md
+  4.5): the postludes are elaborated, and nothing behind the call, whose function would go on for long.  Every engine COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODULE Ends = DEF INT held = 7 POSTLUDE print (("the postlude", newline)) FED;
+  ACCESS Ends
+  BEGIN
+    PROC (PROC (INT) INT, INT, INT) INT on_thread = NEST BLOCKING C "ffitest_beside_on_thread";
+    INT served := 0;
+    INT sum = on_thread ((INT k) INT: BEGIN served +:= 1; IF served = 2 THEN print (("to the end", newline)); GOTO fin FI; k END, 1000000, 1000);
+    print (("not here: ", whole (served, 0), ", ", whole (sum, 0), newline))
+  END
+END
